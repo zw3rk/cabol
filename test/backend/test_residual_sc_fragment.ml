@@ -3188,6 +3188,84 @@ let test_decoded_context_3b_validation _ =
   expect "A4G-E-MAX-SIGNATORIES"
     (call_count ~success:foreign [ Bytes.of_string "a" ] 1 (-1))
 
+(** Binding: one artifact, two datums, two verdicts.
+
+    This is the property the four family surfaces are missing. Every other leg
+    in this module takes its operand as a constant, so a program that checks
+    "beneficiary signed" has the beneficiary baked in and a second beneficiary
+    needs a second script. Here the beneficiary and the deadline are read out
+    of the datum, so the SAME compiled artifact decides differently for
+    different datums — which is what makes one script serve every agreement.
+
+    Compiling once and evaluating twice is the whole point: if the artifact
+    were recompiled per case, a constant-folding frontend would pass this test
+    while still baking the value in. *)
+let datum_bound_vesting () =
+  let sc = scope () in
+  F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
+    ~element:F.Datum_bytes ~site:(site "datum-beneficiary" 80)
+    ~reject:"datum beneficiary unreadable"
+    ~body:(fun beneficiary ->
+      F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:1
+        ~element:F.Datum_int ~site:(site "datum-deadline" 81)
+        ~reject:"datum deadline unreadable"
+        ~body:(fun deadline ->
+          let done_f = get (F.unit_success ~scope:sc ~site:(site "finish" 82)) in
+          let valid =
+            get
+              (F.validity_starts_at_or_after_bound ~scope:sc ~context_var:"ctx"
+                 ~deadline_var:deadline ~site:(site "validity-bound" 83)
+                 ~reject:"before the datum deadline" ~success:done_f)
+          in
+          F.signer_present_bound ~scope:sc ~context_var:"ctx"
+            ~pkh_var:beneficiary ~site:(site "signer-bound" 84)
+            ~reject:"datum beneficiary did not sign" ~success:valid))
+
+let vesting_context ~beneficiary ~deadline ~signatories ~validity_lower =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
+    (Cabol_kernel.Sc_fixture.Spending
+       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = deadline; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = beneficiary })
+
+let test_datum_bound_vesting _ =
+  let fragment = get (datum_bound_vesting ()) in
+  let arts, _ = assert_artifacts fragment "datum_bound_vesting.uplc" in
+  (* One artifact from here on; only the datum and the transaction change. *)
+  assert_success_eval arts
+    (vesting_context ~beneficiary:"ben" ~deadline:1000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  (* A different beneficiary in the datum, same signature: the artifact must
+     now reject, which a baked-in "ben" could not do. *)
+  assert_failure_eval arts
+    (vesting_context ~beneficiary:"cust" ~deadline:1000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  (* ...and accept once the signature follows the datum. *)
+  assert_success_eval arts
+    (vesting_context ~beneficiary:"cust" ~deadline:1000 ~signatories:[ "cust" ]
+       ~validity_lower:2000);
+  (* The deadline is read the same way: raising it in the datum makes the same
+     transaction too early. *)
+  assert_failure_eval arts
+    (vesting_context ~beneficiary:"ben" ~deadline:5000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  assert_success_eval arts
+    (vesting_context ~beneficiary:"ben" ~deadline:5000 ~signatories:[ "ben" ]
+       ~validity_lower:5000)
+
+(** The route reads a spending datum, so it must carry the S-02 spending gate:
+    a Minting context has no datum to read and must fail closed rather than
+    walking whatever sits at that field index. *)
+let test_datum_bound_is_purpose_gated _ =
+  let fragment = get (datum_bound_vesting ()) in
+  let arts, _ = assert_artifacts fragment "datum_bound_gate.uplc" in
+  assert_failure_eval arts
+    (Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
+       ~validity_lower:2000
+       (Cabol_kernel.Sc_fixture.Minting
+          { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+            lovelace_need = 0 }))
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -3238,6 +3316,10 @@ let suite =
          >:: test_s02_one_shot_is_purpose_gated;
          "FC02 redeemer message equality" >:: test_fc02_redeemer_message;
          "FC06 hashlock preimage" >:: test_fc06_hashlock;
-         "FC01 datum-projected deadline" >:: test_fc01_datum_deadline ]
+         "FC01 datum-projected deadline" >:: test_fc01_datum_deadline;
+         "datum-bound vesting: one artifact, many datums"
+         >:: test_datum_bound_vesting;
+         "datum-bound route is purpose gated"
+         >:: test_datum_bound_is_purpose_gated ]
 
 let () = run_test_tt_main suite

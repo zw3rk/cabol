@@ -188,6 +188,63 @@ val validity_lower_at_least_datum_deadline :
     in projection/first/second/dispatch order, and duplicate names are errors.
     The branch bodies are required to use the same [scope] and satisfy the
     [No_fields] invariant. *)
+(** {1 Binding a field of the spending datum}
+
+    Every leg above takes its comparison operand as a constant, which is why a
+    frontend built only on them compiles one script per beneficiary. These
+    three entry points let a value be read out of the datum instead and used
+    where a literal was used.
+
+    The walk is the V3 spending shape: ScriptContext field 2 is ScriptInfo,
+    ScriptInfo field 1 is the Maybe Datum, its field 0 is the datum, and the
+    datum's [index]th field is the value. Each step decodes rather than
+    assumes, so a Minting context, a [Nothing] datum, or a datum with fewer
+    fields fails closed. The route carries the S-02 spending purpose gate. *)
+
+type datum_element = Datum_int | Datum_bytes
+
+(** The binder [with_datum_field] introduces, computable before the call.
+
+    A caller occasionally needs the name in order to build the fragment it is
+    about to pass as [body]; this returns exactly the name that call will
+    reserve. Prefer the name handed to the [body] callback. *)
+val datum_field_binder : scope:scope -> site:site -> index:int -> string
+
+(** Project field [index] of the spending datum, decode it at [element], bind
+    it, and hand the binder to [body]. The fragment [body] returns becomes the
+    continuation, so the bound value is in scope for everything it builds. *)
+val with_datum_field :
+  scope:scope ->
+  context_var:string ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** {!signer_present} with the key read from a bound variable holding decoded
+    bytes, rather than from a literal. *)
+val signer_present_bound :
+  scope:scope ->
+  context_var:string ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!validity_starts_at_or_after} with the deadline read from a bound
+    variable holding a decoded integer. *)
+val validity_starts_at_or_after_bound :
+  scope:scope ->
+  context_var:string ->
+  deadline_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 val dispatch_redeemer_int :
   scope:scope ->
   context_var:string ->

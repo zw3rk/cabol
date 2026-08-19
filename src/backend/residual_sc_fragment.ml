@@ -289,16 +289,39 @@ let add_evidence b ~name ~loc ~use_site =
     b.local_evidence <- b.local_evidence @ [ { name; loc; use_site } ];
     Ok ())
 
+(** The generated binder name for a scope/site/role/index.
+
+    Split out of [fresh] because a caller sometimes has to know the name
+    before a builder exists. [with_datum_field] hands the bound variable to a
+    callback, and that callback's fragment is what the builder needs as its
+    downstream — so the name has to be computable first. It is a pure
+    function of values the caller already holds, and [fresh] remains the only
+    thing that reserves it. *)
+let binder_name ~(scope : scope) ~(site : site) ~(role : string)
+    ~(index : int) =
+  Printf.sprintf "a4g_%s_%s_%s_%d" (encode_name scope.stable_name)
+    (encode_name site.stable_name) (encode_name role) index
+
 let fresh b ~(role : string) ~(index : int) (site : site) =
-  let name =
-    Printf.sprintf "a4g_%s_%s_%s_%d" (encode_name b.scope.stable_name)
-      (encode_name site.stable_name) (encode_name role) index
-  in
+  let name = binder_name ~scope:b.scope ~site ~role ~index in
   if Hashtbl.mem b.reserved name then duplicate_name name
   else
     let* () = add_evidence b ~name ~loc:site.loc ~use_site:true in
     b.local_generated <- b.local_generated @ [ name ];
     Ok name
+
+(** Reserve a binder that the downstream term deliberately refers to.
+
+    [fresh] refuses any name already present in the downstream term, which is
+    correct for a temporary and wrong for a binding: [with_datum_field] exists
+    precisely to introduce a name its body already mentions, so the downstream
+    naming it is the intended case rather than a collision. The evidence is
+    still recorded, so the binder appears in the source map like any other. *)
+let bind_downstream_name b ~(role : string) ~(index : int) (site : site) =
+  let name = binder_name ~scope:b.scope ~site ~role ~index in
+  let* () = add_evidence b ~name ~loc:site.loc ~use_site:true in
+  b.local_generated <- b.local_generated @ [ name ];
+  Ok name
 
 let add_site b (site : site) =
   add_evidence b ~name:site.stable_name ~loc:site.loc ~use_site:false
@@ -653,7 +676,7 @@ type signer_present_core_names = {
   signer_list : string;
 }
 
-let signer_present_core ~sp ~pkh ~reject ~success ~signatories_data
+let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
     (names : signer_present_core_names) =
   let null_k = names.signer_null_k in
   let is_nil = names.signer_is_nil in
@@ -699,7 +722,7 @@ let signer_present_core ~sp ~pkh ~reject ~success ~signatories_data
       (Cps_builder.letcont sp bytes_k [ head_bytes ]
          (Cps_builder.letcont sp eq_k [ equal ] remember_match
             (Cps_builder.prim sp C.PEqualsByteString
-               [ bytes sp pkh; v sp head_bytes ] eq_k))
+               [ pkh_term; v sp head_bytes ] eq_k))
          (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
       (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
   in
@@ -741,7 +764,7 @@ let signer_present_core ~sp ~pkh ~reject ~success ~signatories_data
              Cps_builder.bool sp false ])))
     (Cps_builder.prim sp C.PUnListData [ v sp signatories_data ] sig_list_k)
 
-let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
+let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -795,7 +818,7 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
       signer_list = sig_list }
   in
   let core =
-    signer_present_core ~sp ~pkh ~reject ~success
+    signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
       ~signatories_data:sig_data names
   in
   let txinfo_validation ~from_var ~body =
@@ -875,6 +898,19 @@ let reserve_peer_metadata b (peer : fragment) =
   let* () = validate_fragment_metadata peer in
   reserve peer.evidence
 
+(** The original constant-key entry point, unchanged for callers. *)
+let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
+  signer_present_gen ~scope ~context_var
+    ~pkh_term:(fun sp -> bytes sp pkh) ~site ~reject ~success
+
+(** [signer_present] with the key read from a bound variable rather than
+    baked in. The variable must hold decoded bytes, which is what
+    {!with_datum_field} produces for [Datum_bytes]. *)
+let signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject ~success =
+  let* () = validate_context pkh_var in
+  signer_present_gen ~scope ~context_var
+    ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~success
+
 let signer_present_in_context ~context ~pkh ~site ~reject ~success =
   let* () = validate_message "reject" reject in
   let* b = in_context_builder context ~success [ site ] in
@@ -914,7 +950,7 @@ let signer_present_in_context ~context ~pkh ~site ~reject ~success =
       signer_list = sig_list }
   in
   let body =
-    signer_present_core ~sp ~pkh ~reject ~success
+    signer_present_core ~sp ~pkh_term:(bytes sp pkh) ~reject ~success
       ~signatories_data:context.raw_signatories names
   in
   Ok (finish ~owner:(Some context.owner) b body)
@@ -1954,6 +1990,153 @@ let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = Guard_spending })
+
+(** {1 Binding a field of the spending datum}
+
+    Everything above takes its comparison operand as a constant: a signer is
+    [pkh:bytes], a deadline is [deadline:int], and the value is baked into
+    the artifact. That is why a frontend built only on those legs compiles one
+    script per beneficiary — the datum is read to reach the purpose gate and
+    then never consulted for a value.
+
+    The projection itself is not new; {!validity_lower_at_least_datum_deadline}
+    already walks ScriptContext to ScriptInfo to the datum and reads one field.
+    What was missing is a way to bind that field and hand it to something else,
+    so this exposes the walk on its own and lets the legs take a variable where
+    they took a literal.
+
+    The walk is the V3 spending shape: ScriptContext field 2 is ScriptInfo,
+    ScriptInfo field 1 is the Maybe Datum, its field 0 is the datum, and the
+    datum's [index]th field is the value. Every step decodes rather than
+    assumes, so a redeemer-only context, a [Nothing] datum, or a datum with
+    fewer fields fails closed rather than reading whatever is there. *)
+
+type datum_element = Datum_int | Datum_bytes
+
+let datum_field_role = "datum_field_value"
+
+(** The binder [with_datum_field] will introduce, computable in advance.
+
+    Exposed because the body callback has to build a fragment that refers to
+    the variable, and the builder needs that fragment before it can reserve
+    any names. *)
+let datum_field_binder ~scope ~site ~index =
+  binder_name ~scope ~site ~role:datum_field_role ~index
+
+let with_datum_field ~scope ~context_var ~index ~element ~site ~reject ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if index < 0 then
+    error ~code:"A4G-E-DATUM-INDEX"
+      (Printf.sprintf "datum field index must not be negative, got %d" index)
+  else
+    let bound = datum_field_binder ~scope ~site ~index in
+    let* success = body bound in
+    let* b = builder ~scope ~context_var ~success [ site ] in
+    let sp = span site in
+    let n role = fresh b ~role:("datum_bind_" ^ role) ~index site in
+    let* uc_k = n "ctx_uc_k" in
+    let* pair = n "ctx_pair" in
+    let* snd_k = n "ctx_snd_k" in
+    let* fields = n "ctx_fields" in
+    let* s1_k = n "si_tail1_k" in
+    let* s1 = n "si_tail1" in
+    let* s2_k = n "si_tail2_k" in
+    let* s2 = n "si_tail2" in
+    let* si_k = n "si_k" in
+    let* si = n "si" in
+    let* si_uc_k = n "si_uc_k" in
+    let* si_pair = n "si_pair" in
+    let* si_snd_k = n "si_snd_k" in
+    let* si_fields = n "si_fields" in
+    let* mb_tail_k = n "maybe_tail_k" in
+    let* mb_tail = n "maybe_tail" in
+    let* mb_k = n "maybe_k" in
+    let* maybe_datum = n "maybe" in
+    let* mb_uc_k = n "maybe_uc_k" in
+    let* mb_pair = n "maybe_pair" in
+    let* mb_snd_k = n "maybe_snd_k" in
+    let* mb_fields = n "maybe_fields" in
+    let* datum_k = n "datum_k" in
+    let* datum = n "datum" in
+    let* d_uc_k = n "datum_uc_k" in
+    let* d_pair = n "datum_pair" in
+    let* d_snd_k = n "datum_snd_k" in
+    let* d_fields = n "datum_fields" in
+    let* field_list_k = n "field_list_k" in
+    let* field_list = n "field_list" in
+    let* field_data_k = n "field_data_k" in
+    let* field_data = n "field_data" in
+    let* value_k = n "value_k" in
+    let* value_name = bind_downstream_name b ~role:datum_field_role ~index site in
+    (* [fresh] is deterministic, so this is the same string the body was
+       given; reserving it here is what puts it in the evidence table. *)
+    let* () =
+      if String.equal value_name bound then Ok ()
+      else
+        error ~code:"A4G-E-DATUM-BINDER"
+          "datum field binder name disagreed with the reserved name"
+    in
+    (* Walk [index] tails, then take the head: field 0 is the head of the
+       datum's field list, field n is the head after n tails. *)
+    let* to_field = tails b site ~from_var:d_fields ~n:index ~k:field_list_k in
+    let decode = match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData in
+    let project =
+      Cps_builder.letcont sp s1_k [ s1 ]
+        (Cps_builder.letcont sp s2_k [ s2 ]
+           (Cps_builder.letcont sp si_k [ si ]
+              (Cps_builder.letcont sp si_uc_k [ si_pair ]
+                 (Cps_builder.letcont sp si_snd_k [ si_fields ]
+                    (Cps_builder.letcont sp mb_tail_k [ mb_tail ]
+                       (Cps_builder.letcont sp mb_k [ maybe_datum ]
+                          (Cps_builder.letcont sp mb_uc_k [ mb_pair ]
+                             (Cps_builder.letcont sp mb_snd_k [ mb_fields ]
+                                (Cps_builder.letcont sp datum_k [ datum ]
+                                   (Cps_builder.letcont sp d_uc_k [ d_pair ]
+                                      (Cps_builder.letcont sp d_snd_k [ d_fields ]
+                                         (Cps_builder.letcont sp field_list_k
+                                            [ field_list ]
+                                            (Cps_builder.letcont sp field_data_k
+                                               [ field_data ]
+                                               (Cps_builder.letcont sp value_k
+                                                  [ value_name ] success.body
+                                                  (Cps_builder.prim sp decode
+                                                     [ v sp field_data ] value_k))
+                                               (Cps_builder.prim sp C.PHeadList
+                                                  [ v sp field_list ] field_data_k))
+                                            to_field)
+                                         (Cps_builder.prim sp C.PSndPair
+                                            [ v sp d_pair ] d_snd_k))
+                                      (Cps_builder.prim sp C.PUnConstrData
+                                         [ v sp datum ] d_uc_k))
+                                   (Cps_builder.prim sp C.PHeadList
+                                      [ v sp mb_fields ] datum_k))
+                                (Cps_builder.prim sp C.PSndPair [ v sp mb_pair ]
+                                   mb_snd_k))
+                             (Cps_builder.prim sp C.PUnConstrData
+                                [ v sp maybe_datum ] mb_uc_k))
+                          (Cps_builder.prim sp C.PHeadList [ v sp mb_tail ] mb_k))
+                       (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
+                          mb_tail_k))
+                    (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))
+                 (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k))
+              (Cps_builder.prim sp C.PHeadList [ v sp s2 ] si_k))
+           (Cps_builder.prim sp C.PTailList [ v sp s1 ] s2_k))
+        (Cps_builder.prim sp C.PTailList [ v sp fields ] s1_k)
+    in
+    let body_term =
+      Cps_builder.letcont sp uc_k [ pair ]
+        (Cps_builder.letcont sp snd_k [ fields ] project
+           (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
+        (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k)
+    in
+    Ok
+      (finish b body_term
+         ~spending_guard:
+           { guard_context_var = context_var; guard_site = site;
+             guard_reject = reject; guard_purpose = Guard_spending })
 
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
@@ -3045,7 +3228,7 @@ let allocate_validity_private_names b =
       validity_arity_lower = arity_lower;
       validity_arity_compare = arity_compare }
 
-let validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
+let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
     ~valid_range_data (names : validity_starts_core_names) =
   let range_uc_k = names.validity_range_uc_k in
   let range_pair = names.validity_range_pair in
@@ -3079,7 +3262,7 @@ let validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
                            (Cps_builder.if_ sp (v sp arity_compare) success.body
                               (Cps_builder.error sp reject))
                            (Cps_builder.prim sp C.PLte
-                              [ i sp deadline; v sp arity_lower ] compare_k))
+                              [ deadline_term; v sp arity_lower ] compare_k))
                         (Cps_builder.prim sp C.PUnIData
                            [ v sp arity_lower_data ] lower_k))
                      (Cps_builder.error sp reject))
@@ -3156,13 +3339,14 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
       validity_arity_compare = private_names.validity_arity_compare }
   in
   let body =
-    validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
+    validity_starts_at_or_after_core ~sp ~deadline_term:(i sp deadline)
+      ~reject ~success
       ~valid_range_data:context.raw_valid_range names
   in
   Ok (finish ~owner:(Some context.owner) b body)
 
-let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
-    ~success =
+let validity_starts_at_or_after_gen ~scope ~context_var ~deadline_term ~site
+    ~reject ~success =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -3213,7 +3397,8 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   let core =
     Cps_builder.letcont sp at7_k [ at7 ]
       (Cps_builder.letcont sp range_k [ range ]
-         (validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
+         (validity_starts_at_or_after_core ~sp ~deadline_term:(deadline_term sp)
+            ~reject ~success
             ~valid_range_data:range names)
          (Cps_builder.prim sp C.PHeadList [ v sp at7 ] range_k))
       after_field
@@ -3226,6 +3411,21 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = Guard_spending })
+
+(** The original constant-deadline entry point, unchanged for callers. *)
+let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
+    ~success =
+  validity_starts_at_or_after_gen ~scope ~context_var
+    ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~success
+
+(** [validity_starts_at_or_after] with the deadline read from a bound
+    variable. The variable must hold a decoded integer, which is what
+    {!with_datum_field} produces for [Datum_int]. *)
+let validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var ~site
+    ~reject ~success =
+  let* () = validate_context deadline_var in
+  validity_starts_at_or_after_gen ~scope ~context_var
+    ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
 
 type bounded_value_paid_to_at_least_core_names = {
   paid_outputs_list_k : string;
