@@ -46,6 +46,29 @@ R2 source remains forensic only. No generic canonical array-language
 parser/checker/Array IR/lowering/backend route is accepted. No Karda canonical
 cell may be promoted to L1, L2, L3, or L4 from the old TABLE-shaped evidence.
 
+### Qualification state (2026-08-19)
+
+Cell levels are now derived from recorded evidence rather than asserted.
+`test/family/emit_cell_evidence.ml` compiles all 44 family sources through
+their own public entry points, records artifact digests and twelve shared
+vector outcomes, and probes whether each route rejects malformed and
+semantically invalid input with a location; the census recomputes the source
+digests, joins the observations against expectations it owns, and calls
+`derive_level`. `make test` refreshes and audits this.
+
+All 36 declared implementations sit at **L0 for exactly one reason: no
+independent source review**. Every other fact the ladder asks for holds --
+with a review entry recorded in `test/family/cell_review.json`, all 36 derive
+**L3**, capped below L4 only by publication facts. That is pinned in the
+census self-test, together with the requirement that a `self` reviewer must
+not promote anything.
+
+Two consequences worth naming. Reaching L3 is no longer an engineering task;
+it is a review task, and it is the same blocker as the Karda R5 process
+clause. And the previous L0 claim was never a measurement, so it could not
+have caught a cell declared above its evidence -- it can now, and the gate
+names the cell and both levels when it fails.
+
 | Language | Historical snapshot status | Historical bounded evidence (preserved; not current active status) |
 |----------|--------|-----------------------------------|
 | **PasCard** | **done** (Gate 2 additive v2 route) | Explicit `--language-version 2` canonical FC01/FC03 traverses a located, case-insensitive Pascal-shaped token/parser route, typed PasCore carrying arbitrary-precision `Z.t` values until checked backend conversion, and shared residual/backend fragments. Default and explicit v1 remain byte-identical. FC03 source owns `set of PaymentKeyHash max 3`, `const ... = set(...)`, normalized configured duplicates, and `CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2`; runtime duplicates count once and the ninth signer fails closed. Public/direct artifacts, retained-artifact +/-, exact real map sites, malformed/overflow diagnostics, mixed-case formatter roundtrips, explicit Spending purpose, CLI option-value behavior, and eight-worker public determinism are pinned. FC03 is **51,436** / **35,206** / map **18,956** / flat **561** / double-CBOR **567**, accept CPU **25,702,708**, memory **109,846**; FC01 is **49,469** / **33,949** / map **19,550** / **562** / **568**, accept CPU **16,906,834**, memory **67,755**. Representative rejecting PluC runs are honestly `Uncosted` because exit 1 emits no complete cost line. FC05 remains the established default-v1 located Menhir -> typed PasCore -> RecoveryVault/shared-backend route, with real maps and retained-artifact Claim/Cancel evidence: **73,991** / **53,731** / map **29,138** / **739** / **745**, Claim CPU **17,571,186**, memory **70,521**, Cancel CPU **11,166,251**, memory **44,067**. Its teaching ScriptContext ABI still represents Claim/Cancel as integer redeemer tags. **Approval boundary, not a gate gap:** v2 is additive, explicitly selected, and Spending-only (`PASC-P5-E013` otherwise); default-v2 migration requires approval and ISO/general-purpose Pascal completeness is not claimed. |
