@@ -894,6 +894,86 @@ let compile_datum_deadline_legs ~path ~residual_mode (legs : vector_sc_legs) :
   in
   Compile.compile_from_cps config input
 
+(** Compile the datum-bound vesting shape: the beneficiary (and, when stated,
+    the deadline) are read from the Spending datum at run time, so one
+    artifact serves every agreement.
+
+    Composition follows the fragment API's contract: bindings outermost (the
+    beneficiary at field 0, then the deadline at field 1), legs innermost
+    (validity, then the signer membership). The route carries the S-02
+    spending purpose gate, so a Minting context fails closed. *)
+let compile_family_datum_bound ?(residual_mode = Backend_artifacts.Residual)
+    ~path (legs : Family_policy.legs) :
+    Compile.compile_outcome =
+  let fail message = invalid_arg ("karda family datum bound: " ^ message) in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "karda-datum-vesting") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "datum-vesting-accept" 1))
+  in
+  (* The deadline leg is innermost: it runs only when the beneficiary binder
+     is in scope, which is the whole point of the binding. *)
+  let deadline_leg inner =
+    if legs.Family_policy.deadline_datum then
+      get
+        (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:1
+           ~element:Fragment.Datum_int ~site:(site "datum-deadline" 1)
+           ~reject:"karda: datum deadline unreadable"
+           ~body:(fun deadline ->
+             Fragment.validity_starts_at_or_after_bound ~scope
+               ~context_var:"ctx" ~deadline_var:deadline
+               ~site:(site "datum-vesting-validity" 1)
+               ~reject:"karda: validity lower bound is before the datum deadline"
+               ~success:inner))
+    else
+      match legs.Family_policy.deadline with
+      | None -> inner
+      | Some deadline ->
+          get
+            (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+               ~deadline ~site:(site "datum-vesting-validity" 1)
+               ~reject:"karda: validity lower bound is before the deadline"
+               ~success:inner)
+  in
+  let fragment =
+    get
+      (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:0
+         ~element:Fragment.Datum_bytes ~site:(site "datum-beneficiary" 1)
+         ~reject:"karda: datum beneficiary unreadable"
+         ~body:(fun beneficiary ->
+           let valid = deadline_leg success in
+           Fragment.signer_present_bound ~scope ~context_var:"ctx"
+             ~pkh_var:beneficiary ~site:(site "datum-vesting-signer" 1)
+             ~reject:"karda: the datum beneficiary did not sign" ~success:valid))
+  in
+  let program =
+    Cps_builder.program ~name:"karda-datum-vesting" ~params:[ "ctx" ]
+      ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Backend_config.default () in
+    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
+      emit_source_map = false; residual_mode = Some residual_mode }
+  in
+  let input : Backend_input.t =
+    { program; source_files = [ { path; content = None } ];
+      field_strategy = No_fields; language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Compile.compile_from_cps config input
+
 let compile_vector_sc_legs ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual)
     ?(path = "karda-surface.karda") (legs : vector_sc_legs) :
@@ -1006,6 +1086,12 @@ let compile_auto ?(name = "Karda-surface-residual")
          Tried only when those routes decline, so FC00/FC03/FC07 keep the
          canonical lowering they already have. *)
       (match family_policy_of program with
+       | Some legs when legs.Family_policy.beneficiary ->
+           (* Datum-bound vesting: the beneficiary (and deadline, when stated)
+              are read from the datum, not baked into the artifact. The
+              recogniser refuses every other combination, so this case owns
+              the shape alone. *)
+           compile_family_datum_bound ~path legs
        | Some legs when legs.Family_policy.authority <> None
                         || legs.Family_policy.mints_one ->
            (* FC04: a MINTING validator, so it carries the Minting purpose

@@ -24,6 +24,15 @@ type legs = {
   authorized : string list;
   threshold : int;
   deadline : int option;
+  beneficiary : bool;
+      (** [datum.beneficiary in tx.signatories] -- the signer is read from the
+          Spending datum at run time, so one artifact serves every agreement
+          instead of one per beneficiary. Mutually exclusive with [authorized]:
+          a policy with both is refused rather than half-lowered. *)
+  deadline_datum : bool;
+      (** [tx.validity.from >= datum.deadline] -- the deadline read from the
+          datum alongside a literal [deadline]. At most one of the two forms
+          may appear. *)
   message : string option;
   sha256 : string option;
   authority : (string * int) option;
@@ -156,6 +165,27 @@ let validity_bound env fuel left right =
       Some (Z.to_int k)
   | _ -> None
 
+(** [datum.beneficiary in tx.signatories] -- scalar membership with the needle
+    read from the datum. The recogniser works on the surface syntax while
+    {!Typed.check_program} is what proves the operands type-check
+    (Payment_key_hash against the bounded signer projection), so this only
+    decides shape. *)
+let datum_beneficiary_signed env fuel needle haystack =
+  match (resolve env fuel needle, resolve env fuel haystack) with
+  | ( Some (S.Projection [ "datum"; "beneficiary" ]),
+      Some (S.Projection [ "tx"; "signatories" ]) ) ->
+      true
+  | _ -> false
+
+(** [tx.validity.from >= datum.deadline] -- the bound is the datum deadline
+    rather than a source literal. *)
+let validity_datum_bound env fuel left right =
+  match (resolve env fuel left, resolve env fuel right) with
+  | Some (S.Projection [ "tx"; "validity"; "from" ]),
+    Some (S.Projection [ "datum"; "deadline" ]) ->
+      true
+  | _ -> false
+
 let recognise (program : S.program) : legs option =
   let env =
     List.filter_map
@@ -178,6 +208,7 @@ let recognise (program : S.program) : legs option =
       | None -> None
       | Some parts ->
           let signer = ref None and deadline = ref None and other = ref false in
+          let beneficiary = ref false and deadline_datum = ref false in
           let message = ref None and sha256 = ref None in
           let authority = ref None and minted_one = ref false in
           List.iter
@@ -190,7 +221,16 @@ let recognise (program : S.program) : legs option =
                   | None -> (
                       match validity_bound env fuel left right.S.node with
                       | Some found when !deadline = None -> deadline := Some found
-                      | _ -> other := true))
+                      | Some _ -> other := true
+                      | None ->
+                          if validity_datum_bound env fuel left right then
+                            if !deadline_datum then other := true
+                            else deadline_datum := true
+                          else other := true))
+              | S.Membership (needle, haystack) ->
+                  if datum_beneficiary_signed env fuel needle haystack then
+                    if !beneficiary then other := true else beneficiary := true
+                  else other := true
               | S.Equality_each (left, right) -> (
                   match redeemer_equality env fuel left right with
                   | Some (`Message m) when !message = None -> message := Some m
@@ -213,25 +253,46 @@ let recognise (program : S.program) : legs option =
           else if !message <> None && !sha256 <> None then
             (* One redeemer cannot be both an exact message and a preimage. *)
             None
+          else if !deadline <> None && !deadline_datum then
+            (* Two lower bounds is a different program than one; refuse rather
+               than pick. *)
+            None
           else
-            (* A minting policy has no signer leg: it is a MINTING validator,
-               not a Spending one, so the signer requirement below does not
-               apply to it. *)
-            if !authority <> None || !minted_one then
-              if !signer <> None || !deadline <> None || !message <> None
-                 || !sha256 <> None
-              then None
-              else
-                Some
-                  { authorized = []; threshold = 0; deadline = None;
-                    message = None; sha256 = None; authority = !authority;
-                    mints_one = !minted_one }
-            else
-              match !signer with
-              | None -> None
-              | Some (authorized, threshold) ->
+              (* A minting policy has no signer leg: it is a MINTING validator,
+                 not a Spending one, so the signer requirement below does not
+                 apply to it. *)
+              if !authority <> None || !minted_one then
+                if !signer <> None || !deadline <> None || !message <> None
+                   || !sha256 <> None || !beneficiary || !deadline_datum
+                then None
+                else
                   Some
-                    { authorized; threshold; deadline = !deadline;
-                      message = !message; sha256 = !sha256; authority = None;
-                      mints_one = false })
+                    { authorized = []; threshold = 0; deadline = None;
+                      beneficiary = false; deadline_datum = false;
+                      message = None; sha256 = None; authority = !authority;
+                      mints_one = !minted_one }
+              else if !beneficiary then
+                (* The datum-bound vesting shape: the beneficiary comes from
+                   the datum, optionally with a deadline from the datum or a
+                   literal one. A literal authorized set alongside it is a
+                   different policy, so it is refused here and surfaces as the
+                   checker's located "unknown projection" (the default schema
+                   has no datum fields) rather than being half-lowered. *)
+                if !signer <> None || !message <> None || !sha256 <> None then
+                  None
+                else
+                  Some
+                    { authorized = []; threshold = 0; deadline = !deadline;
+                      beneficiary = true; deadline_datum = !deadline_datum;
+                      message = None; sha256 = None; authority = None;
+                      mints_one = false }
+              else
+                match !signer with
+                | None -> None
+                | Some (authorized, threshold) ->
+                    Some
+                      { authorized; threshold; deadline = !deadline;
+                        beneficiary = false; deadline_datum = false;
+                        message = !message; sha256 = !sha256; authority = None;
+                        mints_one = false })
   | _ -> None

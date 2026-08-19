@@ -84,6 +84,59 @@ let test_unrecognised_conjunct_rejects _ =
   assert_equal None
     (legs_of "unlocked: tx.validity.from >= 1000\nrequire[\"x\"] unlocked\n")
 
+(** The datum-bound vesting shape: the beneficiary and the deadline are
+    read from the datum instead of written into the source. *)
+let test_datum_bound_legs _ =
+  match
+    legs_of
+      "signed: datum.beneficiary in tx.signatories\n\
+       unlocked: tx.validity.from >= datum.deadline\n\
+       ok: signed & unlocked\n\
+       require[\"vesting claim failed\"] ok\n"
+  with
+  | None -> assert_failure "datum-bound vesting should be recognised"
+  | Some legs ->
+      assert_bool "beneficiary leg" legs.FP.beneficiary;
+      assert_bool "datum deadline leg" legs.FP.deadline_datum;
+      assert_equal ~printer:(String.concat ",") [] legs.FP.authorized;
+      assert_equal None legs.FP.deadline
+
+(** A literal deadline beside the datum beneficiary is the same route with
+    one constant operand. *)
+let test_datum_bound_literal_deadline _ =
+  match
+    legs_of
+      "signed: datum.beneficiary in tx.signatories\n\
+       unlocked: tx.validity.from >= 1000\n\
+       ok: signed & unlocked\n\
+       require[\"x\"] ok\n"
+  with
+  | None -> assert_failure "datum beneficiary + literal deadline should be recognised"
+  | Some legs ->
+      assert_bool "beneficiary leg" legs.FP.beneficiary;
+      assert_bool "no datum deadline leg" (not legs.FP.deadline_datum);
+      assert_equal ~printer:(function None -> "none" | Some d -> string_of_int d)
+        (Some 1000) legs.FP.deadline
+
+(** Mixing forms fails closed: a literal authorized set beside the datum
+    beneficiary, or two deadline bounds, is a different program than either
+    leg alone, and refusing beats picking one. *)
+let test_datum_bound_mixing_refused _ =
+  assert_equal None
+    (legs_of
+       "authorized: [\"ben\"]\n\
+        signed: authorized in tx.signatories\n\
+        bound: datum.beneficiary in tx.signatories\n\
+        ok: signed & bound\n\
+        require[\"x\"] ok\n");
+  assert_equal None
+    (legs_of
+       "signed: datum.beneficiary in tx.signatories\n\
+        early: tx.validity.from >= 1000\n\
+        late: tx.validity.from >= datum.deadline\n\
+        ok: signed & early & late\n\
+        require[\"x\"] ok\n")
+
 let suite =
   "karda_family_policy"
   >::: [
@@ -91,6 +144,9 @@ let suite =
          "signer only has no deadline" >:: test_signer_only_has_no_deadline;
          "threshold is carried" >:: test_threshold_is_carried;
          "unrecognised conjunct rejects" >:: test_unrecognised_conjunct_rejects;
+         "datum bound legs" >:: test_datum_bound_legs;
+         "datum bound literal deadline" >:: test_datum_bound_literal_deadline;
+         "datum bound mixing refused" >:: test_datum_bound_mixing_refused;
        ]
 
 let () = run_test_tt_main suite

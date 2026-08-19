@@ -816,6 +816,12 @@ let family_policy_schema ~guard_id ~source ~maximum =
     (fc03_schema ~guard_id ~source ~maximum)
     [ ([ "datum"; "deadline" ], Posix_time);
       ([ "tx"; "validity"; "from" ], Posix_time);
+      (* The datum-bound vesting leg reads its signer out of the datum, so the
+         same schema has to carry the beneficiary for `datum.beneficiary in
+         tx.signatories` to check. Payment_key_hash, not String: the field is
+         bytes and the membership already accepts a scalar key against the
+         signer projection. *)
+      ([ "datum"; "beneficiary" ], Payment_key_hash);
       (* The redeemer as an opaque payload, distinct from FC05's
          [redeemer.action] dispatch selector. Sharing that name would make
          `redeemer.action = "Hello, World!"` read as a nonsense action. *)

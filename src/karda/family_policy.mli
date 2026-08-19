@@ -11,6 +11,11 @@ type legs = {
   authorized : string list;
   threshold : int;
   deadline : int option;
+  beneficiary : bool;
+      (** [datum.beneficiary in tx.signatories] -- signer read from the datum;
+          exclusive with a non-empty [authorized]. *)
+  deadline_datum : bool;
+      (** [tx.validity.from >= datum.deadline] -- exclusive with [deadline]. *)
   message : string option;  (** [redeemer.message = "..."] *)
   sha256 : string option;  (** [sha256' redeemer.message = "hex"] *)
   authority : (string * int) option;
