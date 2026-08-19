@@ -5467,6 +5467,200 @@ let test_w11_b_surface_vesting_programs_distinct _ =
     "W11-B claim and refund are distinct residual programs"
     (claim_arts.uplc_text <> refund_arts.uplc_text)
 
+
+(** C7: the datum(...) binding source used by the C7 tests. The beneficiary
+    and the deadline are read from the spending datum at run time, so the
+    ONE artifact compiled from this source serves every agreement. *)
+let c7_datum_source =
+  "datum(beneficiary(B)::bytes, deadline(D)::int).\n\
+   tx_signed_by(B).\n\
+   tx_lower_bound(D).\n\
+   :- residual_sc.\n"
+
+let c7_vesting_context ~beneficiary ~deadline ~signatories ~validity_lower =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
+    (Cabol_kernel.Sc_fixture.Spending
+       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = deadline; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = beneficiary })
+
+(** C7: compile ONCE, evaluate the same artifact against several datums.
+    Recompiling per case would defeat the point — a constant-folding
+    frontend would pass every case while still baking the beneficiary in.
+    Only the datum and the transaction change between evaluations. *)
+let test_c7_datum_bound_one_artifact_many_contexts _ =
+  let arts =
+    assert_surface_residual_artifacts ~label:"C7 datum-bound"
+      (Surface.compile c7_datum_source)
+  in
+  let eval ctx = Eval_reference.evaluate_validator_with_data arts ctx in
+  assert_bool "C7 accepts datum ben signed by ben"
+    (Eval_reference.is_unit_success
+       (eval
+          (c7_vesting_context ~beneficiary:"ben" ~deadline:1000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  (* A different beneficiary in the datum, same signature: the artifact must
+     now reject, which a baked-in "ben" could not do. *)
+  assert_bool "C7 rejects datum cust signed by ben"
+    (Eval_reference.is_failure
+       (eval
+          (c7_vesting_context ~beneficiary:"cust" ~deadline:1000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "C7 accepts datum cust signed by cust"
+    (Eval_reference.is_unit_success
+       (eval
+          (c7_vesting_context ~beneficiary:"cust" ~deadline:1000
+             ~signatories:[ "cust" ] ~validity_lower:2000)));
+  (* The deadline is read the same way: raising it in the datum makes the
+     same transaction too early, and meeting it accepts again. *)
+  assert_bool "C7 rejects before the datum deadline"
+    (Eval_reference.is_failure
+       (eval
+          (c7_vesting_context ~beneficiary:"ben" ~deadline:5000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "C7 accepts at the datum deadline"
+    (Eval_reference.is_unit_success
+       (eval
+          (c7_vesting_context ~beneficiary:"ben" ~deadline:5000
+             ~signatories:[ "ben" ] ~validity_lower:5000)));
+  (* The datum-bound route still honours the fixture-residual marker. *)
+  let fixture_out = Surface.compile (c7_datum_source ^ "% mode: fixture\n") in
+  (match fixture_out.artifacts with
+  | None -> assert_failure "C7 fixture-residual artifacts"
+  | Some fixture_arts ->
+      assert_equal (Some Backend_artifacts.Fixture_residual)
+        fixture_arts.residual_mode)
+
+(** C7: the route reads a spending datum, so a Minting context has no datum
+    to read and must fail closed — the S-02 purpose gate. *)
+let test_c7_datum_bound_minting_rejected _ =
+  let arts =
+    assert_surface_residual_artifacts ~label:"C7 mint gate"
+      (Surface.compile c7_datum_source)
+  in
+  assert_bool "C7 rejects a Minting context"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (Cabol_kernel.Sc_fixture.to_script_context_data
+             ~signatories:[ "ben" ] ~validity_lower:2000
+             (Cabol_kernel.Sc_fixture.Minting
+                { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+                  lovelace_need = 0 }))))
+
+(** C7: a datum declaration alone is a shape gate, and literal legs compose
+    with bound ones (a constant deadline under a bound beneficiary, and a
+    literal signer under a bound deadline). *)
+let test_c7_datum_shape_gate_and_literals _ =
+  let shape_only = "datum(beneficiary(B)::bytes, deadline(D)::int).\n:- residual_sc.\n" in
+  let arts =
+    assert_surface_residual_artifacts ~label:"C7 shape gate"
+      (Surface.compile shape_only)
+  in
+  assert_bool "C7 shape gate accepts a well-formed spending datum"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (c7_vesting_context ~beneficiary:"ben" ~deadline:1000
+             ~signatories:[] ~validity_lower:0)));
+  let literal_deadline =
+    "datum(beneficiary(B)::bytes).\ntx_signed_by(B).\ntx_lower_bound(1000).\n\
+     :- residual_sc.\n"
+  in
+  let bound_arts =
+    assert_surface_residual_artifacts ~label:"C7 literal deadline"
+      (Surface.compile literal_deadline)
+  in
+  let eval = Eval_reference.evaluate_validator_with_data bound_arts in
+  assert_bool "C7 literal deadline accepts on time"
+    (Eval_reference.is_unit_success
+       (eval
+          (c7_vesting_context ~beneficiary:"ben" ~deadline:1
+             ~signatories:[ "ben" ] ~validity_lower:1000)));
+  assert_bool "C7 literal deadline rejects early"
+    (Eval_reference.is_failure
+       (eval
+          (c7_vesting_context ~beneficiary:"ben" ~deadline:1
+             ~signatories:[ "ben" ] ~validity_lower:999)))
+
+(** C7: an uppercase signer operand with no datum(...) declaration keeps the
+    pre-C7 literal reading. *)
+let test_c7_uppercase_literal_without_datum _ =
+  let arts =
+    assert_surface_residual_artifacts ~label:"C7 literal uppercase"
+      (Surface.compile "tx_signed_by(Ben).\n:- residual_sc.\n")
+  in
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories fx
+  in
+  assert_bool "C7 uppercase literal accepts its signer"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (ctx [ "Ben" ])));
+  assert_bool "C7 uppercase literal rejects another signer"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts (ctx [ "other" ])))
+
+(** C7: diagnostics name a line — an unknown datum variable at its use, a
+    wrongly-typed use at its line, and declaration errors at the datum line. *)
+let assert_c7_located_error ~label source ~line needle =
+  let out = Surface.compile source in
+  assert_bool (label ^ ": no artifacts") (out.artifacts = None);
+  let clog_diags =
+    List.filter
+      (fun d -> String.equal d.Diagnostic.code "CLOG-RESIDUAL-SC")
+      out.diagnostics
+  in
+  (match clog_diags with
+  | [] -> assert_failure (label ^ ": no CLOG-RESIDUAL-SC diagnostic")
+  | d :: _ ->
+      assert_bool (label ^ ": mentions " ^ needle)
+        (contains_substr (String.lowercase_ascii d.Diagnostic.message)
+           (String.lowercase_ascii needle));
+      (match d.Diagnostic.primary with
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": diagnostic line") line loc.line_start
+      | None -> assert_failure (label ^ ": diagnostic is not located")))
+
+let test_c7_datum_bound_diagnostics _ =
+  let goal = "\n:- residual_sc.\n" in
+  assert_c7_located_error ~label:"C7 unknown datum variable"
+    ("datum(beneficiary(B)::bytes).\ntx_signed_by(X)." ^ goal)
+    ~line:2 "does not bind";
+  assert_c7_located_error ~label:"C7 unknown validity variable"
+    ("datum(beneficiary(B)::bytes).\ntx_lower_bound(Nope)." ^ goal)
+    ~line:2 "does not bind";
+  assert_c7_located_error ~label:"C7 bytes field used as signer"
+    ("datum(deadline(D)::int).\ntx_signed_by(D)." ^ goal)
+    ~line:2 "int field";
+  assert_c7_located_error ~label:"C7 int field used as deadline"
+    ("datum(beneficiary(B)::bytes).\ntx_lower_bound(B)." ^ goal)
+    ~line:2 "bytes field";
+  assert_c7_located_error ~label:"C7 missing kind annotation"
+    ("datum(beneficiary(B))." ^ goal)
+    ~line:1 "annotation";
+  assert_c7_located_error ~label:"C7 lowercase datum variable"
+    ("datum(beneficiary(b)::bytes)." ^ goal)
+    ~line:1 "uppercase";
+  assert_c7_located_error ~label:"C7 bad kind"
+    ("datum(beneficiary(B)::string)." ^ goal)
+    ~line:1 "::bytes or ::int";
+  assert_c7_located_error ~label:"C7 tx_paid_to mix"
+    ("datum(beneficiary(B)::bytes).\ntx_paid_to(ben, 40)." ^ goal)
+    ~line:2 "cannot be combined";
+  assert_c7_located_error ~label:"C7 datum_deadline mix"
+    ("datum(deadline(D)::int).\ntx_lower_bound(datum_deadline)." ^ goal)
+    ~line:2 "cannot be combined";
+  assert_c7_located_error ~label:"C7 duplicate datum facts"
+    ("datum(beneficiary(B)::bytes).\ndatum(beneficiary(B)::bytes)." ^ goal)
+    ~line:2 "duplicate datum";
+  assert_c7_located_error ~label:"C7 validity without a declaration"
+    ("tx_lower_bound(D)." ^ goal)
+    ~line:1 "no datum(...) declaration";
+  assert_c7_located_error ~label:"C7 too many datum fields"
+    ( "datum(a(A)::bytes, b(B)::bytes, c(C)::bytes, d(D)::bytes, e(E)::bytes, \
+       f(F)::bytes, g(G)::bytes, h(H)::bytes, i(I)::bytes, j(J)::bytes)."
+    ^ goal )
+    ~line:1 "at most 8 fields"
+
 module Cardalog_syntax = Cardalog.Syntax
 
 let syntax_parse_ok source =
@@ -5950,6 +6144,17 @@ let suite =
          >:: test_w11_b_surface_vesting_refund;
          "W11-B distinct vesting residual programs"
          >:: test_w11_b_surface_vesting_programs_distinct;
+
+         "C7 datum binding: one artifact, many datums"
+         >:: test_c7_datum_bound_one_artifact_many_contexts;
+         "C7 datum binding rejects a Minting context"
+         >:: test_c7_datum_bound_minting_rejected;
+         "C7 datum shape gate and literal legs"
+         >:: test_c7_datum_shape_gate_and_literals;
+         "C7 uppercase operand stays a literal without datum(...)"
+         >:: test_c7_uppercase_literal_without_datum;
+         "C7 datum binding diagnostics are located"
+         >:: test_c7_datum_bound_diagnostics;
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
