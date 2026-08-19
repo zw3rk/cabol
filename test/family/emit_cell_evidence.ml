@@ -413,6 +413,12 @@ let () =
                            | None -> "absent"
                            | Some outcome -> string_of_outcome outcome));
                         ("artifact_digest", quote artifact_digest);
+                        (* Size is this project's headline cost metric, and
+                           the digest alone cannot say whether two routes
+                           differ by a name or by an order of magnitude. *)
+                        ("artifact_bytes",
+                         string_of_int
+                           (String.length artifacts.Backend_artifacts.uplc_text));
                         ("adapter_root", quote adapter_root);
                         ("results", arr results) ]
                     :: !records)
