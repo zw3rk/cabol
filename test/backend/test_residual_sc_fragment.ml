@@ -3275,6 +3275,81 @@ let test_datum_bound_vesting _ =
     (vesting_context ~beneficiary:"ben" ~deadline:5000 ~signatories:[ "ben" ]
        ~validity_lower:5000)
 
+(** A literal leg and a bound leg in one program.
+
+    The PasCard lane reported that nothing pinned this: the API plainly allows
+    a constant-taking leg inside a [with_datum_field] body, but with no test
+    saying so the lane could not tell intended composition from an accident of
+    the types, and walled the mix out of its frontend rather than invent
+    semantics. That was the right call, and this is the answer to it.
+
+    The policy is one a real agreement wants — the beneficiary named by the
+    datum releases the funds, but only with a fixed custodian co-signing, and
+    only after the datum's deadline. Half of that is per-agreement and half is
+    per-deployment, which is exactly why both kinds of operand have to sit in
+    one program. *)
+let datum_bound_with_literal_cosigner () =
+  let sc = scope () in
+  F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
+    ~element:F.Datum_bytes ~site:(site "mix-beneficiary" 90)
+    ~reject:"datum beneficiary unreadable"
+    ~body:(fun beneficiary ->
+      F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:1
+        ~element:F.Datum_int ~site:(site "mix-deadline" 91)
+        ~reject:"datum deadline unreadable"
+        ~body:(fun deadline ->
+          let done_f = get (F.unit_success ~scope:sc ~site:(site "mix-finish" 92)) in
+          let valid =
+            get
+              (F.validity_starts_at_or_after_bound ~scope:sc ~context_var:"ctx"
+                 ~deadline_var:deadline ~site:(site "mix-validity" 93)
+                 ~reject:"before the datum deadline" ~success:done_f)
+          in
+          (* The literal leg, nested inside both bindings. *)
+          let custodian =
+            get
+              (F.signer_present ~scope:sc ~context_var:"ctx"
+                 ~pkh:(Bytes.of_string "cust") ~site:(site "mix-custodian" 94)
+                 ~reject:"custodian did not co-sign" ~success:valid)
+          in
+          F.signer_present_bound ~scope:sc ~context_var:"ctx"
+            ~pkh_var:beneficiary ~site:(site "mix-beneficiary-signer" 95)
+            ~reject:"datum beneficiary did not sign" ~success:custodian))
+
+let test_datum_bound_with_literal_cosigner _ =
+  let fragment = get (datum_bound_with_literal_cosigner ()) in
+  let arts, _ = assert_artifacts fragment "datum_bound_mixed.uplc" in
+  (* The literal is baked in and must be there; the bound one must not. *)
+  assert_bool "the literal custodian is part of the program"
+    (uplc_contains arts "63757374");
+  assert_bool "the datum beneficiary is still not baked in"
+    (not (uplc_contains arts "62656e"));
+  (* Both signatures, after the datum's deadline. *)
+  assert_success_eval arts
+    (vesting_context ~beneficiary:"ben" ~deadline:1000
+       ~signatories:[ "ben"; "cust" ] ~validity_lower:2000);
+  (* The datum's beneficiary alone is not enough: the custodian is required
+     by the program regardless of what the datum says. *)
+  assert_failure_eval arts
+    (vesting_context ~beneficiary:"ben" ~deadline:1000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  (* ...and the custodian alone is not enough either. *)
+  assert_failure_eval arts
+    (vesting_context ~beneficiary:"ben" ~deadline:1000 ~signatories:[ "cust" ]
+       ~validity_lower:2000);
+  (* The bound half still tracks the datum: a different agreement needs a
+     different beneficiary signature, with the same custodian. *)
+  assert_success_eval arts
+    (vesting_context ~beneficiary:"alice" ~deadline:1000
+       ~signatories:[ "alice"; "cust" ] ~validity_lower:2000);
+  assert_failure_eval arts
+    (vesting_context ~beneficiary:"alice" ~deadline:1000
+       ~signatories:[ "ben"; "cust" ] ~validity_lower:2000);
+  (* The bound deadline still applies to the mixed program. *)
+  assert_failure_eval arts
+    (vesting_context ~beneficiary:"ben" ~deadline:5000
+       ~signatories:[ "ben"; "cust" ] ~validity_lower:2000)
+
 (** The route reads a spending datum, so it must carry the S-02 spending gate:
     a Minting context has no datum to read and must fail closed rather than
     walking whatever sits at that field index. *)
@@ -3342,6 +3417,8 @@ let suite =
          "datum-bound vesting: one artifact, many datums"
          >:: test_datum_bound_vesting;
          "datum-bound route is purpose gated"
-         >:: test_datum_bound_is_purpose_gated ]
+         >:: test_datum_bound_is_purpose_gated;
+         "datum-bound composes with a literal leg"
+         >:: test_datum_bound_with_literal_cosigner ]
 
 let () = run_test_tt_main suite
