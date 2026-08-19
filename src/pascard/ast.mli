@@ -65,6 +65,14 @@ type cardano_predicate =
       (** FC04: this TxOutRef must be spent, which makes the mint one-shot. *)
   | Cardano_mints_one
       (** FC04: the policy must mint exactly one token. *)
+  | Cardano_signed_by_datum of string * int
+      (** The required signer is field [snd] (0-based) of the spending datum,
+          decoded as bytes, instead of a literal baked into the artifact.
+          Field name and index come from the record named in
+          [params <name>: <Record>]; resolved at parse time. *)
+  | Cardano_validity_datum of string * int
+      (** The validity lower bound is field [snd] (0-based) of the spending
+          datum, decoded as an integer, instead of a literal. *)
 (** Canonical Wirth-shaped predicates backed by the residual ScriptContext
     builders. Names retain their source spelling. *)
 

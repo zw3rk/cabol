@@ -1,0 +1,12 @@
+# One artifact, many agreements: the beneficiary and deadline are read from
+# the spending datum at run time instead of being baked into the script.
+# Datum shape: Constr 0 [B beneficiary; I deadline] (V3 spending).
+program Vesting;
+type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
+params Datum: VestingDatum; Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.

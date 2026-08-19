@@ -78,6 +78,13 @@ let pp_cardano_predicate = function
   | Cardano_authority (tx, index) ->
       Printf.sprintf "require-authority %s %d" tx index
   | Cardano_mints_one -> "require-mints-one"
+  | Cardano_signed_by_datum (field, _) ->
+      (* Display only: the datum parameter keeps its canonical spelling
+          [Datum]; the round-trip Wirth formatter refuses this predicate
+          because the typed [params] binding is not carried in the AST. *)
+      Printf.sprintf "require Context.Tx.SignedBy(Datum.%s)" field
+  | Cardano_validity_datum (field, _) ->
+      Printf.sprintf "require Context.Validity.StartsAtOrAfter(Datum.%s)" field
 
 let rec pp_stmt (s : stmt) : string =
   match s with
@@ -304,6 +311,13 @@ module Wirth = struct
             Ok (Printf.sprintf "require-authority %s %s" tx index)
         | Error e, _ | _, Error e -> Error e)
     | Cardano_mints_one -> Ok "require-mints-one"
+    | Cardano_signed_by_datum (field, _)
+    | Cardano_validity_datum (field, _) ->
+        Error
+          (Printf.sprintf
+             "datum-bound predicate on field %S needs the typed datum \
+              parameter ('params Datum: <Record>; …'), which the host AST \
+              does not carry; re-format from source" field)
 
   let expr_precedence = function
     | Add _ -> 2

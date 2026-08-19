@@ -470,6 +470,8 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
         ~scope_name:"pascard-fc04-mint" ~accept_site:"fc04-accept"
         ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
         ~mint_one:mints_one ?authority ()
+  | Lower.Datum_bound { beneficiary; deadline } ->
+      Datum_bound.compile ~beneficiary ~deadline ()
 
 module Typed_surface = Pascore
 module Typed_bridge = Surface_bridge

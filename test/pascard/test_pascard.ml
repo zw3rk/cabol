@@ -2104,6 +2104,296 @@ let test_c06_live_sc _ =
            (Eval_reference.string_of_outcome ev_lov))
         (Eval_reference.is_failure ev_lov)
 
+(* -------------------------------------------------------------------------- *)
+(* WO 2026-08-19: datum binding — one artifact, many agreements               *)
+(* -------------------------------------------------------------------------- *)
+
+(** V3 spending ScriptContext whose datum is [Constr 0 [B beneficiary;
+    I deadline]] and whose tx is signed / validity-bounded as given. Same
+    shape the backend "datum-bound vesting" test pins. *)
+let datum_bound_context ~beneficiary ~deadline ~signatories ~validity_lower =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
+    (Cabol_kernel.Sc_fixture.Spending
+       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = deadline; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = beneficiary })
+
+let datum_bound_eval_unit arts ctx =
+  Eval_reference.is_unit_success
+    (Eval_reference.evaluate_validator_with_data arts ctx)
+
+let datum_bound_eval_reject arts ctx =
+  Eval_reference.is_failure
+    (Eval_reference.evaluate_validator_with_data arts ctx)
+
+(** Compile the fixture ONCE and evaluate the SAME artifact against
+    different datums: accepting for a datum naming ben signed by ben;
+    rejecting when the datum names cust while ben signs (a baked-in "ben"
+    could not reject); accepting again once the signature follows the datum
+    to cust; and the deadline axis — raising it in the datum makes the same
+    transaction too early. Recompiling per case would defeat the point. *)
+let test_datum_bound_vesting_one_artifact_many_datums _ =
+  match Pascard.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
+  | Error m -> assert_failure m
+  | Ok p ->
+      (* The plan names the record fields with their 0-based datum indices. *)
+      (match Pascard.Lower.lower_program p with
+      | Ok
+          (Pascard.Lower.Cardano
+             (Pascard.Lower.Datum_bound { beneficiary = Some ("beneficiary", 0);
+                                  deadline = Some ("deadline", 1) })) -> ()
+      | Ok (Pascard.Lower.Cardano other) ->
+          assert_failure
+            ("expected Datum_bound(beneficiary=(beneficiary,0), \
+             deadline=(deadline,1)); got: "
+             ^ (match other with
+                | Pascard.Lower.Scalar { signers; deadline; paid } ->
+                    Printf.sprintf "Scalar(signers=%s,deadline=%s,paid=%s)"
+                      (String.concat "," signers)
+                      (match deadline with
+                       | None -> "None" | Some n -> string_of_int n)
+                      (match paid with
+                       | None -> "None"
+                       | Some (a, n) -> Printf.sprintf "(%s,%d)" a n)
+                | Pascard.Lower.Threshold _ -> "Threshold"
+                | Pascard.Lower.Always_accept -> "Always_accept"
+                | Pascard.Lower.Redeemer _ -> "Redeemer"
+                | Pascard.Lower.Minting _ -> "Minting"
+                | Pascard.Lower.Datum_bound { beneficiary; deadline } ->
+                    Printf.sprintf "Datum_bound(beneficiary=%s,deadline=%s)"
+                      (match beneficiary with
+                       | None -> "None"
+                       | Some (f, i) -> Printf.sprintf "(%s,%d)" f i)
+                      (match deadline with
+                       | None -> "None"
+                       | Some (f, i) -> Printf.sprintf "(%s,%d)" f i)))
+      | Ok (Pascard.Lower.Cps _) -> assert_failure "expected a Cardano residual plan"
+      | Error m -> assert_failure ("datum-bound lower failed: " ^ m));
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"datum-bound vesting" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "datum-bound artifacts"
+      in
+      (* One artifact from here on; only datum and transaction change. *)
+      assert_bool "ben-datum + ben-signed accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:1000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "cust-datum + ben-signed rejects"
+        (datum_bound_eval_reject arts
+           (datum_bound_context ~beneficiary:"cust" ~deadline:1000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "cust-datum + cust-signed accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"cust" ~deadline:1000
+              ~signatories:[ "cust" ] ~validity_lower:2000));
+      (* The deadline is read the same way: raising it in the datum makes
+         the same transaction too early, and advancing validity accepts. *)
+      assert_bool "raised datum deadline rejects the same tx"
+        (datum_bound_eval_reject arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:5000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "validity past the raised deadline accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:5000
+              ~signatories:[ "ben" ] ~validity_lower:5000))
+
+(** The route reads a spending datum, so the S-02 gate must fail closed on a
+    Minting context: there is no datum to walk. A datum-bound source stamped
+    [purpose minting] is refused at compile time outright. *)
+let test_datum_bound_vesting_minting_gate _ =
+  match Pascard.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"datum-bound minting gate" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "datum-bound artifacts"
+      in
+      assert_bool "minting context fails closed"
+        (datum_bound_eval_reject arts
+           (Cabol_kernel.Sc_fixture.to_script_context_data
+              ~signatories:[ "ben" ] ~validity_lower:2000
+              (Cabol_kernel.Sc_fixture.Minting
+                 { currency_symbol = "pol"; redeemer_int = 0;
+                   lovelace_have = 0; lovelace_need = 0 })));
+      (* The same legs under [purpose minting] never compile: the plan is a
+         Spending residual and the effective-purpose check refuses it. *)
+      let minting_src =
+        String.concat "\n"
+          [ "program VestingMint;";
+            "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+            "params Datum: VestingDatum; Context";
+            "purpose minting";
+            "begin";
+            "  require Context.Tx.SignedBy(Datum.beneficiary);";
+            "  require Context.Validity.StartsAtOrAfter(Datum.deadline);";
+            "  accept";
+            "end.";
+            "" ]
+      in
+      match Pascard.Parse.of_string minting_src with
+      | Error m -> assert_failure ("datum-bound minting source parses: " ^ m)
+      | Ok mp ->
+          let mout = Pascard.compile_program mp in
+          assert_bool "minting-stamped datum-bound compile refused"
+            (Diagnostic.has_error mout.diagnostics)
+
+(** The datum surface keeps its line-oriented twin: headers + requires
+    without [begin]/[end.], parsed by the same Menhir grammar. *)
+let test_datum_bound_line_form_parses _ =
+  let src =
+    String.concat "\n"
+      [ "program VestingLines";
+        "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+        "params Datum: VestingDatum; Context";
+        "require Context.Tx.SignedBy(Datum.beneficiary)";
+        "require Context.Validity.StartsAtOrAfter(Datum.deadline)";
+        "accept";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("line form parses: " ^ m)
+  | Ok p ->
+      (match Pascard.Lower.lower_program p with
+      | Ok
+          (Pascard.Lower.Cardano
+             (Pascard.Lower.Datum_bound { beneficiary = Some ("beneficiary", 0);
+                                  deadline = Some ("deadline", 1) })) -> ()
+      | other ->
+          assert_failure
+            ("line form lowers to the same datum-bound plan; got: "
+             ^ (match other with
+                | Ok (Pascard.Lower.Cardano _) | Ok (Pascard.Lower.Cps _) -> "other plan"
+                | Error m -> m)));
+      assert_artifacts_ok ~label:"datum-bound line form"
+        (Pascard.compile_program p)
+
+(** Diagnostics stay located (PASC-E22xx, line, and the offending name).
+    The bad require is on physical line 6 of each source. *)
+let test_datum_bound_unknown_field_located _ =
+  let src =
+    String.concat "\n"
+      [ "program VestingBad";
+        "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+        "params Datum: VestingDatum; Context";
+        "purpose spending";
+        "begin";
+        "  require Context.Tx.SignedBy(Datum.signer);";
+        "  require Context.Validity.StartsAtOrAfter(Datum.deadline);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Ok _ -> assert_failure "unknown datum field should fail"
+  | Error msg ->
+      assert_bool "unknown field has stable code"
+        (contains_substr msg "PASC-E2201");
+      assert_bool "unknown field is located at line 6"
+        (contains_substr msg "line 6");
+      assert_bool "unknown field names the field" (contains_substr msg "signer");
+      assert_bool "unknown field names the record"
+        (contains_substr msg "VestingDatum")
+
+let test_datum_bound_wrong_field_type_located _ =
+  (* deadline is a PosixTime field; SignedBy reads a PubKeyHash field. *)
+  let src =
+    String.concat "\n"
+      [ "program VestingBadType";
+        "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+        "params Datum: VestingDatum; Context";
+        "purpose spending";
+        "begin";
+        "  require Context.Tx.SignedBy(Datum.deadline);";
+        "  require Context.Validity.StartsAtOrAfter(Datum.deadline);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Ok _ -> assert_failure "wrong datum field type should fail"
+  | Error msg ->
+      assert_bool "wrong type has stable code"
+        (contains_substr msg "PASC-E2202");
+      assert_bool "wrong type is located at line 6"
+        (contains_substr msg "line 6");
+      assert_bool "wrong type names the field"
+        (contains_substr msg "deadline");
+      assert_bool "wrong type names what the require reads"
+        (contains_substr msg "PubKeyHash")
+
+(** A datum reference with no typed datum parameter, and one whose type is
+    not a declared record, are both refused with the [params] line. *)
+let test_datum_bound_missing_binding_located _ =
+  let no_param =
+    String.concat "\n"
+      [ "program VestingNoParam";
+        "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+        "params Context";
+        "begin";
+        "  require Context.Tx.SignedBy(Datum.beneficiary);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  (match Pascard.Parse.of_string no_param with
+  | Ok _ -> assert_failure "datum ref without binding should fail"
+  | Error msg ->
+      assert_bool "missing binding has stable code"
+        (contains_substr msg "PASC-E2203");
+      assert_bool "missing binding is located at the require line"
+        (contains_substr msg "line 5"));
+  let bad_type =
+    String.concat "\n"
+      [ "program VestingBadType";
+        "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+        "params Datum: NoSuchDatum; Context";
+        "begin";
+        "  require Context.Tx.SignedBy(Datum.beneficiary);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string bad_type with
+  | Ok _ -> assert_failure "unknown datum record type should fail"
+  | Error msg ->
+      assert_bool "unknown record type has stable code"
+        (contains_substr msg "PASC-E2203");
+      assert_bool "unknown record type is located at the params line"
+        (contains_substr msg "line 3");
+      assert_bool "unknown record type names the type"
+        (contains_substr msg "NoSuchDatum")
+
+(** The existing literal forms keep working alongside the new binding
+    (additive): the FC01-shaped literal source still lowers to [Scalar]. *)
+let test_datum_bound_literal_forms_still_scalar _ =
+  let src =
+    String.concat "\n"
+      [ "program CanonicalClaim;";
+        "begin";
+        "  require Context.Tx.SignedBy(ben);";
+        "  require Context.Validity.StartsAtOrAfter(1000);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("literal form parses: " ^ m)
+  | Ok p -> (
+      match Pascard.Lower.lower_program p with
+      | Ok (Pascard.Lower.Cardano (Pascard.Lower.Scalar { signers = [ "ben" ]; _ }) ) -> ()
+      | other ->
+          assert_failure
+            ("literal form stays Scalar; got: "
+             ^ (match other with
+                | Ok (Pascard.Lower.Cardano _) | Ok (Pascard.Lower.Cps _) -> "other plan"
+                | Error m -> m)))
+
 (** PASC-0: Menhir path accepts core surface without RD fallback. *)
 (* PASC-0/2: require-ne + if-ne residual invert PEq. *)
 let test_require_ne_and_if_ne _ =
@@ -9117,6 +9407,20 @@ let suite =
          >:: test_c01_fixture_bound_vars_accept_reject;
          "PASC-3: C01 live case SC accept/reject" >:: test_c01_live_case_sc;
          "PASC-3: C06 live mint SC" >:: test_c06_live_sc;
+         "WO 2026-08-19: datum-bound vesting — one artifact, many datums"
+         >:: test_datum_bound_vesting_one_artifact_many_datums;
+         "WO 2026-08-19: datum-bound route fails closed on Minting"
+         >:: test_datum_bound_vesting_minting_gate;
+         "WO 2026-08-19: datum-bound line form parses"
+         >:: test_datum_bound_line_form_parses;
+         "WO 2026-08-19: unknown datum field is located"
+         >:: test_datum_bound_unknown_field_located;
+         "WO 2026-08-19: wrong datum field type is located"
+         >:: test_datum_bound_wrong_field_type_located;
+         "WO 2026-08-19: missing/unknown datum binding is located"
+         >:: test_datum_bound_missing_binding_located;
+         "WO 2026-08-19: literal forms still lower to Scalar"
+         >:: test_datum_bound_literal_forms_still_scalar;
          "PASC-2: DA unbound Var" >:: test_definite_assignment_unbound;
          "PASC-2: DA let binds" >:: test_definite_assignment_let_ok;
          "PASC-2: DA if branch use" >:: test_definite_assignment_if_both_branches;

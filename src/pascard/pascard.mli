@@ -71,6 +71,14 @@ module Ast : sig
     | Cardano_redeemer_sha256 of string
     | Cardano_authority of string * int
     | Cardano_mints_one
+    | Cardano_signed_by_datum of string * int
+        (** The required signer is field [snd] (0-based) of the spending
+            datum, decoded as bytes, instead of a literal baked into the
+            artifact. Declared via [params <name>: <Record>] plus
+            [require Context.Tx.SignedBy(<name>.<PubKeyHash field>)]. *)
+    | Cardano_validity_datum of string * int
+        (** The validity lower bound is field [snd] (0-based) of the spending
+            datum, decoded as an integer, instead of a literal. *)
 
   type stmt =
     | Accept
@@ -167,6 +175,16 @@ module Lower : sig
         signers : string list;
       }
     | Minting of { authority : (string * int) option; mints_one : bool }
+    | Datum_bound of {
+        beneficiary : (string * int) option;
+            (** (field name, 0-based datum index), decoded as bytes. *)
+        deadline : (string * int) option;
+            (** (field name, 0-based datum index), decoded as an integer. *)
+      }
+        (** The vesting operands are read from the V3 spending datum
+            ([Constr 0 [B beneficiary; I deadline]]) at run time, so one
+            compiled artifact serves every agreement. Datum-bound legs
+            compose with each other only. *)
 
   type lowered_program =
     | Cps of Cabol_cps.Cps_ast.program
@@ -174,6 +192,23 @@ module Lower : sig
 
   val lower_program : Ast.program -> (lowered_program, string) result
   val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
+end
+
+(** {1 Datum-bound residual (one artifact, many agreements)} *)
+
+module Datum_bound : sig
+  (** Compile the [Lower.Datum_bound] plan — beneficiary PubKeyHash and
+      deadline PosixTime read from the V3 spending datum at run time —
+      through [Cabol_backend.Residual_sc_fragment.with_datum_field] /
+      [signer_present_bound] / [validity_starts_at_or_after_bound]. The
+      route carries the S-02 Spending purpose gate, so a Minting context
+      fails closed. *)
+
+  val compile :
+    beneficiary:(string * int) option ->
+    deadline:(string * int) option ->
+    unit ->
+    Cabol_backend.Compile.compile_outcome
 end
 
 (** {1 Line-oriented surface (C01 step 5+)} *)
