@@ -37,8 +37,18 @@ type error = {
 
 type fragment
 
-(** S-02: which script purpose a finalized route requires. *)
-type guard_purpose = Guard_spending | Guard_minting
+(** S-02: which script purpose a finalized route requires.
+
+    All six V3 purposes. The type carried only Spending and Minting at first,
+    which left four frontends each writing the same located refusal for the
+    other four — a limitation of this module, worked around four times. *)
+type guard_purpose =
+  | Guard_spending
+  | Guard_minting
+  | Guard_rewarding
+  | Guard_certifying
+  | Guard_voting
+  | Guard_proposing
 
 val make_scope : string -> (scope, error) result
 val scope : string -> (scope, error) result
@@ -221,6 +231,27 @@ val with_datum_field :
   site:site ->
   reject:string ->
   body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** Declare the script's purpose without reading anything else.
+
+    The gate used to be reachable only as a side effect of a leg that wanted
+    something else — [signer_present] records Spending, a redeemer binding or
+    a mint fact records Minting, [with_decoded_context] records what it is
+    told but decodes TxInfo on the way. A minting policy whose every leg is a
+    signature check therefore had no way to state its purpose at its true
+    cost, and two frontends refused to compile one rather than mis-gate it.
+
+    This is the gate alone. It composes like any leg, and since the outermost
+    explicit guard wins, wrapping a composition declares the purpose of the
+    whole program whatever the inner legs record. *)
+val declare_purpose :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
   (fragment, error) result
 
 (** {1 Binding the redeemer}

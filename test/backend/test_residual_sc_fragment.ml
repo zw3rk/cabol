@@ -3516,6 +3516,97 @@ let test_non_v3_target_is_refused _ =
   let out = attempt Backend_config.Cardano_uplc_v3 in
   assert_bool "V3 must still compile" (out.Compile.artifacts <> None)
 
+(** A purpose can be declared without reading anything else.
+
+    Reported independently by the CardaLog and Karda lanes: the gate was
+    reachable only as a side effect of a leg that wanted something else, so a
+    minting policy whose every leg is a signature check could not state that
+    it was a minting policy. Both frontends refused to compile one rather
+    than emit a mis-gated program, which was the right call and left the
+    policy unwritable. *)
+let test_declare_purpose_alone _ =
+  let build purpose =
+    let sc = scope () in
+    let done_f = get (F.unit_success ~scope:sc ~site:(site "dp-finish" 101)) in
+    let signed =
+      get
+        (F.signer_present ~scope:sc ~context_var:"ctx"
+           ~pkh:(Bytes.of_string "ben") ~site:(site "dp-signer" 102)
+           ~reject:"missing signer" ~success:done_f)
+    in
+    get
+      (F.declare_purpose ~purpose ~scope:sc ~context_var:"ctx"
+         ~site:(site "dp-declare" 103) ~reject:"wrong purpose"
+         ~success:signed)
+  in
+  let minting ~signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  let spending ~signatories =
+    vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
+      ~validity_lower:2000
+  in
+  (* A minting policy of pure signature checks, which is what could not be
+     said before: signer_present records Spending, and the declaration
+     overrides it. *)
+  let mint_arts, _ = assert_artifacts (build F.Guard_minting) "declare_mint.uplc" in
+  assert_success_eval mint_arts (minting ~signatories:[ "ben" ]);
+  assert_failure_eval mint_arts (minting ~signatories:[ "cust" ]);
+  assert_failure_eval mint_arts (spending ~signatories:[ "ben" ]);
+  (* The same legs declared Spending gate the other way. *)
+  let spend_arts, _ = assert_artifacts (build F.Guard_spending) "declare_spend.uplc" in
+  assert_success_eval spend_arts (spending ~signatories:[ "ben" ]);
+  assert_failure_eval spend_arts (minting ~signatories:[ "ben" ])
+
+(** The two precedence rules agree.
+
+    [finish] keeps the outermost explicit guard; [with_decoded_context] used
+    to let a guard carried by its callback beat the [~purpose] it requires,
+    so a mandatory declaration was silently ignored. Pinned from the outside:
+    a Minting declaration wrapping a Spending-recording leg gates Minting,
+    by either route. *)
+let test_purpose_precedence_agrees _ =
+  let minting =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  (* Route 1: declare_purpose over a Spending-recording leg. *)
+  let sc1 = scope () in
+  let done1 = get (F.unit_success ~scope:sc1 ~site:(site "pp-fin1" 104)) in
+  let signed1 =
+    get
+      (F.signer_present ~scope:sc1 ~context_var:"ctx"
+         ~pkh:(Bytes.of_string "ben") ~site:(site "pp-sig1" 105)
+         ~reject:"missing signer" ~success:done1)
+  in
+  let via_declare =
+    get
+      (F.declare_purpose ~purpose:F.Guard_minting ~scope:sc1 ~context_var:"ctx"
+         ~site:(site "pp-dec" 106) ~reject:"wrong purpose" ~success:signed1)
+  in
+  let a1, _ = assert_artifacts via_declare "prec_declare.uplc" in
+  assert_success_eval a1 minting;
+  (* Route 2: with_decoded_context declaring Minting over the same shape. *)
+  let sc2 = scope () in
+  let via_context =
+    get
+      (F.with_decoded_context ~purpose:F.Guard_minting ~scope:sc2
+         ~context_var:"ctx" ~decoder_use_site:(site "pp-dec2" 107)
+         ~stable_projection_site:None ~reject:"wrong purpose"
+         ~body:(fun context ->
+           let done2 = get (F.unit_success ~scope:sc2 ~site:(site "pp-fin2" 108)) in
+           F.signer_present_in_context ~context ~pkh:(Bytes.of_string "ben")
+             ~site:(site "pp-sig2" 109) ~reject:"missing signer"
+             ~success:done2))
+  in
+  let a2, _ = assert_artifacts via_context "prec_context.uplc" in
+  assert_success_eval a2 minting
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -3577,6 +3668,9 @@ let suite =
          "redeemer purpose comes from the caller"
          >:: test_redeemer_purpose_comes_from_the_caller;
          "outermost declared purpose wins" >:: test_outermost_purpose_wins;
-         "a non-V3 target is refused" >:: test_non_v3_target_is_refused ]
+         "a non-V3 target is refused" >:: test_non_v3_target_is_refused;
+         "a purpose can be declared alone" >:: test_declare_purpose_alone;
+         "purpose precedence agrees across routes"
+         >:: test_purpose_precedence_agrees ]
 
 let () = run_test_tt_main suite

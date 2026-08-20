@@ -33,7 +33,13 @@ type evidence = {
     The gate proves the ScriptInfo constructor and arity for exactly this
     purpose, so a Spending route rejects a Minting context and a Minting route
     rejects a Spending one. *)
-type guard_purpose = Guard_spending | Guard_minting
+type guard_purpose =
+  | Guard_spending
+  | Guard_minting
+  | Guard_rewarding
+  | Guard_certifying
+  | Guard_voting
+  | Guard_proposing
 
 (** S-02: what a finalized route must prove about ScriptInfo.
 
@@ -1191,18 +1197,29 @@ let with_decoded_context ~purpose ~scope ~context_var
             generated_names = callback.generated_names
                               @ b.local_generated;
             owner = None;
+            (* The declared purpose wins over anything the callback recorded.
+
+               This used to be the other way round: a guard carried by the
+               callback beat the [~purpose] this entry point requires, so a
+               caller that declared Minting and nested a leg recording
+               Spending — [signer_present] records one — silently got a
+               Spending-gated program. The declaration was mandatory and
+               ignored.
+
+               It also disagreed with [finish], which keeps the outermost
+               explicit guard. Two opposite precedence rules in one API is a
+               trap whichever way each is read; they now agree, and the rule
+               is the same in both places: the outermost explicit declaration
+               is the program's purpose.
+
+               This entry point decodes the ScriptContext, so the finalized
+               program must carry a gate; [purpose] is required, so there is
+               always one to record. *)
             spending_guard =
-              (match callback.spending_guard with
-               | Some _ as g -> g
-               | None ->
-                   Some { guard_context_var = context_var;
-                          guard_site = decoder_use_site;
-                          guard_reject = reject;
-                          guard_purpose = purpose });
-            (* This entry point decodes the ScriptContext, so the finalized
-               program must carry a purpose gate. If the callback supplied no
-               guard, [term] refuses to finalize rather than emitting an
-               ungated context-consuming program. *)
+              Some { guard_context_var = context_var;
+                     guard_site = decoder_use_site;
+                     guard_reject = reject;
+                     guard_purpose = purpose };
             decoded_context = Some context_var }
 
 (* A dispatcher has two opaque peer continuations rather than the
@@ -2137,6 +2154,33 @@ let with_datum_field ~scope ~context_var ~index ~element ~site ~reject ~body =
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
              guard_reject = reject; guard_purpose = Guard_spending })
+
+(** Declare the script's purpose without reading anything else.
+
+    Two lanes reported the same hole from different directions. The gate was
+    reachable only as a side effect of legs that wanted something else:
+    [signer_present] records Spending, a redeemer binding or a mint fact
+    records Minting, and [with_decoded_context] records whatever it is told
+    but pays for a full TxInfo decode on the way. So a minting policy whose
+    every leg is a signature check had no way to say it was a minting policy
+    at its true cost, and both frontends refused to compile one rather than
+    emit something mis-gated.
+
+    This is that cost: the gate, and nothing else. It composes like any other
+    leg, and because [finish] keeps the outermost explicit guard, wrapping a
+    composition in it declares the purpose of the whole program regardless of
+    what the inner legs happen to record. *)
+let declare_purpose ~purpose ~scope ~context_var ~site ~reject ~success =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  Ok
+    (finish b success.body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = purpose })
 
 (** {1 Binding the redeemer}
 
@@ -4039,6 +4083,10 @@ let bounded_value_paid_to_at_least ~scope ~context_var
 let purpose_of_guard = function
   | Guard_spending -> Purpose_gate.Spending
   | Guard_minting -> Purpose_gate.Minting
+  | Guard_rewarding -> Purpose_gate.Rewarding
+  | Guard_certifying -> Purpose_gate.Certifying
+  | Guard_voting -> Purpose_gate.Voting
+  | Guard_proposing -> Purpose_gate.Proposing
 
 let spending_gate ~sp ~context_var ~reject ~purpose ~(body : C.term) =
   Purpose_gate.gate_term ~sp ~context_var ~reject

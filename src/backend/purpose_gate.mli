@@ -12,9 +12,22 @@
     as an untouched subtree. No business logic runs before the purpose is
     proven. *)
 
+(** All six V3 script purposes.
+
+    Only Spending and Minting existed here at first, because they were the
+    only ones a residual builder could reach. That left four of the six
+    unstateable, and four frontends each grew their own located refusal for
+    them — the same refusal, written four times, for a limitation that lives
+    here. The gate checks a constructor tag and a field count, and every
+    purpose has both, so there was never a reason for the type to be
+    narrower than the ledger's. *)
 type purpose =
-  | Spending  (** ScriptInfo is [Constr 1 [TxOutRef; Maybe Datum]]. *)
-  | Minting  (** ScriptInfo is [Constr 0 [CurrencySymbol]]. *)
+  | Spending  (** [Constr 1 [TxOutRef; Maybe Datum]] *)
+  | Minting  (** [Constr 0 [CurrencySymbol]] *)
+  | Rewarding  (** [Constr 2 [Credential]] *)
+  | Certifying  (** [Constr 3 [Integer; TxCert]] *)
+  | Voting  (** [Constr 4 [Voter]] *)
+  | Proposing  (** [Constr 5 [Integer; ProposalProcedure]] *)
 
 val gate_term :
   sp:Cps_builder.span ->

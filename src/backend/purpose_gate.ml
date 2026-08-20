@@ -3,7 +3,13 @@
 module C = Cabol_cps.Cps_ast
 module P = Cabol_common.Plutus_v3
 
-type purpose = Spending | Minting
+type purpose =
+  | Spending
+  | Minting
+  | Rewarding
+  | Certifying
+  | Voting
+  | Proposing
 
 let v sp name = Cps_builder.var sp name
 let i sp n = Cps_builder.int sp n
@@ -59,6 +65,10 @@ let gate_names taken count =
 let guard_shape = function
   | Spending -> (P.ScriptInfo.spending_tag, 2)
   | Minting -> (P.ScriptInfo.minting_tag, 1)
+  | Rewarding -> (P.ScriptInfo.rewarding_tag, 1)
+  | Certifying -> (P.ScriptInfo.certifying_tag, 2)
+  | Voting -> (P.ScriptInfo.voting_tag, 1)
+  | Proposing -> (P.ScriptInfo.proposing_tag, 2)
 
 (** Validate ScriptContext field 2 and then run [body] unchanged.
 
