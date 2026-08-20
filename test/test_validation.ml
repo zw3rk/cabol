@@ -518,62 +518,53 @@ END CONTRACT midnight-persistent-hash-call.
   let errors = validation_error_codes code in
   assert_has_error "TARGET016" errors
 
-let role_name = function
-  | Cabol_common.Linkage_role.Datum -> "Datum"
-  | Cabol_common.Linkage_role.Redeemer -> "Redeemer"
-  | Cabol_common.Linkage_role.Transaction -> "Transaction"
+let parse_prog code =
+  match Parse.parse_string ~filename:"linkage.cabol" code with
+  | Ok prog -> prog
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
-let assign_names purpose names =
-  List.map
-    (fun (name, role) -> (name, role_name role))
-    (Cabol_common.Linkage_role.assign purpose names)
+let pieces_of code =
+  let prog = parse_prog code in
+  Cabol_common.Linkage_role.of_records ~skip:[] prog.data.node.linkage_records
 
-(** − A TRANSACTION suffix on the first spending item must not steal
-    TxInfo. Roles are declaration order, not the last word of the name. *)
-let test_linkage_suffix_does_not_assign _ =
-  assert_equal
-    ~printer:(fun xs ->
-      String.concat "; "
-        (List.map (fun (n, r) -> n ^ "=" ^ r) xs))
-    [ ("SALE-TRANSACTION", "Datum");
-      ("SALE-DATUM", "Redeemer");
-      ("SALE-REDEEMER", "Transaction") ]
-    (assign_names Cabol_common.Ast.Spending
-       [ "SALE-TRANSACTION"; "SALE-DATUM"; "SALE-REDEEMER" ])
+let opt = function None -> "None" | Some s -> s
 
-(** + Spending: last three remaining 01s are datum, redeemer, txinfo. *)
-let test_linkage_spending_last_three _ =
-  assert_equal
-    ~printer:(fun xs ->
-      String.concat "; "
-        (List.map (fun (n, r) -> n ^ "=" ^ r) xs))
-    [ ("ALPHA", "Datum"); ("BETA", "Redeemer"); ("GAMMA", "Transaction") ]
-    (assign_names Cabol_common.Ast.Spending [ "ALPHA"; "BETA"; "GAMMA" ])
+let printer_pieces p =
+  Printf.sprintf "ctx=%s tx=%s rdr=%s si=%s datum=%s"
+    (opt p.Cabol_common.Linkage_role.context)
+    (opt p.txinfo) (opt p.redeemer) (opt p.script_info) (opt p.datum)
 
-(** + Minting has no datum slot. Last two items are redeemer, txinfo.
-    A leading alias (or a dummy 01) is ignored. *)
-let test_linkage_minting_last_two _ =
-  assert_equal
-    ~printer:(fun xs ->
-      String.concat "; "
-        (List.map (fun (n, r) -> n ^ "=" ^ r) xs))
-    [ ("ACCOUNT-REDEEMER", "Redeemer");
-      ("ACCOUNT-TX", "Transaction") ]
-    (assign_names Cabol_common.Ast.Minting
-       [ "ACCOUNT-REDEEMER"; "ACCOUNT-TX" ]);
-  assert_equal
-    ~printer:(fun xs ->
-      String.concat "; "
-        (List.map (fun (n, r) -> n ^ "=" ^ r) xs))
-    [ ("CERT-REDEEMER", "Redeemer");
-      ("CERT-TX", "Transaction") ]
-    (assign_names Cabol_common.Ast.Certifying
-       [ "CERT-CERTIFICATE"; "CERT-REDEEMER"; "CERT-TX" ])
-
-let spending_linkage tx_name =
-  Printf.sprintf {|
+let nested_spending = {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. linkage-role-test.
+CONTRACT-ID. nested-sc.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+   05 TX-INFO.
+      10 FILLER PIC X(1).
+   05 THE-REDEEMER.
+      10 FILLER PIC X(1).
+   05 SCRIPT-INFO.
+      10 THE-DATUM.
+         15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        ACCEPT.
+
+END CONTRACT nested-sc.
+|}
+
+let flat_three_01s = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. flat-three.
 SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
@@ -586,20 +577,32 @@ LINKAGE SECTION.
    05 FILLER PIC X(1).
 01 SALE-REDEEMER.
    05 FILLER PIC X(1).
-01 %s.
+01 SALE-TRANSACTION.
    05 FILLER PIC X(1).
 
 PROCEDURE DIVISION.
     MAIN.
         ACCEPT.
 
-END CONTRACT linkage-role-test.
-|} tx_name
+END CONTRACT flat-three.
+|}
 
-(** + A CONTEXT name is just a name. Validation does not refuse it. *)
-let test_linkage_context_name_is_accepted _ =
-  let errors = validation_error_codes (spending_linkage "SALE-CONTEXT") in
-  assert_lacks_error "LINK003" errors
+(** − Three top-level 01s are not the ScriptContext argument. *)
+let test_flat_three_01s_refused _ =
+  let errors = validation_error_codes flat_three_01s in
+  assert_has_error "LINK004" errors
+
+(** + Nested 05s are TxInfo, Redeemer, ScriptInfo/datum. *)
+let test_nested_scriptcontext_pieces _ =
+  let p = pieces_of nested_spending in
+  assert_equal ~printer:(fun s -> s) "SCRIPT-CONTEXT" (opt p.context);
+  assert_equal ~printer:(fun s -> s) "TX-INFO" (opt p.txinfo);
+  assert_equal ~printer:(fun s -> s) "THE-REDEEMER" (opt p.redeemer);
+  assert_equal ~printer:(fun s -> s) "SCRIPT-INFO" (opt p.script_info);
+  assert_equal ~printer:(fun s -> s) "THE-DATUM" (opt p.datum);
+  let errors = validation_error_codes nested_spending in
+  assert_lacks_error "LINK004" errors;
+  ignore printer_pieces
 
 let suite =
   "Validation Tests" >::: [
@@ -632,14 +635,9 @@ let suite =
     >:: test_midnight_rejects_duplicate_entry_point;
     "midnight rejects persistent hash call"
     >:: test_midnight_rejects_persistent_hash_call;
-    "suffix does not assign linkage roles"
-    >:: test_linkage_suffix_does_not_assign;
-    "spending last three 01s are the script argument"
-    >:: test_linkage_spending_last_three;
-    "minting last two 01s are redeemer and txinfo"
-    >:: test_linkage_minting_last_two;
-    "CONTEXT linkage name is accepted"
-    >:: test_linkage_context_name_is_accepted;
+    "flat three 01s are refused" >:: test_flat_three_01s_refused;
+    "nested ScriptContext 05s are Constr fields"
+    >:: test_nested_scriptcontext_pieces;
   ]
 
 let () =

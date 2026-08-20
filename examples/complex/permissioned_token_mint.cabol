@@ -53,13 +53,16 @@
           05 WS-CONTROL-INPUTS       PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 PT-DATUM.
-          05 FILLER             PIC X(1).
-       01 PT-REDEEMER.
-          05 FILLER             PIC X(1).
-       01 PT-TRANSACTION.
-          05 FILLER             PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 PT-TRANSACTION.
+          10 FILLER             PIC X(1).
       *
+       05 PT-REDEEMER.
+          10 FILLER             PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 PT-DATUM.
+          15 FILLER             PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-PT-MINT.
       *    How much is being minted under this policy?

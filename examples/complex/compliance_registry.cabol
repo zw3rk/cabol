@@ -80,31 +80,34 @@
           05 WS-ACTUAL-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 REGISTRY-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 REGISTRY-DATUM.
-          05 ISSUER-PKH          PIC X(28).
-          05 APPROVED-ROOT       PIC X(32).
-          05 TOKEN-POLICY        PIC X(28).
-          05 TOKEN-NAME          PIC X(2).
-      *
-       01 REGISTRY-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 REGISTRY-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-ATTEST-MINT  VALUE 0.
              88 ACT-UPDATE-ROOT  VALUE 1.
-          05 HOLDER-PKH          PIC X(28).
-          05 SIBLING-0           PIC X(32).
-          05 DIR-0               PIC 9(1).
-          05 SIBLING-1           PIC X(32).
-          05 DIR-1               PIC 9(1).
-          05 SIBLING-2           PIC X(32).
-          05 DIR-2               PIC 9(1).
-          05 SIBLING-3           PIC X(32).
-          05 DIR-3               PIC 9(1).
-          05 AMOUNT              PIC S9(18) USAGE COMP-5.
-          05 NEW-ROOT            PIC X(32).
+          10 HOLDER-PKH          PIC X(28).
+          10 SIBLING-0           PIC X(32).
+          10 DIR-0               PIC 9(1).
+          10 SIBLING-1           PIC X(32).
+          10 DIR-1               PIC 9(1).
+          10 SIBLING-2           PIC X(32).
+          10 DIR-2               PIC 9(1).
+          10 SIBLING-3           PIC X(32).
+          10 DIR-3               PIC 9(1).
+          10 AMOUNT              PIC S9(18) USAGE COMP-5.
+          10 NEW-ROOT            PIC X(32).
       *
-       01 REGISTRY-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 REGISTRY-DATUM.
+          15 ISSUER-PKH          PIC X(28).
+          15 APPROVED-ROOT       PIC X(32).
+          15 TOKEN-POLICY        PIC X(28).
+          15 TOKEN-NAME          PIC X(2).
       *
        PROCEDURE DIVISION.
        VALIDATE-REGISTRY.

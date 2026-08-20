@@ -88,23 +88,26 @@
           05 WS-OUT-COUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ORACLE-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 ORACLE-DATUM.
-          05 ORACLE-ADMIN-PKH      PIC X(28).
-          05 APK                   PIC X(48).
-          05 ACCEPTED-DIGEST       PIC X(32).
-          05 REPORT-COUNT          PIC S9(18) USAGE COMP-5.
-      *
-       01 ORACLE-REDEEMER.
-          05 ACTION                PIC 9(1).
+       05 ORACLE-REDEEMER.
+          10 ACTION                PIC 9(1).
              88 ACT-POST-REPORT    VALUE 0.
              88 ACT-ROTATE         VALUE 1.
-          05 NEW-REPORT            PIC X(32).
-          05 AGG-SIG               PIC X(96).
-          05 NEW-APK               PIC X(48).
+          10 NEW-REPORT            PIC X(32).
+          10 AGG-SIG               PIC X(96).
+          10 NEW-APK               PIC X(48).
       *
-       01 ORACLE-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 ORACLE-DATUM.
+          15 ORACLE-ADMIN-PKH      PIC X(28).
+          15 APK                   PIC X(48).
+          15 ACCEPTED-DIGEST       PIC X(32).
+          15 REPORT-COUNT          PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-ORACLE.

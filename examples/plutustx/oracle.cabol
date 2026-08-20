@@ -13,26 +13,29 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-      * DATUM: Oracle data
-       01 ORACLE-DATUM.
-          05 ORACLE-VALUE     PIC S9(18) COMP-5.
-          05 LAST-UPDATED     PIC S9(18) COMP-5.
-          05 ORACLE-OWNER     PIC X(28).
-      *
-      * REDEEMER: Oracle actions
-       01 ORACLE-REDEEMER.
-          05 ACTION           PIC X(10).
+       05 ORACLE-REDEEMER.
+          10 ACTION           PIC X(10).
        88 UPDATE-VALUE VALUE IS "UPDATE".
        88 USE-VALUE VALUE IS "USE".
-          05 NEW-VALUE        PIC S9(18) COMP-5.
-          05 NEW-TIMESTAMP    PIC S9(18) COMP-5.
+          10 NEW-VALUE        PIC S9(18) COMP-5.
+          10 NEW-TIMESTAMP    PIC S9(18) COMP-5.
       *
       * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via
       * the V3 preamble.
-       01 SCRIPT-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
       *
+      * DATUM: Oracle data
+       10 ORACLE-DATUM.
+          15 ORACLE-VALUE     PIC S9(18) COMP-5.
+          15 LAST-UPDATED     PIC S9(18) COMP-5.
+          15 ORACLE-OWNER     PIC X(28).
+      *
+      * REDEEMER: Oracle actions
        PROCEDURE DIVISION.
        VALIDATE-CONTRACT.
       *

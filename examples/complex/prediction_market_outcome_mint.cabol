@@ -36,13 +36,16 @@
           05 WS-MARKET-IN-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 OUTCOME-DATUM.
-          05 FILLER             PIC X(1).
-       01 OUTCOME-REDEEMER.
-          05 FILLER             PIC X(1).
-       01 OUTCOME-TRANSACTION.
-          05 FILLER             PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 OUTCOME-TRANSACTION.
+          10 FILLER             PIC X(1).
       *
+       05 OUTCOME-REDEEMER.
+          10 FILLER             PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 OUTCOME-DATUM.
+          15 FILLER             PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-OUTCOME-MINT.
            CALL "count-tx-inputs-at-script"

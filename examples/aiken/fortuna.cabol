@@ -34,17 +34,20 @@
           05 WS-COMPUTED-HASH  PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER            PIC X(1).
       *
-       01 FORTUNA-DATUM.
-          05 BLOCK-NUMBER      PIC S9(18) USAGE COMP-5.
-          05 NONCE             PIC X(32).
+       05 FORTUNA-REDEEMER.
+          10 NEW-NONCE         PIC X(32).
+          10 PROOF             PIC X(32).
       *
-       01 FORTUNA-REDEEMER.
-          05 NEW-NONCE         PIC X(32).
-          05 PROOF             PIC X(32).
+       05 SCRIPT-INFO.
+
       *
-       01 SCRIPT-TRANSACTION.
-          05 FILLER            PIC X(1).
+       10 FORTUNA-DATUM.
+          15 BLOCK-NUMBER      PIC S9(18) USAGE COMP-5.
+          15 NONCE             PIC X(32).
       *
        PROCEDURE DIVISION.
        VALIDATE-MINING.

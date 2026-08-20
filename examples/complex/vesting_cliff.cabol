@@ -29,19 +29,22 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER             PIC X(1).
       *
-       01 VESTING-DATUM.
-          05 BENEFICIARY-PKH    PIC X(28).
-          05 CLIFF-TIME         PIC S9(18) USAGE COMP-5.
-          05 END-TIME           PIC S9(18) USAGE COMP-5.
-          05 CLIFF-AMOUNT       PIC S9(18) USAGE COMP-5.
-          05 FULL-AMOUNT        PIC S9(18) USAGE COMP-5.
+       05 VESTING-REDEEMER.
+          10 WITHDRAW-AMOUNT    PIC S9(18) USAGE COMP-5.
       *
-       01 VESTING-REDEEMER.
-          05 WITHDRAW-AMOUNT    PIC S9(18) USAGE COMP-5.
+       05 SCRIPT-INFO.
+
       *
-       01 SCRIPT-TRANSACTION.
-          05 FILLER             PIC X(1).
+       10 VESTING-DATUM.
+          15 BENEFICIARY-PKH    PIC X(28).
+          15 CLIFF-TIME         PIC S9(18) USAGE COMP-5.
+          15 END-TIME           PIC S9(18) USAGE COMP-5.
+          15 CLIFF-AMOUNT       PIC S9(18) USAGE COMP-5.
+          15 FULL-AMOUNT        PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-WITHDRAWAL.

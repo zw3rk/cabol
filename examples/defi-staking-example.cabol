@@ -23,25 +23,28 @@
           05 WS-UNLOCK-TIME    PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 STAKING-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-      * DATUM: pool parameters, recorded on-chain.
-       01 STAKING-DATUM.
-          05 STAKED-AMOUNT     PIC S9(18) USAGE COMP-5.
-          05 MIN-STAKE         PIC S9(18) USAGE COMP-5.
-          05 STAKE-TIMESTAMP   PIC S9(18) USAGE COMP-5.
-          05 LOCK-PERIOD       PIC S9(18) USAGE COMP-5.
-          05 PENDING-REWARDS   PIC S9(18) USAGE COMP-5.
-      *
-      * REDEEMER: integer action tag.
-       01 STAKING-REDEEMER.
-          05 ACTION            PIC 9(1).
+       05 STAKING-REDEEMER.
+          10 ACTION            PIC 9(1).
              88 STAKE-TOKENS   VALUE 0.
              88 UNSTAKE-TOKENS VALUE 1.
              88 CLAIM-REWARDS  VALUE 2.
       *
-       01 STAKING-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
       *
+      * DATUM: pool parameters, recorded on-chain.
+       10 STAKING-DATUM.
+          15 STAKED-AMOUNT     PIC S9(18) USAGE COMP-5.
+          15 MIN-STAKE         PIC S9(18) USAGE COMP-5.
+          15 STAKE-TIMESTAMP   PIC S9(18) USAGE COMP-5.
+          15 LOCK-PERIOD       PIC S9(18) USAGE COMP-5.
+          15 PENDING-REWARDS   PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: integer action tag.
        PROCEDURE DIVISION.
        MAIN-VALIDATION.
       *

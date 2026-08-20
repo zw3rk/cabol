@@ -19,25 +19,28 @@
           05 WS-TEMP          PIC 9(9).
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 TX-INFO.
+             15 FEE           PIC 9(9).
       *
-      * DATUM: Test data with arrays and nested structures
-       01 TEST-DATUM.
-          05 CONFIG-DATA.
-             10 MAX-VALUE     PIC 9(9).
-             10 MIN-VALUE     PIC 9(9).
-             10 THRESHOLD     PIC 9(9).
-          05 VALUES OCCURS 10 TIMES.
-             10 VALUE-ITEM    PIC 9(9).
-      *
-      * REDEEMER: Not used
-       01 TEST-REDEEMER.
-          05 FILLER           PIC X(1).
+       05 TEST-REDEEMER.
+          10 FILLER           PIC X(1).
       *
       * SCRIPT CONTEXT
-       01 SCRIPT-TRANSACTION.
-          05 TX-INFO.
-             10 FEE           PIC 9(9).
+       05 SCRIPT-INFO.
+
       *
+      * DATUM: Test data with arrays and nested structures
+       10 TEST-DATUM.
+          15 CONFIG-DATA.
+             20 MAX-VALUE     PIC 9(9).
+             20 MIN-VALUE     PIC 9(9).
+             20 THRESHOLD     PIC 9(9).
+          15 VALUES OCCURS 10 TIMES.
+             20 VALUE-ITEM    PIC 9(9).
+      *
+      * REDEEMER: Not used
        PROCEDURE DIVISION.
        OPTIMIZE-TEST.
       *

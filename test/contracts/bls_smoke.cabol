@@ -14,13 +14,16 @@
           05 WS-DST      PIC X(43) VALUE
               x"424c535f5349475f424c53313233383147325f584d443a5348412d3235365f535357555f524f5f504f505f".
        LINKAGE SECTION.
-       01 D-DATUM.
-          05 APK         PIC X(48).
-          05 MESSAGE     PIC X(32).
-       01 D-RED.
-          05 SIG         PIC X(96).
-       01 D-CTX.
-          05 FILLER      PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 D-CTX.
+          10 FILLER      PIC X(1).
+       05 D-RED.
+          10 SIG         PIC X(96).
+       05 SCRIPT-INFO.
+
+       10 D-DATUM.
+          15 APK         PIC X(48).
+          15 MESSAGE     PIC X(32).
        PROCEDURE DIVISION.
        VALIDATE-BLS.
            IF FUNCTION BLS12-381-FINALVERIFY(

@@ -37,16 +37,19 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
-       01 META-DATUM.
-           05 OWNER-PKH       PIC X(28).
-           05 ROYALTY-PKH     PIC X(28).
-           05 ROYALTY-BPS     PIC S9(18) USAGE COMP-5.
-           05 NFT-NAME        PIC X(32).
-       01 META-REDEEMER.
-           05 FILLER PIC X(1).
-       01 META-TRANSACTION.
-           05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 META-TRANSACTION.
+           10 FILLER PIC X(1).
       *
+       05 META-REDEEMER.
+           10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 META-DATUM.
+           15 OWNER-PKH       PIC X(28).
+           15 ROYALTY-PKH     PIC X(28).
+           15 ROYALTY-BPS     PIC S9(18) USAGE COMP-5.
+           15 NFT-NAME        PIC X(32).
        PROCEDURE DIVISION.
        UPDATE-METADATA.
            VALIDATE SIGNATURE OF OWNER-PKH.

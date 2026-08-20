@@ -83,24 +83,27 @@
            05 WS-IUSD-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 VAULT-DATUM.
-           05 OWNER-PKH         PIC X(28).
-           05 COLLATERAL        PIC S9(18) USAGE COMP-5.
-           05 DEBT              PIC S9(18) USAGE COMP-5.
-           05 OPENED-AT         PIC S9(18) USAGE COMP-5.
+       01 SCRIPT-CONTEXT.
+       05 VAULT-TRANSACTION.
+           10 FILLER PIC X(1).
       *
-       01 VAULT-REDEEMER.
-           05 ACTION-TAG        PIC 9(1).
+       05 VAULT-REDEEMER.
+           10 ACTION-TAG        PIC 9(1).
               88 ACTION-DEPOSIT     VALUE 0.
               88 ACTION-WITHDRAW    VALUE 1.
               88 ACTION-MINT        VALUE 2.
               88 ACTION-BURN        VALUE 3.
               88 ACTION-LIQUIDATE   VALUE 4.
               88 ACTION-CLOSE       VALUE 5.
-           05 ACTION-AMOUNT     PIC S9(18) USAGE COMP-5.
+           10 ACTION-AMOUNT     PIC S9(18) USAGE COMP-5.
       *
-       01 VAULT-TRANSACTION.
-           05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 VAULT-DATUM.
+           15 OWNER-PKH         PIC X(28).
+           15 COLLATERAL        PIC S9(18) USAGE COMP-5.
+           15 DEBT              PIC S9(18) USAGE COMP-5.
+           15 OPENED-AT         PIC S9(18) USAGE COMP-5.
       *
        01 PRICE-FEED.
            05 ROUND-ID          PIC S9(18) USAGE COMP-5.

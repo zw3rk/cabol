@@ -38,13 +38,16 @@
           05 WS-REGISTRY-INS         PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 CR-DATUM.
-          05 FILLER             PIC X(1).
-       01 CR-REDEEMER.
-          05 FILLER             PIC X(1).
-       01 CR-TRANSACTION.
-          05 FILLER             PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 CR-TRANSACTION.
+          10 FILLER             PIC X(1).
       *
+       05 CR-REDEEMER.
+          10 FILLER             PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 CR-DATUM.
+          15 FILLER             PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-CR-MINT.
            COMPUTE WS-MINT-AMOUNT =

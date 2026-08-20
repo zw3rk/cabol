@@ -9,18 +9,21 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
-       01 SIGNERS.
-          05 SIGNER-1 PIC X(56).
-          05 SIGNER-2 PIC X(56).
-          05 SIGNER-3 PIC X(56).
+       01 SCRIPT-CONTEXT.
+       05 CONTEXT.
+          10 TX-SIGNER-1 PIC X(56).
+          10 TX-SIGNER-2 PIC X(56).
+          10 TX-SIGNER-3 PIC X(56).
       *
-       01 ACTION.
-          05 FILLER PIC X(1).
+       05 ACTION.
+          10 FILLER PIC X(1).
       *
-       01 CONTEXT.
-          05 TX-SIGNER-1 PIC X(56).
-          05 TX-SIGNER-2 PIC X(56).
-          05 TX-SIGNER-3 PIC X(56).
+       05 SCRIPT-INFO.
+
+       10 SIGNERS.
+          15 SIGNER-1 PIC X(56).
+          15 SIGNER-2 PIC X(56).
+          15 SIGNER-3 PIC X(56).
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.

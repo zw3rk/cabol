@@ -1,4020 +1,1956 @@
-(program 1.1.0
-(lam ctx
-  [(lam v3_ctx_pair
-     [(lam v3_ctx_fields
-        [(lam POSITION_CONTEXT
-           [(lam v3_ctx_tail1
-              [(lam POSITION_REDEEMER
-                 [(lam v3_ctx_tail2
-                    [(lam v3_scriptInfo
-                       [(lam v3_si_pair
-                          [(lam v3_si_fields
-                             [(lam v3_si_tail
-                                [(lam v3_maybeDatum
-                                   [(lam v3_md_pair
-                                      [(lam v3_md_fields
-                                         [(lam POSITION_DATUM
-                                            [(lam POSITION_SCRIPT
-                                               (force
-                                                 [(force (builtin ifThenElse))
-                                                   [(lam cc_unwrapped_887
-                                                      [(builtin equalsInteger)
-                                                        cc_unwrapped_887
-                                                        (con integer 0)])
-                                                     [(builtin unIData)
-                                                       [(force
-                                                          (builtin headList))
-                                                         [(force
-                                                            (force
-                                                              (builtin sndPair)))
-                                                           [(builtin unConstrData)
-                                                             POSITION_REDEEMER]]]]]
-                                                   (delay
-                                                     (force
-                                                       [(force
-                                                          (builtin ifThenElse))
-                                                         [(lam x_327_int_331
-                                                            [(lam gt_result_332
-                                                               (force
-                                                                 [(force
-                                                                    (builtin ifThenElse))
-                                                                   gt_result_332
-                                                                   (delay
-                                                                    (con bool False))
-                                                                   (delay
-                                                                    (con bool True))]))
-                                                              [(builtin lessThanInteger)
-                                                                (con integer 0)
-                                                                x_327_int_331]])
-                                                           [(builtin unIData)
-                                                             [(force
-                                                                (builtin headList))
-                                                               [(force
-                                                                  (builtin tailList))
-                                                                 [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                   [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]]
-                                                         (delay (error))
-                                                         (delay
-                                                           [(lam time_ctx_pair
-                                                              [(lam time_ctx_fields
-                                                                 [(lam tl_350
-                                                                    [(lam tl_351
-                                                                    [(lam tl_352
-                                                                    [(lam tl_353
-                                                                    [(lam tl_354
-                                                                    [(lam tl_355
-                                                                    [(lam tl_356
-                                                                    [(lam time_vr_data
-                                                                    [(lam time_vr_pair
-                                                                    [(lam time_vr_fields
-                                                                    [(lam time_ub_tail
-                                                                    [(lam time_ub_data
-                                                                    [(lam time_ub_pair
-                                                                    [(lam time_ub_fields
-                                                                    [(lam time_ext_data
-                                                                    [(lam time_ext_pair
-                                                                    [(lam time_ext_fields
-                                                                    [(lam time_val_data
-                                                                    [(lam time_range_end
-                                                                    [(lam expiry_334_int_335
-                                                                    [(lam time_valid_337
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    time_valid_337
-                                                                    (delay
-                                                                    [(lam ignore_418
-                                                                    [(lam WS_NEW_UNDERLYING
-                                                                    [(lam WS_NEW_SUPPLY
-                                                                    [(lam WS_EXPECTED_MINT_uw_416
-                                                                    [(lam WS_OUT_COUNT
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam eq_result_59
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    eq_result_59
-                                                                    (delay
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (con bool True))]))
-                                                                    [(builtin equalsInteger)
-                                                                    WS_OUT_COUNT
-                                                                    (con integer 1)]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam pair_97
-                                                                    [(lam txfields_91
-                                                                    [(lam tl_92
-                                                                    [(lam tl_93
-                                                                    [(lam ash_outs_d_61
-                                                                    [(lam ash_outs_l_62
-                                                                    [(lam ash_out_63
-                                                                    [(lam pair_86
-                                                                    [(lam ash_out_fields_64
-                                                                    [(lam ash_addr_65
-                                                                    [(lam ash_addr_pair_66
-                                                                    [(lam ash_addr_fields_67
-                                                                    [(lam ash_pc_68
-                                                                    [(lam ash_pc_pair_69
-                                                                    [(lam ash_pc_tag_70
-                                                                    [(lam ash_is_script_73
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    ash_is_script_73
-                                                                    (delay
-                                                                    [(lam ash_pc_fields_71
-                                                                    [(lam ash_hash_72
-                                                                    [(lam ash_hash_eq_74
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    ash_hash_eq_74
-                                                                    (delay
-                                                                    [(lam adatum_f_121
-                                                                    [(lam adatum_f_124
-                                                                    [(lam adatum_nil_108
-                                                                    [(lam adatum_l_125
-                                                                    [(lam adatum_l_126
-                                                                    [(lam adatum_l_127
-                                                                    [(lam adatum_l_128
-                                                                    [(lam adatum_l_129
-                                                                    [(lam adatum_l_130
-                                                                    [(lam adatum_l_131
-                                                                    [(lam adatum_l_132
-                                                                    [(lam adatum_l_133
-                                                                    [(lam adatum_l_134
-                                                                    [(lam adatum_l_135
-                                                                    [(lam adatum_exp_111
-                                                                    [(lam pair_155
-                                                                    [(lam txfields_149
-                                                                    [(lam tl_150
-                                                                    [(lam tl_151
-                                                                    [(lam outputs_d_100
-                                                                    [(lam outputs_l_101
-                                                                    [(lam txout_102
-                                                                    [(lam pair_144
-                                                                    [(lam outfields_103
-                                                                    [(lam tl_139
-                                                                    [(lam tl_140
-                                                                    [(lam outdatum_104
-                                                                    [(lam dpair_105
-                                                                    [(lam dfields_106
-                                                                    [(lam adatum_107
-                                                                    [(lam eq_112
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    eq_112
-                                                                    (delay
-                                                                    [(lam WS_UNDERLYING_AT_OUT
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam eq_result_272
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    eq_result_272
-                                                                    (delay
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (con bool True))]))
-                                                                    [(builtin equalsInteger)
-                                                                    WS_UNDERLYING_AT_OUT
-                                                                    WS_NEW_UNDERLYING]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_ACTUAL_MINT
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam eq_result_326
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    eq_result_326
-                                                                    (delay
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (con bool True))]))
-                                                                    [(builtin equalsInteger)
-                                                                    WS_ACTUAL_MINT
-                                                                    WS_EXPECTED_MINT_uw_416]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))]))
-                                                                    [(lam voa_outer_p_289
-                                                                    [(lam lookup_fn_309
-                                                                    [lookup_fn_309
-                                                                    voa_outer_p_289])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_310
-                                                                    [(lam lookup_empty_311
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_311
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_312
-                                                                    [(lam lookup_key_313
-                                                                    [(lam lookup_match_314
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_314
-                                                                    (delay
-                                                                    [(lam voa_inner_m_290
-                                                                    [(lam voa_inner_p_291
-                                                                    [(lam lookup_fn_295
-                                                                    [lookup_fn_295
-                                                                    voa_inner_p_291])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_296
-                                                                    [(lam lookup_empty_297
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_297
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_298
-                                                                    [(lam lookup_key_299
-                                                                    [(lam lookup_match_300
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_300
-                                                                    (delay
-                                                                    [(lam voa_amount_d_292
-                                                                    [(builtin unIData)
-                                                                    voa_amount_d_292])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_298]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_301
-                                                                    [lookup_self
-                                                                    lookup_tail_301])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_296]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_299
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_298]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_296]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_296]]))]])
-                                                                    [(builtin unMapData)
-                                                                    voa_inner_m_290]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_312]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_315
-                                                                    [lookup_self
-                                                                    lookup_tail_315])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_310]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_313
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_312]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_310]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_310]]))]])
-                                                                    [(lam pair_286
-                                                                    [(lam txfields_276
-                                                                    [(lam tl_277
-                                                                    [(lam tl_278
-                                                                    [(lam tl_279
-                                                                    [(lam tl_280
-                                                                    [(lam vom_mint_d_273
-                                                                    [(builtin unMapData)
-                                                                    vom_mint_d_273])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_280]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_279]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_278]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_277]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_276]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_286]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]]])]))
-                                                                    [(lam pair_265
-                                                                    [(lam txfields_259
-                                                                    [(lam tl_260
-                                                                    [(lam tl_261
-                                                                    [(lam sov_outs_d_173
-                                                                    [(lam sov_outs_l_174
-                                                                    [(lam sov_walker_175
-                                                                    [sov_walker_175
-                                                                    sov_outs_l_174
-                                                                    (con integer 0)])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam sov_self_176
-                                                                    (lam sov_lst_177
-                                                                    (lam sov_acc_178
-                                                                    [(lam sov_empty_197
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    sov_empty_197
-                                                                    (delay
-                                                                    sov_acc_178)
-                                                                    (delay
-                                                                    [(lam sov_head_183
-                                                                    [(lam pair_254
-                                                                    [(lam sov_toflds_184
-                                                                    [(lam sov_addr_185
-                                                                    [(lam pair_250
-                                                                    [(lam sov_aflds_186
-                                                                    [(lam sov_cred_187
-                                                                    [(lam sov_cpair_188
-                                                                    [(lam sov_ctag_189
-                                                                    [(lam sov_isscr_198
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    sov_isscr_198
-                                                                    (delay
-                                                                    [(lam sov_cflds_190
-                                                                    [(lam sov_ahash_191
-                                                                    [(lam sov_hashe_199
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    sov_hashe_199
-                                                                    (delay
-                                                                    [(lam tl_240
-                                                                    [(lam sov_val_192
-                                                                    [(lam sov_outer_193
-                                                                    [(lam sov_amt_194
-                                                                    [(lam sov_acc1_195
-                                                                    [(lam sov_tail_196
-                                                                    [sov_self_176
-                                                                    sov_tail_196
-                                                                    sov_acc1_195])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sov_lst_177]])
-                                                                    [(builtin addInteger)
-                                                                    sov_acc_178
-                                                                    sov_amt_194]])
-                                                                    [(lam lookup_fn_226
-                                                                    [lookup_fn_226
-                                                                    sov_outer_193])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_227
-                                                                    [(lam lookup_empty_228
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_228
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_229
-                                                                    [(lam lookup_key_230
-                                                                    [(lam lookup_match_231
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_231
-                                                                    (delay
-                                                                    [(lam voa_inner_m_207
-                                                                    [(lam voa_inner_p_208
-                                                                    [(lam lookup_fn_212
-                                                                    [lookup_fn_212
-                                                                    voa_inner_p_208])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_213
-                                                                    [(lam lookup_empty_214
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_214
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_215
-                                                                    [(lam lookup_key_216
-                                                                    [(lam lookup_match_217
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_217
-                                                                    (delay
-                                                                    [(lam voa_amount_d_209
-                                                                    [(builtin unIData)
-                                                                    voa_amount_d_209])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_215]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_218
-                                                                    [lookup_self
-                                                                    lookup_tail_218])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_213]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_216
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_215]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_213]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_213]]))]])
-                                                                    [(builtin unMapData)
-                                                                    voa_inner_m_207]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_229]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_232
-                                                                    [lookup_self
-                                                                    lookup_tail_232])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_227]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_230
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_229]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_227]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_227]]))]]])
-                                                                    [(builtin unMapData)
-                                                                    sov_val_192]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_240]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sov_toflds_184]])
-                                                                    (delay
-                                                                    [(lam sov_tail_196
-                                                                    [sov_self_176
-                                                                    sov_tail_196
-                                                                    sov_acc_178])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sov_lst_177]])]))
-                                                                    [(builtin equalsData)
-                                                                    sov_ahash_191
-                                                                    POSITION_SCRIPT]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sov_cflds_190]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    sov_cpair_188]])
-                                                                    (delay
-                                                                    [(lam sov_tail_196
-                                                                    [sov_self_176
-                                                                    sov_tail_196
-                                                                    sov_acc_178])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sov_lst_177]])]))
-                                                                    [(builtin equalsInteger)
-                                                                    sov_ctag_189
-                                                                    (con integer 1)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    sov_cpair_188]])
-                                                                    [(builtin unConstrData)
-                                                                    sov_cred_187]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sov_aflds_186]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_250]])
-                                                                    [(builtin unConstrData)
-                                                                    sov_addr_185]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sov_toflds_184]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_254]])
-                                                                    [(builtin unConstrData)
-                                                                    sov_head_183]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sov_lst_177]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    sov_lst_177]])))]])
-                                                                    [(builtin unListData)
-                                                                    sov_outs_d_173]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_261]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_260]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_259]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_265]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin equalsData)
-                                                                    adatum_107
-                                                                    adatum_exp_111]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    dfields_106]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    dpair_105]])
-                                                                    [(builtin unConstrData)
-                                                                    outdatum_104]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_140]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_139]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    outfields_103]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_144]])
-                                                                    [(builtin unConstrData)
-                                                                    txout_102]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    outputs_l_101]])
-                                                                    [(builtin unListData)
-                                                                    outputs_d_100]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_151]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_150]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_149]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_155]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]])
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    adatum_l_135]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]
-                                                                    adatum_l_134]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]
-                                                                    adatum_l_133]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]
-                                                                    adatum_l_132]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]
-                                                                    adatum_l_131]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]
-                                                                    adatum_l_130]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]
-                                                                    adatum_l_129]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]
-                                                                    adatum_l_128]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    adatum_f_121
-                                                                    adatum_l_127]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]
-                                                                    adatum_l_126]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]
-                                                                    adatum_l_125]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    adatum_f_124
-                                                                    adatum_nil_108]])
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]])
-                                                                    [(builtin iData)
-                                                                    WS_NEW_SUPPLY]])
-                                                                    [(builtin iData)
-                                                                    WS_NEW_UNDERLYING]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin equalsData)
-                                                                    ash_hash_72
-                                                                    POSITION_SCRIPT]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    ash_pc_fields_71]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    ash_pc_pair_69]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin equalsInteger)
-                                                                    ash_pc_tag_70
-                                                                    (con integer 1)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    ash_pc_pair_69]])
-                                                                    [(builtin unConstrData)
-                                                                    ash_pc_68]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    ash_addr_fields_67]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    ash_addr_pair_66]])
-                                                                    [(builtin unConstrData)
-                                                                    ash_addr_65]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    ash_out_fields_64]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_86]])
-                                                                    [(builtin unConstrData)
-                                                                    ash_out_63]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    ash_outs_l_62]])
-                                                                    [(builtin unListData)
-                                                                    ash_outs_d_61]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_93]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_92]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_91]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_97]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]])]))
-                                                                    [(lam pair_52
-                                                                    [(lam txfields_46
-                                                                    [(lam tl_47
-                                                                    [(lam tl_48
-                                                                    [(lam cto_outs_d_1
-                                                                    [(lam cto_outs_l_2
-                                                                    [(lam cto_walker_3
-                                                                    [cto_walker_3
-                                                                    cto_outs_l_2
-                                                                    (con integer 0)])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam cto_self_4
-                                                                    (lam cto_lst_5
-                                                                    (lam cto_acc_6
-                                                                    [(lam cto_empty_20
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    cto_empty_20
-                                                                    (delay
-                                                                    cto_acc_6)
-                                                                    (delay
-                                                                    [(lam cto_head_9
-                                                                    [(lam pair_41
-                                                                    [(lam cto_toflds_10
-                                                                    [(lam cto_addr_11
-                                                                    [(lam pair_37
-                                                                    [(lam cto_aflds_12
-                                                                    [(lam cto_cred_13
-                                                                    [(lam cto_cpair_14
-                                                                    [(lam cto_ctag_15
-                                                                    [(lam cto_isscr_21
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    cto_isscr_21
-                                                                    (delay
-                                                                    [(lam cto_cflds_16
-                                                                    [(lam cto_hash_17
-                                                                    [(lam cto_hashe_22
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    cto_hashe_22
-                                                                    (delay
-                                                                    [(lam cto_acc1_18
-                                                                    [(lam cto_tail_19
-                                                                    [cto_self_4
-                                                                    cto_tail_19
-                                                                    cto_acc1_18])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    cto_lst_5]])
-                                                                    [(builtin addInteger)
-                                                                    cto_acc_6
-                                                                    (con integer 1)]])
-                                                                    (delay
-                                                                    [(lam cto_tail_19
-                                                                    [cto_self_4
-                                                                    cto_tail_19
-                                                                    cto_acc_6])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    cto_lst_5]])]))
-                                                                    [(builtin equalsData)
-                                                                    cto_hash_17
-                                                                    POSITION_SCRIPT]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    cto_cflds_16]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    cto_cpair_14]])
-                                                                    (delay
-                                                                    [(lam cto_tail_19
-                                                                    [cto_self_4
-                                                                    cto_tail_19
-                                                                    cto_acc_6])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    cto_lst_5]])]))
-                                                                    [(builtin equalsInteger)
-                                                                    cto_ctag_15
-                                                                    (con integer 1)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    cto_cpair_14]])
-                                                                    [(builtin unConstrData)
-                                                                    cto_cred_13]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    cto_aflds_12]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_37]])
-                                                                    [(builtin unConstrData)
-                                                                    cto_addr_11]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    cto_toflds_10]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_41]])
-                                                                    [(builtin unConstrData)
-                                                                    cto_head_9]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    cto_lst_5]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    cto_lst_5]])))]])
-                                                                    [(builtin unListData)
-                                                                    cto_outs_d_1]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_48]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_47]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_46]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_52]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]])
-                                                                    [(lam x_409_int_412
-                                                                    [(lam y_410_int_413
-                                                                    [(builtin addInteger)
-                                                                    x_409_int_412
-                                                                    y_410_int_413])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]]]]])
-                                                                    [(lam x_401_int_404
-                                                                    [(lam y_402_int_405
-                                                                    [(builtin addInteger)
-                                                                    x_401_int_404
-                                                                    y_402_int_405])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]])
-                                                                    [(lam pair_397
-                                                                    [(lam txfields_379
-                                                                    [(lam tl_380
-                                                                    [(lam tl_381
-                                                                    [(lam tl_382
-                                                                    [(lam tl_383
-                                                                    [(lam tl_384
-                                                                    [(lam tl_385
-                                                                    [(lam tl_386
-                                                                    [(lam tl_387
-                                                                    [(lam sig_data
-                                                                    [(lam sig_list
-                                                                    [(lam check_sig_369
-                                                                    [check_sig_369
-                                                                    sig_list
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam self
-                                                                    (lam sigs_367
-                                                                    (lam pkh_368
-                                                                    [(lam empty_371
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    empty_371
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam sig_373
-                                                                    [(lam match_375
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    match_375
-                                                                    (delay
-                                                                    (con unit ()))
-                                                                    (delay
-                                                                    [(lam rest_377
-                                                                    [self
-                                                                    rest_377
-                                                                    pkh_368])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sigs_367]])]))
-                                                                    [(builtin equalsData)
-                                                                    sig_373
-                                                                    pkh_368]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sigs_367]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    sigs_367]])))]])
-                                                                    [(builtin unListData)
-                                                                    sig_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_387]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_386]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_385]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_384]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_383]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_382]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_381]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_380]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_379]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_397]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin lessThanInteger)
-                                                                    time_range_end
-                                                                    expiry_334_int_335]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]])
-                                                                    [(builtin unIData)
-                                                                    time_val_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_ext_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_ext_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_ext_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_ub_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_ub_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_ub_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_ub_tail]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    time_vr_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_vr_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_vr_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_356]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_355]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_354]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_353]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_352]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_351]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_350]])
-                                                                   [(force
-                                                                    (builtin tailList))
-                                                                    time_ctx_fields]])
-                                                                [(force
-                                                                   (force
-                                                                    (builtin sndPair)))
-                                                                  time_ctx_pair]])
-                                                             [(builtin unConstrData)
-                                                               POSITION_CONTEXT]])]))
-                                                   (delay
-                                                     (force
-                                                       [(force
-                                                          (builtin ifThenElse))
-                                                         [(lam cc_unwrapped_881
-                                                            [(builtin equalsInteger)
-                                                              cc_unwrapped_881
-                                                              (con integer 1)])
-                                                           [(builtin unIData)
-                                                             [(force
-                                                                (builtin headList))
-                                                               [(force
-                                                                  (force
-                                                                    (builtin sndPair)))
-                                                                 [(builtin unConstrData)
-                                                                   POSITION_REDEEMER]]]]]
-                                                         (delay
-                                                           (force
-                                                             [(force
-                                                                (builtin ifThenElse))
-                                                               [(lam x_419_int_423
-                                                                  [(lam gt_result_424
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    gt_result_424
-                                                                    (delay
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (con bool True))]))
-                                                                    [(builtin lessThanInteger)
-                                                                    (con integer 0)
-                                                                    x_419_int_423]])
-                                                                 [(builtin unIData)
-                                                                   [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]]
-                                                               (delay (error))
-                                                               (delay
-                                                                 (force
-                                                                   [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam x_426_int_430
-                                                                    [(lam y_427_int_431
-                                                                    [(builtin lessThanInteger)
-                                                                    y_427_int_431
-                                                                    x_426_int_430])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam x_434_int_438
-                                                                    [(lam y_435_int_439
-                                                                    [(builtin lessThanInteger)
-                                                                    y_435_int_439
-                                                                    x_434_int_438])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam time_ctx_pair
-                                                                    [(lam time_ctx_fields
-                                                                    [(lam tl_458
-                                                                    [(lam tl_459
-                                                                    [(lam tl_460
-                                                                    [(lam tl_461
-                                                                    [(lam tl_462
-                                                                    [(lam tl_463
-                                                                    [(lam tl_464
-                                                                    [(lam time_vr_data
-                                                                    [(lam time_vr_pair
-                                                                    [(lam time_vr_fields
-                                                                    [(lam time_ub_tail
-                                                                    [(lam time_ub_data
-                                                                    [(lam time_ub_pair
-                                                                    [(lam time_ub_fields
-                                                                    [(lam time_ext_data
-                                                                    [(lam time_ext_pair
-                                                                    [(lam time_ext_fields
-                                                                    [(lam time_val_data
-                                                                    [(lam time_range_end
-                                                                    [(lam expiry_442_int_443
-                                                                    [(lam time_valid_445
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    time_valid_445
-                                                                    (delay
-                                                                    [(lam WS_STRIKE_OWED
-                                                                    [(lam WS_WRITER_RECV_STRIKE
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(builtin lessThanInteger)
-                                                                    WS_WRITER_RECV_STRIKE
-                                                                    WS_STRIKE_OWED]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_WRITER_RECV_UNDERL
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam y_678_int_681
-                                                                    [(builtin lessThanInteger)
-                                                                    WS_WRITER_RECV_UNDERL
-                                                                    y_678_int_681])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_NEW_UNDERLYING
-                                                                    [(lam WS_NEW_SUPPLY
-                                                                    [(lam WS_EXPECTED_MINT
-                                                                    [(lam WS_OUT_COUNT
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam eq_result_59
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    eq_result_59
-                                                                    (delay
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (con bool True))]))
-                                                                    [(builtin equalsInteger)
-                                                                    WS_OUT_COUNT
-                                                                    (con integer 1)]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam pair_97
-                                                                    [(lam txfields_91
-                                                                    [(lam tl_92
-                                                                    [(lam tl_93
-                                                                    [(lam ash_outs_d_61
-                                                                    [(lam ash_outs_l_62
-                                                                    [(lam ash_out_63
-                                                                    [(lam pair_86
-                                                                    [(lam ash_out_fields_64
-                                                                    [(lam ash_addr_65
-                                                                    [(lam ash_addr_pair_66
-                                                                    [(lam ash_addr_fields_67
-                                                                    [(lam ash_pc_68
-                                                                    [(lam ash_pc_pair_69
-                                                                    [(lam ash_pc_tag_70
-                                                                    [(lam ash_is_script_73
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    ash_is_script_73
-                                                                    (delay
-                                                                    [(lam ash_pc_fields_71
-                                                                    [(lam ash_hash_72
-                                                                    [(lam ash_hash_eq_74
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    ash_hash_eq_74
-                                                                    (delay
-                                                                    [(lam adatum_f_121
-                                                                    [(lam adatum_f_124
-                                                                    [(lam adatum_nil_108
-                                                                    [(lam adatum_l_125
-                                                                    [(lam adatum_l_126
-                                                                    [(lam adatum_l_127
-                                                                    [(lam adatum_l_128
-                                                                    [(lam adatum_l_129
-                                                                    [(lam adatum_l_130
-                                                                    [(lam adatum_l_131
-                                                                    [(lam adatum_l_132
-                                                                    [(lam adatum_l_133
-                                                                    [(lam adatum_l_134
-                                                                    [(lam adatum_l_135
-                                                                    [(lam adatum_exp_111
-                                                                    [(lam pair_155
-                                                                    [(lam txfields_149
-                                                                    [(lam tl_150
-                                                                    [(lam tl_151
-                                                                    [(lam outputs_d_100
-                                                                    [(lam outputs_l_101
-                                                                    [(lam txout_102
-                                                                    [(lam pair_144
-                                                                    [(lam outfields_103
-                                                                    [(lam tl_139
-                                                                    [(lam tl_140
-                                                                    [(lam outdatum_104
-                                                                    [(lam dpair_105
-                                                                    [(lam dfields_106
-                                                                    [(lam adatum_107
-                                                                    [(lam eq_112
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    eq_112
-                                                                    (delay
-                                                                    [(lam WS_UNDERLYING_AT_OUT
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam eq_result_272
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    eq_result_272
-                                                                    (delay
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (con bool True))]))
-                                                                    [(builtin equalsInteger)
-                                                                    WS_UNDERLYING_AT_OUT
-                                                                    WS_NEW_UNDERLYING]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_ACTUAL_MINT
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam eq_result_326
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    eq_result_326
-                                                                    (delay
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (con bool True))]))
-                                                                    [(builtin equalsInteger)
-                                                                    WS_ACTUAL_MINT
-                                                                    WS_EXPECTED_MINT]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))]))
-                                                                    [(lam voa_outer_p_289
-                                                                    [(lam lookup_fn_309
-                                                                    [lookup_fn_309
-                                                                    voa_outer_p_289])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_310
-                                                                    [(lam lookup_empty_311
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_311
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_312
-                                                                    [(lam lookup_key_313
-                                                                    [(lam lookup_match_314
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_314
-                                                                    (delay
-                                                                    [(lam voa_inner_m_290
-                                                                    [(lam voa_inner_p_291
-                                                                    [(lam lookup_fn_295
-                                                                    [lookup_fn_295
-                                                                    voa_inner_p_291])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_296
-                                                                    [(lam lookup_empty_297
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_297
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_298
-                                                                    [(lam lookup_key_299
-                                                                    [(lam lookup_match_300
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_300
-                                                                    (delay
-                                                                    [(lam voa_amount_d_292
-                                                                    [(builtin unIData)
-                                                                    voa_amount_d_292])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_298]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_301
-                                                                    [lookup_self
-                                                                    lookup_tail_301])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_296]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_299
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_298]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_296]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_296]]))]])
-                                                                    [(builtin unMapData)
-                                                                    voa_inner_m_290]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_312]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_315
-                                                                    [lookup_self
-                                                                    lookup_tail_315])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_310]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_313
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_312]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_310]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_310]]))]])
-                                                                    [(lam pair_286
-                                                                    [(lam txfields_276
-                                                                    [(lam tl_277
-                                                                    [(lam tl_278
-                                                                    [(lam tl_279
-                                                                    [(lam tl_280
-                                                                    [(lam vom_mint_d_273
-                                                                    [(builtin unMapData)
-                                                                    vom_mint_d_273])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_280]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_279]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_278]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_277]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_276]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_286]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]]])]))
-                                                                    [(lam pair_265
-                                                                    [(lam txfields_259
-                                                                    [(lam tl_260
-                                                                    [(lam tl_261
-                                                                    [(lam sov_outs_d_173
-                                                                    [(lam sov_outs_l_174
-                                                                    [(lam sov_walker_175
-                                                                    [sov_walker_175
-                                                                    sov_outs_l_174
-                                                                    (con integer 0)])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam sov_self_176
-                                                                    (lam sov_lst_177
-                                                                    (lam sov_acc_178
-                                                                    [(lam sov_empty_197
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    sov_empty_197
-                                                                    (delay
-                                                                    sov_acc_178)
-                                                                    (delay
-                                                                    [(lam sov_head_183
-                                                                    [(lam pair_254
-                                                                    [(lam sov_toflds_184
-                                                                    [(lam sov_addr_185
-                                                                    [(lam pair_250
-                                                                    [(lam sov_aflds_186
-                                                                    [(lam sov_cred_187
-                                                                    [(lam sov_cpair_188
-                                                                    [(lam sov_ctag_189
-                                                                    [(lam sov_isscr_198
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    sov_isscr_198
-                                                                    (delay
-                                                                    [(lam sov_cflds_190
-                                                                    [(lam sov_ahash_191
-                                                                    [(lam sov_hashe_199
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    sov_hashe_199
-                                                                    (delay
-                                                                    [(lam tl_240
-                                                                    [(lam sov_val_192
-                                                                    [(lam sov_outer_193
-                                                                    [(lam sov_amt_194
-                                                                    [(lam sov_acc1_195
-                                                                    [(lam sov_tail_196
-                                                                    [sov_self_176
-                                                                    sov_tail_196
-                                                                    sov_acc1_195])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sov_lst_177]])
-                                                                    [(builtin addInteger)
-                                                                    sov_acc_178
-                                                                    sov_amt_194]])
-                                                                    [(lam lookup_fn_226
-                                                                    [lookup_fn_226
-                                                                    sov_outer_193])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_227
-                                                                    [(lam lookup_empty_228
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_228
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_229
-                                                                    [(lam lookup_key_230
-                                                                    [(lam lookup_match_231
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_231
-                                                                    (delay
-                                                                    [(lam voa_inner_m_207
-                                                                    [(lam voa_inner_p_208
-                                                                    [(lam lookup_fn_212
-                                                                    [lookup_fn_212
-                                                                    voa_inner_p_208])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_213
-                                                                    [(lam lookup_empty_214
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_214
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_215
-                                                                    [(lam lookup_key_216
-                                                                    [(lam lookup_match_217
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_217
-                                                                    (delay
-                                                                    [(lam voa_amount_d_209
-                                                                    [(builtin unIData)
-                                                                    voa_amount_d_209])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_215]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_218
-                                                                    [lookup_self
-                                                                    lookup_tail_218])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_213]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_216
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_215]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_213]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_213]]))]])
-                                                                    [(builtin unMapData)
-                                                                    voa_inner_m_207]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_229]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_232
-                                                                    [lookup_self
-                                                                    lookup_tail_232])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_227]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_230
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_229]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_227]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_227]]))]]])
-                                                                    [(builtin unMapData)
-                                                                    sov_val_192]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_240]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sov_toflds_184]])
-                                                                    (delay
-                                                                    [(lam sov_tail_196
-                                                                    [sov_self_176
-                                                                    sov_tail_196
-                                                                    sov_acc_178])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sov_lst_177]])]))
-                                                                    [(builtin equalsData)
-                                                                    sov_ahash_191
-                                                                    POSITION_SCRIPT]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sov_cflds_190]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    sov_cpair_188]])
-                                                                    (delay
-                                                                    [(lam sov_tail_196
-                                                                    [sov_self_176
-                                                                    sov_tail_196
-                                                                    sov_acc_178])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sov_lst_177]])]))
-                                                                    [(builtin equalsInteger)
-                                                                    sov_ctag_189
-                                                                    (con integer 1)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    sov_cpair_188]])
-                                                                    [(builtin unConstrData)
-                                                                    sov_cred_187]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sov_aflds_186]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_250]])
-                                                                    [(builtin unConstrData)
-                                                                    sov_addr_185]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sov_toflds_184]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_254]])
-                                                                    [(builtin unConstrData)
-                                                                    sov_head_183]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sov_lst_177]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    sov_lst_177]])))]])
-                                                                    [(builtin unListData)
-                                                                    sov_outs_d_173]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_261]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_260]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_259]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_265]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin equalsData)
-                                                                    adatum_107
-                                                                    adatum_exp_111]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    dfields_106]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    dpair_105]])
-                                                                    [(builtin unConstrData)
-                                                                    outdatum_104]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_140]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_139]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    outfields_103]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_144]])
-                                                                    [(builtin unConstrData)
-                                                                    txout_102]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    outputs_l_101]])
-                                                                    [(builtin unListData)
-                                                                    outputs_d_100]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_151]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_150]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_149]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_155]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]])
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    adatum_l_135]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]
-                                                                    adatum_l_134]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]
-                                                                    adatum_l_133]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]
-                                                                    adatum_l_132]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]
-                                                                    adatum_l_131]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]
-                                                                    adatum_l_130]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]
-                                                                    adatum_l_129]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]
-                                                                    adatum_l_128]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    adatum_f_121
-                                                                    adatum_l_127]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]
-                                                                    adatum_l_126]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]
-                                                                    adatum_l_125]])
-                                                                    [(force
-                                                                    (builtin mkCons))
-                                                                    adatum_f_124
-                                                                    adatum_nil_108]])
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]])
-                                                                    [(builtin iData)
-                                                                    WS_NEW_SUPPLY]])
-                                                                    [(builtin iData)
-                                                                    WS_NEW_UNDERLYING]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin equalsData)
-                                                                    ash_hash_72
-                                                                    POSITION_SCRIPT]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    ash_pc_fields_71]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    ash_pc_pair_69]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin equalsInteger)
-                                                                    ash_pc_tag_70
-                                                                    (con integer 1)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    ash_pc_pair_69]])
-                                                                    [(builtin unConstrData)
-                                                                    ash_pc_68]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    ash_addr_fields_67]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    ash_addr_pair_66]])
-                                                                    [(builtin unConstrData)
-                                                                    ash_addr_65]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    ash_out_fields_64]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_86]])
-                                                                    [(builtin unConstrData)
-                                                                    ash_out_63]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    ash_outs_l_62]])
-                                                                    [(builtin unListData)
-                                                                    ash_outs_d_61]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_93]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_92]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_91]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_97]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]])]))
-                                                                    [(lam pair_52
-                                                                    [(lam txfields_46
-                                                                    [(lam tl_47
-                                                                    [(lam tl_48
-                                                                    [(lam cto_outs_d_1
-                                                                    [(lam cto_outs_l_2
-                                                                    [(lam cto_walker_3
-                                                                    [cto_walker_3
-                                                                    cto_outs_l_2
-                                                                    (con integer 0)])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam cto_self_4
-                                                                    (lam cto_lst_5
-                                                                    (lam cto_acc_6
-                                                                    [(lam cto_empty_20
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    cto_empty_20
-                                                                    (delay
-                                                                    cto_acc_6)
-                                                                    (delay
-                                                                    [(lam cto_head_9
-                                                                    [(lam pair_41
-                                                                    [(lam cto_toflds_10
-                                                                    [(lam cto_addr_11
-                                                                    [(lam pair_37
-                                                                    [(lam cto_aflds_12
-                                                                    [(lam cto_cred_13
-                                                                    [(lam cto_cpair_14
-                                                                    [(lam cto_ctag_15
-                                                                    [(lam cto_isscr_21
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    cto_isscr_21
-                                                                    (delay
-                                                                    [(lam cto_cflds_16
-                                                                    [(lam cto_hash_17
-                                                                    [(lam cto_hashe_22
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    cto_hashe_22
-                                                                    (delay
-                                                                    [(lam cto_acc1_18
-                                                                    [(lam cto_tail_19
-                                                                    [cto_self_4
-                                                                    cto_tail_19
-                                                                    cto_acc1_18])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    cto_lst_5]])
-                                                                    [(builtin addInteger)
-                                                                    cto_acc_6
-                                                                    (con integer 1)]])
-                                                                    (delay
-                                                                    [(lam cto_tail_19
-                                                                    [cto_self_4
-                                                                    cto_tail_19
-                                                                    cto_acc_6])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    cto_lst_5]])]))
-                                                                    [(builtin equalsData)
-                                                                    cto_hash_17
-                                                                    POSITION_SCRIPT]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    cto_cflds_16]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    cto_cpair_14]])
-                                                                    (delay
-                                                                    [(lam cto_tail_19
-                                                                    [cto_self_4
-                                                                    cto_tail_19
-                                                                    cto_acc_6])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    cto_lst_5]])]))
-                                                                    [(builtin equalsInteger)
-                                                                    cto_ctag_15
-                                                                    (con integer 1)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    cto_cpair_14]])
-                                                                    [(builtin unConstrData)
-                                                                    cto_cred_13]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    cto_aflds_12]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_37]])
-                                                                    [(builtin unConstrData)
-                                                                    cto_addr_11]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    cto_toflds_10]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_41]])
-                                                                    [(builtin unConstrData)
-                                                                    cto_head_9]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    cto_lst_5]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    cto_lst_5]])))]])
-                                                                    [(builtin unListData)
-                                                                    cto_outs_d_1]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_48]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_47]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_46]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_52]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])
-                                                                    [(lam y_701_int_703
-                                                                    [(builtin subtractInteger)
-                                                                    (con integer 0)
-                                                                    y_701_int_703])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]]])
-                                                                    [(lam x_692_int_695
-                                                                    [(lam y_693_int_696
-                                                                    [(builtin subtractInteger)
-                                                                    x_692_int_695
-                                                                    y_693_int_696])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]]]]])
-                                                                    [(lam x_684_int_687
-                                                                    [(lam y_685_int_688
-                                                                    [(builtin subtractInteger)
-                                                                    x_684_int_687
-                                                                    y_685_int_688])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]])]))
-                                                                    [(lam pair_674
-                                                                    [(lam txfields_668
-                                                                    [(lam tl_669
-                                                                    [(lam tl_670
-                                                                    [(lam vpp_outs_d_582
-                                                                    [(lam vpp_outs_l_583
-                                                                    [(lam vpp_walker_584
-                                                                    [vpp_walker_584
-                                                                    vpp_outs_l_583
-                                                                    (con integer 0)])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam vpp_self_585
-                                                                    (lam vpp_lst_586
-                                                                    (lam vpp_acc_587
-                                                                    [(lam vpp_empty_606
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_empty_606
-                                                                    (delay
-                                                                    vpp_acc_587)
-                                                                    (delay
-                                                                    [(lam vpp_head_592
-                                                                    [(lam pair_663
-                                                                    [(lam vpp_oflds_593
-                                                                    [(lam vpp_addr_594
-                                                                    [(lam pair_659
-                                                                    [(lam vpp_aflds_595
-                                                                    [(lam vpp_cred_596
-                                                                    [(lam vpp_cpair_597
-                                                                    [(lam vpp_ctag_598
-                                                                    [(lam vpp_ispk_607
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_ispk_607
-                                                                    (delay
-                                                                    [(lam vpp_cflds_599
-                                                                    [(lam vpp_apkh_600
-                                                                    [(lam vpp_match_608
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_match_608
-                                                                    (delay
-                                                                    [(lam tl_649
-                                                                    [(lam vpp_val_601
-                                                                    [(lam vpp_outer_602
-                                                                    [(lam vpp_amt_603
-                                                                    [(lam vpp_acc1_604
-                                                                    [(lam vpp_tail_605
-                                                                    [vpp_self_585
-                                                                    vpp_tail_605
-                                                                    vpp_acc1_604])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_586]])
-                                                                    [(builtin addInteger)
-                                                                    vpp_acc_587
-                                                                    vpp_amt_603]])
-                                                                    [(lam lookup_fn_635
-                                                                    [lookup_fn_635
-                                                                    vpp_outer_602])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_636
-                                                                    [(lam lookup_empty_637
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_637
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_638
-                                                                    [(lam lookup_key_639
-                                                                    [(lam lookup_match_640
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_640
-                                                                    (delay
-                                                                    [(lam voa_inner_m_616
-                                                                    [(lam voa_inner_p_617
-                                                                    [(lam lookup_fn_621
-                                                                    [lookup_fn_621
-                                                                    voa_inner_p_617])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_622
-                                                                    [(lam lookup_empty_623
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_623
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_624
-                                                                    [(lam lookup_key_625
-                                                                    [(lam lookup_match_626
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_626
-                                                                    (delay
-                                                                    [(lam voa_amount_d_618
-                                                                    [(builtin unIData)
-                                                                    voa_amount_d_618])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_624]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_627
-                                                                    [lookup_self
-                                                                    lookup_tail_627])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_622]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_625
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_624]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_622]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_622]]))]])
-                                                                    [(builtin unMapData)
-                                                                    voa_inner_m_616]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_638]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_641
-                                                                    [lookup_self
-                                                                    lookup_tail_641])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_636]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_639
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_638]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_636]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_636]]))]]])
-                                                                    [(builtin unMapData)
-                                                                    vpp_val_601]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_649]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_oflds_593]])
-                                                                    (delay
-                                                                    [(lam vpp_tail_605
-                                                                    [vpp_self_585
-                                                                    vpp_tail_605
-                                                                    vpp_acc_587])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_586]])]))
-                                                                    [(builtin equalsData)
-                                                                    vpp_apkh_600
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_cflds_599]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    vpp_cpair_597]])
-                                                                    (delay
-                                                                    [(lam vpp_tail_605
-                                                                    [vpp_self_585
-                                                                    vpp_tail_605
-                                                                    vpp_acc_587])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_586]])]))
-                                                                    [(builtin equalsInteger)
-                                                                    vpp_ctag_598
-                                                                    (con integer 0)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    vpp_cpair_597]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_cred_596]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_aflds_595]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_659]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_addr_594]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_oflds_593]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_663]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_head_592]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_lst_586]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    vpp_lst_586]])))]])
-                                                                    [(builtin unListData)
-                                                                    vpp_outs_d_582]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_670]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_669]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_668]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_674]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])]))
-                                                                    [(lam pair_575
-                                                                    [(lam txfields_569
-                                                                    [(lam tl_570
-                                                                    [(lam tl_571
-                                                                    [(lam vpp_outs_d_483
-                                                                    [(lam vpp_outs_l_484
-                                                                    [(lam vpp_walker_485
-                                                                    [vpp_walker_485
-                                                                    vpp_outs_l_484
-                                                                    (con integer 0)])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam vpp_self_486
-                                                                    (lam vpp_lst_487
-                                                                    (lam vpp_acc_488
-                                                                    [(lam vpp_empty_507
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_empty_507
-                                                                    (delay
-                                                                    vpp_acc_488)
-                                                                    (delay
-                                                                    [(lam vpp_head_493
-                                                                    [(lam pair_564
-                                                                    [(lam vpp_oflds_494
-                                                                    [(lam vpp_addr_495
-                                                                    [(lam pair_560
-                                                                    [(lam vpp_aflds_496
-                                                                    [(lam vpp_cred_497
-                                                                    [(lam vpp_cpair_498
-                                                                    [(lam vpp_ctag_499
-                                                                    [(lam vpp_ispk_508
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_ispk_508
-                                                                    (delay
-                                                                    [(lam vpp_cflds_500
-                                                                    [(lam vpp_apkh_501
-                                                                    [(lam vpp_match_509
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_match_509
-                                                                    (delay
-                                                                    [(lam tl_550
-                                                                    [(lam vpp_val_502
-                                                                    [(lam vpp_outer_503
-                                                                    [(lam vpp_amt_504
-                                                                    [(lam vpp_acc1_505
-                                                                    [(lam vpp_tail_506
-                                                                    [vpp_self_486
-                                                                    vpp_tail_506
-                                                                    vpp_acc1_505])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_487]])
-                                                                    [(builtin addInteger)
-                                                                    vpp_acc_488
-                                                                    vpp_amt_504]])
-                                                                    [(lam lookup_fn_536
-                                                                    [lookup_fn_536
-                                                                    vpp_outer_503])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_537
-                                                                    [(lam lookup_empty_538
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_538
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_539
-                                                                    [(lam lookup_key_540
-                                                                    [(lam lookup_match_541
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_541
-                                                                    (delay
-                                                                    [(lam voa_inner_m_517
-                                                                    [(lam voa_inner_p_518
-                                                                    [(lam lookup_fn_522
-                                                                    [lookup_fn_522
-                                                                    voa_inner_p_518])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_523
-                                                                    [(lam lookup_empty_524
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_524
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_525
-                                                                    [(lam lookup_key_526
-                                                                    [(lam lookup_match_527
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_527
-                                                                    (delay
-                                                                    [(lam voa_amount_d_519
-                                                                    [(builtin unIData)
-                                                                    voa_amount_d_519])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_525]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_528
-                                                                    [lookup_self
-                                                                    lookup_tail_528])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_523]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_526
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_525]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_523]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_523]]))]])
-                                                                    [(builtin unMapData)
-                                                                    voa_inner_m_517]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_539]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_542
-                                                                    [lookup_self
-                                                                    lookup_tail_542])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_537]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_540
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_539]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_537]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_537]]))]]])
-                                                                    [(builtin unMapData)
-                                                                    vpp_val_502]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_550]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_oflds_494]])
-                                                                    (delay
-                                                                    [(lam vpp_tail_506
-                                                                    [vpp_self_486
-                                                                    vpp_tail_506
-                                                                    vpp_acc_488])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_487]])]))
-                                                                    [(builtin equalsData)
-                                                                    vpp_apkh_501
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_cflds_500]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    vpp_cpair_498]])
-                                                                    (delay
-                                                                    [(lam vpp_tail_506
-                                                                    [vpp_self_486
-                                                                    vpp_tail_506
-                                                                    vpp_acc_488])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_487]])]))
-                                                                    [(builtin equalsInteger)
-                                                                    vpp_ctag_499
-                                                                    (con integer 0)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    vpp_cpair_498]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_cred_497]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_aflds_496]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_560]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_addr_495]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_oflds_494]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_564]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_head_493]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_lst_487]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    vpp_lst_487]])))]])
-                                                                    [(builtin unListData)
-                                                                    vpp_outs_d_483]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_571]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_570]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_569]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_575]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])
-                                                                    [(lam x_476_int_479
-                                                                    [(lam y_477_int_480
-                                                                    [(builtin multiplyInteger)
-                                                                    x_476_int_479
-                                                                    y_477_int_480])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin lessThanInteger)
-                                                                    time_range_end
-                                                                    expiry_442_int_443]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]])
-                                                                    [(builtin unIData)
-                                                                    time_val_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_ext_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_ext_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_ext_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_ub_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_ub_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_ub_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_ub_tail]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    time_vr_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_vr_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_vr_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_464]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_463]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_462]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_461]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_460]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_459]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_458]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    time_ctx_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_ctx_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]])]))]))]))
-                                                         (delay
-                                                           (force
-                                                             [(force
-                                                                (builtin ifThenElse))
-                                                               [(lam cc_unwrapped_875
-                                                                  [(builtin equalsInteger)
-                                                                    cc_unwrapped_875
-                                                                    (con integer 2)])
-                                                                 [(builtin unIData)
-                                                                   [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_REDEEMER]]]]]
-                                                               (delay
-                                                                 [(lam time_ctx_pair
-                                                                    [(lam time_ctx_fields
-                                                                    [(lam tl_720
-                                                                    [(lam tl_721
-                                                                    [(lam tl_722
-                                                                    [(lam tl_723
-                                                                    [(lam tl_724
-                                                                    [(lam tl_725
-                                                                    [(lam tl_726
-                                                                    [(lam time_vr_data
-                                                                    [(lam time_vr_pair
-                                                                    [(lam time_vr_fields
-                                                                    [(lam time_lb_data
-                                                                    [(lam time_lb_pair
-                                                                    [(lam time_lb_fields
-                                                                    [(lam time_ext_data
-                                                                    [(lam time_ext_pair
-                                                                    [(lam time_ext_fields
-                                                                    [(lam time_val_data
-                                                                    [(lam time_range_start
-                                                                    [(lam deadline_705_int_706
-                                                                    [(lam time_valid_708
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    time_valid_708
-                                                                    (delay
-                                                                    [(lam ignore_871
-                                                                    [(lam WS_WRITER_RECV_UNDERL
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [(lam y_866_int_869
-                                                                    [(builtin lessThanInteger)
-                                                                    WS_WRITER_RECV_UNDERL
-                                                                    y_866_int_869])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))]))
-                                                                    [(lam pair_862
-                                                                    [(lam txfields_856
-                                                                    [(lam tl_857
-                                                                    [(lam tl_858
-                                                                    [(lam vpp_outs_d_770
-                                                                    [(lam vpp_outs_l_771
-                                                                    [(lam vpp_walker_772
-                                                                    [vpp_walker_772
-                                                                    vpp_outs_l_771
-                                                                    (con integer 0)])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam vpp_self_773
-                                                                    (lam vpp_lst_774
-                                                                    (lam vpp_acc_775
-                                                                    [(lam vpp_empty_794
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_empty_794
-                                                                    (delay
-                                                                    vpp_acc_775)
-                                                                    (delay
-                                                                    [(lam vpp_head_780
-                                                                    [(lam pair_851
-                                                                    [(lam vpp_oflds_781
-                                                                    [(lam vpp_addr_782
-                                                                    [(lam pair_847
-                                                                    [(lam vpp_aflds_783
-                                                                    [(lam vpp_cred_784
-                                                                    [(lam vpp_cpair_785
-                                                                    [(lam vpp_ctag_786
-                                                                    [(lam vpp_ispk_795
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_ispk_795
-                                                                    (delay
-                                                                    [(lam vpp_cflds_787
-                                                                    [(lam vpp_apkh_788
-                                                                    [(lam vpp_match_796
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    vpp_match_796
-                                                                    (delay
-                                                                    [(lam tl_837
-                                                                    [(lam vpp_val_789
-                                                                    [(lam vpp_outer_790
-                                                                    [(lam vpp_amt_791
-                                                                    [(lam vpp_acc1_792
-                                                                    [(lam vpp_tail_793
-                                                                    [vpp_self_773
-                                                                    vpp_tail_793
-                                                                    vpp_acc1_792])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_774]])
-                                                                    [(builtin addInteger)
-                                                                    vpp_acc_775
-                                                                    vpp_amt_791]])
-                                                                    [(lam lookup_fn_823
-                                                                    [lookup_fn_823
-                                                                    vpp_outer_790])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_824
-                                                                    [(lam lookup_empty_825
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_825
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_826
-                                                                    [(lam lookup_key_827
-                                                                    [(lam lookup_match_828
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_828
-                                                                    (delay
-                                                                    [(lam voa_inner_m_804
-                                                                    [(lam voa_inner_p_805
-                                                                    [(lam lookup_fn_809
-                                                                    [lookup_fn_809
-                                                                    voa_inner_p_805])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam lookup_self
-                                                                    (lam lookup_lst_810
-                                                                    [(lam lookup_empty_811
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_empty_811
-                                                                    (delay
-                                                                    (con integer 0))
-                                                                    (delay
-                                                                    [(lam lookup_head_p_812
-                                                                    [(lam lookup_key_813
-                                                                    [(lam lookup_match_814
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    lookup_match_814
-                                                                    (delay
-                                                                    [(lam voa_amount_d_806
-                                                                    [(builtin unIData)
-                                                                    voa_amount_d_806])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_812]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_815
-                                                                    [lookup_self
-                                                                    lookup_tail_815])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_810]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_813
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_812]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_810]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_810]]))]])
-                                                                    [(builtin unMapData)
-                                                                    voa_inner_m_804]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    lookup_head_p_826]])
-                                                                    (delay
-                                                                    [(lam lookup_tail_829
-                                                                    [lookup_self
-                                                                    lookup_tail_829])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    lookup_lst_824]])]))
-                                                                    [(builtin equalsData)
-                                                                    lookup_key_827
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    lookup_head_p_826]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    lookup_lst_824]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lookup_lst_824]]))]]])
-                                                                    [(builtin unMapData)
-                                                                    vpp_val_789]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_837]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_oflds_781]])
-                                                                    (delay
-                                                                    [(lam vpp_tail_793
-                                                                    [vpp_self_773
-                                                                    vpp_tail_793
-                                                                    vpp_acc_775])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_774]])]))
-                                                                    [(builtin equalsData)
-                                                                    vpp_apkh_788
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_cflds_787]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    vpp_cpair_785]])
-                                                                    (delay
-                                                                    [(lam vpp_tail_793
-                                                                    [vpp_self_773
-                                                                    vpp_tail_793
-                                                                    vpp_acc_775])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    vpp_lst_774]])]))
-                                                                    [(builtin equalsInteger)
-                                                                    vpp_ctag_786
-                                                                    (con integer 0)]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin fstPair)))
-                                                                    vpp_cpair_785]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_cred_784]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_aflds_783]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_847]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_addr_782]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_oflds_781]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_851]])
-                                                                    [(builtin unConstrData)
-                                                                    vpp_head_780]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    vpp_lst_774]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    vpp_lst_774]])))]])
-                                                                    [(builtin unListData)
-                                                                    vpp_outs_d_770]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_858]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_857]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_856]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_862]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])
-                                                                    [(lam pair_767
-                                                                    [(lam txfields_749
-                                                                    [(lam tl_750
-                                                                    [(lam tl_751
-                                                                    [(lam tl_752
-                                                                    [(lam tl_753
-                                                                    [(lam tl_754
-                                                                    [(lam tl_755
-                                                                    [(lam tl_756
-                                                                    [(lam tl_757
-                                                                    [(lam sig_data
-                                                                    [(lam sig_list
-                                                                    [(lam check_sig_739
-                                                                    [check_sig_739
-                                                                    sig_list
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]])
-                                                                    [(lam f
-                                                                    [(lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])
-                                                                    (lam x
-                                                                    [f
-                                                                    (lam v
-                                                                    [x x v])])])
-                                                                    (lam self
-                                                                    (lam sigs_737
-                                                                    (lam pkh_738
-                                                                    [(lam empty_741
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    empty_741
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam sig_743
-                                                                    [(lam match_745
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    match_745
-                                                                    (delay
-                                                                    (con unit ()))
-                                                                    (delay
-                                                                    [(lam rest_747
-                                                                    [self
-                                                                    rest_747
-                                                                    pkh_738])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    sigs_737]])]))
-                                                                    [(builtin equalsData)
-                                                                    sig_743
-                                                                    pkh_738]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    sigs_737]])]))
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    sigs_737]])))]])
-                                                                    [(builtin unListData)
-                                                                    sig_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_757]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_756]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_755]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_754]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_753]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_752]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_751]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_750]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    txfields_749]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    pair_767]])
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [(builtin lessThanInteger)
-                                                                    deadline_705_int_706
-                                                                    time_range_start]])
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    POSITION_DATUM]]]]]]]]]]])
-                                                                    [(builtin unIData)
-                                                                    time_val_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_ext_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_ext_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_ext_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_lb_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_lb_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_lb_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    time_vr_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_vr_pair]])
-                                                                    [(builtin unConstrData)
-                                                                    time_vr_data]])
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_726]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_725]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_724]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_723]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_722]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_721]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_720]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    time_ctx_fields]])
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    time_ctx_pair]])
-                                                                   [(builtin unConstrData)
-                                                                    POSITION_CONTEXT]])
-                                                               (delay (error))]))]))]))
-                                              [(builtin bData)
-                                                (con bytestring #abababababababababababababababababababababcafe55555555)]])
-                                           [(force (builtin headList))
-                                             v3_md_fields]])
-                                        [(force (force (builtin sndPair)))
-                                          v3_md_pair]])
-                                     [(builtin unConstrData) v3_maybeDatum]])
-                                  [(force (builtin headList)) v3_si_tail]])
-                               [(force (builtin tailList)) v3_si_fields]])
-                            [(force (force (builtin sndPair))) v3_si_pair]])
-                         [(builtin unConstrData) v3_scriptInfo]])
-                      [(force (builtin headList)) v3_ctx_tail2]])
-                   [(force (builtin tailList)) v3_ctx_tail1]])
-                [(force (builtin headList)) v3_ctx_tail1]])
-             [(force (builtin tailList)) v3_ctx_fields]])
-          [(force (builtin headList)) v3_ctx_fields]])
-       [(force (force (builtin sndPair))) v3_ctx_pair]])
-    [(builtin unConstrData) ctx]]))
+(program 1.1.0 (lam ctx
+  [(lam POSITION_SCRIPT
+    [(lam script_cred_nil_1386
+      [(lam script_cred_fields_1387
+        [(lam selected_script_cred_1
+          [(lam v3_ctx_pair
+            [(lam v3_ctx_tag
+              [(lam v3_shape_tag_equal_1380
+                (force [(force (builtin ifThenElse)) v3_shape_tag_equal_1380 (delay [(lam v3_ctx_fields
+                    [(lam v3_shape_tail_1369
+                      [(lam POSITION_TRANSACTION
+                        [(lam v3_shape_tail_1370
+                          [(lam POSITION_REDEEMER
+                            [(lam v3_shape_tail_1371
+                              [(lam SCRIPT_INFO
+                                [(lam v3_shape_is_null_1372
+                                  (force [(force (builtin ifThenElse)) v3_shape_is_null_1372 (delay [(lam v3_txinfo_pair
+                                      [(lam v3_txinfo_tag
+                                        [(lam v3_shape_tag_equal_1364
+                                          (force [(force (builtin ifThenElse)) v3_shape_tag_equal_1364 (delay [(lam v3_txinfo_fields
+                                              [(lam v3_shape_tail_1330
+                                                [(lam v3_shape_tail_1331
+                                                  [(lam v3_shape_tail_1332
+                                                    [(lam v3_shape_tail_1333
+                                                      [(lam v3_shape_tail_1334
+                                                        [(lam v3_shape_tail_1335
+                                                          [(lam v3_shape_tail_1336
+                                                            [(lam v3_shape_tail_1337
+                                                              [(lam v3_shape_tail_1338
+                                                                [(lam v3_shape_tail_1339
+                                                                  [(lam v3_shape_tail_1340
+                                                                    [(lam v3_shape_tail_1341
+                                                                      [(lam v3_shape_tail_1342
+                                                                        [(lam v3_shape_tail_1343
+                                                                          [(lam v3_shape_tail_1344
+                                                                            [(lam v3_shape_tail_1345
+                                                                              [(lam v3_shape_is_null_1346
+                                                                                (force [(force (builtin ifThenElse)) v3_shape_is_null_1346 (delay [(lam v3_si_pair
+                                                                                    [(lam v3_si_tag
+                                                                                      [(lam v3_shape_tag_equal_1325
+                                                                                        (force [(force (builtin ifThenElse)) v3_shape_tag_equal_1325 (delay [(lam v3_si_fields
+                                                                                            [(lam v3_shape_tail_1317
+                                                                                              [(lam v3_shape_tail_1318
+                                                                                                [(lam v3_maybeDatum
+                                                                                                  [(lam v3_shape_is_null_1319
+                                                                                                    (force [(force (builtin ifThenElse)) v3_shape_is_null_1319 (delay [(lam v3_md_pair
+                                                                                                        [(lam v3_md_tag
+                                                                                                          [(lam v3_shape_tag_equal_1312
+                                                                                                            (force [(force (builtin ifThenElse)) v3_shape_tag_equal_1312 (delay [(lam v3_md_fields
+                                                                                                                [(lam v3_shape_tail_1307
+                                                                                                                  [(lam POSITION_DATUM
+                                                                                                                    [(lam v3_shape_is_null_1308
+                                                                                                                      (force [(force (builtin ifThenElse)) v3_shape_is_null_1308 (delay (force [(force (builtin ifThenElse)) [(lam cc_var_1303
+                                                                                                                            [(lam cc_unwrapped_1304
+                                                                                                                              [(builtin equalsInteger) cc_unwrapped_1304 (con integer 0)])
+                                                                                                                              [(builtin unIData) cc_var_1303]])
+                                                                                                                            [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) POSITION_REDEEMER]]]] (delay [(lam link_fields_cached_position_redeemer_455
+                                                                                                                            (force [(force (builtin ifThenElse)) [(lam x_460
+                                                                                                                                [(lam x_460_int_464
+                                                                                                                                  [(builtin lessThanInteger) (con integer 0) x_460_int_464])
+                                                                                                                                  [(builtin unIData) x_460]])
+                                                                                                                                [(lam link_record_tail_466
+                                                                                                                                  [(force (builtin headList)) link_record_tail_466])
+                                                                                                                                  [(force (builtin tailList)) link_fields_cached_position_redeemer_455]]] (delay [(lam link_fields_cached_position_datum_470
+                                                                                                                                [(lam time_ctx_pair
+                                                                                                                                  [(lam time_ctx_fields
+                                                                                                                                    [(lam tl_505
+                                                                                                                                      [(lam tl_506
+                                                                                                                                        [(lam tl_507
+                                                                                                                                          [(lam tl_508
+                                                                                                                                            [(lam tl_509
+                                                                                                                                              [(lam tl_510
+                                                                                                                                                [(lam tl_511
+                                                                                                                                                  [(lam time_vr_data
+                                                                                                                                                    [(lam time_vr_pair
+                                                                                                                                                      [(lam time_vr_fields
+                                                                                                                                                        [(lam time_ub_tail
+                                                                                                                                                          [(lam time_ub_data
+                                                                                                                                                            [(lam time_ub_pair
+                                                                                                                                                              [(lam time_ub_fields
+                                                                                                                                                                [(lam time_ext_data
+                                                                                                                                                                  [(lam time_ext_pair
+                                                                                                                                                                    [(lam time_ext_fields
+                                                                                                                                                                      [(lam time_val_data
+                                                                                                                                                                        [(lam time_range_end
+                                                                                                                                                                          [(lam expiry_489
+                                                                                                                                                                            [(lam expiry_489_int_490
+                                                                                                                                                                              [(lam time_valid_492
+                                                                                                                                                                                (force [(force (builtin ifThenElse)) time_valid_492 (delay [(lam sig_expected_526
+                                                                                                                                                                                    [(lam pair_546
+                                                                                                                                                                                      [(lam txfields_528
+                                                                                                                                                                                        [(lam tl_529
+                                                                                                                                                                                          [(lam tl_530
+                                                                                                                                                                                            [(lam tl_531
+                                                                                                                                                                                              [(lam tl_532
+                                                                                                                                                                                                [(lam tl_533
+                                                                                                                                                                                                  [(lam tl_534
+                                                                                                                                                                                                    [(lam tl_535
+                                                                                                                                                                                                      [(lam tl_536
+                                                                                                                                                                                                        [(lam sig_data
+                                                                                                                                                                                                          [(lam sig_list
+                                                                                                                                                                                                            [(lam sig_present_525
+                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) sig_present_525 (delay [(lam WS_NEW_UNDERLYING
+                                                                                                                                                                                                                  [(lam WS_NEW_SUPPLY
+                                                                                                                                                                                                                    [(lam WS_EXPECTED_MINT_uw_615
+                                                                                                                                                                                                                      [(lam WS_OUT_COUNT
+                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) [(builtin equalsInteger) WS_OUT_COUNT (con integer 1)] (delay [(lam voa_cached_toflds_60
+                                                                                                                                                                                                                            [(lam ash_addr_81
+                                                                                                                                                                                                                              [(lam ash_addr_pair_82
+                                                                                                                                                                                                                                [(lam ash_addr_fields_83
+                                                                                                                                                                                                                                  [(lam ash_pc_84
+                                                                                                                                                                                                                                    [(lam ash_cred_eq_94
+                                                                                                                                                                                                                                      (force [(force (builtin ifThenElse)) ash_cred_eq_94 (delay [(lam link_fields_cached_position_datum_100
+                                                                                                                                                                                                                                          [(lam adatum_f_118
+                                                                                                                                                                                                                                            [(lam adatum_f_123
+                                                                                                                                                                                                                                              [(lam adatum_f_130
+                                                                                                                                                                                                                                                [(lam adatum_f_139
+                                                                                                                                                                                                                                                  [(lam adatum_f_150
+                                                                                                                                                                                                                                                    [(lam adatum_f_163
+                                                                                                                                                                                                                                                      [(lam adatum_f_178
+                                                                                                                                                                                                                                                        [(lam adatum_f_179
+                                                                                                                                                                                                                                                          [(lam adatum_f_198
+                                                                                                                                                                                                                                                            [(lam adatum_f_219
+                                                                                                                                                                                                                                                              [(lam adatum_f_220
+                                                                                                                                                                                                                                                                [(lam adatum_nil_110
+                                                                                                                                                                                                                                                                  [(lam adatum_l_221
+                                                                                                                                                                                                                                                                    [(lam adatum_l_222
+                                                                                                                                                                                                                                                                      [(lam adatum_l_223
+                                                                                                                                                                                                                                                                        [(lam adatum_l_224
+                                                                                                                                                                                                                                                                          [(lam adatum_l_225
+                                                                                                                                                                                                                                                                            [(lam adatum_l_226
+                                                                                                                                                                                                                                                                              [(lam adatum_l_227
+                                                                                                                                                                                                                                                                                [(lam adatum_l_228
+                                                                                                                                                                                                                                                                                  [(lam adatum_l_229
+                                                                                                                                                                                                                                                                                    [(lam adatum_l_230
+                                                                                                                                                                                                                                                                                      [(lam adatum_l_231
+                                                                                                                                                                                                                                                                                        [(lam adatum_exp_113
+                                                                                                                                                                                                                                                                                          [(lam tl_235
+                                                                                                                                                                                                                                                                                            [(lam tl_236
+                                                                                                                                                                                                                                                                                              [(lam outdatum_106
+                                                                                                                                                                                                                                                                                                [(lam dpair_107
+                                                                                                                                                                                                                                                                                                  [(lam dfields_108
+                                                                                                                                                                                                                                                                                                    [(lam adatum_109
+                                                                                                                                                                                                                                                                                                      [(lam eq_114
+                                                                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) eq_114 (delay [(lam WS_UNDERLYING_AT_OUT
+                                                                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) [(builtin equalsInteger) WS_UNDERLYING_AT_OUT WS_NEW_UNDERLYING] (delay [(lam WS_ACTUAL_MINT
+                                                                                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) [(builtin equalsInteger) WS_ACTUAL_MINT WS_EXPECTED_MINT_uw_615] (delay (con unit ())) (delay (error))]))
+                                                                                                                                                                                                                                                                                                                [(lam voa_outer_p_418
+                                                                                                                                                                                                                                                                                                                  [(lam lookup_fn_438
+                                                                                                                                                                                                                                                                                                                    [lookup_fn_438 voa_outer_p_418])
+                                                                                                                                                                                                                                                                                                                    [(lam f
+                                                                                                                                                                                                                                                                                                                      [(lam x
+                                                                                                                                                                                                                                                                                                                        [f (lam v
+                                                                                                                                                                                                                                                                                                                            [x x v])])
+                                                                                                                                                                                                                                                                                                                        (lam x
+                                                                                                                                                                                                                                                                                                                          [f (lam v
+                                                                                                                                                                                                                                                                                                                              [x x v])])])
+                                                                                                                                                                                                                                                                                                                      (lam lookup_self
+                                                                                                                                                                                                                                                                                                                        (lam lookup_lst_439
+                                                                                                                                                                                                                                                                                                                          [(lam lookup_empty_440
+                                                                                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) lookup_empty_440 (delay (con integer 0)) (delay [(lam lookup_head_p_441
+                                                                                                                                                                                                                                                                                                                                [(lam lookup_key_442
+                                                                                                                                                                                                                                                                                                                                  [(lam lookup_match_443
+                                                                                                                                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) lookup_match_443 (delay [(lam voa_inner_m_419
+                                                                                                                                                                                                                                                                                                                                        [(lam voa_inner_p_420
+                                                                                                                                                                                                                                                                                                                                          [(lam lookup_fn_424
+                                                                                                                                                                                                                                                                                                                                            [lookup_fn_424 voa_inner_p_420])
+                                                                                                                                                                                                                                                                                                                                            [(lam f
+                                                                                                                                                                                                                                                                                                                                              [(lam x
+                                                                                                                                                                                                                                                                                                                                                [f (lam v
+                                                                                                                                                                                                                                                                                                                                                    [x x v])])
+                                                                                                                                                                                                                                                                                                                                                (lam x
+                                                                                                                                                                                                                                                                                                                                                  [f (lam v
+                                                                                                                                                                                                                                                                                                                                                      [x x v])])])
+                                                                                                                                                                                                                                                                                                                                              (lam lookup_self
+                                                                                                                                                                                                                                                                                                                                                (lam lookup_lst_425
+                                                                                                                                                                                                                                                                                                                                                  [(lam lookup_empty_426
+                                                                                                                                                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) lookup_empty_426 (delay (con integer 0)) (delay [(lam lookup_head_p_427
+                                                                                                                                                                                                                                                                                                                                                        [(lam lookup_key_428
+                                                                                                                                                                                                                                                                                                                                                          [(lam lookup_match_429
+                                                                                                                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) lookup_match_429 (delay [(lam voa_amount_d_421
+                                                                                                                                                                                                                                                                                                                                                                [(builtin unIData) voa_amount_d_421])
+                                                                                                                                                                                                                                                                                                                                                                [(force (force (builtin sndPair))) lookup_head_p_427]]) (delay [(lam lookup_tail_430
+                                                                                                                                                                                                                                                                                                                                                                [lookup_self lookup_tail_430])
+                                                                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) lookup_lst_425]])]))
+                                                                                                                                                                                                                                                                                                                                                            [(builtin equalsData) lookup_key_428 [(lam link_record_tail_382
+                                                                                                                                                                                                                                                                                                                                                                [(lam link_record_tail_383
+                                                                                                                                                                                                                                                                                                                                                                  [(lam link_record_tail_384
+                                                                                                                                                                                                                                                                                                                                                                    [(lam link_record_tail_385
+                                                                                                                                                                                                                                                                                                                                                                      [(lam link_record_tail_386
+                                                                                                                                                                                                                                                                                                                                                                        [(lam link_record_tail_387
+                                                                                                                                                                                                                                                                                                                                                                          [(lam link_record_tail_388
+                                                                                                                                                                                                                                                                                                                                                                            [(lam link_record_tail_389
+                                                                                                                                                                                                                                                                                                                                                                              [(lam link_record_tail_390
+                                                                                                                                                                                                                                                                                                                                                                                [(force (builtin headList)) link_record_tail_390])
+                                                                                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_389]])
+                                                                                                                                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_388]])
+                                                                                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_387]])
+                                                                                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_386]])
+                                                                                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_385]])
+                                                                                                                                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_384]])
+                                                                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_383]])
+                                                                                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_382]])
+                                                                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_fields_cached_position_datum_100]]]])
+                                                                                                                                                                                                                                                                                                                                                          [(force (force (builtin fstPair))) lookup_head_p_427]])
+                                                                                                                                                                                                                                                                                                                                                        [(force (builtin headList)) lookup_lst_425]])]))
+                                                                                                                                                                                                                                                                                                                                                    [(force (builtin nullList)) lookup_lst_425]]))]])
+                                                                                                                                                                                                                                                                                                                                          [(builtin unMapData) voa_inner_m_419]])
+                                                                                                                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) lookup_head_p_441]]) (delay [(lam lookup_tail_444
+                                                                                                                                                                                                                                                                                                                                        [lookup_self lookup_tail_444])
+                                                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) lookup_lst_439]])]))
+                                                                                                                                                                                                                                                                                                                                    [(builtin equalsData) lookup_key_442 [(lam link_record_tail_364
+                                                                                                                                                                                                                                                                                                                                        [(lam link_record_tail_365
+                                                                                                                                                                                                                                                                                                                                          [(lam link_record_tail_366
+                                                                                                                                                                                                                                                                                                                                            [(lam link_record_tail_367
+                                                                                                                                                                                                                                                                                                                                              [(lam link_record_tail_368
+                                                                                                                                                                                                                                                                                                                                                [(lam link_record_tail_369
+                                                                                                                                                                                                                                                                                                                                                  [(lam link_record_tail_370
+                                                                                                                                                                                                                                                                                                                                                    [(lam link_record_tail_371
+                                                                                                                                                                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_371])
+                                                                                                                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_370]])
+                                                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_369]])
+                                                                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_368]])
+                                                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_367]])
+                                                                                                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_366]])
+                                                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_365]])
+                                                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_364]])
+                                                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_datum_100]]]])
+                                                                                                                                                                                                                                                                                                                                  [(force (force (builtin fstPair))) lookup_head_p_441]])
+                                                                                                                                                                                                                                                                                                                                [(force (builtin headList)) lookup_lst_439]])]))
+                                                                                                                                                                                                                                                                                                                            [(force (builtin nullList)) lookup_lst_439]]))]])
+                                                                                                                                                                                                                                                                                                                  [(lam pair_415
+                                                                                                                                                                                                                                                                                                                    [(lam txfields_405
+                                                                                                                                                                                                                                                                                                                      [(lam tl_406
+                                                                                                                                                                                                                                                                                                                        [(lam tl_407
+                                                                                                                                                                                                                                                                                                                          [(lam tl_408
+                                                                                                                                                                                                                                                                                                                            [(lam tl_409
+                                                                                                                                                                                                                                                                                                                              [(lam vom_mint_d_402
+                                                                                                                                                                                                                                                                                                                                [(builtin unMapData) vom_mint_d_402])
+                                                                                                                                                                                                                                                                                                                                [(force (builtin headList)) tl_409]])
+                                                                                                                                                                                                                                                                                                                              [(force (builtin tailList)) tl_408]])
+                                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) tl_407]])
+                                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) tl_406]])
+                                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) txfields_405]])
+                                                                                                                                                                                                                                                                                                                      [(force (force (builtin sndPair))) pair_415]])
+                                                                                                                                                                                                                                                                                                                    [(builtin unConstrData) POSITION_TRANSACTION]]]]) (delay (error))]))
+                                                                                                                                                                                                                                                                                                            [(lam sov_policy_b_273
+                                                                                                                                                                                                                                                                                                              [(lam sov_name_b_274
+                                                                                                                                                                                                                                                                                                                [(lam pair_357
+                                                                                                                                                                                                                                                                                                                  [(lam txfields_351
+                                                                                                                                                                                                                                                                                                                    [(lam tl_352
+                                                                                                                                                                                                                                                                                                                      [(lam tl_353
+                                                                                                                                                                                                                                                                                                                        [(lam sov_outs_d_265
+                                                                                                                                                                                                                                                                                                                          [(lam sov_outs_l_266
+                                                                                                                                                                                                                                                                                                                            [(lam sov_walker_267
+                                                                                                                                                                                                                                                                                                                              [sov_walker_267 sov_outs_l_266 (con integer 0)])
+                                                                                                                                                                                                                                                                                                                              [(lam f
+                                                                                                                                                                                                                                                                                                                                [(lam x
+                                                                                                                                                                                                                                                                                                                                  [f (lam v
+                                                                                                                                                                                                                                                                                                                                      [x x v])])
+                                                                                                                                                                                                                                                                                                                                  (lam x
+                                                                                                                                                                                                                                                                                                                                    [f (lam v
+                                                                                                                                                                                                                                                                                                                                        [x x v])])])
+                                                                                                                                                                                                                                                                                                                                (lam sov_self_268
+                                                                                                                                                                                                                                                                                                                                  (lam sov_lst_269
+                                                                                                                                                                                                                                                                                                                                    (lam sov_acc_270
+                                                                                                                                                                                                                                                                                                                                      [(lam sov_empty_289
+                                                                                                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) sov_empty_289 (delay sov_acc_270) (delay [(lam sov_head_275
+                                                                                                                                                                                                                                                                                                                                            [(lam pair_346
+                                                                                                                                                                                                                                                                                                                                              [(lam sov_toflds_276
+                                                                                                                                                                                                                                                                                                                                                [(lam sov_addr_277
+                                                                                                                                                                                                                                                                                                                                                  [(lam pair_342
+                                                                                                                                                                                                                                                                                                                                                    [(lam sov_aflds_278
+                                                                                                                                                                                                                                                                                                                                                      [(lam sov_cred_279
+                                                                                                                                                                                                                                                                                                                                                        [(lam sov_cpair_280
+                                                                                                                                                                                                                                                                                                                                                          [(lam sov_ctag_281
+                                                                                                                                                                                                                                                                                                                                                            [(lam sov_isscr_290
+                                                                                                                                                                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) sov_isscr_290 (delay [(lam sov_cflds_282
+                                                                                                                                                                                                                                                                                                                                                                  [(lam sov_ahash_283
+                                                                                                                                                                                                                                                                                                                                                                    [(lam sov_hashe_291
+                                                                                                                                                                                                                                                                                                                                                                      (force [(force (builtin ifThenElse)) sov_hashe_291 (delay [(lam tl_332
+                                                                                                                                                                                                                                                                                                                                                                          [(lam sov_val_284
+                                                                                                                                                                                                                                                                                                                                                                            [(lam sov_outer_285
+                                                                                                                                                                                                                                                                                                                                                                              [(lam sov_amt_286
+                                                                                                                                                                                                                                                                                                                                                                                [(lam sov_acc1_287
+                                                                                                                                                                                                                                                                                                                                                                                  [(lam sov_tail_288
+                                                                                                                                                                                                                                                                                                                                                                                    [sov_self_268 sov_tail_288 sov_acc1_287])
+                                                                                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) sov_lst_269]])
+                                                                                                                                                                                                                                                                                                                                                                                  [(builtin addInteger) sov_acc_270 sov_amt_286]])
+                                                                                                                                                                                                                                                                                                                                                                                [(lam lookup_fn_318
+                                                                                                                                                                                                                                                                                                                                                                                  [lookup_fn_318 sov_outer_285])
+                                                                                                                                                                                                                                                                                                                                                                                  [(lam f
+                                                                                                                                                                                                                                                                                                                                                                                    [(lam x
+                                                                                                                                                                                                                                                                                                                                                                                      [f (lam v
+                                                                                                                                                                                                                                                                                                                                                                                          [x x v])])
+                                                                                                                                                                                                                                                                                                                                                                                      (lam x
+                                                                                                                                                                                                                                                                                                                                                                                        [f (lam v
+                                                                                                                                                                                                                                                                                                                                                                                            [x x v])])])
+                                                                                                                                                                                                                                                                                                                                                                                    (lam lookup_self
+                                                                                                                                                                                                                                                                                                                                                                                      (lam lookup_lst_319
+                                                                                                                                                                                                                                                                                                                                                                                        [(lam lookup_empty_320
+                                                                                                                                                                                                                                                                                                                                                                                          (force [(force (builtin ifThenElse)) lookup_empty_320 (delay (con integer 0)) (delay [(lam lookup_head_p_321
+                                                                                                                                                                                                                                                                                                                                                                                              [(lam lookup_key_322
+                                                                                                                                                                                                                                                                                                                                                                                                [(lam lookup_match_323
+                                                                                                                                                                                                                                                                                                                                                                                                  (force [(force (builtin ifThenElse)) lookup_match_323 (delay [(lam voa_inner_m_299
+                                                                                                                                                                                                                                                                                                                                                                                                      [(lam voa_inner_p_300
+                                                                                                                                                                                                                                                                                                                                                                                                        [(lam lookup_fn_304
+                                                                                                                                                                                                                                                                                                                                                                                                          [lookup_fn_304 voa_inner_p_300])
+                                                                                                                                                                                                                                                                                                                                                                                                          [(lam f
+                                                                                                                                                                                                                                                                                                                                                                                                            [(lam x
+                                                                                                                                                                                                                                                                                                                                                                                                              [f (lam v
+                                                                                                                                                                                                                                                                                                                                                                                                                  [x x v])])
+                                                                                                                                                                                                                                                                                                                                                                                                              (lam x
+                                                                                                                                                                                                                                                                                                                                                                                                                [f (lam v
+                                                                                                                                                                                                                                                                                                                                                                                                                    [x x v])])])
+                                                                                                                                                                                                                                                                                                                                                                                                            (lam lookup_self
+                                                                                                                                                                                                                                                                                                                                                                                                              (lam lookup_lst_305
+                                                                                                                                                                                                                                                                                                                                                                                                                [(lam lookup_empty_306
+                                                                                                                                                                                                                                                                                                                                                                                                                  (force [(force (builtin ifThenElse)) lookup_empty_306 (delay (con integer 0)) (delay [(lam lookup_head_p_307
+                                                                                                                                                                                                                                                                                                                                                                                                                      [(lam lookup_key_308
+                                                                                                                                                                                                                                                                                                                                                                                                                        [(lam lookup_match_309
+                                                                                                                                                                                                                                                                                                                                                                                                                          (force [(force (builtin ifThenElse)) lookup_match_309 (delay [(lam voa_amount_d_301
+                                                                                                                                                                                                                                                                                                                                                                                                                              [(builtin unIData) voa_amount_d_301])
+                                                                                                                                                                                                                                                                                                                                                                                                                              [(force (force (builtin sndPair))) lookup_head_p_307]]) (delay [(lam lookup_tail_310
+                                                                                                                                                                                                                                                                                                                                                                                                                              [lookup_self lookup_tail_310])
+                                                                                                                                                                                                                                                                                                                                                                                                                              [(force (builtin tailList)) lookup_lst_305]])]))
+                                                                                                                                                                                                                                                                                                                                                                                                                          [(builtin equalsData) lookup_key_308 sov_name_b_274]])
+                                                                                                                                                                                                                                                                                                                                                                                                                        [(force (force (builtin fstPair))) lookup_head_p_307]])
+                                                                                                                                                                                                                                                                                                                                                                                                                      [(force (builtin headList)) lookup_lst_305]])]))
+                                                                                                                                                                                                                                                                                                                                                                                                                  [(force (builtin nullList)) lookup_lst_305]]))]])
+                                                                                                                                                                                                                                                                                                                                                                                                        [(builtin unMapData) voa_inner_m_299]])
+                                                                                                                                                                                                                                                                                                                                                                                                      [(force (force (builtin sndPair))) lookup_head_p_321]]) (delay [(lam lookup_tail_324
+                                                                                                                                                                                                                                                                                                                                                                                                      [lookup_self lookup_tail_324])
+                                                                                                                                                                                                                                                                                                                                                                                                      [(force (builtin tailList)) lookup_lst_319]])]))
+                                                                                                                                                                                                                                                                                                                                                                                                  [(builtin equalsData) lookup_key_322 sov_policy_b_273]])
+                                                                                                                                                                                                                                                                                                                                                                                                [(force (force (builtin fstPair))) lookup_head_p_321]])
+                                                                                                                                                                                                                                                                                                                                                                                              [(force (builtin headList)) lookup_lst_319]])]))
+                                                                                                                                                                                                                                                                                                                                                                                          [(force (builtin nullList)) lookup_lst_319]]))]]])
+                                                                                                                                                                                                                                                                                                                                                                              [(builtin unMapData) sov_val_284]])
+                                                                                                                                                                                                                                                                                                                                                                            [(force (builtin headList)) tl_332]])
+                                                                                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) sov_toflds_276]]) (delay [(lam sov_tail_288
+                                                                                                                                                                                                                                                                                                                                                                          [sov_self_268 sov_tail_288 sov_acc_270])
+                                                                                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) sov_lst_269]])]))
+                                                                                                                                                                                                                                                                                                                                                                      [(builtin equalsData) sov_ahash_283 POSITION_SCRIPT]])
+                                                                                                                                                                                                                                                                                                                                                                    [(force (builtin headList)) sov_cflds_282]])
+                                                                                                                                                                                                                                                                                                                                                                  [(force (force (builtin sndPair))) sov_cpair_280]]) (delay [(lam sov_tail_288
+                                                                                                                                                                                                                                                                                                                                                                  [sov_self_268 sov_tail_288 sov_acc_270])
+                                                                                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) sov_lst_269]])]))
+                                                                                                                                                                                                                                                                                                                                                              [(builtin equalsInteger) sov_ctag_281 (con integer 1)]])
+                                                                                                                                                                                                                                                                                                                                                            [(force (force (builtin fstPair))) sov_cpair_280]])
+                                                                                                                                                                                                                                                                                                                                                          [(builtin unConstrData) sov_cred_279]])
+                                                                                                                                                                                                                                                                                                                                                        [(force (builtin headList)) sov_aflds_278]])
+                                                                                                                                                                                                                                                                                                                                                      [(force (force (builtin sndPair))) pair_342]])
+                                                                                                                                                                                                                                                                                                                                                    [(builtin unConstrData) sov_addr_277]])
+                                                                                                                                                                                                                                                                                                                                                  [(force (builtin headList)) sov_toflds_276]])
+                                                                                                                                                                                                                                                                                                                                                [(force (force (builtin sndPair))) pair_346]])
+                                                                                                                                                                                                                                                                                                                                              [(builtin unConstrData) sov_head_275]])
+                                                                                                                                                                                                                                                                                                                                            [(force (builtin headList)) sov_lst_269]])]))
+                                                                                                                                                                                                                                                                                                                                        [(force (builtin nullList)) sov_lst_269]])))]])
+                                                                                                                                                                                                                                                                                                                            [(builtin unListData) sov_outs_d_265]])
+                                                                                                                                                                                                                                                                                                                          [(force (builtin headList)) tl_353]])
+                                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) tl_352]])
+                                                                                                                                                                                                                                                                                                                      [(force (builtin tailList)) txfields_351]])
+                                                                                                                                                                                                                                                                                                                    [(force (force (builtin sndPair))) pair_357]])
+                                                                                                                                                                                                                                                                                                                  [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                                                                                                                                                                                                [(lam link_record_tail_259
+                                                                                                                                                                                                                                                                                                                  [(lam link_record_tail_260
+                                                                                                                                                                                                                                                                                                                    [(force (builtin headList)) link_record_tail_260])
+                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_259]])
+                                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                                                                                              [(lam link_record_tail_255
+                                                                                                                                                                                                                                                                                                                [(force (builtin headList)) link_record_tail_255])
+                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_fields_cached_position_datum_100]]]]) (delay (error))]))
+                                                                                                                                                                                                                                                                                                        [(builtin equalsData) adatum_109 adatum_exp_113]])
+                                                                                                                                                                                                                                                                                                      [(force (builtin headList)) dfields_108]])
+                                                                                                                                                                                                                                                                                                    [(force (force (builtin sndPair))) dpair_107]])
+                                                                                                                                                                                                                                                                                                  [(builtin unConstrData) outdatum_106]])
+                                                                                                                                                                                                                                                                                                [(force (builtin headList)) tl_236]])
+                                                                                                                                                                                                                                                                                              [(force (builtin tailList)) tl_235]])
+                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) voa_cached_toflds_60]])
+                                                                                                                                                                                                                                                                                          [(builtin constrData) (con integer 0) adatum_l_231]])
+                                                                                                                                                                                                                                                                                        [(force (builtin mkCons)) adatum_f_118 adatum_l_230]])
+                                                                                                                                                                                                                                                                                      [(force (builtin mkCons)) adatum_f_123 adatum_l_229]])
+                                                                                                                                                                                                                                                                                    [(force (builtin mkCons)) adatum_f_130 adatum_l_228]])
+                                                                                                                                                                                                                                                                                  [(force (builtin mkCons)) adatum_f_139 adatum_l_227]])
+                                                                                                                                                                                                                                                                                [(force (builtin mkCons)) adatum_f_150 adatum_l_226]])
+                                                                                                                                                                                                                                                                              [(force (builtin mkCons)) adatum_f_163 adatum_l_225]])
+                                                                                                                                                                                                                                                                            [(force (builtin mkCons)) adatum_f_178 adatum_l_224]])
+                                                                                                                                                                                                                                                                          [(force (builtin mkCons)) adatum_f_179 adatum_l_223]])
+                                                                                                                                                                                                                                                                        [(force (builtin mkCons)) adatum_f_198 adatum_l_222]])
+                                                                                                                                                                                                                                                                      [(force (builtin mkCons)) adatum_f_219 adatum_l_221]])
+                                                                                                                                                                                                                                                                    [(force (builtin mkCons)) adatum_f_220 adatum_nil_110]])
+                                                                                                                                                                                                                                                                  [(builtin mkNilData) (con unit ())]])
+                                                                                                                                                                                                                                                                [(builtin iData) WS_NEW_SUPPLY]])
+                                                                                                                                                                                                                                                              [(lam link_record_tail_199
+                                                                                                                                                                                                                                                                [(lam link_record_tail_200
+                                                                                                                                                                                                                                                                  [(lam link_record_tail_201
+                                                                                                                                                                                                                                                                    [(lam link_record_tail_202
+                                                                                                                                                                                                                                                                      [(lam link_record_tail_203
+                                                                                                                                                                                                                                                                        [(lam link_record_tail_204
+                                                                                                                                                                                                                                                                          [(lam link_record_tail_205
+                                                                                                                                                                                                                                                                            [(lam link_record_tail_206
+                                                                                                                                                                                                                                                                              [(lam link_record_tail_207
+                                                                                                                                                                                                                                                                                [(force (builtin headList)) link_record_tail_207])
+                                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_206]])
+                                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_205]])
+                                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_204]])
+                                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_203]])
+                                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_202]])
+                                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_201]])
+                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_200]])
+                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_199]])
+                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                                            [(lam link_record_tail_180
+                                                                                                                                                                                                                                                              [(lam link_record_tail_181
+                                                                                                                                                                                                                                                                [(lam link_record_tail_182
+                                                                                                                                                                                                                                                                  [(lam link_record_tail_183
+                                                                                                                                                                                                                                                                    [(lam link_record_tail_184
+                                                                                                                                                                                                                                                                      [(lam link_record_tail_185
+                                                                                                                                                                                                                                                                        [(lam link_record_tail_186
+                                                                                                                                                                                                                                                                          [(lam link_record_tail_187
+                                                                                                                                                                                                                                                                            [(force (builtin headList)) link_record_tail_187])
+                                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_186]])
+                                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_185]])
+                                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_184]])
+                                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_183]])
+                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_182]])
+                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_181]])
+                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_180]])
+                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                                          [(builtin iData) WS_NEW_UNDERLYING]])
+                                                                                                                                                                                                                                                        [(lam link_record_tail_164
+                                                                                                                                                                                                                                                          [(lam link_record_tail_165
+                                                                                                                                                                                                                                                            [(lam link_record_tail_166
+                                                                                                                                                                                                                                                              [(lam link_record_tail_167
+                                                                                                                                                                                                                                                                [(lam link_record_tail_168
+                                                                                                                                                                                                                                                                  [(lam link_record_tail_169
+                                                                                                                                                                                                                                                                    [(force (builtin headList)) link_record_tail_169])
+                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_168]])
+                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_167]])
+                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_166]])
+                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_165]])
+                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_164]])
+                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                                      [(lam link_record_tail_151
+                                                                                                                                                                                                                                                        [(lam link_record_tail_152
+                                                                                                                                                                                                                                                          [(lam link_record_tail_153
+                                                                                                                                                                                                                                                            [(lam link_record_tail_154
+                                                                                                                                                                                                                                                              [(lam link_record_tail_155
+                                                                                                                                                                                                                                                                [(force (builtin headList)) link_record_tail_155])
+                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_154]])
+                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_153]])
+                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_152]])
+                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_151]])
+                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                                    [(lam link_record_tail_140
+                                                                                                                                                                                                                                                      [(lam link_record_tail_141
+                                                                                                                                                                                                                                                        [(lam link_record_tail_142
+                                                                                                                                                                                                                                                          [(lam link_record_tail_143
+                                                                                                                                                                                                                                                            [(force (builtin headList)) link_record_tail_143])
+                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_142]])
+                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_141]])
+                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_140]])
+                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                                  [(lam link_record_tail_131
+                                                                                                                                                                                                                                                    [(lam link_record_tail_132
+                                                                                                                                                                                                                                                      [(lam link_record_tail_133
+                                                                                                                                                                                                                                                        [(force (builtin headList)) link_record_tail_133])
+                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_132]])
+                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_131]])
+                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                                [(lam link_record_tail_124
+                                                                                                                                                                                                                                                  [(lam link_record_tail_125
+                                                                                                                                                                                                                                                    [(force (builtin headList)) link_record_tail_125])
+                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_124]])
+                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                              [(lam link_record_tail_119
+                                                                                                                                                                                                                                                [(force (builtin headList)) link_record_tail_119])
+                                                                                                                                                                                                                                                [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                            [(force (builtin headList)) link_fields_cached_position_datum_100]])
+                                                                                                                                                                                                                                          [(lam link_record_pair_101
+                                                                                                                                                                                                                                            [(force (force (builtin sndPair))) link_record_pair_101])
+                                                                                                                                                                                                                                            [(builtin unConstrData) POSITION_DATUM]]]) (delay (error))]))
+                                                                                                                                                                                                                                      [(builtin equalsData) ash_pc_84 selected_script_cred_1]])
+                                                                                                                                                                                                                                    [(force (builtin headList)) ash_addr_fields_83]])
+                                                                                                                                                                                                                                  [(force (force (builtin sndPair))) ash_addr_pair_82]])
+                                                                                                                                                                                                                                [(builtin unConstrData) ash_addr_81]])
+                                                                                                                                                                                                                              [(force (builtin headList)) voa_cached_toflds_60]])
+                                                                                                                                                                                                                            [(lam pair_76
+                                                                                                                                                                                                                              [(lam txfields_70
+                                                                                                                                                                                                                                [(lam tl_71
+                                                                                                                                                                                                                                  [(lam tl_72
+                                                                                                                                                                                                                                    [(lam voa_outs_d_61
+                                                                                                                                                                                                                                      [(lam voa_outs_l_62
+                                                                                                                                                                                                                                        [(lam voa_out_63
+                                                                                                                                                                                                                                          [(lam pair_65
+                                                                                                                                                                                                                                            [(force (force (builtin sndPair))) pair_65])
+                                                                                                                                                                                                                                            [(builtin unConstrData) voa_out_63]])
+                                                                                                                                                                                                                                          [(force (builtin headList)) voa_outs_l_62]])
+                                                                                                                                                                                                                                        [(builtin unListData) voa_outs_d_61]])
+                                                                                                                                                                                                                                      [(force (builtin headList)) tl_72]])
+                                                                                                                                                                                                                                    [(force (builtin tailList)) tl_71]])
+                                                                                                                                                                                                                                  [(force (builtin tailList)) txfields_70]])
+                                                                                                                                                                                                                                [(force (force (builtin sndPair))) pair_76]])
+                                                                                                                                                                                                                              [(builtin unConstrData) POSITION_TRANSACTION]]]) (delay (error))]))
+                                                                                                                                                                                                                        [(lam pair_53
+                                                                                                                                                                                                                          [(lam txfields_47
+                                                                                                                                                                                                                            [(lam tl_48
+                                                                                                                                                                                                                              [(lam tl_49
+                                                                                                                                                                                                                                [(lam cto_outs_d_2
+                                                                                                                                                                                                                                  [(lam cto_outs_l_3
+                                                                                                                                                                                                                                    [(lam cto_walker_4
+                                                                                                                                                                                                                                      [cto_walker_4 cto_outs_l_3 (con integer 0)])
+                                                                                                                                                                                                                                      [(lam f
+                                                                                                                                                                                                                                        [(lam x
+                                                                                                                                                                                                                                          [f (lam v
+                                                                                                                                                                                                                                              [x x v])])
+                                                                                                                                                                                                                                          (lam x
+                                                                                                                                                                                                                                            [f (lam v
+                                                                                                                                                                                                                                                [x x v])])])
+                                                                                                                                                                                                                                        (lam cto_self_5
+                                                                                                                                                                                                                                          (lam cto_lst_6
+                                                                                                                                                                                                                                            (lam cto_acc_7
+                                                                                                                                                                                                                                              [(lam cto_empty_21
+                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) cto_empty_21 (delay cto_acc_7) (delay [(lam cto_head_10
+                                                                                                                                                                                                                                                    [(lam pair_42
+                                                                                                                                                                                                                                                      [(lam cto_toflds_11
+                                                                                                                                                                                                                                                        [(lam cto_addr_12
+                                                                                                                                                                                                                                                          [(lam pair_38
+                                                                                                                                                                                                                                                            [(lam cto_aflds_13
+                                                                                                                                                                                                                                                              [(lam cto_cred_14
+                                                                                                                                                                                                                                                                [(lam cto_cpair_15
+                                                                                                                                                                                                                                                                  [(lam cto_ctag_16
+                                                                                                                                                                                                                                                                    [(lam cto_isscr_22
+                                                                                                                                                                                                                                                                      (force [(force (builtin ifThenElse)) cto_isscr_22 (delay [(lam cto_cflds_17
+                                                                                                                                                                                                                                                                          [(lam cto_hash_18
+                                                                                                                                                                                                                                                                            [(lam cto_hashe_23
+                                                                                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) cto_hashe_23 (delay [(lam cto_acc1_19
+                                                                                                                                                                                                                                                                                  [(lam cto_tail_20
+                                                                                                                                                                                                                                                                                    [cto_self_5 cto_tail_20 cto_acc1_19])
+                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) cto_lst_6]])
+                                                                                                                                                                                                                                                                                  [(builtin addInteger) cto_acc_7 (con integer 1)]]) (delay [(lam cto_tail_20
+                                                                                                                                                                                                                                                                                  [cto_self_5 cto_tail_20 cto_acc_7])
+                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) cto_lst_6]])]))
+                                                                                                                                                                                                                                                                              [(builtin equalsData) cto_hash_18 POSITION_SCRIPT]])
+                                                                                                                                                                                                                                                                            [(force (builtin headList)) cto_cflds_17]])
+                                                                                                                                                                                                                                                                          [(force (force (builtin sndPair))) cto_cpair_15]]) (delay [(lam cto_tail_20
+                                                                                                                                                                                                                                                                          [cto_self_5 cto_tail_20 cto_acc_7])
+                                                                                                                                                                                                                                                                          [(force (builtin tailList)) cto_lst_6]])]))
+                                                                                                                                                                                                                                                                      [(builtin equalsInteger) cto_ctag_16 (con integer 1)]])
+                                                                                                                                                                                                                                                                    [(force (force (builtin fstPair))) cto_cpair_15]])
+                                                                                                                                                                                                                                                                  [(builtin unConstrData) cto_cred_14]])
+                                                                                                                                                                                                                                                                [(force (builtin headList)) cto_aflds_13]])
+                                                                                                                                                                                                                                                              [(force (force (builtin sndPair))) pair_38]])
+                                                                                                                                                                                                                                                            [(builtin unConstrData) cto_addr_12]])
+                                                                                                                                                                                                                                                          [(force (builtin headList)) cto_toflds_11]])
+                                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) pair_42]])
+                                                                                                                                                                                                                                                      [(builtin unConstrData) cto_head_10]])
+                                                                                                                                                                                                                                                    [(force (builtin headList)) cto_lst_6]])]))
+                                                                                                                                                                                                                                                [(force (builtin nullList)) cto_lst_6]])))]])
+                                                                                                                                                                                                                                    [(builtin unListData) cto_outs_d_2]])
+                                                                                                                                                                                                                                  [(force (builtin headList)) tl_49]])
+                                                                                                                                                                                                                                [(force (builtin tailList)) tl_48]])
+                                                                                                                                                                                                                              [(force (builtin tailList)) txfields_47]])
+                                                                                                                                                                                                                            [(force (force (builtin sndPair))) pair_53]])
+                                                                                                                                                                                                                          [(builtin unConstrData) POSITION_TRANSACTION]]])
+                                                                                                                                                                                                                      [(builtin unIData) [(lam link_record_tail_611
+                                                                                                                                                                                                                          [(force (builtin headList)) link_record_tail_611])
+                                                                                                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_redeemer_455]]]])
+                                                                                                                                                                                                                    [(lam x_578
+                                                                                                                                                                                                                      [(lam y_579
+                                                                                                                                                                                                                        [(lam x_578_int_581
+                                                                                                                                                                                                                          [(lam y_579_int_582
+                                                                                                                                                                                                                            [(builtin addInteger) x_578_int_581 y_579_int_582])
+                                                                                                                                                                                                                            [(builtin unIData) y_579]])
+                                                                                                                                                                                                                          [(builtin unIData) x_578]])
+                                                                                                                                                                                                                        [(lam link_record_tail_585
+                                                                                                                                                                                                                          [(force (builtin headList)) link_record_tail_585])
+                                                                                                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_redeemer_455]]])
+                                                                                                                                                                                                                      [(lam link_record_tail_589
+                                                                                                                                                                                                                        [(lam link_record_tail_590
+                                                                                                                                                                                                                          [(lam link_record_tail_591
+                                                                                                                                                                                                                            [(lam link_record_tail_592
+                                                                                                                                                                                                                              [(lam link_record_tail_593
+                                                                                                                                                                                                                                [(lam link_record_tail_594
+                                                                                                                                                                                                                                  [(lam link_record_tail_595
+                                                                                                                                                                                                                                    [(lam link_record_tail_596
+                                                                                                                                                                                                                                      [(lam link_record_tail_597
+                                                                                                                                                                                                                                        [(lam link_record_tail_598
+                                                                                                                                                                                                                                          [(force (builtin headList)) link_record_tail_598])
+                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_597]])
+                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_596]])
+                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_595]])
+                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_594]])
+                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_593]])
+                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_592]])
+                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_591]])
+                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_590]])
+                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_589]])
+                                                                                                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_datum_470]]]])
+                                                                                                                                                                                                                  [(lam x_550
+                                                                                                                                                                                                                    [(lam y_551
+                                                                                                                                                                                                                      [(lam x_550_int_553
+                                                                                                                                                                                                                        [(lam y_551_int_554
+                                                                                                                                                                                                                          [(builtin addInteger) x_550_int_553 y_551_int_554])
+                                                                                                                                                                                                                          [(builtin unIData) y_551]])
+                                                                                                                                                                                                                        [(builtin unIData) x_550]])
+                                                                                                                                                                                                                      [(lam link_record_tail_557
+                                                                                                                                                                                                                        [(force (builtin headList)) link_record_tail_557])
+                                                                                                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_redeemer_455]]])
+                                                                                                                                                                                                                    [(lam link_record_tail_561
+                                                                                                                                                                                                                      [(lam link_record_tail_562
+                                                                                                                                                                                                                        [(lam link_record_tail_563
+                                                                                                                                                                                                                          [(lam link_record_tail_564
+                                                                                                                                                                                                                            [(lam link_record_tail_565
+                                                                                                                                                                                                                              [(lam link_record_tail_566
+                                                                                                                                                                                                                                [(lam link_record_tail_567
+                                                                                                                                                                                                                                  [(force (builtin headList)) link_record_tail_567])
+                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_566]])
+                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_565]])
+                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_564]])
+                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_563]])
+                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_562]])
+                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_561]])
+                                                                                                                                                                                                                      [(force (builtin tailList)) link_fields_cached_position_datum_470]]]]) (delay (error))]))
+                                                                                                                                                                                                              [(lam f
+                                                                                                                                                                                                                [(lam x
+                                                                                                                                                                                                                  [f (lam v
+                                                                                                                                                                                                                      [x x v])])
+                                                                                                                                                                                                                  (lam x
+                                                                                                                                                                                                                    [f (lam v
+                                                                                                                                                                                                                        [x x v])])])
+                                                                                                                                                                                                                (lam contains_rec
+                                                                                                                                                                                                                  (lam elem
+                                                                                                                                                                                                                    (lam lst
+                                                                                                                                                                                                                      (force [(force (builtin ifThenElse)) [(force (builtin nullList)) lst] (delay (con bool False)) (delay (force [(force (builtin ifThenElse)) [(builtin equalsData) elem [(force (builtin headList)) lst]] (delay (con bool True)) (delay [contains_rec elem [(force (builtin tailList)) lst]])]))]))))
+                                                                                                                                                                                                                sig_expected_526
+                                                                                                                                                                                                                sig_list]])
+                                                                                                                                                                                                            [(builtin unListData) sig_data]])
+                                                                                                                                                                                                          [(force (builtin headList)) tl_536]])
+                                                                                                                                                                                                        [(force (builtin tailList)) tl_535]])
+                                                                                                                                                                                                      [(force (builtin tailList)) tl_534]])
+                                                                                                                                                                                                    [(force (builtin tailList)) tl_533]])
+                                                                                                                                                                                                  [(force (builtin tailList)) tl_532]])
+                                                                                                                                                                                                [(force (builtin tailList)) tl_531]])
+                                                                                                                                                                                              [(force (builtin tailList)) tl_530]])
+                                                                                                                                                                                            [(force (builtin tailList)) tl_529]])
+                                                                                                                                                                                          [(force (builtin tailList)) txfields_528]])
+                                                                                                                                                                                        [(force (force (builtin sndPair))) pair_546]])
+                                                                                                                                                                                      [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                                                                    [(force (builtin headList)) link_fields_cached_position_datum_470]]) (delay (error))]))
+                                                                                                                                                                                [(builtin lessThanInteger) time_range_end expiry_489_int_490]])
+                                                                                                                                                                              [(builtin unIData) expiry_489]])
+                                                                                                                                                                            [(lam link_record_tail_475
+                                                                                                                                                                              [(lam link_record_tail_476
+                                                                                                                                                                                [(lam link_record_tail_477
+                                                                                                                                                                                  [(lam link_record_tail_478
+                                                                                                                                                                                    [(lam link_record_tail_479
+                                                                                                                                                                                      [(lam link_record_tail_480
+                                                                                                                                                                                        [(force (builtin headList)) link_record_tail_480])
+                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_479]])
+                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_478]])
+                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_477]])
+                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_476]])
+                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_475]])
+                                                                                                                                                                              [(force (builtin tailList)) link_fields_cached_position_datum_470]]])
+                                                                                                                                                                          [(builtin unIData) time_val_data]])
+                                                                                                                                                                        [(force (builtin headList)) time_ext_fields]])
+                                                                                                                                                                      [(force (force (builtin sndPair))) time_ext_pair]])
+                                                                                                                                                                    [(builtin unConstrData) time_ext_data]])
+                                                                                                                                                                  [(force (builtin headList)) time_ub_fields]])
+                                                                                                                                                                [(force (force (builtin sndPair))) time_ub_pair]])
+                                                                                                                                                              [(builtin unConstrData) time_ub_data]])
+                                                                                                                                                            [(force (builtin headList)) time_ub_tail]])
+                                                                                                                                                          [(force (builtin tailList)) time_vr_fields]])
+                                                                                                                                                        [(force (force (builtin sndPair))) time_vr_pair]])
+                                                                                                                                                      [(builtin unConstrData) time_vr_data]])
+                                                                                                                                                    [(force (builtin headList)) tl_511]])
+                                                                                                                                                  [(force (builtin tailList)) tl_510]])
+                                                                                                                                                [(force (builtin tailList)) tl_509]])
+                                                                                                                                              [(force (builtin tailList)) tl_508]])
+                                                                                                                                            [(force (builtin tailList)) tl_507]])
+                                                                                                                                          [(force (builtin tailList)) tl_506]])
+                                                                                                                                        [(force (builtin tailList)) tl_505]])
+                                                                                                                                      [(force (builtin tailList)) time_ctx_fields]])
+                                                                                                                                    [(force (force (builtin sndPair))) time_ctx_pair]])
+                                                                                                                                  [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                [(lam link_record_pair_471
+                                                                                                                                  [(force (force (builtin sndPair))) link_record_pair_471])
+                                                                                                                                  [(builtin unConstrData) POSITION_DATUM]]]) (delay (error))]))
+                                                                                                                            [(lam link_record_pair_456
+                                                                                                                              [(force (force (builtin sndPair))) link_record_pair_456])
+                                                                                                                              [(builtin unConstrData) POSITION_REDEEMER]]]) (delay (force [(force (builtin ifThenElse)) [(lam cc_var_1297
+                                                                                                                              [(lam cc_unwrapped_1298
+                                                                                                                                [(builtin equalsInteger) cc_unwrapped_1298 (con integer 1)])
+                                                                                                                                [(builtin unIData) cc_var_1297]])
+                                                                                                                              [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) POSITION_REDEEMER]]]] (delay [(lam link_fields_cached_position_redeemer_617
+                                                                                                                              (force [(force (builtin ifThenElse)) [(lam x_622
+                                                                                                                                  [(lam x_622_int_626
+                                                                                                                                    [(builtin lessThanInteger) (con integer 0) x_622_int_626])
+                                                                                                                                    [(builtin unIData) x_622]])
+                                                                                                                                  [(lam link_record_tail_628
+                                                                                                                                    [(force (builtin headList)) link_record_tail_628])
+                                                                                                                                    [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]] (delay [(lam link_fields_cached_position_datum_632
+                                                                                                                                  (force [(force (builtin ifThenElse)) [(lam x_637
+                                                                                                                                      [(lam y_638
+                                                                                                                                        [(lam x_637_int_641
+                                                                                                                                          [(lam y_638_int_642
+                                                                                                                                            [(builtin lessThanInteger) y_638_int_642 x_637_int_641])
+                                                                                                                                            [(builtin unIData) y_638]])
+                                                                                                                                          [(builtin unIData) x_637]])
+                                                                                                                                        [(lam link_record_tail_645
+                                                                                                                                          [(lam link_record_tail_646
+                                                                                                                                            [(lam link_record_tail_647
+                                                                                                                                              [(lam link_record_tail_648
+                                                                                                                                                [(lam link_record_tail_649
+                                                                                                                                                  [(lam link_record_tail_650
+                                                                                                                                                    [(lam link_record_tail_651
+                                                                                                                                                      [(lam link_record_tail_652
+                                                                                                                                                        [(lam link_record_tail_653
+                                                                                                                                                          [(lam link_record_tail_654
+                                                                                                                                                            [(force (builtin headList)) link_record_tail_654])
+                                                                                                                                                            [(force (builtin tailList)) link_record_tail_653]])
+                                                                                                                                                          [(force (builtin tailList)) link_record_tail_652]])
+                                                                                                                                                        [(force (builtin tailList)) link_record_tail_651]])
+                                                                                                                                                      [(force (builtin tailList)) link_record_tail_650]])
+                                                                                                                                                    [(force (builtin tailList)) link_record_tail_649]])
+                                                                                                                                                  [(force (builtin tailList)) link_record_tail_648]])
+                                                                                                                                                [(force (builtin tailList)) link_record_tail_647]])
+                                                                                                                                              [(force (builtin tailList)) link_record_tail_646]])
+                                                                                                                                            [(force (builtin tailList)) link_record_tail_645]])
+                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                      [(lam link_record_tail_667
+                                                                                                                                        [(force (builtin headList)) link_record_tail_667])
+                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]] (delay (error)) (delay (force [(force (builtin ifThenElse)) [(lam x_671
+                                                                                                                                        [(lam y_672
+                                                                                                                                          [(lam x_671_int_675
+                                                                                                                                            [(lam y_672_int_676
+                                                                                                                                              [(builtin lessThanInteger) y_672_int_676 x_671_int_675])
+                                                                                                                                              [(builtin unIData) y_672]])
+                                                                                                                                            [(builtin unIData) x_671]])
+                                                                                                                                          [(lam link_record_tail_679
+                                                                                                                                            [(lam link_record_tail_680
+                                                                                                                                              [(lam link_record_tail_681
+                                                                                                                                                [(lam link_record_tail_682
+                                                                                                                                                  [(lam link_record_tail_683
+                                                                                                                                                    [(lam link_record_tail_684
+                                                                                                                                                      [(lam link_record_tail_685
+                                                                                                                                                        [(force (builtin headList)) link_record_tail_685])
+                                                                                                                                                        [(force (builtin tailList)) link_record_tail_684]])
+                                                                                                                                                      [(force (builtin tailList)) link_record_tail_683]])
+                                                                                                                                                    [(force (builtin tailList)) link_record_tail_682]])
+                                                                                                                                                  [(force (builtin tailList)) link_record_tail_681]])
+                                                                                                                                                [(force (builtin tailList)) link_record_tail_680]])
+                                                                                                                                              [(force (builtin tailList)) link_record_tail_679]])
+                                                                                                                                            [(force (builtin tailList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                        [(lam link_record_tail_695
+                                                                                                                                          [(force (builtin headList)) link_record_tail_695])
+                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]] (delay (error)) (delay [(lam time_ctx_pair
+                                                                                                                                        [(lam time_ctx_fields
+                                                                                                                                          [(lam tl_729
+                                                                                                                                            [(lam tl_730
+                                                                                                                                              [(lam tl_731
+                                                                                                                                                [(lam tl_732
+                                                                                                                                                  [(lam tl_733
+                                                                                                                                                    [(lam tl_734
+                                                                                                                                                      [(lam tl_735
+                                                                                                                                                        [(lam time_vr_data
+                                                                                                                                                          [(lam time_vr_pair
+                                                                                                                                                            [(lam time_vr_fields
+                                                                                                                                                              [(lam time_ub_tail
+                                                                                                                                                                [(lam time_ub_data
+                                                                                                                                                                  [(lam time_ub_pair
+                                                                                                                                                                    [(lam time_ub_fields
+                                                                                                                                                                      [(lam time_ext_data
+                                                                                                                                                                        [(lam time_ext_pair
+                                                                                                                                                                          [(lam time_ext_fields
+                                                                                                                                                                            [(lam time_val_data
+                                                                                                                                                                              [(lam time_range_end
+                                                                                                                                                                                [(lam expiry_713
+                                                                                                                                                                                  [(lam expiry_713_int_714
+                                                                                                                                                                                    [(lam time_valid_716
+                                                                                                                                                                                      (force [(force (builtin ifThenElse)) time_valid_716 (delay [(lam WS_STRIKE_OWED
+                                                                                                                                                                                          [(lam WS_WRITER_RECV_STRIKE
+                                                                                                                                                                                            (force [(force (builtin ifThenElse)) [(builtin lessThanInteger) WS_WRITER_RECV_STRIKE WS_STRIKE_OWED] (delay (error)) (delay [(lam WS_WRITER_RECV_UNDERL
+                                                                                                                                                                                                (force [(force (builtin ifThenElse)) [(lam y_1001
+                                                                                                                                                                                                    [(lam y_1001_int_1004
+                                                                                                                                                                                                      [(builtin lessThanInteger) WS_WRITER_RECV_UNDERL y_1001_int_1004])
+                                                                                                                                                                                                      [(builtin unIData) y_1001]])
+                                                                                                                                                                                                    [(lam link_record_tail_1006
+                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_1006])
+                                                                                                                                                                                                      [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]] (delay (error)) (delay [(lam WS_NEW_UNDERLYING
+                                                                                                                                                                                                    [(lam WS_NEW_SUPPLY
+                                                                                                                                                                                                      [(lam WS_EXPECTED_MINT
+                                                                                                                                                                                                        [(lam WS_OUT_COUNT
+                                                                                                                                                                                                          (force [(force (builtin ifThenElse)) [(builtin equalsInteger) WS_OUT_COUNT (con integer 1)] (delay [(lam voa_cached_toflds_60
+                                                                                                                                                                                                              [(lam ash_addr_81
+                                                                                                                                                                                                                [(lam ash_addr_pair_82
+                                                                                                                                                                                                                  [(lam ash_addr_fields_83
+                                                                                                                                                                                                                    [(lam ash_pc_84
+                                                                                                                                                                                                                      [(lam ash_cred_eq_94
+                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) ash_cred_eq_94 (delay [(lam link_fields_cached_position_datum_100
+                                                                                                                                                                                                                            [(lam adatum_f_118
+                                                                                                                                                                                                                              [(lam adatum_f_123
+                                                                                                                                                                                                                                [(lam adatum_f_130
+                                                                                                                                                                                                                                  [(lam adatum_f_139
+                                                                                                                                                                                                                                    [(lam adatum_f_150
+                                                                                                                                                                                                                                      [(lam adatum_f_163
+                                                                                                                                                                                                                                        [(lam adatum_f_178
+                                                                                                                                                                                                                                          [(lam adatum_f_179
+                                                                                                                                                                                                                                            [(lam adatum_f_198
+                                                                                                                                                                                                                                              [(lam adatum_f_219
+                                                                                                                                                                                                                                                [(lam adatum_f_220
+                                                                                                                                                                                                                                                  [(lam adatum_nil_110
+                                                                                                                                                                                                                                                    [(lam adatum_l_221
+                                                                                                                                                                                                                                                      [(lam adatum_l_222
+                                                                                                                                                                                                                                                        [(lam adatum_l_223
+                                                                                                                                                                                                                                                          [(lam adatum_l_224
+                                                                                                                                                                                                                                                            [(lam adatum_l_225
+                                                                                                                                                                                                                                                              [(lam adatum_l_226
+                                                                                                                                                                                                                                                                [(lam adatum_l_227
+                                                                                                                                                                                                                                                                  [(lam adatum_l_228
+                                                                                                                                                                                                                                                                    [(lam adatum_l_229
+                                                                                                                                                                                                                                                                      [(lam adatum_l_230
+                                                                                                                                                                                                                                                                        [(lam adatum_l_231
+                                                                                                                                                                                                                                                                          [(lam adatum_exp_113
+                                                                                                                                                                                                                                                                            [(lam tl_235
+                                                                                                                                                                                                                                                                              [(lam tl_236
+                                                                                                                                                                                                                                                                                [(lam outdatum_106
+                                                                                                                                                                                                                                                                                  [(lam dpair_107
+                                                                                                                                                                                                                                                                                    [(lam dfields_108
+                                                                                                                                                                                                                                                                                      [(lam adatum_109
+                                                                                                                                                                                                                                                                                        [(lam eq_114
+                                                                                                                                                                                                                                                                                          (force [(force (builtin ifThenElse)) eq_114 (delay [(lam WS_UNDERLYING_AT_OUT
+                                                                                                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) [(builtin equalsInteger) WS_UNDERLYING_AT_OUT WS_NEW_UNDERLYING] (delay [(lam WS_ACTUAL_MINT
+                                                                                                                                                                                                                                                                                                  (force [(force (builtin ifThenElse)) [(builtin equalsInteger) WS_ACTUAL_MINT WS_EXPECTED_MINT] (delay (con unit ())) (delay (error))]))
+                                                                                                                                                                                                                                                                                                  [(lam voa_outer_p_418
+                                                                                                                                                                                                                                                                                                    [(lam lookup_fn_438
+                                                                                                                                                                                                                                                                                                      [lookup_fn_438 voa_outer_p_418])
+                                                                                                                                                                                                                                                                                                      [(lam f
+                                                                                                                                                                                                                                                                                                        [(lam x
+                                                                                                                                                                                                                                                                                                          [f (lam v
+                                                                                                                                                                                                                                                                                                              [x x v])])
+                                                                                                                                                                                                                                                                                                          (lam x
+                                                                                                                                                                                                                                                                                                            [f (lam v
+                                                                                                                                                                                                                                                                                                                [x x v])])])
+                                                                                                                                                                                                                                                                                                        (lam lookup_self
+                                                                                                                                                                                                                                                                                                          (lam lookup_lst_439
+                                                                                                                                                                                                                                                                                                            [(lam lookup_empty_440
+                                                                                                                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) lookup_empty_440 (delay (con integer 0)) (delay [(lam lookup_head_p_441
+                                                                                                                                                                                                                                                                                                                  [(lam lookup_key_442
+                                                                                                                                                                                                                                                                                                                    [(lam lookup_match_443
+                                                                                                                                                                                                                                                                                                                      (force [(force (builtin ifThenElse)) lookup_match_443 (delay [(lam voa_inner_m_419
+                                                                                                                                                                                                                                                                                                                          [(lam voa_inner_p_420
+                                                                                                                                                                                                                                                                                                                            [(lam lookup_fn_424
+                                                                                                                                                                                                                                                                                                                              [lookup_fn_424 voa_inner_p_420])
+                                                                                                                                                                                                                                                                                                                              [(lam f
+                                                                                                                                                                                                                                                                                                                                [(lam x
+                                                                                                                                                                                                                                                                                                                                  [f (lam v
+                                                                                                                                                                                                                                                                                                                                      [x x v])])
+                                                                                                                                                                                                                                                                                                                                  (lam x
+                                                                                                                                                                                                                                                                                                                                    [f (lam v
+                                                                                                                                                                                                                                                                                                                                        [x x v])])])
+                                                                                                                                                                                                                                                                                                                                (lam lookup_self
+                                                                                                                                                                                                                                                                                                                                  (lam lookup_lst_425
+                                                                                                                                                                                                                                                                                                                                    [(lam lookup_empty_426
+                                                                                                                                                                                                                                                                                                                                      (force [(force (builtin ifThenElse)) lookup_empty_426 (delay (con integer 0)) (delay [(lam lookup_head_p_427
+                                                                                                                                                                                                                                                                                                                                          [(lam lookup_key_428
+                                                                                                                                                                                                                                                                                                                                            [(lam lookup_match_429
+                                                                                                                                                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) lookup_match_429 (delay [(lam voa_amount_d_421
+                                                                                                                                                                                                                                                                                                                                                  [(builtin unIData) voa_amount_d_421])
+                                                                                                                                                                                                                                                                                                                                                  [(force (force (builtin sndPair))) lookup_head_p_427]]) (delay [(lam lookup_tail_430
+                                                                                                                                                                                                                                                                                                                                                  [lookup_self lookup_tail_430])
+                                                                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) lookup_lst_425]])]))
+                                                                                                                                                                                                                                                                                                                                              [(builtin equalsData) lookup_key_428 [(lam link_record_tail_382
+                                                                                                                                                                                                                                                                                                                                                  [(lam link_record_tail_383
+                                                                                                                                                                                                                                                                                                                                                    [(lam link_record_tail_384
+                                                                                                                                                                                                                                                                                                                                                      [(lam link_record_tail_385
+                                                                                                                                                                                                                                                                                                                                                        [(lam link_record_tail_386
+                                                                                                                                                                                                                                                                                                                                                          [(lam link_record_tail_387
+                                                                                                                                                                                                                                                                                                                                                            [(lam link_record_tail_388
+                                                                                                                                                                                                                                                                                                                                                              [(lam link_record_tail_389
+                                                                                                                                                                                                                                                                                                                                                                [(lam link_record_tail_390
+                                                                                                                                                                                                                                                                                                                                                                  [(force (builtin headList)) link_record_tail_390])
+                                                                                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_389]])
+                                                                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_388]])
+                                                                                                                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_387]])
+                                                                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_386]])
+                                                                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_385]])
+                                                                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_384]])
+                                                                                                                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_383]])
+                                                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_382]])
+                                                                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_fields_cached_position_datum_100]]]])
+                                                                                                                                                                                                                                                                                                                                            [(force (force (builtin fstPair))) lookup_head_p_427]])
+                                                                                                                                                                                                                                                                                                                                          [(force (builtin headList)) lookup_lst_425]])]))
+                                                                                                                                                                                                                                                                                                                                      [(force (builtin nullList)) lookup_lst_425]]))]])
+                                                                                                                                                                                                                                                                                                                            [(builtin unMapData) voa_inner_m_419]])
+                                                                                                                                                                                                                                                                                                                          [(force (force (builtin sndPair))) lookup_head_p_441]]) (delay [(lam lookup_tail_444
+                                                                                                                                                                                                                                                                                                                          [lookup_self lookup_tail_444])
+                                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) lookup_lst_439]])]))
+                                                                                                                                                                                                                                                                                                                      [(builtin equalsData) lookup_key_442 [(lam link_record_tail_364
+                                                                                                                                                                                                                                                                                                                          [(lam link_record_tail_365
+                                                                                                                                                                                                                                                                                                                            [(lam link_record_tail_366
+                                                                                                                                                                                                                                                                                                                              [(lam link_record_tail_367
+                                                                                                                                                                                                                                                                                                                                [(lam link_record_tail_368
+                                                                                                                                                                                                                                                                                                                                  [(lam link_record_tail_369
+                                                                                                                                                                                                                                                                                                                                    [(lam link_record_tail_370
+                                                                                                                                                                                                                                                                                                                                      [(lam link_record_tail_371
+                                                                                                                                                                                                                                                                                                                                        [(force (builtin headList)) link_record_tail_371])
+                                                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_370]])
+                                                                                                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_369]])
+                                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_368]])
+                                                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_367]])
+                                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_366]])
+                                                                                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_365]])
+                                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_364]])
+                                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_datum_100]]]])
+                                                                                                                                                                                                                                                                                                                    [(force (force (builtin fstPair))) lookup_head_p_441]])
+                                                                                                                                                                                                                                                                                                                  [(force (builtin headList)) lookup_lst_439]])]))
+                                                                                                                                                                                                                                                                                                              [(force (builtin nullList)) lookup_lst_439]]))]])
+                                                                                                                                                                                                                                                                                                    [(lam pair_415
+                                                                                                                                                                                                                                                                                                      [(lam txfields_405
+                                                                                                                                                                                                                                                                                                        [(lam tl_406
+                                                                                                                                                                                                                                                                                                          [(lam tl_407
+                                                                                                                                                                                                                                                                                                            [(lam tl_408
+                                                                                                                                                                                                                                                                                                              [(lam tl_409
+                                                                                                                                                                                                                                                                                                                [(lam vom_mint_d_402
+                                                                                                                                                                                                                                                                                                                  [(builtin unMapData) vom_mint_d_402])
+                                                                                                                                                                                                                                                                                                                  [(force (builtin headList)) tl_409]])
+                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) tl_408]])
+                                                                                                                                                                                                                                                                                                              [(force (builtin tailList)) tl_407]])
+                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) tl_406]])
+                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) txfields_405]])
+                                                                                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) pair_415]])
+                                                                                                                                                                                                                                                                                                      [(builtin unConstrData) POSITION_TRANSACTION]]]]) (delay (error))]))
+                                                                                                                                                                                                                                                                                              [(lam sov_policy_b_273
+                                                                                                                                                                                                                                                                                                [(lam sov_name_b_274
+                                                                                                                                                                                                                                                                                                  [(lam pair_357
+                                                                                                                                                                                                                                                                                                    [(lam txfields_351
+                                                                                                                                                                                                                                                                                                      [(lam tl_352
+                                                                                                                                                                                                                                                                                                        [(lam tl_353
+                                                                                                                                                                                                                                                                                                          [(lam sov_outs_d_265
+                                                                                                                                                                                                                                                                                                            [(lam sov_outs_l_266
+                                                                                                                                                                                                                                                                                                              [(lam sov_walker_267
+                                                                                                                                                                                                                                                                                                                [sov_walker_267 sov_outs_l_266 (con integer 0)])
+                                                                                                                                                                                                                                                                                                                [(lam f
+                                                                                                                                                                                                                                                                                                                  [(lam x
+                                                                                                                                                                                                                                                                                                                    [f (lam v
+                                                                                                                                                                                                                                                                                                                        [x x v])])
+                                                                                                                                                                                                                                                                                                                    (lam x
+                                                                                                                                                                                                                                                                                                                      [f (lam v
+                                                                                                                                                                                                                                                                                                                          [x x v])])])
+                                                                                                                                                                                                                                                                                                                  (lam sov_self_268
+                                                                                                                                                                                                                                                                                                                    (lam sov_lst_269
+                                                                                                                                                                                                                                                                                                                      (lam sov_acc_270
+                                                                                                                                                                                                                                                                                                                        [(lam sov_empty_289
+                                                                                                                                                                                                                                                                                                                          (force [(force (builtin ifThenElse)) sov_empty_289 (delay sov_acc_270) (delay [(lam sov_head_275
+                                                                                                                                                                                                                                                                                                                              [(lam pair_346
+                                                                                                                                                                                                                                                                                                                                [(lam sov_toflds_276
+                                                                                                                                                                                                                                                                                                                                  [(lam sov_addr_277
+                                                                                                                                                                                                                                                                                                                                    [(lam pair_342
+                                                                                                                                                                                                                                                                                                                                      [(lam sov_aflds_278
+                                                                                                                                                                                                                                                                                                                                        [(lam sov_cred_279
+                                                                                                                                                                                                                                                                                                                                          [(lam sov_cpair_280
+                                                                                                                                                                                                                                                                                                                                            [(lam sov_ctag_281
+                                                                                                                                                                                                                                                                                                                                              [(lam sov_isscr_290
+                                                                                                                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) sov_isscr_290 (delay [(lam sov_cflds_282
+                                                                                                                                                                                                                                                                                                                                                    [(lam sov_ahash_283
+                                                                                                                                                                                                                                                                                                                                                      [(lam sov_hashe_291
+                                                                                                                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) sov_hashe_291 (delay [(lam tl_332
+                                                                                                                                                                                                                                                                                                                                                            [(lam sov_val_284
+                                                                                                                                                                                                                                                                                                                                                              [(lam sov_outer_285
+                                                                                                                                                                                                                                                                                                                                                                [(lam sov_amt_286
+                                                                                                                                                                                                                                                                                                                                                                  [(lam sov_acc1_287
+                                                                                                                                                                                                                                                                                                                                                                    [(lam sov_tail_288
+                                                                                                                                                                                                                                                                                                                                                                      [sov_self_268 sov_tail_288 sov_acc1_287])
+                                                                                                                                                                                                                                                                                                                                                                      [(force (builtin tailList)) sov_lst_269]])
+                                                                                                                                                                                                                                                                                                                                                                    [(builtin addInteger) sov_acc_270 sov_amt_286]])
+                                                                                                                                                                                                                                                                                                                                                                  [(lam lookup_fn_318
+                                                                                                                                                                                                                                                                                                                                                                    [lookup_fn_318 sov_outer_285])
+                                                                                                                                                                                                                                                                                                                                                                    [(lam f
+                                                                                                                                                                                                                                                                                                                                                                      [(lam x
+                                                                                                                                                                                                                                                                                                                                                                        [f (lam v
+                                                                                                                                                                                                                                                                                                                                                                            [x x v])])
+                                                                                                                                                                                                                                                                                                                                                                        (lam x
+                                                                                                                                                                                                                                                                                                                                                                          [f (lam v
+                                                                                                                                                                                                                                                                                                                                                                              [x x v])])])
+                                                                                                                                                                                                                                                                                                                                                                      (lam lookup_self
+                                                                                                                                                                                                                                                                                                                                                                        (lam lookup_lst_319
+                                                                                                                                                                                                                                                                                                                                                                          [(lam lookup_empty_320
+                                                                                                                                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) lookup_empty_320 (delay (con integer 0)) (delay [(lam lookup_head_p_321
+                                                                                                                                                                                                                                                                                                                                                                                [(lam lookup_key_322
+                                                                                                                                                                                                                                                                                                                                                                                  [(lam lookup_match_323
+                                                                                                                                                                                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) lookup_match_323 (delay [(lam voa_inner_m_299
+                                                                                                                                                                                                                                                                                                                                                                                        [(lam voa_inner_p_300
+                                                                                                                                                                                                                                                                                                                                                                                          [(lam lookup_fn_304
+                                                                                                                                                                                                                                                                                                                                                                                            [lookup_fn_304 voa_inner_p_300])
+                                                                                                                                                                                                                                                                                                                                                                                            [(lam f
+                                                                                                                                                                                                                                                                                                                                                                                              [(lam x
+                                                                                                                                                                                                                                                                                                                                                                                                [f (lam v
+                                                                                                                                                                                                                                                                                                                                                                                                    [x x v])])
+                                                                                                                                                                                                                                                                                                                                                                                                (lam x
+                                                                                                                                                                                                                                                                                                                                                                                                  [f (lam v
+                                                                                                                                                                                                                                                                                                                                                                                                      [x x v])])])
+                                                                                                                                                                                                                                                                                                                                                                                              (lam lookup_self
+                                                                                                                                                                                                                                                                                                                                                                                                (lam lookup_lst_305
+                                                                                                                                                                                                                                                                                                                                                                                                  [(lam lookup_empty_306
+                                                                                                                                                                                                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) lookup_empty_306 (delay (con integer 0)) (delay [(lam lookup_head_p_307
+                                                                                                                                                                                                                                                                                                                                                                                                        [(lam lookup_key_308
+                                                                                                                                                                                                                                                                                                                                                                                                          [(lam lookup_match_309
+                                                                                                                                                                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) lookup_match_309 (delay [(lam voa_amount_d_301
+                                                                                                                                                                                                                                                                                                                                                                                                                [(builtin unIData) voa_amount_d_301])
+                                                                                                                                                                                                                                                                                                                                                                                                                [(force (force (builtin sndPair))) lookup_head_p_307]]) (delay [(lam lookup_tail_310
+                                                                                                                                                                                                                                                                                                                                                                                                                [lookup_self lookup_tail_310])
+                                                                                                                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) lookup_lst_305]])]))
+                                                                                                                                                                                                                                                                                                                                                                                                            [(builtin equalsData) lookup_key_308 sov_name_b_274]])
+                                                                                                                                                                                                                                                                                                                                                                                                          [(force (force (builtin fstPair))) lookup_head_p_307]])
+                                                                                                                                                                                                                                                                                                                                                                                                        [(force (builtin headList)) lookup_lst_305]])]))
+                                                                                                                                                                                                                                                                                                                                                                                                    [(force (builtin nullList)) lookup_lst_305]]))]])
+                                                                                                                                                                                                                                                                                                                                                                                          [(builtin unMapData) voa_inner_m_299]])
+                                                                                                                                                                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) lookup_head_p_321]]) (delay [(lam lookup_tail_324
+                                                                                                                                                                                                                                                                                                                                                                                        [lookup_self lookup_tail_324])
+                                                                                                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) lookup_lst_319]])]))
+                                                                                                                                                                                                                                                                                                                                                                                    [(builtin equalsData) lookup_key_322 sov_policy_b_273]])
+                                                                                                                                                                                                                                                                                                                                                                                  [(force (force (builtin fstPair))) lookup_head_p_321]])
+                                                                                                                                                                                                                                                                                                                                                                                [(force (builtin headList)) lookup_lst_319]])]))
+                                                                                                                                                                                                                                                                                                                                                                            [(force (builtin nullList)) lookup_lst_319]]))]]])
+                                                                                                                                                                                                                                                                                                                                                                [(builtin unMapData) sov_val_284]])
+                                                                                                                                                                                                                                                                                                                                                              [(force (builtin headList)) tl_332]])
+                                                                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) sov_toflds_276]]) (delay [(lam sov_tail_288
+                                                                                                                                                                                                                                                                                                                                                            [sov_self_268 sov_tail_288 sov_acc_270])
+                                                                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) sov_lst_269]])]))
+                                                                                                                                                                                                                                                                                                                                                        [(builtin equalsData) sov_ahash_283 POSITION_SCRIPT]])
+                                                                                                                                                                                                                                                                                                                                                      [(force (builtin headList)) sov_cflds_282]])
+                                                                                                                                                                                                                                                                                                                                                    [(force (force (builtin sndPair))) sov_cpair_280]]) (delay [(lam sov_tail_288
+                                                                                                                                                                                                                                                                                                                                                    [sov_self_268 sov_tail_288 sov_acc_270])
+                                                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) sov_lst_269]])]))
+                                                                                                                                                                                                                                                                                                                                                [(builtin equalsInteger) sov_ctag_281 (con integer 1)]])
+                                                                                                                                                                                                                                                                                                                                              [(force (force (builtin fstPair))) sov_cpair_280]])
+                                                                                                                                                                                                                                                                                                                                            [(builtin unConstrData) sov_cred_279]])
+                                                                                                                                                                                                                                                                                                                                          [(force (builtin headList)) sov_aflds_278]])
+                                                                                                                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) pair_342]])
+                                                                                                                                                                                                                                                                                                                                      [(builtin unConstrData) sov_addr_277]])
+                                                                                                                                                                                                                                                                                                                                    [(force (builtin headList)) sov_toflds_276]])
+                                                                                                                                                                                                                                                                                                                                  [(force (force (builtin sndPair))) pair_346]])
+                                                                                                                                                                                                                                                                                                                                [(builtin unConstrData) sov_head_275]])
+                                                                                                                                                                                                                                                                                                                              [(force (builtin headList)) sov_lst_269]])]))
+                                                                                                                                                                                                                                                                                                                          [(force (builtin nullList)) sov_lst_269]])))]])
+                                                                                                                                                                                                                                                                                                              [(builtin unListData) sov_outs_d_265]])
+                                                                                                                                                                                                                                                                                                            [(force (builtin headList)) tl_353]])
+                                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) tl_352]])
+                                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) txfields_351]])
+                                                                                                                                                                                                                                                                                                      [(force (force (builtin sndPair))) pair_357]])
+                                                                                                                                                                                                                                                                                                    [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                                                                                                                                                                                  [(lam link_record_tail_259
+                                                                                                                                                                                                                                                                                                    [(lam link_record_tail_260
+                                                                                                                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_260])
+                                                                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_259]])
+                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                                                                                [(lam link_record_tail_255
+                                                                                                                                                                                                                                                                                                  [(force (builtin headList)) link_record_tail_255])
+                                                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_fields_cached_position_datum_100]]]]) (delay (error))]))
+                                                                                                                                                                                                                                                                                          [(builtin equalsData) adatum_109 adatum_exp_113]])
+                                                                                                                                                                                                                                                                                        [(force (builtin headList)) dfields_108]])
+                                                                                                                                                                                                                                                                                      [(force (force (builtin sndPair))) dpair_107]])
+                                                                                                                                                                                                                                                                                    [(builtin unConstrData) outdatum_106]])
+                                                                                                                                                                                                                                                                                  [(force (builtin headList)) tl_236]])
+                                                                                                                                                                                                                                                                                [(force (builtin tailList)) tl_235]])
+                                                                                                                                                                                                                                                                              [(force (builtin tailList)) voa_cached_toflds_60]])
+                                                                                                                                                                                                                                                                            [(builtin constrData) (con integer 0) adatum_l_231]])
+                                                                                                                                                                                                                                                                          [(force (builtin mkCons)) adatum_f_118 adatum_l_230]])
+                                                                                                                                                                                                                                                                        [(force (builtin mkCons)) adatum_f_123 adatum_l_229]])
+                                                                                                                                                                                                                                                                      [(force (builtin mkCons)) adatum_f_130 adatum_l_228]])
+                                                                                                                                                                                                                                                                    [(force (builtin mkCons)) adatum_f_139 adatum_l_227]])
+                                                                                                                                                                                                                                                                  [(force (builtin mkCons)) adatum_f_150 adatum_l_226]])
+                                                                                                                                                                                                                                                                [(force (builtin mkCons)) adatum_f_163 adatum_l_225]])
+                                                                                                                                                                                                                                                              [(force (builtin mkCons)) adatum_f_178 adatum_l_224]])
+                                                                                                                                                                                                                                                            [(force (builtin mkCons)) adatum_f_179 adatum_l_223]])
+                                                                                                                                                                                                                                                          [(force (builtin mkCons)) adatum_f_198 adatum_l_222]])
+                                                                                                                                                                                                                                                        [(force (builtin mkCons)) adatum_f_219 adatum_l_221]])
+                                                                                                                                                                                                                                                      [(force (builtin mkCons)) adatum_f_220 adatum_nil_110]])
+                                                                                                                                                                                                                                                    [(builtin mkNilData) (con unit ())]])
+                                                                                                                                                                                                                                                  [(builtin iData) WS_NEW_SUPPLY]])
+                                                                                                                                                                                                                                                [(lam link_record_tail_199
+                                                                                                                                                                                                                                                  [(lam link_record_tail_200
+                                                                                                                                                                                                                                                    [(lam link_record_tail_201
+                                                                                                                                                                                                                                                      [(lam link_record_tail_202
+                                                                                                                                                                                                                                                        [(lam link_record_tail_203
+                                                                                                                                                                                                                                                          [(lam link_record_tail_204
+                                                                                                                                                                                                                                                            [(lam link_record_tail_205
+                                                                                                                                                                                                                                                              [(lam link_record_tail_206
+                                                                                                                                                                                                                                                                [(lam link_record_tail_207
+                                                                                                                                                                                                                                                                  [(force (builtin headList)) link_record_tail_207])
+                                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_206]])
+                                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_205]])
+                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_204]])
+                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_203]])
+                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_202]])
+                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_201]])
+                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_200]])
+                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_199]])
+                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                              [(lam link_record_tail_180
+                                                                                                                                                                                                                                                [(lam link_record_tail_181
+                                                                                                                                                                                                                                                  [(lam link_record_tail_182
+                                                                                                                                                                                                                                                    [(lam link_record_tail_183
+                                                                                                                                                                                                                                                      [(lam link_record_tail_184
+                                                                                                                                                                                                                                                        [(lam link_record_tail_185
+                                                                                                                                                                                                                                                          [(lam link_record_tail_186
+                                                                                                                                                                                                                                                            [(lam link_record_tail_187
+                                                                                                                                                                                                                                                              [(force (builtin headList)) link_record_tail_187])
+                                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_186]])
+                                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_185]])
+                                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_184]])
+                                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_183]])
+                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_182]])
+                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_181]])
+                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_180]])
+                                                                                                                                                                                                                                                [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                            [(builtin iData) WS_NEW_UNDERLYING]])
+                                                                                                                                                                                                                                          [(lam link_record_tail_164
+                                                                                                                                                                                                                                            [(lam link_record_tail_165
+                                                                                                                                                                                                                                              [(lam link_record_tail_166
+                                                                                                                                                                                                                                                [(lam link_record_tail_167
+                                                                                                                                                                                                                                                  [(lam link_record_tail_168
+                                                                                                                                                                                                                                                    [(lam link_record_tail_169
+                                                                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_169])
+                                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_168]])
+                                                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_167]])
+                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_166]])
+                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_165]])
+                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_164]])
+                                                                                                                                                                                                                                            [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                        [(lam link_record_tail_151
+                                                                                                                                                                                                                                          [(lam link_record_tail_152
+                                                                                                                                                                                                                                            [(lam link_record_tail_153
+                                                                                                                                                                                                                                              [(lam link_record_tail_154
+                                                                                                                                                                                                                                                [(lam link_record_tail_155
+                                                                                                                                                                                                                                                  [(force (builtin headList)) link_record_tail_155])
+                                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_154]])
+                                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_153]])
+                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_152]])
+                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_151]])
+                                                                                                                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                      [(lam link_record_tail_140
+                                                                                                                                                                                                                                        [(lam link_record_tail_141
+                                                                                                                                                                                                                                          [(lam link_record_tail_142
+                                                                                                                                                                                                                                            [(lam link_record_tail_143
+                                                                                                                                                                                                                                              [(force (builtin headList)) link_record_tail_143])
+                                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_142]])
+                                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_141]])
+                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_140]])
+                                                                                                                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                    [(lam link_record_tail_131
+                                                                                                                                                                                                                                      [(lam link_record_tail_132
+                                                                                                                                                                                                                                        [(lam link_record_tail_133
+                                                                                                                                                                                                                                          [(force (builtin headList)) link_record_tail_133])
+                                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_132]])
+                                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_131]])
+                                                                                                                                                                                                                                      [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                  [(lam link_record_tail_124
+                                                                                                                                                                                                                                    [(lam link_record_tail_125
+                                                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_125])
+                                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_124]])
+                                                                                                                                                                                                                                    [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                                [(lam link_record_tail_119
+                                                                                                                                                                                                                                  [(force (builtin headList)) link_record_tail_119])
+                                                                                                                                                                                                                                  [(force (builtin tailList)) link_fields_cached_position_datum_100]]])
+                                                                                                                                                                                                                              [(force (builtin headList)) link_fields_cached_position_datum_100]])
+                                                                                                                                                                                                                            [(lam link_record_pair_101
+                                                                                                                                                                                                                              [(force (force (builtin sndPair))) link_record_pair_101])
+                                                                                                                                                                                                                              [(builtin unConstrData) POSITION_DATUM]]]) (delay (error))]))
+                                                                                                                                                                                                                        [(builtin equalsData) ash_pc_84 selected_script_cred_1]])
+                                                                                                                                                                                                                      [(force (builtin headList)) ash_addr_fields_83]])
+                                                                                                                                                                                                                    [(force (force (builtin sndPair))) ash_addr_pair_82]])
+                                                                                                                                                                                                                  [(builtin unConstrData) ash_addr_81]])
+                                                                                                                                                                                                                [(force (builtin headList)) voa_cached_toflds_60]])
+                                                                                                                                                                                                              [(lam pair_76
+                                                                                                                                                                                                                [(lam txfields_70
+                                                                                                                                                                                                                  [(lam tl_71
+                                                                                                                                                                                                                    [(lam tl_72
+                                                                                                                                                                                                                      [(lam voa_outs_d_61
+                                                                                                                                                                                                                        [(lam voa_outs_l_62
+                                                                                                                                                                                                                          [(lam voa_out_63
+                                                                                                                                                                                                                            [(lam pair_65
+                                                                                                                                                                                                                              [(force (force (builtin sndPair))) pair_65])
+                                                                                                                                                                                                                              [(builtin unConstrData) voa_out_63]])
+                                                                                                                                                                                                                            [(force (builtin headList)) voa_outs_l_62]])
+                                                                                                                                                                                                                          [(builtin unListData) voa_outs_d_61]])
+                                                                                                                                                                                                                        [(force (builtin headList)) tl_72]])
+                                                                                                                                                                                                                      [(force (builtin tailList)) tl_71]])
+                                                                                                                                                                                                                    [(force (builtin tailList)) txfields_70]])
+                                                                                                                                                                                                                  [(force (force (builtin sndPair))) pair_76]])
+                                                                                                                                                                                                                [(builtin unConstrData) POSITION_TRANSACTION]]]) (delay (error))]))
+                                                                                                                                                                                                          [(lam pair_53
+                                                                                                                                                                                                            [(lam txfields_47
+                                                                                                                                                                                                              [(lam tl_48
+                                                                                                                                                                                                                [(lam tl_49
+                                                                                                                                                                                                                  [(lam cto_outs_d_2
+                                                                                                                                                                                                                    [(lam cto_outs_l_3
+                                                                                                                                                                                                                      [(lam cto_walker_4
+                                                                                                                                                                                                                        [cto_walker_4 cto_outs_l_3 (con integer 0)])
+                                                                                                                                                                                                                        [(lam f
+                                                                                                                                                                                                                          [(lam x
+                                                                                                                                                                                                                            [f (lam v
+                                                                                                                                                                                                                                [x x v])])
+                                                                                                                                                                                                                            (lam x
+                                                                                                                                                                                                                              [f (lam v
+                                                                                                                                                                                                                                  [x x v])])])
+                                                                                                                                                                                                                          (lam cto_self_5
+                                                                                                                                                                                                                            (lam cto_lst_6
+                                                                                                                                                                                                                              (lam cto_acc_7
+                                                                                                                                                                                                                                [(lam cto_empty_21
+                                                                                                                                                                                                                                  (force [(force (builtin ifThenElse)) cto_empty_21 (delay cto_acc_7) (delay [(lam cto_head_10
+                                                                                                                                                                                                                                      [(lam pair_42
+                                                                                                                                                                                                                                        [(lam cto_toflds_11
+                                                                                                                                                                                                                                          [(lam cto_addr_12
+                                                                                                                                                                                                                                            [(lam pair_38
+                                                                                                                                                                                                                                              [(lam cto_aflds_13
+                                                                                                                                                                                                                                                [(lam cto_cred_14
+                                                                                                                                                                                                                                                  [(lam cto_cpair_15
+                                                                                                                                                                                                                                                    [(lam cto_ctag_16
+                                                                                                                                                                                                                                                      [(lam cto_isscr_22
+                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) cto_isscr_22 (delay [(lam cto_cflds_17
+                                                                                                                                                                                                                                                            [(lam cto_hash_18
+                                                                                                                                                                                                                                                              [(lam cto_hashe_23
+                                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) cto_hashe_23 (delay [(lam cto_acc1_19
+                                                                                                                                                                                                                                                                    [(lam cto_tail_20
+                                                                                                                                                                                                                                                                      [cto_self_5 cto_tail_20 cto_acc1_19])
+                                                                                                                                                                                                                                                                      [(force (builtin tailList)) cto_lst_6]])
+                                                                                                                                                                                                                                                                    [(builtin addInteger) cto_acc_7 (con integer 1)]]) (delay [(lam cto_tail_20
+                                                                                                                                                                                                                                                                    [cto_self_5 cto_tail_20 cto_acc_7])
+                                                                                                                                                                                                                                                                    [(force (builtin tailList)) cto_lst_6]])]))
+                                                                                                                                                                                                                                                                [(builtin equalsData) cto_hash_18 POSITION_SCRIPT]])
+                                                                                                                                                                                                                                                              [(force (builtin headList)) cto_cflds_17]])
+                                                                                                                                                                                                                                                            [(force (force (builtin sndPair))) cto_cpair_15]]) (delay [(lam cto_tail_20
+                                                                                                                                                                                                                                                            [cto_self_5 cto_tail_20 cto_acc_7])
+                                                                                                                                                                                                                                                            [(force (builtin tailList)) cto_lst_6]])]))
+                                                                                                                                                                                                                                                        [(builtin equalsInteger) cto_ctag_16 (con integer 1)]])
+                                                                                                                                                                                                                                                      [(force (force (builtin fstPair))) cto_cpair_15]])
+                                                                                                                                                                                                                                                    [(builtin unConstrData) cto_cred_14]])
+                                                                                                                                                                                                                                                  [(force (builtin headList)) cto_aflds_13]])
+                                                                                                                                                                                                                                                [(force (force (builtin sndPair))) pair_38]])
+                                                                                                                                                                                                                                              [(builtin unConstrData) cto_addr_12]])
+                                                                                                                                                                                                                                            [(force (builtin headList)) cto_toflds_11]])
+                                                                                                                                                                                                                                          [(force (force (builtin sndPair))) pair_42]])
+                                                                                                                                                                                                                                        [(builtin unConstrData) cto_head_10]])
+                                                                                                                                                                                                                                      [(force (builtin headList)) cto_lst_6]])]))
+                                                                                                                                                                                                                                  [(force (builtin nullList)) cto_lst_6]])))]])
+                                                                                                                                                                                                                      [(builtin unListData) cto_outs_d_2]])
+                                                                                                                                                                                                                    [(force (builtin headList)) tl_49]])
+                                                                                                                                                                                                                  [(force (builtin tailList)) tl_48]])
+                                                                                                                                                                                                                [(force (builtin tailList)) txfields_47]])
+                                                                                                                                                                                                              [(force (force (builtin sndPair))) pair_53]])
+                                                                                                                                                                                                            [(builtin unConstrData) POSITION_TRANSACTION]]])
+                                                                                                                                                                                                        [(lam y_1074
+                                                                                                                                                                                                          [(lam y_1074_int_1076
+                                                                                                                                                                                                            [(builtin subtractInteger) (con integer 0) y_1074_int_1076])
+                                                                                                                                                                                                            [(builtin unIData) y_1074]])
+                                                                                                                                                                                                          [(lam link_record_tail_1078
+                                                                                                                                                                                                            [(force (builtin headList)) link_record_tail_1078])
+                                                                                                                                                                                                            [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]]])
+                                                                                                                                                                                                      [(lam x_1039
+                                                                                                                                                                                                        [(lam y_1040
+                                                                                                                                                                                                          [(lam x_1039_int_1042
+                                                                                                                                                                                                            [(lam y_1040_int_1043
+                                                                                                                                                                                                              [(builtin subtractInteger) x_1039_int_1042 y_1040_int_1043])
+                                                                                                                                                                                                              [(builtin unIData) y_1040]])
+                                                                                                                                                                                                            [(builtin unIData) x_1039]])
+                                                                                                                                                                                                          [(lam link_record_tail_1046
+                                                                                                                                                                                                            [(force (builtin headList)) link_record_tail_1046])
+                                                                                                                                                                                                            [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]])
+                                                                                                                                                                                                        [(lam link_record_tail_1050
+                                                                                                                                                                                                          [(lam link_record_tail_1051
+                                                                                                                                                                                                            [(lam link_record_tail_1052
+                                                                                                                                                                                                              [(lam link_record_tail_1053
+                                                                                                                                                                                                                [(lam link_record_tail_1054
+                                                                                                                                                                                                                  [(lam link_record_tail_1055
+                                                                                                                                                                                                                    [(lam link_record_tail_1056
+                                                                                                                                                                                                                      [(lam link_record_tail_1057
+                                                                                                                                                                                                                        [(lam link_record_tail_1058
+                                                                                                                                                                                                                          [(lam link_record_tail_1059
+                                                                                                                                                                                                                            [(force (builtin headList)) link_record_tail_1059])
+                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_1058]])
+                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_1057]])
+                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_1056]])
+                                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_1055]])
+                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_1054]])
+                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_1053]])
+                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_1052]])
+                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_1051]])
+                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_1050]])
+                                                                                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_datum_632]]]])
+                                                                                                                                                                                                    [(lam x_1011
+                                                                                                                                                                                                      [(lam y_1012
+                                                                                                                                                                                                        [(lam x_1011_int_1014
+                                                                                                                                                                                                          [(lam y_1012_int_1015
+                                                                                                                                                                                                            [(builtin subtractInteger) x_1011_int_1014 y_1012_int_1015])
+                                                                                                                                                                                                            [(builtin unIData) y_1012]])
+                                                                                                                                                                                                          [(builtin unIData) x_1011]])
+                                                                                                                                                                                                        [(lam link_record_tail_1018
+                                                                                                                                                                                                          [(force (builtin headList)) link_record_tail_1018])
+                                                                                                                                                                                                          [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]])
+                                                                                                                                                                                                      [(lam link_record_tail_1022
+                                                                                                                                                                                                        [(lam link_record_tail_1023
+                                                                                                                                                                                                          [(lam link_record_tail_1024
+                                                                                                                                                                                                            [(lam link_record_tail_1025
+                                                                                                                                                                                                              [(lam link_record_tail_1026
+                                                                                                                                                                                                                [(lam link_record_tail_1027
+                                                                                                                                                                                                                  [(lam link_record_tail_1028
+                                                                                                                                                                                                                    [(force (builtin headList)) link_record_tail_1028])
+                                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_1027]])
+                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_1026]])
+                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_1025]])
+                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_1024]])
+                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_1023]])
+                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_1022]])
+                                                                                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_datum_632]]]])]))
+                                                                                                                                                                                                [(lam vpp_pkh_b_912
+                                                                                                                                                                                                  [(lam vpp_policy_b_913
+                                                                                                                                                                                                    [(lam vpp_name_b_914
+                                                                                                                                                                                                      [(lam pair_997
+                                                                                                                                                                                                        [(lam txfields_991
+                                                                                                                                                                                                          [(lam tl_992
+                                                                                                                                                                                                            [(lam tl_993
+                                                                                                                                                                                                              [(lam vpp_outs_d_905
+                                                                                                                                                                                                                [(lam vpp_outs_l_906
+                                                                                                                                                                                                                  [(lam vpp_walker_907
+                                                                                                                                                                                                                    [vpp_walker_907 vpp_outs_l_906 (con integer 0)])
+                                                                                                                                                                                                                    [(lam f
+                                                                                                                                                                                                                      [(lam x
+                                                                                                                                                                                                                        [f (lam v
+                                                                                                                                                                                                                            [x x v])])
+                                                                                                                                                                                                                        (lam x
+                                                                                                                                                                                                                          [f (lam v
+                                                                                                                                                                                                                              [x x v])])])
+                                                                                                                                                                                                                      (lam vpp_self_908
+                                                                                                                                                                                                                        (lam vpp_lst_909
+                                                                                                                                                                                                                          (lam vpp_acc_910
+                                                                                                                                                                                                                            [(lam vpp_empty_929
+                                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) vpp_empty_929 (delay vpp_acc_910) (delay [(lam vpp_head_915
+                                                                                                                                                                                                                                  [(lam pair_986
+                                                                                                                                                                                                                                    [(lam vpp_oflds_916
+                                                                                                                                                                                                                                      [(lam vpp_addr_917
+                                                                                                                                                                                                                                        [(lam pair_982
+                                                                                                                                                                                                                                          [(lam vpp_aflds_918
+                                                                                                                                                                                                                                            [(lam vpp_cred_919
+                                                                                                                                                                                                                                              [(lam vpp_cpair_920
+                                                                                                                                                                                                                                                [(lam vpp_ctag_921
+                                                                                                                                                                                                                                                  [(lam vpp_ispk_930
+                                                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) vpp_ispk_930 (delay [(lam vpp_cflds_922
+                                                                                                                                                                                                                                                        [(lam vpp_apkh_923
+                                                                                                                                                                                                                                                          [(lam vpp_match_931
+                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) vpp_match_931 (delay [(lam tl_972
+                                                                                                                                                                                                                                                                [(lam vpp_val_924
+                                                                                                                                                                                                                                                                  [(lam vpp_outer_925
+                                                                                                                                                                                                                                                                    [(lam vpp_amt_926
+                                                                                                                                                                                                                                                                      [(lam vpp_acc1_927
+                                                                                                                                                                                                                                                                        [(lam vpp_tail_928
+                                                                                                                                                                                                                                                                          [vpp_self_908 vpp_tail_928 vpp_acc1_927])
+                                                                                                                                                                                                                                                                          [(force (builtin tailList)) vpp_lst_909]])
+                                                                                                                                                                                                                                                                        [(builtin addInteger) vpp_acc_910 vpp_amt_926]])
+                                                                                                                                                                                                                                                                      [(lam lookup_fn_958
+                                                                                                                                                                                                                                                                        [lookup_fn_958 vpp_outer_925])
+                                                                                                                                                                                                                                                                        [(lam f
+                                                                                                                                                                                                                                                                          [(lam x
+                                                                                                                                                                                                                                                                            [f (lam v
+                                                                                                                                                                                                                                                                                [x x v])])
+                                                                                                                                                                                                                                                                            (lam x
+                                                                                                                                                                                                                                                                              [f (lam v
+                                                                                                                                                                                                                                                                                  [x x v])])])
+                                                                                                                                                                                                                                                                          (lam lookup_self
+                                                                                                                                                                                                                                                                            (lam lookup_lst_959
+                                                                                                                                                                                                                                                                              [(lam lookup_empty_960
+                                                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) lookup_empty_960 (delay (con integer 0)) (delay [(lam lookup_head_p_961
+                                                                                                                                                                                                                                                                                    [(lam lookup_key_962
+                                                                                                                                                                                                                                                                                      [(lam lookup_match_963
+                                                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) lookup_match_963 (delay [(lam voa_inner_m_939
+                                                                                                                                                                                                                                                                                            [(lam voa_inner_p_940
+                                                                                                                                                                                                                                                                                              [(lam lookup_fn_944
+                                                                                                                                                                                                                                                                                                [lookup_fn_944 voa_inner_p_940])
+                                                                                                                                                                                                                                                                                                [(lam f
+                                                                                                                                                                                                                                                                                                  [(lam x
+                                                                                                                                                                                                                                                                                                    [f (lam v
+                                                                                                                                                                                                                                                                                                        [x x v])])
+                                                                                                                                                                                                                                                                                                    (lam x
+                                                                                                                                                                                                                                                                                                      [f (lam v
+                                                                                                                                                                                                                                                                                                          [x x v])])])
+                                                                                                                                                                                                                                                                                                  (lam lookup_self
+                                                                                                                                                                                                                                                                                                    (lam lookup_lst_945
+                                                                                                                                                                                                                                                                                                      [(lam lookup_empty_946
+                                                                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) lookup_empty_946 (delay (con integer 0)) (delay [(lam lookup_head_p_947
+                                                                                                                                                                                                                                                                                                            [(lam lookup_key_948
+                                                                                                                                                                                                                                                                                                              [(lam lookup_match_949
+                                                                                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) lookup_match_949 (delay [(lam voa_amount_d_941
+                                                                                                                                                                                                                                                                                                                    [(builtin unIData) voa_amount_d_941])
+                                                                                                                                                                                                                                                                                                                    [(force (force (builtin sndPair))) lookup_head_p_947]]) (delay [(lam lookup_tail_950
+                                                                                                                                                                                                                                                                                                                    [lookup_self lookup_tail_950])
+                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) lookup_lst_945]])]))
+                                                                                                                                                                                                                                                                                                                [(builtin equalsData) lookup_key_948 vpp_name_b_914]])
+                                                                                                                                                                                                                                                                                                              [(force (force (builtin fstPair))) lookup_head_p_947]])
+                                                                                                                                                                                                                                                                                                            [(force (builtin headList)) lookup_lst_945]])]))
+                                                                                                                                                                                                                                                                                                        [(force (builtin nullList)) lookup_lst_945]]))]])
+                                                                                                                                                                                                                                                                                              [(builtin unMapData) voa_inner_m_939]])
+                                                                                                                                                                                                                                                                                            [(force (force (builtin sndPair))) lookup_head_p_961]]) (delay [(lam lookup_tail_964
+                                                                                                                                                                                                                                                                                            [lookup_self lookup_tail_964])
+                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) lookup_lst_959]])]))
+                                                                                                                                                                                                                                                                                        [(builtin equalsData) lookup_key_962 vpp_policy_b_913]])
+                                                                                                                                                                                                                                                                                      [(force (force (builtin fstPair))) lookup_head_p_961]])
+                                                                                                                                                                                                                                                                                    [(force (builtin headList)) lookup_lst_959]])]))
+                                                                                                                                                                                                                                                                                [(force (builtin nullList)) lookup_lst_959]]))]]])
+                                                                                                                                                                                                                                                                    [(builtin unMapData) vpp_val_924]])
+                                                                                                                                                                                                                                                                  [(force (builtin headList)) tl_972]])
+                                                                                                                                                                                                                                                                [(force (builtin tailList)) vpp_oflds_916]]) (delay [(lam vpp_tail_928
+                                                                                                                                                                                                                                                                [vpp_self_908 vpp_tail_928 vpp_acc_910])
+                                                                                                                                                                                                                                                                [(force (builtin tailList)) vpp_lst_909]])]))
+                                                                                                                                                                                                                                                            [(builtin equalsData) vpp_apkh_923 vpp_pkh_b_912]])
+                                                                                                                                                                                                                                                          [(force (builtin headList)) vpp_cflds_922]])
+                                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) vpp_cpair_920]]) (delay [(lam vpp_tail_928
+                                                                                                                                                                                                                                                        [vpp_self_908 vpp_tail_928 vpp_acc_910])
+                                                                                                                                                                                                                                                        [(force (builtin tailList)) vpp_lst_909]])]))
+                                                                                                                                                                                                                                                    [(builtin equalsInteger) vpp_ctag_921 (con integer 0)]])
+                                                                                                                                                                                                                                                  [(force (force (builtin fstPair))) vpp_cpair_920]])
+                                                                                                                                                                                                                                                [(builtin unConstrData) vpp_cred_919]])
+                                                                                                                                                                                                                                              [(force (builtin headList)) vpp_aflds_918]])
+                                                                                                                                                                                                                                            [(force (force (builtin sndPair))) pair_982]])
+                                                                                                                                                                                                                                          [(builtin unConstrData) vpp_addr_917]])
+                                                                                                                                                                                                                                        [(force (builtin headList)) vpp_oflds_916]])
+                                                                                                                                                                                                                                      [(force (force (builtin sndPair))) pair_986]])
+                                                                                                                                                                                                                                    [(builtin unConstrData) vpp_head_915]])
+                                                                                                                                                                                                                                  [(force (builtin headList)) vpp_lst_909]])]))
+                                                                                                                                                                                                                              [(force (builtin nullList)) vpp_lst_909]])))]])
+                                                                                                                                                                                                                  [(builtin unListData) vpp_outs_d_905]])
+                                                                                                                                                                                                                [(force (builtin headList)) tl_993]])
+                                                                                                                                                                                                              [(force (builtin tailList)) tl_992]])
+                                                                                                                                                                                                            [(force (builtin tailList)) txfields_991]])
+                                                                                                                                                                                                          [(force (force (builtin sndPair))) pair_997]])
+                                                                                                                                                                                                        [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                                                                                      [(lam link_record_tail_899
+                                                                                                                                                                                                        [(lam link_record_tail_900
+                                                                                                                                                                                                          [(force (builtin headList)) link_record_tail_900])
+                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_899]])
+                                                                                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                                                                                    [(lam link_record_tail_895
+                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_895])
+                                                                                                                                                                                                      [(force (builtin tailList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                                                                                  [(lam link_record_tail_889
+                                                                                                                                                                                                    [(lam link_record_tail_890
+                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_890])
+                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_889]])
+                                                                                                                                                                                                    [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]]])]))
+                                                                                                                                                                                            [(lam vpp_pkh_b_797
+                                                                                                                                                                                              [(lam vpp_policy_b_798
+                                                                                                                                                                                                [(lam vpp_name_b_799
+                                                                                                                                                                                                  [(lam pair_882
+                                                                                                                                                                                                    [(lam txfields_876
+                                                                                                                                                                                                      [(lam tl_877
+                                                                                                                                                                                                        [(lam tl_878
+                                                                                                                                                                                                          [(lam vpp_outs_d_790
+                                                                                                                                                                                                            [(lam vpp_outs_l_791
+                                                                                                                                                                                                              [(lam vpp_walker_792
+                                                                                                                                                                                                                [vpp_walker_792 vpp_outs_l_791 (con integer 0)])
+                                                                                                                                                                                                                [(lam f
+                                                                                                                                                                                                                  [(lam x
+                                                                                                                                                                                                                    [f (lam v
+                                                                                                                                                                                                                        [x x v])])
+                                                                                                                                                                                                                    (lam x
+                                                                                                                                                                                                                      [f (lam v
+                                                                                                                                                                                                                          [x x v])])])
+                                                                                                                                                                                                                  (lam vpp_self_793
+                                                                                                                                                                                                                    (lam vpp_lst_794
+                                                                                                                                                                                                                      (lam vpp_acc_795
+                                                                                                                                                                                                                        [(lam vpp_empty_814
+                                                                                                                                                                                                                          (force [(force (builtin ifThenElse)) vpp_empty_814 (delay vpp_acc_795) (delay [(lam vpp_head_800
+                                                                                                                                                                                                                              [(lam pair_871
+                                                                                                                                                                                                                                [(lam vpp_oflds_801
+                                                                                                                                                                                                                                  [(lam vpp_addr_802
+                                                                                                                                                                                                                                    [(lam pair_867
+                                                                                                                                                                                                                                      [(lam vpp_aflds_803
+                                                                                                                                                                                                                                        [(lam vpp_cred_804
+                                                                                                                                                                                                                                          [(lam vpp_cpair_805
+                                                                                                                                                                                                                                            [(lam vpp_ctag_806
+                                                                                                                                                                                                                                              [(lam vpp_ispk_815
+                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) vpp_ispk_815 (delay [(lam vpp_cflds_807
+                                                                                                                                                                                                                                                    [(lam vpp_apkh_808
+                                                                                                                                                                                                                                                      [(lam vpp_match_816
+                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) vpp_match_816 (delay [(lam tl_857
+                                                                                                                                                                                                                                                            [(lam vpp_val_809
+                                                                                                                                                                                                                                                              [(lam vpp_outer_810
+                                                                                                                                                                                                                                                                [(lam vpp_amt_811
+                                                                                                                                                                                                                                                                  [(lam vpp_acc1_812
+                                                                                                                                                                                                                                                                    [(lam vpp_tail_813
+                                                                                                                                                                                                                                                                      [vpp_self_793 vpp_tail_813 vpp_acc1_812])
+                                                                                                                                                                                                                                                                      [(force (builtin tailList)) vpp_lst_794]])
+                                                                                                                                                                                                                                                                    [(builtin addInteger) vpp_acc_795 vpp_amt_811]])
+                                                                                                                                                                                                                                                                  [(lam lookup_fn_843
+                                                                                                                                                                                                                                                                    [lookup_fn_843 vpp_outer_810])
+                                                                                                                                                                                                                                                                    [(lam f
+                                                                                                                                                                                                                                                                      [(lam x
+                                                                                                                                                                                                                                                                        [f (lam v
+                                                                                                                                                                                                                                                                            [x x v])])
+                                                                                                                                                                                                                                                                        (lam x
+                                                                                                                                                                                                                                                                          [f (lam v
+                                                                                                                                                                                                                                                                              [x x v])])])
+                                                                                                                                                                                                                                                                      (lam lookup_self
+                                                                                                                                                                                                                                                                        (lam lookup_lst_844
+                                                                                                                                                                                                                                                                          [(lam lookup_empty_845
+                                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) lookup_empty_845 (delay (con integer 0)) (delay [(lam lookup_head_p_846
+                                                                                                                                                                                                                                                                                [(lam lookup_key_847
+                                                                                                                                                                                                                                                                                  [(lam lookup_match_848
+                                                                                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) lookup_match_848 (delay [(lam voa_inner_m_824
+                                                                                                                                                                                                                                                                                        [(lam voa_inner_p_825
+                                                                                                                                                                                                                                                                                          [(lam lookup_fn_829
+                                                                                                                                                                                                                                                                                            [lookup_fn_829 voa_inner_p_825])
+                                                                                                                                                                                                                                                                                            [(lam f
+                                                                                                                                                                                                                                                                                              [(lam x
+                                                                                                                                                                                                                                                                                                [f (lam v
+                                                                                                                                                                                                                                                                                                    [x x v])])
+                                                                                                                                                                                                                                                                                                (lam x
+                                                                                                                                                                                                                                                                                                  [f (lam v
+                                                                                                                                                                                                                                                                                                      [x x v])])])
+                                                                                                                                                                                                                                                                                              (lam lookup_self
+                                                                                                                                                                                                                                                                                                (lam lookup_lst_830
+                                                                                                                                                                                                                                                                                                  [(lam lookup_empty_831
+                                                                                                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) lookup_empty_831 (delay (con integer 0)) (delay [(lam lookup_head_p_832
+                                                                                                                                                                                                                                                                                                        [(lam lookup_key_833
+                                                                                                                                                                                                                                                                                                          [(lam lookup_match_834
+                                                                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) lookup_match_834 (delay [(lam voa_amount_d_826
+                                                                                                                                                                                                                                                                                                                [(builtin unIData) voa_amount_d_826])
+                                                                                                                                                                                                                                                                                                                [(force (force (builtin sndPair))) lookup_head_p_832]]) (delay [(lam lookup_tail_835
+                                                                                                                                                                                                                                                                                                                [lookup_self lookup_tail_835])
+                                                                                                                                                                                                                                                                                                                [(force (builtin tailList)) lookup_lst_830]])]))
+                                                                                                                                                                                                                                                                                                            [(builtin equalsData) lookup_key_833 vpp_name_b_799]])
+                                                                                                                                                                                                                                                                                                          [(force (force (builtin fstPair))) lookup_head_p_832]])
+                                                                                                                                                                                                                                                                                                        [(force (builtin headList)) lookup_lst_830]])]))
+                                                                                                                                                                                                                                                                                                    [(force (builtin nullList)) lookup_lst_830]]))]])
+                                                                                                                                                                                                                                                                                          [(builtin unMapData) voa_inner_m_824]])
+                                                                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) lookup_head_p_846]]) (delay [(lam lookup_tail_849
+                                                                                                                                                                                                                                                                                        [lookup_self lookup_tail_849])
+                                                                                                                                                                                                                                                                                        [(force (builtin tailList)) lookup_lst_844]])]))
+                                                                                                                                                                                                                                                                                    [(builtin equalsData) lookup_key_847 vpp_policy_b_798]])
+                                                                                                                                                                                                                                                                                  [(force (force (builtin fstPair))) lookup_head_p_846]])
+                                                                                                                                                                                                                                                                                [(force (builtin headList)) lookup_lst_844]])]))
+                                                                                                                                                                                                                                                                            [(force (builtin nullList)) lookup_lst_844]]))]]])
+                                                                                                                                                                                                                                                                [(builtin unMapData) vpp_val_809]])
+                                                                                                                                                                                                                                                              [(force (builtin headList)) tl_857]])
+                                                                                                                                                                                                                                                            [(force (builtin tailList)) vpp_oflds_801]]) (delay [(lam vpp_tail_813
+                                                                                                                                                                                                                                                            [vpp_self_793 vpp_tail_813 vpp_acc_795])
+                                                                                                                                                                                                                                                            [(force (builtin tailList)) vpp_lst_794]])]))
+                                                                                                                                                                                                                                                        [(builtin equalsData) vpp_apkh_808 vpp_pkh_b_797]])
+                                                                                                                                                                                                                                                      [(force (builtin headList)) vpp_cflds_807]])
+                                                                                                                                                                                                                                                    [(force (force (builtin sndPair))) vpp_cpair_805]]) (delay [(lam vpp_tail_813
+                                                                                                                                                                                                                                                    [vpp_self_793 vpp_tail_813 vpp_acc_795])
+                                                                                                                                                                                                                                                    [(force (builtin tailList)) vpp_lst_794]])]))
+                                                                                                                                                                                                                                                [(builtin equalsInteger) vpp_ctag_806 (con integer 0)]])
+                                                                                                                                                                                                                                              [(force (force (builtin fstPair))) vpp_cpair_805]])
+                                                                                                                                                                                                                                            [(builtin unConstrData) vpp_cred_804]])
+                                                                                                                                                                                                                                          [(force (builtin headList)) vpp_aflds_803]])
+                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) pair_867]])
+                                                                                                                                                                                                                                      [(builtin unConstrData) vpp_addr_802]])
+                                                                                                                                                                                                                                    [(force (builtin headList)) vpp_oflds_801]])
+                                                                                                                                                                                                                                  [(force (force (builtin sndPair))) pair_871]])
+                                                                                                                                                                                                                                [(builtin unConstrData) vpp_head_800]])
+                                                                                                                                                                                                                              [(force (builtin headList)) vpp_lst_794]])]))
+                                                                                                                                                                                                                          [(force (builtin nullList)) vpp_lst_794]])))]])
+                                                                                                                                                                                                              [(builtin unListData) vpp_outs_d_790]])
+                                                                                                                                                                                                            [(force (builtin headList)) tl_878]])
+                                                                                                                                                                                                          [(force (builtin tailList)) tl_877]])
+                                                                                                                                                                                                        [(force (builtin tailList)) txfields_876]])
+                                                                                                                                                                                                      [(force (force (builtin sndPair))) pair_882]])
+                                                                                                                                                                                                    [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                                                                                  [(lam link_record_tail_780
+                                                                                                                                                                                                    [(lam link_record_tail_781
+                                                                                                                                                                                                      [(lam link_record_tail_782
+                                                                                                                                                                                                        [(lam link_record_tail_783
+                                                                                                                                                                                                          [(force (builtin headList)) link_record_tail_783])
+                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_782]])
+                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_781]])
+                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_780]])
+                                                                                                                                                                                                    [(force (builtin tailList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                                                                                [(lam link_record_tail_772
+                                                                                                                                                                                                  [(lam link_record_tail_773
+                                                                                                                                                                                                    [(lam link_record_tail_774
+                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_774])
+                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_773]])
+                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_772]])
+                                                                                                                                                                                                  [(force (builtin tailList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                                                                              [(force (builtin headList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                                                                          [(lam x_747
+                                                                                                                                                                                            [(lam y_748
+                                                                                                                                                                                              [(lam x_747_int_750
+                                                                                                                                                                                                [(lam y_748_int_751
+                                                                                                                                                                                                  [(builtin multiplyInteger) x_747_int_750 y_748_int_751])
+                                                                                                                                                                                                  [(builtin unIData) y_748]])
+                                                                                                                                                                                                [(builtin unIData) x_747]])
+                                                                                                                                                                                              [(lam link_record_tail_754
+                                                                                                                                                                                                [(lam link_record_tail_755
+                                                                                                                                                                                                  [(lam link_record_tail_756
+                                                                                                                                                                                                    [(lam link_record_tail_757
+                                                                                                                                                                                                      [(lam link_record_tail_758
+                                                                                                                                                                                                        [(force (builtin headList)) link_record_tail_758])
+                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_757]])
+                                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_756]])
+                                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_755]])
+                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_754]])
+                                                                                                                                                                                                [(force (builtin tailList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                                                                            [(lam link_record_tail_766
+                                                                                                                                                                                              [(force (builtin headList)) link_record_tail_766])
+                                                                                                                                                                                              [(force (builtin tailList)) link_fields_cached_position_redeemer_617]]]]) (delay (error))]))
+                                                                                                                                                                                      [(builtin lessThanInteger) time_range_end expiry_713_int_714]])
+                                                                                                                                                                                    [(builtin unIData) expiry_713]])
+                                                                                                                                                                                  [(lam link_record_tail_699
+                                                                                                                                                                                    [(lam link_record_tail_700
+                                                                                                                                                                                      [(lam link_record_tail_701
+                                                                                                                                                                                        [(lam link_record_tail_702
+                                                                                                                                                                                          [(lam link_record_tail_703
+                                                                                                                                                                                            [(lam link_record_tail_704
+                                                                                                                                                                                              [(force (builtin headList)) link_record_tail_704])
+                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_703]])
+                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_702]])
+                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_701]])
+                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_700]])
+                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_699]])
+                                                                                                                                                                                    [(force (builtin tailList)) link_fields_cached_position_datum_632]]])
+                                                                                                                                                                                [(builtin unIData) time_val_data]])
+                                                                                                                                                                              [(force (builtin headList)) time_ext_fields]])
+                                                                                                                                                                            [(force (force (builtin sndPair))) time_ext_pair]])
+                                                                                                                                                                          [(builtin unConstrData) time_ext_data]])
+                                                                                                                                                                        [(force (builtin headList)) time_ub_fields]])
+                                                                                                                                                                      [(force (force (builtin sndPair))) time_ub_pair]])
+                                                                                                                                                                    [(builtin unConstrData) time_ub_data]])
+                                                                                                                                                                  [(force (builtin headList)) time_ub_tail]])
+                                                                                                                                                                [(force (builtin tailList)) time_vr_fields]])
+                                                                                                                                                              [(force (force (builtin sndPair))) time_vr_pair]])
+                                                                                                                                                            [(builtin unConstrData) time_vr_data]])
+                                                                                                                                                          [(force (builtin headList)) tl_735]])
+                                                                                                                                                        [(force (builtin tailList)) tl_734]])
+                                                                                                                                                      [(force (builtin tailList)) tl_733]])
+                                                                                                                                                    [(force (builtin tailList)) tl_732]])
+                                                                                                                                                  [(force (builtin tailList)) tl_731]])
+                                                                                                                                                [(force (builtin tailList)) tl_730]])
+                                                                                                                                              [(force (builtin tailList)) tl_729]])
+                                                                                                                                            [(force (builtin tailList)) time_ctx_fields]])
+                                                                                                                                          [(force (force (builtin sndPair))) time_ctx_pair]])
+                                                                                                                                        [(builtin unConstrData) POSITION_TRANSACTION]])]))]))
+                                                                                                                                  [(lam link_record_pair_633
+                                                                                                                                    [(force (force (builtin sndPair))) link_record_pair_633])
+                                                                                                                                    [(builtin unConstrData) POSITION_DATUM]]]) (delay (error))]))
+                                                                                                                              [(lam link_record_pair_618
+                                                                                                                                [(force (force (builtin sndPair))) link_record_pair_618])
+                                                                                                                                [(builtin unConstrData) POSITION_REDEEMER]]]) (delay (force [(force (builtin ifThenElse)) [(lam cc_var_1291
+                                                                                                                                [(lam cc_unwrapped_1292
+                                                                                                                                  [(builtin equalsInteger) cc_unwrapped_1292 (con integer 2)])
+                                                                                                                                  [(builtin unIData) cc_var_1291]])
+                                                                                                                                [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) POSITION_REDEEMER]]]] (delay [(lam link_fields_cached_position_datum_1082
+                                                                                                                                [(lam time_ctx_pair
+                                                                                                                                  [(lam time_ctx_fields
+                                                                                                                                    [(lam tl_1116
+                                                                                                                                      [(lam tl_1117
+                                                                                                                                        [(lam tl_1118
+                                                                                                                                          [(lam tl_1119
+                                                                                                                                            [(lam tl_1120
+                                                                                                                                              [(lam tl_1121
+                                                                                                                                                [(lam tl_1122
+                                                                                                                                                  [(lam time_vr_data
+                                                                                                                                                    [(lam time_vr_pair
+                                                                                                                                                      [(lam time_vr_fields
+                                                                                                                                                        [(lam time_lb_data
+                                                                                                                                                          [(lam time_lb_pair
+                                                                                                                                                            [(lam time_lb_fields
+                                                                                                                                                              [(lam time_ext_data
+                                                                                                                                                                [(lam time_ext_pair
+                                                                                                                                                                  [(lam time_ext_fields
+                                                                                                                                                                    [(lam time_val_data
+                                                                                                                                                                      [(lam time_range_start
+                                                                                                                                                                        [(lam deadline_1101
+                                                                                                                                                                          [(lam deadline_1101_int_1102
+                                                                                                                                                                            [(lam time_valid_1104
+                                                                                                                                                                              (force [(force (builtin ifThenElse)) time_valid_1104 (delay [(lam sig_expected_1137
+                                                                                                                                                                                  [(lam pair_1157
+                                                                                                                                                                                    [(lam txfields_1139
+                                                                                                                                                                                      [(lam tl_1140
+                                                                                                                                                                                        [(lam tl_1141
+                                                                                                                                                                                          [(lam tl_1142
+                                                                                                                                                                                            [(lam tl_1143
+                                                                                                                                                                                              [(lam tl_1144
+                                                                                                                                                                                                [(lam tl_1145
+                                                                                                                                                                                                  [(lam tl_1146
+                                                                                                                                                                                                    [(lam tl_1147
+                                                                                                                                                                                                      [(lam sig_data
+                                                                                                                                                                                                        [(lam sig_list
+                                                                                                                                                                                                          [(lam sig_present_1136
+                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) sig_present_1136 (delay [(lam WS_WRITER_RECV_UNDERL
+                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) [(lam y_1268
+                                                                                                                                                                                                                    [(lam y_1268_int_1271
+                                                                                                                                                                                                                      [(builtin lessThanInteger) WS_WRITER_RECV_UNDERL y_1268_int_1271])
+                                                                                                                                                                                                                      [(builtin unIData) y_1268]])
+                                                                                                                                                                                                                    [(lam link_record_tail_1273
+                                                                                                                                                                                                                      [(lam link_record_tail_1274
+                                                                                                                                                                                                                        [(lam link_record_tail_1275
+                                                                                                                                                                                                                          [(lam link_record_tail_1276
+                                                                                                                                                                                                                            [(lam link_record_tail_1277
+                                                                                                                                                                                                                              [(lam link_record_tail_1278
+                                                                                                                                                                                                                                [(lam link_record_tail_1279
+                                                                                                                                                                                                                                  [(force (builtin headList)) link_record_tail_1279])
+                                                                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_1278]])
+                                                                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_1277]])
+                                                                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_1276]])
+                                                                                                                                                                                                                            [(force (builtin tailList)) link_record_tail_1275]])
+                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_1274]])
+                                                                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_1273]])
+                                                                                                                                                                                                                      [(force (builtin tailList)) link_fields_cached_position_datum_1082]]] (delay (error)) (delay (con unit ()))]))
+                                                                                                                                                                                                                [(lam vpp_pkh_b_1179
+                                                                                                                                                                                                                  [(lam vpp_policy_b_1180
+                                                                                                                                                                                                                    [(lam vpp_name_b_1181
+                                                                                                                                                                                                                      [(lam pair_1264
+                                                                                                                                                                                                                        [(lam txfields_1258
+                                                                                                                                                                                                                          [(lam tl_1259
+                                                                                                                                                                                                                            [(lam tl_1260
+                                                                                                                                                                                                                              [(lam vpp_outs_d_1172
+                                                                                                                                                                                                                                [(lam vpp_outs_l_1173
+                                                                                                                                                                                                                                  [(lam vpp_walker_1174
+                                                                                                                                                                                                                                    [vpp_walker_1174 vpp_outs_l_1173 (con integer 0)])
+                                                                                                                                                                                                                                    [(lam f
+                                                                                                                                                                                                                                      [(lam x
+                                                                                                                                                                                                                                        [f (lam v
+                                                                                                                                                                                                                                            [x x v])])
+                                                                                                                                                                                                                                        (lam x
+                                                                                                                                                                                                                                          [f (lam v
+                                                                                                                                                                                                                                              [x x v])])])
+                                                                                                                                                                                                                                      (lam vpp_self_1175
+                                                                                                                                                                                                                                        (lam vpp_lst_1176
+                                                                                                                                                                                                                                          (lam vpp_acc_1177
+                                                                                                                                                                                                                                            [(lam vpp_empty_1196
+                                                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) vpp_empty_1196 (delay vpp_acc_1177) (delay [(lam vpp_head_1182
+                                                                                                                                                                                                                                                  [(lam pair_1253
+                                                                                                                                                                                                                                                    [(lam vpp_oflds_1183
+                                                                                                                                                                                                                                                      [(lam vpp_addr_1184
+                                                                                                                                                                                                                                                        [(lam pair_1249
+                                                                                                                                                                                                                                                          [(lam vpp_aflds_1185
+                                                                                                                                                                                                                                                            [(lam vpp_cred_1186
+                                                                                                                                                                                                                                                              [(lam vpp_cpair_1187
+                                                                                                                                                                                                                                                                [(lam vpp_ctag_1188
+                                                                                                                                                                                                                                                                  [(lam vpp_ispk_1197
+                                                                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) vpp_ispk_1197 (delay [(lam vpp_cflds_1189
+                                                                                                                                                                                                                                                                        [(lam vpp_apkh_1190
+                                                                                                                                                                                                                                                                          [(lam vpp_match_1198
+                                                                                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) vpp_match_1198 (delay [(lam tl_1239
+                                                                                                                                                                                                                                                                                [(lam vpp_val_1191
+                                                                                                                                                                                                                                                                                  [(lam vpp_outer_1192
+                                                                                                                                                                                                                                                                                    [(lam vpp_amt_1193
+                                                                                                                                                                                                                                                                                      [(lam vpp_acc1_1194
+                                                                                                                                                                                                                                                                                        [(lam vpp_tail_1195
+                                                                                                                                                                                                                                                                                          [vpp_self_1175 vpp_tail_1195 vpp_acc1_1194])
+                                                                                                                                                                                                                                                                                          [(force (builtin tailList)) vpp_lst_1176]])
+                                                                                                                                                                                                                                                                                        [(builtin addInteger) vpp_acc_1177 vpp_amt_1193]])
+                                                                                                                                                                                                                                                                                      [(lam lookup_fn_1225
+                                                                                                                                                                                                                                                                                        [lookup_fn_1225 vpp_outer_1192])
+                                                                                                                                                                                                                                                                                        [(lam f
+                                                                                                                                                                                                                                                                                          [(lam x
+                                                                                                                                                                                                                                                                                            [f (lam v
+                                                                                                                                                                                                                                                                                                [x x v])])
+                                                                                                                                                                                                                                                                                            (lam x
+                                                                                                                                                                                                                                                                                              [f (lam v
+                                                                                                                                                                                                                                                                                                  [x x v])])])
+                                                                                                                                                                                                                                                                                          (lam lookup_self
+                                                                                                                                                                                                                                                                                            (lam lookup_lst_1226
+                                                                                                                                                                                                                                                                                              [(lam lookup_empty_1227
+                                                                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) lookup_empty_1227 (delay (con integer 0)) (delay [(lam lookup_head_p_1228
+                                                                                                                                                                                                                                                                                                    [(lam lookup_key_1229
+                                                                                                                                                                                                                                                                                                      [(lam lookup_match_1230
+                                                                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) lookup_match_1230 (delay [(lam voa_inner_m_1206
+                                                                                                                                                                                                                                                                                                            [(lam voa_inner_p_1207
+                                                                                                                                                                                                                                                                                                              [(lam lookup_fn_1211
+                                                                                                                                                                                                                                                                                                                [lookup_fn_1211 voa_inner_p_1207])
+                                                                                                                                                                                                                                                                                                                [(lam f
+                                                                                                                                                                                                                                                                                                                  [(lam x
+                                                                                                                                                                                                                                                                                                                    [f (lam v
+                                                                                                                                                                                                                                                                                                                        [x x v])])
+                                                                                                                                                                                                                                                                                                                    (lam x
+                                                                                                                                                                                                                                                                                                                      [f (lam v
+                                                                                                                                                                                                                                                                                                                          [x x v])])])
+                                                                                                                                                                                                                                                                                                                  (lam lookup_self
+                                                                                                                                                                                                                                                                                                                    (lam lookup_lst_1212
+                                                                                                                                                                                                                                                                                                                      [(lam lookup_empty_1213
+                                                                                                                                                                                                                                                                                                                        (force [(force (builtin ifThenElse)) lookup_empty_1213 (delay (con integer 0)) (delay [(lam lookup_head_p_1214
+                                                                                                                                                                                                                                                                                                                            [(lam lookup_key_1215
+                                                                                                                                                                                                                                                                                                                              [(lam lookup_match_1216
+                                                                                                                                                                                                                                                                                                                                (force [(force (builtin ifThenElse)) lookup_match_1216 (delay [(lam voa_amount_d_1208
+                                                                                                                                                                                                                                                                                                                                    [(builtin unIData) voa_amount_d_1208])
+                                                                                                                                                                                                                                                                                                                                    [(force (force (builtin sndPair))) lookup_head_p_1214]]) (delay [(lam lookup_tail_1217
+                                                                                                                                                                                                                                                                                                                                    [lookup_self lookup_tail_1217])
+                                                                                                                                                                                                                                                                                                                                    [(force (builtin tailList)) lookup_lst_1212]])]))
+                                                                                                                                                                                                                                                                                                                                [(builtin equalsData) lookup_key_1215 vpp_name_b_1181]])
+                                                                                                                                                                                                                                                                                                                              [(force (force (builtin fstPair))) lookup_head_p_1214]])
+                                                                                                                                                                                                                                                                                                                            [(force (builtin headList)) lookup_lst_1212]])]))
+                                                                                                                                                                                                                                                                                                                        [(force (builtin nullList)) lookup_lst_1212]]))]])
+                                                                                                                                                                                                                                                                                                              [(builtin unMapData) voa_inner_m_1206]])
+                                                                                                                                                                                                                                                                                                            [(force (force (builtin sndPair))) lookup_head_p_1228]]) (delay [(lam lookup_tail_1231
+                                                                                                                                                                                                                                                                                                            [lookup_self lookup_tail_1231])
+                                                                                                                                                                                                                                                                                                            [(force (builtin tailList)) lookup_lst_1226]])]))
+                                                                                                                                                                                                                                                                                                        [(builtin equalsData) lookup_key_1229 vpp_policy_b_1180]])
+                                                                                                                                                                                                                                                                                                      [(force (force (builtin fstPair))) lookup_head_p_1228]])
+                                                                                                                                                                                                                                                                                                    [(force (builtin headList)) lookup_lst_1226]])]))
+                                                                                                                                                                                                                                                                                                [(force (builtin nullList)) lookup_lst_1226]]))]]])
+                                                                                                                                                                                                                                                                                    [(builtin unMapData) vpp_val_1191]])
+                                                                                                                                                                                                                                                                                  [(force (builtin headList)) tl_1239]])
+                                                                                                                                                                                                                                                                                [(force (builtin tailList)) vpp_oflds_1183]]) (delay [(lam vpp_tail_1195
+                                                                                                                                                                                                                                                                                [vpp_self_1175 vpp_tail_1195 vpp_acc_1177])
+                                                                                                                                                                                                                                                                                [(force (builtin tailList)) vpp_lst_1176]])]))
+                                                                                                                                                                                                                                                                            [(builtin equalsData) vpp_apkh_1190 vpp_pkh_b_1179]])
+                                                                                                                                                                                                                                                                          [(force (builtin headList)) vpp_cflds_1189]])
+                                                                                                                                                                                                                                                                        [(force (force (builtin sndPair))) vpp_cpair_1187]]) (delay [(lam vpp_tail_1195
+                                                                                                                                                                                                                                                                        [vpp_self_1175 vpp_tail_1195 vpp_acc_1177])
+                                                                                                                                                                                                                                                                        [(force (builtin tailList)) vpp_lst_1176]])]))
+                                                                                                                                                                                                                                                                    [(builtin equalsInteger) vpp_ctag_1188 (con integer 0)]])
+                                                                                                                                                                                                                                                                  [(force (force (builtin fstPair))) vpp_cpair_1187]])
+                                                                                                                                                                                                                                                                [(builtin unConstrData) vpp_cred_1186]])
+                                                                                                                                                                                                                                                              [(force (builtin headList)) vpp_aflds_1185]])
+                                                                                                                                                                                                                                                            [(force (force (builtin sndPair))) pair_1249]])
+                                                                                                                                                                                                                                                          [(builtin unConstrData) vpp_addr_1184]])
+                                                                                                                                                                                                                                                        [(force (builtin headList)) vpp_oflds_1183]])
+                                                                                                                                                                                                                                                      [(force (force (builtin sndPair))) pair_1253]])
+                                                                                                                                                                                                                                                    [(builtin unConstrData) vpp_head_1182]])
+                                                                                                                                                                                                                                                  [(force (builtin headList)) vpp_lst_1176]])]))
+                                                                                                                                                                                                                                              [(force (builtin nullList)) vpp_lst_1176]])))]])
+                                                                                                                                                                                                                                  [(builtin unListData) vpp_outs_d_1172]])
+                                                                                                                                                                                                                                [(force (builtin headList)) tl_1260]])
+                                                                                                                                                                                                                              [(force (builtin tailList)) tl_1259]])
+                                                                                                                                                                                                                            [(force (builtin tailList)) txfields_1258]])
+                                                                                                                                                                                                                          [(force (force (builtin sndPair))) pair_1264]])
+                                                                                                                                                                                                                        [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                                                                                                      [(lam link_record_tail_1166
+                                                                                                                                                                                                                        [(lam link_record_tail_1167
+                                                                                                                                                                                                                          [(force (builtin headList)) link_record_tail_1167])
+                                                                                                                                                                                                                          [(force (builtin tailList)) link_record_tail_1166]])
+                                                                                                                                                                                                                        [(force (builtin tailList)) link_fields_cached_position_datum_1082]]])
+                                                                                                                                                                                                                    [(lam link_record_tail_1162
+                                                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_1162])
+                                                                                                                                                                                                                      [(force (builtin tailList)) link_fields_cached_position_datum_1082]]])
+                                                                                                                                                                                                                  [(force (builtin headList)) link_fields_cached_position_datum_1082]]]) (delay (error))]))
+                                                                                                                                                                                                            [(lam f
+                                                                                                                                                                                                              [(lam x
+                                                                                                                                                                                                                [f (lam v
+                                                                                                                                                                                                                    [x x v])])
+                                                                                                                                                                                                                (lam x
+                                                                                                                                                                                                                  [f (lam v
+                                                                                                                                                                                                                      [x x v])])])
+                                                                                                                                                                                                              (lam contains_rec
+                                                                                                                                                                                                                (lam elem
+                                                                                                                                                                                                                  (lam lst
+                                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) [(force (builtin nullList)) lst] (delay (con bool False)) (delay (force [(force (builtin ifThenElse)) [(builtin equalsData) elem [(force (builtin headList)) lst]] (delay (con bool True)) (delay [contains_rec elem [(force (builtin tailList)) lst]])]))]))))
+                                                                                                                                                                                                              sig_expected_1137
+                                                                                                                                                                                                              sig_list]])
+                                                                                                                                                                                                          [(builtin unListData) sig_data]])
+                                                                                                                                                                                                        [(force (builtin headList)) tl_1147]])
+                                                                                                                                                                                                      [(force (builtin tailList)) tl_1146]])
+                                                                                                                                                                                                    [(force (builtin tailList)) tl_1145]])
+                                                                                                                                                                                                  [(force (builtin tailList)) tl_1144]])
+                                                                                                                                                                                                [(force (builtin tailList)) tl_1143]])
+                                                                                                                                                                                              [(force (builtin tailList)) tl_1142]])
+                                                                                                                                                                                            [(force (builtin tailList)) tl_1141]])
+                                                                                                                                                                                          [(force (builtin tailList)) tl_1140]])
+                                                                                                                                                                                        [(force (builtin tailList)) txfields_1139]])
+                                                                                                                                                                                      [(force (force (builtin sndPair))) pair_1157]])
+                                                                                                                                                                                    [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                                                                  [(force (builtin headList)) link_fields_cached_position_datum_1082]]) (delay (error))]))
+                                                                                                                                                                              [(builtin lessThanInteger) deadline_1101_int_1102 time_range_start]])
+                                                                                                                                                                            [(builtin unIData) deadline_1101]])
+                                                                                                                                                                          [(lam link_record_tail_1087
+                                                                                                                                                                            [(lam link_record_tail_1088
+                                                                                                                                                                              [(lam link_record_tail_1089
+                                                                                                                                                                                [(lam link_record_tail_1090
+                                                                                                                                                                                  [(lam link_record_tail_1091
+                                                                                                                                                                                    [(lam link_record_tail_1092
+                                                                                                                                                                                      [(force (builtin headList)) link_record_tail_1092])
+                                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_1091]])
+                                                                                                                                                                                    [(force (builtin tailList)) link_record_tail_1090]])
+                                                                                                                                                                                  [(force (builtin tailList)) link_record_tail_1089]])
+                                                                                                                                                                                [(force (builtin tailList)) link_record_tail_1088]])
+                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_1087]])
+                                                                                                                                                                            [(force (builtin tailList)) link_fields_cached_position_datum_1082]]])
+                                                                                                                                                                        [(builtin unIData) time_val_data]])
+                                                                                                                                                                      [(force (builtin headList)) time_ext_fields]])
+                                                                                                                                                                    [(force (force (builtin sndPair))) time_ext_pair]])
+                                                                                                                                                                  [(builtin unConstrData) time_ext_data]])
+                                                                                                                                                                [(force (builtin headList)) time_lb_fields]])
+                                                                                                                                                              [(force (force (builtin sndPair))) time_lb_pair]])
+                                                                                                                                                            [(builtin unConstrData) time_lb_data]])
+                                                                                                                                                          [(force (builtin headList)) time_vr_fields]])
+                                                                                                                                                        [(force (force (builtin sndPair))) time_vr_pair]])
+                                                                                                                                                      [(builtin unConstrData) time_vr_data]])
+                                                                                                                                                    [(force (builtin headList)) tl_1122]])
+                                                                                                                                                  [(force (builtin tailList)) tl_1121]])
+                                                                                                                                                [(force (builtin tailList)) tl_1120]])
+                                                                                                                                              [(force (builtin tailList)) tl_1119]])
+                                                                                                                                            [(force (builtin tailList)) tl_1118]])
+                                                                                                                                          [(force (builtin tailList)) tl_1117]])
+                                                                                                                                        [(force (builtin tailList)) tl_1116]])
+                                                                                                                                      [(force (builtin tailList)) time_ctx_fields]])
+                                                                                                                                    [(force (force (builtin sndPair))) time_ctx_pair]])
+                                                                                                                                  [(builtin unConstrData) POSITION_TRANSACTION]])
+                                                                                                                                [(lam link_record_pair_1083
+                                                                                                                                  [(force (force (builtin sndPair))) link_record_pair_1083])
+                                                                                                                                  [(builtin unConstrData) POSITION_DATUM]]]) (delay (error))]))]))])) (delay (error))]))
+                                                                                                                      [(force (builtin nullList)) v3_shape_tail_1307]])
+                                                                                                                    [(force (builtin headList)) v3_md_fields]])
+                                                                                                                  [(force (builtin tailList)) v3_md_fields]])
+                                                                                                                [(force (force (builtin sndPair))) v3_md_pair]]) (delay (error))]))
+                                                                                                            [(builtin equalsInteger) v3_md_tag (con integer 0)]])
+                                                                                                          [(force (force (builtin fstPair))) v3_md_pair]])
+                                                                                                        [(builtin unConstrData) v3_maybeDatum]]) (delay (error))]))
+                                                                                                    [(force (builtin nullList)) v3_shape_tail_1318]])
+                                                                                                  [(force (builtin headList)) v3_shape_tail_1317]])
+                                                                                                [(force (builtin tailList)) v3_shape_tail_1317]])
+                                                                                              [(force (builtin tailList)) v3_si_fields]])
+                                                                                            [(force (force (builtin sndPair))) v3_si_pair]]) (delay (error))]))
+                                                                                        [(builtin equalsInteger) v3_si_tag (con integer 1)]])
+                                                                                      [(force (force (builtin fstPair))) v3_si_pair]])
+                                                                                    [(builtin unConstrData) SCRIPT_INFO]]) (delay (error))]))
+                                                                                [(force (builtin nullList)) v3_shape_tail_1345]])
+                                                                              [(force (builtin tailList)) v3_shape_tail_1344]])
+                                                                            [(force (builtin tailList)) v3_shape_tail_1343]])
+                                                                          [(force (builtin tailList)) v3_shape_tail_1342]])
+                                                                        [(force (builtin tailList)) v3_shape_tail_1341]])
+                                                                      [(force (builtin tailList)) v3_shape_tail_1340]])
+                                                                    [(force (builtin tailList)) v3_shape_tail_1339]])
+                                                                  [(force (builtin tailList)) v3_shape_tail_1338]])
+                                                                [(force (builtin tailList)) v3_shape_tail_1337]])
+                                                              [(force (builtin tailList)) v3_shape_tail_1336]])
+                                                            [(force (builtin tailList)) v3_shape_tail_1335]])
+                                                          [(force (builtin tailList)) v3_shape_tail_1334]])
+                                                        [(force (builtin tailList)) v3_shape_tail_1333]])
+                                                      [(force (builtin tailList)) v3_shape_tail_1332]])
+                                                    [(force (builtin tailList)) v3_shape_tail_1331]])
+                                                  [(force (builtin tailList)) v3_shape_tail_1330]])
+                                                [(force (builtin tailList)) v3_txinfo_fields]])
+                                              [(force (force (builtin sndPair))) v3_txinfo_pair]]) (delay (error))]))
+                                          [(builtin equalsInteger) v3_txinfo_tag (con integer 0)]])
+                                        [(force (force (builtin fstPair))) v3_txinfo_pair]])
+                                      [(builtin unConstrData) POSITION_TRANSACTION]]) (delay (error))]))
+                                  [(force (builtin nullList)) v3_shape_tail_1371]])
+                                [(force (builtin headList)) v3_shape_tail_1370]])
+                              [(force (builtin tailList)) v3_shape_tail_1370]])
+                            [(force (builtin headList)) v3_shape_tail_1369]])
+                          [(force (builtin tailList)) v3_shape_tail_1369]])
+                        [(force (builtin headList)) v3_ctx_fields]])
+                      [(force (builtin tailList)) v3_ctx_fields]])
+                    [(force (force (builtin sndPair))) v3_ctx_pair]]) (delay (error))]))
+                [(builtin equalsInteger) v3_ctx_tag (con integer 0)]])
+              [(force (force (builtin fstPair))) v3_ctx_pair]])
+            [(builtin unConstrData) ctx]])
+          [(builtin constrData) (con integer 1) script_cred_fields_1387]])
+        [(force (builtin mkCons)) POSITION_SCRIPT script_cred_nil_1386]])
+      [(builtin mkNilData) (con unit ())]])
+    [(builtin bData) (con bytestring #abababababababababababababababababababababcafe55555555)]]))

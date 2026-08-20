@@ -18,16 +18,19 @@
        01 WS-SIG-COUNT     PIC 9(2) VALUE 0.
       *
        LINKAGE SECTION.
-      *
-       01 PREIMAGE-DATUM.
-          05 EXPECTED-HASH    PIC X(32).
-      *
-       01 PREIMAGE-REDEEMER.
-          05 PREIMAGE         PIC X(32).
-      *
-       01 PREIMAGE-TRANSACTION.
-          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+       01 SCRIPT-CONTEXT.
+       05 PREIMAGE-TRANSACTION.
+          10 SIGNATORIES FIELD-INDEX SIGNATORIES
                          PIC X(28) OCCURS 10 TIMES.
+      *
+       05 PREIMAGE-REDEEMER.
+          10 PREIMAGE         PIC X(32).
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 PREIMAGE-DATUM.
+          15 EXPECTED-HASH    PIC X(32).
       *
        PROCEDURE DIVISION.
        VALIDATE-PREIMAGE.

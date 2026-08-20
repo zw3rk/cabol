@@ -58,19 +58,22 @@
            05 WS-NULL-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 VAA-DATUM.
-           05 FILLER PIC X(1).
-       01 VAA-REDEEMER.
-           05 PAYLOAD-DIGEST  PIC X(32).
-           05 IDX-1           PIC 9(1).
-           05 SIG-1           PIC X(64).
-           05 IDX-2           PIC 9(1).
-           05 SIG-2           PIC X(64).
-           05 IDX-3           PIC 9(1).
-           05 SIG-3           PIC X(64).
-       01 VAA-TRANSACTION.
-           05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 VAA-TRANSACTION.
+           10 FILLER PIC X(1).
       *
+       05 VAA-REDEEMER.
+           10 PAYLOAD-DIGEST  PIC X(32).
+           10 IDX-1           PIC 9(1).
+           10 SIG-1           PIC X(64).
+           10 IDX-2           PIC 9(1).
+           10 SIG-2           PIC X(64).
+           10 IDX-3           PIC 9(1).
+           10 SIG-3           PIC X(64).
+       05 SCRIPT-INFO.
+
+       10 VAA-DATUM.
+           15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        VERIFY-VAA.
            IF (IDX-1 IS EQUAL TO IDX-2)

@@ -61,31 +61,34 @@
           05 WS-K-NEW        PIC S9(36) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 AMM-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 AMM-REDEEMER.
+          10 SWAP-DIRECTION    PIC 9(1).
+             88 SWAP-A-TO-B    VALUE 0.
+             88 SWAP-B-TO-A    VALUE 1.
+          10 INPUT-AMOUNT      PIC S9(18) USAGE COMP-5.
+          10 MIN-OUTPUT        PIC S9(18) USAGE COMP-5.
+          10 PROPOSED-NEW-A    PIC S9(18) USAGE COMP-5.
+          10 PROPOSED-NEW-B    PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
       *
       * DATUM: pool state. Two reserves + a placeholder for the
       * asset identifiers (which a real AMM would compare against
       * incoming UTxO values; Stage-1 doesn't use them).
-       01 AMM-DATUM.
-          05 RESERVE-A       PIC S9(18) USAGE COMP-5.
-          05 RESERVE-B       PIC S9(18) USAGE COMP-5.
+       10 AMM-DATUM.
+          15 RESERVE-A       PIC S9(18) USAGE COMP-5.
+          15 RESERVE-B       PIC S9(18) USAGE COMP-5.
       *
       * REDEEMER: swap request. The user supplies the direction,
       * input amount, slippage bound, and their proposed new
       * reserves. Stage-2 would derive the proposed new reserves
       * from the output UTxO's datum directly; Stage-1 trusts the
       * redeemer and just verifies internal consistency.
-       01 AMM-REDEEMER.
-          05 SWAP-DIRECTION    PIC 9(1).
-             88 SWAP-A-TO-B    VALUE 0.
-             88 SWAP-B-TO-A    VALUE 1.
-          05 INPUT-AMOUNT      PIC S9(18) USAGE COMP-5.
-          05 MIN-OUTPUT        PIC S9(18) USAGE COMP-5.
-          05 PROPOSED-NEW-A    PIC S9(18) USAGE COMP-5.
-          05 PROPOSED-NEW-B    PIC S9(18) USAGE COMP-5.
-      *
-       01 AMM-TRANSACTION.
-          05 FILLER PIC X(1).
-      *
        PROCEDURE DIVISION.
        VALIDATE-SWAP.
       *

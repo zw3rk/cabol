@@ -16,13 +16,16 @@
        01 WS-OVERFLOW-FLAG PIC 9 VALUE 0.
       *
        LINKAGE SECTION.
-       01 DATUM-RECORD.
-          05 AMOUNT PIC 9(8).
-       01 REDEEMER-RECORD.
-          05 ACTION PIC X(10).
-       01 SCRIPT-TRANSACTION-RECORD.
-          05 TX-HASH PIC X(64).
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION-RECORD.
+          10 TX-HASH PIC X(64).
       *
+       05 REDEEMER-RECORD.
+          10 ACTION PIC X(10).
+       05 SCRIPT-INFO.
+
+       10 DATUM-RECORD.
+          15 AMOUNT PIC 9(8).
        PROCEDURE DIVISION.
        MAIN.
            ADD WS-COUNTER TO WS-TOTAL

@@ -165,12 +165,14 @@ Target language representation:
 V3 validators receive a single `ctx` parameter containing the full ScriptContext.
 The compiler generates a preamble that destructures it:
 
-1. **Role assignment** — LINKAGE parameter names are classified by suffix
-   (DATUM/REDEEMER/CONTEXT) with positional fallback for non-matching names
+1. **LINKAGE shape** — one `01` for ScriptContext; immediate `05`s are
+   Constr fields 0 TxInfo, 1 Redeemer, 2 ScriptInfo. A named child of
+   ScriptInfo is the purpose payload. Extra `01`s are SELECT
+   REFERENCE-INPUT records. Names do not claim roles.
 2. **ScriptContext destructuring** — `UnConstrData ctx → (tag, fields)`,
-   extract `txInfo = head fields`, `scriptInfo = head (tail fields)`
+   extract `txInfo`, `redeemer`, and `scriptInfo` by Constr index
 3. **ScriptInfo specialization**:
-   - *Spending* — extract datum, redeemer from ScriptInfo fields
+   - *Spending* — extract datum from ScriptInfo fields
    - *Minting* — extract CurrencySymbol (bound as CURRENT-POLICY-ID)
    - *Generic* — pass-through
 

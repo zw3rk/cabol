@@ -100,30 +100,33 @@
           05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 POOL-DATUM.
-          05 SC-POLICY           PIC X(28).
-          05 SC-NAME             PIC X(2).
-          05 RC-POLICY           PIC X(28).
-          05 RC-NAME             PIC X(2).
-          05 ORACLE-PRICE        PIC S9(18) USAGE COMP-5.
-          05 RESERVES            PIC S9(18) USAGE COMP-5.
-          05 SC-SUPPLY           PIC S9(18) USAGE COMP-5.
-          05 RC-SUPPLY           PIC S9(18) USAGE COMP-5.
-          05 MIN-RATIO-BPS       PIC S9(18) USAGE COMP-5.
-          05 MAX-RATIO-BPS       PIC S9(18) USAGE COMP-5.
-      *
-       01 POOL-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 POOL-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-MINT-SC      VALUE 0.
              88 ACT-BURN-SC      VALUE 1.
              88 ACT-MINT-RC      VALUE 2.
              88 ACT-BURN-RC      VALUE 3.
-          05 DELTA               PIC S9(18) USAGE COMP-5.
-          05 LOVELACE-FLOW       PIC S9(18) USAGE COMP-5.
+          10 DELTA               PIC S9(18) USAGE COMP-5.
+          10 LOVELACE-FLOW       PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 SC-POLICY           PIC X(28).
+          15 SC-NAME             PIC X(2).
+          15 RC-POLICY           PIC X(28).
+          15 RC-NAME             PIC X(2).
+          15 ORACLE-PRICE        PIC S9(18) USAGE COMP-5.
+          15 RESERVES            PIC S9(18) USAGE COMP-5.
+          15 SC-SUPPLY           PIC S9(18) USAGE COMP-5.
+          15 RC-SUPPLY           PIC S9(18) USAGE COMP-5.
+          15 MIN-RATIO-BPS       PIC S9(18) USAGE COMP-5.
+          15 MAX-RATIO-BPS       PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-POOL.

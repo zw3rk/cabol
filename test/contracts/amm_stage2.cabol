@@ -55,20 +55,23 @@
           05 NAME-B          PIC X(2) VALUE "TB".
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 AMM-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 AMM-DATUM.
-          05 RESERVE-A       PIC S9(18) USAGE COMP-5.
-          05 RESERVE-B       PIC S9(18) USAGE COMP-5.
-      *
-       01 AMM-REDEEMER.
-          05 SWAP-DIRECTION  PIC 9(1).
+       05 AMM-REDEEMER.
+          10 SWAP-DIRECTION  PIC 9(1).
              88 SWAP-A-TO-B  VALUE 0.
              88 SWAP-B-TO-A  VALUE 1.
-          05 INPUT-AMOUNT    PIC S9(18) USAGE COMP-5.
-          05 MIN-OUTPUT      PIC S9(18) USAGE COMP-5.
+          10 INPUT-AMOUNT    PIC S9(18) USAGE COMP-5.
+          10 MIN-OUTPUT      PIC S9(18) USAGE COMP-5.
       *
-       01 AMM-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 AMM-DATUM.
+          15 RESERVE-A       PIC S9(18) USAGE COMP-5.
+          15 RESERVE-B       PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-SWAP.

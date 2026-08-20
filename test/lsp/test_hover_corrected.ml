@@ -16,15 +16,17 @@ let test_content = {|       IDENTIFICATION DIVISION.
        01 WS-TOTAL PIC 9(10) VALUE 0.
        
        LINKAGE SECTION.
-       01 PAYMENT-DATUM.
-          05 PRICE PIC 9(10).
-          05 TAX-RATE PIC 9(5).
-       01 PAYMENT-REDEEMER.
-          05 PAYMENT PIC 9(10).
-       01 PAYMENT-TRANSACTION.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY PIC X(56).
+       01 SCRIPT-CONTEXT.
+       05 PAYMENT-TRANSACTION.
+          10 TX-INFO.
+             15 SIGNATORIES OCCURS 10 TIMES.
+                20 SIGNATORY PIC X(56).
+       05 PAYMENT-REDEEMER.
+          10 PAYMENT PIC 9(10).
+       05 SCRIPT-INFO.
+       10 PAYMENT-DATUM.
+          15 PRICE PIC 9(10).
+          15 TAX-RATE PIC 9(5).
        
        PROCEDURE DIVISION.
        VALIDATE.

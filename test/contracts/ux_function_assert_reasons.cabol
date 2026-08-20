@@ -26,13 +26,16 @@
           05 WS-TO      PIC S9(18) USAGE COMP-5 VALUE 0.
 
        LINKAGE SECTION.
-       01 UX-DATUM.
-          05 OWNER-PKH  PIC X(28).
-       01 UX-REDEEMER.
-          05 FILLER     PIC X(1).
-       01 UX-TRANSACTION.
-          05 FILLER     PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 UX-TRANSACTION.
+          10 FILLER     PIC X(1).
 
+       05 UX-REDEEMER.
+          10 FILLER     PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 UX-DATUM.
+          15 OWNER-PKH  PIC X(28).
        PROCEDURE DIVISION.
        MAIN.
            MOVE FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT)

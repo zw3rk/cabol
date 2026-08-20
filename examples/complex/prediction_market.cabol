@@ -88,29 +88,32 @@
           05 WS-MINT-NO          PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 MARKET-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 MARKET-DATUM.
-          05 OUTCOME-POLICY      PIC X(28).
-          05 YES-NAME            PIC X(2).
-          05 NO-NAME             PIC X(2).
-          05 COLLATERAL-LOCKED   PIC S9(18) USAGE COMP-5.
-          05 TOTAL-YES-SUPPLY    PIC S9(18) USAGE COMP-5.
-          05 TOTAL-NO-SUPPLY     PIC S9(18) USAGE COMP-5.
-          05 RESOLUTION-TIME     PIC S9(18) USAGE COMP-5.
-          05 THRESHOLD-PRICE     PIC S9(18) USAGE COMP-5.
-          05 OUTCOME             PIC 9(1).
-      *
-       01 MARKET-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 MARKET-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-SPLIT        VALUE 0.
              88 ACT-MERGE        VALUE 1.
              88 ACT-RESOLVE      VALUE 2.
              88 ACT-REDEEM-YES   VALUE 3.
              88 ACT-REDEEM-NO    VALUE 4.
-          05 DELTA               PIC S9(18) USAGE COMP-5.
+          10 DELTA               PIC S9(18) USAGE COMP-5.
       *
-       01 MARKET-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 MARKET-DATUM.
+          15 OUTCOME-POLICY      PIC X(28).
+          15 YES-NAME            PIC X(2).
+          15 NO-NAME             PIC X(2).
+          15 COLLATERAL-LOCKED   PIC S9(18) USAGE COMP-5.
+          15 TOTAL-YES-SUPPLY    PIC S9(18) USAGE COMP-5.
+          15 TOTAL-NO-SUPPLY     PIC S9(18) USAGE COMP-5.
+          15 RESOLUTION-TIME     PIC S9(18) USAGE COMP-5.
+          15 THRESHOLD-PRICE     PIC S9(18) USAGE COMP-5.
+          15 OUTCOME             PIC 9(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-MARKET.

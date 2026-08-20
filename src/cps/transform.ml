@@ -4661,13 +4661,14 @@ let wrap_txinfo_field_caches ctx ~txinfo_fields_var body =
     declared via SELECT ... ASSIGN TO REFERENCE-INPUT. The preamble
     synthesises a walker per binding inside the txInfo destructuring
     chain so each binding sees txInfo in scope. *)
-let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
+let generate_v3_preamble ctx (purpose : script_purpose)
                           ?(ref_input_bindings = []) body =
   let module P = Cabol_common.Plutus_v3 in
-  let assignments = assign_linkage_roles purpose linkage_param_names in
-  let ctx_var = find_role_name assignments Cabol_common.Linkage_role.Transaction "v3ctx" in
-  let rdr_var = find_role_name assignments Cabol_common.Linkage_role.Redeemer "v3redeemer" in
-  let datum_var = find_role_name assignments Cabol_common.Linkage_role.Datum "v3datum" in
+  let pieces = ctx.linkage_pieces in
+  let ctx_var = Option.value pieces.txinfo ~default:"v3txInfo" in
+  let rdr_var = Option.value pieces.redeemer ~default:"v3redeemer" in
+  let datum_var = Option.value pieces.datum ~default:"v3datum" in
+  let si_var = Option.value pieces.script_info ~default:"v3_scriptInfo" in
 
   let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
       ~tag_error ~body =
@@ -4689,7 +4690,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
       (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  The
          canonical preamble requires Just and deliberately keeps Nothing
          unsupported in this slice. *)
-      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_si_pair"
+      validate_constr ~data_var:si_var ~pair_var:"v3_si_pair"
         ~tag_var:"v3_si_tag" ~fields_var:"v3_si_fields"
         ~tag:P.ScriptInfo.spending_tag
         ~tag_error:"S-02A: invalid Spending ScriptInfo tag"
@@ -4709,7 +4710,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
          Data, but check and re-wrap its required bytestring payload before
          binding it in the accepting branch. *)
-      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_mint_pair"
+      validate_constr ~data_var:si_var ~pair_var:"v3_mint_pair"
         ~tag_var:"v3_mint_tag" ~fields_var:"v3_mint_fields"
         ~tag:P.ScriptInfo.minting_tag
         ~tag_error:"S-02A: invalid Minting ScriptInfo tag"
@@ -4736,7 +4737,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
          contracts can use it directly in arithmetic / comparison.
          Bind CURRENT-CERTIFICATE as raw Data (the cert Constr); the
          contract can destructure it with the usual Data primops. *)
-      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_cert_pair"
+      validate_constr ~data_var:si_var ~pair_var:"v3_cert_pair"
         ~tag_var:"v3_cert_tag" ~fields_var:"v3_cert_fields"
         ~tag:P.ScriptInfo.certifying_tag
         ~tag_error:"S-02A: invalid Certifying ScriptInfo tag"
@@ -4761,7 +4762,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
          Bind CURRENT-STAKE-CRED (Data, holding the Credential Constr
          tag + hash payload) so contracts can extract the script-hash
          or pubkey-hash and assert equality against an expected value. *)
-      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_rew_pair"
+      validate_constr ~data_var:si_var ~pair_var:"v3_rew_pair"
         ~tag_var:"v3_rew_tag" ~fields_var:"v3_rew_fields"
         ~tag:P.ScriptInfo.rewarding_tag
         ~tag_error:"S-02A: invalid Rewarding ScriptInfo tag"
@@ -4774,7 +4775,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
          Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
          CommitteeVoter / DRepVoter / StakePoolVoter). The contract can
          match on the outer tag or read the inner credential. *)
-      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_vote_pair"
+      validate_constr ~data_var:si_var ~pair_var:"v3_vote_pair"
         ~tag_var:"v3_vote_tag" ~fields_var:"v3_vote_fields"
         ~tag:P.ScriptInfo.voting_tag
         ~tag_error:"S-02A: invalid Voting ScriptInfo tag"
@@ -4789,7 +4790,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
          txInfo.proposalProcedures) and CURRENT-PROPOSAL (the raw Data
          Constr; ProposalProcedure carries deposit, return address,
          governance action). *)
-      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_prop_pair"
+      validate_constr ~data_var:si_var ~pair_var:"v3_prop_pair"
         ~tag_var:"v3_prop_tag" ~fields_var:"v3_prop_fields"
         ~tag:P.ScriptInfo.proposing_tag
         ~tag_error:"S-02A: invalid Proposing ScriptInfo tag"
@@ -4812,6 +4813,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
   in
 
   (* ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)]. *)
+  let term =
   validate_constr ~data_var:"ctx" ~pair_var:"v3_ctx_pair"
     ~tag_var:"v3_ctx_tag" ~fields_var:"v3_ctx_fields"
     ~tag:P.ScriptContext.constr_tag
@@ -4820,7 +4822,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
       ~from_var:"v3_ctx_fields" ~expected:(P.ScriptContext.script_info_idx + 1)
       ~fields:[(P.ScriptContext.txinfo_idx, ctx_var);
                (P.ScriptContext.redeemer_idx, rdr_var);
-               (P.ScriptContext.script_info_idx, "v3_scriptInfo")]
+               (P.ScriptContext.script_info_idx, si_var)]
       ~reject:"S-02A: invalid ScriptContext arity"
       (validate_constr ~data_var:ctx_var ~pair_var:"v3_txinfo_pair"
          ~tag_var:"v3_txinfo_tag" ~fields_var:"v3_txinfo_fields"
@@ -4838,6 +4840,11 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
               in
               wrap_txinfo_field_caches ctx
                 ~txinfo_fields_var:"v3_txinfo_fields" body)))))
+  in
+  match pieces.context with
+  | Some name when not (same_ident name "ctx") ->
+      TLet (name, TVar "ctx", term)
+  | _ -> term
 
 (** Process SELECT statements from the ENVIRONMENT DIVISION.
 
@@ -5522,6 +5529,25 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       ada_data_cache_var;
       script_purpose = prog.identification.node.script_purpose;
       reference_input_names;
+      linkage_pieces =
+        Cabol_common.Linkage_role.of_records ~skip:reference_input_names
+          ctx.linkage_records;
+    }
+  in
+  let exploded =
+    Cabol_common.Linkage_role.explode_field_roots ctx.linkage_records
+      ctx.linkage_pieces
+  in
+  let ctx =
+    {
+      ctx with
+      linkage_records = exploded;
+      linkage_param_names = List.map (fun (n, _, _) -> n) exploded;
+      linkage_fields =
+        List.map
+          (fun (name, _, entries) ->
+            (name, Transform_perf.assign_field_positions entries))
+          exploded;
     }
   in
 
@@ -5582,18 +5608,12 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       prog.environment.node.reference_inputs
   in
 
-  (* The V3 preamble destructures [ctx] positionally into LINKAGE
-     param names that aren't reference-input records. Reference-input
-     records sit alongside in linkage_records (for field-resolution)
-     but the preamble binds them via the iterate-and-match walker
-     rather than positional argument extraction. *)
-  let positional_linkage_names =
-    List.filter (fun n -> not (List.mem n ctx.reference_input_names))
-      ctx.linkage_param_names
-  in
+  (* Reference-input 01s sit alongside the ScriptContext record in
+     linkage_records (for field-resolution) but the preamble binds them
+     via the iterate-and-match walker, not as Constr fields of ctx. *)
   let v3_body =
     Utils.with_stmt_loc preamble_loc (fun () ->
-      generate_v3_preamble ctx purpose positional_linkage_names
+      generate_v3_preamble ctx purpose
         ~ref_input_bindings body)
   in
 

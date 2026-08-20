@@ -46,15 +46,18 @@
           05 WS-USER-QTY           PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 MINT-DATUM.
-          05 FILLER PIC X(1).
-       01 MINT-REDEEMER.
-          05 ACTION                PIC 9(1).
+       01 SCRIPT-CONTEXT.
+       05 MINT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 MINT-REDEEMER.
+          10 ACTION                PIC 9(1).
              88 ACT-MINT-PAIR      VALUE 0.
              88 ACT-BURN-USER      VALUE 1.
-       01 MINT-TRANSACTION.
-          05 FILLER PIC X(1).
-      *
+       05 SCRIPT-INFO.
+
+       10 MINT-DATUM.
+          15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-CIP68-MINT.
            CALL "value-of-mint-asset"

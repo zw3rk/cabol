@@ -24,23 +24,26 @@
           05 WS-CURRENT-SLOT   PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VESTING-TRANSACTION.
+          10 TX-INFO.
+             15 CURRENT-SLOT   PIC S9(18) USAGE COMP-5.
       *
-      * DATUM: vesting parameters.
-       01 VESTING-DATUM.
-          05 BENEFICIARY-PKH   PIC X(28).
-          05 OWNER-PKH         PIC X(28).
-          05 DEADLINE          PIC S9(18) USAGE COMP-5.
-      *
-      * REDEEMER: CLAIM / CANCEL discriminator.
-       01 VESTING-REDEEMER.
-          05 ACTION            PIC X(6).
+       05 VESTING-REDEEMER.
+          10 ACTION            PIC X(6).
              88 CLAIM-ACTION   VALUE "CLAIM".
              88 CANCEL-ACTION  VALUE "CANCEL".
       *
-       01 VESTING-TRANSACTION.
-          05 TX-INFO.
-             10 CURRENT-SLOT   PIC S9(18) USAGE COMP-5.
+       05 SCRIPT-INFO.
+
       *
+      * DATUM: vesting parameters.
+       10 VESTING-DATUM.
+          15 BENEFICIARY-PKH   PIC X(28).
+          15 OWNER-PKH         PIC X(28).
+          15 DEADLINE          PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: CLAIM / CANCEL discriminator.
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
       *

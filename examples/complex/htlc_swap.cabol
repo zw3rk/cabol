@@ -40,20 +40,23 @@
               x"0000000000000000000000000000000000000000000000000000000000000000".
       *
        LINKAGE SECTION.
-       01 HTLC-DATUM.
-          05 SENDER-PKH             PIC X(28).
-          05 RECEIVER-PKH           PIC X(28).
-          05 HASH-LOCK              PIC X(32).
-          05 DEADLINE               PIC S9(18) USAGE COMP-5.
+       01 SCRIPT-CONTEXT.
+       05 HTLC-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 HTLC-REDEEMER.
-          05 ACTION                 PIC 9(1).
+       05 HTLC-REDEEMER.
+          10 ACTION                 PIC 9(1).
              88 ACT-CLAIM           VALUE 0.
              88 ACT-REFUND          VALUE 1.
-          05 PREIMAGE               PIC X(32).
+          10 PREIMAGE               PIC X(32).
       *
-       01 HTLC-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 HTLC-DATUM.
+          15 SENDER-PKH             PIC X(28).
+          15 RECEIVER-PKH           PIC X(28).
+          15 HASH-LOCK              PIC X(32).
+          15 DEADLINE               PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-HTLC.

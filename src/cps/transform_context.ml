@@ -67,10 +67,12 @@ type context = {
   linkage_param_names : string list;
   (** Actual parameter names from LINKAGE SECTION in declaration order *)
   script_purpose : script_purpose;
-  (** SCRIPT-PURPOSE. Roles are last-N of the remaining 01s. *)
+  (** SCRIPT-PURPOSE. LINKAGE is one ScriptContext 01; 05s are Constr fields. *)
   reference_input_names : string list;
   (** SELECT … REFERENCE-INPUT record names. They sit in LINKAGE for
       field resolution but are not script-argument slots. *)
+  linkage_pieces : Cabol_common.Linkage_role.pieces;
+  (** Names of the ScriptContext 01 and its Constr-field children. *)
   linkage_records : (string * loc * data_entry node list) list;
   (** Full linkage records for hierarchical field resolution *)
   condition_values : (string * (string * string) list) list;
@@ -176,6 +178,7 @@ let empty_context =
     linkage_param_names = [];
     script_purpose = Spending;
     reference_input_names = [];
+    linkage_pieces = Cabol_common.Linkage_role.empty;
     linkage_records = [];
     condition_values = [];
     redefines = [];
@@ -199,21 +202,10 @@ let empty_context =
     current_loop_exit_flag = None;
   }
 
-(** {2 LINKAGE parameter role assignment}
+(** {2 LINKAGE ScriptContext pieces}
 
-    Names do not matter. {!Cabol_common.Linkage_role.assign} takes the last
-    N remaining 01s for the script purpose. *)
-
-type linkage_role = Cabol_common.Linkage_role.t
-
-let assign_linkage_roles purpose names =
-  Cabol_common.Linkage_role.assign purpose names
-
-(** Find the parameter name assigned to a given role, with a default fallback *)
-let find_role_name assignments role default =
-  match List.find_opt (fun (_, r) -> r = role) assignments with
-  | Some (name, _) -> name
-  | None -> default
+    The one argument is a record. {!Cabol_common.Linkage_role.of_records}
+    reads its 05s as Constr fields. *)
 
 (** Look up a variable in context, falling back to the original name *)
 let lookup_var ctx id =

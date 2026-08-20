@@ -1,1 +1,302 @@
-(program 1.0.0 (lam ctx [(lam v3_ctx_pair [(lam v3_ctx_fields [(lam SCRIPT_CONTEXT [(lam v3_ctx_tail1 [(lam ESCROW_REDEEMER [(lam v3_ctx_tail2 [(lam v3_scriptInfo [(lam v3_si_pair [(lam v3_si_fields [(lam v3_si_tail [(lam v3_maybeDatum [(lam v3_md_pair [(lam v3_md_fields [(lam ESCROW_DATUM (force [(force (builtin ifThenElse)) [(lam cc_unwrapped_159 [(builtin equalsByteString) cc_unwrapped_159 (con string "RELEASE")]) [(builtin unBData) [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]]] (delay [(lam pair_153 [(lam txfields_135 [(lam tl_136 [(lam tl_137 [(lam tl_138 [(lam tl_139 [(lam tl_140 [(lam tl_141 [(lam tl_142 [(lam tl_143 [(lam sig_data [(lam sig_list [(lam check_sig_125 [check_sig_125 sig_list [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_DATUM]]]]]) [(lam f [(lam x [f (lam v [x x v])]) (lam x [f (lam v [x x v])])]) (lam self (lam sigs_123 (lam pkh_124 [(lam empty_127 (force [(force (builtin ifThenElse)) empty_127 (delay (error)) (delay [(lam sig_129 [(lam match_131 (force [(force (builtin ifThenElse)) match_131 (delay (con unit ())) (delay [(lam rest_133 [self rest_133 pkh_124]) [(force (builtin tailList)) sigs_123]])])) [(builtin equalsData) sig_129 pkh_124]]) [(force (builtin headList)) sigs_123]])])) [(force (builtin nullList)) sigs_123]])))]]) [(builtin unListData) sig_data]]) [(force (builtin headList)) tl_143]]) [(force (builtin tailList)) tl_142]]) [(force (builtin tailList)) tl_141]]) [(force (builtin tailList)) tl_140]]) [(force (builtin tailList)) tl_139]]) [(force (builtin tailList)) tl_138]]) [(force (builtin tailList)) tl_137]]) [(force (builtin tailList)) tl_136]]) [(force (builtin tailList)) txfields_135]]) [(force (force (builtin sndPair))) pair_153]]) [(builtin unConstrData) SCRIPT_CONTEXT]]) (delay (force [(force (builtin ifThenElse)) [(lam cc_unwrapped_121 [(builtin equalsByteString) cc_unwrapped_121 (con string "REFUND")]) [(builtin unBData) [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]]] (delay [(lam pair_115 [(lam txfields_97 [(lam tl_98 [(lam tl_99 [(lam tl_100 [(lam tl_101 [(lam tl_102 [(lam tl_103 [(lam tl_104 [(lam tl_105 [(lam sig_data [(lam sig_list [(lam check_sig_87 [check_sig_87 sig_list [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_DATUM]]]]) [(lam f [(lam x [f (lam v [x x v])]) (lam x [f (lam v [x x v])])]) (lam self (lam sigs_85 (lam pkh_86 [(lam empty_89 (force [(force (builtin ifThenElse)) empty_89 (delay (error)) (delay [(lam sig_91 [(lam match_93 (force [(force (builtin ifThenElse)) match_93 (delay (con unit ())) (delay [(lam rest_95 [self rest_95 pkh_86]) [(force (builtin tailList)) sigs_85]])])) [(builtin equalsData) sig_91 pkh_86]]) [(force (builtin headList)) sigs_85]])])) [(force (builtin nullList)) sigs_85]])))]]) [(builtin unListData) sig_data]]) [(force (builtin headList)) tl_105]]) [(force (builtin tailList)) tl_104]]) [(force (builtin tailList)) tl_103]]) [(force (builtin tailList)) tl_102]]) [(force (builtin tailList)) tl_101]]) [(force (builtin tailList)) tl_100]]) [(force (builtin tailList)) tl_99]]) [(force (builtin tailList)) tl_98]]) [(force (builtin tailList)) txfields_97]]) [(force (force (builtin sndPair))) pair_115]]) [(builtin unConstrData) SCRIPT_CONTEXT]]) (delay (force [(force (builtin ifThenElse)) [(lam cc_unwrapped_83 [(builtin equalsByteString) cc_unwrapped_83 (con string "ARBITRATE")]) [(builtin unBData) [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]]] (delay [(lam time_ctx_pair [(lam time_ctx_fields [(lam tl_16 [(lam tl_17 [(lam tl_18 [(lam tl_19 [(lam tl_20 [(lam tl_21 [(lam tl_22 [(lam time_vr_data [(lam time_vr_pair [(lam time_vr_fields [(lam time_lb_data [(lam time_lb_pair [(lam time_lb_fields [(lam time_ext_data [(lam time_ext_pair [(lam time_ext_fields [(lam time_val_data [(lam time_range_start [(lam deadline_1_int_2 [(lam time_valid_4 (force [(force (builtin ifThenElse)) time_valid_4 (delay [(lam ignore_79 (force [(force (builtin ifThenElse)) [(lam and_left_78 (force [(force (builtin ifThenElse)) and_left_78 (delay [(lam not_result_77 (force [(force (builtin ifThenElse)) not_result_77 (delay (con bool False)) (delay (con bool True))])) [(lam cc_unwrapped_75 [(builtin equalsByteString) cc_unwrapped_75 (con string "REFUND")]) [(builtin unBData) [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]]]]]) (delay (con bool False))])) [(lam not_result_71 (force [(force (builtin ifThenElse)) not_result_71 (delay (con bool False)) (delay (con bool True))])) [(lam cc_unwrapped_69 [(builtin equalsByteString) cc_unwrapped_69 (con string "PAY")]) [(builtin unBData) [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]]]]]] (delay (error)) (delay (con unit ()))])) [(lam pair_63 [(lam txfields_45 [(lam tl_46 [(lam tl_47 [(lam tl_48 [(lam tl_49 [(lam tl_50 [(lam tl_51 [(lam tl_52 [(lam tl_53 [(lam sig_data [(lam sig_list [(lam check_sig_35 [check_sig_35 sig_list [(force (builtin headList)) [(force (builtin tailList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_DATUM]]]]]]) [(lam f [(lam x [f (lam v [x x v])]) (lam x [f (lam v [x x v])])]) (lam self (lam sigs_33 (lam pkh_34 [(lam empty_37 (force [(force (builtin ifThenElse)) empty_37 (delay (error)) (delay [(lam sig_39 [(lam match_41 (force [(force (builtin ifThenElse)) match_41 (delay (con unit ())) (delay [(lam rest_43 [self rest_43 pkh_34]) [(force (builtin tailList)) sigs_33]])])) [(builtin equalsData) sig_39 pkh_34]]) [(force (builtin headList)) sigs_33]])])) [(force (builtin nullList)) sigs_33]])))]]) [(builtin unListData) sig_data]]) [(force (builtin headList)) tl_53]]) [(force (builtin tailList)) tl_52]]) [(force (builtin tailList)) tl_51]]) [(force (builtin tailList)) tl_50]]) [(force (builtin tailList)) tl_49]]) [(force (builtin tailList)) tl_48]]) [(force (builtin tailList)) tl_47]]) [(force (builtin tailList)) tl_46]]) [(force (builtin tailList)) txfields_45]]) [(force (force (builtin sndPair))) pair_63]]) [(builtin unConstrData) SCRIPT_CONTEXT]]]) (delay (error))])) [(builtin lessThanInteger) deadline_1_int_2 time_range_start]]) [(builtin unIData) [(force (builtin headList)) [(force (builtin tailList)) [(force (builtin tailList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_DATUM]]]]]]]]) [(builtin unIData) time_val_data]]) [(force (builtin headList)) time_ext_fields]]) [(force (force (builtin sndPair))) time_ext_pair]]) [(builtin unConstrData) time_ext_data]]) [(force (builtin headList)) time_lb_fields]]) [(force (force (builtin sndPair))) time_lb_pair]]) [(builtin unConstrData) time_lb_data]]) [(force (builtin headList)) time_vr_fields]]) [(force (force (builtin sndPair))) time_vr_pair]]) [(builtin unConstrData) time_vr_data]]) [(force (builtin headList)) tl_22]]) [(force (builtin tailList)) tl_21]]) [(force (builtin tailList)) tl_20]]) [(force (builtin tailList)) tl_19]]) [(force (builtin tailList)) tl_18]]) [(force (builtin tailList)) tl_17]]) [(force (builtin tailList)) tl_16]]) [(force (builtin tailList)) time_ctx_fields]]) [(force (force (builtin sndPair))) time_ctx_pair]]) [(builtin unConstrData) SCRIPT_CONTEXT]]) (delay (error))]))]))])) [(force (builtin headList)) v3_md_fields]]) [(force (force (builtin sndPair))) v3_md_pair]]) [(builtin unConstrData) v3_maybeDatum]]) [(force (builtin headList)) v3_si_tail]]) [(force (builtin tailList)) v3_si_fields]]) [(force (force (builtin sndPair))) v3_si_pair]]) [(builtin unConstrData) v3_scriptInfo]]) [(force (builtin headList)) v3_ctx_tail2]]) [(force (builtin tailList)) v3_ctx_tail1]]) [(force (builtin headList)) v3_ctx_tail1]]) [(force (builtin tailList)) v3_ctx_fields]]) [(force (builtin headList)) v3_ctx_fields]]) [(force (force (builtin sndPair))) v3_ctx_pair]]) [(builtin unConstrData) ctx]]))
+(program 1.1.0 (lam ctx
+  [(lam v3_ctx_pair
+    [(lam v3_ctx_tag
+      [(lam v3_shape_tag_equal_228
+        (force [(force (builtin ifThenElse)) v3_shape_tag_equal_228 (delay [(lam v3_ctx_fields
+            [(lam v3_shape_tail_217
+              [(lam SCRIPT_TRANSACTION
+                [(lam v3_shape_tail_218
+                  [(lam ESCROW_REDEEMER
+                    [(lam v3_shape_tail_219
+                      [(lam SCRIPT_INFO
+                        [(lam v3_shape_is_null_220
+                          (force [(force (builtin ifThenElse)) v3_shape_is_null_220 (delay [(lam v3_txinfo_pair
+                              [(lam v3_txinfo_tag
+                                [(lam v3_shape_tag_equal_212
+                                  (force [(force (builtin ifThenElse)) v3_shape_tag_equal_212 (delay [(lam v3_txinfo_fields
+                                      [(lam v3_shape_tail_178
+                                        [(lam v3_shape_tail_179
+                                          [(lam v3_shape_tail_180
+                                            [(lam v3_shape_tail_181
+                                              [(lam v3_shape_tail_182
+                                                [(lam v3_shape_tail_183
+                                                  [(lam v3_shape_tail_184
+                                                    [(lam v3_shape_tail_185
+                                                      [(lam v3_shape_tail_186
+                                                        [(lam v3_shape_tail_187
+                                                          [(lam v3_shape_tail_188
+                                                            [(lam v3_shape_tail_189
+                                                              [(lam v3_shape_tail_190
+                                                                [(lam v3_shape_tail_191
+                                                                  [(lam v3_shape_tail_192
+                                                                    [(lam v3_shape_tail_193
+                                                                      [(lam v3_shape_is_null_194
+                                                                        (force [(force (builtin ifThenElse)) v3_shape_is_null_194 (delay [(lam v3_si_pair
+                                                                            [(lam v3_si_tag
+                                                                              [(lam v3_shape_tag_equal_173
+                                                                                (force [(force (builtin ifThenElse)) v3_shape_tag_equal_173 (delay [(lam v3_si_fields
+                                                                                    [(lam v3_shape_tail_165
+                                                                                      [(lam v3_shape_tail_166
+                                                                                        [(lam v3_maybeDatum
+                                                                                          [(lam v3_shape_is_null_167
+                                                                                            (force [(force (builtin ifThenElse)) v3_shape_is_null_167 (delay [(lam v3_md_pair
+                                                                                                [(lam v3_md_tag
+                                                                                                  [(lam v3_shape_tag_equal_160
+                                                                                                    (force [(force (builtin ifThenElse)) v3_shape_tag_equal_160 (delay [(lam v3_md_fields
+                                                                                                        [(lam v3_shape_tail_155
+                                                                                                          [(lam ESCROW_DATUM
+                                                                                                            [(lam v3_shape_is_null_156
+                                                                                                              (force [(force (builtin ifThenElse)) v3_shape_is_null_156 (delay (force [(force (builtin ifThenElse)) [(lam cc_var_152
+                                                                                                                    [(lam cc_unwrapped_153
+                                                                                                                      [(builtin equalsByteString) cc_unwrapped_153 (con bytestring #52454c45415345)])
+                                                                                                                      [(builtin unBData) cc_var_152]])
+                                                                                                                    [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]] (delay [(lam sig_expected_127
+                                                                                                                    [(lam pair_147
+                                                                                                                      [(lam txfields_129
+                                                                                                                        [(lam tl_130
+                                                                                                                          [(lam tl_131
+                                                                                                                            [(lam tl_132
+                                                                                                                              [(lam tl_133
+                                                                                                                                [(lam tl_134
+                                                                                                                                  [(lam tl_135
+                                                                                                                                    [(lam tl_136
+                                                                                                                                      [(lam tl_137
+                                                                                                                                        [(lam sig_data
+                                                                                                                                          [(lam sig_list
+                                                                                                                                            [(lam sig_present_126
+                                                                                                                                              (force [(force (builtin ifThenElse)) sig_present_126 (delay (con unit ())) (delay (error))]))
+                                                                                                                                              [(lam f
+                                                                                                                                                [(lam x
+                                                                                                                                                  [f (lam v
+                                                                                                                                                      [x x v])])
+                                                                                                                                                  (lam x
+                                                                                                                                                    [f (lam v
+                                                                                                                                                        [x x v])])])
+                                                                                                                                                (lam contains_rec
+                                                                                                                                                  (lam elem
+                                                                                                                                                    (lam lst
+                                                                                                                                                      (force [(force (builtin ifThenElse)) [(force (builtin nullList)) lst] (delay (con bool False)) (delay (force [(force (builtin ifThenElse)) [(builtin equalsData) elem [(force (builtin headList)) lst]] (delay (con bool True)) (delay [contains_rec elem [(force (builtin tailList)) lst]])]))]))))
+                                                                                                                                                sig_expected_127
+                                                                                                                                                sig_list]])
+                                                                                                                                            [(builtin unListData) sig_data]])
+                                                                                                                                          [(force (builtin headList)) tl_137]])
+                                                                                                                                        [(force (builtin tailList)) tl_136]])
+                                                                                                                                      [(force (builtin tailList)) tl_135]])
+                                                                                                                                    [(force (builtin tailList)) tl_134]])
+                                                                                                                                  [(force (builtin tailList)) tl_133]])
+                                                                                                                                [(force (builtin tailList)) tl_132]])
+                                                                                                                              [(force (builtin tailList)) tl_131]])
+                                                                                                                            [(force (builtin tailList)) tl_130]])
+                                                                                                                          [(force (builtin tailList)) txfields_129]])
+                                                                                                                        [(force (force (builtin sndPair))) pair_147]])
+                                                                                                                      [(builtin unConstrData) SCRIPT_TRANSACTION]])
+                                                                                                                    [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_DATUM]]]]]) (delay (force [(force (builtin ifThenElse)) [(lam cc_var_122
+                                                                                                                      [(lam cc_unwrapped_123
+                                                                                                                        [(builtin equalsByteString) cc_unwrapped_123 (con bytestring #524546554e44)])
+                                                                                                                        [(builtin unBData) cc_var_122]])
+                                                                                                                      [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]] (delay [(lam sig_expected_97
+                                                                                                                      [(lam pair_117
+                                                                                                                        [(lam txfields_99
+                                                                                                                          [(lam tl_100
+                                                                                                                            [(lam tl_101
+                                                                                                                              [(lam tl_102
+                                                                                                                                [(lam tl_103
+                                                                                                                                  [(lam tl_104
+                                                                                                                                    [(lam tl_105
+                                                                                                                                      [(lam tl_106
+                                                                                                                                        [(lam tl_107
+                                                                                                                                          [(lam sig_data
+                                                                                                                                            [(lam sig_list
+                                                                                                                                              [(lam sig_present_96
+                                                                                                                                                (force [(force (builtin ifThenElse)) sig_present_96 (delay (con unit ())) (delay (error))]))
+                                                                                                                                                [(lam f
+                                                                                                                                                  [(lam x
+                                                                                                                                                    [f (lam v
+                                                                                                                                                        [x x v])])
+                                                                                                                                                    (lam x
+                                                                                                                                                      [f (lam v
+                                                                                                                                                          [x x v])])])
+                                                                                                                                                  (lam contains_rec
+                                                                                                                                                    (lam elem
+                                                                                                                                                      (lam lst
+                                                                                                                                                        (force [(force (builtin ifThenElse)) [(force (builtin nullList)) lst] (delay (con bool False)) (delay (force [(force (builtin ifThenElse)) [(builtin equalsData) elem [(force (builtin headList)) lst]] (delay (con bool True)) (delay [contains_rec elem [(force (builtin tailList)) lst]])]))]))))
+                                                                                                                                                  sig_expected_97
+                                                                                                                                                  sig_list]])
+                                                                                                                                              [(builtin unListData) sig_data]])
+                                                                                                                                            [(force (builtin headList)) tl_107]])
+                                                                                                                                          [(force (builtin tailList)) tl_106]])
+                                                                                                                                        [(force (builtin tailList)) tl_105]])
+                                                                                                                                      [(force (builtin tailList)) tl_104]])
+                                                                                                                                    [(force (builtin tailList)) tl_103]])
+                                                                                                                                  [(force (builtin tailList)) tl_102]])
+                                                                                                                                [(force (builtin tailList)) tl_101]])
+                                                                                                                              [(force (builtin tailList)) tl_100]])
+                                                                                                                            [(force (builtin tailList)) txfields_99]])
+                                                                                                                          [(force (force (builtin sndPair))) pair_117]])
+                                                                                                                        [(builtin unConstrData) SCRIPT_TRANSACTION]])
+                                                                                                                      [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_DATUM]]]]) (delay (force [(force (builtin ifThenElse)) [(lam cc_var_92
+                                                                                                                        [(lam cc_unwrapped_93
+                                                                                                                          [(builtin equalsByteString) cc_unwrapped_93 (con bytestring #415242495452415445)])
+                                                                                                                          [(builtin unBData) cc_var_92]])
+                                                                                                                        [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]] (delay [(lam link_fields_cached_escrow_datum_1
+                                                                                                                        [(lam time_ctx_pair
+                                                                                                                          [(lam time_ctx_fields
+                                                                                                                            [(lam tl_29
+                                                                                                                              [(lam tl_30
+                                                                                                                                [(lam tl_31
+                                                                                                                                  [(lam tl_32
+                                                                                                                                    [(lam tl_33
+                                                                                                                                      [(lam tl_34
+                                                                                                                                        [(lam tl_35
+                                                                                                                                          [(lam time_vr_data
+                                                                                                                                            [(lam time_vr_pair
+                                                                                                                                              [(lam time_vr_fields
+                                                                                                                                                [(lam time_lb_data
+                                                                                                                                                  [(lam time_lb_pair
+                                                                                                                                                    [(lam time_lb_fields
+                                                                                                                                                      [(lam time_ext_data
+                                                                                                                                                        [(lam time_ext_pair
+                                                                                                                                                          [(lam time_ext_fields
+                                                                                                                                                            [(lam time_val_data
+                                                                                                                                                              [(lam time_range_start
+                                                                                                                                                                [(lam deadline_14
+                                                                                                                                                                  [(lam deadline_14_int_15
+                                                                                                                                                                    [(lam time_valid_17
+                                                                                                                                                                      (force [(force (builtin ifThenElse)) time_valid_17 (delay [(lam sig_expected_54
+                                                                                                                                                                          [(lam pair_74
+                                                                                                                                                                            [(lam txfields_56
+                                                                                                                                                                              [(lam tl_57
+                                                                                                                                                                                [(lam tl_58
+                                                                                                                                                                                  [(lam tl_59
+                                                                                                                                                                                    [(lam tl_60
+                                                                                                                                                                                      [(lam tl_61
+                                                                                                                                                                                        [(lam tl_62
+                                                                                                                                                                                          [(lam tl_63
+                                                                                                                                                                                            [(lam tl_64
+                                                                                                                                                                                              [(lam sig_data
+                                                                                                                                                                                                [(lam sig_list
+                                                                                                                                                                                                  [(lam sig_present_53
+                                                                                                                                                                                                    (force [(force (builtin ifThenElse)) sig_present_53 (delay (force [(force (builtin ifThenElse)) [(lam and_left_89
+                                                                                                                                                                                                          (force [(force (builtin ifThenElse)) and_left_89 (delay [(lam not_result_88
+                                                                                                                                                                                                              (force [(force (builtin ifThenElse)) not_result_88 (delay (con bool False)) (delay (con bool True))]))
+                                                                                                                                                                                                              [(lam cc_var_85
+                                                                                                                                                                                                                [(lam cc_unwrapped_86
+                                                                                                                                                                                                                  [(builtin equalsByteString) cc_unwrapped_86 (con bytestring #524546554e44)])
+                                                                                                                                                                                                                  [(builtin unBData) cc_var_85]])
+                                                                                                                                                                                                                [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]]]]) (delay (con bool False))]))
+                                                                                                                                                                                                          [(lam not_result_82
+                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) not_result_82 (delay (con bool False)) (delay (con bool True))]))
+                                                                                                                                                                                                            [(lam cc_var_79
+                                                                                                                                                                                                              [(lam cc_unwrapped_80
+                                                                                                                                                                                                                [(builtin equalsByteString) cc_unwrapped_80 (con bytestring #504159)])
+                                                                                                                                                                                                                [(builtin unBData) cc_var_79]])
+                                                                                                                                                                                                              [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ESCROW_REDEEMER]]]]]]] (delay (error)) (delay (con unit ()))])) (delay (error))]))
+                                                                                                                                                                                                    [(lam f
+                                                                                                                                                                                                      [(lam x
+                                                                                                                                                                                                        [f (lam v
+                                                                                                                                                                                                            [x x v])])
+                                                                                                                                                                                                        (lam x
+                                                                                                                                                                                                          [f (lam v
+                                                                                                                                                                                                              [x x v])])])
+                                                                                                                                                                                                      (lam contains_rec
+                                                                                                                                                                                                        (lam elem
+                                                                                                                                                                                                          (lam lst
+                                                                                                                                                                                                            (force [(force (builtin ifThenElse)) [(force (builtin nullList)) lst] (delay (con bool False)) (delay (force [(force (builtin ifThenElse)) [(builtin equalsData) elem [(force (builtin headList)) lst]] (delay (con bool True)) (delay [contains_rec elem [(force (builtin tailList)) lst]])]))]))))
+                                                                                                                                                                                                      sig_expected_54
+                                                                                                                                                                                                      sig_list]])
+                                                                                                                                                                                                  [(builtin unListData) sig_data]])
+                                                                                                                                                                                                [(force (builtin headList)) tl_64]])
+                                                                                                                                                                                              [(force (builtin tailList)) tl_63]])
+                                                                                                                                                                                            [(force (builtin tailList)) tl_62]])
+                                                                                                                                                                                          [(force (builtin tailList)) tl_61]])
+                                                                                                                                                                                        [(force (builtin tailList)) tl_60]])
+                                                                                                                                                                                      [(force (builtin tailList)) tl_59]])
+                                                                                                                                                                                    [(force (builtin tailList)) tl_58]])
+                                                                                                                                                                                  [(force (builtin tailList)) tl_57]])
+                                                                                                                                                                                [(force (builtin tailList)) txfields_56]])
+                                                                                                                                                                              [(force (force (builtin sndPair))) pair_74]])
+                                                                                                                                                                            [(builtin unConstrData) SCRIPT_TRANSACTION]])
+                                                                                                                                                                          [(lam link_record_tail_46
+                                                                                                                                                                            [(lam link_record_tail_47
+                                                                                                                                                                              [(force (builtin headList)) link_record_tail_47])
+                                                                                                                                                                              [(force (builtin tailList)) link_record_tail_46]])
+                                                                                                                                                                            [(force (builtin tailList)) link_fields_cached_escrow_datum_1]]]) (delay (error))]))
+                                                                                                                                                                      [(builtin lessThanInteger) deadline_14_int_15 time_range_start]])
+                                                                                                                                                                    [(builtin unIData) deadline_14]])
+                                                                                                                                                                  [(lam link_record_tail_6
+                                                                                                                                                                    [(lam link_record_tail_7
+                                                                                                                                                                      [(lam link_record_tail_8
+                                                                                                                                                                        [(force (builtin headList)) link_record_tail_8])
+                                                                                                                                                                        [(force (builtin tailList)) link_record_tail_7]])
+                                                                                                                                                                      [(force (builtin tailList)) link_record_tail_6]])
+                                                                                                                                                                    [(force (builtin tailList)) link_fields_cached_escrow_datum_1]]])
+                                                                                                                                                                [(builtin unIData) time_val_data]])
+                                                                                                                                                              [(force (builtin headList)) time_ext_fields]])
+                                                                                                                                                            [(force (force (builtin sndPair))) time_ext_pair]])
+                                                                                                                                                          [(builtin unConstrData) time_ext_data]])
+                                                                                                                                                        [(force (builtin headList)) time_lb_fields]])
+                                                                                                                                                      [(force (force (builtin sndPair))) time_lb_pair]])
+                                                                                                                                                    [(builtin unConstrData) time_lb_data]])
+                                                                                                                                                  [(force (builtin headList)) time_vr_fields]])
+                                                                                                                                                [(force (force (builtin sndPair))) time_vr_pair]])
+                                                                                                                                              [(builtin unConstrData) time_vr_data]])
+                                                                                                                                            [(force (builtin headList)) tl_35]])
+                                                                                                                                          [(force (builtin tailList)) tl_34]])
+                                                                                                                                        [(force (builtin tailList)) tl_33]])
+                                                                                                                                      [(force (builtin tailList)) tl_32]])
+                                                                                                                                    [(force (builtin tailList)) tl_31]])
+                                                                                                                                  [(force (builtin tailList)) tl_30]])
+                                                                                                                                [(force (builtin tailList)) tl_29]])
+                                                                                                                              [(force (builtin tailList)) time_ctx_fields]])
+                                                                                                                            [(force (force (builtin sndPair))) time_ctx_pair]])
+                                                                                                                          [(builtin unConstrData) SCRIPT_TRANSACTION]])
+                                                                                                                        [(lam link_record_pair_2
+                                                                                                                          [(force (force (builtin sndPair))) link_record_pair_2])
+                                                                                                                          [(builtin unConstrData) ESCROW_DATUM]]]) (delay (error))]))]))])) (delay (error))]))
+                                                                                                              [(force (builtin nullList)) v3_shape_tail_155]])
+                                                                                                            [(force (builtin headList)) v3_md_fields]])
+                                                                                                          [(force (builtin tailList)) v3_md_fields]])
+                                                                                                        [(force (force (builtin sndPair))) v3_md_pair]]) (delay (error))]))
+                                                                                                    [(builtin equalsInteger) v3_md_tag (con integer 0)]])
+                                                                                                  [(force (force (builtin fstPair))) v3_md_pair]])
+                                                                                                [(builtin unConstrData) v3_maybeDatum]]) (delay (error))]))
+                                                                                            [(force (builtin nullList)) v3_shape_tail_166]])
+                                                                                          [(force (builtin headList)) v3_shape_tail_165]])
+                                                                                        [(force (builtin tailList)) v3_shape_tail_165]])
+                                                                                      [(force (builtin tailList)) v3_si_fields]])
+                                                                                    [(force (force (builtin sndPair))) v3_si_pair]]) (delay (error))]))
+                                                                                [(builtin equalsInteger) v3_si_tag (con integer 1)]])
+                                                                              [(force (force (builtin fstPair))) v3_si_pair]])
+                                                                            [(builtin unConstrData) SCRIPT_INFO]]) (delay (error))]))
+                                                                        [(force (builtin nullList)) v3_shape_tail_193]])
+                                                                      [(force (builtin tailList)) v3_shape_tail_192]])
+                                                                    [(force (builtin tailList)) v3_shape_tail_191]])
+                                                                  [(force (builtin tailList)) v3_shape_tail_190]])
+                                                                [(force (builtin tailList)) v3_shape_tail_189]])
+                                                              [(force (builtin tailList)) v3_shape_tail_188]])
+                                                            [(force (builtin tailList)) v3_shape_tail_187]])
+                                                          [(force (builtin tailList)) v3_shape_tail_186]])
+                                                        [(force (builtin tailList)) v3_shape_tail_185]])
+                                                      [(force (builtin tailList)) v3_shape_tail_184]])
+                                                    [(force (builtin tailList)) v3_shape_tail_183]])
+                                                  [(force (builtin tailList)) v3_shape_tail_182]])
+                                                [(force (builtin tailList)) v3_shape_tail_181]])
+                                              [(force (builtin tailList)) v3_shape_tail_180]])
+                                            [(force (builtin tailList)) v3_shape_tail_179]])
+                                          [(force (builtin tailList)) v3_shape_tail_178]])
+                                        [(force (builtin tailList)) v3_txinfo_fields]])
+                                      [(force (force (builtin sndPair))) v3_txinfo_pair]]) (delay (error))]))
+                                  [(builtin equalsInteger) v3_txinfo_tag (con integer 0)]])
+                                [(force (force (builtin fstPair))) v3_txinfo_pair]])
+                              [(builtin unConstrData) SCRIPT_TRANSACTION]]) (delay (error))]))
+                          [(force (builtin nullList)) v3_shape_tail_219]])
+                        [(force (builtin headList)) v3_shape_tail_218]])
+                      [(force (builtin tailList)) v3_shape_tail_218]])
+                    [(force (builtin headList)) v3_shape_tail_217]])
+                  [(force (builtin tailList)) v3_shape_tail_217]])
+                [(force (builtin headList)) v3_ctx_fields]])
+              [(force (builtin tailList)) v3_ctx_fields]])
+            [(force (force (builtin sndPair))) v3_ctx_pair]]) (delay (error))]))
+        [(builtin equalsInteger) v3_ctx_tag (con integer 0)]])
+      [(force (force (builtin fstPair))) v3_ctx_pair]])
+    [(builtin unConstrData) ctx]]))

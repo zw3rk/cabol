@@ -47,18 +47,21 @@
           05 WS-POOL-INPUT-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 LP-TRANSACTION.
+          10 FILLER             PIC X(1).
+      *
+       05 LP-REDEEMER.
+          10 FILLER             PIC X(1).
+      *
+       05 SCRIPT-INFO.
+
       *    Minting policies have no datum; the REDEEMER is unused
       *    because all per-action logic happens in the pool
       *    spending validator. The validator destructures
       *    ScriptInfo internally to bind CURRENT-POLICY-ID.
-       01 LP-DATUM.
-          05 FILLER             PIC X(1).
-       01 LP-REDEEMER.
-          05 FILLER             PIC X(1).
-      *
-       01 LP-TRANSACTION.
-          05 FILLER             PIC X(1).
-      *
+       10 LP-DATUM.
+          15 FILLER             PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-LP-MINT.
       *

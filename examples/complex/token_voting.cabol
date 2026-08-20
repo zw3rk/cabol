@@ -24,31 +24,34 @@
           05 WS-VOTE-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VOTE-TRANSACTION.
+          10 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
+      *
+       05 VOTE-REDEEMER.
+          10 ACTION              PIC 9(1).
+             88 CREATE-PROP      VALUE 0.
+             88 CAST-VOTE        VALUE 1.
+             88 TALLY-VOTES      VALUE 2.
+          10 CLAIMED-STATUS      PIC 9(1).
+      *
+       05 SCRIPT-INFO.
+
       *
       * DATUM: Proposal state + config.
-       01 PROPOSAL-DATUM.
-          05 PROPOSER-PKH        PIC X(28).
-          05 QUORUM              PIC S9(18) USAGE COMP-5.
-          05 VOTING-DEADLINE     PIC S9(18) USAGE COMP-5.
-          05 YES-VOTES           PIC S9(18) USAGE COMP-5.
-          05 NO-VOTES            PIC S9(18) USAGE COMP-5.
-          05 STATUS              PIC 9(1).
+       10 PROPOSAL-DATUM.
+          15 PROPOSER-PKH        PIC X(28).
+          15 QUORUM              PIC S9(18) USAGE COMP-5.
+          15 VOTING-DEADLINE     PIC S9(18) USAGE COMP-5.
+          15 YES-VOTES           PIC S9(18) USAGE COMP-5.
+          15 NO-VOTES            PIC S9(18) USAGE COMP-5.
+          15 STATUS              PIC 9(1).
              88 PROP-ACTIVE      VALUE 0.
              88 PROP-PASSED      VALUE 1.
              88 PROP-FAILED      VALUE 2.
       *
       * REDEEMER: integer action tag + final-status claim for TALLY.
-       01 VOTE-REDEEMER.
-          05 ACTION              PIC 9(1).
-             88 CREATE-PROP      VALUE 0.
-             88 CAST-VOTE        VALUE 1.
-             88 TALLY-VOTES      VALUE 2.
-          05 CLAIMED-STATUS      PIC 9(1).
-      *
-       01 VOTE-TRANSACTION.
-          05 SIGNATORIES FIELD-INDEX SIGNATORIES
-                         PIC X(28) OCCURS 10 TIMES.
-      *
        PROCEDURE DIVISION.
        VALIDATE-GOVERNANCE.
       *

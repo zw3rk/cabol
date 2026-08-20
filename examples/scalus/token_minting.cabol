@@ -25,16 +25,18 @@
           05 WS-QTY             PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 MINT-REDEEMER.
-          05 ACTION             PIC 9(1).
+       01 SCRIPT-CONTEXT.
+       05 NFT-TRANSACTION.
+          10 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
+             15 SCR-MINTED-POLICY PIC X(28).
+             15 SCR-MINTED-NAME   PIC X(32).
+             15 SCR-MINTED-QTY    PIC S9(18) USAGE COMP-5.
+      *
+
+       05 MINT-REDEEMER.
+          10 ACTION             PIC 9(1).
              88 MINT-TOKENS     VALUE 0.
              88 BURN-TOKENS     VALUE 1.
-      *
-       01 NFT-TRANSACTION.
-          05 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
-             10 SCR-MINTED-POLICY PIC X(28).
-             10 SCR-MINTED-NAME   PIC X(32).
-             10 SCR-MINTED-QTY    PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-POLICY.

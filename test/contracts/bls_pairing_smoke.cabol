@@ -51,14 +51,17 @@
              647ae3d1770bac0326a805bbefd48056c8c121bdb8".
       *
        LINKAGE SECTION.
-       01 BLS-DATUM.
-           05 FILLER PIC X(1).
-       01 BLS-REDEEMER.
-           05 SCALAR-A   PIC S9(18) USAGE COMP-5.
-           05 SCALAR-B   PIC S9(18) USAGE COMP-5.
-       01 BLS-TRANSACTION.
-           05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 BLS-TRANSACTION.
+           10 FILLER PIC X(1).
       *
+       05 BLS-REDEEMER.
+           10 SCALAR-A   PIC S9(18) USAGE COMP-5.
+           10 SCALAR-B   PIC S9(18) USAGE COMP-5.
+       05 SCRIPT-INFO.
+
+       10 BLS-DATUM.
+           15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        VERIFY-PAIRING.
            IF FUNCTION BLS12-381-FINALVERIFY(

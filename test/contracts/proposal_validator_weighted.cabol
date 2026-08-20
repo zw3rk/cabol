@@ -66,37 +66,40 @@
            05 WS-ATTESTATION     PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
-       01 PROP-DATUM.
-           05 PROPOSAL-ID        PIC X(28).
-           05 PROPOSER-PKH       PIC X(28).
-           05 PROP-STATE         PIC 9(1).
+       01 SCRIPT-CONTEXT.
+       05 PROP-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 PROP-REDEEMER.
+           10 ACTION-TAG         PIC 9(1).
+              88 ACTION-VOTE        VALUE 0.
+              88 ACTION-QUEUE       VALUE 1.
+              88 ACTION-EXECUTE     VALUE 2.
+              88 ACTION-EXPIRE      VALUE 3.
+           10 VOTE-CHOICE        PIC 9(1).
+              88 CHOICE-FOR         VALUE 0.
+              88 CHOICE-AGAINST     VALUE 1.
+           10 VOTER-PKH          PIC X(28).
+           10 VOTE-STAKE         PIC S9(18) USAGE COMP-5.
+           10 STAKE-SIG          PIC X(64).
+      *
+       05 SCRIPT-INFO.
+
+       10 PROP-DATUM.
+           15 PROPOSAL-ID        PIC X(28).
+           15 PROPOSER-PKH       PIC X(28).
+           15 PROP-STATE         PIC 9(1).
               88 ST-VOTING          VALUE 0.
               88 ST-QUEUED          VALUE 1.
               88 ST-EXECUTED        VALUE 2.
               88 ST-DEFEATED        VALUE 3.
               88 ST-EXPIRED         VALUE 4.
-           05 FOR-VOTES          PIC S9(18) USAGE COMP-5.
-           05 AGAINST-VOTES      PIC S9(18) USAGE COMP-5.
-           05 VOTING-DEADLINE    PIC S9(18) USAGE COMP-5.
-           05 EXECUTE-AFTER      PIC S9(18) USAGE COMP-5.
-           05 EXECUTE-BEFORE     PIC S9(18) USAGE COMP-5.
-           05 PAYLOAD-HASH       PIC X(32).
-      *
-       01 PROP-REDEEMER.
-           05 ACTION-TAG         PIC 9(1).
-              88 ACTION-VOTE        VALUE 0.
-              88 ACTION-QUEUE       VALUE 1.
-              88 ACTION-EXECUTE     VALUE 2.
-              88 ACTION-EXPIRE      VALUE 3.
-           05 VOTE-CHOICE        PIC 9(1).
-              88 CHOICE-FOR         VALUE 0.
-              88 CHOICE-AGAINST     VALUE 1.
-           05 VOTER-PKH          PIC X(28).
-           05 VOTE-STAKE         PIC S9(18) USAGE COMP-5.
-           05 STAKE-SIG          PIC X(64).
-      *
-       01 PROP-TRANSACTION.
-           05 FILLER PIC X(1).
+           15 FOR-VOTES          PIC S9(18) USAGE COMP-5.
+           15 AGAINST-VOTES      PIC S9(18) USAGE COMP-5.
+           15 VOTING-DEADLINE    PIC S9(18) USAGE COMP-5.
+           15 EXECUTE-AFTER      PIC S9(18) USAGE COMP-5.
+           15 EXECUTE-BEFORE     PIC S9(18) USAGE COMP-5.
+           15 PAYLOAD-HASH       PIC X(32).
       *
        PROCEDURE DIVISION.
        DISPATCH.

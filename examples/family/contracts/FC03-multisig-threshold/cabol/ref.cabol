@@ -27,21 +27,24 @@
           05 WS-IDX           PIC 9(2) VALUE 0.
       *
        LINKAGE SECTION.
-      *
-      * DATUM: authorized signers + threshold.
-       01 MULTISIG-DATUM.
-          05 SIGNATORY        PIC X(28) OCCURS 5 TIMES.
-          05 THRESHOLD        PIC S9(18) USAGE COMP-5.
-      *
-      * REDEEMER: unused.
-       01 MULTISIG-REDEEMER.
-          05 FILLER           PIC X(1).
-      *
-      * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
-       01 MULTISIG-TRANSACTION.
-          05 TX-SIGNATORY FIELD-INDEX SIGNATORIES
+       01 SCRIPT-CONTEXT.
+       05 MULTISIG-TRANSACTION.
+          10 TX-SIGNATORY FIELD-INDEX SIGNATORIES
                           PIC X(28) OCCURS 10 TIMES.
       *
+       05 MULTISIG-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: authorized signers + threshold.
+       10 MULTISIG-DATUM.
+          15 SIGNATORY        PIC X(28) OCCURS 5 TIMES.
+          15 THRESHOLD        PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: unused.
        PROCEDURE DIVISION.
        VALIDATE-MULTISIG.
       *

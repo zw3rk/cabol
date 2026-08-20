@@ -27,26 +27,29 @@
        01 WS-HASH-RESULT PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-      * DATUM: Parameters of the hash-locked swap.
-       01 HTLC-DATUM.
-          05 RECIPIENT-PKH       PIC X(28).
-          05 SENDER-PKH          PIC X(28).
-          05 HASH-LOCK           PIC X(32).
-          05 REFUND-DEADLINE     PIC S9(18) COMP-5.
-      *
-      * REDEEMER: Action and optional preimage bytes.
-       01 HTLC-REDEEMER.
-          05 ACTION              PIC X(10).
+       05 HTLC-REDEEMER.
+          10 ACTION              PIC X(10).
              88 CLAIM            VALUE "CLAIM".
              88 REFUND           VALUE "REFUND".
-          05 PREIMAGE            PIC X(32).
+          10 PREIMAGE            PIC X(32).
       *
       * SCRIPT CONTEXT — VALIDATE TIME-RANGE / SIGNATURE consult
       * txInfo automatically; no need to declare these subordinates.
-       01 SCRIPT-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
       *
+      * DATUM: Parameters of the hash-locked swap.
+       10 HTLC-DATUM.
+          15 RECIPIENT-PKH       PIC X(28).
+          15 SENDER-PKH          PIC X(28).
+          15 HASH-LOCK           PIC X(32).
+          15 REFUND-DEADLINE     PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Action and optional preimage bytes.
        PROCEDURE DIVISION.
        VALIDATE-HTLC.
       *

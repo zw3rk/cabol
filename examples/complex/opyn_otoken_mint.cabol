@@ -30,13 +30,16 @@
           05 WS-POSITION-IN-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 OTOKEN-DATUM.
-          05 FILLER             PIC X(1).
-       01 OTOKEN-REDEEMER.
-          05 FILLER             PIC X(1).
-       01 OTOKEN-TRANSACTION.
-          05 FILLER             PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 OTOKEN-TRANSACTION.
+          10 FILLER             PIC X(1).
       *
+       05 OTOKEN-REDEEMER.
+          10 FILLER             PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 OTOKEN-DATUM.
+          15 FILLER             PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-OTOKEN-MINT.
            CALL "count-tx-inputs-at-script"

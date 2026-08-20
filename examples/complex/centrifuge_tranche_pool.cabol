@@ -97,29 +97,32 @@
           05 WS-ACTUAL-JR-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 POOL-DATUM.
-          05 POOL-ADMIN-PKH      PIC X(28).
-          05 SENIOR-POLICY       PIC X(28).
-          05 SENIOR-NAME         PIC X(2).
-          05 JUNIOR-POLICY       PIC X(28).
-          05 JUNIOR-NAME         PIC X(2).
-          05 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
-          05 SENIOR-SUPPLY       PIC S9(18) USAGE COMP-5.
-          05 JUNIOR-SUPPLY       PIC S9(18) USAGE COMP-5.
-      *
-       01 POOL-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 POOL-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-DEPOSIT-SR   VALUE 0.
              88 ACT-WITHDRAW-SR  VALUE 1.
              88 ACT-DEPOSIT-JR   VALUE 2.
              88 ACT-WITHDRAW-JR  VALUE 3.
              88 ACT-DIST-LOSS    VALUE 4.
-          05 DELTA               PIC S9(18) USAGE COMP-5.
-          05 LOVELACE-FLOW       PIC S9(18) USAGE COMP-5.
+          10 DELTA               PIC S9(18) USAGE COMP-5.
+          10 LOVELACE-FLOW       PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 POOL-ADMIN-PKH      PIC X(28).
+          15 SENIOR-POLICY       PIC X(28).
+          15 SENIOR-NAME         PIC X(2).
+          15 JUNIOR-POLICY       PIC X(28).
+          15 JUNIOR-NAME         PIC X(2).
+          15 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
+          15 SENIOR-SUPPLY       PIC S9(18) USAGE COMP-5.
+          15 JUNIOR-SUPPLY       PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-POOL.

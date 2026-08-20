@@ -45,21 +45,24 @@
           05 WS-NEW-META-VERSION        PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 REF-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 REF-DATUM.
-          05 ADMIN-PKH             PIC X(28).
-          05 METADATA-NAME         PIC X(8).
-          05 METADATA-IMAGE        PIC X(32).
-          05 META-VERSION               PIC S9(18) USAGE COMP-5.
-      *
-       01 REF-REDEEMER.
-          05 ACTION                PIC 9(1).
+       05 REF-REDEEMER.
+          10 ACTION                PIC 9(1).
              88 ACT-UPDATE         VALUE 0.
-          05 NEW-NAME              PIC X(8).
-          05 NEW-IMAGE             PIC X(32).
+          10 NEW-NAME              PIC X(8).
+          10 NEW-IMAGE             PIC X(32).
       *
-       01 REF-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 REF-DATUM.
+          15 ADMIN-PKH             PIC X(28).
+          15 METADATA-NAME         PIC X(8).
+          15 METADATA-IMAGE        PIC X(32).
+          15 META-VERSION               PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-REFERENCE.

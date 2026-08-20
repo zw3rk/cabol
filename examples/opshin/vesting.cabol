@@ -21,26 +21,29 @@
        01 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 VESTING-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — VALIDATE primitives + value-paid-to-pubkey
+      * consult txInfo via the V3 preamble.
+       05 SCRIPT-INFO.
+
       *
       * DATUM: Vesting parameters with fee. FEE-PKH is a 28-byte
       * Cardano PubKeyHash; the contract enforces the fee is paid
       * to that PKH via value-paid-to-pubkey, not by iterating
       * outputs manually.
-       01 VESTING-DATUM.
-          05 BENEFICIARY      PIC X(28).
-          05 DEADLINE         PIC S9(18) COMP-5.
-          05 FEE-PKH          PIC X(28).
-          05 FEE-AMOUNT       PIC S9(18) COMP-5.
+       10 VESTING-DATUM.
+          15 BENEFICIARY      PIC X(28).
+          15 DEADLINE         PIC S9(18) COMP-5.
+          15 FEE-PKH          PIC X(28).
+          15 FEE-AMOUNT       PIC S9(18) COMP-5.
       *
       * REDEEMER: Not used
-       01 VESTING-REDEEMER.
-          05 FILLER           PIC X(1).
-      *
-      * SCRIPT CONTEXT — VALIDATE primitives + value-paid-to-pubkey
-      * consult txInfo via the V3 preamble.
-       01 SCRIPT-TRANSACTION.
-          05 FILLER PIC X(1).
-      *
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
       *

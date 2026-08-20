@@ -46,18 +46,21 @@
            05 WS-MINT-AMOUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 VRP-DATUM.
-           05 FILLER PIC X(1).
-       01 VRP-REDEEMER.
+       01 SCRIPT-CONTEXT.
+       05 VRP-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 VRP-REDEEMER.
       *    The 28-byte proposal identifier (e.g. proposer-pkh + an
       *    incrementing nonce, or simply the proposal-creation
       *    TxOutRef's hash truncated to 28 bytes — the policy is
       *    agnostic to the encoding).
-           05 PROPOSAL-ID     PIC X(28).
-           05 VOTER-PKH       PIC X(28).
-       01 VRP-TRANSACTION.
-           05 FILLER PIC X(1).
-      *
+           10 PROPOSAL-ID     PIC X(28).
+           10 VOTER-PKH       PIC X(28).
+       05 SCRIPT-INFO.
+
+       10 VRP-DATUM.
+           15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-VOTE-MINT.
       *    1. Voter must sign the tx.

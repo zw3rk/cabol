@@ -44,12 +44,12 @@ File extensions tried (in order):
 
 **copybooks/common/standard_datum.cpy:**
 ```cobol
-      * Standard datum structure
-       01 ==PREFIX==-DATUM.
-          05 ==PREFIX==-OWNER        USAGE IS PKH.
-          05 ==PREFIX==-BENEFICIARY  USAGE IS PKH.
-          05 ==PREFIX==-AMOUNT       USAGE IS LOVELACE.
-          05 ==PREFIX==-DEADLINE     USAGE IS TIMESTAMP.
+      * Standard datum structure (COPY under SCRIPT-INFO)
+       10 ==PREFIX==-DATUM.
+          15 ==PREFIX==-OWNER        USAGE IS PKH.
+          15 ==PREFIX==-BENEFICIARY  USAGE IS PKH.
+          15 ==PREFIX==-AMOUNT       USAGE IS LOVELACE.
+          15 ==PREFIX==-DEADLINE     USAGE IS TIMESTAMP.
 ```
 
 **Usage in main program:**
@@ -60,16 +60,21 @@ File extensions tried (in order):
             REPLACING ==PREFIX== BY ==VESTING==.
 ```
 
-This expands to:
+COPY the datum group under `SCRIPT-INFO` (level 10). This expands to:
 ```cobol
        DATA DIVISION.
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 SCRIPT-TRANSACTION.
+          05 SCRIPT-REDEEMER.
+             10 FILLER PIC X(1).
+          05 SCRIPT-INFO.
       * Standard datum structure
-       01 VESTING-DATUM.
-          05 VESTING-OWNER        USAGE IS PKH.
-          05 VESTING-BENEFICIARY  USAGE IS PKH.
-          05 VESTING-AMOUNT       USAGE IS LOVELACE.
-          05 VESTING-DEADLINE     USAGE IS TIMESTAMP.
+             10 VESTING-DATUM.
+                15 VESTING-OWNER        USAGE IS PKH.
+                15 VESTING-BENEFICIARY  USAGE IS PKH.
+                15 VESTING-AMOUNT       USAGE IS LOVELACE.
+                15 VESTING-DEADLINE     USAGE IS TIMESTAMP.
 ```
 
 ### Best Practices
@@ -143,11 +148,16 @@ WORKING-STORAGE SECTION.
 01 MAX-SLOT                USAGE IS SLOT VALUE 999999999.
 
 LINKAGE SECTION.
-01 VESTING-DATUM.
-   05 OWNER-PKH            USAGE IS PKH.
-   05 BENEFICIARY-PKH      USAGE IS PKH.
-   05 UNLOCK-TIME          USAGE IS TIMESTAMP.
-   05 VESTED-AMOUNT        USAGE IS LOVELACE.
+01 SCRIPT-CONTEXT.
+   05 SCRIPT-TRANSACTION.
+   05 SCRIPT-REDEEMER.
+      10 FILLER PIC X(1).
+   05 SCRIPT-INFO.
+      10 VESTING-DATUM.
+         15 OWNER-PKH            USAGE IS PKH.
+         15 BENEFICIARY-PKH      USAGE IS PKH.
+         15 UNLOCK-TIME          USAGE IS TIMESTAMP.
+         15 VESTED-AMOUNT        USAGE IS LOVELACE.
 ```
 
 ### Integration with COPY

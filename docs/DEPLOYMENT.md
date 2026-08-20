@@ -83,39 +83,28 @@ the generated UPLC header comment.
 
 ### DATA DIVISION / LINKAGE SECTION
 
-The LINKAGE SECTION defines the on-chain data structures the validator
-uses. CABOL source still declares datum, redeemer, and context records for
-clarity, but the generated Plutus V3 validator receives a single on-chain
-`ScriptContext` argument and extracts those source-level views from it.
-
-**Datum** — set when funds are locked:
+The LINKAGE SECTION destructures the one on-chain `ScriptContext`
+argument (`Constr 0 [TxInfo; Redeemer; ScriptInfo]`). Immediate `05`s
+are those Constr fields; the spending datum sits under `SCRIPT-INFO`.
 
 ```cobol
-01 VESTING-DATUM.
-   05 BENEFICIARY-PKH      PIC X(56).
-   05 DEADLINE-TIMESTAMP   PIC S9(18) USAGE IS COMP-5.
+01 SCRIPT-CONTEXT.
+   05 VESTING-TRANSACTION.
+      10 SCR-SIGNATORIES OCCURS 10 TIMES.
+         15 SCR-SIGNATORY-PKH PIC X(56).
+      10 SCR-VALID-RANGE.
+         15 SCR-RANGE-START   PIC S9(18) USAGE IS COMP-5.
+   05 VESTING-REDEEMER.
+      10 FILLER               PIC X(1).
+   05 SCRIPT-INFO.
+      10 VESTING-DATUM.
+         15 BENEFICIARY-PKH      PIC X(56).
+         15 DEADLINE-TIMESTAMP   PIC S9(18) USAGE IS COMP-5.
 ```
 
 - `BENEFICIARY-PKH`: 28-byte public key hash represented as 56 hex chars in
   this source-level record
 - `DEADLINE-TIMESTAMP`: POSIX timestamp in milliseconds (signed integer)
-
-**Redeemer** — unused for this contract:
-
-```cobol
-01 VESTING-REDEEMER.
-   05 FILLER               PIC X(1).
-```
-
-**Context** — subset of ScriptContext fields the contract inspects:
-
-```cobol
-01 VESTING-TRANSACTION.
-   05 SCR-SIGNATORIES OCCURS 10 TIMES.
-      10 SCR-SIGNATORY-PKH PIC X(56).
-   05 SCR-VALID-RANGE.
-      10 SCR-RANGE-START   PIC S9(18) USAGE IS COMP-5.
-```
 
 ### PROCEDURE DIVISION
 

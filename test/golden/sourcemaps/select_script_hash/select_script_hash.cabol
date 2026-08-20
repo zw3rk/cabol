@@ -19,13 +19,16 @@
               VALUE "abcdef0123456789abcdef0123456789abcdef0123456789abcdef01".
       *
        LINKAGE SECTION.
-       01 DUMMY-DATUM.
-          05 FILLER PIC X(1).
-       01 DUMMY-REDEEMER.
-          05 FILLER PIC X(1).
-       01 DUMMY-TRANSACTION.
-          05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 DUMMY-TRANSACTION.
+          10 FILLER PIC X(1).
       *
+       05 DUMMY-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 DUMMY-DATUM.
+          15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        MAIN-LOGIC.
       *    THE SELECT BINDING TRUSTED-VALIDATOR MUST RESOLVE. WE DO NOT

@@ -33,14 +33,17 @@
           05 WS-TOKENS-SPENT       PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 VOTE-DATUM.
-          05 FILLER PIC X(1).
-       01 VOTE-REDEEMER.
-          05 CONTROLLER-POLICY     PIC X(28).
-          05 CONTROLLER-NAME       PIC X(4).
-       01 VOTE-TRANSACTION.
-          05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 VOTE-TRANSACTION.
+          10 FILLER PIC X(1).
       *
+       05 VOTE-REDEEMER.
+          10 CONTROLLER-POLICY     PIC X(28).
+          10 CONTROLLER-NAME       PIC X(4).
+       05 SCRIPT-INFO.
+
+       10 VOTE-DATUM.
+          15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-DREP-VOTE.
            CALL "value-spent-of-asset"

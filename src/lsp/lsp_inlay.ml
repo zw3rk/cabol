@@ -210,10 +210,14 @@ let in_range (range : Range.t) (loc : Ast.loc) =
 
 (* ── FIELD-INDEX hints at LINKAGE sub-fields ─────────────────────── *)
 
-(** Each direct subordinate of a LINKAGE level-01 maps to a
-    positional index in the parent Constr (the V3 codegen emits
-    UnConstrData → SndPair → TailList^N → HeadList for it). When
-    the source carries an explicit [FIELD-INDEX N] clause, that
+(** Each direct subordinate of a LINKAGE group maps to a positional
+    index in that group's Constr (the V3 codegen emits UnConstrData
+    → SndPair → TailList^N → HeadList for it). Nested ScriptContext
+    records get the same treatment at every group: ScriptContext
+    05s are fields 0 TxInfo / 1 Redeemer / 2 ScriptInfo; children
+    of those groups are fields of those Constrs.
+
+    When the source carries an explicit [FIELD-INDEX N] clause, that
     overrides the positional default. We surface BOTH cases:
 
       05 BLOCK-NUMBER         PIC 9(10).        [idx 0]
@@ -224,7 +228,7 @@ let in_range (range : Range.t) (loc : Ast.loc) =
     chain visible in the UPLC view. *)
 let field_index_hints (prog : Ast.program) range =
   let acc = ref [] in
-  List.iter (fun (_name, _loc, entries) ->
+  let rec walk entries =
     let pos = ref 0 in
     List.iter (fun (entry : Ast.data_entry Ast.node) ->
       match entry.node with
@@ -247,20 +251,24 @@ let field_index_hints (prog : Ast.program) range =
                    ~kind:InlayHintKind.Parameter ()
                  :: !acc
         end;
-        incr pos
+        incr pos;
+        walk d.subordinates
       | Ast.ConditionName _ -> ()
     ) entries
-  ) prog.data.node.linkage_records;
+  in
+  List.iter (fun (_name, _loc, entries) -> walk entries)
+    prog.data.node.linkage_records;
   List.rev !acc
 
 (* ── Encoding hints at level-01 binders ─────────────────────────── *)
 
 (** The CPS pipeline classifies every top-level identifier as
-    either [PlutusData] (LINKAGE level-01 names — the V3 preamble
-    destructures them out of [ctx]) or [ChurchEncoded] (WS
-    level-01 names — initialised inline as nested pairs). The rule
-    is fully determined by the data division, so we don't need to
-    run the CPS transform to surface it. *)
+    either [PlutusData] (the ScriptContext 01 and its Constr-field
+    groups — the V3 preamble destructures them out of [ctx]) or
+    [ChurchEncoded] (WS level-01 names — initialised inline as
+    nested pairs). The rule is fully determined by the data
+    division, so we don't need to run the CPS transform to surface
+    it. *)
 
 (** Hint emitted at the IDENTIFIER's loc. The level-01 IDENTIFIER
     loc points at the name itself thanks to the parser fix in
@@ -287,10 +295,28 @@ let encoding_hints (prog : Ast.program) range =
         | _ -> None
     ) prog.data.node.working_storage
   in
+  let skip =
+    List.filter_map
+      (function
+        | Ast.SelectReferenceInput (n, _, _) -> Some n
+        | _ -> None)
+      prog.environment.node.reference_inputs
+  in
+  let pieces =
+    Cabol_common.Linkage_role.of_records ~skip prog.data.node.linkage_records
+  in
+  let linkage_records =
+    Cabol_common.Linkage_role.explode_field_roots prog.data.node.linkage_records
+      pieces
+  in
+  let seen = Hashtbl.create 8 in
   let linkage_hints =
     List.filter_map (fun (name, (loc : Ast.loc), _entries) ->
-      if not (in_range range loc) then None
-      else
+      let key = String.uppercase_ascii name in
+      if Hashtbl.mem seen key then None
+      else if not (in_range range loc) then None
+      else begin
+        Hashtbl.add seen key ();
         let pos =
           Position.create
             ~line:(loc.line_start - 1)
@@ -301,7 +327,8 @@ let encoding_hints (prog : Ast.program) range =
                 ~label:(`String " [PlutusData]")
                 ~paddingLeft:true
                 ~kind:InlayHintKind.Type ())
-    ) prog.data.node.linkage_records
+      end)
+      linkage_records
   in
   ws_hints @ linkage_hints
 

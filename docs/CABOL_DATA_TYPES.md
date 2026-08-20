@@ -96,26 +96,13 @@ Using OCCURS clause for repeated elements.
 
 ## Standard Linkage Section Records
 
-### Datum Record Pattern
-```cobol
-01 CONTRACT-DATUM.
-   05 OWNER              PIC X(56).
-   05 BENEFICIARY        PIC X(56).
-   05 DEADLINE           PIC S9(18) COMP-5.
-   05 AMOUNT             PIC S9(18) COMP-5.
-```
+LINKAGE is one `01` for the ScriptContext argument. Immediate `05`s are
+Constr fields 0 TxInfo, 1 Redeemer, 2 ScriptInfo. The spending datum is
+a child of ScriptInfo.
 
-### Redeemer Record Pattern
 ```cobol
-01 CONTRACT-REDEEMER.
-   05 ACTION             PIC X(10).
-   05 PROOF-DATA         PIC X(64).
-```
-
-### Script Context Pattern
-```cobol
-01 CONTRACT-TRANSACTION.
-   05 TX-INFO.
+01 SCRIPT-CONTEXT.
+   05 CONTRACT-TRANSACTION.
       10 TX-INPUTS OCCURS 10 TIMES.
          15 INPUT-REF.
             20 TX-ID     PIC X(64).
@@ -128,6 +115,15 @@ Using OCCURS clause for repeated elements.
       10 TX-VALID-RANGE.
          15 RANGE-START   PIC S9(18) COMP-5.
          15 RANGE-END     PIC S9(18) COMP-5.
+   05 CONTRACT-REDEEMER.
+      10 ACTION             PIC X(10).
+      10 PROOF-DATA         PIC X(64).
+   05 SCRIPT-INFO.
+      10 CONTRACT-DATUM.
+         15 OWNER              PIC X(56).
+         15 BENEFICIARY        PIC X(56).
+         15 DEADLINE           PIC S9(18) COMP-5.
+         15 AMOUNT             PIC S9(18) COMP-5.
 ```
 
 ## Naming Conventions
@@ -158,22 +154,22 @@ WORKING-STORAGE SECTION.
       88 WS-INVALID        VALUE 'N'.
 
 LINKAGE SECTION.
-01 VESTING-DATUM.
-   05 BENEFICIARY-PKH      PIC X(56).
-   05 UNLOCK-TIME          PIC S9(18) COMP-5.
-   05 VESTED-AMOUNT        PIC S9(18) COMP-5.
-
-01 VESTING-REDEEMER.
-   05 ACTION               PIC X(10).
-      88 CLAIM-ACTION      VALUE "CLAIM".
-      88 CANCEL-ACTION     VALUE "CANCEL".
-
-01 VESTING-TRANSACTION.
-   05 TX-SIGNATORIES OCCURS 10 TIMES.
-      10 SIGNATORY-PKH     PIC X(56).
-   05 TX-VALID-RANGE.
-      10 VALID-FROM        PIC S9(18) COMP-5.
-      10 VALID-TO          PIC S9(18) COMP-5.
+01 SCRIPT-CONTEXT.
+   05 VESTING-TRANSACTION.
+      10 TX-SIGNATORIES OCCURS 10 TIMES.
+         15 SIGNATORY-PKH     PIC X(56).
+      10 TX-VALID-RANGE.
+         15 VALID-FROM        PIC S9(18) COMP-5.
+         15 VALID-TO          PIC S9(18) COMP-5.
+   05 VESTING-REDEEMER.
+      10 ACTION               PIC X(10).
+         88 CLAIM-ACTION      VALUE "CLAIM".
+         88 CANCEL-ACTION     VALUE "CANCEL".
+   05 SCRIPT-INFO.
+      10 VESTING-DATUM.
+         15 BENEFICIARY-PKH      PIC X(56).
+         15 UNLOCK-TIME          PIC S9(18) COMP-5.
+         15 VESTED-AMOUNT        PIC S9(18) COMP-5.
 ```
 
 This style guide should be followed when creating new CABOL contracts to ensure consistency and readability across the codebase.

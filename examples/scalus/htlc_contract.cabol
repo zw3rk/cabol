@@ -17,24 +17,27 @@
        01 WS-HASH PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-      * DATUM. HASHLOCK is SHA-256(preimage), 32 raw bytes.
-       01 HTLC-DATUM.
-          05 SELLER           PIC X(28).
-          05 BUYER            PIC X(28).
-          05 HASHLOCK         PIC X(32).
-          05 DEADLINE         PIC S9(18) COMP-5.
-      *
-       01 HTLC-REDEEMER.
-          05 ACTION           PIC X(10).
+       05 HTLC-REDEEMER.
+          10 ACTION           PIC X(10).
        88 CLAIM VALUE IS "CLAIM".
        88 REFUND VALUE IS "REFUND".
-          05 PREIMAGE         PIC X(32).
+          10 PREIMAGE         PIC X(32).
       *
       * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
       * the V3 preamble.
-       01 SCRIPT-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM. HASHLOCK is SHA-256(preimage), 32 raw bytes.
+       10 HTLC-DATUM.
+          15 SELLER           PIC X(28).
+          15 BUYER            PIC X(28).
+          15 HASHLOCK         PIC X(32).
+          15 DEADLINE         PIC S9(18) COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-CONTRACT.

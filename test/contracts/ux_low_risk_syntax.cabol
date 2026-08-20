@@ -20,9 +20,12 @@
           05 WS-MIN-DEPOSIT     USAGE LOVELACE VALUE 1_000_000.
           05 WS-BPS-DENOM       USAGE BPS VALUE 10_000.
        LINKAGE SECTION.
-       01 PROP-REDEEMER.
-          05 ADMIN-PKH          PIC X(28).
+       01 SCRIPT-CONTEXT.
+
+       05 PROP-REDEEMER.
+          10 ADMIN-PKH          PIC X(28).
       *
+       05 FILLER PIC X(1).
        PROCEDURE DIVISION.
        MAIN.
            CALL "data-constr-field-data"

@@ -73,32 +73,35 @@
           05 WS-NOW               PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 HEAD-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 HEAD-DATUM.
-          05 HEAD-ID              PIC X(28).
-          05 PARTICIPANT-0-PK     PIC X(32).
-          05 PARTICIPANT-1-PK     PIC X(32).
-          05 PARTICIPANT-2-PK     PIC X(32).
-          05 PHASE                PIC 9(1).
-             88 IS-OPEN           VALUE 0.
-             88 IS-CLOSED         VALUE 1.
-          05 SNAPSHOT-VERSION     PIC S9(18) USAGE COMP-5.
-          05 SNAPSHOT-DIGEST      PIC X(32).
-          05 CONTEST-DEADLINE     PIC S9(18) USAGE COMP-5.
-      *
-       01 HEAD-REDEEMER.
-          05 ACTION               PIC 9(1).
+       05 HEAD-REDEEMER.
+          10 ACTION               PIC 9(1).
              88 ACT-CLOSE         VALUE 0.
              88 ACT-CONTEST       VALUE 1.
              88 ACT-FANOUT        VALUE 2.
-          05 NEW-VERSION          PIC S9(18) USAGE COMP-5.
-          05 NEW-DIGEST           PIC X(32).
-          05 SIG-0                PIC X(64).
-          05 SIG-1                PIC X(64).
-          05 SIG-2                PIC X(64).
+          10 NEW-VERSION          PIC S9(18) USAGE COMP-5.
+          10 NEW-DIGEST           PIC X(32).
+          10 SIG-0                PIC X(64).
+          10 SIG-1                PIC X(64).
+          10 SIG-2                PIC X(64).
       *
-       01 HEAD-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 HEAD-DATUM.
+          15 HEAD-ID              PIC X(28).
+          15 PARTICIPANT-0-PK     PIC X(32).
+          15 PARTICIPANT-1-PK     PIC X(32).
+          15 PARTICIPANT-2-PK     PIC X(32).
+          15 PHASE                PIC 9(1).
+             88 IS-OPEN           VALUE 0.
+             88 IS-CLOSED         VALUE 1.
+          15 SNAPSHOT-VERSION     PIC S9(18) USAGE COMP-5.
+          15 SNAPSHOT-DIGEST      PIC X(32).
+          15 CONTEST-DEADLINE     PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-HEAD.

@@ -23,19 +23,22 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER             PIC X(1).
       *
-       01 MULTI-DATUM.
-          05 SELLER             PIC X(28).
-          05 BENEFICIARY        PIC X(28).
-          05 UNLOCK-TIME        PIC S9(18) USAGE COMP-5.
-      *
-       01 MULTI-REDEEMER.
-          05 ACTION             PIC 9(1).
+       05 MULTI-REDEEMER.
+          10 ACTION             PIC 9(1).
              88 CLAIM-ACTION    VALUE 0.
              88 CANCEL-ACTION   VALUE 1.
       *
-       01 SCRIPT-TRANSACTION.
-          05 FILLER             PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 MULTI-DATUM.
+          15 SELLER             PIC X(28).
+          15 BENEFICIARY        PIC X(28).
+          15 UNLOCK-TIME        PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-MULTI.

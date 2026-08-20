@@ -3797,23 +3797,48 @@ let fields_at_path source record_name base_path entries =
   fields_of_descriptions [record_name] base_path (data_children entries)
   |> List.map (fun field -> { field with theorem_field_source = source })
 
+let rec find_group_in_entries pred entries =
+  match entries with
+  | [] -> None
+  | entry :: rest -> (
+      match entry.node with
+      | DataDescription desc ->
+          if pred desc.name then Some (desc.name, dummy_loc, desc.subordinates)
+          else (
+            match find_group_in_entries pred desc.subordinates with
+            | Some _ as found -> found
+            | None -> find_group_in_entries pred rest)
+      | ConditionName _ -> find_group_in_entries pred rest)
+
+let find_group_in_records pred records =
+  let rec walk = function
+    | [] -> None
+    | (name, loc, entries) :: rest ->
+        if pred name then Some (name, loc, entries)
+        else (
+          match find_group_in_entries pred entries with
+          | Some _ as found -> found
+          | None -> walk rest)
+  in
+  walk records
+
 let find_record_by_suffix records ~exact ~suffix =
-  List.find_opt
-    (fun (name, _, _) ->
-       let name = String.uppercase_ascii name in
-       name = exact || string_has_suffix ~suffix name)
+  find_group_in_records
+    (fun name ->
+      let name = String.uppercase_ascii name in
+      name = exact || string_has_suffix ~suffix name)
     records
 
 let find_record_by_names records names =
   let names = List.map String.uppercase_ascii names in
-  List.find_opt
-    (fun (name, _, _) ->
-       let name = String.uppercase_ascii name in
-       List.exists
-         (fun candidate ->
-            name = candidate
-            || string_has_suffix ~suffix:("-" ^ candidate) name)
-         names)
+  find_group_in_records
+    (fun name ->
+      let name = String.uppercase_ascii name in
+      List.exists
+        (fun candidate ->
+           name = candidate
+           || string_has_suffix ~suffix:("-" ^ candidate) name)
+        names)
     records
 
 let fields_from_record source = function

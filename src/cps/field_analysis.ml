@@ -102,14 +102,28 @@ let collect_field_info (program : Cabol_common.Ast.program) : field_info =
   in
 
   let data_div = program.data.node in
+  let skip =
+    List.filter_map
+      (function
+        | Cabol_common.Ast.SelectReferenceInput (n, _, _) -> Some n
+        | _ -> None)
+      program.environment.node.reference_inputs
+  in
+  let pieces =
+    Cabol_common.Linkage_role.of_records ~skip data_div.linkage_records
+  in
+  let linkage_records =
+    Cabol_common.Linkage_role.explode_field_roots data_div.linkage_records
+      pieces
+  in
   (* Process linkage records *)
   let linkage_fields = 
     List.map (fun (name, _, entries) ->
       let fields = process_data_entries entries in
       (name, fields)
-    ) data_div.linkage_records
+    ) linkage_records
   in
-  let linkage_param_names = List.map (fun (name, _, _) -> name) data_div.linkage_records in
+  let linkage_param_names = List.map (fun (name, _, _) -> name) linkage_records in
   {
     linkage_fields;
     linkage_param_names;

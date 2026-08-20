@@ -71,34 +71,37 @@
           05 WS-OUT-COUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 BRIDGE-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 BRIDGE-DATUM.
-          05 BRIDGE-ADMIN-PKH      PIC X(28).
-          05 THRESHOLD             PIC S9(18) USAGE COMP-5.
-          05 GUARDIAN-0-PK         PIC X(32).
-          05 GUARDIAN-1-PK         PIC X(32).
-          05 GUARDIAN-2-PK         PIC X(32).
-          05 LAST-MESSAGE-DIGEST   PIC X(32).
-          05 NONCE                 PIC S9(18) USAGE COMP-5.
-      *
-       01 BRIDGE-REDEEMER.
-          05 ACTION                PIC 9(1).
+       05 BRIDGE-REDEEMER.
+          10 ACTION                PIC 9(1).
              88 ACT-ATTEST         VALUE 0.
              88 ACT-ROTATE         VALUE 1.
-          05 MESSAGE               PIC X(32).
-          05 PRESENT-0             PIC 9(1).
-          05 SIG-0                 PIC X(64).
-          05 PRESENT-1             PIC 9(1).
-          05 SIG-1                 PIC X(64).
-          05 PRESENT-2             PIC 9(1).
-          05 SIG-2                 PIC X(64).
-          05 NEW-THRESHOLD         PIC S9(18) USAGE COMP-5.
-          05 NEW-PK-0              PIC X(32).
-          05 NEW-PK-1              PIC X(32).
-          05 NEW-PK-2              PIC X(32).
+          10 MESSAGE               PIC X(32).
+          10 PRESENT-0             PIC 9(1).
+          10 SIG-0                 PIC X(64).
+          10 PRESENT-1             PIC 9(1).
+          10 SIG-1                 PIC X(64).
+          10 PRESENT-2             PIC 9(1).
+          10 SIG-2                 PIC X(64).
+          10 NEW-THRESHOLD         PIC S9(18) USAGE COMP-5.
+          10 NEW-PK-0              PIC X(32).
+          10 NEW-PK-1              PIC X(32).
+          10 NEW-PK-2              PIC X(32).
       *
-       01 BRIDGE-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 BRIDGE-DATUM.
+          15 BRIDGE-ADMIN-PKH      PIC X(28).
+          15 THRESHOLD             PIC S9(18) USAGE COMP-5.
+          15 GUARDIAN-0-PK         PIC X(32).
+          15 GUARDIAN-1-PK         PIC X(32).
+          15 GUARDIAN-2-PK         PIC X(32).
+          15 LAST-MESSAGE-DIGEST   PIC X(32).
+          15 NONCE                 PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-BRIDGE.

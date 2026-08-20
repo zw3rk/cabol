@@ -54,19 +54,22 @@
            05 WS-DIGEST      PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
-       01 FEED-DATUM.
-           05 ROUND-ID       PIC S9(18) USAGE COMP-5.
-           05 PRICE          PIC S9(18) USAGE COMP-5.
-           05 PUBLISHED-AT   PIC S9(18) USAGE COMP-5.
+       01 SCRIPT-CONTEXT.
+       05 FEED-TRANSACTION.
+           10 FILLER PIC X(1).
       *
-       01 UPDATE-REDEEMER.
-           05 NEW-ROUND-ID   PIC S9(18) USAGE COMP-5.
-           05 NEW-PRICE      PIC S9(18) USAGE COMP-5.
-           05 NEW-PUBLISHED  PIC S9(18) USAGE COMP-5.
-           05 ADMIN-SIG      PIC X(64).
+       05 UPDATE-REDEEMER.
+           10 NEW-ROUND-ID   PIC S9(18) USAGE COMP-5.
+           10 NEW-PRICE      PIC S9(18) USAGE COMP-5.
+           10 NEW-PUBLISHED  PIC S9(18) USAGE COMP-5.
+           10 ADMIN-SIG      PIC X(64).
       *
-       01 FEED-TRANSACTION.
-           05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 FEED-DATUM.
+           15 ROUND-ID       PIC S9(18) USAGE COMP-5.
+           15 PRICE          PIC S9(18) USAGE COMP-5.
+           15 PUBLISHED-AT   PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-UPDATE.

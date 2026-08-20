@@ -9,9 +9,14 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
-       01 LOOP-DATUM.
-          05 LIMIT PIC 9(10).
-          05 SUM PIC 9(10).
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 LOOP-DATUM.
+          15 LIMIT PIC 9(10).
+          15 SUM PIC 9(10).
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.

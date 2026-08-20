@@ -81,25 +81,28 @@
           05 WS-ACTUAL-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 POOL-DATUM.
-          05 POOL-ADMIN-PKH      PIC X(28).
-          05 LST-POLICY          PIC X(28).
-          05 LST-NAME            PIC X(4).
-          05 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
-          05 LST-SUPPLY          PIC S9(18) USAGE COMP-5.
-      *
-       01 POOL-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 POOL-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-DEPOSIT      VALUE 0.
              88 ACT-WITHDRAW     VALUE 1.
              88 ACT-ABSORB       VALUE 2.
-          05 DELTA-LOVELACE      PIC S9(18) USAGE COMP-5.
-          05 DELTA-LST           PIC S9(18) USAGE COMP-5.
-          05 REWARD-AMOUNT       PIC S9(18) USAGE COMP-5.
+          10 DELTA-LOVELACE      PIC S9(18) USAGE COMP-5.
+          10 DELTA-LST           PIC S9(18) USAGE COMP-5.
+          10 REWARD-AMOUNT       PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 POOL-ADMIN-PKH      PIC X(28).
+          15 LST-POLICY          PIC X(28).
+          15 LST-NAME            PIC X(4).
+          15 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
+          15 LST-SUPPLY          PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-POOL.

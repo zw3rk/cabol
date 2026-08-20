@@ -111,29 +111,32 @@
           05 WS-LIQUIDATOR-PAID  PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 PERP-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 PERP-DATUM.
-          05 TRADER-PKH          PIC X(28).
-          05 HOUSE-PKH           PIC X(28).
-          05 SIDE                PIC 9(1).
-             88 IS-LONG          VALUE 0.
-             88 IS-SHORT         VALUE 1.
-          05 NOTIONAL            PIC S9(18) USAGE COMP-5.
-          05 ENTRY-PRICE         PIC S9(18) USAGE COMP-5.
-          05 TRADER-COLL         PIC S9(18) USAGE COMP-5.
-          05 HOUSE-COLL          PIC S9(18) USAGE COMP-5.
-          05 MAINT-BPS           PIC S9(18) USAGE COMP-5.
-          05 LIQ-FEE             PIC S9(18) USAGE COMP-5.
-      *
-       01 PERP-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 PERP-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-CLOSE        VALUE 0.
              88 ACT-LIQUIDATE    VALUE 1.
-          05 PAYOUT-TRADER       PIC S9(18) USAGE COMP-5.
-          05 LIQUIDATOR-PKH      PIC X(28).
+          10 PAYOUT-TRADER       PIC S9(18) USAGE COMP-5.
+          10 LIQUIDATOR-PKH      PIC X(28).
       *
-       01 PERP-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 PERP-DATUM.
+          15 TRADER-PKH          PIC X(28).
+          15 HOUSE-PKH           PIC X(28).
+          15 SIDE                PIC 9(1).
+             88 IS-LONG          VALUE 0.
+             88 IS-SHORT         VALUE 1.
+          15 NOTIONAL            PIC S9(18) USAGE COMP-5.
+          15 ENTRY-PRICE         PIC S9(18) USAGE COMP-5.
+          15 TRADER-COLL         PIC S9(18) USAGE COMP-5.
+          15 HOUSE-COLL          PIC S9(18) USAGE COMP-5.
+          15 MAINT-BPS           PIC S9(18) USAGE COMP-5.
+          15 LIQ-FEE             PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-PERP.

@@ -18,19 +18,22 @@
           05 WS-VOTES       PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 TEST-DATUM.
-          05 SIGNER-0       PIC X(28).
-          05 SIGNER-1       PIC X(28).
-          05 SIGNER-2       PIC X(28).
-          05 THRESHOLD      PIC S9(18) USAGE COMP-5.
+       01 SCRIPT-CONTEXT.
+       05 TEST-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 TEST-REDEEMER.
-          05 PRESENT-0      PIC 9(1).
-          05 PRESENT-1      PIC 9(1).
-          05 PRESENT-2      PIC 9(1).
+       05 TEST-REDEEMER.
+          10 PRESENT-0      PIC 9(1).
+          10 PRESENT-1      PIC 9(1).
+          10 PRESENT-2      PIC 9(1).
       *
-       01 TEST-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 TEST-DATUM.
+          15 SIGNER-0       PIC X(28).
+          15 SIGNER-1       PIC X(28).
+          15 SIGNER-2       PIC X(28).
+          15 THRESHOLD      PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-COUNT.

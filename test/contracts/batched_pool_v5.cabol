@@ -77,18 +77,21 @@
            05 WS-OUT-B      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 POOL-DATUM.
-           05 RESERVE-A       PIC S9(18) USAGE COMP-5.
-           05 RESERVE-B       PIC S9(18) USAGE COMP-5.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+           10 FILLER PIC X(1).
       *
-       01 POOL-REDEEMER.
+       05 POOL-REDEEMER.
       *    Batcher-claimed new reserves. v5 pins these to
       *    actual on-chain flows.
-           05 NEW-RESERVE-A   PIC S9(18) USAGE COMP-5.
-           05 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
+           10 NEW-RESERVE-A   PIC S9(18) USAGE COMP-5.
+           10 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-TRANSACTION.
-           05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 POOL-DATUM.
+           15 RESERVE-A       PIC S9(18) USAGE COMP-5.
+           15 RESERVE-B       PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-BATCH.

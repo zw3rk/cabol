@@ -67,26 +67,29 @@
           05 WS-ASSET-AT-OUT     PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 LISTING-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 LISTING-DATUM.
-          05 SELLER-PKH             PIC X(28).
-          05 ASSET-POLICY           PIC X(28).
-          05 ASSET-NAME             PIC X(2).
-          05 LIST-PRICE             PIC S9(18) USAGE COMP-5.
-          05 ROYALTY-PKH            PIC X(28).
-          05 ROYALTY-BPS            PIC S9(18) USAGE COMP-5.
-          05 MARKETPLACE-PKH        PIC X(28).
-          05 MARKETPLACE-FEE-BPS    PIC S9(18) USAGE COMP-5.
-      *
-       01 LISTING-REDEEMER.
-          05 ACTION               PIC 9(1).
+       05 LISTING-REDEEMER.
+          10 ACTION               PIC 9(1).
              88 ACT-BUY           VALUE 0.
              88 ACT-CANCEL        VALUE 1.
              88 ACT-UPDATE        VALUE 2.
-          05 NEW-PRICE            PIC S9(18) USAGE COMP-5.
+          10 NEW-PRICE            PIC S9(18) USAGE COMP-5.
       *
-       01 LISTING-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 LISTING-DATUM.
+          15 SELLER-PKH             PIC X(28).
+          15 ASSET-POLICY           PIC X(28).
+          15 ASSET-NAME             PIC X(2).
+          15 LIST-PRICE             PIC S9(18) USAGE COMP-5.
+          15 ROYALTY-PKH            PIC X(28).
+          15 ROYALTY-BPS            PIC S9(18) USAGE COMP-5.
+          15 MARKETPLACE-PKH        PIC X(28).
+          15 MARKETPLACE-FEE-BPS    PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-LISTING.

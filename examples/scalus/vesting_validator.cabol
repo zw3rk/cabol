@@ -13,21 +13,24 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-      * DATUM: Vesting configuration
-       01 VESTING-DATUM.
-          05 BENEFICIARY      PIC X(28).
-          05 DEADLINE         PIC S9(18) COMP-5.
-      *
-      * REDEEMER: Not used
-       01 VESTING-REDEEMER.
-          05 FILLER           PIC X(1).
+       05 VESTING-REDEEMER.
+          10 FILLER           PIC X(1).
       *
       * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
       * the V3 preamble.
-       01 SCRIPT-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
       *
+      * DATUM: Vesting configuration
+       10 VESTING-DATUM.
+          15 BENEFICIARY      PIC X(28).
+          15 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Not used
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
       *

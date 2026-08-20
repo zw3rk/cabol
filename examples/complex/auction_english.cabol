@@ -73,27 +73,30 @@
           05 WS-SELLER-ASSET  PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 AUCTION-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 AUCTION-DATUM.
-          05 SELLER-PKH       PIC X(28).
-          05 ASSET-POLICY     PIC X(28).
-          05 ASSET-NAME       PIC X(2).
-          05 ASSET-QTY        PIC S9(18) USAGE COMP-5.
-          05 MIN-BID          PIC S9(18) USAGE COMP-5.
-          05 DEADLINE         PIC S9(18) USAGE COMP-5.
-          05 HIGH-BIDDER-PKH  PIC X(28).
-          05 HIGH-BID         PIC S9(18) USAGE COMP-5.
-      *
-       01 AUCTION-REDEEMER.
-          05 ACTION             PIC 9(1).
+       05 AUCTION-REDEEMER.
+          10 ACTION             PIC 9(1).
              88 ACT-BID         VALUE 0.
              88 ACT-CLOSE-WIN   VALUE 1.
              88 ACT-CLOSE-NONE  VALUE 2.
-          05 NEW-BIDDER-PKH   PIC X(28).
-          05 NEW-BID          PIC S9(18) USAGE COMP-5.
+          10 NEW-BIDDER-PKH   PIC X(28).
+          10 NEW-BID          PIC S9(18) USAGE COMP-5.
       *
-       01 AUCTION-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 AUCTION-DATUM.
+          15 SELLER-PKH       PIC X(28).
+          15 ASSET-POLICY     PIC X(28).
+          15 ASSET-NAME       PIC X(2).
+          15 ASSET-QTY        PIC S9(18) USAGE COMP-5.
+          15 MIN-BID          PIC S9(18) USAGE COMP-5.
+          15 DEADLINE         PIC S9(18) USAGE COMP-5.
+          15 HIGH-BIDDER-PKH  PIC X(28).
+          15 HIGH-BID         PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-AUCTION.

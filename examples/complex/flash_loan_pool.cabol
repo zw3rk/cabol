@@ -64,21 +64,24 @@
           05 WS-OUT-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 POOL-DATUM.
-          05 ADMIN-PKH           PIC X(28).
-          05 FEE-BPS             PIC S9(18) USAGE COMP-5.
-          05 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
-      *
-       01 POOL-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 POOL-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-FLASH        VALUE 0.
              88 ACT-WITHDRAW     VALUE 1.
-          05 AMOUNT              PIC S9(18) USAGE COMP-5.
-          05 FEE                 PIC S9(18) USAGE COMP-5.
+          10 AMOUNT              PIC S9(18) USAGE COMP-5.
+          10 FEE                 PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 ADMIN-PKH           PIC X(28).
+          15 FEE-BPS             PIC S9(18) USAGE COMP-5.
+          15 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-FLASH-LOAN.

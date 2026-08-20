@@ -33,12 +33,13 @@ let arithmetic_proper_counts _ =
   let labels = hints "test/contracts/arithmetic_proper.cabol"
                |> List.map label_of in
   let total = List.length labels in
-  (* 6 PIC use-sites + 4 encoding (1 WS + 3 LINKAGE) + 4 FIELD-INDEX
-     (sub-fields under 3 LINKAGE level-01s). *)
-  assert_equal ~printer:string_of_int ~msg:"total" 14 total;
+  (* 6 PIC use-sites + 5 encoding (1 WS ChurchEncoded + ScriptContext,
+     TxInfo, Redeemer, Datum as PlutusData) + 8 FIELD-INDEX (the three
+     ScriptContext 05s and nested Constr fields under them). *)
+  assert_equal ~printer:string_of_int ~msg:"total" 19 total;
   assert_equal ~printer:string_of_int ~msg:"ChurchEncoded count" 1
     (count_matching labels "ChurchEncoded");
-  assert_equal ~printer:string_of_int ~msg:"PlutusData count" 3
+  assert_equal ~printer:string_of_int ~msg:"PlutusData count" 4
     (count_matching labels "PlutusData")
 
 let fortuna_has_field_index _ =

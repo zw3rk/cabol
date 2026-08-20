@@ -79,11 +79,11 @@
            05 WS-OUT-B      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 POOL-DATUM.
-           05 RESERVE-A       PIC S9(18) USAGE COMP-5.
-           05 RESERVE-B       PIC S9(18) USAGE COMP-5.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+           10 FILLER PIC X(1).
       *
-       01 POOL-REDEEMER.
+       05 POOL-REDEEMER.
       *    Batcher's claimed new reserves after applying all
       *    matched orders. The validator now (v4) verifies:
       *      - constant-product invariant on these new values;
@@ -91,11 +91,14 @@
       *        of (POLICY-A, NAME-A) and NEW-RESERVE-B of
       *        (POLICY-B, NAME-B);
       *      - the continuation datum restates them.
-           05 NEW-RESERVE-A   PIC S9(18) USAGE COMP-5.
-           05 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
+           10 NEW-RESERVE-A   PIC S9(18) USAGE COMP-5.
+           10 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-TRANSACTION.
-           05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 POOL-DATUM.
+           15 RESERVE-A       PIC S9(18) USAGE COMP-5.
+           15 RESERVE-B       PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-BATCH.

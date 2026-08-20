@@ -12,15 +12,18 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 CONTEXT.
+          10 FILLER         PIC X(1).
       *
-       01 DATUM.
-          05 DATUM-VALUE    PIC 9(9).
+       05 REDEEMER.
+          10 EXPECTED       PIC 9(9).
       *
-       01 REDEEMER.
-          05 EXPECTED       PIC 9(9).
+       05 SCRIPT-INFO.
+
       *
-       01 CONTEXT.
-          05 FILLER         PIC X(1).
+       10 DATUM.
+          15 DATUM-VALUE    PIC 9(9).
       *
        PROCEDURE DIVISION.
        VALIDATE-VALUE.

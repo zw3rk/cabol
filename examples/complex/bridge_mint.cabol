@@ -30,13 +30,16 @@
           05 WS-TOKEN-NAME         PIC X(2) VALUE "BT".
       *
        LINKAGE SECTION.
-       01 BM-DATUM.
-          05 FILLER PIC X(1).
-       01 BM-REDEEMER.
-          05 FILLER PIC X(1).
-       01 BM-TRANSACTION.
-          05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 BM-TRANSACTION.
+          10 FILLER PIC X(1).
       *
+       05 BM-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 BM-DATUM.
+          15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-BRIDGE-MINT.
            COMPUTE WS-MINT-AMOUNT =

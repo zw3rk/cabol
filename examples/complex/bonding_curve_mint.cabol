@@ -25,13 +25,16 @@
           05 WS-POOL-INS         PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 BC-DATUM.
-          05 FILLER PIC X(1).
-       01 BC-REDEEMER.
-          05 FILLER PIC X(1).
-       01 BC-TRANSACTION.
-          05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 BC-TRANSACTION.
+          10 FILLER PIC X(1).
       *
+       05 BC-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 BC-DATUM.
+          15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-BC-MINT.
            CALL "count-tx-inputs-at-script"

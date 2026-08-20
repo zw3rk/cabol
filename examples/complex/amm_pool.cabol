@@ -100,32 +100,35 @@
           05 WS-BPS-DEN         PIC S9(18) USAGE COMP-5 VALUE 10000.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER             PIC X(1).
       *
-       01 POOL-DATUM.
-          05 TOKEN-A-POLICY     PIC X(28).
-          05 TOKEN-A-NAME       PIC X(2).
-          05 TOKEN-B-POLICY     PIC X(28).
-          05 TOKEN-B-NAME       PIC X(2).
-          05 LP-POLICY          PIC X(28).
-          05 LP-NAME            PIC X(2).
-          05 RESERVE-A          PIC S9(18) USAGE COMP-5.
-          05 RESERVE-B          PIC S9(18) USAGE COMP-5.
-          05 LP-SUPPLY          PIC S9(18) USAGE COMP-5.
-          05 FEE-BPS            PIC S9(18) USAGE COMP-5.
-      *
-       01 POOL-REDEEMER.
-          05 ACTION             PIC 9(1).
+       05 POOL-REDEEMER.
+          10 ACTION             PIC 9(1).
              88 ACT-SWAP-A-B    VALUE 0.
              88 ACT-SWAP-B-A    VALUE 1.
              88 ACT-DEPOSIT     VALUE 2.
              88 ACT-WITHDRAW    VALUE 3.
-          05 AMOUNT-IN-A        PIC S9(18) USAGE COMP-5.
-          05 AMOUNT-IN-B        PIC S9(18) USAGE COMP-5.
-          05 MIN-OUT-A          PIC S9(18) USAGE COMP-5.
-          05 MIN-OUT-B          PIC S9(18) USAGE COMP-5.
+          10 AMOUNT-IN-A        PIC S9(18) USAGE COMP-5.
+          10 AMOUNT-IN-B        PIC S9(18) USAGE COMP-5.
+          10 MIN-OUT-A          PIC S9(18) USAGE COMP-5.
+          10 MIN-OUT-B          PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-TRANSACTION.
-          05 FILLER             PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 TOKEN-A-POLICY     PIC X(28).
+          15 TOKEN-A-NAME       PIC X(2).
+          15 TOKEN-B-POLICY     PIC X(28).
+          15 TOKEN-B-NAME       PIC X(2).
+          15 LP-POLICY          PIC X(28).
+          15 LP-NAME            PIC X(2).
+          15 RESERVE-A          PIC S9(18) USAGE COMP-5.
+          15 RESERVE-B          PIC S9(18) USAGE COMP-5.
+          15 LP-SUPPLY          PIC S9(18) USAGE COMP-5.
+          15 FEE-BPS            PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-POOL.

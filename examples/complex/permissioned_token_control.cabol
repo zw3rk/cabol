@@ -91,30 +91,33 @@
           05 WS-ACTUAL-MINT          PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 CONTROL-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 CONTROL-DATUM.
-          05 ISSUER-PKH              PIC X(28).
-          05 MASTER-MINTER-PKH       PIC X(28).
-          05 MINTER-PKH              PIC X(28).
-          05 MINTER-QUOTA            PIC S9(18) USAGE COMP-5.
-          05 PAUSED                  PIC 9(1).
-             88 IS-PAUSED            VALUE 1.
-          05 TOKEN-POLICY            PIC X(28).
-          05 TOKEN-NAME              PIC X(2).
-      *
-       01 CONTROL-REDEEMER.
-          05 ACTION                  PIC 9(1).
+       05 CONTROL-REDEEMER.
+          10 ACTION                  PIC 9(1).
              88 ACT-MINT-CYCLE       VALUE 0.
              88 ACT-CONFIGURE-MINTER VALUE 1.
              88 ACT-INCREASE-QUOTA   VALUE 2.
              88 ACT-PAUSE            VALUE 3.
              88 ACT-UNPAUSE          VALUE 4.
              88 ACT-ROTATE-MASTER    VALUE 5.
-          05 DELTA                   PIC S9(18) USAGE COMP-5.
-          05 NEW-PKH                 PIC X(28).
+          10 DELTA                   PIC S9(18) USAGE COMP-5.
+          10 NEW-PKH                 PIC X(28).
       *
-       01 CONTROL-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 CONTROL-DATUM.
+          15 ISSUER-PKH              PIC X(28).
+          15 MASTER-MINTER-PKH       PIC X(28).
+          15 MINTER-PKH              PIC X(28).
+          15 MINTER-QUOTA            PIC S9(18) USAGE COMP-5.
+          15 PAUSED                  PIC 9(1).
+             88 IS-PAUSED            VALUE 1.
+          15 TOKEN-POLICY            PIC X(28).
+          15 TOKEN-NAME              PIC X(2).
       *
        PROCEDURE DIVISION.
        VALIDATE-CONTROL.

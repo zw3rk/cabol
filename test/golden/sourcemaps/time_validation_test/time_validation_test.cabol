@@ -9,9 +9,14 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
-       01 TIME-DATUM.
-          05 DEADLINE PIC S9(18).
-          05 START-TIME PIC S9(18).
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 TIME-DATUM.
+          15 DEADLINE PIC S9(18).
+          15 START-TIME PIC S9(18).
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.

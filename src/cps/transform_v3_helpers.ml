@@ -71,17 +71,12 @@ let rec access_field_at list_var idx result_var body =
     bind_primop PTailList [TVar list_var] tail_var
       (access_field_at tail_var (idx - 1) result_var body)
 
-(** Find the LINKAGE parameter bound to txInfo Data by the V3
-    preamble. Roles are last-N remaining 01s for the script purpose;
-    SELECT REFERENCE-INPUT records are not slots. *)
+(** Find the LINKAGE name bound to txInfo Data by the V3 preamble.
+    That is the first 05 of the ScriptContext 01. *)
 let find_txinfo_var ctx =
-  let names =
-    List.filter
-      (fun n -> not (List.mem n ctx.reference_input_names))
-      ctx.linkage_param_names
-  in
-  let assignments = assign_linkage_roles ctx.script_purpose names in
-  find_role_name assignments Cabol_common.Linkage_role.Transaction "v3txInfo"
+  match ctx.linkage_pieces.txinfo with
+  | Some name -> name
+  | None -> "v3txInfo"
 
 (** Extract the field list of a Data Constr via UnConstrData + SndPair. *)
 let unpack_constr_fields data_var result_var body =

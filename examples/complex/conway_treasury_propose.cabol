@@ -64,13 +64,16 @@
           05 WS-AMOUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-       01 PROP-DATUM.
-          05 FILLER PIC X(1).
-       01 PROP-REDEEMER.
-          05 ADMIN-PKH           PIC X(28).
-       01 PROP-TRANSACTION.
-          05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 PROP-TRANSACTION.
+          10 FILLER PIC X(1).
       *
+       05 PROP-REDEEMER.
+          10 ADMIN-PKH           PIC X(28).
+       05 SCRIPT-INFO.
+
+       10 PROP-DATUM.
+          15 FILLER PIC X(1).
        PROCEDURE DIVISION.
        VALIDATE-TREASURY-PROPOSE.
            VALIDATE SIGNATURE OF ADMIN-PKH.

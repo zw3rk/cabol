@@ -1,54 +1,135 @@
-(** Which piece of the one script argument a LINKAGE item occupies.
+(** LINKAGE as destructuring of the one script argument.
 
-    Names do not matter. A V3 script is one [lam ctx] over ScriptContext,
-    which is [Constr 0 [TxInfo; Redeemer; ScriptInfo]]. LINKAGE 01 items
-    are names for the preamble's projections, taken from declaration
-    order after SELECT REFERENCE-INPUT records are removed.
+    A V3 script is one [lam ctx] over ScriptContext =
+    [Constr 0 [TxInfo; Redeemer; ScriptInfo]]. The LINKAGE SECTION
+    names that value and its Constr fields as a COBOL record:
 
-    Roles are the last N of those remaining items, where N depends on
-    SCRIPT-PURPOSE:
+    {[
+      01 SCRIPT-CONTEXT.
+         05 TX-INFO.
+         05 REDEEMER.
+         05 SCRIPT-INFO.
+            10 DATUM.
+    ]}
 
-    - Spending: [Datum; Redeemer; Transaction]
-    - Every other purpose: [Redeemer; Transaction]
-      (ScriptInfo carries no datum; leading 01s are user aliases for
-      CURRENT-CERTIFICATE, CURRENT-VOTER, CURRENT-PROPOSAL, …)
+    Immediate 05s of the argument 01 are positional ScriptContext
+    fields (0 TxInfo, 1 Redeemer, 2 ScriptInfo). Under ScriptInfo,
+    one named child is the purpose payload (spending datum, certifying
+    certificate, …); two named children are leading Constr field then
+    payload.
 
-    Fewer items than N pair from the front of the slot list, so a
-    single spending item is the datum. Callers that need TxInfo must
-    declare the missing slots. *)
+    Extra top-level 01s are not the argument — they are SELECT
+    REFERENCE-INPUT records. Names do not claim roles. *)
 
 open Ast
 
-type t =
-  | Datum
-  | Redeemer
-  | Transaction
+type pieces = {
+  context : string option;
+  txinfo : string option;
+  redeemer : string option;
+  script_info : string option;
+  datum : string option;
+}
 
-let slots = function
-  | Spending -> [ Datum; Redeemer; Transaction ]
-  | Minting | Certifying | Rewarding | Voting | Proposing ->
-      [ Redeemer; Transaction ]
+let empty =
+  {
+    context = None;
+    txinfo = None;
+    redeemer = None;
+    script_info = None;
+    datum = None;
+  }
 
-let rec drop k xs =
-  if k <= 0 then xs
-  else match xs with
-    | [] -> []
-    | _ :: t -> drop (k - 1) t
+let is_filler name = String.uppercase_ascii name = "FILLER"
 
-let rec take k xs =
-  if k <= 0 then []
-  else match xs with
-    | [] -> []
-    | x :: t -> x :: take (k - 1) t
+let same a b = String.uppercase_ascii a = String.uppercase_ascii b
 
-let take_last n xs = drop (List.length xs - n) xs
+let groups entries =
+  List.filter_map
+    (fun (e : data_entry node) ->
+      match e.node with
+      | DataDescription d -> Some d
+      | ConditionName _ -> None)
+    entries
 
-let assign purpose names =
-  let slots = slots purpose in
-  let n = List.length slots in
-  let chosen = take_last n names in
-  let used =
-    if List.length chosen < n then take (List.length chosen) slots
-    else slots
+let name_of (d : data_description) =
+  if is_filler d.name then None else Some d.name
+
+let named (d : data_description) = not (is_filler d.name)
+
+let payload_name si_desc =
+  let kids = List.filter named (groups si_desc.subordinates) in
+  match kids with
+  | [ only ] -> Some only.name
+  | _ :: payload :: _ -> Some payload.name
+  | [] -> None
+
+let of_records ~skip records =
+  let skip_u = List.map String.uppercase_ascii skip in
+  let keep (name, _, _) =
+    not (List.exists (fun s -> same name s) skip_u)
   in
-  List.combine chosen used
+  match List.filter keep records with
+  | [ (ctx_name, _, entries) ] ->
+      let kids = groups entries in
+      let at i =
+        match List.nth_opt kids i with
+        | Some d -> name_of d
+        | None -> None
+      in
+      let script_info_desc = List.nth_opt kids 2 in
+      {
+        context = (if is_filler ctx_name then None else Some ctx_name);
+        txinfo = at 0;
+        redeemer = at 1;
+        script_info = at 2;
+        datum =
+          (match script_info_desc with
+           | Some d -> payload_name d
+           | None -> None);
+      }
+  | _ -> empty
+
+let rec find_group_in_entries name entries =
+  match entries with
+  | [] -> None
+  | entry :: rest -> (
+      match entry.node with
+      | DataDescription d ->
+          if same d.name name then Some (d.name, entry.loc, d.subordinates)
+          else (
+            match find_group_in_entries name d.subordinates with
+            | Some _ as found -> found
+            | None -> find_group_in_entries name rest)
+      | ConditionName _ -> find_group_in_entries name rest)
+
+let find_group name records =
+  let rec walk = function
+    | [] -> None
+    | (n, loc, entries) :: rest ->
+        if same n name then Some (n, loc, entries)
+        else (
+          match find_group_in_entries name entries with
+          | Some _ as found -> found
+          | None -> walk rest)
+  in
+  walk records
+
+(** Field resolution still keys off 01-shaped records. After nesting,
+    TxInfo / Redeemer / datum are 05/10 groups; expose them as extra
+    records so [BENEFICIARY OF VESTING-DATUM] binds to the datum Data,
+    not a TSelect through ScriptContext. *)
+let explode_field_roots records pieces =
+  let add opt acc =
+    match opt with
+    | None -> acc
+    | Some name -> (
+        match find_group name records with
+        | Some triple -> triple :: acc
+        | None -> acc)
+  in
+  add pieces.txinfo []
+  |> add pieces.redeemer
+  |> add pieces.datum
+  |> List.rev
+  |> fun extra -> extra @ records

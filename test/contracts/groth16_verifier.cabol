@@ -87,19 +87,22 @@
              bb5c67ec582c897feb04decc694b13e08587f3ff9b5b60".
       *
        LINKAGE SECTION.
-       01 GROTH-DATUM.
-           05 FILLER PIC X(1).
+       01 SCRIPT-CONTEXT.
+       05 GROTH-TRANSACTION.
+           10 FILLER PIC X(1).
       *
-       01 GROTH-REDEEMER.
+       05 GROTH-REDEEMER.
       *    Public input (scalar in F_r) bound by the proof.
-           05 PUB-INPUT  PIC S9(18) USAGE COMP-5.
+           10 PUB-INPUT  PIC S9(18) USAGE COMP-5.
       *    Proof (A, B, C).
-           05 PROOF-A    PIC X(48).
-           05 PROOF-B    PIC X(96).
-           05 PROOF-C    PIC X(48).
+           10 PROOF-A    PIC X(48).
+           10 PROOF-B    PIC X(96).
+           10 PROOF-C    PIC X(48).
       *
-       01 GROTH-TRANSACTION.
-           05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 GROTH-DATUM.
+           15 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        VERIFY-GROTH16.

@@ -28,29 +28,32 @@
        WORKING-STORAGE SECTION.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-      * DATUM: Escrow parameters set when funds are locked.
-       01 ESCROW-DATUM.
-          05 SELLER-PKH          PIC X(28).
-          05 BUYER-PKH           PIC X(28).
-          05 ARBITER-PKH         PIC X(28).
-          05 DISPUTE-DEADLINE    PIC S9(18) COMP-5.
-      *
-      * REDEEMER: Action to perform and arbiter's decision.
-       01 ESCROW-REDEEMER.
-          05 ACTION              PIC X(10).
+       05 ESCROW-REDEEMER.
+          10 ACTION              PIC X(10).
              88 RELEASE          VALUE "RELEASE".
              88 REFUND           VALUE "REFUND".
              88 ARBITRATE        VALUE "ARBITRATE".
-          05 DECISION            PIC X(10).
+          10 DECISION            PIC X(10).
              88 PAY-SELLER       VALUE "PAY".
              88 REFUND-BUYER     VALUE "REFUND".
       *
       * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
       * the V3 preamble; no need to declare subordinates.
-       01 SCRIPT-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
       *
+      * DATUM: Escrow parameters set when funds are locked.
+       10 ESCROW-DATUM.
+          15 SELLER-PKH          PIC X(28).
+          15 BUYER-PKH           PIC X(28).
+          15 ARBITER-PKH         PIC X(28).
+          15 DISPUTE-DEADLINE    PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Action to perform and arbiter's decision.
        PROCEDURE DIVISION.
        VALIDATE-ESCROW.
       *

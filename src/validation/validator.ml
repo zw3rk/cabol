@@ -429,22 +429,47 @@ let validate_target_compatibility collector program =
             | _ -> ()))
 
 (** Validate linkage section *)
-let validate_linkage collector linkage_records =
-  (* For blockchain contracts, we expect specific linkage patterns *)
-  match linkage_records with
-  | [] ->
-      ErrorCollector.add_info collector dummy_loc "LINK001"
-        "No LINKAGE SECTION - contract has no parameters"
-  | [_]
-  | [_; _]
-  | [_; _; _] ->
-      (* Standard Plutus contract shapes. The transaction (TxInfo)
-         record is optional: the V3 preamble destructures ScriptContext
-         internally and binds CURRENT-* names directly. *)
-      ()
-  | _ ->
-      ErrorCollector.add_warning collector dummy_loc "LINK002"
-        (Printf.sprintf "Unusual number of linkage parameters: %d" (List.length linkage_records))
+let validate_linkage collector program =
+  let linkage_records = program.data.node.linkage_records in
+  match program.environment.node.compiler_target with
+  | MidnightZkirV1 -> (
+      match linkage_records with
+      | [] ->
+          ErrorCollector.add_info collector dummy_loc "LINK001"
+            "No LINKAGE SECTION - contract has no parameters"
+      | [_] | [_; _] | [_; _; _] -> ()
+      | _ ->
+          ErrorCollector.add_warning collector dummy_loc "LINK002"
+            (Printf.sprintf "Unusual number of linkage parameters: %d"
+               (List.length linkage_records)))
+  | CardanoUplcV3 ->
+      let skip =
+        List.filter_map
+          (function
+            | SelectReferenceInput (n, _, _) -> Some n
+            | _ -> None)
+          program.environment.node.reference_inputs
+      in
+      let skip_u = List.map String.uppercase_ascii skip in
+      let args =
+        List.filter
+          (fun (name, _, _) ->
+            not
+              (List.exists
+                 (fun s -> String.uppercase_ascii name = s)
+                 skip_u))
+          linkage_records
+      in
+      match args with
+      | [] ->
+          ErrorCollector.add_info collector dummy_loc "LINK001"
+            "No LINKAGE SECTION - contract has no ScriptContext argument"
+      | [ _ ] -> ()
+      | (_, loc, _) :: _ ->
+          ErrorCollector.add_error collector loc "LINK004"
+            "CARDANO-UPLC-V3 LINKAGE must declare one 01 for the ScriptContext \
+             argument; nest TxInfo, Redeemer, and ScriptInfo as its 05s. Extra \
+             01s are only SELECT REFERENCE-INPUT records."
 
 (** Main validation function *)
 let validate_program program =
@@ -465,7 +490,7 @@ let validate_program program =
   List.iter (validate_data_entry collector) data_div.working_storage;
   List.iter (validate_data_entry collector) data_div.ledger_storage;
   List.iter (validate_data_entry collector) data_div.witness_storage;
-  validate_linkage collector data_div.linkage_records;
+  validate_linkage collector program;
   
   (* Validate procedure division *)
   validate_procedure collector program.procedure;

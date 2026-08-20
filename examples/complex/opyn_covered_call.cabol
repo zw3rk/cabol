@@ -75,30 +75,33 @@
           05 WS-ACTUAL-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POSITION-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 POSITION-DATUM.
-          05 WRITER-PKH          PIC X(28).
-          05 UNDERLYING-POLICY   PIC X(28).
-          05 UNDERLYING-NAME     PIC X(2).
-          05 STRIKE-POLICY       PIC X(28).
-          05 STRIKE-NAME         PIC X(2).
-          05 STRIKE-PRICE        PIC S9(18) USAGE COMP-5.
-          05 EXPIRY-TIME         PIC S9(18) USAGE COMP-5.
-          05 UNDERLYING-LOCKED   PIC S9(18) USAGE COMP-5.
-          05 OTOKEN-POLICY       PIC X(28).
-          05 OTOKEN-NAME         PIC X(2).
-          05 OTOKEN-SUPPLY       PIC S9(18) USAGE COMP-5.
-      *
-       01 POSITION-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 POSITION-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-WRITE        VALUE 0.
              88 ACT-EXERCISE     VALUE 1.
              88 ACT-REDEEM-EXP   VALUE 2.
-          05 DELTA               PIC S9(18) USAGE COMP-5.
-          05 EXERCISER-PKH       PIC X(28).
+          10 DELTA               PIC S9(18) USAGE COMP-5.
+          10 EXERCISER-PKH       PIC X(28).
       *
-       01 POSITION-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 POSITION-DATUM.
+          15 WRITER-PKH          PIC X(28).
+          15 UNDERLYING-POLICY   PIC X(28).
+          15 UNDERLYING-NAME     PIC X(2).
+          15 STRIKE-POLICY       PIC X(28).
+          15 STRIKE-NAME         PIC X(2).
+          15 STRIKE-PRICE        PIC S9(18) USAGE COMP-5.
+          15 EXPIRY-TIME         PIC S9(18) USAGE COMP-5.
+          15 UNDERLYING-LOCKED   PIC S9(18) USAGE COMP-5.
+          15 OTOKEN-POLICY       PIC X(28).
+          15 OTOKEN-NAME         PIC X(2).
+          15 OTOKEN-SUPPLY       PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-POSITION.

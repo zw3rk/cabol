@@ -13,21 +13,24 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
-      *
-      * DATUM: Vesting data record (PKH is 28 raw bytes).
-       01 VESTING-DATUM.
-          05 BENEFICIARY      PIC X(28).
-          05 DEADLINE         PIC S9(18) COMP-5.
-      *
-      * REDEEMER: Unit
-       01 VESTING-REDEEMER.
-          05 FILLER           PIC X(1).
-      *
-      * SCRIPT CONTEXT — V3 signatories at field 8.
-       01 SCRIPT-TRANSACTION.
-          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 SIGNATORIES FIELD-INDEX SIGNATORIES
                          PIC X(28) OCCURS 10 TIMES.
       *
+       05 VESTING-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — V3 signatories at field 8.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Vesting data record (PKH is 28 raw bytes).
+       10 VESTING-DATUM.
+          15 BENEFICIARY      PIC X(28).
+          15 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Unit
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
       *

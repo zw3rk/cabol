@@ -66,31 +66,34 @@
           05 WS-PAID             PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VAULT-TRANSACTION.
+          10 FILLER PIC X(1).
       *
-       01 VAULT-DATUM.
-          05 SIGNER-0            PIC X(28).
-          05 SIGNER-1            PIC X(28).
-          05 SIGNER-2            PIC X(28).
-          05 THRESHOLD           PIC S9(18) USAGE COMP-5.
-          05 NONCE               PIC S9(18) USAGE COMP-5.
-          05 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
-      *
-       01 VAULT-REDEEMER.
-          05 ACTION              PIC 9(1).
+       05 VAULT-REDEEMER.
+          10 ACTION              PIC 9(1).
              88 ACT-SPEND        VALUE 0.
              88 ACT-ROTATE       VALUE 1.
-          05 PRESENT-0           PIC 9(1).
-          05 PRESENT-1           PIC 9(1).
-          05 PRESENT-2           PIC 9(1).
-          05 AMOUNT              PIC S9(18) USAGE COMP-5.
-          05 RECIPIENT-PKH       PIC X(28).
-          05 NEW-SIGNER-0        PIC X(28).
-          05 NEW-SIGNER-1        PIC X(28).
-          05 NEW-SIGNER-2        PIC X(28).
-          05 NEW-THRESHOLD       PIC S9(18) USAGE COMP-5.
+          10 PRESENT-0           PIC 9(1).
+          10 PRESENT-1           PIC 9(1).
+          10 PRESENT-2           PIC 9(1).
+          10 AMOUNT              PIC S9(18) USAGE COMP-5.
+          10 RECIPIENT-PKH       PIC X(28).
+          10 NEW-SIGNER-0        PIC X(28).
+          10 NEW-SIGNER-1        PIC X(28).
+          10 NEW-SIGNER-2        PIC X(28).
+          10 NEW-THRESHOLD       PIC S9(18) USAGE COMP-5.
       *
-       01 VAULT-TRANSACTION.
-          05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+      *
+       10 VAULT-DATUM.
+          15 SIGNER-0            PIC X(28).
+          15 SIGNER-1            PIC X(28).
+          15 SIGNER-2            PIC X(28).
+          15 THRESHOLD           PIC S9(18) USAGE COMP-5.
+          15 NONCE               PIC S9(18) USAGE COMP-5.
+          15 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-VAULT.

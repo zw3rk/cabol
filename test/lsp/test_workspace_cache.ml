@@ -29,8 +29,10 @@ let make_source para_name =
     \       DATA DIVISION.\n\
     \       WORKING-STORAGE SECTION.\n\
     \       LINKAGE SECTION.\n\
-    \       01 D-TRANSACTION.\n\
-    \          05 FILLER PIC X(1).\n\
+    \       01 SCRIPT-CONTEXT.\n\
+    \       05 D-TRANSACTION.\n\
+    \          10 FILLER PIC X(1).\n\
+    \       05 FILLER PIC X(1).\n\
     \       PROCEDURE DIVISION.\n\
     \       %s.\n\
     \           ACCEPT.\n\n\

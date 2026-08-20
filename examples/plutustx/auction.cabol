@@ -23,25 +23,28 @@
       *
        DATA DIVISION.
        LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER             PIC X(1).
       *
-      * DATUM: live auction state.
-       01 AUCTION-DATUM.
-          05 SELLER             PIC X(28).
-          05 DEADLINE           PIC S9(18) USAGE COMP-5.
-          05 MIN-BID            PIC S9(18) USAGE COMP-5.
-          05 HIGH-BIDDER        PIC X(28).
-          05 HIGH-BID           PIC S9(18) USAGE COMP-5.
-      *
-      * REDEEMER: integer action tag + bid amount (for BID branch).
-       01 AUCTION-REDEEMER.
-          05 ACTION             PIC 9(1).
+       05 AUCTION-REDEEMER.
+          10 ACTION             PIC 9(1).
              88 BID-ACTION      VALUE 0.
              88 CLOSE-ACTION    VALUE 1.
-          05 BID-AMOUNT         PIC S9(18) USAGE COMP-5.
+          10 BID-AMOUNT         PIC S9(18) USAGE COMP-5.
       *
-       01 SCRIPT-TRANSACTION.
-          05 FILLER             PIC X(1).
+       05 SCRIPT-INFO.
+
       *
+      * DATUM: live auction state.
+       10 AUCTION-DATUM.
+          15 SELLER             PIC X(28).
+          15 DEADLINE           PIC S9(18) USAGE COMP-5.
+          15 MIN-BID            PIC S9(18) USAGE COMP-5.
+          15 HIGH-BIDDER        PIC X(28).
+          15 HIGH-BID           PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: integer action tag + bid amount (for BID branch).
        PROCEDURE DIVISION.
        VALIDATE-AUCTION.
       *

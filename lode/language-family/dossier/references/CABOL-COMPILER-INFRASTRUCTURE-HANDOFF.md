@@ -130,7 +130,7 @@ Generated CPS programs always use params = ["ctx"]. The transform inserts a prea
 
 ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
 
-LINKAGE parameters are classified by name suffix (DATUM / REDEEMER / CONTEXT) with positional fallback. Purpose-specific synthetic names include CURRENT-POLICY-ID, CURRENT-SPENDING-UTXO, etc. Field index tables live in src/common/plutus_v3.ml (single source of truth for TxInfo / ScriptInfo layouts).
+LINKAGE is destructuring of that one argument: one 01 names ScriptContext; its immediate 05s are Constr fields 0 TxInfo, 1 Redeemer, 2 ScriptInfo. A named child of ScriptInfo is the purpose payload (spending datum, certifying certificate, …). Extra top-level 01s are SELECT REFERENCE-INPUT records, not script arguments. Names do not claim roles. Purpose-specific synthetic names include CURRENT-POLICY-ID, CURRENT-SPENDING-UTXO, etc. Field index tables live in src/common/plutus_v3.ml (single source of truth for TxInfo / ScriptInfo layouts).
 
 Encoding dualism:
 

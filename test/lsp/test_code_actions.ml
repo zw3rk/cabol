@@ -28,8 +28,10 @@ let well_formed_no_actions _ =
     \       DATA DIVISION.\n\
     \       WORKING-STORAGE SECTION.\n\
     \       LINKAGE SECTION.\n\
-    \       01 D-TRANSACTION.\n\
-    \          05 FILLER PIC X(1).\n\
+    \       01 SCRIPT-CONTEXT.\n\
+    \       05 D-TRANSACTION.\n\
+    \          10 FILLER PIC X(1).\n\
+    \       05 FILLER PIC X(1).\n\
     \       PROCEDURE DIVISION.\n\
     \       MAIN.\n\
     \           ACCEPT.\n\n\
@@ -56,8 +58,10 @@ let end_contract_mismatch_fix _ =
     \       DATA DIVISION.\n\
     \       WORKING-STORAGE SECTION.\n\
     \       LINKAGE SECTION.\n\
-    \       01 D-TRANSACTION.\n\
-    \          05 FILLER PIC X(1).\n\
+    \       01 SCRIPT-CONTEXT.\n\
+    \       05 D-TRANSACTION.\n\
+    \          10 FILLER PIC X(1).\n\
+    \       05 FILLER PIC X(1).\n\
     \       PROCEDURE DIVISION.\n\
     \       MAIN.\n\
     \           ACCEPT.\n\n\
