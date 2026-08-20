@@ -9,6 +9,7 @@
   optimization_level
   type_expansion
   plutus_v3
+  ledger_v3
   cip57
   cip171
   sha256)

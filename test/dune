@@ -104,3 +104,10 @@
  (name test_sha256)
  (libraries cabol.common ounit2)
  (modules test_sha256))
+
+; The shared V3 ledger vocabulary must agree with the layout the backend
+; walks; a wrong description would be worse than four hand-copies.
+(test
+ (name test_ledger_v3)
+ (libraries cabol.common ounit2)
+ (modules test_ledger_v3))
