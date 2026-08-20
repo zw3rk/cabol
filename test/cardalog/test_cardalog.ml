@@ -5661,6 +5661,504 @@ let test_c7_datum_bound_diagnostics _ =
     ^ goal )
     ~line:1 "at most 8 fields"
 
+(** Record view (WO "the script argument as a record"): the work order's
+    proposal source, kept verbatim. The datum and redeemer are records the
+    source declares; [redeemer(_).] is the explicit ignore marker. *)
+let record_vesting_source =
+  ":- plutus(v3).\n\
+   :- purpose(spending).\n\
+   datum_type(vesting_datum, beneficiary(B)::bytes, deadline(D)::int).\n\
+   redeemer(_).\n\
+   tx_signed_by(B).\n\
+   tx_lower_bound(D).\n\
+   :- residual_sc.\n"
+
+let record_vesting_context = c7_vesting_context
+
+(** Substitute one field of the outer ScriptContext Constr — field 1 is the
+    redeemer, field 2 the ScriptInfo — so tests can vary what a fixture
+    carries without a bespoke fixture shape. *)
+module U = Cabol_uplc.Uplc_ast
+
+let record_with_script_context_field ~index (value : U.data) = function
+  | U.Constr (tag, fields) ->
+      U.Constr
+        (tag, List.mapi (fun i field -> if i = index then value else field) fields)
+  | other -> other
+
+let record_redeemer_bytes name = U.B (Bytes.of_string name)
+
+(** A record redeemer whose field 0 (skipped) can be anything and whose field
+    1 carries the beneficiary. *)
+let record_redeemer_record name =
+  U.Constr
+    ( Z.of_int 0,
+      [ U.B (Bytes.of_string "skipped-position-0");
+        U.B (Bytes.of_string name) ] )
+
+(** The proposal surface compiles, and the datum property holds through it:
+    compile once, evaluate the same artifact against several datums, and the
+    verdicts differ the way the datums do. *)
+let test_record_view_one_artifact_many_datums _ =
+  let arts =
+    assert_surface_residual_artifacts ~label:"record vesting"
+      (Surface.compile record_vesting_source)
+  in
+  let eval ctx = Eval_reference.evaluate_validator_with_data arts ctx in
+  assert_bool "record accepts datum ben signed by ben"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:1000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "record rejects datum cust signed by ben"
+    (Eval_reference.is_failure
+       (eval
+          (record_vesting_context ~beneficiary:"cust" ~deadline:1000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "record accepts datum cust signed by cust"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:"cust" ~deadline:1000
+             ~signatories:[ "cust" ] ~validity_lower:2000)));
+  assert_bool "record rejects before the datum deadline"
+    (Eval_reference.is_failure
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:5000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "record accepts at the datum deadline"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:5000
+             ~signatories:[ "ben" ] ~validity_lower:5000)));
+  (* The record view keeps the fixture-residual marker semantics. *)
+  let fixture_out = Surface.compile (record_vesting_source ^ "% mode: fixture\n") in
+  (match fixture_out.artifacts with
+  | None -> assert_failure "record fixture-residual artifacts"
+  | Some fixture_arts ->
+      assert_equal (Some Backend_artifacts.Fixture_residual)
+        fixture_arts.residual_mode)
+
+(** The version seam is real: a source declaring V1 or V2 sets
+    [Backend_config.target] accordingly and is refused by the backend with
+    BE-E011 — the diagnostic's origin is the backend's, which is what
+    distinguishes "wired" from "the frontend always says V3". *)
+let test_record_view_version_seam _ =
+  let source version =
+    Printf.sprintf
+      ":- plutus(%s).\n\
+       :- purpose(spending).\n\
+       datum(_).\n\
+       redeemer(_).\n\
+       tx_signed_by(ben).\n\
+       :- residual_sc.\n"
+      version
+  in
+  List.iter
+    (fun version ->
+      let out = Surface.compile (source version) in
+      assert_bool
+        (Printf.sprintf "plutus(%s): no artifacts" version)
+        (out.artifacts = None);
+      match
+        List.find_opt
+          (fun d -> String.equal d.Diagnostic.code "BE-E011")
+          out.diagnostics
+      with
+      | None ->
+          assert_failure
+            (Printf.sprintf "plutus(%s): expected a BE-E011 diagnostic" version)
+      | Some d ->
+          assert_bool
+            (Printf.sprintf "plutus(%s): refusal comes from the backend" version)
+            (d.Diagnostic.origin = Diagnostic.Backend);
+          assert_bool
+            (Printf.sprintf "plutus(%s): refusal names the version" version)
+            (contains_substr d.Diagnostic.message
+               (Printf.sprintf "Plutus %s" (String.uppercase_ascii version))))
+    [ "v1"; "v2" ];
+  ignore
+    (assert_surface_residual_artifacts ~label:"record v3"
+       (Surface.compile (source "v3")))
+
+(** Declaredness is the frontend's to enforce: no version or no purpose
+    declaration is a located error, an unknown version is refused at its
+    line, and a purpose this backend cannot guard is refused at its line. *)
+let test_record_view_missing_declarations_located _ =
+  assert_c7_located_error ~label:"record missing version"
+    ":- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+    ~line:1 "Plutus version";
+  assert_c7_located_error ~label:"record missing purpose"
+    ":- plutus(v3).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+    ~line:1 "script purpose";
+  assert_c7_located_error ~label:"record unknown version"
+    ":- plutus(v4).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+    ~line:1 "expected plutus(v1)";
+  assert_c7_located_error ~label:"record unwired purpose"
+    ":- plutus(v3).\n\
+     :- purpose(voting).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+    ~line:2 "spending and minting";
+  assert_c7_located_error ~label:"record duplicate plutus"
+    ":- plutus(v3).\n\
+     :- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+    ~line:2 "duplicate :- plutus";
+  assert_c7_located_error ~label:"record goal takes no argument"
+    ":- residual_sc(extra).\n\
+     :- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+    ~line:1 "takes no argument"
+
+(** The purpose narrows ScriptInfo: the datum is reachable only under
+    spending, and the mint facts / deadline leg contradict a declared purpose
+    loudly rather than composing into a mis-gated program. *)
+let test_record_view_purpose_narrows _ =
+  assert_c7_located_error ~label:"record datum_type under minting"
+    ":- plutus(v3).\n\
+     :- purpose(minting).\n\
+     datum_type(v, beneficiary(B)::bytes).\n\
+     redeemer(_).\n\
+     tx_signed_by(B).\n\
+     :- residual_sc.\n"
+    ~line:3 "Spending variant";
+  assert_c7_located_error ~label:"record datum(_) under minting"
+    ":- plutus(v3).\n\
+     :- purpose(minting).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     mints_exactly_one.\n\
+     :- residual_sc.\n"
+    ~line:3 "cannot name a datum";
+  assert_c7_located_error ~label:"record mint facts under spending"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     mints_exactly_one.\n\
+     :- residual_sc.\n"
+    ~line:5 "Minting purpose";
+  assert_c7_located_error ~label:"record deadline under minting"
+    ":- plutus(v3).\n\
+     :- purpose(minting).\n\
+     redeemer(_).\n\
+     mints_exactly_one.\n\
+     tx_lower_bound(1000).\n\
+     :- residual_sc.\n"
+    ~line:5 "deadline leg gates the spending purpose";
+  assert_c7_located_error ~label:"record minting without a carrier"
+    ":- plutus(v3).\n\
+     :- purpose(minting).\n\
+     redeemer(_).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+    ~line:2 "nothing carries the Minting purpose"
+
+(** Ignore markers mean what they say: [datum(_).] does not consult the
+    datum, so a Spending context with no datum at all is accepted — while a
+    [datum_type] program must fail closed on the same context. [redeemer(_)]
+    is proved the same way by every fixture-based test above: the fixtures
+    carry an integer redeemer and nothing decodes it. *)
+let test_record_view_ignore_markers _ =
+  let source =
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+  in
+  let arts =
+    assert_surface_residual_artifacts ~label:"record ignores"
+      (Surface.compile source)
+  in
+  let spending_ctx signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+      ~validity_lower:0
+      (Cabol_kernel.Sc_fixture.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "unused" })
+  in
+  let with_no_datum ctx =
+    record_with_script_context_field ~index:2
+      (Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"tx"
+         ~index:0)
+      ctx
+  in
+  assert_bool "datum(_) accepts a context with no datum at all"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (with_no_datum (spending_ctx [ "ben" ]))));
+  assert_bool "the signer still gates"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (with_no_datum (spending_ctx [ "cust" ]))));
+  let datum_source =
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum_type(v, beneficiary(B)::bytes).\n\
+     redeemer(_).\n\
+     tx_signed_by(B).\n\
+     :- residual_sc.\n"
+  in
+  let datum_arts =
+    assert_surface_residual_artifacts ~label:"record datum gate"
+      (Surface.compile datum_source)
+  in
+  assert_bool "datum_type fails closed without a datum"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data datum_arts
+          (with_no_datum (spending_ctx [ "ben" ]))))
+
+(** A declared-but-never-used binding is reported at its declaration, a use
+    of an unbound variable at its use, a wrongly-typed use at its use, and a
+    variable bound by two declarations at the later declaration. *)
+let test_record_view_binding_diagnostics _ =
+  assert_c7_located_error ~label:"record unused datum field"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum_type(v, b(B)::bytes, d(D)::int).\n\
+     redeemer(_).\n\
+     tx_signed_by(B).\n\
+     :- residual_sc.\n"
+    ~line:3 "d(D) is declared but never used";
+  assert_c7_located_error ~label:"record unused redeemer binding"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(K::bytes).\n\
+     tx_signed_by(ben).\n\
+     :- residual_sc.\n"
+    ~line:4 "K is declared but never used";
+  assert_c7_located_error ~label:"record unknown variable"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     tx_signed_by(X).\n\
+     :- residual_sc.\n"
+    ~line:5 "no datum_type or redeemer declaration binds";
+  assert_c7_located_error ~label:"record int binding used as signer"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum_type(v, deadline(D)::int).\n\
+     redeemer(_).\n\
+     tx_signed_by(D).\n\
+     :- residual_sc.\n"
+    ~line:5 "int binding";
+  assert_c7_located_error ~label:"record bytes binding used as deadline"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum_type(v, beneficiary(B)::bytes).\n\
+     redeemer(_).\n\
+     tx_lower_bound(B).\n\
+     :- residual_sc.\n"
+    ~line:5 "bytes binding";
+  assert_c7_located_error ~label:"record variable bound twice"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum_type(v, b(B)::bytes).\n\
+     redeemer(other(B)::bytes).\n\
+     tx_signed_by(B).\n\
+     :- residual_sc.\n"
+    ~line:4 "bound by both the datum and the redeemer";
+  assert_c7_located_error ~label:"record pre-record datum mix"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(beneficiary(B)::bytes).\n\
+     redeemer(_).\n\
+     tx_signed_by(B).\n\
+     :- residual_sc.\n"
+    ~line:3 "pre-record declaration";
+  assert_c7_located_error ~label:"record no demand"
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_).\n\
+     :- residual_sc.\n"
+    ~line:1 "states no demand"
+
+(** Redeemer binding, bare form: one artifact, different redeemers, different
+    verdicts, and no key baked into the emitted text. Outcome tests alone
+    would pass even with a constant embedded and never matched, so the hex is
+    asserted absent directly. *)
+let test_record_view_redeemer_bound_bare _ =
+  let source =
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(K::bytes).\n\
+     tx_signed_by(K).\n\
+     :- residual_sc.\n"
+  in
+  let arts =
+    assert_surface_residual_artifacts ~label:"record redeemer bare"
+      (Surface.compile source)
+  in
+  assert_bool "the test beneficiary is not baked in (ben = 62656e)"
+    (not (contains_substr arts.Backend_artifacts.uplc_text "62656e"));
+  assert_bool "the alternate beneficiary is not baked in (cust = 63757374)"
+    (not (contains_substr arts.Backend_artifacts.uplc_text "63757374"));
+  let ctx who signatories =
+    record_with_script_context_field ~index:1 (record_redeemer_bytes who)
+      (record_vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
+         ~validity_lower:0)
+  in
+  let eval c = Eval_reference.evaluate_validator_with_data arts c in
+  assert_bool "redeemer ben, ben signs: accept"
+    (Eval_reference.is_unit_success (eval (ctx "ben" [ "ben" ])));
+  assert_bool "redeemer ben, cust signs: reject"
+    (Eval_reference.is_failure (eval (ctx "ben" [ "cust" ])));
+  assert_bool "same artifact, redeemer cust, cust signs: accept"
+    (Eval_reference.is_unit_success (eval (ctx "cust" [ "cust" ])));
+  assert_bool "same artifact, redeemer cust, ben signs: reject"
+    (Eval_reference.is_failure (eval (ctx "cust" [ "ben" ])))
+
+(** Redeemer binding, record form with a skipped position: field 0 is [_]
+    (consumed positionally, never bound), field 1 carries the signer, so the
+    artifact binds redeemer field 1 and the verdict follows that field. *)
+let test_record_view_redeemer_record _ =
+  let source =
+    ":- plutus(v3).\n\
+     :- purpose(spending).\n\
+     datum(_).\n\
+     redeemer(_, beneficiary(B)::bytes).\n\
+     tx_signed_by(B).\n\
+     :- residual_sc.\n"
+  in
+  let arts =
+    assert_surface_residual_artifacts ~label:"record redeemer record"
+      (Surface.compile source)
+  in
+  assert_bool "no key is baked into the record-redeemer artifact"
+    (not (contains_substr arts.Backend_artifacts.uplc_text "62656e"));
+  let ctx who signatories =
+    record_with_script_context_field ~index:1 (record_redeemer_record who)
+      (record_vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
+         ~validity_lower:0)
+  in
+  let eval c = Eval_reference.evaluate_validator_with_data arts c in
+  assert_bool "record redeemer ben, ben signs: accept"
+    (Eval_reference.is_unit_success (eval (ctx "ben" [ "ben" ])));
+  assert_bool "record redeemer ben, cust signs: reject"
+    (Eval_reference.is_failure (eval (ctx "ben" [ "cust" ])));
+  assert_bool "record redeemer cust, cust signs: accept"
+    (Eval_reference.is_unit_success (eval (ctx "cust" [ "cust" ])))
+
+(** The composition rule from the work order: a minting policy that requires
+    a signature is expressible, because the redeemer binding's declared
+    purpose is outermost and the inner signer leg cannot override it. *)
+let test_record_view_minting_policy_requires_signature _ =
+  let source =
+    ":- plutus(v3).\n\
+     :- purpose(minting).\n\
+     redeemer(K::bytes).\n\
+     tx_signed_by(K).\n\
+     :- residual_sc.\n"
+  in
+  let arts =
+    assert_surface_residual_artifacts ~label:"record minting signature"
+      (Surface.compile source)
+  in
+  let minting_ctx who signatories =
+    record_with_script_context_field ~index:1 (record_redeemer_bytes who)
+      (Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+         ~validity_lower:0
+         (Cabol_kernel.Sc_fixture.Minting
+            { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+              lovelace_need = 0 }))
+  in
+  let eval c = Eval_reference.evaluate_validator_with_data arts c in
+  assert_bool "minting: redeemer ben, ben signs: accept"
+    (Eval_reference.is_unit_success (eval (minting_ctx "ben" [ "ben" ])));
+  assert_bool "minting: redeemer ben, cust signs: reject"
+    (Eval_reference.is_failure (eval (minting_ctx "ben" [ "cust" ])));
+  assert_bool "minting: redeemer cust, cust signs: accept"
+    (Eval_reference.is_unit_success (eval (minting_ctx "cust" [ "cust" ])));
+  (* The gate is the declared purpose: the same Spending context a vesting
+     program would accept is not this program's business. *)
+  assert_bool "minting policy rejects a Spending context"
+    (Eval_reference.is_failure
+       (eval
+          (record_with_script_context_field ~index:1
+             (record_redeemer_bytes "ben")
+             (record_vesting_context ~beneficiary:"ben" ~deadline:0
+                ~signatories:[ "ben" ] ~validity_lower:2000))))
+
+(** Mint facts in the record view: exactly-one-token under the script's own
+    policy, with the redeemer explicitly ignored and the purpose gate keeping
+    Spending contexts out. *)
+let test_record_view_mint_facts _ =
+  let source =
+    ":- plutus(v3).\n\
+     :- purpose(minting).\n\
+     redeemer(_).\n\
+     mints_exactly_one.\n\
+     :- residual_sc.\n"
+  in
+  let arts =
+    assert_surface_residual_artifacts ~label:"record mint one"
+      (Surface.compile source)
+  in
+  let mint_ctx entries =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries)
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  let eval c = Eval_reference.evaluate_validator_with_data arts c in
+  assert_bool "exactly one token under the own policy: accept"
+    (Eval_reference.is_unit_success (eval (mint_ctx [ ("pol", [ ("nft", 1) ]) ])));
+  assert_bool "quantity two: reject"
+    (Eval_reference.is_failure (eval (mint_ctx [ ("pol", [ ("nft", 2) ]) ])));
+  assert_bool "empty mint: reject"
+    (Eval_reference.is_failure (eval (mint_ctx [])));
+  assert_bool "the mint fact still gates on Minting"
+    (Eval_reference.is_failure
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:0
+             ~signatories:[ "ben" ] ~validity_lower:2000)))
+
+(** The WO boundary: the previous round's [datum(...)] syntax keeps compiling
+    unchanged — the record view is a parallel surface, not a replacement. *)
+let test_record_view_leaves_c7_sources_compiling _ =
+  let c7_arts =
+    assert_surface_residual_artifacts ~label:"C7 datum(...) still compiles"
+      (Surface.compile c7_datum_source)
+  in
+  let record_arts =
+    assert_surface_residual_artifacts ~label:"record vesting"
+      (Surface.compile record_vesting_source)
+  in
+  assert_bool "the two surfaces build distinct programs"
+    (c7_arts.Backend_artifacts.uplc_text
+    <> record_arts.Backend_artifacts.uplc_text)
+
 module Cardalog_syntax = Cardalog.Syntax
 
 let syntax_parse_ok source =
@@ -6155,6 +6653,28 @@ let suite =
          >:: test_c7_uppercase_literal_without_datum;
          "C7 datum binding diagnostics are located"
          >:: test_c7_datum_bound_diagnostics;
+         "record view: one artifact, many datums"
+         >:: test_record_view_one_artifact_many_datums;
+         "record view: version seam is real (BE-E011 from the backend)"
+         >:: test_record_view_version_seam;
+         "record view: missing declarations are located errors"
+         >:: test_record_view_missing_declarations_located;
+         "record view: purpose narrows ScriptInfo"
+         >:: test_record_view_purpose_narrows;
+         "record view: ignore markers mean not consulted"
+         >:: test_record_view_ignore_markers;
+         "record view: binding diagnostics are located"
+         >:: test_record_view_binding_diagnostics;
+         "record view: redeemer binding, bare, no key baked in"
+         >:: test_record_view_redeemer_bound_bare;
+         "record view: redeemer binding, record with skipped position"
+         >:: test_record_view_redeemer_record;
+         "record view: minting policy that requires a signature"
+         >:: test_record_view_minting_policy_requires_signature;
+         "record view: mint facts under the declared purpose"
+         >:: test_record_view_mint_facts;
+         "record view: C7 datum(...) sources still compile"
+         >:: test_record_view_leaves_c7_sources_compiling;
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
