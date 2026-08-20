@@ -1666,6 +1666,8 @@ let wirth_of_string (src : string) : (Ast.program, string) result =
                             purpose =
                               Some Cabol_kernel.Script_context.Spending;
                             spending_view = None;
+                            script_argument = None;
+                            target = None;
                             redeemer = None;
                             schema = None;
                             types = [];
@@ -1711,6 +1713,8 @@ let line_oriented_of_string (src : string) : (Ast.program, string) result =
                                 body;
                                 purpose;
                                 spending_view = None;
+                                script_argument = None;
+                                target = None;
                                 redeemer;
                                 schema;
                                 types;

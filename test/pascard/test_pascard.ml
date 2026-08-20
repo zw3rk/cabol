@@ -66,6 +66,8 @@ let program_with_body body : Pascard.Ast.program =
     body;
     purpose = None;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -369,6 +371,8 @@ let test_lower_seq_if_left_errors _ =
             Pascard.Ast.Accept );
       purpose = None;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = None;
     types = [];
@@ -545,6 +549,8 @@ let test_lower_eq_unit_errors _ =
           (Pascard.Ast.Eq (Pascard.Ast.Unit, Pascard.Ast.Unit), "x");
       purpose = None;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = None;
     types = [];
@@ -628,6 +634,8 @@ let test_lower_unbound_var_errors _ =
       body = Pascard.Ast.Let ("x", Pascard.Ast.Var "nope", Pascard.Ast.Accept);
       purpose = None;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = None;
     types = [];
@@ -650,6 +658,8 @@ let test_lower_eq_var_int_residual_peq _ =
           (Pascard.Ast.Eq (Pascard.Ast.Var "ctx", Pascard.Ast.Int 1), "x");
       purpose = None;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = None;
     types = [];
@@ -1576,6 +1586,8 @@ let test_host_codec_inject_lets_host_eval _ =
                 Pascard.Ast.Accept ) );
       purpose = Some Cabol_kernel.Script_context.Spending;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = Some sch;
       types = [];
@@ -2159,6 +2171,7 @@ let test_datum_bound_vesting_one_artifact_many_datums _ =
                 | Pascard.Lower.Always_accept -> "Always_accept"
                 | Pascard.Lower.Redeemer _ -> "Redeemer"
                 | Pascard.Lower.Minting _ -> "Minting"
+                | Pascard.Lower.Script_record _ -> "Script_record"
                 | Pascard.Lower.Datum_bound { beneficiary; deadline } ->
                     Printf.sprintf "Datum_bound(beneficiary=%s,deadline=%s)"
                       (match beneficiary with
@@ -2392,6 +2405,665 @@ let test_datum_bound_literal_forms_still_scalar _ =
             ("literal form stays Scalar; got: "
              ^ (match other with
                 | Ok (Pascard.Lower.Cardano _) | Ok (Pascard.Lower.Cps _) -> "other plan"
+                | Error m -> m)))
+
+(* -------------------------------------------------------------------------- *)
+(* WO 2026-08-20: the script argument as a record                             *)
+(* -------------------------------------------------------------------------- *)
+
+(** Failure-message label for a lowered plan (local, since the
+    portfolio's plan_label is not exposed). *)
+let script_record_plan_label = function
+  | Pascard.Lower.Scalar _ -> "Scalar"
+  | Pascard.Lower.Threshold _ -> "Threshold"
+  | Pascard.Lower.Always_accept -> "Always_accept"
+  | Pascard.Lower.Redeemer _ -> "Redeemer"
+  | Pascard.Lower.Minting _ -> "Minting"
+  | Pascard.Lower.Datum_bound _ -> "Datum_bound"
+  | Pascard.Lower.Script_record _ -> "Script_record"
+
+(** Substring search over the emitted UPLC text (AdaBasic's direct
+    no-baked-in-constant check, adopted here like the backend suite). *)
+let script_record_uplc_contains arts needle =
+  let hay = arts.Backend_artifacts.uplc_text in
+  let nh = String.length hay and nn = String.length needle in
+  let rec scan i =
+    if i + nn > nh then false
+    else if String.sub hay i nn = needle then true
+    else scan (i + 1)
+  in
+  nn = 0 || scan 0
+
+(** Substitute the ScriptContext redeemer (field 1) with a byte string. *)
+let script_record_with_redeemer_bytes text = function
+  | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
+      Cabol_uplc.Uplc_ast.Constr
+        ( tag,
+          List.mapi
+            (fun i f ->
+              if i = 1 then Cabol_uplc.Uplc_ast.B (Bytes.of_string text) else f)
+            fields )
+  | other -> other
+
+(** Substitute the ScriptContext redeemer (field 1) with an integer. *)
+let script_record_with_redeemer_int n = function
+  | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
+      Cabol_uplc.Uplc_ast.Constr
+        ( tag,
+          List.mapi
+            (fun i f ->
+              if i = 1 then Cabol_uplc.Uplc_ast.I (Z.of_int n) else f)
+            fields )
+  | other -> other
+
+let script_record_minting_context ~signatories =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+    ~validity_lower:2000
+    (Cabol_kernel.Sc_fixture.Minting
+       { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+(** The record-surface twin of the datum-bound vesting: same one-artifact /
+    many-agreements property through the new spelling — the datum reached
+    by projecting the named context, the redeemer explicitly ignored, the
+    target declared in the source. Compiles ONCE; only the datum and the
+    transaction change. *)
+let test_script_record_one_artifact_many_datums _ =
+  match Pascard.Parse.of_file (fixture_path "vesting_script_record.pascard")
+  with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let () =
+        match (p.Pascard.Ast.script_argument, p.Pascard.Ast.target) with
+        | Some
+            { Pascard.Ast.context_name = "Context";
+              redeemer = Pascard.Ast.Redeemer_ignored },
+          Some Pascard.Ast.Cardano_uplc_v3 -> ()
+        | _ -> assert_failure "unexpected script-argument binding/target"
+      in
+      let () =
+        match Pascard.Lower.lower_program p with
+        | Ok
+            (Pascard.Lower.Cardano
+               (Pascard.Lower.Script_record
+                  { purpose = Cabol_kernel.Script_context.Spending;
+                    target = Pascard.Ast.Cardano_uplc_v3;
+                    redeemer = Pascard.Ast.Redeemer_ignored;
+                    signer = Pascard.Lower.Op_datum ("beneficiary", 0);
+                    validity = Pascard.Lower.Op_datum ("deadline", 1) })) -> ()
+        | Ok (Pascard.Lower.Cardano other) ->
+            assert_failure
+              ("expected Script_record plan; got: "
+               ^ script_record_plan_label other)
+        | Ok (Pascard.Lower.Cps _) -> assert_failure "expected a residual plan"
+        | Error m -> assert_failure ("script-record lower failed: " ^ m)
+      in
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"script-record vesting" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "script-record artifacts"
+      in
+      (* The direct statement of "nothing is baked in": the beneficiary
+         bytes must not occur in the artifact, and the comparison must be a
+         live one. Outcome tests alone pass even when a constant is embedded
+         and simply never matched. *)
+      assert_bool "the signer comparison must be live"
+        (script_record_uplc_contains arts "equalsByteString");
+      assert_bool "\"ben\" must not be baked into the artifact"
+        (not (script_record_uplc_contains arts "62656e"));
+      assert_bool "\"cust\" must not be baked into the artifact"
+        (not (script_record_uplc_contains arts "63757374"));
+      (* One artifact from here on; at least three datums, differing
+         verdicts on both axes (beneficiary and deadline). *)
+      assert_bool "ben-datum + ben-signed accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:1000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "cust-datum + ben-signed rejects"
+        (datum_bound_eval_reject arts
+           (datum_bound_context ~beneficiary:"cust" ~deadline:1000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "cust-datum + cust-signed accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"cust" ~deadline:1000
+              ~signatories:[ "cust" ] ~validity_lower:2000));
+      assert_bool "raised datum deadline rejects the same tx"
+        (datum_bound_eval_reject arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:5000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "validity past the raised deadline accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:5000
+              ~signatories:[ "ben" ] ~validity_lower:5000))
+
+(** A minting context has no datum: the S-02 gate must fail closed. *)
+let test_script_record_purpose_gated _ =
+  match Pascard.Parse.of_file (fixture_path "vesting_script_record.pascard")
+  with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"script-record gate" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "script-record artifacts"
+      in
+      assert_bool "minting context fails closed (no datum to walk)"
+        (datum_bound_eval_reject arts
+           (script_record_minting_context ~signatories:[ "ben" ]))
+
+let script_record_redeemer_signer_source ~purpose_line =
+  String.concat "\n"
+    [ "program Unlocker;";
+      "plutus v3";
+      purpose_line;
+      "params Context: ScriptContext";
+      "redeemer Claimant: bytes";
+      "begin";
+      "  require Context.Tx.SignedBy(Claimant);";
+      "  accept";
+      "end.";
+      "" ]
+
+(** The redeemer binding, demonstrated the same way as the datum: one
+    artifact, different redeemers, different verdicts, nothing baked in. *)
+let test_script_record_redeemer_binding_many_redeemers _ =
+  let src = script_record_redeemer_signer_source ~purpose_line:"purpose spending" in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("redeemer-bound source parses: " ^ m)
+  | Ok p -> (
+      match Pascard.Lower.lower_program p with
+      | Ok
+          (Pascard.Lower.Cardano
+             (Pascard.Lower.Script_record
+                { redeemer =
+                    Pascard.Ast.Redeemer_bound
+                      { name = "Claimant"; element = Pascard.Ast.Redelem_bytes };
+                  signer = Pascard.Lower.Op_redeemer; validity = _; _ })) -> ()
+      | other ->
+          assert_failure
+            ("redeemer binding lowers to Script_record(Op_redeemer); got: "
+             ^ (match other with
+                | Ok (Pascard.Lower.Cardano plan) ->
+                    script_record_plan_label plan
+                | Ok (Pascard.Lower.Cps _) -> "Cps"
+                | Error m -> m)));
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"script-record redeemer signer" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "script-record redeemer artifacts"
+      in
+      assert_bool "no key is baked into the artifact"
+        (not (script_record_uplc_contains arts "62656e"));
+      let spending ~signatories =
+        datum_bound_context ~beneficiary:"unused" ~deadline:0 ~signatories
+          ~validity_lower:2000
+      in
+      (* The redeemer names who must sign: same artifact, different
+         redeemers, different verdicts. *)
+      assert_bool "redeemer ben + ben signed accepts"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_bytes "ben"
+              (spending ~signatories:[ "ben" ])));
+      assert_bool "redeemer ben + cust signed rejects"
+        (datum_bound_eval_reject arts
+           (script_record_with_redeemer_bytes "ben"
+              (spending ~signatories:[ "cust" ])));
+      assert_bool "redeemer cust + cust signed accepts"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_bytes "cust"
+              (spending ~signatories:[ "cust" ])));
+      assert_bool "redeemer cust + ben signed rejects"
+        (datum_bound_eval_reject arts
+           (script_record_with_redeemer_bytes "cust"
+              (spending ~signatories:[ "ben" ])))
+
+(** The same legs under [purpose minting]: a minting policy that requires
+    the signature its redeemer names. The outermost declared purpose is the
+    program's purpose — [signer_present] alone would record Spending and
+    make this policy unstateable. *)
+let test_script_record_minting_redeemer_policy _ =
+  let src = script_record_redeemer_signer_source ~purpose_line:"purpose minting" in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("minting redeemer source parses: " ^ m)
+  | Ok p ->
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"script-record minting policy" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "minting policy artifacts"
+      in
+      let minting ~signatories = script_record_minting_context ~signatories in
+      assert_bool "minting context + redeemer's key accepts"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_bytes "ben" (minting ~signatories:[ "ben" ])));
+      assert_bool "minting context + wrong key rejects"
+        (datum_bound_eval_reject arts
+           (script_record_with_redeemer_bytes "cust" (minting ~signatories:[ "ben" ])));
+      (* The purpose gate is real: a Spending context is not this program's
+          context even though the signer check records Spending internally. *)
+      assert_bool "spending context rejects the minting policy"
+        (datum_bound_eval_reject arts
+           (script_record_with_redeemer_bytes "ben"
+              (datum_bound_context ~beneficiary:"unused" ~deadline:0
+                 ~signatories:[ "ben" ] ~validity_lower:2000)))
+
+(** An int redeemer supplying the validity bound: same artifact, different
+    redeemers, different verdicts. *)
+let test_script_record_validity_from_redeemer_int _ =
+  let src =
+    String.concat "\n"
+      [ "program Timelock;";
+        "plutus v3";
+        "purpose spending";
+        "params Context: ScriptContext";
+        "redeemer Unlock: int";
+        "begin";
+        "  require Context.Validity.StartsAtOrAfter(Unlock);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("int-redeemer source parses: " ^ m)
+  | Ok p ->
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"script-record int redeemer" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "int redeemer artifacts"
+      in
+      let spending ~validity_lower =
+        datum_bound_context ~beneficiary:"unused" ~deadline:0
+          ~signatories:[ "ben" ] ~validity_lower
+      in
+      assert_bool "redeemer 1000 ≤ validity 2000 accepts"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_int 1000 (spending ~validity_lower:2000)));
+      assert_bool "redeemer 5000 > validity 2000 rejects"
+        (datum_bound_eval_reject arts
+           (script_record_with_redeemer_int 5000 (spending ~validity_lower:2000)));
+      assert_bool "redeemer 5000 ≤ validity 5000 accepts"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_int 5000 (spending ~validity_lower:5000)))
+
+(** The target seam is real, not hardcoded: a source declaring V1 (or V2)
+    lowers to a plan carrying it, the frontend threads it into
+    [Backend_config.target], and the backend refuses with [BE-E011]. *)
+let test_script_record_v1_v2_refused_with_be_e011 _ =
+  List.iter
+    (fun (word, expected_target) ->
+      let src =
+        String.concat "\n"
+          [ "program OldTarget;";
+            "plutus " ^ word;
+            "purpose spending";
+            "params Context: ScriptContext";
+            "redeemer Claimant: bytes";
+            "begin";
+            "  require Context.Tx.SignedBy(Claimant);";
+            "  accept";
+            "end.";
+            "" ]
+      in
+      match Pascard.Parse.of_string src with
+      | Error m -> assert_failure (word ^ " source parses: " ^ m)
+      | Ok p -> (
+          (* The declaration is carried by the plan, proving the frontend
+             did not silently normalize it to V3. *)
+          (match Pascard.Lower.lower_program p with
+          | Ok
+              (Pascard.Lower.Cardano
+                 (Pascard.Lower.Script_record { target = got; _ }))
+            when got = expected_target -> ()
+          | other ->
+              assert_failure
+                (word ^ " declaration carried by the plan; got: "
+                 ^ (match other with
+                    | Ok (Pascard.Lower.Cardano plan) ->
+                        script_record_plan_label plan
+                    | Ok (Pascard.Lower.Cps _) -> "Cps"
+                    | Error m -> m)));
+          let out = Pascard.compile_program p in
+          assert_bool (word ^ " compile refused") (out.artifacts = None);
+          assert_bool (word ^ " refusal is BE-E011")
+            (List.exists
+               (fun d ->
+                 d.Diagnostic.severity = Diagnostic.Error
+                 && String.equal d.Diagnostic.code "BE-E011")
+               out.diagnostics)))
+    [ ("v1", Pascard.Ast.Cardano_uplc_v1);
+      ("v2", Pascard.Ast.Cardano_uplc_v2) ]
+
+(** The frontend owns declaredness — the backend cannot know whether a
+    source said anything. Located at the params line. *)
+let test_script_record_no_plutus_located _ =
+  let src =
+    String.concat "\n"
+      [ "program NoTarget;";
+        "purpose spending";
+        "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+        "params Context: ScriptContext of VestingDatum";
+        "redeemer _";
+        "begin";
+        "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Ok _ -> assert_failure "record surface without plutus should fail"
+  | Error msg ->
+      assert_bool "missing target has stable code"
+        (contains_substr msg "PASC-E2302");
+      assert_bool "missing target is located at the params line"
+        (contains_substr msg "line 4");
+      assert_bool "missing target names the binding"
+        (contains_substr msg "Context")
+
+(** The datum lives inside the Spending variant of ScriptInfo: naming one
+    under a minting purpose is a located error, whatever the body does. *)
+let test_script_record_minting_datum_located _ =
+  let src =
+    String.concat "\n"
+      [ "program MintDatum;";
+        "plutus v3";
+        "purpose minting";
+        "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+        "params Context: ScriptContext of VestingDatum";
+        "redeemer _";
+        "begin";
+        "  require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Ok _ -> assert_failure "minting program naming a datum should fail"
+  | Error msg ->
+      assert_bool "minting datum has stable code"
+        (contains_substr msg "PASC-E2303");
+      assert_bool "minting datum is located at the params line"
+        (contains_substr msg "line 5");
+      assert_bool "minting datum names the purpose"
+        (contains_substr msg "Minting")
+
+(** The redeemer marker: [_] is the deliberate ignore; a binding nobody
+    reads is reported; and the binding needs a declared purpose because the
+    redeemer exists under every purpose — none can be inferred. *)
+let test_script_record_redeemer_marker_and_unused _ =
+  let parse_expect ~(label : string) code line src =
+    match Pascard.Parse.of_string src with
+    | Ok _ -> assert_failure (label ^ " should fail")
+    | Error msg ->
+        assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
+        assert_bool (label ^ " located at line " ^ string_of_int line)
+          (contains_substr msg ("line " ^ string_of_int line))
+  in
+  (* bound but never read: a program that is otherwise a valid
+     record-surface source (datum read via `of`, context used), so the
+     only complaint is the binding nobody consults. *)
+  parse_expect ~label:"unused redeemer binding" "PASC-E2307" 6
+    (String.concat "\n"
+       [ "program UnusedRedeemer;";
+         "plutus v3";
+         "purpose spending";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params Context: ScriptContext of VestingDatum";
+         "redeemer Claimant: bytes";
+         "begin";
+         "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* ...and the same program with the binding consulted parses. *)
+  (match
+     Pascard.Parse.of_string
+       (String.concat "\n"
+          [ "program UsedRedeemer;";
+            "plutus v3";
+            "purpose spending";
+            "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+            "params Context: ScriptContext of VestingDatum";
+            "redeemer Claimant: bytes";
+            "begin";
+            "  require Context.Tx.SignedBy(Claimant);";
+            "  accept";
+            "end.";
+            "" ])
+   with
+  | Ok _ -> () (* used — fine; the unused variant is pinned above *)
+  | Error m -> assert_failure ("used redeemer binding parses: " ^ m));
+  (* the context itself declared but never read *)
+  parse_expect ~label:"unused context binding" "PASC-E2306" 4
+    (String.concat "\n"
+       [ "program UnusedCtx;";
+         "plutus v3";
+         "purpose spending";
+         "params Context: ScriptContext";
+         "redeemer _";
+         "begin";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* the redeemer line is required: say bind or say ignore *)
+  parse_expect ~label:"missing redeemer line" "PASC-E2305" 4
+    (String.concat "\n"
+       [ "program NoRedeemerLine;";
+         "plutus v3";
+         "purpose spending";
+         "params Context: ScriptContext of VestingDatum";
+         "type VestingDatum record beneficiary:PubKeyHash";
+         "begin";
+         "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* legacy tags are host fixture metadata, not record-surface statements *)
+  parse_expect ~label:"legacy redeemer tag" "PASC-E2305" 6
+    (String.concat "\n"
+       [ "program LegacyTag;";
+         "plutus v3";
+         "purpose spending";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params Context: ScriptContext of VestingDatum";
+         "redeemer unit";
+         "begin";
+         "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* a binding with no declared purpose: the S-02 hole, refused *)
+  parse_expect ~label:"redeemer binding without purpose" "PASC-E2304" 4
+    (String.concat "\n"
+       [ "program NoPurpose;";
+         "plutus v3";
+         "params Context: ScriptContext";
+         "redeemer Claimant: bytes";
+         "begin";
+         "  require Context.Tx.SignedBy(Claimant);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* purposes the residual gate cannot state: refused rather than mis-gated *)
+  parse_expect ~label:"rewarding redeemer binding" "PASC-E2312" 5
+    (String.concat "\n"
+       [ "program RewardGate;";
+         "plutus v3";
+         "purpose rewarding";
+         "params Context: ScriptContext";
+         "redeemer Claimant: bytes";
+         "begin";
+         "  require Context.Tx.SignedBy(Claimant);";
+         "  accept";
+         "end.";
+         "" ])
+
+(** Datum reads through the record surface stay located: no [of <Record>],
+    unknown record, unknown field, wrong element type. *)
+let test_script_record_datum_reads_located _ =
+  let parse_expect ~(label : string) code line src =
+    match Pascard.Parse.of_string src with
+    | Ok _ -> assert_failure (label ^ " should fail")
+    | Error msg ->
+        assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
+        assert_bool (label ^ " located at line " ^ string_of_int line)
+          (contains_substr msg ("line " ^ string_of_int line))
+  in
+  parse_expect ~label:"datum read without of-record" "PASC-E2313" 7
+    (String.concat "\n"
+       [ "program NoRecord;";
+         "plutus v3";
+         "purpose spending";
+         "params Context: ScriptContext";
+         "redeemer _";
+         "begin";
+         "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  parse_expect ~label:"unknown datum record" "PASC-E2310" 4
+    (String.concat "\n"
+       [ "program BadRecord;";
+         "plutus v3";
+         "purpose spending";
+         "params Context: ScriptContext of NoSuchDatum";
+         "redeemer _";
+         "begin";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  parse_expect ~label:"unknown datum field" "PASC-E2201" 8
+    (String.concat "\n"
+       [ "program BadField;";
+         "plutus v3";
+         "purpose spending";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params Context: ScriptContext of VestingDatum";
+         "redeemer _";
+         "begin";
+         "  require Context.Tx.SignedBy(Context.Datum.signer);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  parse_expect ~label:"wrong datum element" "PASC-E2202" 8
+    (String.concat "\n"
+       [ "program BadElem;";
+         "plutus v3";
+         "purpose spending";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params Context: ScriptContext of VestingDatum";
+         "redeemer _";
+         "begin";
+         "  require Context.Tx.SignedBy(Context.Datum.deadline);";
+         "  accept";
+         "end.";
+         "" ])
+
+(** Operand shapes inside the record surface: literal idents and literal
+    validity bounds are located errors (a typo of the binding must not
+    become a literal), and the context name must be the bound name. *)
+let test_script_record_operand_shapes_located _ =
+  let parse_expect ~(label : string) code line src =
+    match Pascard.Parse.of_string src with
+    | Ok _ -> assert_failure (label ^ " should fail")
+    | Error msg ->
+        assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
+        assert_bool (label ^ " located at line " ^ string_of_int line)
+          (contains_substr msg ("line " ^ string_of_int line))
+  in
+  parse_expect ~label:"literal signer ident" "PASC-E2308" 7
+    (String.concat "\n"
+       [ "program LitSigner;";
+         "plutus v3";
+         "purpose spending";
+         "params Context: ScriptContext";
+         "redeemer _";
+         "begin";
+         "  require Context.Tx.SignedBy(ben);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  parse_expect ~label:"literal validity bound" "PASC-E2308" 7
+    (String.concat "\n"
+       [ "program LitValidity;";
+         "plutus v3";
+         "purpose spending";
+         "params Context: ScriptContext";
+         "redeemer _";
+         "begin";
+         "  require Context.Validity.StartsAtOrAfter(1000);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  parse_expect ~label:"wrong context name" "PASC-E2308" 7
+    (String.concat "\n"
+       [ "program WrongCtx;";
+         "plutus v3";
+         "purpose spending";
+         "params Context: ScriptContext";
+         "redeemer _";
+         "begin";
+         "  require Ctx.Tx.SignedBy(Context.Datum.beneficiary);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* bytes/int element agreement on the binding itself *)
+  parse_expect ~label:"int redeemer as signer" "PASC-E2308" 7
+    (String.concat "\n"
+       [ "program IntAsSigner;";
+         "plutus v3";
+         "purpose spending";
+         "params Context: ScriptContext";
+         "redeemer Unlock: int";
+         "begin";
+         "  require Context.Tx.SignedBy(Unlock);";
+         "  accept";
+         "end.";
+         "" ])
+
+(** The previous round's syntax keeps compiling (boundary requirement):
+    same fixture, same plan, same artifact route as before this round. *)
+let test_script_record_previous_syntax_still_compiles _ =
+  match Pascard.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match Pascard.Lower.lower_program p with
+      | Ok
+          (Pascard.Lower.Cardano
+             (Pascard.Lower.Datum_bound
+                { beneficiary = Some ("beneficiary", 0);
+                  deadline = Some ("deadline", 1) })) ->
+          assert_artifacts_ok ~label:"legacy typed-datum route"
+            (Pascard.compile_program p)
+      | other ->
+          assert_failure
+            ("legacy typed-datum route still lowers Datum_bound; got: "
+             ^ (match other with
+                | Ok (Pascard.Lower.Cardano plan) ->
+                    script_record_plan_label plan
+                | Ok (Pascard.Lower.Cps _) -> "Cps"
                 | Error m -> m)))
 
 (** PASC-0: Menhir path accepts core surface without RD fallback. *)
@@ -2888,6 +3560,8 @@ let test_schema_constr_field_inject_eval _ =
             Pascard.Ast.Accept );
       purpose = Some Cabol_kernel.Script_context.Spending;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = Some sch;
       types = [];
@@ -6210,6 +6884,8 @@ let test_nested_constr_path_inject_eval _ =
                 Pascard.Ast.Accept ) );
       purpose = Some Cabol_kernel.Script_context.Spending;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = None;
       types = [];
@@ -9421,6 +10097,30 @@ let suite =
          >:: test_datum_bound_missing_binding_located;
          "WO 2026-08-19: literal forms still lower to Scalar"
          >:: test_datum_bound_literal_forms_still_scalar;
+         "WO 2026-08-20: script record one artifact, many datums"
+         >:: test_script_record_one_artifact_many_datums;
+         "WO 2026-08-20: script record datum read is purpose-gated"
+         >:: test_script_record_purpose_gated;
+         "WO 2026-08-20: redeemer binding one artifact, many redeemers"
+         >:: test_script_record_redeemer_binding_many_redeemers;
+         "WO 2026-08-20: minting policy via redeemer binding (outermost purpose)"
+         >:: test_script_record_minting_redeemer_policy;
+         "WO 2026-08-20: int redeemer supplies the validity bound"
+         >:: test_script_record_validity_from_redeemer_int;
+         "WO 2026-08-20: plutus v1/v2 refused with BE-E011 (target seam)"
+         >:: test_script_record_v1_v2_refused_with_be_e011;
+         "WO 2026-08-20: record surface without plutus is located"
+         >:: test_script_record_no_plutus_located;
+         "WO 2026-08-20: minting program naming a datum is located"
+         >:: test_script_record_minting_datum_located;
+         "WO 2026-08-20: redeemer ignore marker and unused bindings"
+         >:: test_script_record_redeemer_marker_and_unused;
+         "WO 2026-08-20: record-surface datum reads are located"
+         >:: test_script_record_datum_reads_located;
+         "WO 2026-08-20: record-surface operand shapes are located"
+         >:: test_script_record_operand_shapes_located;
+         "WO 2026-08-20: previous round's typed-datum syntax still compiles"
+         >:: test_script_record_previous_syntax_still_compiles;
          "PASC-2: DA unbound Var" >:: test_definite_assignment_unbound;
          "PASC-2: DA let binds" >:: test_definite_assignment_let_ok;
          "PASC-2: DA if branch use" >:: test_definite_assignment_if_both_branches;

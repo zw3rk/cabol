@@ -130,6 +130,8 @@ let require_redeemer_tag_ast ?(name = "PasCard-redeemer-req")
      body;
      purpose = Some Cabol_kernel.Script_context.Spending;
      spending_view = None;
+     script_argument = None;
+     target = None;
      redeemer = Some (Ast.Int tag);
      schema = None;
     types = [];
@@ -151,6 +153,8 @@ let require_own_ref_index_ast ?(name = "PasCard-own-ref")
       body;
       purpose = Some Cabol_kernel.Script_context.Spending;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = None;
     types = [];
@@ -196,6 +200,8 @@ let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ])
     body = Ast.Accept;
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -210,6 +216,8 @@ let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
     body = Ast.Reject message;
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -224,6 +232,8 @@ let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
     body = Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "unreachable");
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -239,6 +249,8 @@ let require_true_then_accept ?(name = "PasCard-require-true")
       Ast.Seq (Ast.Require (Ast.Bool true, "should-not-fail"), Ast.Accept);
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -254,6 +266,8 @@ let require_false_rejects ?(name = "PasCard-require-false")
     body = Ast.Seq (Ast.Require (Ast.Bool false, message), Ast.Accept);
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -272,6 +286,8 @@ let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -289,6 +305,8 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -306,6 +324,8 @@ let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -323,6 +343,8 @@ let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -340,6 +362,8 @@ let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -365,6 +389,8 @@ let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -390,6 +416,8 @@ let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -406,6 +434,8 @@ let param_ctx_mentioned_ast ?(name = "PasCard-param-ctx")
     body = Ast.Let ("x", Ast.Var "ctx", Ast.Accept);
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -472,6 +502,13 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
         ~mint_one:mints_one ?authority ()
   | Lower.Datum_bound { beneficiary; deadline } ->
       Datum_bound.compile ~beneficiary ~deadline ()
+  | Lower.Script_record { purpose; target; redeemer; signer; validity } ->
+      (* The declared purpose/target are facts about the program, not
+         overrides: [compile_program] routes here before the legacy
+         Spending-only check, because a minting record-surface program
+         (redeemer + signer legs) is exactly the composition the backend's
+         outermost-purpose rule exists for. *)
+      Script_record.compile ~purpose ~target ~redeemer ~signer ~validity ()
 
 module Typed_surface = Pascore
 module Typed_bridge = Surface_bridge
@@ -748,13 +785,49 @@ let compile_typed_fc03 ?purpose source (parsed : Ast.program) :
     Compile.compile_outcome =
   compile_typed_cardano ?purpose source parsed extract_typed_fc03
 
+(** Map the source-declared target onto the backend's spelling. *)
+let backend_target_of (t : Ast.target_version) : Backend_config.target =
+  match t with
+  | Ast.Cardano_uplc_v1 -> Backend_config.Cardano_uplc_v1
+  | Ast.Cardano_uplc_v2 -> Backend_config.Cardano_uplc_v2
+  | Ast.Cardano_uplc_v3 -> Backend_config.Cardano_uplc_v3
+
+(** The refusal a declared V1/V2 target earns on routes that cannot thread
+    a [Backend_config] (the shared residual builders compile V3 themselves).
+    Same code, message, and help the backend itself emits from
+    [compile_from_cps], so a source sees one refusal, not two. *)
+let unsupported_target_outcome (t : Ast.target_version) :
+    Compile.compile_outcome =
+  {
+    artifacts = None;
+    diagnostics =
+      [
+        Diagnostic.error ~code:"BE-E011"
+          ~message:
+            (Printf.sprintf
+               "%s is not supported; this backend compiles Plutus V3 only"
+               (Backend_config.string_of_target (backend_target_of t)))
+          ~notes:
+            [
+              "V3 passes a single ScriptContext argument, with the datum \
+               inside the Spending variant of ScriptInfo; V1 and V2 pass the \
+               datum and redeemer as separate arguments.";
+            ]
+          ~help:"declare Plutus V3 in the source, or target a V3 ledger"
+          ~origin:Diagnostic.Backend ~language_id ();
+      ];
+  }
+
 (** Compile a host [Ast.program] through [Lower.lower_program]. Ordinary plans
     continue through [Compile.compile_from_cps] under [No_fields]; canonical
     Cardano plans route to the shared residual predicate builders.
 
     On lower failure, returns [artifacts = None] with a single Error
     diagnostic (code [PC-LOWER]). Purpose stamp: program field (default
-    [Spending]) unless [~purpose] overrides. *)
+    [Spending]) unless [~purpose] overrides. A declared [plutus v1|v2]
+    target is threaded into the config on the CPS route and refused with
+    [BE-E011] everywhere else — the seam has to be observable, or the
+    declaration would be decorative. *)
 let compile_program ?config ?purpose (prog : Ast.program) :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -771,24 +844,40 @@ let compile_program ?config ?purpose (prog : Ast.program) :
   | Ok (Lower.Cps cps) ->
       let purpose = effective_purpose ?purpose prog in
       let input = make_input ~purpose cps in
+      let config =
+        match prog.target with
+        | Some t ->
+            { config with Backend_config.target = backend_target_of t }
+        | None -> config
+      in
       Compile.compile_from_cps config input
-  | Ok (Lower.Cardano plan) ->
-      if
-        effective_purpose ?purpose prog
-        <> Some Cabol_kernel.Script_context.Spending
-      then
-        {
-          artifacts = None;
-          diagnostics =
-            [
-              Diagnostic.error ~code:"PC-LOWER"
-                ~message:
-                  "PasCard lower: canonical residual Cardano predicates \
-                   require effective purpose Some Spending"
-                ~language_id ~origin:Diagnostic.Lowering ();
-            ];
-        }
-      else compile_cardano_plan plan
+  | Ok (Lower.Cardano plan) -> (
+      (* The record surface carries its own declared purpose and target:
+         route before the legacy Spending-only check, so a minting program
+         with a redeemer-bound signer is compilable. *)
+      match plan with
+      | Lower.Script_record _ -> compile_cardano_plan plan
+      | _ -> (
+          match prog.target with
+          | Some ((Ast.Cardano_uplc_v1 | Ast.Cardano_uplc_v2) as t) ->
+              unsupported_target_outcome t
+          | _ ->
+              if
+                effective_purpose ?purpose prog
+                <> Some Cabol_kernel.Script_context.Spending
+              then
+                {
+                  artifacts = None;
+                  diagnostics =
+                    [
+                      Diagnostic.error ~code:"PC-LOWER"
+                        ~message:
+                          "PasCard lower: canonical residual Cardano \
+                           predicates require effective purpose Some Spending"
+                        ~language_id ~origin:Diagnostic.Lowering ();
+                    ];
+                }
+              else compile_cardano_plan plan))
 
 let rec has_cardano_predicate = function
   | Ast.Require_cardano _ -> true
@@ -896,6 +985,8 @@ let require_eq_var_ok ?(name = "PasCard-require-eq-var-ok")
               Ast.Accept ) );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -933,6 +1024,8 @@ let vesting_refund_ast ?(name = "PasCard-vesting-refund")
     body;
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = Some Ast.Unit;
     schema = None;
     types = [];
@@ -965,6 +1058,8 @@ let minting_policy_c06_ast ?(name = "PasCard-minting-c06")
     body;
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = Some Ast.Unit;
     schema = None;
     types = [];
@@ -993,6 +1088,8 @@ let multi_sig_threshold_c02_ast ?(name = "PasCard-msig-c02")
               Ast.Accept ) );
     purpose;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -1055,6 +1152,8 @@ let schema_purpose_lock_c03_ast ?(name = "PasCard-schema-c03")
     body;
     purpose = Some Script_context.Spending;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = Some surface_schema;
     types = [];
@@ -1236,6 +1335,8 @@ let c01_sc_data_only_ast ?(name = "PasCard-c01-sc-data") () : Ast.program =
               Ast.Accept ) );
     purpose = None;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -1291,6 +1392,8 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : Ast.program =
       body;
       purpose = None;
       spending_view = None;
+      script_argument = None;
+      target = None;
       redeemer = None;
       schema = None;
     types = [];

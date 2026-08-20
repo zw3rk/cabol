@@ -73,6 +73,15 @@ type cardano_predicate =
   | Cardano_validity_datum of string * int
       (** The validity lower bound is field [snd] (0-based) of the spending
           datum, decoded as an integer, instead of a literal. *)
+  | Cardano_signed_by_redeemer
+      (** The required signer is the bound redeemer
+          ([redeemer <name>: bytes]), decoded at run time, instead of a
+          literal baked into the artifact. Reachable only through the
+          script-argument record surface. *)
+  | Cardano_validity_redeemer
+      (** The validity lower bound is the bound redeemer
+          ([redeemer <name>: int]), decoded at run time, instead of a
+          literal. *)
 (** Canonical Wirth-shaped predicates backed by the residual ScriptContext
     builders. Names retain their source spelling. *)
 
@@ -122,6 +131,40 @@ type redeemer_tag =
   | Bool of bool
   | Opaque
 
+(** Plutus Vx target declared in the source ([plutus v1|v2|v3]). Mirrors
+    [Cabol_backend.Backend_config.target]; the mapping lives in the compile
+    route so the AST stays backend-free. *)
+type target_version =
+  | Cardano_uplc_v1
+  | Cardano_uplc_v2
+  | Cardano_uplc_v3
+
+(** The element a [redeemer <name>: <elem>] binding decodes at run time.
+    Mirrors [Residual_sc_fragment.datum_element] without a backend dep. *)
+type redeemer_element =
+  | Redelem_bytes
+      (** [redeemer <name>: bytes] — a PubKeyHash-shaped operand. *)
+  | Redelem_int
+      (** [redeemer <name>: int] — a PosixTime-shaped operand. *)
+
+(** The [redeemer …] header of the script-argument record surface. [_] is
+    the explicit ignore marker: the redeemer exists under every purpose, so
+    saying nothing about it had to become saying-ignored. *)
+type script_redeemer =
+  | Redeemer_ignored
+  | Redeemer_bound of { name : string; element : redeemer_element }
+
+(** The script-argument record surface
+    ([params <Name>: ScriptContext (of <Record>)?]): the V3 script argument
+    is one [ScriptContext] record, named here and reached by projection.
+    The declared [plutus …] version rides in [program.target] — it is a
+    program-level fact, not a property of the binding. *)
+type script_argument = {
+  context_name : string;
+      (** The name the source bound the ScriptContext parameter to. *)
+  redeemer : script_redeemer;
+}
+
 (** Optional surface schema declaration (PASC-1): name + version +
     ordered [field:type] pairs. Fingerprint via [Cabol_kernel.Schema]. *)
 type schema_decl = {
@@ -157,6 +200,11 @@ type program = {
       (** Optional script purpose stamp. [None] means default
           [Spending] when compiling unless [compile_program ~purpose]
           overrides. Metadata only for C01 (not ScriptContext decode). *)
+  target : target_version option;
+      (** The [plutus v1|v2|v3] declaration. [Some] _ is required by the
+          script-argument record surface (the backend cannot know whether
+          a source said anything, so declaredness is a frontend matter);
+          on legacy surfaces it is carried to the compile seam. *)
   spending_view : Cabol_kernel.Spending.spending_view option;
       (** Optional host spending view (KERN-002a). Parse leaves [None];
           [with_default_spending_view] sets the stub. Metadata only —
@@ -164,6 +212,10 @@ type program = {
   redeemer : redeemer_tag option;
       (** Optional host redeemer tag metadata. Parse leaves [None];
           set via [redeemer unit|true|false|<int>|opaque]. Not in CPS. *)
+  script_argument : script_argument option;
+      (** The script-argument record surface binding, when the program
+          declares [params <Name>: ScriptContext …]. [None] for every
+          legacy surface. *)
   schema : schema_decl option;
       (** Optional [schema Name Ver field:Type …] header (PASC-1). *)
   types : type_decl list;

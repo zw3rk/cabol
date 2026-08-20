@@ -74,6 +74,30 @@ type cardano_plan =
           ([Constr 0 [B beneficiary; I deadline]]) at run time instead of
           being baked into the artifact, so one compiled script serves every
           agreement. Datum-bound legs compose with each other only. *)
+  | Script_record of {
+      purpose : Cabol_kernel.Script_context.purpose;
+          (** The declared purpose; [Spending] is the narrowing that makes
+              the datum reachable. *)
+      target : Ast.target_version;
+          (** The declared [plutus …] target, carried to the backend seam. *)
+      redeemer : Ast.script_redeemer;
+          (** [Redeemer_ignored] or the binding the source declared. *)
+      signer : bound_operand;
+      validity : bound_operand;
+    }
+      (** The script-argument record surface: the signer and validity
+          operands are read from the script argument (datum projection or
+          the bound redeemer), never written as literals. *)
+
+(** Where a [Script_record] leg's operand comes from; at most one signer
+    and one validity leg compose. *)
+and bound_operand =
+  | Op_none
+  | Op_datum of string * int
+      (** (field name, 0-based index) in the record named by
+          [params <Name>: ScriptContext of <Record>]. *)
+  | Op_redeemer
+      (** The value bound by [redeemer <name>: bytes|int]. *)
 
 type lowered_program =
   | Cps of Cabol_cps.Cps_ast.program

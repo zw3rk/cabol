@@ -47,6 +47,35 @@ type cardano_plan =
           agreement. Kept apart from [Scalar] because its legs bind datum
           fields rather than carry literals, and composing a literal leg
           with a bound one is a source error, not a silent re-route. *)
+  | Script_record of {
+      purpose : Cabol_kernel.Script_context.purpose;
+          (** The declared purpose; the narrowing of ScriptInfo that makes
+              the datum reachable is [Spending] here. *)
+      target : Ast.target_version;
+          (** The declared [plutus …] target, carried to the backend seam. *)
+      redeemer : Ast.script_redeemer;
+          (** [Redeemer_ignored] or the binding the source declared. *)
+      signer : bound_operand;
+      validity : bound_operand;
+    }
+      (** The script-argument record surface: the operands of the signer
+          and validity legs are read from the script argument (datum
+          projection or the bound redeemer) rather than written as
+          literals. Kept apart from [Datum_bound] because the binding is
+          the named ScriptContext parameter, the redeemer is bound or
+          explicitly ignored, and the purpose/target are declared facts
+          rather than implied Spending/hardcoded V3. *)
+
+(** Where a leg's operand comes from. At most one signer and one validity
+    leg compose in a [Script_record] plan, mirroring the one-predicate-per-
+    kind discipline of the legacy plans. *)
+and bound_operand =
+  | Op_none
+  | Op_datum of string * int
+      (** (field name, 0-based index) in the record named by
+          [params <Name>: ScriptContext of <Record>]. *)
+  | Op_redeemer
+      (** The value bound by [redeemer <name>: bytes|int]. *)
 
 type lowered_program =
   | Cps of Cabol_cps.Cps_ast.program
@@ -836,6 +865,11 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
         with
         | Error _ as error -> error
         | Ok () -> collect rest)
+    | (Ast.Cardano_signed_by_redeemer | Ast.Cardano_validity_redeemer) :: _ ->
+        Error
+          "PasCard lower: redeemer-bound requirements route through the \
+           script-argument record surface ('params <Name>: ScriptContext …' \
+           + 'redeemer <name>: bytes|int'); here they have no binding"
   in
   match collect predicates with
   | Error _ as error -> error
@@ -945,6 +979,127 @@ let canonical_predicates (s : Ast.stmt) :
   in
   collect [] s
 
+(** Build the [Script_record] plan from the predicates of a script-argument
+    record-surface program. Parse has already located the surface's rules
+    (declared target/purpose, ignore marker, no literals); this defends the
+    invariants the compile route relies on: only datum- and
+    redeemer-bound legs compose, at most one per kind, and a redeemer
+    operand agrees with the declared binding's element. *)
+let script_record_plan (p : Ast.program)
+    (predicates : Ast.cardano_predicate list) : (cardano_plan, string) result
+    =
+  let signer = ref Op_none in
+  let validity = ref Op_none in
+  let set_operand ~(label : string) (slot : bound_operand ref)
+      (op : bound_operand) : (unit, string) result =
+    match !slot with
+    | Op_none ->
+        slot := op;
+        Ok ()
+    | Op_datum _ | Op_redeemer ->
+        Error
+          (Printf.sprintf
+             "PasCard lower: the script-argument record surface allows at \
+              most one %s operand"
+             label)
+  in
+  let bound_element () =
+    match (p.script_argument : Ast.script_argument option) with
+    | Some { redeemer = Ast.Redeemer_bound { element; _ }; _ } -> Some element
+    | _ -> None
+  in
+  let check_redeemer_operand (op : bound_operand) ~(want : Ast.redeemer_element)
+      ~(context : string) : (unit, string) result =
+    match (op, bound_element ()) with
+    | Op_redeemer, Some element when element = want -> Ok ()
+    | Op_redeemer, _ ->
+        Error
+          (Printf.sprintf
+             "PasCard lower: %s reads a %s redeemer, but the declared \
+              binding does not match (internal: parse and lower disagree)"
+             context
+             (match want with
+              | Ast.Redelem_bytes -> "bytes"
+              | Ast.Redelem_int -> "int"))
+    | (Op_none | Op_datum _), _ -> Ok ()
+  in
+  let rec collect = function
+    | [] -> Ok ()
+    | Ast.Cardano_signed_by_datum (field, index) :: rest -> (
+        match set_operand ~label:"signer" signer (Op_datum (field, index)) with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_validity_datum (field, index) :: rest -> (
+        match
+          set_operand ~label:"validity" validity (Op_datum (field, index))
+        with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_signed_by_redeemer :: rest -> (
+        match set_operand ~label:"signer" signer Op_redeemer with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_validity_redeemer :: rest -> (
+        match set_operand ~label:"validity" validity Op_redeemer with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | other :: _ ->
+        Error
+          (Printf.sprintf
+             "PasCard lower: %s is not a script-argument record requirement \
+              (the surface composes Context.Tx.SignedBy and \
+              Context.Validity.StartsAtOrAfter operands read from the datum \
+              or the bound redeemer only)"
+             (Pretty.pp_cardano_predicate other))
+  in
+  match collect predicates with
+  | Error _ as error -> error
+  | Ok () -> (
+      match
+        check_redeemer_operand !signer ~want:Ast.Redelem_bytes
+          ~context:"Context.Tx.SignedBy"
+      with
+      | Error _ as error -> error
+      | Ok () -> (
+          match
+            check_redeemer_operand !validity ~want:Ast.Redelem_int
+              ~context:"Context.Validity.StartsAtOrAfter"
+          with
+          | Error _ as error -> error
+          | Ok () -> (
+              match (p.script_argument, p.target, p.purpose) with
+              | None, _, _ ->
+                  Error
+                    "PasCard lower: script-argument record plan without the \
+                     binding (internal)"
+              | Some binding, target, purpose ->
+                  let target =
+                    match target with
+                    | Some t -> t
+                    | None ->
+                        (* Parse refuses the record surface without a
+                           [plutus …] declaration. *)
+                        Ast.Cardano_uplc_v3
+                  in
+                  let purpose =
+                    match purpose with
+                    | Some purpose -> purpose
+                    | None ->
+                        (* Reading the datum implies Spending; parse
+                           guarantees nothing else composes without a
+                           declared purpose. *)
+                        Cabol_kernel.Script_context.Spending
+                  in
+                  Ok
+                    (Script_record
+                       {
+                         purpose;
+                         target;
+                         redeemer = binding.redeemer;
+                         signer = !signer;
+                         validity = !validity;
+                       }))))
+
 let rec stmt_terminates = function
   | Ast.Accept
   | Ast.Reject _
@@ -1037,7 +1192,21 @@ let lower_program (p : Ast.program) : (lowered_program, string) result =
   match validate_no_unreachable_after_terminal p.body with
   | Error _ as error -> error
   | Ok () ->
-      if contains_cardano_stmt p.body then
+      if p.script_argument <> None then
+        if p.functions <> [] then
+          Error
+            "PasCard lower: the script-argument record surface does not \
+             support function declarations"
+        else
+          match canonical_predicates p.body with
+          | Error _ as error -> error
+          | Ok predicates -> (
+              (* Canonical shape already checked: requires ending in accept,
+                 so a record-surface body has at least one leg. *)
+              match script_record_plan p predicates with
+              | Error _ as error -> error
+              | Ok plan -> Ok (Cardano plan))
+      else if contains_cardano_stmt p.body then
         if p.functions <> [] then
           Error
             "PasCard lower: canonical Cardano programs do not support function \

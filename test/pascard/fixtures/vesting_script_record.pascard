@@ -1,0 +1,15 @@
+# The script argument as a record: the Plutus version is declared in the
+# source, the purpose narrows ScriptInfo, the context is a named
+# ScriptContext record whose datum is reached by projection, and the
+# redeemer is explicitly ignored.
+program VestingRecord;
+plutus v3
+purpose spending
+type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
+params Context: ScriptContext of VestingDatum
+redeemer _
+begin
+  require Context.Tx.SignedBy(Context.Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);
+  accept
+end.
