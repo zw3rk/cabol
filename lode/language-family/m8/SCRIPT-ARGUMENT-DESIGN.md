@@ -220,6 +220,58 @@ require["vesting claim failed"] signed & unlocked
 who knows the language this one is modelled on. As a bare statement rather
 than a binding, it opens scope instead of naming a value.
 
+## Where the types come from
+
+Two kinds of name appear in these sources and they have opposite answers.
+
+**Ledger types are supplied by the version.** `ScriptContext`, `TxInfo`,
+`ScriptInfo`, `Spending`, `Minting`, `TxOutRef`, `PubKeyHash`, `PosixTime`,
+`Value` — none of these is the contract author's to define. Their shape is
+fixed by the Plutus version, and `plutus v3` is what selects them. The version
+declaration is an import: it says which ledger's vocabulary this source is
+written against, which is exactly why it also determines that there is one
+argument rather than three. A source cannot declare `Spending`, and a source
+that tries is wrong in the same way a program declaring its own `Int` would
+be.
+
+**Contract types are declared in source.** `VestingDatum` is not a ledger
+type. The datum's shape was chosen by whoever wrote the contract that locked
+the UTxO, and nothing in the ledger constrains it beyond "some Data". So the
+narrowing `datum as VestingDatum` is a claim the author is making about a
+value the ledger hands over untyped, and the source has to say what the claim
+is. That the claim is checked at run time and fails closed is the whole point
+of spelling it as a narrowing.
+
+### What this means for the implementation, which is currently wrong
+
+There is no shared ledger vocabulary today. The type names are defined four
+times over, in four spellings, in four frontends:
+
+| language | spelling | defined in |
+|---|---|---|
+| PasCard | `PubKeyHash`, `PosixTime` | a builtin-name list in `parse_rd.ml` |
+| AdaBasic | `KEYHASH`, `TIME` | surface keywords |
+| Karda | `Payment_key_hash`, `Posix_time` | `typed_schema.ml` |
+| CardaLog | `::bytes`, `::int` | surface annotations |
+
+`src/common/plutus_v3.ml` is the single source of truth for the *layout* —
+constructor tags and field indices — and the backend uses it. But it is
+constants, not a type environment, so no frontend consumes it as vocabulary.
+Each has hand-copied the parts it needed.
+
+Four spellings are fine and wanted: a BASIC saying `KEYHASH` where a Pascal
+says `PubKeyHash` is the point of having four surfaces. Four *definitions* are
+not. The version should select one shared, versioned ledger environment —
+what variants `ScriptInfo` has, what fields each carries, what element types
+exist — and each surface should map its own spelling onto that. Then adding
+V1/V2 support is adding an environment rather than editing four frontends and
+hoping they agree, and a ledger change that four surfaces missed becomes
+impossible rather than merely unlikely.
+
+This is a prerequisite for the design above rather than a consequence of it:
+`with ctx.script as Spending` cannot be checked without knowing what variants
+`ctx.script` has, and today no frontend knows that from anywhere shared.
+
 ## What this costs to implement
 
 The backend already projects what the leaves need: `with_datum_field`,
