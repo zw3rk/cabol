@@ -6159,6 +6159,709 @@ let test_record_view_leaves_c7_sources_compiling _ =
     (c7_arts.Backend_artifacts.uplc_text
     <> record_arts.Backend_artifacts.uplc_text)
 
+(* -------------------------------------------------------------------------- *)
+(* m8 narrowing view: one argument, paths from it, narrowing as the single
+   operation that proves a constructor. *)
+
+(** The m8 work order's CardaLog example, kept verbatim — commas included,
+   two goals on one line included. *)
+let narrowing_vesting_source =
+  ":- plutus(v3).\n\
+   :- context(Ctx).\n\
+   \n\
+   script(Ctx, spending(_Ref, just(D))),\n\
+   datum(D, vesting_datum(Beneficiary, Deadline)),\n\
+   tx(Ctx, Tx),\n\
+   signatories(Tx, Signers), member(Beneficiary, Signers),\n\
+   validity_from(Tx, From), From >= Deadline.\n\
+   :- residual_sc.\n"
+
+(** The design example compiles verbatim, and the datum property holds
+    through it: one artifact, several datums, verdicts that follow the datum
+    — with the test keys asserted absent from the emitted text, because a
+    frontend that folded the keys in would pass every outcome check. *)
+let test_narrowing_design_example_one_artifact_many_datums _ =
+  let arts =
+    assert_surface_residual_artifacts ~label:"narrowing vesting"
+      (Surface.compile narrowing_vesting_source)
+  in
+  assert_bool "the test beneficiary is not baked in (ben = 62656e)"
+    (not (contains_substr arts.Backend_artifacts.uplc_text "62656e"));
+  assert_bool "the alternate beneficiary is not baked in (cust = 63757374)"
+    (not (contains_substr arts.Backend_artifacts.uplc_text "63757374"));
+  let eval ctx = Eval_reference.evaluate_validator_with_data arts ctx in
+  assert_bool "narrowing accepts datum ben signed by ben"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:1000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "narrowing rejects datum cust signed by ben"
+    (Eval_reference.is_failure
+       (eval
+          (record_vesting_context ~beneficiary:"cust" ~deadline:1000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "narrowing accepts datum cust signed by cust"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:"cust" ~deadline:1000
+             ~signatories:[ "cust" ] ~validity_lower:2000)));
+  assert_bool "narrowing rejects before the datum deadline"
+    (Eval_reference.is_failure
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:5000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "narrowing accepts at the datum deadline"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:5000
+             ~signatories:[ "ben" ] ~validity_lower:5000)));
+  let fixture_out =
+    Surface.compile (narrowing_vesting_source ^ "% mode: fixture\n")
+  in
+  (match fixture_out.artifacts with
+  | None -> assert_failure "narrowing fixture-residual artifacts"
+  | Some fixture_arts ->
+      assert_equal (Some Backend_artifacts.Fixture_residual)
+        fixture_arts.residual_mode)
+
+(** The Maybe is honest, both directions: a program that narrows the datum
+    rejects a context whose ScriptInfo carries Nothing, and a program that
+    leaves the position as [_] accepts that context — and still accepts one
+    with a datum. The model is the record view's datum(_) test. *)
+let test_narrowing_maybe_honest _ =
+  let narrowed_source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_Ref, just(D))),\n\
+     datum(D, vesting_datum(Beneficiary, _)),\n\
+     tx(Ctx, Tx),\n\
+     signatories(Tx, Signers), member(Beneficiary, Signers),\n\
+     :- residual_sc.\n"
+  in
+  let narrowed_arts =
+    assert_surface_residual_artifacts ~label:"narrowing just(D)"
+      (Surface.compile narrowed_source)
+  in
+  let unnarrowed_source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_, _)),\n\
+     tx(Ctx, Tx),\n\
+     signatories(Tx, Signers), member(\"ben\", Signers),\n\
+     :- residual_sc.\n"
+  in
+  let unnarrowed_arts =
+    assert_surface_residual_artifacts ~label:"narrowing maybe ignored"
+      (Surface.compile unnarrowed_source)
+  in
+  let spending_ctx ~signatories ~datum beneficiary =
+    if datum then
+      record_vesting_context ~beneficiary ~deadline:0 ~signatories
+        ~validity_lower:0
+    else
+      record_with_script_context_field ~index:2
+        (Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"tx"
+           ~index:0)
+        (record_vesting_context ~beneficiary ~deadline:0 ~signatories
+           ~validity_lower:0)
+  in
+  let eval_narrowed ctx =
+    Eval_reference.evaluate_validator_with_data narrowed_arts ctx
+  in
+  assert_bool "just(D) accepts a context with a datum"
+    (Eval_reference.is_unit_success
+       (eval_narrowed (spending_ctx ~signatories:[ "ben" ] ~datum:true "ben")));
+  assert_bool "just(D) rejects a context with no datum at all"
+    (Eval_reference.is_failure
+       (eval_narrowed (spending_ctx ~signatories:[ "ben" ] ~datum:false "ben")));
+  let eval_un ctx =
+    Eval_reference.evaluate_validator_with_data unnarrowed_arts ctx
+  in
+  assert_bool "_ accepts a context with no datum at all"
+    (Eval_reference.is_unit_success
+       (eval_un (spending_ctx ~signatories:[ "ben" ] ~datum:false "ben")));
+  assert_bool "_ also accepts a context with a datum"
+    (Eval_reference.is_unit_success
+       (eval_un (spending_ctx ~signatories:[ "ben" ] ~datum:true "ben")));
+  assert_bool "the signer still gates under _"
+    (Eval_reference.is_failure
+       (eval_un (spending_ctx ~signatories:[ "cust" ] ~datum:false "ben")))
+
+(** The scoping rules: an unresolved name is an error (never a literal), a
+    name bound twice is reported at the later binding, every binding is
+    read, and the path to every read value is written in the source. *)
+let test_narrowing_scoping _ =
+  let goal = "\n:- residual_sc.\n" in
+  assert_c7_located_error ~label:"narrowing unresolved name"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       tx(Ctx, Tx),\n\
+       signatories(Tx, Signers), member(Beneficiary, Signers)."
+      ^ goal )
+    ~line:5 "no datum or redeemer narrowing binds";
+  assert_c7_located_error ~label:"narrowing name bound twice"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_Ref, just(D))),\n\
+       datum(D, r(Beneficiary, _)),\n\
+       redeemer(Ctx, s(Beneficiary)),\n\
+       tx(Ctx, Tx),\n\
+       signatories(Tx, Signers), member(Beneficiary, Signers)."
+      ^ goal )
+    ~line:5 "bound twice";
+  assert_c7_located_error ~label:"narrowing unused datum field"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_Ref, just(D))),\n\
+       datum(D, vesting_datum(Beneficiary, Deadline)),\n\
+       tx(Ctx, Tx),\n\
+       signatories(Tx, Signers), member(Beneficiary, Signers)."
+      ^ goal )
+    ~line:4 "never read";
+  assert_c7_located_error ~label:"narrowing unused path binding"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       tx(Ctx, Tx)."
+      ^ goal )
+    ~line:4 "never read";
+  assert_c7_located_error ~label:"narrowing member without signatories"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       member(\"ben\", Signers)."
+      ^ goal )
+    ~line:4 "signatories(Tx, Signers); state that goal";
+  assert_c7_located_error ~label:"narrowing comparison without validity_from"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       From >= 5."
+      ^ goal )
+    ~line:4 "state validity_from(Tx, From)";
+  assert_c7_located_error ~label:"narrowing kind conflict"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_Ref, just(D))),\n\
+       datum(D, v(B, T)),\n\
+       tx(Ctx, Tx),\n\
+       signatories(Tx, Signers), member(B, Signers),\n\
+       validity_from(Tx, From), From >= B."
+      ^ goal )
+    ~line:7 "read both as a public key hash";
+  assert_c7_located_error ~label:"narrowing path value in member"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       tx(Ctx, Tx),\n\
+       signatories(Tx, Signers), member(Tx, Signers)."
+      ^ goal )
+    ~line:5 "member compares public key hashes";
+  assert_c7_located_error ~label:"narrowing wrong comparison left side"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       tx(Ctx, Tx),\n\
+       validity_from(Tx, From), Other >= 5."
+      ^ goal )
+    ~line:5 "is not it";
+  assert_c7_located_error ~label:"narrowing wrong context name"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       tx(Other, Tx)."
+      ^ goal )
+    ~line:4 "the argument is Ctx"
+
+(** The three removed declarations are gone from this surface, and refusing
+    them points at the narrowing spelling rather than at the old one. *)
+let test_narrowing_declarations_removed _ =
+  let goal = "\n:- residual_sc.\n" in
+  assert_c7_located_error ~label:"narrowing refuses :- purpose"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       :- purpose(spending).\n\
+       script(Ctx, spending(_, _))"
+      ^ goal )
+    ~line:3 "the purpose is the narrowing";
+  assert_c7_located_error ~label:"narrowing refuses datum_type"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       datum_type(v, b(B)::bytes)."
+      ^ goal )
+    ~line:4 "datum_type is the record view's";
+  assert_c7_located_error ~label:"narrowing refuses the datum ignore marker"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       datum(_)."
+      ^ goal )
+    ~line:4 "the earlier views";
+  assert_c7_located_error ~label:"narrowing refuses the redeemer declaration"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       redeemer(_)."
+      ^ goal )
+    ~line:4 "the redeemer declaration is the record view's";
+  assert_c7_located_error ~label:"narrowing refuses redeemer(Ctx, _)"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       redeemer(Ctx, _)."
+      ^ goal )
+    ~line:4 "no ignore marker";
+  assert_c7_located_error ~label:"narrowing refuses the old legs"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       tx_signed_by(ben)."
+      ^ goal )
+    ~line:4 "hide the path";
+  assert_c7_located_error ~label:"narrowing requires the context declaration"
+    (":- plutus(v3).\nscript(Ctx, spending(_, _))." ^ goal)
+    ~line:1 "does not name its script argument";
+  assert_c7_located_error ~label:"narrowing requires the script narrowing"
+    (":- plutus(v3).\n:- context(Ctx)." ^ goal)
+    ~line:2 "does not narrow its script purpose";
+  assert_c7_located_error ~label:"narrowing narrows once"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       script(Ctx, minting(_))."
+      ^ goal )
+    ~line:4 "narrowed twice"
+
+(** The script narrowing is checked against the shared Ledger_v3 vocabulary:
+    unknown variants, wrong arities, and unbinddable fields are located
+    errors whose text comes from the shared shape, not a local copy. *)
+let test_narrowing_variant_vocabulary _ =
+  let goal = "\n:- residual_sc.\n" in
+  assert_c7_located_error ~label:"narrowing unknown variant"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, staking(_))."
+      ^ goal )
+    ~line:3 "six V3 ScriptInfo variants";
+  assert_c7_located_error ~label:"narrowing variant arity"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(just(D)))."
+      ^ goal )
+    ~line:3 "the pattern has 1";
+  assert_c7_located_error ~label:"narrowing unbinddable ref"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(Ref, _))."
+      ^ goal )
+    ~line:3 "no leg reads it yet";
+  assert_c7_located_error ~label:"narrowing refuses requiring Nothing"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, nothing))."
+      ^ goal )
+    ~line:3 "cannot prove Nothing";
+  assert_c7_located_error ~label:"narrowing refuses a record inside just"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, just(vesting_datum(B, T))))."
+      ^ goal )
+    ~line:3 "narrows the record, not the Maybe";
+  assert_c7_located_error ~label:"narrowing just without a datum goal"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, just(D))),\n\
+       tx(Ctx, Tx),\n\
+       signatories(Tx, S), member(\"ben\", S)."
+      ^ goal )
+    ~line:3 "follow it with datum(D, name(Fields))";
+  assert_c7_located_error ~label:"narrowing datum without just"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       datum(D, v(B)),\n\
+       tx(Ctx, Tx),\n\
+       signatories(Tx, S), member(B, S)."
+      ^ goal )
+    ~line:4 "write just(D)"
+
+(** All six V3 purposes gate, with the variant list, tags and arities taken
+    from Ledger_v3: each bare narrowing accepts a context carrying its own
+    ScriptInfo variant and rejects a Spending one (and vice versa). This is
+    [declare_purpose] doing what the work order says it exists for. *)
+let test_narrowing_six_purposes_gate _ =
+  let module LV = Cabol_common.Ledger_v3 in
+  let variants = LV.script_info in
+  let pattern (v : LV.variant_def) =
+    Printf.sprintf "%s(%s)"
+      (String.lowercase_ascii v.LV.variant_name)
+      (String.concat ", " (List.map (fun _ -> "_") v.LV.variant_fields))
+  in
+  let source (v : LV.variant_def) =
+    Printf.sprintf ":- plutus(v3).\n:- context(Ctx).\nscript(Ctx, %s).\n\
+                    :- residual_sc.\n"
+      (pattern v)
+  in
+  (* A context whose ScriptInfo is exactly this variant: the gate checks the
+     tag and the arity, so dummy fields carry the right shape. *)
+  let variant_ctx (v : LV.variant_def) =
+    let fields =
+      List.init (List.length v.LV.variant_fields)
+        (fun _ -> U.B (Bytes.of_string "field"))
+    in
+    record_with_script_context_field ~index:2
+      (U.Constr (Z.of_int v.LV.variant_tag, fields))
+      (record_vesting_context ~beneficiary:"x" ~deadline:0 ~signatories:[]
+         ~validity_lower:0)
+  in
+  let spending_ctx =
+    record_vesting_context ~beneficiary:"ben" ~deadline:0
+      ~signatories:[ "ben" ] ~validity_lower:0
+  in
+  List.iter
+    (fun (v : LV.variant_def) ->
+      let arts =
+        assert_surface_residual_artifacts
+          ~label:("narrowing gate " ^ v.LV.variant_name)
+          (Surface.compile (source v))
+      in
+      let label = v.LV.variant_name in
+      assert_bool
+        (Printf.sprintf "%s: accepts its own variant" label)
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data arts (variant_ctx v)));
+      if not (String.equal label "Spending") then
+        assert_bool
+          (Printf.sprintf "%s: rejects a Spending context" label)
+          (Eval_reference.is_failure
+             (Eval_reference.evaluate_validator_with_data arts spending_ctx)))
+    variants;
+  (* The purpose gate is real in both directions: the spending program
+     rejects a Minting context. *)
+  let spending_arts =
+    assert_surface_residual_artifacts ~label:"narrowing gate Spending"
+      (Surface.compile (source (List.find (fun (v : LV.variant_def) ->
+           String.equal v.LV.variant_name "Spending") variants)))
+  in
+  assert_bool "Spending: rejects a Minting context"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data spending_arts
+          (Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+             ~validity_lower:0
+             (Cabol_kernel.Sc_fixture.Minting
+                { currency_symbol = "pol"; redeemer_int = 0;
+                  lovelace_have = 0; lovelace_need = 0 }))))
+
+(** Redeemer paths, bare and record, with kinds inferred from use: one
+    artifact serves every redeemer, and nothing is baked into the text. *)
+let test_narrowing_redeemer_paths _ =
+  let bare_source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_, _)),\n\
+     redeemer(Ctx, K),\n\
+     tx(Ctx, Tx),\n\
+     signatories(Tx, Signers), member(K, Signers),\n\
+     :- residual_sc.\n"
+  in
+  let bare_arts =
+    assert_surface_residual_artifacts ~label:"narrowing redeemer bare"
+      (Surface.compile bare_source)
+  in
+  assert_bool "the redeemer route bakes no key in (ben = 62656e)"
+    (not (contains_substr bare_arts.Backend_artifacts.uplc_text "62656e"));
+  assert_bool "the redeemer route bakes no key in (cust = 63757374)"
+    (not (contains_substr bare_arts.Backend_artifacts.uplc_text "63757374"));
+  let ctx who signatories =
+    record_with_script_context_field ~index:1 (record_redeemer_bytes who)
+      (record_vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
+         ~validity_lower:0)
+  in
+  let eval c = Eval_reference.evaluate_validator_with_data bare_arts c in
+  assert_bool "redeemer ben, ben signs: accept"
+    (Eval_reference.is_unit_success (eval (ctx "ben" [ "ben" ])));
+  assert_bool "redeemer ben, cust signs: reject"
+    (Eval_reference.is_failure (eval (ctx "ben" [ "cust" ])));
+  assert_bool "same artifact, redeemer cust, cust signs: accept"
+    (Eval_reference.is_unit_success (eval (ctx "cust" [ "cust" ])));
+  (* The same inference reads the redeemer as an integer when the use is a
+     comparison: the artifact follows the redeemer's time, not a source
+     constant. *)
+  let int_source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_, _)),\n\
+     redeemer(Ctx, T),\n\
+     tx(Ctx, Tx),\n\
+     validity_from(Tx, From), From >= T,\n\
+     :- residual_sc.\n"
+  in
+  let int_arts =
+    assert_surface_residual_artifacts ~label:"narrowing redeemer int"
+      (Surface.compile int_source)
+  in
+  let int_ctx ~redeemer ~validity_lower =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+      ~validity_lower
+      (Cabol_kernel.Sc_fixture.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = redeemer;
+           deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "unused" })
+  in
+  assert_bool "redeemer as the deadline: accept on time"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data int_arts
+          (int_ctx ~redeemer:1000 ~validity_lower:1000)));
+  assert_bool "redeemer as the deadline: reject early"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data int_arts
+          (int_ctx ~redeemer:1000 ~validity_lower:999)));
+  (* The record form with a skipped position: field 0 is [_], field 1 carries
+     the key, and the verdict follows field 1. *)
+  let record_source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_, _)),\n\
+     redeemer(Ctx, claim(_, K)),\n\
+     tx(Ctx, Tx),\n\
+     signatories(Tx, Signers), member(K, Signers),\n\
+     :- residual_sc.\n"
+  in
+  let record_arts =
+    assert_surface_residual_artifacts ~label:"narrowing redeemer record"
+      (Surface.compile record_source)
+  in
+  let rctx who signatories =
+    record_with_script_context_field ~index:1 (record_redeemer_record who)
+      (record_vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
+         ~validity_lower:0)
+  in
+  assert_bool "record redeemer ben, ben signs: accept"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data record_arts
+          (rctx "ben" [ "ben" ])));
+  assert_bool "record redeemer ben, cust signs: reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data record_arts
+          (rctx "ben" [ "cust" ])))
+
+(** The version seam is the narrowing view's too: V1/V2 reach the backend
+    and are refused there with BE-E011. *)
+let test_narrowing_version_seam _ =
+  let source version =
+    Printf.sprintf
+      ":- plutus(%s).\n:- context(Ctx).\nscript(Ctx, spending(_, _)).\n\
+       :- residual_sc.\n"
+      version
+  in
+  List.iter
+    (fun version ->
+      let out = Surface.compile (source version) in
+      assert_bool
+        (Printf.sprintf "narrowing plutus(%s): no artifacts" version)
+        (out.artifacts = None);
+      match
+        List.find_opt
+          (fun d -> String.equal d.Diagnostic.code "BE-E011")
+          out.diagnostics
+      with
+      | None ->
+          assert_failure
+            (Printf.sprintf "narrowing plutus(%s): expected BE-E011" version)
+      | Some d ->
+          assert_bool
+            (Printf.sprintf "narrowing plutus(%s): refusal from the backend"
+               version)
+            (d.Diagnostic.origin = Diagnostic.Backend))
+    [ "v1"; "v2" ];
+  ignore
+    (assert_surface_residual_artifacts ~label:"narrowing v3"
+       (Surface.compile (source "v3")))
+
+(** Minting under the narrowing: a policy that requires the redeemer's
+    signature, the mint facts, and the authority leg — with mint facts under
+    spending a located error, because the facts claim what the narrowing
+    disproves. *)
+let test_narrowing_minting _ =
+  let signature_source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, minting(_)),\n\
+     redeemer(Ctx, K),\n\
+     tx(Ctx, Tx),\n\
+     signatories(Tx, Signers), member(K, Signers),\n\
+     :- residual_sc.\n"
+  in
+  let sig_arts =
+    assert_surface_residual_artifacts ~label:"narrowing minting signature"
+      (Surface.compile signature_source)
+  in
+  let minting_ctx who signatories =
+    record_with_script_context_field ~index:1 (record_redeemer_bytes who)
+      (Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+         ~validity_lower:0
+         (Cabol_kernel.Sc_fixture.Minting
+            { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+              lovelace_need = 0 }))
+  in
+  let eval c = Eval_reference.evaluate_validator_with_data sig_arts c in
+  assert_bool "minting: redeemer ben, ben signs: accept"
+    (Eval_reference.is_unit_success (eval (minting_ctx "ben" [ "ben" ])));
+  assert_bool "minting: redeemer ben, cust signs: reject"
+    (Eval_reference.is_failure (eval (minting_ctx "ben" [ "cust" ])));
+  assert_bool "minting policy rejects a Spending context"
+    (Eval_reference.is_failure
+       (eval
+          (record_with_script_context_field ~index:1
+             (record_redeemer_bytes "ben")
+             (record_vesting_context ~beneficiary:"ben" ~deadline:0
+                ~signatories:[ "ben" ] ~validity_lower:2000))));
+  let mint_source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, minting(_)),\n\
+     mints_exactly_one.\n\
+     :- residual_sc.\n"
+  in
+  let mint_arts =
+    assert_surface_residual_artifacts ~label:"narrowing mint one"
+      (Surface.compile mint_source)
+  in
+  let mint_ctx entries =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries)
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  let meval c = Eval_reference.evaluate_validator_with_data mint_arts c in
+  assert_bool "narrowing mint: exactly one token accepts"
+    (Eval_reference.is_unit_success
+       (meval (mint_ctx [ ("pol", [ ("nft", 1) ]) ])));
+  assert_bool "narrowing mint: quantity two rejects"
+    (Eval_reference.is_failure
+       (meval (mint_ctx [ ("pol", [ ("nft", 2) ]) ])));
+  assert_bool "narrowing mint: empty mint rejects"
+    (Eval_reference.is_failure (meval (mint_ctx [])));
+  let authority_source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, minting(_)),\n\
+     authority_spent(\"auth\", 0).\n\
+     :- residual_sc.\n"
+  in
+  let authority_arts =
+    assert_surface_residual_artifacts ~label:"narrowing mint authority"
+      (Surface.compile authority_source)
+  in
+  let authority_ctx refs =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~input_refs:refs
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  assert_bool "narrowing authority: the reference spent once accepts"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data authority_arts
+          (authority_ctx [ ("auth", 0) ])));
+  assert_bool "narrowing authority: reference not spent rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data authority_arts
+          (authority_ctx [])));
+  assert_c7_located_error ~label:"narrowing mint facts under spending"
+    ( ":- plutus(v3).\n\
+       :- context(Ctx).\n\
+       script(Ctx, spending(_, _)),\n\
+       mints_exactly_one."
+      ^ "\n:- residual_sc.\n" )
+    ~line:4 "claim the Minting purpose"
+
+(** The comma and the dot spell one conjunction: the design's multi-line
+    comma body and the one-fact-per-line body compile to the same program. *)
+let test_narrowing_terminator_freedom _ =
+  let dotted =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_Ref, just(D))).\n\
+     datum(D, vesting_datum(Beneficiary, Deadline)).\n\
+     tx(Ctx, Tx).\n\
+     signatories(Tx, Signers), member(Beneficiary, Signers).\n\
+     validity_from(Tx, From), From >= Deadline.\n\
+     :- residual_sc.\n"
+  in
+  let comma_arts =
+    assert_surface_residual_artifacts ~label:"narrowing commas"
+      (Surface.compile narrowing_vesting_source)
+  in
+  let dotted_arts =
+    assert_surface_residual_artifacts ~label:"narrowing dots"
+      (Surface.compile dotted)
+  in
+  assert_equal ~msg:"comma and dot bodies are one program"
+    comma_arts.Backend_artifacts.uplc_text
+    dotted_arts.Backend_artifacts.uplc_text
+
+(** A bare narrowing is a complete program: the purpose gate alone, which is
+    what [declare_purpose] exists for. *)
+let test_narrowing_bare_gate _ =
+  let source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_, _)).\n\
+     :- residual_sc.\n"
+  in
+  let arts =
+    assert_surface_residual_artifacts ~label:"narrowing bare spending gate"
+      (Surface.compile source)
+  in
+  let eval c = Eval_reference.evaluate_validator_with_data arts c in
+  assert_bool "bare spending gate accepts a spending context"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:0
+             ~signatories:[] ~validity_lower:0)));
+  assert_bool "bare spending gate rejects a Minting context"
+    (Eval_reference.is_failure
+       (eval
+          (Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+             ~validity_lower:0
+             (Cabol_kernel.Sc_fixture.Minting
+                { currency_symbol = "pol"; redeemer_int = 0;
+                  lovelace_have = 0; lovelace_need = 0 }))))
+
+(** The WO boundary: the narrowing view supersedes the record view as the
+    preferred spelling but changes none of the earlier routes — the record
+    view, C7 and the plain legs still build, each to its own program. *)
+let test_narrowing_previous_surfaces_still_build _ =
+  let record_arts =
+    assert_surface_residual_artifacts ~label:"record view still compiles"
+      (Surface.compile record_vesting_source)
+  in
+  let c7_arts =
+    assert_surface_residual_artifacts ~label:"C7 still compiles"
+      (Surface.compile c7_datum_source)
+  in
+  let plain_arts =
+    assert_surface_residual_artifacts ~label:"plain legs still compile"
+      (Surface.compile "tx_signed_by(ben).\ntx_lower_bound(1000).\n\
+                        :- residual_sc.\n")
+  in
+  let narrowing_arts =
+    assert_surface_residual_artifacts ~label:"narrowing vesting"
+      (Surface.compile narrowing_vesting_source)
+  in
+  let texts =
+    [ record_arts.Backend_artifacts.uplc_text;
+      c7_arts.Backend_artifacts.uplc_text;
+      plain_arts.Backend_artifacts.uplc_text;
+      narrowing_arts.Backend_artifacts.uplc_text ]
+  in
+  assert_equal ~msg:"the four surfaces build four distinct programs"
+    (List.length texts)
+    (List.length (List.sort_uniq String.compare texts))
+
 module Cardalog_syntax = Cardalog.Syntax
 
 let syntax_parse_ok source =
@@ -6675,6 +7378,31 @@ let suite =
          >:: test_record_view_mint_facts;
          "record view: C7 datum(...) sources still compile"
          >:: test_record_view_leaves_c7_sources_compiling;
+
+         "narrowing view: the design example, one artifact, many datums"
+         >:: test_narrowing_design_example_one_artifact_many_datums;
+         "narrowing view: the Maybe is honest, both directions"
+         >:: test_narrowing_maybe_honest;
+         "narrowing view: scoping rules are located errors"
+         >:: test_narrowing_scoping;
+         "narrowing view: the three declarations are gone"
+         >:: test_narrowing_declarations_removed;
+         "narrowing view: the script pattern is checked against Ledger_v3"
+         >:: test_narrowing_variant_vocabulary;
+         "narrowing view: all six purposes gate"
+         >:: test_narrowing_six_purposes_gate;
+         "narrowing view: redeemer paths, kinds inferred from use"
+         >:: test_narrowing_redeemer_paths;
+         "narrowing view: version seam is real (BE-E011 from the backend)"
+         >:: test_narrowing_version_seam;
+         "narrowing view: minting policy, mint facts, authority"
+         >:: test_narrowing_minting;
+         "narrowing view: comma and dot spell one conjunction"
+         >:: test_narrowing_terminator_freedom;
+         "narrowing view: a bare narrowing is a complete program"
+         >:: test_narrowing_bare_gate;
+         "narrowing view: earlier surfaces still build"
+         >:: test_narrowing_previous_surfaces_still_build;
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;

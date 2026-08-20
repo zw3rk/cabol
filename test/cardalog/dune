@@ -6,7 +6,7 @@
 (tests
  (names test_cardalog)
  (modules test_cardalog)
- (libraries cabol.cardalog cabol.backend cabol.uplc ounit2 zarith)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.uplc ounit2 zarith)
  (deps ../../src/cardalog/cardalog_main.exe
        (glob_files ../../examples/cardalog/*.clog))
  (package cabol))

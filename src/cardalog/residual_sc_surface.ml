@@ -21,7 +21,13 @@
       :- residual_sc.
 
     — and lowers through [Residual_sc_fragment] field projection instead of
-    baked-in literals. See {!parse_record_surface} for the rules. *)
+    baked-in literals. See {!parse_record_surface} for the rules.
+
+    The narrowing view (m8, "one argument, paths, narrowing") supersedes the
+    record view as the preferred spelling and lives in
+    {!Residual_sc_narrowing}: one declared argument, [script(Ctx, ...)] as
+    the purpose-stating narrowing, and no datum/redeemer/ignore declarations.
+    The record view and every earlier route keep compiling unchanged. *)
 
 module R = Cabol_backend.Residual_sc_pred
 module Arts = Cabol_backend.Backend_artifacts
@@ -119,6 +125,9 @@ type parse_result =
   | Residual_datum of datum_field list * leg list * int
   (* The record view: version + purpose + datum/redeemer shapes + legs. *)
   | Residual_record of record_program
+  (* The narrowing view: one argument, paths from it, narrowing as the only
+     constructor proof. *)
+  | Residual_narrowing of Residual_sc_narrowing.program
   | Residual_error of string * int option
       (** Message plus the 1-based source line it is about, when the failure
           is about a particular line. *)
@@ -1229,7 +1238,14 @@ let parse_legs (src : string) : parse_result =
   let has_record_intent =
     List.exists (fun (_, line) -> is_record_declaration line) lines
   in
+  (* The narrowing view's markers (:- context / script(...)) are disjoint
+     from every earlier route's, so detection is unambiguous. *)
+  let has_narrowing_intent =
+    List.exists (fun (_, line) -> Residual_sc_narrowing.is_marker line) lines
+  in
   let has_residual_intent =
+    has_narrowing_intent
+    ||
     has_record_intent
     ||
     List.exists
@@ -1239,6 +1255,10 @@ let parse_legs (src : string) : parse_result =
       lines
   in
   if not has_residual_intent then Not_residual
+  else if has_narrowing_intent then
+    (match Residual_sc_narrowing.parse lines with
+     | Error (msg, line) -> Residual_error (msg, line)
+     | Ok program -> Residual_narrowing program)
   else if has_record_intent then parse_record_surface lines
   else if List.exists (fun (_, line) -> is_count_candidate line) lines then
     parse_signer_count_surface lines
@@ -2280,3 +2300,8 @@ let try_compile ?residual_mode (src : string) =
         match residual_mode with Some m -> m | None -> mode_of_src src
       in
       Some (compile_record_view ~residual_mode rp)
+  | Residual_narrowing program ->
+      let residual_mode =
+        match residual_mode with Some m -> m | None -> mode_of_src src
+      in
+      Some (Residual_sc_narrowing.compile ~residual_mode program)
