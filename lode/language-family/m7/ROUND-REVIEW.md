@@ -423,3 +423,82 @@ helpers that decide assertions need reading, not running.
 Audited after the fact: the backend, AdaBasic and CardaLog helpers all return
 `false` at the boundary, and a scan of `test/**/*.ml` for the inverted shape
 finds no other instance. Blast radius was one file.
+
+## PasCard — accepted (commit f88a5ac7)
+
+Verified: `make test-pascard` green, `make test` exit 0 after merging, ACL
+clean. Slowest lane of the four, and for a structural reason: PasCard is the
+only surface carrying a Menhir grammar, a separate recursive-descent path and
+a pretty-printer, so a new declaration form has to be taught to all three.
+19 files, +2122.
+
+```
+program VestingRecord;
+plutus v3
+purpose spending
+type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
+params Context: ScriptContext of VestingDatum
+redeemer _
+begin
+  require Context.Tx.SignedBy(Context.Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);
+  accept
+end.
+```
+
+`of <Record>` is optional — a program that never reads the datum omits it —
+and `redeemer` became a family: `_` ignores, `redeemer Claimant: bytes|int`
+binds.
+
+The lane reported `make test` failing at `karda_migration:8: no installed
+table artifact`. That is stale `_build` install residue in its worktree, the
+same thing two lanes hit last round; the controller's merged tree runs green.
+
+### The finding worth keeping: a typo must not become a literal
+
+PasCard deliberately keeps the literal-plus-bound mix — which the backend
+pins as supported — *outside* the record surface, and refuses bare-identifier
+operands (`PASC-E2308`). The reasoning is worth recording because it
+generalises: in a surface where `Context.Datum.beneficiary` is a binding
+reference, admitting a bare identifier as a literal key means a misspelled
+binding name silently becomes a baked-in constant. The program still
+compiles, still passes outcome tests against matching fixtures, and rejects
+the real key on chain.
+
+That is the same failure the AdaBasic case-folding bug produced by another
+route, and the same one the no-baked-constant assertion catches after the
+fact. PasCard's answer prevents it at the grammar instead. If per-deployment
+cosigners are wanted in this surface, the safe way in is a quoted-string
+operand (`SignedBy("cust")`), which the grammar can already distinguish.
+
+## The API pass (commit 4808e560)
+
+Five findings arrived across the four lanes; three concerned the purpose gate
+and were closed together.
+
+1. **Six purposes, not two.** `guard_purpose` and `Purpose_gate.purpose`
+   carried only Spending and Minting, so four frontends each wrote the same
+   located refusal for the other four V3 purposes. The gate checks a
+   constructor tag and a field count; every purpose has both. All six now.
+2. **`declare_purpose`.** The gate was reachable only as a side effect of a
+   leg that wanted something else, so a minting policy of pure signature
+   checks could not state its purpose at its true cost. CardaLog and Karda
+   both refused to compile one rather than mis-gate it. The gate alone is now
+   an entry point.
+3. **The precedence rules disagreed.** `finish` keeps the outermost explicit
+   guard; `with_decoded_context` let its callback's guard beat the `~purpose`
+   it requires, so a mandatory declaration was silently ignored. They now
+   agree. Behaviour-preserving for every existing caller, since all pass a
+   purpose matching their inner legs; the case it fixes is the one AdaBasic's
+   record surface hits.
+
+Left open, deliberately:
+
+- **A bound-integer equality leg** (AdaBasic). "The redeemer must equal
+  exactly N" is only expressible by abusing `dispatch_redeemer_int`, which is
+  branch-shaped and takes compile-time tags. Additive, wanted, not urgent.
+- **A bare redeemer value cannot be referenced by name** (Karda). Record
+  redeemers work; a name-based surface has nothing to bind a whole-redeemer
+  value to. Partly a surface question rather than an API one.
+- **Site `stable_name` uniqueness has no API help** (CardaLog), so every
+  frontend hand-rolls index suffixes for repeated legs.
