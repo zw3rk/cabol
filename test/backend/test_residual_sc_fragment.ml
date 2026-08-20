@@ -3709,6 +3709,68 @@ let test_minting_policy_is_bound _ =
   assert_failure_eval arts
     (spending_context ~tx_id:"tx" ~out_index:0 ~signatories:[ "pol" ])
 
+(** The policy the projections existed for but could not express.
+
+    "The redeemer must name the output this script is spending" is a
+    bound-to-bound comparison: neither the redeemer nor the TxOutRef is known
+    when the script is compiled, so no check against a constant can state it.
+    Before the equality leg, the only consumer of a bound value was signer
+    membership, so this had to be written as "did the transaction id sign the
+    transaction?" — which type-checks and means nothing. *)
+let redeemer_must_name_the_spent_output () =
+  let sc = scope () in
+  F.with_spending_ref_field ~scope:sc ~context_var:"ctx" ~index:0
+    ~element:F.Datum_bytes ~site:(site "eq-ref" 120)
+    ~reject:"spending ref unreadable"
+    ~body:(fun txid ->
+      F.with_redeemer_value ~purpose:F.Guard_spending ~scope:sc
+        ~context_var:"ctx" ~element:F.Datum_bytes ~site:(site "eq-red" 121)
+        ~reject:"redeemer unreadable"
+        ~body:(fun claimed ->
+          let done_f = get (F.unit_success ~scope:sc ~site:(site "eq-fin" 122)) in
+          F.bound_bytes_equal ~scope:sc ~context_var:"ctx" ~left_var:claimed
+            ~right:(`Bound txid) ~site:(site "eq-cmp" 123)
+            ~reject:"the redeemer does not name the output being spent"
+            ~success:done_f))
+
+let test_bound_to_bound_equality _ =
+  let fragment = get (redeemer_must_name_the_spent_output ()) in
+  let arts, _ = assert_artifacts fragment "bound_equality.uplc" in
+  (* Neither side is in the program. *)
+  assert_bool "no transaction id is baked in"
+    (not (uplc_contains arts "746131"));
+  let ctx ~tx_id ~redeemer =
+    with_redeemer_bytes redeemer
+      (spending_context ~tx_id ~out_index:0 ~signatories:[])
+  in
+  assert_success_eval arts (ctx ~tx_id:"ta1" ~redeemer:"ta1");
+  assert_failure_eval arts (ctx ~tx_id:"ta1" ~redeemer:"tb2");
+  (* Same artifact, a different output: the redeemer must follow it. *)
+  assert_success_eval arts (ctx ~tx_id:"tb2" ~redeemer:"tb2");
+  assert_failure_eval arts (ctx ~tx_id:"tb2" ~redeemer:"ta1")
+
+(** Equality against a literal closes the other half: "the redeemer must be
+    exactly N", which was previously only expressible by abusing the
+    branch-shaped [dispatch_redeemer_int]. *)
+let test_bound_int_equals_literal _ =
+  let sc = scope () in
+  let fragment =
+    get
+      (F.with_spending_ref_field ~scope:sc ~context_var:"ctx" ~index:1
+         ~element:F.Datum_int ~site:(site "eqi-ref" 124)
+         ~reject:"ref index unreadable"
+         ~body:(fun ix ->
+           let done_f = get (F.unit_success ~scope:sc ~site:(site "eqi-fin" 125)) in
+           F.bound_int_equal ~scope:sc ~context_var:"ctx" ~left_var:ix
+             ~right:(`Literal 3) ~site:(site "eqi-cmp" 126)
+             ~reject:"this script only spends output 3" ~success:done_f))
+  in
+  let arts, _ = assert_artifacts fragment "bound_int_equality.uplc" in
+  assert_success_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:3 ~signatories:[]);
+  assert_failure_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:4 ~signatories:[])
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -3776,6 +3838,8 @@ let suite =
          >:: test_purpose_precedence_agrees;
          "spending TxOutRef txid is bound" >:: test_spending_ref_is_bound;
          "spending TxOutRef index is bound" >:: test_spending_ref_index_is_bound;
-         "minting CurrencySymbol is bound" >:: test_minting_policy_is_bound ]
+         "minting CurrencySymbol is bound" >:: test_minting_policy_is_bound;
+         "bound-to-bound equality" >:: test_bound_to_bound_equality;
+         "bound integer equals a literal" >:: test_bound_int_equals_literal ]
 
 let () = run_test_tt_main suite

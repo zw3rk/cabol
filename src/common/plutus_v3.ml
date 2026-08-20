@@ -76,6 +76,34 @@ module ScriptInfo = struct
   module Minting = struct
     let currency_symbol_idx = 0
   end
+
+  (* The remaining four purposes had no submodule here, so Ledger_v3 carried
+     hand-written indices for them while Spending and Minting took theirs from
+     this file. A module whose justification is that indices live in one place
+     cannot have four of six variants outside that guarantee — reported by the
+     PasCard lane and correct. *)
+
+  (** RewardingScript fields: Constr 2 [Credential] *)
+  module Rewarding = struct
+    let credential_idx = 0
+  end
+
+  (** CertifyingScript fields: Constr 3 [Integer, TxCert] *)
+  module Certifying = struct
+    let index_idx = 0
+    let certificate_idx = 1
+  end
+
+  (** VotingScript fields: Constr 4 [Voter] *)
+  module Voting = struct
+    let voter_idx = 0
+  end
+
+  (** ProposingScript fields: Constr 5 [Integer, ProposalProcedure] *)
+  module Proposing = struct
+    let index_idx = 0
+    let procedure_idx = 1
+  end
 end
 
 (** POSIXTimeRange = Interval POSIXTime

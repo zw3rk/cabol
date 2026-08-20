@@ -13,6 +13,19 @@ type purpose =
   | Voting
   | Proposing
 
+let purpose_of_variant_name name =
+  match Cabol_common.Ledger_v3.variant_ci name with
+  | None -> None
+  | Some v -> (
+      match v.Cabol_common.Ledger_v3.variant_name with
+      | "Minting" -> Some Minting
+      | "Spending" -> Some Spending
+      | "Rewarding" -> Some Rewarding
+      | "Certifying" -> Some Certifying
+      | "Voting" -> Some Voting
+      | "Proposing" -> Some Proposing
+      | _ -> None)
+
 let script_info_tag = function
   | Minting -> P.ScriptInfo.minting_tag
   | Spending -> P.ScriptInfo.spending_tag

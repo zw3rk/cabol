@@ -254,6 +254,41 @@ val declare_purpose :
   success:fragment ->
   (fragment, error) result
 
+(** {1 Comparing bound values}
+
+    The projections bind values, but until now the only checks consuming a
+    bound one were signer membership and the validity bound — so a surface
+    could offer [ctx.spending.ref] and then do nothing with it. Three lanes
+    reported that: two refused to surface the path rather than lead somewhere
+    dead, and one made it work through membership, which type-checks and asks
+    a question nobody wants.
+
+    Equality is what makes a projection the start of a policy: the redeemer
+    must name the output being spent, the minted token must be under this
+    script's own policy, the redeemer must equal exactly N. The right-hand
+    side is either a literal or another bound value, so bound-to-bound
+    comparisons — neither side known at compile time — are expressible. *)
+
+val bound_bytes_equal :
+  scope:scope ->
+  context_var:string ->
+  left_var:string ->
+  right:[ `Literal of bytes | `Bound of string ] ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val bound_int_equal :
+  scope:scope ->
+  context_var:string ->
+  left_var:string ->
+  right:[ `Literal of int | `Bound of string ] ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {1 Binding the other ScriptInfo variant fields}
 
     The datum was the first variant field that could be bound rather than only

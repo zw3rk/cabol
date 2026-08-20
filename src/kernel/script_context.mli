@@ -65,6 +65,19 @@ type purpose =
   | Voting
   | Proposing
 
+(** The purpose a [Ledger_v3] ScriptInfo variant name selects.
+
+    Every frontend that implements narrowing needs this — a source narrows
+    [ctx.script] to a variant, and the backend gate takes a purpose — and
+    every frontend was writing its own copy. It maps names rather than
+    shapes, so a copy could not drift silently, but it is a mapping between
+    two modules the controller owns.
+
+    Case-insensitive, because surfaces spell it their own way: [SPENDING],
+    [spending] and [Spending] all name the same variant and none is more
+    correct than the others. *)
+val purpose_of_variant_name : string -> purpose option
+
 (** ScriptInfo Constr tag for [purpose] (0..5). *)
 val script_info_tag : purpose -> int
 

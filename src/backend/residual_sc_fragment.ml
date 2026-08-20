@@ -2182,6 +2182,62 @@ let declare_purpose ~purpose ~scope ~context_var ~site ~reject ~success =
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = purpose })
 
+(** {1 Comparing bound values}
+
+    Three lanes reported the same gap from three angles. The projections bind
+    values, but the only checks that consume a bound one are signer membership
+    and the validity bound — so a surface could offer [ctx.spending.ref] and
+    then do nothing with it. CardaLog and PasCard refused to surface the path
+    at all rather than lead somewhere dead; Karda made it work through
+    membership, which type-checks and asks a question nobody wants ("did the
+    transaction id sign the transaction?"). My own test for the projection did
+    the same thing, with a comment admitting it was a stand-in.
+
+    What was missing is equality. These compare a bound value against a
+    literal or against another bound value, which is what makes a projection
+    the start of a policy rather than a dead end: the redeemer must name the
+    output being spent, the minted token must be under this script's own
+    policy, the redeemer must equal exactly N. *)
+
+let compare_bound_core ~sp ~left ~right ~equal_k ~equal ~reject ~success prim =
+  Cps_builder.letcont sp equal_k [ equal ]
+    (Cps_builder.if_ sp (v sp equal) success.body
+       (Cps_builder.error sp reject))
+    (Cps_builder.prim sp prim [ left; right ] equal_k)
+
+(** Accept iff two bound byte strings are equal. *)
+let bound_bytes_equal ~scope ~context_var ~left_var ~right ~site ~reject
+    ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context left_var in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let* equal_k = fresh b ~role:"bound_bytes_equal_k" ~index:0 site in
+  let* equal = fresh b ~role:"bound_bytes_equal" ~index:0 site in
+  let right_term =
+    match right with `Literal value -> bytes sp value | `Bound name -> v sp name
+  in
+  Ok
+    (finish b
+       (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
+          ~equal ~reject ~success C.PEqualsByteString))
+
+(** Accept iff two bound integers are equal. *)
+let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context left_var in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let* equal_k = fresh b ~role:"bound_int_equal_k" ~index:0 site in
+  let* equal = fresh b ~role:"bound_int_equal" ~index:0 site in
+  let right_term =
+    match right with `Literal n -> i sp n | `Bound name -> v sp name
+  in
+  Ok
+    (finish b
+       (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
+          ~equal ~reject ~success C.PEq))
+
 (** {1 Binding the other ScriptInfo variant fields}
 
     The datum was the first field of a ScriptInfo variant that could be bound

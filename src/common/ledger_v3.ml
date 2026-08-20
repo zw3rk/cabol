@@ -121,17 +121,25 @@ let script_info =
             ty = Maybe_of (Element Data) } ] };
     { variant_name = "Rewarding"; variant_tag = P.ScriptInfo.rewarding_tag;
       variant_fields =
-        [ { name = "credential"; index = 0; ty = Element Data } ] };
+        [ { name = "credential"; index = P.ScriptInfo.Rewarding.credential_idx;
+            ty = Element Data } ] };
     { variant_name = "Certifying"; variant_tag = P.ScriptInfo.certifying_tag;
       variant_fields =
-        [ { name = "index"; index = 0; ty = Element Integer };
-          { name = "certificate"; index = 1; ty = Element Data } ] };
+        [ { name = "index"; index = P.ScriptInfo.Certifying.index_idx;
+            ty = Element Integer };
+          { name = "certificate";
+            index = P.ScriptInfo.Certifying.certificate_idx;
+            ty = Element Data } ] };
     { variant_name = "Voting"; variant_tag = P.ScriptInfo.voting_tag;
-      variant_fields = [ { name = "voter"; index = 0; ty = Element Data } ] };
+      variant_fields =
+        [ { name = "voter"; index = P.ScriptInfo.Voting.voter_idx;
+            ty = Element Data } ] };
     { variant_name = "Proposing"; variant_tag = P.ScriptInfo.proposing_tag;
       variant_fields =
-        [ { name = "index"; index = 0; ty = Element Integer };
-          { name = "procedure"; index = 1; ty = Element Data } ] } ]
+        [ { name = "index"; index = P.ScriptInfo.Proposing.index_idx;
+            ty = Element Integer };
+          { name = "procedure"; index = P.ScriptInfo.Proposing.procedure_idx;
+            ty = Element Data } ] } ]
 
 let records =
   [ script_context; tx_info; tx_out_ref; interval; tx_out; tx_in_info ]
@@ -147,6 +155,24 @@ let field_of def name =
 
 let variant_field_of def name =
   List.find_opt (fun f -> String.equal f.name name) def.variant_fields
+
+let ci a b = String.equal (String.lowercase_ascii a) (String.lowercase_ascii b)
+
+let record_names () = List.map (fun r -> r.record_name) records
+let variant_names () = List.map (fun v -> v.variant_name) script_info
+
+let record_ci name =
+  List.find_opt (fun r -> ci r.record_name name) records
+
+let variant_ci name =
+  List.find_opt (fun v -> ci v.variant_name name) script_info
+
+let field_ci def name = List.find_opt (fun f -> ci f.name name) def.fields
+
+let variant_field_ci def name =
+  List.find_opt (fun f -> ci f.name name) def.variant_fields
+
+let is_ledger_type name = record_ci name <> None || variant_ci name <> None
 
 let element_name = function
   | Bytes -> "Bytes"

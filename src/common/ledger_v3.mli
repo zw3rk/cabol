@@ -76,6 +76,32 @@ val variant : string -> variant_def option
 val field_of : record_def -> string -> field option
 val variant_field_of : variant_def -> string -> field option
 
+(** {2 Lookups}
+
+    This module was written as a description and is used as a lookup service.
+    Three lanes each had to add the same accessors on top of it — a
+    case-insensitive bridge, because surfaces case-fold and these compared
+    exactly, and a way to ask whether a name is the ledger's at all. Four
+    copies of that is the multiplication this module exists to prevent, so the
+    lookups belong here.
+
+    The case-insensitive forms are what a surface wants: AdaBasic writes
+    [CTX.TX.SIGNATORIES] and Karda writes [ctx.tx.signatories] for the same
+    field, and neither spelling is more correct than the other. *)
+
+val record_names : unit -> string list
+val variant_names : unit -> string list
+
+val is_ledger_type : string -> bool
+(** Whether [name] names a ledger record or variant, case-insensitively. A
+    surface uses this to refuse a source that tries to declare one: the
+    ledger's types are supplied by the version, not the author's to define. *)
+
+val record_ci : string -> record_def option
+val variant_ci : string -> variant_def option
+val field_ci : record_def -> string -> field option
+val variant_field_ci : variant_def -> string -> field option
+
 val element_name : element -> string
 (** The ledger's name for an element type, for diagnostics. A surface should
     print its own spelling and may use this to explain it. *)
