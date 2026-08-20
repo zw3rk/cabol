@@ -194,30 +194,30 @@ let empty_context =
 
 (** {2 LINKAGE parameter role classification}
 
-    LINKAGE SECTION parameters are classified by suffix convention:
-    names ending with DATUM, REDEEMER, or CONTEXT map to the corresponding
-    V3 ScriptContext components. *)
+    The convention itself lives in {!Cabol_common.Linkage_role}, because the
+    validator needs the same answer to refuse a name that claims the wrong
+    role. These are aliases so the transform reads as it did. *)
 
-type linkage_role = LDatum | LRedeemer | LContext
+type linkage_role = Cabol_common.Linkage_role.t
 
-let classify_linkage_param name =
-  let upper = String.uppercase_ascii name in
-  if String.ends_with ~suffix:"DATUM" upper then Some LDatum
-  else if String.ends_with ~suffix:"REDEEMER" upper then Some LRedeemer
-  else if String.ends_with ~suffix:"CONTEXT" upper then Some LContext
-  else None
+let ldatum : linkage_role = Cabol_common.Linkage_role.Datum
+let classify_linkage_param = Cabol_common.Linkage_role.classify
 
 (** Assign LINKAGE parameters to V3 ScriptContext roles.
-    Phase 1: classify all params by name suffix (DATUM/REDEEMER/CONTEXT).
+    Phase 1: classify all params by name suffix (DATUM/REDEEMER/TRANSACTION).
     Phase 2: for unmatched params, assign from unclaimed roles in default
-    order [LDatum; LRedeemer; LContext] — matching the CABOL convention
-    of datum-first, redeemer-second, context-third declarations. *)
+    order [LDatum; LRedeemer; LTransaction].
+
+    The default order is the historical CABOL declaration convention —
+    datum, redeemer, transaction — which is the V1/V2 argument order rather
+    than the V3 field order [TxInfo; Redeemer; ScriptInfo]. It survives only
+    as a fallback for items whose names claim no role. *)
 let assign_linkage_roles param_names =
   let classified = List.map (fun name ->
     (name, classify_linkage_param name)
   ) param_names in
   let claimed = List.filter_map snd classified in
-  let default_order = [LDatum; LRedeemer; LContext] in
+  let default_order = Cabol_common.Linkage_role.default_order in
   let unclaimed = List.filter (fun r -> not (List.mem r claimed)) default_order in
   let _remaining, result = List.fold_left (fun (avail, acc) (name, matched) ->
     match matched with
@@ -225,7 +225,7 @@ let assign_linkage_roles param_names =
     | None ->
       match avail with
       | role :: rest -> (rest, (name, role) :: acc)
-      | [] -> ([], (name, LDatum) :: acc)
+      | [] -> ([], (name, ldatum) :: acc)
   ) (unclaimed, []) classified in
   List.rev result
 

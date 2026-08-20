@@ -65,7 +65,7 @@
            05 NEW-PUBLISHED  PIC S9(18) USAGE COMP-5.
            05 ADMIN-SIG      PIC X(64).
       *
-       01 FEED-CONTEXT.
+       01 FEED-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -35,7 +35,7 @@
        01 MINT-DATUM.
           05 FILLER               PIC X(1).
       *
-       01 NFT-CONTEXT.
+       01 NFT-TRANSACTION.
           05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 20 TIMES.
              10 SCR-INPUT-TX-HASH PIC X(32).
              10 SCR-INPUT-TX-IDX  PIC 9(5).

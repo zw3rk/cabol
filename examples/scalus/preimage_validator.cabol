@@ -25,7 +25,7 @@
        01 PREIMAGE-REDEEMER.
           05 PREIMAGE         PIC X(32).
       *
-       01 PREIMAGE-CONTEXT.
+       01 PREIMAGE-TRANSACTION.
           05 SIGNATORIES FIELD-INDEX SIGNATORIES
                          PIC X(28) OCCURS 10 TIMES.
       *

@@ -55,7 +55,7 @@
       *    agnostic to the encoding).
            05 PROPOSAL-ID     PIC X(28).
            05 VOTER-PKH       PIC X(28).
-       01 VRP-CONTEXT.
+       01 VRP-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

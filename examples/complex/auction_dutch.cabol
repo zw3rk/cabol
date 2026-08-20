@@ -80,7 +80,7 @@
           05 BUYER-PKH        PIC X(28).
           05 BID-AMOUNT       PIC S9(18) USAGE COMP-5.
       *
-       01 DUTCH-CONTEXT.
+       01 DUTCH-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

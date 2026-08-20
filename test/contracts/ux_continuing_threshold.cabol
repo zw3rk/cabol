@@ -36,7 +36,7 @@
           05 UX-B PIC S9(18) USAGE COMP-5.
        01 UX-REDEEMER.
           05 FILLER PIC X(1).
-       01 UX-CONTEXT.
+       01 UX-TRANSACTION.
           05 FILLER PIC X(1).
 
        PROCEDURE DIVISION.

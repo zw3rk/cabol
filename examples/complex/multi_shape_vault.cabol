@@ -57,7 +57,7 @@
           05 FILLER PIC X(1).
        01 VAULT-REDEEMER.
           05 PREIMAGE           PIC X(32).
-       01 VAULT-CONTEXT.
+       01 VAULT-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

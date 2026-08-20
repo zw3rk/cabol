@@ -40,7 +40,7 @@
        01 VESTING-REDEEMER.
           05 WITHDRAW-AMOUNT    PIC S9(18) USAGE COMP-5.
       *
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

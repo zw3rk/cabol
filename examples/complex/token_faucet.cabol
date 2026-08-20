@@ -37,7 +37,7 @@
        01 FAUCET-REDEEMER.
           05 CLAIMANT-PKH        PIC X(28).
       *
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

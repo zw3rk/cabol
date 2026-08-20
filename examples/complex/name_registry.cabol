@@ -94,7 +94,7 @@
           05 NEW-OWNER-PKH           PIC X(28).
           05 NEW-RESOLVED-PKH        PIC X(28).
       *
-       01 NAME-CONTEXT.
+       01 NAME-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

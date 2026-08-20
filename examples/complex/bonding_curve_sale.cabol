@@ -80,7 +80,7 @@
           05 DELTA-TOKENS        PIC S9(18) USAGE COMP-5.
           05 DELTA-LOVELACE      PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-CONTEXT.
+       01 POOL-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

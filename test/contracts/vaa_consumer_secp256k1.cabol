@@ -68,7 +68,7 @@
            05 SIG-2           PIC X(64).
            05 IDX-3           PIC 9(1).
            05 SIG-3           PIC X(64).
-       01 VAA-CONTEXT.
+       01 VAA-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

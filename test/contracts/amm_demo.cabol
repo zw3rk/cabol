@@ -83,7 +83,7 @@
           05 PROPOSED-NEW-A    PIC S9(18) USAGE COMP-5.
           05 PROPOSED-NEW-B    PIC S9(18) USAGE COMP-5.
       *
-       01 AMM-CONTEXT.
+       01 AMM-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

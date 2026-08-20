@@ -4665,9 +4665,9 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
                           ?(ref_input_bindings = []) body =
   let module P = Cabol_common.Plutus_v3 in
   let assignments = assign_linkage_roles linkage_param_names in
-  let ctx_var = find_role_name assignments LContext "v3ctx" in
-  let rdr_var = find_role_name assignments LRedeemer "v3redeemer" in
-  let datum_var = find_role_name assignments LDatum "v3datum" in
+  let ctx_var = find_role_name assignments Cabol_common.Linkage_role.Transaction "v3ctx" in
+  let rdr_var = find_role_name assignments Cabol_common.Linkage_role.Redeemer "v3redeemer" in
+  let datum_var = find_role_name assignments Cabol_common.Linkage_role.Datum "v3datum" in
 
   let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
       ~tag_error ~body =

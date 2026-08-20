@@ -34,7 +34,7 @@
              88 CLAIM-ACTION    VALUE 0.
              88 CANCEL-ACTION   VALUE 1.
       *
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

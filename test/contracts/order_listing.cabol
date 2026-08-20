@@ -55,7 +55,7 @@
               88 ACTION-CANCEL    VALUE 0.
               88 ACTION-MATCH     VALUE 1.
       *
-       01 ORDER-CONTEXT.
+       01 ORDER-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

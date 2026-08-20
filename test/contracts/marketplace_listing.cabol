@@ -73,7 +73,7 @@
               88 ACTION-BUY       VALUE 0.
               88 ACTION-CANCEL    VALUE 1.
       *
-       01 LISTING-CONTEXT.
+       01 LISTING-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -39,7 +39,7 @@
              88 UNSTAKE-TOKENS VALUE 1.
              88 CLAIM-REWARDS  VALUE 2.
       *
-       01 STAKING-CONTEXT.
+       01 STAKING-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

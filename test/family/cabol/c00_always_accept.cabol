@@ -13,7 +13,7 @@
           05 FILLER PIC X(1).
        01 CONTRACT-REDEEMER.
           05 FILLER PIC X(1).
-       01 CONTRACT-CONTEXT.
+       01 CONTRACT-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

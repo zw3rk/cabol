@@ -29,7 +29,7 @@
           05 PRESENT-1      PIC 9(1).
           05 PRESENT-2      PIC 9(1).
       *
-       01 TEST-CONTEXT.
+       01 TEST-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

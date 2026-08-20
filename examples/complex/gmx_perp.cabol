@@ -132,7 +132,7 @@
           05 PAYOUT-TRADER       PIC S9(18) USAGE COMP-5.
           05 LIQUIDATOR-PKH      PIC X(28).
       *
-       01 PERP-CONTEXT.
+       01 PERP-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

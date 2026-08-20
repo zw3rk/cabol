@@ -30,7 +30,7 @@
           05 OWNER-PKH  PIC X(28).
        01 UX-REDEEMER.
           05 FILLER     PIC X(1).
-       01 UX-CONTEXT.
+       01 UX-TRANSACTION.
           05 FILLER     PIC X(1).
 
        PROCEDURE DIVISION.

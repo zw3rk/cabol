@@ -103,7 +103,7 @@
           05 AMOUNT              PIC S9(18) USAGE COMP-5.
           05 NEW-ROOT            PIC X(32).
       *
-       01 REGISTRY-CONTEXT.
+       01 REGISTRY-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

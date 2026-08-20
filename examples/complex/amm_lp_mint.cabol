@@ -56,7 +56,7 @@
        01 LP-REDEEMER.
           05 FILLER             PIC X(1).
       *
-       01 LP-CONTEXT.
+       01 LP-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -42,7 +42,7 @@
        01 CERT-REDEEMER.
           05 ADMIN-PKH         PIC X(28).
       *
-       01 CERT-CONTEXT.
+       01 CERT-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

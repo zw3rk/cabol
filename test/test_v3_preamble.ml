@@ -82,7 +82,7 @@ LINKAGE SECTION.
    05 FILLER PIC X(1).
 01 TEST-REDEEMER.
    05 FILLER PIC X(1).
-01 TEST-CONTEXT.
+01 TEST-TRANSACTION.
    05 FILLER PIC X(1).
 
 PROCEDURE DIVISION.
@@ -333,7 +333,7 @@ LINKAGE SECTION.
    05 FILLER PIC X(1).
 01 SPEND-REDEEMER.
    05 FILLER PIC X(1).
-01 SPEND-CONTEXT.
+01 SPEND-TRANSACTION.
    05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
    05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
    05 SCR-REFERENCE-INPUTS FIELD-INDEX REFERENCE-INPUTS OCCURS 2 TIMES.
@@ -363,7 +363,7 @@ END CONTRACT S02A-decode-once-consuming-wrappers.
         ~printer:string_of_int
         ~msg:"validated raw TxInfo linkage role must be decoded exactly once"
         1
-        (count_raw_txinfo_decodes "SPEND-CONTEXT" cps.body);
+        (count_raw_txinfo_decodes "SPEND-TRANSACTION" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"INPUTS cache must remain a live CPS binding"

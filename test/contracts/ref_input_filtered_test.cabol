@@ -28,7 +28,7 @@
           05 FILLER PIC X(1).
        01 STATE-REDEEMER.
           05 FILLER PIC X(1).
-       01 STATE-CONTEXT.
+       01 STATE-TRANSACTION.
           05 FILLER PIC X(1).
        01 PRICE-FEED.
           05 FEED-ROUND PIC S9(18) USAGE COMP-5.

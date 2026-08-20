@@ -51,7 +51,7 @@
 
 (test
  (name test_validation)
- (libraries cabol_parser cabol_validation ounit2 str)
+ (libraries cabol_parser cabol_common cabol_validation ounit2 str)
  (modules test_validation))
 
 (test

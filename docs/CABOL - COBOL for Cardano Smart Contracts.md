@@ -109,13 +109,13 @@ This division is the heart of the contract's data architecture. It provides a ri
 * **LINKAGE SECTION**: This is the most critical adaptation. In COBOL, this section defines data passed in from an external program. In CABOL, it defines the formal interface of the validator script, specifying the structure of the three arguments passed to it from the Cardano node: the Datum, the Redeemer, and the Script Context. All validation logic operates on the data defined here.  
   * 01 DATUM-RECORD. Defines the structure of the on-chain state.  
   * 01 REDEEMER-RECORD. Defines the structure of the user's intended action.  
-  * 01 SCRIPT-CONTEXT-RECORD. Provides a structured, COBOL-like view of the transaction context (TxInfo). It would contain fields like SCR-INPUTS, SCR-OUTPUTS, SCR-SIGNATORIES, and SCR-VALID-RANGE, each of which could be a group item with its own detailed structure.  
+  * 01 SCRIPT-TRANSACTION. Provides a structured, COBOL-like view of the transaction context (TxInfo). It would contain fields like SCR-INPUTS, SCR-OUTPUTS, SCR-SIGNATORIES, and SCR-VALID-RANGE, each of which could be a group item with its own detailed structure.  
 * **WORKING-STORAGE SECTION**: This section functions identically to its COBOL counterpart. It is used to declare any temporary variables, constants, or data structures needed for calculations and logic within the PROCEDURE DIVISION. For example, a developer might construct a record here representing the expected output of a transaction before asserting its correctness.  
 * **The PICTURE (PIC) Clause**: The PIC clause remains the cornerstone of data definition, providing a precise schema for every elementary data item. It maps directly to Cardano's underlying Plutus data types, bringing COBOL's strict data typing to the blockchain.  
   * 05 LOVELACE-AMOUNT PIC S9(18) USAGE IS COMPUTATIONAL-5. This defines a 64-bit signed integer for representing Lovelace amounts. COMPUTATIONAL-5 (or COMP-5) is a common COBOL extension for native binary integers, making it a suitable mapping.  
   * 05 PUBKEY-HASH PIC X(56). A standard Cardano public key hash is 28 bytes, which is represented as 56 hexadecimal characters. PIC X is the natural type for this alphanumeric string.  
   * 05 ASSET-NAME PIC X(64). The maximum length of a native asset name is 32 bytes, represented as 64 hexadecimal characters.  
-  * The OCCURS clause is used to define lists, such as the list of signatories or UTXOs within the SCRIPT-CONTEXT-RECORD. For example:  
+  * The OCCURS clause is used to define lists, such as the list of signatories or UTXOs within the SCRIPT-TRANSACTION. For example:  
     `05 SCR-SIGNATORIES OCCURS 10 TIMES INDEXED BY SIG-IDX.`  
        `10 SCR-SIGNATORY-PKH PIC X(56).`
 
@@ -125,7 +125,7 @@ This division contains the executable code that determines the validity of a tra
 The core design choice is to make the PROCEDURE DIVISION a sequence of assertions. While the syntax remains imperative and procedural, its ultimate effect is to build a set of conditions that must all be true. If the program flow completes without triggering an explicit failure, the transaction is considered valid (True).
 
 * **Implicit Return Value**: Execution begins at the first paragraph and proceeds sequentially. If the logic completes without encountering a REJECT TRANSACTION statement, the script implicitly returns True.  
-* **Reconciling Paradigms**: A key challenge is that a validator cannot *change* state; it can only *validate* a proposed state change. CABOL resolves this by having the programmer use familiar imperative verbs (MOVE, COMPUTE, ADD) to construct a *description* of the expected new state within a WORKING-STORAGE record. Then, a new declarative verb, ASSERT, is used to compare this constructed description against the actual transaction outputs provided in the SCRIPT-CONTEXT-RECORD. This approach preserves the procedural feel of COBOL while adhering strictly to the immutable, functional logic of the eUTXO model. It allows a developer to think "calculate the new balance and store it," but the code actually generates a check: "is the balance in the output UTXO equal to this calculated value?"  
+* **Reconciling Paradigms**: A key challenge is that a validator cannot *change* state; it can only *validate* a proposed state change. CABOL resolves this by having the programmer use familiar imperative verbs (MOVE, COMPUTE, ADD) to construct a *description* of the expected new state within a WORKING-STORAGE record. Then, a new declarative verb, ASSERT, is used to compare this constructed description against the actual transaction outputs provided in the SCRIPT-TRANSACTION. This approach preserves the procedural feel of COBOL while adhering strictly to the immutable, functional logic of the eUTXO model. It allows a developer to think "calculate the new balance and store it," but the code actually generates a check: "is the balance in the output UTXO equal to this calculated value?"  
 * **Repurposed and New Verbs**:  
   * **Control Flow**: IF...ELSE...END-IF and EVALUATE...WHEN...END-EVALUATE are used for conditional logic and handling different Redeemer actions, respectively.  
   * **Data Manipulation**: MOVE copies data, for example, from the LINKAGE SECTION to WORKING-STORAGE for processing. COMPUTE, ADD, SUBTRACT perform arithmetic operations.  
@@ -181,7 +181,7 @@ This table defines the precise semantics of the key verbs in the PROCEDURE DIVIS
 | :---- | :---- | :---- | :---- |
 | VALIDATE SIGNATURE OF \<pkh\> | A PIC X(56) variable or literal. | traceIfFalse "Signature missing" (txSignedBy scriptContext.txInfo \<pkh\>) | Checks if the transaction was signed by the specified public key hash. |
 | VALIDATE TIME-RANGE IS {AFTER | BEFORE} \<time\> | A PIC S9(18) variable or literal (POSIX time). | traceIfFalse "Time validation failed" (from \<time\> contains scriptContext.txInfo.txInfoValidRange) | Checks if the transaction's validity interval respects the given time boundary. |
-| INSPECT \<list\> TALLYING \<counter\> FOR \<item\> | A list from SCRIPT-CONTEXT-RECORD, a numeric counter, and an item to find. | A loop or higher-order function (foldr, filter) over the corresponding list in TxInfo. | Iterates through a list in the transaction context (e.g., inputs, outputs, signatories) and counts occurrences of a specific item. |
+| INSPECT \<list\> TALLYING \<counter\> FOR \<item\> | A list from SCRIPT-TRANSACTION, a numeric counter, and an item to find. | A loop or higher-order function (foldr, filter) over the corresponding list in TxInfo. | Iterates through a list in the transaction context (e.g., inputs, outputs, signatories) and counts occurrences of a specific item. |
 | ASSERT OUTPUT \<n\> MATCHES \<record\> | An integer literal and a WORKING-STORAGE record. | Field-by-field comparison of (txInfoOutputs scriptContext.txInfo)\!\! \<n\> with the values in the \<record\>. | The core state transition validation verb. Ensures a specific output UTXO has the correct address, value, and datum as constructed in the program's working storage. |
 | ASSERT MINTED-VALUE IS \<value-record\> | A WORKING-STORAGE record representing a token bundle. | Comparison of txInfoMint scriptContext.txInfo with the provided value record. | Validates that the transaction is minting or burning the exact set of tokens specified. |
 | REJECT TRANSACTION | An optional string literal. | error () (or traceError \<literal\>) | Immediately halts execution and causes the validator to fail. The BECAUSE clause provides a debug trace. |
@@ -224,7 +224,7 @@ A vesting contract is a fundamental financial primitive that locks funds for a s
           `05 FILLER               PIC X(1).`  
       `*`  
       `* SCRIPT CONTEXT PROVIDES ACCESS TO TRANSACTION DETAILS.`  
-       `01 SCRIPT-CONTEXT-RECORD.`  
+       `01 SCRIPT-TRANSACTION.`  
           `05 SCR-SIGNATORIES OCCURS 10 TIMES.`  
              `10 SCR-SIGNATORY-PKH PIC X(56).`  
           `05 SCR-VALID-RANGE.`  
@@ -255,7 +255,7 @@ A vesting contract is a fundamental financial primitive that locks funds for a s
   * **LINKAGE SECTION**: This is the crucial part. It defines the three arguments passed to the validator.  
     * VESTING-DATUM is a record that holds the two parameters of the vesting schedule: the BENEFICIARY-PKH (the 56-character hex string of the beneficiary's public key hash) and the DEADLINE-TIMESTAMP (a 64-bit integer representing the POSIX time after which funds are available). This datum is created and attached to the UTXO when the funds are initially locked in the contract.  
     * VESTING-REDEEMER is defined but unused (FILLER), as this simple contract only has one possible action (withdrawal), so no specific user intent needs to be passed.  
-    * SCRIPT-CONTEXT-RECORD defines the parts of the transaction context that this script needs to inspect: the list of signatories (SCR-SIGNATORIES) and the start of the validity range (SCR-RANGE-START).  
+    * SCRIPT-TRANSACTION defines the parts of the transaction context that this script needs to inspect: the list of signatories (SCR-SIGNATORIES) and the start of the validity range (SCR-RANGE-START).  
 * **PROCEDURE DIVISION**: This section contains the two simple but powerful validation rules.  
   * The paragraph VALIDATE-VESTING-WITHDRAWAL contains the entire logic.  
   * The statement VALIDATE SIGNATURE OF BENEFICIARY-PKH is a high-level CABOL verb. The compiler translates this into code that iterates through the SCR-SIGNATORIES list from the script context and checks if the BENEFICIARY-PKH value from the VESTING-DATUM is present. If not, the script fails.  
@@ -294,7 +294,7 @@ This contract is a minting policy, not a spending validator. Its purpose is to c
        `01 MINT-DATUM.`  
           `05 FILLER               PIC X(1).`  
       `*`  
-       `01 SCRIPT-CONTEXT-RECORD.`  
+       `01 SCRIPT-TRANSACTION.`  
           `05 SCR-INPUTS OCCURS 20 TIMES.`  
              `10 SCR-INPUT-TX-HASH  PIC X(64).`  
              `10 SCR-INPUT-TX-INDEX PIC 9(5).`  
@@ -371,7 +371,7 @@ This contract implements a common security pattern: a shared wallet where funds 
           `05 FILLER                  PIC X(1).`  
       `*`  
       `* SCRIPT CONTEXT PROVIDES THE LIST OF ACTUAL SIGNATORIES.`  
-       `01 SCRIPT-CONTEXT-RECORD.`  
+       `01 SCRIPT-TRANSACTION.`  
           `05 SCR-SIGNATORIES OCCURS 10 TIMES.`  
              `10 SCR-SIGNATORY-PKH   PIC X(56).`  
       `*`  
@@ -405,7 +405,7 @@ This contract implements a common security pattern: a shared wallet where funds 
   * **WORKING-STORAGE SECTION**: Defines a counter (WS-SIGNATURE-COUNT) to track valid signatures.  
   * **LINKAGE SECTION**:  
     * MULTISIG-DATUM is the key component. It uses the OCCURS 3 TIMES clause to define a list containing the three public key hashes of the authorized signers. This datum is set when the multi-sig wallet is created.  
-    * SCRIPT-CONTEXT-RECORD defines the SCR-SIGNATORIES list, which will be provided by the Cardano node and contains the public key hashes of everyone who actually signed the spending transaction.  
+    * SCRIPT-TRANSACTION defines the SCR-SIGNATORIES list, which will be provided by the Cardano node and contains the public key hashes of everyone who actually signed the spending transaction.  
 * **PROCEDURE DIVISION**:  
   * The logic uses a classic COBOL PERFORM VARYING loop, which is functionally equivalent to a for loop. It iterates from 1 to 3\.  
   * Inside the loop, the statement IF SCR-SIGNATORIES CONTAINS SIGNER-PKH(WS-SIGNER-INDEX) is a conceptual CABOL feature. It checks if the SIGNER-PKH from the datum at the current index exists anywhere within the SCR-SIGNATORIES list from the context.  

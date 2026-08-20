@@ -53,7 +53,7 @@
              88 ACT-RELEASE      VALUE 0.
              88 ACT-TIMEOUT      VALUE 1.
       *
-       01 ESCROW-CONTEXT.
+       01 ESCROW-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

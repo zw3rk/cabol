@@ -56,7 +56,7 @@
        01 BLS-REDEEMER.
            05 MSG       PIC X(32).
            05 AGG-SIG   PIC X(96).
-       01 BLS-CONTEXT.
+       01 BLS-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

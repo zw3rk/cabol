@@ -34,7 +34,7 @@
           05 FILLER PIC X(1).
        01 BM-REDEEMER.
           05 FILLER PIC X(1).
-       01 BM-CONTEXT.
+       01 BM-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

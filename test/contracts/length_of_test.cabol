@@ -17,7 +17,7 @@
           05 FILLER PIC X(1).
        01 D-REDEEMER.
           05 FILLER PIC X(1).
-       01 D-CONTEXT.
+       01 D-TRANSACTION.
           05 SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
              10 SIG-PKH PIC X(28).
       *

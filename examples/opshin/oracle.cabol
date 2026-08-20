@@ -44,7 +44,7 @@
           05 NEW-VALUE         PIC S9(18) USAGE COMP-5.
           05 NEW-TIMESTAMP     PIC S9(18) USAGE COMP-5.
       *
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 FILLER            PIC X(1).
       *
        PROCEDURE DIVISION.

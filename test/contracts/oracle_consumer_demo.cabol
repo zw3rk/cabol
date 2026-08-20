@@ -30,7 +30,7 @@
            05 OWNER-PKH        PIC X(28).
        01 LOCK-REDEEMER.
            05 FILLER PIC X(1).
-       01 LOCK-CONTEXT.
+       01 LOCK-TRANSACTION.
            05 FILLER PIC X(1).
       *
       * Oracle feed datum shape — must match oracle_feed.cabol exactly.

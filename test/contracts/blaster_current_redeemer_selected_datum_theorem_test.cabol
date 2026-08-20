@@ -15,7 +15,7 @@
           05 BENEFICIARY-PKH PIC X(56).
        01 SPEND-REDEEMER.
           05 FILLER PIC X(1).
-       01 SPEND-CONTEXT.
+       01 SPEND-TRANSACTION.
           05 FILLER PIC X(1).
       *
        VERIFICATION DIVISION.

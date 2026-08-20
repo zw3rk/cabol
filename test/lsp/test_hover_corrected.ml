@@ -21,7 +21,7 @@ let test_content = {|       IDENTIFICATION DIVISION.
           05 TAX-RATE PIC 9(5).
        01 PAYMENT-REDEEMER.
           05 PAYMENT PIC 9(10).
-       01 PAYMENT-CONTEXT.
+       01 PAYMENT-TRANSACTION.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY PIC X(56).
@@ -61,7 +61,7 @@ let test_corrected_content () =
         "TAX-RATE";
         "PAYMENT-REDEEMER";
         "PAYMENT";
-        "PAYMENT-CONTEXT";
+        "PAYMENT-TRANSACTION";
         "TX-INFO";
         "SIGNATORIES";
         "SIGNATORY";

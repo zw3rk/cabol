@@ -15,7 +15,7 @@
           05 OUTPUT-VALUE PIC S9(18) USAGE COMP-5.
        01 SPEND-REDEEMER.
           05 FILLER PIC X(1).
-       01 SPEND-CONTEXT.
+       01 SPEND-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

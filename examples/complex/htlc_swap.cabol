@@ -52,7 +52,7 @@
              88 ACT-REFUND          VALUE 1.
           05 PREIMAGE               PIC X(32).
       *
-       01 HTLC-CONTEXT.
+       01 HTLC-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -67,7 +67,7 @@
           05 INPUT-AMOUNT    PIC S9(18) USAGE COMP-5.
           05 MIN-OUTPUT      PIC S9(18) USAGE COMP-5.
       *
-       01 AMM-CONTEXT.
+       01 AMM-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

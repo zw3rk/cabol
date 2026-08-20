@@ -27,7 +27,7 @@
        01 STAKE-REDEEMER.
           05 FILLER             PIC X(1).
       *
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -89,7 +89,7 @@
           05 NEW-SIGNER-2        PIC X(28).
           05 NEW-THRESHOLD       PIC S9(18) USAGE COMP-5.
       *
-       01 VAULT-CONTEXT.
+       01 VAULT-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

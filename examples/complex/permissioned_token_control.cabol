@@ -113,7 +113,7 @@
           05 DELTA                   PIC S9(18) USAGE COMP-5.
           05 NEW-PKH                 PIC X(28).
       *
-       01 CONTROL-CONTEXT.
+       01 CONTROL-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -103,7 +103,7 @@
           05 AGG-SIG               PIC X(96).
           05 NEW-APK               PIC X(48).
       *
-       01 ORACLE-CONTEXT.
+       01 ORACLE-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

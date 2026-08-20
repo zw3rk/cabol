@@ -98,12 +98,12 @@ class of bug entirely.
 
 ---
 
-## Critical Bucket #2 — Custom `01 SCRIPT-CONTEXT. 05 TX-INFO. 10 …` doesn't match Plutus V3
+## Critical Bucket #2 — Custom `01 SCRIPT-TRANSACTION. 05 TX-INFO. 10 …` doesn't match Plutus V3
 
 Most examples declare the script context as a custom record:
 
 ```cobol
-01 SCRIPT-CONTEXT.
+01 SCRIPT-TRANSACTION.
    05 TX-INFO.
       10 SIGNATORIES OCCURS 10 TIMES.
          15 SIGNATORY PIC X(56).
@@ -127,7 +127,7 @@ already supports this — `test/contracts/length_of_test.cabol`
 demonstrates the canonical pattern:
 
 ```cobol
-01 D-CONTEXT.
+01 D-TRANSACTION.
    05 SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
       10 SIG-PKH PIC X(28).
 ```
@@ -461,7 +461,7 @@ perform_post_loop_test) demonstrating the new compiler features.
 - `examples/plutarch/stake_validator` (withdraw-zero pattern)
 
 **Hard** — need substantial restructuring (NFT mints have
-custom-shape SCRIPT-CONTEXT that doesn't match V3 mint shape):
+custom-shape SCRIPT-TRANSACTION that doesn't match V3 mint shape):
 - `examples/aiken/nft_minting` + 5 other `*/nft_minting` /
   `*/token_minting` contracts
 - `examples/aiken/fortuna` (mining contract — Cardano-specific)

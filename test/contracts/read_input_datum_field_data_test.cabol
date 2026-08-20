@@ -28,7 +28,7 @@
           05 EXPECTED-CHILD PIC S9(18) USAGE COMP-5.
        01 TEST-REDEEMER.
           05 FILLER PIC X(1).
-       01 TEST-CONTEXT.
+       01 TEST-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

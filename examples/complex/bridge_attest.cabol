@@ -97,7 +97,7 @@
           05 NEW-PK-1              PIC X(32).
           05 NEW-PK-2              PIC X(32).
       *
-       01 BRIDGE-CONTEXT.
+       01 BRIDGE-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

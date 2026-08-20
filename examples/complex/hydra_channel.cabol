@@ -97,7 +97,7 @@
           05 SIG-1                PIC X(64).
           05 SIG-2                PIC X(64).
       *
-       01 HEAD-CONTEXT.
+       01 HEAD-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -23,7 +23,7 @@
            05 DUMMY-FIELD PIC X(1).
        01 REDEEMER-ACTION.
            05 ACTION-CODE PIC X(1).
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
            05 CONTEXT-DATA PIC X(1).
       *
        PROCEDURE DIVISION.

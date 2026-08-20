@@ -42,7 +42,7 @@
           05 FILLER             PIC X(1).
        01 CR-REDEEMER.
           05 FILLER             PIC X(1).
-       01 CR-CONTEXT.
+       01 CR-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

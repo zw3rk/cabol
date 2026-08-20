@@ -23,7 +23,7 @@
           05 FILLER           PIC X(1).
       *
       * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 SIGNATORIES FIELD-INDEX SIGNATORIES
                          PIC X(28) OCCURS 10 TIMES.
       *

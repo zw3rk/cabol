@@ -36,7 +36,7 @@
           05 FILLER PIC X(1).
        01 D-REDEEMER.
           05 FILLER PIC X(1).
-       01 D-CONTEXT.
+       01 D-TRANSACTION.
           05 FILLER PIC X(1).
       *
       * Shape declaration matching the SELECT above. The preamble's

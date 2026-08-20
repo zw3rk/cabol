@@ -55,7 +55,7 @@
           05 FILLER PIC X(1).
        01 PROP-REDEEMER.
           05 ADMIN-PKH           PIC X(28).
-       01 PROP-CONTEXT.
+       01 PROP-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

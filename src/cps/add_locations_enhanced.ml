@@ -355,12 +355,12 @@ let build_enhanced_loc_map program =
   ) [] dd.working_storage in
   
   (* Collect from data division. Each linkage record's level-01
-     name (e.g. VESTING-DATUM, VESTING-CONTEXT) is added alongside
+     name (e.g. VESTING-DATUM, VESTING-TRANSACTION) is added alongside
      the subordinates so [span_final_complete.find_loc] can resolve
      LINKAGE parameters in the V3 preamble back to the LINKAGE
      SECTION line they were declared on. Without this the level-01
      names fall through to the program-level loc and every
-     [Variable(VESTING_CONTEXT)] span in the UPLC degenerates to the
+     [Variable(VESTING_TRANSACTION)] span in the UPLC degenerates to the
      IDENTIFICATION DIVISION position. *)
   let data_locs =
     let ws_locs = List.fold_left collect_data_entry_locs [] dd.working_storage in

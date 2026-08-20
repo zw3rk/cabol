@@ -40,7 +40,7 @@
           05 FILLER             PIC X(1).
        01 OUTCOME-REDEEMER.
           05 FILLER             PIC X(1).
-       01 OUTCOME-CONTEXT.
+       01 OUTCOME-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

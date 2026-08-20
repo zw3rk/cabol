@@ -103,7 +103,7 @@
               88 CHOICE-AGAINST     VALUE 1.
            05 VOTER-PKH          PIC X(28).
       *
-       01 PROP-CONTEXT.
+       01 PROP-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

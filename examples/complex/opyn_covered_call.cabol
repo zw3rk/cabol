@@ -97,7 +97,7 @@
           05 DELTA               PIC S9(18) USAGE COMP-5.
           05 EXERCISER-PKH       PIC X(28).
       *
-       01 POSITION-CONTEXT.
+       01 POSITION-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

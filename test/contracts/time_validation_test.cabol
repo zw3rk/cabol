@@ -17,7 +17,7 @@
           05 START-TIME PIC S9(18).
        01 TIME-REDEEMER.
           05 FILLER PIC X(1).
-       01 TIME-CONTEXT.
+       01 TIME-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

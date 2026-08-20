@@ -37,7 +37,7 @@
        01 PURCHASE-REDEEMER.
           05 AMOUNT-TO-BUY         USAGE IS TOKEN-AMOUNT.
       *
-       01 SALE-CONTEXT.
+       01 SALE-TRANSACTION.
           05 TX-TIMESTAMP          USAGE IS TIMESTAMP.
           05 BUYER-SIGNATURE       USAGE IS PKH.
       *
@@ -50,7 +50,7 @@
            MOVE END-TIME OF SALE-DATUM TO SALE-END-TIME.
       *
       * Check sale is still active
-           IF TX-TIMESTAMP OF SALE-CONTEXT > SALE-END-TIME
+           IF TX-TIMESTAMP OF SALE-TRANSACTION > SALE-END-TIME
                REJECT BECAUSE "Sale has ended"
            END-IF.
       *

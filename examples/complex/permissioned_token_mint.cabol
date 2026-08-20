@@ -57,7 +57,7 @@
           05 FILLER             PIC X(1).
        01 PT-REDEEMER.
           05 FILLER             PIC X(1).
-       01 PT-CONTEXT.
+       01 PT-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

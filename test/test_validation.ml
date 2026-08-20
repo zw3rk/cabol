@@ -518,6 +518,78 @@ END CONTRACT midnight-persistent-hash-call.
   let errors = validation_error_codes code in
   assert_has_error "TARGET016" errors
 
+let spending_linkage tx_name =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. linkage-role-test.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 FILLER PIC X(1).
+01 SALE-REDEEMER.
+   05 FILLER PIC X(1).
+01 %s.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        ACCEPT.
+
+END CONTRACT linkage-role-test.
+|} tx_name
+
+(** − The retired CONTEXT suffix must not fall through to positional
+    assignment. It used to name TxInfo, so a source could read
+    [TX-TIMESTAMP OF SALE-CONTEXT] and mean the transaction. *)
+let test_linkage_context_suffix_is_refused _ =
+  let code = spending_linkage "SALE-CONTEXT" in
+  let errors = validation_error_codes code in
+  assert_has_error "LINK003" errors;
+  match Parse.parse_string ~filename:"target.cabol" code with
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+  | Ok prog ->
+      (match Validator.validate_program prog with
+       | Validator.Valid ->
+           assert_failure "SALE-CONTEXT should be refused with LINK003"
+       | Validator.Invalid errs ->
+           let msg =
+             (List.find (fun e -> e.Validator.code = "LINK003") errs)
+               .Validator.message
+           in
+           assert_bool
+             ("LINK003 should advise TRANSACTION, got: " ^ msg)
+             (try
+                ignore (Str.search_forward (Str.regexp_string "TRANSACTION") msg 0);
+                true
+              with Not_found -> false))
+
+(** + The TRANSACTION suffix is the TxInfo role and must validate. *)
+let test_linkage_transaction_suffix_is_accepted _ =
+  let errors = validation_error_codes (spending_linkage "SALE-TRANSACTION") in
+  assert_lacks_error "LINK003" errors
+
+let test_linkage_role_classify _ =
+  let open Cabol_common.Linkage_role in
+  assert_equal ~msg:"DATUM suffix" (Some Datum) (classify "SALE-DATUM");
+  assert_equal ~msg:"REDEEMER suffix" (Some Redeemer) (classify "SALE-REDEEMER");
+  assert_equal ~msg:"TRANSACTION suffix" (Some Transaction)
+    (classify "SALE-TRANSACTION");
+  assert_equal ~msg:"retired CONTEXT suffix is not a role"
+    None (classify "SALE-CONTEXT");
+  assert_equal ~msg:"unclaimed name has no role" None (classify "SCRIPT-TX");
+  (match retired_suffix "SALE-CONTEXT" with
+   | Some _ -> ()
+   | None -> assert_failure "CONTEXT suffix must be retired");
+  assert_equal ~msg:"TRANSACTION is not retired" None
+    (retired_suffix "SALE-TRANSACTION")
+
 let suite =
   "Validation Tests" >::: [
     "test_valid_contract" >:: test_valid_contract;
@@ -549,6 +621,10 @@ let suite =
     >:: test_midnight_rejects_duplicate_entry_point;
     "midnight rejects persistent hash call"
     >:: test_midnight_rejects_persistent_hash_call;
+    "CONTEXT linkage suffix is refused" >:: test_linkage_context_suffix_is_refused;
+    "TRANSACTION linkage suffix is accepted"
+    >:: test_linkage_transaction_suffix_is_accepted;
+    "linkage role classification" >:: test_linkage_role_classify;
   ]
 
 let () =

@@ -315,7 +315,7 @@ Status: shipped in `112ba2b`.
 Many contracts still carry:
 
 ```cobol
-01 SOME-CONTEXT.
+01 SOME-TRANSACTION.
    05 FILLER PIC X(1).
 ```
 

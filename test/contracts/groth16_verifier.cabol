@@ -98,7 +98,7 @@
            05 PROOF-B    PIC X(96).
            05 PROOF-C    PIC X(48).
       *
-       01 GROTH-CONTEXT.
+       01 GROTH-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -53,7 +53,7 @@
        01 CIP68-REDEEMER.
       *    28-byte unique suffix shared by both tokens of the pair.
            05 NFT-SUFFIX      PIC X(28).
-       01 CIP68-CONTEXT.
+       01 CIP68-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

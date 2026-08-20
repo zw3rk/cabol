@@ -43,7 +43,7 @@
           05 NEW-NONCE         PIC X(32).
           05 PROOF             PIC X(32).
       *
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 FILLER            PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -124,7 +124,7 @@
           05 MIN-OUT-A          PIC S9(18) USAGE COMP-5.
           05 MIN-OUT-B          PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-CONTEXT.
+       01 POOL-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

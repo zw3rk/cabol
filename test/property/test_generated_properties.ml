@@ -8875,7 +8875,7 @@ let render_cardano_source_syntax_case syntax_case =
           "   05 RESERVE-B PIC S9(18) USAGE COMP-5.";
           "01 POOL-REDEEMER.";
           "   05 FILLER PIC X(1).";
-          "01 POOL-CONTEXT.";
+          "01 POOL-TRANSACTION.";
           "   05 FILLER PIC X(1).";
           "";
           "PROCEDURE DIVISION.";
@@ -8930,7 +8930,7 @@ let render_cardano_source_syntax_case syntax_case =
           "   05 FILLER PIC X(1).";
           "01 STATE-REDEEMER.";
           "   05 FILLER PIC X(1).";
-          "01 STATE-CONTEXT.";
+          "01 STATE-TRANSACTION.";
           "   05 FILLER PIC X(1).";
           Printf.sprintf "01 %s." binding_name;
           "   05 FEED-ROUND PIC S9(18) USAGE COMP-5.";
@@ -8961,7 +8961,7 @@ let render_cardano_source_syntax_case syntax_case =
             left_operand;
           "01 VESTING-REDEEMER.";
           "   05 FILLER PIC X(1).";
-          "01 VESTING-CONTEXT.";
+          "01 VESTING-TRANSACTION.";
           "   05 FILLER PIC X(1).";
           "";
           "PROCEDURE DIVISION.";
@@ -9003,7 +9003,7 @@ let render_cardano_source_syntax_case syntax_case =
           "   05 FILLER PIC X(1).";
           "01 MAP-REDEEMER.";
           "   05 FILLER PIC X(1).";
-          "01 MAP-CONTEXT.";
+          "01 MAP-TRANSACTION.";
           "   05 FILLER PIC X(1).";
           "";
           "PROCEDURE DIVISION.";
@@ -9052,7 +9052,7 @@ let render_cardano_source_syntax_case syntax_case =
            Printf.sprintf "   05 %s USAGE DATA." scrutinee;
            "01 MATCH-REDEEMER.";
            "   05 FILLER PIC X(1).";
-           "01 MATCH-CONTEXT.";
+           "01 MATCH-TRANSACTION.";
            "   05 FILLER PIC X(1).";
            "";
            "PROCEDURE DIVISION.";

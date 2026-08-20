@@ -12,7 +12,7 @@ In Plutus V3, all scripts now receive a single parameter - the script context - 
 
 ### 2. Flexible LINKAGE SECTION
 
-The LINKAGE SECTION in CABOL has been updated to allow programmers complete flexibility in naming their record structures. There are no longer any hardcoded record names like `DATUM-RECORD`, `REDEEMER-RECORD`, or `SCRIPT-CONTEXT-RECORD`.
+The LINKAGE SECTION in CABOL has been updated to allow programmers complete flexibility in naming their record structures. There are no longer any hardcoded record names like `DATUM-RECORD`, `REDEEMER-RECORD`, or `SCRIPT-TRANSACTION`.
 
 #### Before (Pre-V3):
 ```cobol
@@ -21,7 +21,7 @@ LINKAGE SECTION.
     05 PRICE PIC 9(10).
 01  REDEEMER-RECORD.
     05 ACTION PIC X(10).
-01  SCRIPT-CONTEXT-RECORD.
+01  SCRIPT-TRANSACTION.
     05 TX-INFO.
        10 VALID-RANGE PIC 9(18).
 ```
@@ -29,7 +29,7 @@ LINKAGE SECTION.
 #### After (V3+):
 ```cobol
 LINKAGE SECTION.
-01  SCRIPT-CONTEXT.
+01  SCRIPT-TRANSACTION.
     05 DATUM.
        10 PRICE PIC 9(10).
     05 REDEEMER.
@@ -72,9 +72,9 @@ The CABOL compiler now generates UPLC code that expects a single parameter conta
 
 ### For Existing CABOL Programs
 
-1. **Consolidate LINKAGE SECTION records**: Combine your existing `DATUM-RECORD`, `REDEEMER-RECORD`, and `SCRIPT-CONTEXT-RECORD` into a single record structure.
+1. **Consolidate LINKAGE SECTION records**: Combine your existing `DATUM-RECORD`, `REDEEMER-RECORD`, and `SCRIPT-TRANSACTION` into a single record structure.
 
-2. **Update field references**: If you were accessing fields like `PRICE OF DATUM-RECORD`, update them to match your new structure (e.g., `PRICE OF DATUM OF SCRIPT-CONTEXT`).
+2. **Update field references**: If you were accessing fields like `PRICE OF DATUM-RECORD`, update them to match your new structure (e.g., `PRICE OF DATUM OF SCRIPT-TRANSACTION`).
 
 3. **Remove TRANSACTION SECTION**: Move any fields from TRANSACTION SECTION into your main LINKAGE SECTION record.
 
@@ -125,7 +125,7 @@ CONFIGURATION SECTION.
 
 DATA DIVISION.
 LINKAGE SECTION.
-01  ORACLE-CONTEXT.
+01  ORACLE-TRANSACTION.
     05 ORACLE-DATA.
        10 PRICE PIC 9(18).
        10 TIMESTAMP PIC 9(18).

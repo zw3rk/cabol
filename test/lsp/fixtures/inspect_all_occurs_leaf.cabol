@@ -22,13 +22,13 @@
           05 FILLER PIC X(1).
        01 D-REDEEMER.
           05 FILLER PIC X(1).
-       01 D-CONTEXT.
+       01 D-TRANSACTION.
           05 INPUTS OCCURS 10 TIMES.
              10 INPUT-REF      PIC X(70).
       *
        PROCEDURE DIVISION.
        VALIDATE-INPUTS.
-           INSPECT D-CONTEXT
+           INSPECT D-TRANSACTION
               TALLYING WS-INPUT-COUNT FOR ALL INPUT-REF.
            ACCEPT.
 

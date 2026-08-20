@@ -48,7 +48,7 @@
       *
       * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
       * the V3 preamble; no need to declare subordinates.
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

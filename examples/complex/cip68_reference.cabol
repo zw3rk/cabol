@@ -58,7 +58,7 @@
           05 NEW-NAME              PIC X(8).
           05 NEW-IMAGE             PIC X(32).
       *
-       01 REF-CONTEXT.
+       01 REF-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

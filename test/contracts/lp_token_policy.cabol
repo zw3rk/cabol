@@ -64,7 +64,7 @@
           05 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
           05 MINT-DELTA      PIC S9(18) USAGE COMP-5.
       *
-       01 LP-CONTEXT.
+       01 LP-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

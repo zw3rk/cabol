@@ -110,7 +110,7 @@ clarity, but the generated Plutus V3 validator receives a single on-chain
 **Context** — subset of ScriptContext fields the contract inspects:
 
 ```cobol
-01 VESTING-CONTEXT.
+01 VESTING-TRANSACTION.
    05 SCR-SIGNATORIES OCCURS 10 TIMES.
       10 SCR-SIGNATORY-PKH PIC X(56).
    05 SCR-VALID-RANGE.

@@ -23,7 +23,7 @@
           05 FILLER PIC X(1).
        01 DUMMY-REDEEMER.
           05 FILLER PIC X(1).
-       01 DUMMY-CONTEXT.
+       01 DUMMY-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

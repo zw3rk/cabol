@@ -30,7 +30,7 @@
           05 FILLER PIC X(1).
        01 LST-MINT-REDEEMER.
           05 FILLER PIC X(1).
-       01 LST-MINT-CONTEXT.
+       01 LST-MINT-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

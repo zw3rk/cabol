@@ -39,7 +39,7 @@
              88 CLOSE-ACTION    VALUE 1.
           05 BID-AMOUNT         PIC S9(18) USAGE COMP-5.
       *
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

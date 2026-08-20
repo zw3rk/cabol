@@ -109,7 +109,7 @@
              88 ACT-REDEEM-NO    VALUE 4.
           05 DELTA               PIC S9(18) USAGE COMP-5.
       *
-       01 MARKET-CONTEXT.
+       01 MARKET-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

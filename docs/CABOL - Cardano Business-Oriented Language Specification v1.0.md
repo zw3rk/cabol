@@ -100,7 +100,7 @@ LINKAGE SECTION.
 01  REDEEMER-RECORD.  
     05 ACTION-CHOICE          PIC X(8).
 
-01  SCRIPT-CONTEXT.  
+01  SCRIPT-TRANSACTION.  
     05 TX-INFO.  
        10 TX-VALID-RANGE.  
           15 VALID-FROM        PIC 9(18)V.  
@@ -212,20 +212,20 @@ Consider a simple CABOL statement: VALIDATE SIGNATURE OF BENEFICIARY-PKH.
    \-- Assume check\_sig is a lambda that evaluates to a boolean  
    \-- (force \[ (builtin equalsInteger) ... \])  
    (lam BENEFICIARY-PKH  
-     (lam SCRIPT-CONTEXT  
-       \[ \[ \[ (builtin ifThenElse) (force (check\_sig BENEFICIARY-PKH SCRIPT-CONTEXT)) \]  
+     (lam SCRIPT-TRANSACTION  
+       \[ \[ \[ (builtin ifThenElse) (force (check\_sig BENEFICIARY-PKH SCRIPT-TRANSACTION)) \]  
            (delay (con unit ())) \] \-- M\_rest is just success  
            (delay (error))  
        \]  
      )  
    )
 
-2. **Initial CEK State:** To start evaluation, the machine is in the state: s; ρ ▷ M, where s is the initial empty stack \[\], ρ contains the bindings for BENEFICIARY-PKH and SCRIPT-CONTEXT, and M is the (builtin ifThenElse) application.  
+2. **Initial CEK State:** To start evaluation, the machine is in the state: s; ρ ▷ M, where s is the initial empty stack \[\], ρ contains the bindings for BENEFICIARY-PKH and SCRIPT-TRANSACTION, and M is the (builtin ifThenElse) application.  
 3. **Compute Phase (▷):**  
    * The machine sees the application \[ \[ \[ (builtin ifThenElse) ... \] ... \] ... \]. It pushes frames onto the stack s to remember the arguments it needs to evaluate later.  
    * The stack might look like: \[(delay (error))\] · \[\_(delay (con unit ()))\] · \[\_(builtin ifThenElse)\] · s  
    * The machine now computes the condition: ▷ (force (check\_sig ...)).  
-   * It pushes a (force\_) frame and evaluates (check\_sig ...). This involves further built-in calls (unListData, elem, etc.) on the SCRIPT-CONTEXT.  
+   * It pushes a (force\_) frame and evaluates (check\_sig ...). This involves further built-in calls (unListData, elem, etc.) on the SCRIPT-TRANSACTION.  
    * Eventually, (check\_sig ...) reduces to a value, for instance, \<con bool True\>.  
 4. **Return Phase (◁):**  
    * The machine is in state s' ◁ \<con bool True\>. The top of the stack is the (force\_) frame.  

@@ -82,7 +82,7 @@
              88 ACT-CANCEL       VALUE 1.
           05 NUM-PERIODS         PIC S9(18) USAGE COMP-5.
       *
-       01 SUB-CONTEXT.
+       01 SUB-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

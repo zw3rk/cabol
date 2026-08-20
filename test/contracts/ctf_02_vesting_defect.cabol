@@ -24,7 +24,7 @@
           05 BENEFICIARY-PKH      PIC X(56).
        01 VESTING-REDEEMER.
           05 FILLER               PIC X(1).
-       01 VESTING-CONTEXT.
+       01 VESTING-TRANSACTION.
       *    Bound spending input so product Theorems pin ownTxOutRef ∈
       *    txInfoInputs (without OCCURS, residual Falsifies unbound own).
           05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.

@@ -34,7 +34,7 @@
           05 FILLER             PIC X(1).
        01 OTOKEN-REDEEMER.
           05 FILLER             PIC X(1).
-       01 OTOKEN-CONTEXT.
+       01 OTOKEN-TRANSACTION.
           05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.

@@ -99,7 +99,7 @@
               88 ACTION-CLOSE       VALUE 5.
            05 ACTION-AMOUNT     PIC S9(18) USAGE COMP-5.
       *
-       01 VAULT-CONTEXT.
+       01 VAULT-TRANSACTION.
            05 FILLER PIC X(1).
       *
        01 PRICE-FEED.

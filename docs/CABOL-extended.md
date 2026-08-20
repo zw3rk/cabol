@@ -200,7 +200,7 @@ The complete script context includes purpose and datum/redeemer:
       10 CERT-DATA.
          15 CERT-INDEX  PIC 9(3).
 
-01 SCRIPT-CONTEXT.
+01 SCRIPT-TRANSACTION.
    05 TX-INFO           (as defined above).
    05 SCRIPT-PURPOSE    (as defined above).
 ```
@@ -317,7 +317,7 @@ LINKAGE SECTION.
       88 UPDATE         VALUE "UPDATE".
 
 TRANSACTION SECTION.
-01 SCRIPT-CONTEXT.
+01 SCRIPT-TRANSACTION.
    05 TX-INFO.
       (structure as defined above)
    05 SCRIPT-PURPOSE.

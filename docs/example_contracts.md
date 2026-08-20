@@ -164,7 +164,7 @@ Most CABOL contracts follow this pattern:
 3. PROCEDURE DIVISION - Contract logic
 
 ### Best Practices
-1. Always define the three standard parameters: DATUM, REDEEMER, SCRIPT-CONTEXT
+1. Always define the three standard parameters: DATUM, REDEEMER, SCRIPT-TRANSACTION
 2. Use meaningful field names
 3. Keep validation logic simple and clear
 4. Use REJECT with descriptive error messages

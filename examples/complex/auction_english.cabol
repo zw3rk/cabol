@@ -92,7 +92,7 @@
           05 NEW-BIDDER-PKH   PIC X(28).
           05 NEW-BID          PIC S9(18) USAGE COMP-5.
       *
-       01 AUCTION-CONTEXT.
+       01 AUCTION-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

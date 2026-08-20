@@ -44,7 +44,7 @@
            05 NFT-NAME        PIC X(32).
        01 META-REDEEMER.
            05 FILLER PIC X(1).
-       01 META-CONTEXT.
+       01 META-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

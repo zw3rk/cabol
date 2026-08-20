@@ -31,7 +31,7 @@
            05 EXPECTED-HASH    PIC X(32).
        01 D-REDEEMER.
            05 PAYLOAD          PIC X(5).
-       01 D-CONTEXT.
+       01 D-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

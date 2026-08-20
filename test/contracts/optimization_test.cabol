@@ -34,7 +34,7 @@
           05 FILLER           PIC X(1).
       *
       * SCRIPT CONTEXT
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 TX-INFO.
              10 FEE           PIC 9(9).
       *

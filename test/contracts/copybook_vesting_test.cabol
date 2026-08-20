@@ -37,7 +37,7 @@
              88 CLAIM-ACTION   VALUE "CLAIM".
              88 CANCEL-ACTION  VALUE "CANCEL".
       *
-       01 VESTING-CONTEXT.
+       01 VESTING-TRANSACTION.
           05 TX-INFO.
              10 CURRENT-SLOT   PIC S9(18) USAGE COMP-5.
       *

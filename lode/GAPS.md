@@ -7168,7 +7168,7 @@ parsing but tripping the structural validator with opaque
   side-effect of the level-20 + TCase fixes. Both compile.
 - `examples/plutarch/stake_validator.cabol` (`INPUT_REF_0`) and
   `examples/scalus/preimage_validator.cabol` (`SIGNATORY_0`) — use
-  `INSPECT SCRIPT-CONTEXT TALLYING <counter> FOR ALL <sub-field>`
+  `INSPECT SCRIPT-TRANSACTION TALLYING <counter> FOR ALL <sub-field>`
   where the sub-field is a leaf inside an OCCURS group. COBOL's
   TALLYING expects a scalar comparison value; a leaf-of-OCCURS
   field has no scalar runtime binding, so the codegen silently

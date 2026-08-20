@@ -26,7 +26,7 @@
           05 FILLER            PIC X(1).
       *
       * SCRIPT CONTEXT
-       01 SCRIPT-CONTEXT.
+       01 SCRIPT-TRANSACTION.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 5 TIMES.
                 15 SIGNATORY  PIC X(28).

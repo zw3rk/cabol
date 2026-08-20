@@ -31,7 +31,7 @@
        01 MINT-DATUM.
           05 FILLER               PIC X(1).
       *
-       01 NFT-CONTEXT.
+       01 NFT-TRANSACTION.
           05 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
              10 SCR-MINTED-POLICY PIC X(28).
              10 SCR-MINTED-NAME   PIC X(32).

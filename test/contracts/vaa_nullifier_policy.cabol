@@ -36,7 +36,7 @@
            05 FILLER PIC X(1).
        01 VRN-REDEEMER.
            05 NULLIFIER       PIC X(32).
-       01 VRN-CONTEXT.
+       01 VRN-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

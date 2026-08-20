@@ -76,7 +76,7 @@ let rec access_field_at list_var idx result_var body =
     fallback. *)
 let find_txinfo_var linkage_param_names =
   let assignments = assign_linkage_roles linkage_param_names in
-  find_role_name assignments LContext "v3txInfo"
+  find_role_name assignments Cabol_common.Linkage_role.Transaction "v3txInfo"
 
 (** Extract the field list of a Data Constr via UnConstrData + SndPair. *)
 let unpack_constr_fields data_var result_var body =

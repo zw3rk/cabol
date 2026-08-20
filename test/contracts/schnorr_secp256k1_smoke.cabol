@@ -33,7 +33,7 @@
        01 D-REDEEMER.
            05 MSG      PIC X(32).
            05 SIG      PIC X(64).
-       01 D-CONTEXT.
+       01 D-TRANSACTION.
            05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

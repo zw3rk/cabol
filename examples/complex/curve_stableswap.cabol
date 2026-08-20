@@ -131,7 +131,7 @@
           05 MIN-OUT             PIC S9(18) USAGE COMP-5.
           05 DY-NO-FEE           PIC S9(18) USAGE COMP-5.
       *
-       01 POOL-CONTEXT.
+       01 POOL-TRANSACTION.
           05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.

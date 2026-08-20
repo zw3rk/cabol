@@ -428,8 +428,29 @@ let validate_target_compatibility collector program =
                   "PERSISTENT-HASH is a deterministic intrinsic under MIDNIGHT-ZKIR-V1; use FUNCTION PERSISTENT-HASH(...) instead of CALL."
             | _ -> ()))
 
+(** Refuse a LINKAGE name whose suffix denotes the wrong thing.
+
+    An item ending in CONTEXT was bound to ScriptContext field 0, which is
+    TxInfo — so a source read [TX-TIMESTAMP OF SALE-CONTEXT], saying "of the
+    context" where it meant "of the transaction". Renaming the role alone
+    would not have surfaced this: with CONTEXT no longer matching, such an
+    item falls through to positional assignment and, because the conventional
+    declaration order is datum-redeemer-transaction, lands on the same role
+    and keeps working. It would have been silently right for the wrong reason
+    and silently wrong the moment the order changed. Hence a hard error. *)
+let check_linkage_names collector linkage_records =
+  List.iter
+    (fun (name, loc, _) ->
+      match Cabol_common.Linkage_role.retired_suffix name with
+      | Some advice ->
+          ErrorCollector.add_error collector loc "LINK003"
+            (Printf.sprintf "LINKAGE item %s %s" name advice)
+      | None -> ())
+    linkage_records
+
 (** Validate linkage section *)
 let validate_linkage collector linkage_records =
+  check_linkage_names collector linkage_records;
   (* For blockchain contracts, we expect specific linkage patterns *)
   match linkage_records with
   | [] ->
@@ -438,8 +459,8 @@ let validate_linkage collector linkage_records =
   | [_]
   | [_; _]
   | [_; _; _] ->
-      (* Standard Plutus contract shapes. The context record is
-         optional: the V3 preamble destructures ScriptContext
+      (* Standard Plutus contract shapes. The transaction (TxInfo)
+         record is optional: the V3 preamble destructures ScriptContext
          internally and binds CURRENT-* names directly. *)
       ()
   | _ ->
