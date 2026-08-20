@@ -100,6 +100,29 @@ prove the constructor, reject otherwise — but `as` is one language's word for
 it. Forcing a single keyword across four surfaces would be the same mistake as
 forcing a single argument shape.
 
+**A narrowing opens the variant's fields directly into scope.** After
+narrowing `ctx.script` to Spending, `ref` and `datum` are names; after
+narrowing `datum` to `VestingDatum`, `beneficiary` and `deadline` are names.
+This is the bargain Pascal's `with` has always made: the path is written once,
+at the point where the proof is discharged, instead of at every use. The
+provenance stays visible because the narrowing statement names the path it
+came from, and the scope is bounded by the narrowing's body.
+
+Three rules keep that from becoming the hazard this project has already been
+bitten by twice — a mistyped name silently becoming a literal:
+
+- **An unresolved name is an error, never a literal.** This is the rule
+  PasCard already enforces (`PASC-E2308`) and the one AdaBasic's case-folding
+  bug violated by another route. Opening fields into scope makes bare names
+  common, so it has to hold everywhere, not just where a literal was once
+  plausible.
+- **Shadowing is reported.** An inner narrowing whose field name collides with
+  an outer one is a diagnostic, not a silent rebind. The nesting here is
+  shallow and the collisions would be surprising.
+- **Fields are in scope only inside the narrowing's body.** A narrowing that
+  opened names for the rest of the program would put the reader back to
+  guessing where `beneficiary` came from.
+
 **S-02 stays unavoidable.** A source that names `ctx` must narrow `ctx.script`
 exactly once. That is what states the purpose, so a program cannot be built
 without stating one, and cannot state two.
@@ -116,19 +139,20 @@ arguments and a different context record. The backend already enforces it.
 
 ## Per language
 
-Same shape, four idioms. Note that the Prolog one needs no cast keyword at
-all — narrowing a sum to a variant is what unification already does, and
-failure to unify is already rejection.
+Same shape, four idioms, fields opened directly into scope. Note that the
+Prolog one needs no cast keyword and no scoping rule at all — narrowing a sum
+to a variant is what unification already does, the variables *are* the fields,
+and failure to unify is already rejection.
 
-### PasCard — Pascal's `with`, which is scoped record projection
+### PasCard — Pascal's `with`, which already opens a record into scope
 
 ```pascal
 plutus v3;
 type VestingDatum = record beneficiary: PubKeyHash; deadline: PosixTime end;
 params ctx: ScriptContext;
 begin
-  with ctx.script as Spending do
-    with datum as VestingDatum do
+  with ctx.script as Spending do        { ref, datum now in scope }
+    with datum as VestingDatum do       { beneficiary, deadline now in scope }
       begin
         require ctx.tx.SignedBy(beneficiary);
         require ctx.tx.Validity.StartsAtOrAfter(deadline);
@@ -137,26 +161,28 @@ begin
 end.
 ```
 
-`with` already means "open this record's fields into scope" in Pascal; `as`
-adds the proof obligation. Nesting the two narrowings reads as what it is.
+`with` means "open this record's fields into scope" in Pascal already; `as`
+adds the proof obligation. The two narrowings nest, and the second one reads
+`datum` — a name the first one introduced.
 
-### AdaBasic — `SELECT … AS … INTO`, the statement form
+### AdaBasic — `WITH … AS … / END WITH`, the block form
 
 ```
 PLUTUS V3
 TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME
 CONTEXT CTX AS SCRIPTCONTEXT
-SELECT CTX.SCRIPT AS SPENDING INTO S
-SELECT S.DATUM AS VestingDatum INTO D
-REQUIRE HAS_SIGNER D.beneficiary
-REQUIRE CTX.TX.VALIDITY.FROM >= D.deadline
-ACCEPT
+WITH CTX.SCRIPT AS SPENDING
+  WITH DATUM AS VestingDatum
+    REQUIRE HAS_SIGNER beneficiary
+    REQUIRE CTX.TX.VALIDITY.FROM >= deadline
+    ACCEPT
+  END WITH
+END WITH
 ```
 
-A statement that binds a narrowed view, in the surface's existing
-uppercase-keyword register.
+A block that bounds the scope, in the surface's existing uppercase register.
 
-### CardaLog — unification, no cast at all
+### CardaLog — unification, which is narrowing and binding at once
 
 ```prolog
 :- plutus(v3).
@@ -169,30 +195,30 @@ tx_lower_bound(Ctx, Deadline).
 :- residual_sc.
 ```
 
-The purest form: `spending(_Ref, just(D))` is simultaneously the purpose
-declaration, the Maybe narrowing and the field binding, and a context that
-does not match simply fails — which is exactly the fail-closed semantics the
-other three have to spell out. `_Ref` also shows the TxOutRef is a sibling of
-the datum, which no previous surface made visible.
+The purest form. `spending(_Ref, just(D))` is simultaneously the purpose
+declaration, the `Maybe` narrowing and the field binding; a context that does
+not match simply fails, which is the fail-closed semantics the other three
+have to spell out. `_Ref` also shows the TxOutRef sitting where it really
+sits, as the datum's sibling, which no previous surface made visible.
 
-### Karda — `$`, which is the cast in q/k
+### Karda — `$`, the cast in q/k, as a bare statement
 
 ```
 plutus: v3
 ctx: ScriptContext
-
 VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]
 
-s: Spending $ ctx.script
-d: VestingDatum $ s.datum
+Spending $ ctx.script          / ref, datum now in scope
+VestingDatum $ datum           / beneficiary, deadline now in scope
 
-signed:   d.beneficiary in ctx.tx.signatories
-unlocked: ctx.tx.validity.from >= d.deadline
+signed:   beneficiary in ctx.tx.signatories
+unlocked: ctx.tx.validity.from >= deadline
 require["vesting claim failed"] signed & unlocked
 ```
 
 `$` is q's cast operator, so `Spending $ ctx.script` reads natively to anyone
-who knows the language it is modelled on.
+who knows the language this one is modelled on. As a bare statement rather
+than a binding, it opens scope instead of naming a value.
 
 ## What this costs to implement
 
