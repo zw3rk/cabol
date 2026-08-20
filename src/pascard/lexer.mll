@@ -18,6 +18,7 @@ let keywords =
     [
       ("program", PROGRAM);
       ("params", PARAMS);
+      ("plutus", PLUTUS);
       ("purpose", PURPOSE);
       ("redeemer", REDEEMER);
       ("schema", SCHEMA);

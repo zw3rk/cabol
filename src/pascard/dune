@@ -33,6 +33,7 @@
   residual_sc
   residual_sc_surface
   datum_bound
+  script_record
   recovery_vault
   measurement_tools
   vesting_portfolio

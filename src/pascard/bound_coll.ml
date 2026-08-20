@@ -63,6 +63,8 @@ let to_threshold_program ?(name = "PasCard-threshold-treasury")
               Ast.Accept ) );
     purpose = Some Cabol_kernel.Script_context.Spending;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -211,6 +213,8 @@ let to_sum_threshold_program ?(name = "PasCard-sum-threshold")
     body;
     purpose = Some Cabol_kernel.Script_context.Spending;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];

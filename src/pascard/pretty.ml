@@ -85,6 +85,10 @@ let pp_cardano_predicate = function
       Printf.sprintf "require Context.Tx.SignedBy(Datum.%s)" field
   | Cardano_validity_datum (field, _) ->
       Printf.sprintf "require Context.Validity.StartsAtOrAfter(Datum.%s)" field
+  | Cardano_signed_by_redeemer ->
+      "require Context.Tx.SignedBy(<redeemer>)"
+  | Cardano_validity_redeemer ->
+      "require Context.Validity.StartsAtOrAfter(<redeemer>)"
 
 let rec pp_stmt (s : stmt) : string =
   match s with
@@ -318,6 +322,11 @@ module Wirth = struct
              "datum-bound predicate on field %S needs the typed datum \
               parameter ('params Datum: <Record>; …'), which the host AST \
               does not carry; re-format from source" field)
+    | Cardano_signed_by_redeemer | Cardano_validity_redeemer ->
+        Error
+          "redeemer-bound predicate needs the script-argument record \
+           surface ('redeemer <name>: bytes|int'), which the host AST does \
+           not carry; re-format from source"
 
   let expr_precedence = function
     | Add _ -> 2

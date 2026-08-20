@@ -111,6 +111,8 @@ let expected_program name body : A.program =
     body;
     purpose = None;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];
@@ -173,6 +175,28 @@ let plan_label = function
       in
       Printf.sprintf "Datum_bound(beneficiary=%s,deadline=%s)"
         (bound beneficiary) (bound deadline)
+  | Lower.Script_record { purpose; target; redeemer; signer; validity } ->
+      let operand = function
+        | Lower.Op_none -> "None"
+        | Lower.Op_redeemer -> "redeemer"
+        | Lower.Op_datum (field, index) ->
+            Printf.sprintf "datum(%s,%d)" field index
+      in
+      Printf.sprintf
+        "Script_record(purpose=%s,target=%s,redeemer=%s,signer=%s,validity=%s)"
+        (Cabol_kernel.Script_context.purpose_to_string purpose)
+        (match target with
+         | Ast.Cardano_uplc_v1 -> "v1"
+         | Ast.Cardano_uplc_v2 -> "v2"
+         | Ast.Cardano_uplc_v3 -> "v3")
+        (match redeemer with
+         | Ast.Redeemer_ignored -> "ignored"
+         | Ast.Redeemer_bound { name; element } ->
+             Printf.sprintf "bound(%s:%s)" name
+               (match element with
+                | Ast.Redelem_bytes -> "bytes"
+                | Ast.Redelem_int -> "int"))
+        (operand signer) (operand validity)
 
 let expected_plan_label = function
   | `Claim -> "Scalar(signers=[beneficiary],deadline=1000,paid=None)"

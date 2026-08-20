@@ -17,6 +17,8 @@ let expected_program name body : A.program =
     body;
     purpose = None;
     spending_view = None;
+    script_argument = None;
+    target = None;
     redeemer = None;
     schema = None;
     types = [];

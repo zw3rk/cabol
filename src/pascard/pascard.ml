@@ -10,5 +10,6 @@ module Host_codec = Host_codec
 module Bound_coll = Bound_coll
 module Residual_sc = Residual_sc
 module Datum_bound = Datum_bound
+module Script_record = Script_record
 module Canonical_v2 = Canonical_v2
 include Smoke

@@ -79,6 +79,14 @@ module Ast : sig
     | Cardano_validity_datum of string * int
         (** The validity lower bound is field [snd] (0-based) of the spending
             datum, decoded as an integer, instead of a literal. *)
+    | Cardano_signed_by_redeemer
+        (** The required signer is the bound redeemer
+            ([redeemer <name>: bytes]), decoded at run time, instead of a
+            literal baked into the artifact. *)
+    | Cardano_validity_redeemer
+        (** The validity lower bound is the bound redeemer
+            ([redeemer <name>: int]), decoded at run time, instead of a
+            literal. *)
 
   type stmt =
     | Accept
@@ -104,6 +112,24 @@ module Ast : sig
     | Int of int
     | Bool of bool
     | Opaque
+
+  type target_version =
+    | Cardano_uplc_v1
+    | Cardano_uplc_v2
+    | Cardano_uplc_v3
+
+  type redeemer_element =
+    | Redelem_bytes
+    | Redelem_int
+
+  type script_redeemer =
+    | Redeemer_ignored
+    | Redeemer_bound of { name : string; element : redeemer_element }
+
+  type script_argument = {
+    context_name : string;
+    redeemer : script_redeemer;
+  }
 
   type schema_decl = {
     schema_name : string;
@@ -131,8 +157,10 @@ module Ast : sig
     params : string list;
     body : stmt;
     purpose : Cabol_kernel.Script_context.purpose option;
+    target : target_version option;
     spending_view : Cabol_kernel.Spending.spending_view option;
     redeemer : redeemer_tag option;
+    script_argument : script_argument option;
     schema : schema_decl option;
     types : type_decl list;
     functions : fun_decl list;
@@ -185,6 +213,21 @@ module Lower : sig
             ([Constr 0 [B beneficiary; I deadline]]) at run time, so one
             compiled artifact serves every agreement. Datum-bound legs
             compose with each other only. *)
+    | Script_record of {
+        purpose : Cabol_kernel.Script_context.purpose;
+        target : Ast.target_version;
+        redeemer : Ast.script_redeemer;
+        signer : bound_operand;
+        validity : bound_operand;
+      }
+        (** The script-argument record surface: the signer and validity
+            operands are read from the script argument (datum projection or
+            the bound redeemer), never written as literals. *)
+
+  and bound_operand =
+    | Op_none
+    | Op_datum of string * int
+    | Op_redeemer
 
   type lowered_program =
     | Cps of Cabol_cps.Cps_ast.program
@@ -192,6 +235,28 @@ module Lower : sig
 
   val lower_program : Ast.program -> (lowered_program, string) result
   val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
+end
+
+(** {1 Script-argument record residual (the script argument as a record)} *)
+
+module Script_record : sig
+  (** Compile the [Lower.Script_record] plan — the V3 script argument bound
+      as a named [ScriptContext] record, its datum reached by projection,
+      the redeemer bound or explicitly ignored, and the declared
+      [plutus …] target threaded into [Backend_config.target] (a V1/V2
+      declaration surfaces [BE-E011] from [compile_from_cps]) through
+      [Cabol_backend.Residual_sc_fragment]. Composition keeps the outermost
+      declared purpose: a datum walk records Spending, a redeemer binding
+      carries the program's declared purpose. *)
+
+  val compile :
+    purpose:Cabol_kernel.Script_context.purpose ->
+    target:Ast.target_version ->
+    redeemer:Ast.script_redeemer ->
+    signer:Lower.bound_operand ->
+    validity:Lower.bound_operand ->
+    unit ->
+    Cabol_backend.Compile.compile_outcome
 end
 
 (** {1 Datum-bound residual (one artifact, many agreements)} *)
