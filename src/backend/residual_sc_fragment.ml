@@ -2182,6 +2182,183 @@ let declare_purpose ~purpose ~scope ~context_var ~site ~reject ~success =
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = purpose })
 
+(** {1 Binding the other ScriptInfo variant fields}
+
+    The datum was the first field of a ScriptInfo variant that could be bound
+    rather than only compared. Two others were still checkable-but-not-bindable
+    — the spending TxOutRef, which only ever appeared inside
+    {!minting_authority_input_spent} as a comparison, and the minting
+    CurrencySymbol, which {!minting_policy_is} compares against a constant.
+
+    A surface that presents every variant field as a path needs all of them
+    projectable, otherwise two of the paths it promises have to be refused in
+    each frontend for a reason that lives here.
+
+    Both walks reach ScriptInfo the same way the datum walk does and stop one
+    level higher, and both infer their purpose: a TxOutRef exists only under
+    Spending and a CurrencySymbol only under Minting, so unlike the redeemer
+    there is nothing for the caller to declare. *)
+
+(** Walk ScriptContext to its ScriptInfo field list and hand the binder to the
+    continuation builder. Shared by the two entry points below. *)
+let script_info_fields_prelude b ~sp ~context_var n =
+  let* uc_k = n "ctx_uc_k" in
+  let* pair = n "ctx_pair" in
+  let* snd_k = n "ctx_snd_k" in
+  let* fields = n "ctx_fields" in
+  let* s1_k = n "si_tail1_k" in
+  let* s1 = n "si_tail1" in
+  let* s2_k = n "si_tail2_k" in
+  let* s2 = n "si_tail2" in
+  let* si_k = n "si_k" in
+  let* si = n "si" in
+  let* si_uc_k = n "si_uc_k" in
+  let* si_pair = n "si_pair" in
+  let* si_snd_k = n "si_snd_k" in
+  let* si_fields = n "si_fields" in
+  ignore b;
+  Ok
+    ( si_fields,
+      fun inner ->
+        Cps_builder.letcont sp uc_k [ pair ]
+          (Cps_builder.letcont sp snd_k [ fields ]
+             (Cps_builder.letcont sp s1_k [ s1 ]
+                (Cps_builder.letcont sp s2_k [ s2 ]
+                   (Cps_builder.letcont sp si_k [ si ]
+                      (Cps_builder.letcont sp si_uc_k [ si_pair ]
+                         (Cps_builder.letcont sp si_snd_k [ si_fields ] inner
+                            (Cps_builder.prim sp C.PSndPair [ v sp si_pair ]
+                               si_snd_k))
+                         (Cps_builder.prim sp C.PUnConstrData [ v sp si ]
+                            si_uc_k))
+                      (Cps_builder.prim sp C.PHeadList [ v sp s2 ] si_k))
+                   (Cps_builder.prim sp C.PTailList [ v sp s1 ] s2_k))
+                (Cps_builder.prim sp C.PTailList [ v sp fields ] s1_k))
+             (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
+          (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k) )
+
+let spending_ref_role = "spending_ref_value"
+
+(** The binder [with_spending_ref_field] introduces, computable in advance. *)
+let spending_ref_binder ~scope ~site ~index =
+  binder_name ~scope ~site ~role:spending_ref_role ~index
+
+(** Bind a field of the spending TxOutRef: field 0 is the transaction id as
+    bytes, field 1 the output index as an integer.
+
+    [TxOutRef] is [Constr 0 [TxId; Integer]] here, the teaching encoding of
+    DEF-011 rather than the ledger's wrapped form. Records the Spending gate,
+    since only that variant carries a TxOutRef. *)
+let with_spending_ref_field ~scope ~context_var ~index ~element ~site ~reject
+    ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if index < 0 then
+    error ~code:"A4G-E-REF-INDEX"
+      (Printf.sprintf "TxOutRef field index must not be negative, got %d" index)
+  else
+    let bound = spending_ref_binder ~scope ~site ~index in
+    let* success = body bound in
+    let* b = builder ~scope ~context_var ~success [ site ] in
+    let sp = span site in
+    let n role = fresh b ~role:("spending_ref_" ^ role) ~index site in
+    let* si_fields, wrap = script_info_fields_prelude b ~sp ~context_var n in
+    let* ref_k = n "ref_k" in
+    let* ref_data = n "ref" in
+    let* r_uc_k = n "ref_uc_k" in
+    let* r_pair = n "ref_pair" in
+    let* r_snd_k = n "ref_snd_k" in
+    let* r_fields = n "ref_fields" in
+    let* list_k = n "field_list_k" in
+    let* field_list = n "field_list" in
+    let* data_k = n "field_data_k" in
+    let* field_data = n "field_data" in
+    let* value_k = n "value_k" in
+    let* value_name = bind_downstream_name b ~role:spending_ref_role ~index site in
+    let* () =
+      if String.equal value_name bound then Ok ()
+      else
+        error ~code:"A4G-E-REF-BINDER"
+          "TxOutRef binder name disagreed with the reserved name"
+    in
+    let* to_field = tails b site ~from_var:r_fields ~n:index ~k:list_k in
+    let decode =
+      match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
+    in
+    let body_term =
+      wrap
+        (Cps_builder.letcont sp ref_k [ ref_data ]
+           (Cps_builder.letcont sp r_uc_k [ r_pair ]
+              (Cps_builder.letcont sp r_snd_k [ r_fields ]
+                 (Cps_builder.letcont sp list_k [ field_list ]
+                    (Cps_builder.letcont sp data_k [ field_data ]
+                       (Cps_builder.letcont sp value_k [ value_name ]
+                          success.body
+                          (Cps_builder.prim sp decode [ v sp field_data ]
+                             value_k))
+                       (Cps_builder.prim sp C.PHeadList [ v sp field_list ]
+                          data_k))
+                    to_field)
+                 (Cps_builder.prim sp C.PSndPair [ v sp r_pair ] r_snd_k))
+              (Cps_builder.prim sp C.PUnConstrData [ v sp ref_data ] r_uc_k))
+           (Cps_builder.prim sp C.PHeadList [ v sp si_fields ] ref_k))
+    in
+    Ok
+      (finish b body_term
+         ~spending_guard:
+           { guard_context_var = context_var; guard_site = site;
+             guard_reject = reject; guard_purpose = Guard_spending })
+
+let minting_policy_role = "minting_policy_value"
+
+(** The binder [with_minting_policy] introduces, computable in advance. *)
+let minting_policy_binder ~scope ~site =
+  binder_name ~scope ~site ~role:minting_policy_role ~index:0
+
+(** Bind this script's own CurrencySymbol.
+
+    {!minting_policy_is} compares it against a constant; this binds it, so a
+    policy can use its own symbol as a value — checking that the token it
+    mints is under its own policy, say. Records the Minting gate, since only
+    that variant carries a CurrencySymbol. *)
+let with_minting_policy ~scope ~context_var ~site ~reject ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  let bound = minting_policy_binder ~scope ~site in
+  let* success = body bound in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role = fresh b ~role:("minting_policy_" ^ role) ~index:0 site in
+  let* si_fields, wrap = script_info_fields_prelude b ~sp ~context_var n in
+  let* data_k = n "policy_data_k" in
+  let* policy_data = n "policy_data" in
+  let* value_k = n "value_k" in
+  let* value_name =
+    bind_downstream_name b ~role:minting_policy_role ~index:0 site
+  in
+  let* () =
+    if String.equal value_name bound then Ok ()
+    else
+      error ~code:"A4G-E-POLICY-BINDER"
+        "CurrencySymbol binder name disagreed with the reserved name"
+  in
+  let body_term =
+    wrap
+      (Cps_builder.letcont sp data_k [ policy_data ]
+         (Cps_builder.letcont sp value_k [ value_name ] success.body
+            (Cps_builder.prim sp C.PUnBData [ v sp policy_data ] value_k))
+         (Cps_builder.prim sp C.PHeadList [ v sp si_fields ] data_k))
+  in
+  Ok
+    (finish b body_term
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_minting })
+
 (** {1 Binding the redeemer}
 
     The redeemer is ScriptContext field 1 and needs no purpose gate of its

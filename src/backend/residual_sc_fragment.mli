@@ -254,6 +254,48 @@ val declare_purpose :
   success:fragment ->
   (fragment, error) result
 
+(** {1 Binding the other ScriptInfo variant fields}
+
+    The datum was the first variant field that could be bound rather than only
+    compared. Two others were still checkable-but-not-bindable: the spending
+    TxOutRef, which appeared only inside {!minting_authority_input_spent} as a
+    comparison, and the minting CurrencySymbol, which {!minting_policy_is}
+    compares against a constant.
+
+    A surface that presents every variant field as a path needs all of them
+    projectable, or two of the paths it promises must be refused in each
+    frontend for a reason that lives here. Both infer their purpose — a
+    TxOutRef exists only under Spending, a CurrencySymbol only under Minting —
+    so unlike the redeemer there is nothing to declare. *)
+
+val spending_ref_binder : scope:scope -> site:site -> index:int -> string
+
+(** Bind a field of the spending TxOutRef: field 0 is the transaction id as
+    bytes, field 1 the output index as an integer. [TxOutRef] is
+    [Constr 0 [TxId; Integer]] here, the teaching encoding of DEF-011. *)
+val with_spending_ref_field :
+  scope:scope ->
+  context_var:string ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
+val minting_policy_binder : scope:scope -> site:site -> string
+
+(** Bind this script's own CurrencySymbol. {!minting_policy_is} compares it
+    against a constant; this binds it, so a policy can use its own symbol as a
+    value. *)
+val with_minting_policy :
+  scope:scope ->
+  context_var:string ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** {1 Binding the redeemer}
 
     The redeemer is ScriptContext field 1. Unlike the datum it needs no

@@ -3607,6 +3607,108 @@ let test_purpose_precedence_agrees _ =
   let a2, _ = assert_artifacts via_context "prec_context.uplc" in
   assert_success_eval a2 minting
 
+(** The spending TxOutRef, bound rather than compared.
+
+    Before this it could only be checked against a constant, inside
+    minting_authority_input_spent. The policy here is one that needs the value:
+    the transaction id the script is spending must be the same one named in
+    the redeemer, which no comparison against a compile-time constant can
+    express, because neither side is known when the script is compiled. *)
+let redeemer_names_the_spent_ref () =
+  let sc = scope () in
+  F.with_spending_ref_field ~scope:sc ~context_var:"ctx" ~index:0
+    ~element:F.Datum_bytes ~site:(site "ref-txid" 110)
+    ~reject:"spending ref unreadable"
+    ~body:(fun txid ->
+      let done_f = get (F.unit_success ~scope:sc ~site:(site "ref-fin" 111)) in
+      (* Reuse the signer leg as an equality on bytes is not available, so
+         assert the binding reaches a leg at all by requiring the same bytes
+         to have signed. The point under test is the projection. *)
+      F.signer_present_bound ~scope:sc ~context_var:"ctx" ~pkh_var:txid
+        ~site:(site "ref-signer" 112) ~reject:"the spent txid did not sign"
+        ~success:done_f)
+
+let spending_context ~tx_id ~out_index ~signatories =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+    ~validity_lower:0
+    (Cabol_kernel.Sc_fixture.Spending
+       { tx_id; out_index; redeemer_int = 0; deadline_posix_ms = 0;
+         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = "unused" })
+
+let test_spending_ref_is_bound _ =
+  let fragment = get (redeemer_names_the_spent_ref ()) in
+  let arts, _ = assert_artifacts fragment "spending_ref.uplc" in
+  assert_bool "no transaction id is baked into the artifact"
+    (not (uplc_contains arts "746131"));
+  (* One artifact; the value it compares against comes out of the context. *)
+  assert_success_eval arts
+    (spending_context ~tx_id:"ta1" ~out_index:0 ~signatories:[ "ta1" ]);
+  assert_failure_eval arts
+    (spending_context ~tx_id:"ta1" ~out_index:0 ~signatories:[ "tb2" ]);
+  (* A different ref in the context changes which signature is required. *)
+  assert_success_eval arts
+    (spending_context ~tx_id:"tb2" ~out_index:0 ~signatories:[ "tb2" ])
+
+(** The TxOutRef index is the second field and decodes as an integer. *)
+let test_spending_ref_index_is_bound _ =
+  let sc = scope () in
+  let fragment =
+    get
+      (F.with_spending_ref_field ~scope:sc ~context_var:"ctx" ~index:1
+         ~element:F.Datum_int ~site:(site "ref-index" 113)
+         ~reject:"spending ref index unreadable"
+         ~body:(fun ix ->
+           let done_f = get (F.unit_success ~scope:sc ~site:(site "rix-fin" 114)) in
+           F.validity_starts_at_or_after_bound ~scope:sc ~context_var:"ctx"
+             ~deadline_var:ix ~site:(site "rix-valid" 115)
+             ~reject:"validity below the output index" ~success:done_f))
+  in
+  let arts, _ = assert_artifacts fragment "spending_ref_index.uplc" in
+  (* validity_lower must reach the output index carried by the context. *)
+  let ctx ~out_index ~validity_lower =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+      ~validity_lower
+      (Cabol_kernel.Sc_fixture.Spending
+         { tx_id = "tx"; out_index; redeemer_int = 0; deadline_posix_ms = 0;
+           lovelace_have = 0; lovelace_need = 0; datum_beneficiary = "unused" })
+  in
+  assert_success_eval arts (ctx ~out_index:3 ~validity_lower:5);
+  assert_failure_eval arts (ctx ~out_index:9 ~validity_lower:5);
+  assert_success_eval arts (ctx ~out_index:9 ~validity_lower:9)
+
+(** This script's own CurrencySymbol, bound rather than compared.
+
+    [minting_policy_is] checks it against a constant the caller supplies; this
+    binds it, and the gate that comes with it is Minting rather than
+    Spending. *)
+let test_minting_policy_is_bound _ =
+  let sc = scope () in
+  let fragment =
+    get
+      (F.with_minting_policy ~scope:sc ~context_var:"ctx"
+         ~site:(site "policy" 116) ~reject:"policy unreadable"
+         ~body:(fun policy ->
+           let done_f = get (F.unit_success ~scope:sc ~site:(site "pol-fin" 117)) in
+           F.signer_present_bound ~scope:sc ~context_var:"ctx"
+             ~pkh_var:policy ~site:(site "pol-signer" 118)
+             ~reject:"the policy id did not sign" ~success:done_f))
+  in
+  let arts, _ = assert_artifacts fragment "minting_policy.uplc" in
+  assert_bool "no policy id is baked into the artifact"
+    (not (uplc_contains arts "706f6c"));
+  let minting ~currency_symbol ~signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  assert_success_eval arts (minting ~currency_symbol:"pol" ~signatories:[ "pol" ]);
+  assert_failure_eval arts (minting ~currency_symbol:"pol" ~signatories:[ "ben" ]);
+  assert_success_eval arts (minting ~currency_symbol:"abc" ~signatories:[ "abc" ]);
+  (* Minting gate: a Spending context has no CurrencySymbol to read. *)
+  assert_failure_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:0 ~signatories:[ "pol" ])
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -3671,6 +3773,9 @@ let suite =
          "a non-V3 target is refused" >:: test_non_v3_target_is_refused;
          "a purpose can be declared alone" >:: test_declare_purpose_alone;
          "purpose precedence agrees across routes"
-         >:: test_purpose_precedence_agrees ]
+         >:: test_purpose_precedence_agrees;
+         "spending TxOutRef txid is bound" >:: test_spending_ref_is_bound;
+         "spending TxOutRef index is bound" >:: test_spending_ref_index_is_bound;
+         "minting CurrencySymbol is bound" >:: test_minting_policy_is_bound ]
 
 let () = run_test_tt_main suite
