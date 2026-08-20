@@ -36,12 +36,15 @@ Three facts the shipped surfaces get wrong:
    ScriptContext field 1. The datum is three levels below: field 2, then the
    Spending variant, then its field 1, then inside a `Maybe`. Presenting them
    as peers states a relationship the ledger does not have.
-2. **The datum is optional.** `Maybe Datum` means a spending script can be
-   invoked with no datum at all. Every shipped surface declares
-   `datum: [fields...]` unconditionally. The lowering does fail closed on a
-   `Nothing` — CardaLog pins exactly that — so nothing is unsound, but the
+2. **The datum is optional, and the surfaces hide it.** `Maybe Datum` means a
+   spending script can be invoked with no datum at all. Every shipped surface
+   declares `datum: [fields...]` unconditionally. The lowering does fail closed
+   on a `Nothing` — CardaLog pins exactly that — so nothing is unsound, but the
    surface claims a guarantee the ledger does not give, and a reader cannot
-   tell that absence is a case they are choosing to reject.
+   tell that rejecting absence is a choice. Once narrowing is the mechanism
+   this stops needing its own feature: the `Maybe` is a sum like any other and
+   getting the datum out of it is the same act as getting Spending out of
+   ScriptInfo.
 3. **The one value the ledger passes has no name.** Karda's projection roots
    are `tx`, `datum` and `redeemer`: three unrelated trees. There is no
    `ScriptContext` anywhere in the surface, so the thing the script is
@@ -71,107 +74,125 @@ ctx : ScriptContext                     -- the one argument
 **One declaration.** A source names the single argument once. Everything else
 is a path from it. No second root.
 
-**The purpose narrows, and narrowing is what makes variant fields reachable.**
-`purpose spending` is not decoration: it selects a branch of a six-way sum, and
-only then do `ctx.spending.ref` and `ctx.spending.datum` exist. Under
-`purpose minting` those names are not in scope and `ctx.minting.policy` is.
-This is already how the S-02 gate behaves at runtime; the surface should say
-the same thing.
+**Narrowing is one concept, and it appears twice.** `ctx.script` is a six-way
+sum; reaching Spending's fields means proving the constructor. `s.datum` is a
+two-way sum (`Maybe`); reaching the datum means proving the constructor. These
+are the same operation, and the backend already implements them the same way —
+the purpose gate checks a tag and an arity, and the datum walk unconstrs the
+`Maybe`. Both reject when the proof fails.
 
-**The datum's optionality is stated, not assumed.** Three forms:
+So the surface needs exactly one idea, not three. There is no `purpose`
+declaration, because narrowing `ctx.script` *is* the purpose declaration: a
+script whose ScriptInfo must be Spending is a spending script, and the S-02
+gate follows from the narrowing rather than from a separate line that has to
+agree with it. And there is no `datum` declaration, because the datum is
+reached by narrowing what the ledger actually hands you.
 
-| declaration | meaning |
-|---|---|
-| `purpose spending` | no datum ascribed; `ctx.spending.datum` is not in scope |
-| `purpose spending datum D` | a datum of shape `D` is **required**; `Nothing` rejects |
-| `purpose spending datum optional D` | absence is a case the program must handle |
+**There is no ignore marker.** With one argument there is nothing to leave
+unbound: a program either writes a path or does not. The earlier marker
+answered a question — "is this argument unused?" — that only exists when there
+are arguments to be unused. Keeping it would preserve the arity fiction this
+design removes. A lint that asserts a script does not depend on the redeemer
+is a reasonable separate feature; it is not part of the argument interface.
 
-The middle form is what every current port wants, and saying `required` out
-loud is the point: the rejection becomes a stated policy rather than an
-accident of the walk.
+**Each language spells the narrowing its own way.** The semantics is fixed —
+prove the constructor, reject otherwise — but `as` is one language's word for
+it. Forcing a single keyword across four surfaces would be the same mistake as
+forcing a single argument shape.
 
-**An ignore marker asserts non-consultation.** With one argument there is
-nothing to leave unbound, so the marker stops being about arity and becomes a
-claim the checker enforces: `ignores ctx.redeemer` means this script reads
-nothing from the redeemer, and projecting it later is an error. That is worth
-keeping — it documents an intentional non-dependency and catches accidental
-coupling — but it is a different thing from the `_x` it was modelled on.
+**S-02 stays unavoidable.** A source that names `ctx` must narrow `ctx.script`
+exactly once. That is what states the purpose, so a program cannot be built
+without stating one, and cannot state two.
 
-**Aliasing keeps paths short.** `ctx.spending.datum.beneficiary` is honest and
-long. A binding (`d: ctx.spending.datum`) shortens it without flattening the
-shape, which is the difference between abbreviation and misrepresentation.
+**Narrowing is the one-armed case of a match.** A script serving several
+purposes wants a real match over `ctx.script` with an arm per variant. The
+single-variant form is the common case and the only one needed now; spelling
+it as narrowing rather than as a declaration means the general form is a
+widening of the same construct rather than a replacement for it.
 
-**The version declaration is unchanged.** It already works and the backend
-already enforces it.
+**The version declaration stays.** It types the argument: under V3 `ctx` is a
+ScriptContext and there is one of it; under V1/V2 there would be three
+arguments and a different context record. The backend already enforces it.
 
 ## Per language
 
-### PasCard
+Same shape, four idioms. Note that the Prolog one needs no cast keyword at
+all — narrowing a sum to a variant is what unification already does, and
+failure to unify is already rejection.
+
+### PasCard — Pascal's `with`, which is scoped record projection
 
 ```pascal
-plutus v3
-type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
-purpose spending datum VestingDatum
-params ctx: ScriptContext
-ignores ctx.redeemer
+plutus v3;
+type VestingDatum = record beneficiary: PubKeyHash; deadline: PosixTime end;
+params ctx: ScriptContext;
 begin
-  let d = ctx.spending.datum;
-  require ctx.tx.SignedBy(d.beneficiary);
-  require ctx.tx.Validity.StartsAtOrAfter(d.deadline);
-  accept
+  with ctx.script as Spending do
+    with datum as VestingDatum do
+      begin
+        require ctx.tx.SignedBy(beneficiary);
+        require ctx.tx.Validity.StartsAtOrAfter(deadline);
+        accept
+      end
 end.
 ```
 
-### AdaBasic
+`with` already means "open this record's fields into scope" in Pascal; `as`
+adds the proof obligation. Nesting the two narrowings reads as what it is.
+
+### AdaBasic — `SELECT … AS … INTO`, the statement form
 
 ```
 PLUTUS V3
 TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME
-PURPOSE SPENDING DATUM VestingDatum
 CONTEXT CTX AS SCRIPTCONTEXT
-IGNORES CTX.REDEEMER
-LET D = CTX.SPENDING.DATUM
+SELECT CTX.SCRIPT AS SPENDING INTO S
+SELECT S.DATUM AS VestingDatum INTO D
 REQUIRE HAS_SIGNER D.beneficiary
 REQUIRE CTX.TX.VALIDITY.FROM >= D.deadline
 ACCEPT
 ```
 
-### CardaLog
+A statement that binds a narrowed view, in the surface's existing
+uppercase-keyword register.
+
+### CardaLog — unification, no cast at all
 
 ```prolog
 :- plutus(v3).
 :- context(Ctx).
-:- purpose(Ctx, spending, datum(vesting_datum)).
-datum_type(vesting_datum, beneficiary::bytes, deadline::int).
-:- ignores(Ctx, redeemer).
 
-spending_datum(Ctx, D),
-field(D, beneficiary, B),
-field(D, deadline, T),
-tx_signed_by(Ctx, B),
-tx_lower_bound(Ctx, T).
+script(Ctx, spending(_Ref, just(D))),
+datum(D, vesting_datum(Beneficiary, Deadline)),
+tx_signed_by(Ctx, Beneficiary),
+tx_lower_bound(Ctx, Deadline).
 :- residual_sc.
 ```
 
-Paths as terms rather than dotted names, because a dotted path is not a Prolog
-term. `spending_datum/2` is the narrowing made relational, which is the same
-statement in this language's grammar.
+The purest form: `spending(_Ref, just(D))` is simultaneously the purpose
+declaration, the Maybe narrowing and the field binding, and a context that
+does not match simply fails — which is exactly the fail-closed semantics the
+other three have to spell out. `_Ref` also shows the TxOutRef is a sibling of
+the datum, which no previous surface made visible.
 
-### Karda
+### Karda — `$`, which is the cast in q/k
 
 ```
 plutus: v3
-purpose: spending datum VestingDatum
 ctx: ScriptContext
-ignores: ctx.redeemer
 
 VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]
 
-d:        ctx.spending.datum
+s: Spending $ ctx.script
+d: VestingDatum $ s.datum
+
 signed:   d.beneficiary in ctx.tx.signatories
 unlocked: ctx.tx.validity.from >= d.deadline
 require["vesting claim failed"] signed & unlocked
 ```
+
+`$` is q's cast operator, so `Spending $ ctx.script` reads natively to anyone
+who knows the language it is modelled on.
 
 ## What this costs to implement
 
@@ -194,6 +215,21 @@ Both are the same missing capability as the datum had before this round: the
 value can be checked but not bound. They are worth closing together, because
 the design says every ScriptInfo variant field is a path, and two of them
 currently are not.
+
+## What this removes
+
+Three declarations from the shipped surfaces disappear, and none of them is
+replaced by anything:
+
+- `purpose:` — the narrowing of `ctx.script` states the purpose, and the S-02
+  gate follows from it. A separate line could disagree with the code; this one
+  cannot.
+- `datum:` — the datum is reached by path and narrowing, like everything else.
+- `ignores:` — there is nothing to ignore when there is nothing to bind.
+
+What is left is one argument, paths from it, and one operation for proving a
+constructor. That is a smaller language than what we shipped, and a more
+truthful one.
 
 ## What this does not change
 
