@@ -3486,6 +3486,36 @@ let test_outermost_purpose_wins _ =
        (vesting_context ~beneficiary:"unused" ~deadline:0
           ~signatories:[ "ben" ] ~validity_lower:2000))
 
+(** A target this backend cannot compile is refused by name.
+
+    The target field existed before this and was never read: it had one
+    variant, so V3 was enforced by being the only thing representable, and a
+    frontend whose source said "plutus v2" had nowhere to put that fact. Now
+    it can carry what the source declared and get one honest error, instead of
+    four frontends each inventing a refusal — and instead of a V2 source
+    silently compiling against V3 walks. *)
+let test_non_v3_target_is_refused _ =
+  let fragment = get (datum_bound_vesting ()) in
+  let locs = get (F.to_source_map_locs ~output_file:"target.uplc" fragment) in
+  let attempt target =
+    let c = config () in
+    Compile.compile_from_cps
+      { c with Backend_config.target } (make_input fragment locs)
+  in
+  List.iter
+    (fun target ->
+      let out = attempt target in
+      assert_bool "a non-V3 target must not produce artifacts"
+        (out.Compile.artifacts = None);
+      assert_bool "the refusal must name the version"
+        (List.exists
+           (fun (d : Diagnostic.t) -> d.code = "BE-E011")
+           out.Compile.diagnostics))
+    [ Backend_config.Cardano_uplc_v1; Backend_config.Cardano_uplc_v2 ];
+  (* ...and V3 still compiles. *)
+  let out = attempt Backend_config.Cardano_uplc_v3 in
+  assert_bool "V3 must still compile" (out.Compile.artifacts <> None)
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -3546,6 +3576,7 @@ let suite =
          "redeemer-bound signer" >:: test_redeemer_bound_signer;
          "redeemer purpose comes from the caller"
          >:: test_redeemer_purpose_comes_from_the_caller;
-         "outermost declared purpose wins" >:: test_outermost_purpose_wins ]
+         "outermost declared purpose wins" >:: test_outermost_purpose_wins;
+         "a non-V3 target is refused" >:: test_non_v3_target_is_refused ]
 
 let () = run_test_tt_main suite

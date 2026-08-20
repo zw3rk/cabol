@@ -3,8 +3,26 @@
     Pure compile policy only: no evaluator / pluc / cost-collection flags
     that would pull external processes into the backend service. *)
 
-(** Compilation target. Only Cardano UPLC V3 is admitted in M1. *)
-type target = Cardano_uplc_v3
+(** Compilation target ledger version.
+
+    Only [Cardano_uplc_v3] compiles. The older versions are representable so
+    that a frontend can carry what its source actually declared and be
+    refused with a diagnostic naming the version, rather than the version
+    being unsayable and the refusal having to be invented in four frontends.
+
+    The difference is not cosmetic. A V1/V2 script is applied to
+    [(datum, redeemer, context)] as three arguments for spending and two for
+    everything else, with [ScriptContext = {txInfo, purpose}]. V3 takes one
+    argument: [ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]], with
+    the datum moved inside the Spending variant of [ScriptInfo]. Every
+    projection in this backend assumes the V3 shape, so admitting a V1/V2
+    target would not be a flag change — it would be a second set of walks. *)
+type target =
+  | Cardano_uplc_v1
+  | Cardano_uplc_v2
+  | Cardano_uplc_v3
+
+val string_of_target : target -> string
 
 type t = {
   target : target;

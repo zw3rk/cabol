@@ -249,6 +249,35 @@ let compile_from_cps_body (config : Backend_config.t)
   let diags_acc : Diagnostic.t list ref = ref [] in
   let add ds = diags_acc := !diags_acc @ ds in
 
+  (* 2. Refuse a target this backend cannot compile.
+
+     Every ScriptContext walk here assumes the V3 shape — one argument,
+     Constr 0 [TxInfo, Redeemer, ScriptInfo], datum inside the Spending
+     variant. A V1/V2 script is applied to two or three arguments with a
+     different context record, so admitting one would not be a flag change
+     but a second set of walks. Refusing by name here means a frontend can
+     carry whatever its source declared and get one honest error, rather than
+     each frontend inventing its own refusal. *)
+  let target_diags =
+    match config.Backend_config.target with
+    | Backend_config.Cardano_uplc_v3 -> []
+    | other ->
+        [ Diagnostic.error ~code:"BE-E011"
+            ~message:
+              (Printf.sprintf
+                 "%s is not supported; this backend compiles Plutus V3 only"
+                 (Backend_config.string_of_target other))
+            ~notes:
+              [ "V3 passes a single ScriptContext argument, with the datum \
+                 inside the Spending variant of ScriptInfo; V1 and V2 pass \
+                 the datum and redeemer as separate arguments." ]
+            ~help:"declare Plutus V3 in the source, or target a V3 ledger"
+            ~origin:Diagnostic.Backend ?language_id ()
+        ]
+  in
+  if target_diags <> [] then outcome_error target_diags
+  else
+
   (* 3. Admit field strategy (BE-E010 under No_fields). *)
   let field_info, field_diags =
     admit_field_strategy ~language_id input.field_strategy input.program

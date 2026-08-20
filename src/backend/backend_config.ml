@@ -1,6 +1,14 @@
 (** Configuration for [Compile.compile_from_cps]. *)
 
-type target = Cardano_uplc_v3
+type target =
+  | Cardano_uplc_v1
+  | Cardano_uplc_v2
+  | Cardano_uplc_v3
+
+let string_of_target = function
+  | Cardano_uplc_v1 -> "Plutus V1"
+  | Cardano_uplc_v2 -> "Plutus V2"
+  | Cardano_uplc_v3 -> "Plutus V3"
 
 type t = {
   target : target;
