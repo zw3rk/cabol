@@ -184,6 +184,13 @@ let rec eval_stmt ~(funs : fun_decl list) (env : env) (s : stmt) :
       | Error m -> Error m
       | Ok (Reject msg) -> Ok (Reject msg)
       | Ok Accept -> eval_stmt ~funs env b)
+  | Narrow { nw_body; _ } ->
+      (* Host-transparent: the narrowing's proof is a residual-route fact
+         (purpose gate / datum walk); host evaluation just runs the body.
+         Narrowing-surface programs evaluate through the residual route —
+         a [Cardano_*_datum]/[_redeemer] require below reports the
+         mismatch if one reaches here. *)
+      eval_stmt ~funs env nw_body
   | Case { scrut; arms; default } -> (
       (* Host-side dispatch: fold the scrutinee to a value. Numeric arms match
          by host equality; [When_arm] matches on the constructor tag value the

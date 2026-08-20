@@ -76,18 +76,23 @@ type cardano_plan =
           agreement. Datum-bound legs compose with each other only. *)
   | Script_record of {
       purpose : Cabol_kernel.Script_context.purpose;
-          (** The declared purpose; [Spending] is the narrowing that makes
-              the datum reachable. *)
+          (** The declared purpose; on the narrowing surface this is the
+              variant [with <ctx>.script as … do] proved. *)
       target : Ast.target_version;
           (** The declared [plutus …] target, carried to the backend seam. *)
       redeemer : Ast.script_redeemer;
           (** [Redeemer_ignored] or the binding the source declared. *)
       signer : bound_operand;
       validity : bound_operand;
+      gated : bool;
+          (** True iff this plan came from the narrowing surface, whose
+              compile wraps the composition in [declare_purpose] of the
+              narrowed variant. *)
     }
-      (** The script-argument record surface: the signer and validity
-          operands are read from the script argument (datum projection or
-          the bound redeemer), never written as literals. *)
+      (** The script-argument record surface and its m8 narrowing twin:
+          the signer and validity operands are read from the script
+          argument (datum projection or the bound redeemer), never written
+          as literals. *)
 
 (** Where a [Script_record] leg's operand comes from; at most one signer
     and one validity leg compose. *)

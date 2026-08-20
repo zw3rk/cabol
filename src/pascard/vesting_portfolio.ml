@@ -175,7 +175,7 @@ let plan_label = function
       in
       Printf.sprintf "Datum_bound(beneficiary=%s,deadline=%s)"
         (bound beneficiary) (bound deadline)
-  | Lower.Script_record { purpose; target; redeemer; signer; validity } ->
+  | Lower.Script_record { purpose; target; redeemer; signer; validity; gated = _ } ->
       let operand = function
         | Lower.Op_none -> "None"
         | Lower.Op_redeemer -> "redeemer"

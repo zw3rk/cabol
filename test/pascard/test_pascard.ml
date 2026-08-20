@@ -2477,7 +2477,8 @@ let test_script_record_one_artifact_many_datums _ =
         match (p.Pascard.Ast.script_argument, p.Pascard.Ast.target) with
         | Some
             { Pascard.Ast.context_name = "Context";
-              redeemer = Pascard.Ast.Redeemer_ignored },
+              redeemer = Pascard.Ast.Redeemer_ignored;
+              narrowed = false },
           Some Pascard.Ast.Cardano_uplc_v3 -> ()
         | _ -> assert_failure "unexpected script-argument binding/target"
       in
@@ -2490,7 +2491,8 @@ let test_script_record_one_artifact_many_datums _ =
                     target = Pascard.Ast.Cardano_uplc_v3;
                     redeemer = Pascard.Ast.Redeemer_ignored;
                     signer = Pascard.Lower.Op_datum ("beneficiary", 0);
-                    validity = Pascard.Lower.Op_datum ("deadline", 1) })) -> ()
+                    validity = Pascard.Lower.Op_datum ("deadline", 1);
+                    gated = false })) -> ()
         | Ok (Pascard.Lower.Cardano other) ->
             assert_failure
               ("expected Script_record plan; got: "
@@ -3042,6 +3044,569 @@ let test_script_record_operand_shapes_located _ =
          "  accept";
          "end.";
          "" ])
+
+(* -------------------------------------------------------------------------- *)
+(* WO 2026-08-20 m8: narrowing the one script argument                        *)
+(* -------------------------------------------------------------------------- *)
+
+(** The design example, minus nothing: [params ctx: ScriptContext] with no
+    purpose line, no datum declaration and no ignore marker — the purpose
+    is stated by narrowing [ctx.script], the datum reached by narrowing
+    what Spending opens. *)
+let narrowing_vesting_source =
+  String.concat "\n"
+    [ "program VestingNarrowing;";
+      "plutus v3";
+      "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+      "params ctx: ScriptContext";
+      "begin";
+      "  with ctx.script as Spending do";
+      "    with datum as VestingDatum do";
+      "    begin";
+      "      require ctx.tx.SignedBy(beneficiary);";
+      "      require ctx.tx.Validity.StartsAtOrAfter(deadline);";
+      "      accept";
+      "    end";
+      "end.";
+      "" ]
+
+(** A Spending context whose ScriptInfo carries Nothing in the datum
+    position — the shape a datum-narrowing program must reject and a
+    program that never narrows the datum must accept. *)
+let narrowing_spending_no_datum_context ~signatories ~validity_lower =
+  let ctx =
+    datum_bound_context ~beneficiary:"unused" ~deadline:0 ~signatories
+      ~validity_lower
+  in
+  match ctx with
+  | Cabol_uplc.Uplc_ast.Constr (tag, [ tx; _redeemer; _script_info ]) ->
+      Cabol_uplc.Uplc_ast.Constr
+        ( tag,
+          [ tx;
+            Cabol_uplc.Uplc_ast.I Z.zero;
+            Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum
+              ~tx_id:"tx" ~index:0 ]
+        )
+  | other -> other
+
+(** The design example parses, states its purpose by narrowing, and
+    compiles: the plan is the record-surface route gated by the narrowing
+    (the narrowed variant is the S-02 gate), with the two datum fields as
+    leg operands. *)
+let test_narrowing_design_example_compiles _ =
+  match Pascard.Parse.of_string narrowing_vesting_source with
+  | Error m -> assert_failure ("design example parses: " ^ m)
+  | Ok p ->
+      assert_bool "the narrowing states the purpose"
+        (p.Pascard.Ast.purpose
+        = Some Cabol_kernel.Script_context.Spending);
+      (match p.Pascard.Ast.script_argument with
+       | Some { Pascard.Ast.narrowed = true; _ } -> ()
+       | _ -> assert_failure "the script argument binding is the narrowing surface");
+      (match Pascard.Lower.lower_program p with
+       | Ok
+           (Pascard.Lower.Cardano
+              (Pascard.Lower.Script_record
+                 { purpose = Cabol_kernel.Script_context.Spending;
+                   target = Pascard.Ast.Cardano_uplc_v3;
+                   redeemer = Pascard.Ast.Redeemer_ignored;
+                   signer = Pascard.Lower.Op_datum ("beneficiary", 0);
+                   validity = Pascard.Lower.Op_datum ("deadline", 1);
+                   gated = true })) -> ()
+       | other ->
+           assert_failure
+             ("narrowing lowers to a gated Script_record plan; got: "
+              ^ (match other with
+                 | Ok (Pascard.Lower.Cardano plan) ->
+                     script_record_plan_label plan
+                 | Ok (Pascard.Lower.Cps _) -> "Cps"
+                 | Error m -> m)));
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"narrowing design example" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "narrowing artifacts"
+      in
+      assert_bool "ben-datum + ben-signed + validity past deadline accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:1000
+              ~signatories:[ "ben" ] ~validity_lower:2000))
+
+(** The datum property, demonstrated as in the previous rounds: one
+    compiled artifact, only the datum and the transaction change, and the
+    test values are asserted absent from the emitted UPLC. *)
+let test_narrowing_one_artifact_many_datums _ =
+  match Pascard.Parse.of_file (fixture_path "vesting_narrowing.pascard") with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"narrowing vesting" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "narrowing artifacts"
+      in
+      assert_bool "the signer comparison must be live"
+        (script_record_uplc_contains arts "equalsByteString");
+      assert_bool "\"ben\" must not be baked into the artifact"
+        (not (script_record_uplc_contains arts "62656e"));
+      assert_bool "\"cust\" must not be baked into the artifact"
+        (not (script_record_uplc_contains arts "63757374"));
+      assert_bool "ben-datum + ben-signed accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:1000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "cust-datum + ben-signed rejects"
+        (datum_bound_eval_reject arts
+           (datum_bound_context ~beneficiary:"cust" ~deadline:1000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "cust-datum + cust-signed accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"cust" ~deadline:1000
+              ~signatories:[ "cust" ] ~validity_lower:2000));
+      assert_bool "raised datum deadline rejects the same tx"
+        (datum_bound_eval_reject arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:5000
+              ~signatories:[ "ben" ] ~validity_lower:2000));
+      assert_bool "validity past the raised deadline accepts"
+        (datum_bound_eval_unit arts
+           (datum_bound_context ~beneficiary:"ben" ~deadline:5000
+              ~signatories:[ "ben" ] ~validity_lower:5000))
+
+(** The Maybe is honest, both directions: a program that narrows the datum
+    rejects a context whose ScriptInfo carries Nothing (the narrowing is
+    the proof, and it fails closed), and a program that does not narrow it
+    accepts that same context (the gate checks the purpose tag and arity,
+    not the datum). The minting-context rejection pins that narrowing
+    [ctx.script as Spending] is what gates the program. *)
+let test_narrowing_maybe_honest_both_directions _ =
+  let no_datum_ctx ~signatories =
+    narrowing_spending_no_datum_context ~signatories ~validity_lower:2000
+  in
+  (* direction 1: the datum-narrowing program rejects Nothing *)
+  (match Pascard.Parse.of_string narrowing_vesting_source with
+   | Error m -> assert_failure m
+   | Ok p ->
+       let out = Pascard.compile_program p in
+       assert_artifacts_ok ~label:"narrowing Nothing direction 1" out;
+       let arts =
+         match out.artifacts with
+         | Some a -> a
+         | None -> assert_failure "narrowing artifacts"
+       in
+       assert_bool "a narrowed datum rejects a Nothing datum"
+         (datum_bound_eval_reject arts (no_datum_ctx ~signatories:[ "ben" ]));
+       assert_bool "a Minting context rejects the Spending narrowing"
+         (datum_bound_eval_reject arts
+            (script_record_minting_context ~signatories:[ "ben" ])));
+  (* direction 2: a Spending program that never narrows the datum accepts
+     Nothing — its legs never walk the Maybe *)
+  let signer_only =
+    String.concat "\n"
+      [ "program SignerOnly;";
+        "plutus v3";
+        "params ctx: ScriptContext";
+        "begin";
+        "  with ctx.script as Spending do";
+        "    with ctx.redeemer as PubKeyHash do";
+        "    begin";
+        "      require ctx.tx.SignedBy(redeemer);";
+        "      accept";
+        "    end";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string signer_only with
+  | Error m -> assert_failure ("no-datum-narrowing source parses: " ^ m)
+  | Ok p ->
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"narrowing Nothing direction 2" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "signer-only artifacts"
+      in
+      assert_bool "an unnarrowed datum accepts a Nothing datum"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_bytes "ben" (no_datum_ctx ~signatories:[ "ben" ])))
+
+(** The narrowing of [ctx.script] is the gate, not a leg's incidental
+    purpose: a Minting-narrowed program whose only leg is a signature
+    check (which records Spending internally) still refuses a Spending
+    context — the [declare_purpose] wrap is outermost. *)
+let test_narrowing_gate_declares_purpose _ =
+  let src =
+    String.concat "\n"
+      [ "program MintGate;";
+        "plutus v3";
+        "params ctx: ScriptContext";
+        "begin";
+        "  with ctx.script as Minting do";
+        "    with ctx.redeemer as PubKeyHash do";
+        "    begin";
+        "      require ctx.tx.SignedBy(redeemer);";
+        "      accept";
+        "    end";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("minting-narrowed source parses: " ^ m)
+  | Ok p ->
+      assert_bool "the narrowing states Minting"
+        (p.Pascard.Ast.purpose = Some Cabol_kernel.Script_context.Minting);
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"minting-narrowed policy" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "minting-narrowed artifacts"
+      in
+      assert_bool "minting context + redeemer's key accepts"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_bytes "ben"
+              (script_record_minting_context ~signatories:[ "ben" ])));
+      assert_bool "spending context rejects the minting-narrowed policy"
+        (datum_bound_eval_reject arts
+           (script_record_with_redeemer_bytes "ben"
+              (datum_bound_context ~beneficiary:"unused" ~deadline:0
+                 ~signatories:[ "ben" ] ~validity_lower:2000)))
+
+(** The redeemer property: [with ctx.redeemer as PubKeyHash do] proves the
+    element and opens the name; one artifact, different redeemers,
+    different verdicts, nothing baked in. The PosixTime twin reads the
+    validity bound from an int redeemer. *)
+let test_narrowing_redeemer_one_artifact_many_redeemers _ =
+  let src =
+    String.concat "\n"
+      [ "program Unlocker;";
+        "plutus v3";
+        "params ctx: ScriptContext";
+        "begin";
+        "  with ctx.script as Spending do";
+        "    with ctx.redeemer as PubKeyHash do";
+        "    begin";
+        "      require ctx.tx.SignedBy(redeemer);";
+        "      accept";
+        "    end";
+        "end.";
+        "" ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("redeemer-narrowed source parses: " ^ m)
+  | Ok p ->
+      (match p.Pascard.Ast.script_argument with
+       | Some
+           { Pascard.Ast.redeemer =
+               Pascard.Ast.Redeemer_bound
+                 { name = "redeemer"; element = Pascard.Ast.Redelem_bytes };
+             _ } -> ()
+       | _ ->
+           assert_failure "the redeemer narrowing proves a bytes binding");
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"narrowing redeemer signer" out;
+      let arts =
+        match out.artifacts with
+        | Some a -> a
+        | None -> assert_failure "narrowing redeemer artifacts"
+      in
+      assert_bool "no key is baked into the artifact"
+        (not (script_record_uplc_contains arts "62656e"));
+      let spending ~signatories =
+        datum_bound_context ~beneficiary:"unused" ~deadline:0 ~signatories
+          ~validity_lower:2000
+      in
+      assert_bool "redeemer ben + ben signed accepts"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_bytes "ben"
+              (spending ~signatories:[ "ben" ])));
+      assert_bool "redeemer ben + cust signed rejects"
+        (datum_bound_eval_reject arts
+           (script_record_with_redeemer_bytes "ben"
+              (spending ~signatories:[ "cust" ])));
+      assert_bool "redeemer cust + cust signed accepts"
+        (datum_bound_eval_unit arts
+           (script_record_with_redeemer_bytes "cust"
+              (spending ~signatories:[ "cust" ])));
+      (* the int twin: the validity bound from a PosixTime redeemer *)
+      let timelock =
+        String.concat "\n"
+          [ "program Timelock;";
+            "plutus v3";
+            "params ctx: ScriptContext";
+            "begin";
+            "  with ctx.script as Spending do";
+            "    with ctx.redeemer as PosixTime do";
+            "    begin";
+            "      require ctx.tx.Validity.StartsAtOrAfter(redeemer);";
+            "      accept";
+            "    end";
+            "end.";
+            "" ]
+      in
+      match Pascard.Parse.of_string timelock with
+      | Error m -> assert_failure ("int-redeemer narrowing parses: " ^ m)
+      | Ok p2 ->
+          let out2 = Pascard.compile_program p2 in
+          assert_artifacts_ok ~label:"narrowing int redeemer" out2;
+          let arts2 =
+            match out2.artifacts with
+            | Some a -> a
+            | None -> assert_failure "int redeemer artifacts"
+          in
+          let spending2 ~validity_lower =
+            datum_bound_context ~beneficiary:"unused" ~deadline:0
+              ~signatories:[ "ben" ] ~validity_lower
+          in
+          assert_bool "redeemer 1000 ≤ validity 2000 accepts"
+            (datum_bound_eval_unit arts2
+               (script_record_with_redeemer_int 1000
+                  (spending2 ~validity_lower:2000)));
+          assert_bool "redeemer 5000 > validity 2000 rejects"
+            (datum_bound_eval_reject arts2
+               (script_record_with_redeemer_int 5000
+                  (spending2 ~validity_lower:2000)))
+
+(** The scoping rules: an unresolved name is an error (never a literal),
+    shadowing is reported, and a narrowing's names are bounded by its
+    body. All located, all naming the offender. *)
+let test_narrowing_scoping_diagnostics _ =
+  let parse_expect ~(label : string) code line src =
+    match Pascard.Parse.of_string src with
+    | Ok _ -> assert_failure (label ^ " should fail")
+    | Error msg ->
+        assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
+        assert_bool (label ^ " located at line " ^ string_of_int line)
+          (contains_substr msg ("line " ^ string_of_int line))
+  in
+  (* unresolved operand: a typo of a field name must not become a literal *)
+  parse_expect ~label:"unresolved field name" "PASC-E2308" 9
+    (String.concat "\n"
+       [ "program Typo;";
+         "plutus v3";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params ctx: ScriptContext";
+         "begin";
+         "  with ctx.script as Spending do";
+         "    with datum as VestingDatum do";
+         "    begin";
+         "      require ctx.tx.SignedBy(beneficiar);";
+         "      accept";
+         "    end";
+         "end.";
+         "" ])
+  |> ignore;
+  (* scope is bounded by the narrowing's body: the same name, one
+     statement after the narrowing closed, is unresolved *)
+  parse_expect ~label:"name used outside its narrowing" "PASC-E2308" 12
+    (String.concat "\n"
+       [ "program Escaped;";
+         "plutus v3";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params ctx: ScriptContext";
+         "begin";
+         "  with ctx.script as Spending do";
+         "    with datum as VestingDatum do";
+         "    begin";
+         "      require ctx.tx.Validity.StartsAtOrAfter(deadline);";
+         "      accept";
+         "    end;";
+         "  require ctx.tx.SignedBy(beneficiary);";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* shadowing is reported, not silently rebound: the record opens a field
+     that collides with the datum name the Spending narrowing opened *)
+  parse_expect ~label:"shadowed name" "PASC-E2315" 7
+    (String.concat "\n"
+       [ "program Shadow;";
+         "plutus v3";
+         "type Weird record datum:PubKeyHash";
+         "params ctx: ScriptContext";
+         "begin";
+         "  with ctx.script as Spending do";
+         "    with datum as Weird do";
+         "    begin";
+         "      require ctx.tx.SignedBy(datum);";
+         "      accept";
+         "    end";
+         "end.";
+         "" ])
+  |> ignore;
+  (* the datum itself is not readable without narrowing it *)
+  parse_expect ~label:"maybe read without narrowing" "PASC-E2308" 7
+    (String.concat "\n"
+       [ "program RawDatum;";
+         "plutus v3";
+         "params ctx: ScriptContext";
+         "begin";
+         "  with ctx.script as Spending do";
+         "    begin";
+         "      require ctx.tx.SignedBy(datum);";
+         "      accept";
+         "    end";
+         "end.";
+         "" ])
+
+(** The structure diagnostics: exactly one [ctx.script] narrowing (S-02
+    stays unavoidable), a datum narrowing that reads something, the
+    removed declarations refused, and a wrong variant for what the source
+    reads is a located error. *)
+let test_narrowing_structure_diagnostics _ =
+  let parse_expect ~(label : string) code line src =
+    match Pascard.Parse.of_string src with
+    | Ok _ -> assert_failure (label ^ " should fail")
+    | Error msg ->
+        assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
+        assert_bool (label ^ " located at line " ^ string_of_int line)
+          (contains_substr msg ("line " ^ string_of_int line))
+  in
+  (* zero narrowings: a source that names ctx must state a purpose *)
+  parse_expect ~label:"no narrowing at all" "PASC-E2317" 3
+    (String.concat "\n"
+       [ "program NoNarrow;";
+         "plutus v3";
+         "params ctx: ScriptContext";
+         "begin";
+         "  require-true";
+         "  accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* two purpose narrowings disagree with each other *)
+  parse_expect ~label:"second ctx.script narrowing" "PASC-E2317" 10
+    (String.concat "\n"
+       [ "program TwoNarrows;";
+         "plutus v3";
+         "params ctx: ScriptContext";
+         "begin";
+         "  with ctx.script as Spending do";
+         "    begin";
+         "      require-true";
+         "      accept";
+         "    end;";
+         "  with ctx.script as Minting do";
+         "    accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* a vacuous datum narrowing cannot reject Nothing, so it is refused *)
+  parse_expect ~label:"vacuous datum narrowing" "PASC-E2316" 7
+    (String.concat "\n"
+       [ "program Vacuous;";
+         "plutus v3";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params ctx: ScriptContext";
+         "begin";
+         "  with ctx.script as Spending do";
+         "    with datum as VestingDatum do";
+         "    begin";
+         "      require-true";
+         "      accept";
+         "    end";
+         "end.";
+         "" ])
+  |> ignore;
+  (* the ignore marker is gone: with one argument nothing is left unbound *)
+  parse_expect ~label:"ignore marker removed" "PASC-E2318" 4
+    (String.concat "\n"
+       [ "program Ignored;";
+         "plutus v3";
+         "params ctx: ScriptContext";
+         "redeemer _";
+         "begin";
+"  with ctx.script as Spending do";
+         "    accept";
+         "end.";
+         "" ])
+  |> ignore;
+  (* narrowing to the wrong variant for what the source reads: only
+     Spending opens a datum *)
+  parse_expect ~label:"datum narrowed under Minting" "PASC-E2314" 7
+    (String.concat "\n"
+       [ "program MintDatum;";
+         "plutus v3";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params ctx: ScriptContext";
+         "begin";
+"  with ctx.script as Minting do";
+         "    with datum as VestingDatum do";
+         "    begin";
+         "      require ctx.tx.SignedBy(beneficiary);";
+         "      accept";
+         "    end";
+         "end.";
+         "" ])
+  |> ignore;
+  (* unknown record claim *)
+  parse_expect ~label:"unknown record claim" "PASC-E2314" 6
+    (String.concat "\n"
+       [ "program BadRecord;";
+         "plutus v3";
+         "params ctx: ScriptContext";
+         "begin";
+"  with ctx.script as Spending do";
+         "    with datum as NoSuchDatum do";
+         "    begin";
+         "      require ctx.tx.SignedBy(x);";
+         "      accept";
+         "    end";
+         "end.";
+         "" ])
+  |> ignore;
+  (* the short validity spelling hides the path to the interval *)
+  parse_expect ~label:"validity path hidden" "PASC-E2308" 9
+    (String.concat "\n"
+       [ "program ShortValidity;";
+         "plutus v3";
+         "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+         "params ctx: ScriptContext";
+         "begin";
+"  with ctx.script as Spending do";
+         "    with datum as VestingDatum do";
+         "    begin";
+         "      require ctx.Validity.StartsAtOrAfter(deadline);";
+         "      accept";
+         "    end";
+         "end.";
+         "" ])
+
+(** Every ScriptInfo variant narrows: the six-way sum is the same
+    operation six times, and a narrowing that opens no readable field
+    still gates on its variant. *)
+let test_narrowing_all_six_purposes _ =
+  List.iter
+    (fun (word, canonical) ->
+      let src =
+        String.concat "\n"
+          [ "program AllSix;";
+            "plutus v3";
+            "params ctx: ScriptContext";
+            "begin";
+            "  with ctx.script as " ^ word ^ " do";
+            "    with ctx.redeemer as PubKeyHash do";
+            "    begin";
+            "      require ctx.tx.SignedBy(redeemer);";
+            "      accept";
+            "    end";
+            "end.";
+            "" ]
+      in
+      match Pascard.Parse.of_string src with
+      | Error m -> assert_failure (word ^ " narrows: " ^ m)
+      | Ok p ->
+          assert_bool (word ^ " narrowing states the purpose")
+            (p.Pascard.Ast.purpose = Some canonical);
+          assert_artifacts_ok ~label:(word ^ " narrowing compiles")
+            (Pascard.compile_program p))
+    [ ("Spending", Cabol_kernel.Script_context.Spending);
+      ("Minting", Cabol_kernel.Script_context.Minting);
+      ("Rewarding", Cabol_kernel.Script_context.Rewarding);
+      ("Certifying", Cabol_kernel.Script_context.Certifying);
+      ("Voting", Cabol_kernel.Script_context.Voting);
+      ("Proposing", Cabol_kernel.Script_context.Proposing) ]
 
 (** The previous round's syntax keeps compiling (boundary requirement):
     same fixture, same plan, same artifact route as before this round. *)
@@ -10121,6 +10686,22 @@ let suite =
          >:: test_script_record_operand_shapes_located;
          "WO 2026-08-20: previous round's typed-datum syntax still compiles"
          >:: test_script_record_previous_syntax_still_compiles;
+         "m8: narrowing design example parses and compiles"
+         >:: test_narrowing_design_example_compiles;
+         "m8: narrowing one artifact, many datums"
+         >:: test_narrowing_one_artifact_many_datums;
+         "m8: the Maybe is honest in both directions"
+         >:: test_narrowing_maybe_honest_both_directions;
+         "m8: the narrowing of ctx.script is the gate"
+         >:: test_narrowing_gate_declares_purpose;
+         "m8: redeemer narrowing, one artifact, many redeemers"
+         >:: test_narrowing_redeemer_one_artifact_many_redeemers;
+         "m8: narrowing scoping rules are located (E2308/E2315)"
+         >:: test_narrowing_scoping_diagnostics;
+         "m8: narrowing structure rules are located (E2314/E2316-E2318)"
+         >:: test_narrowing_structure_diagnostics;
+         "m8: all six ScriptInfo variants narrow and gate"
+         >:: test_narrowing_all_six_purposes;
          "PASC-2: DA unbound Var" >:: test_definite_assignment_unbound;
          "PASC-2: DA let binds" >:: test_definite_assignment_let_ok;
          "PASC-2: DA if branch use" >:: test_definite_assignment_if_both_branches;

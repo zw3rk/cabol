@@ -87,6 +87,14 @@ module Ast : sig
         (** The validity lower bound is the bound redeemer
             ([redeemer <name>: int]), decoded at run time, instead of a
             literal. *)
+    | Cardano_signed_by_name of string * int
+        (** Narrowing surface: [require ctx.tx.SignedBy(<name>)] before the
+            narrowing pass resolves [name] ([snd] = the require's line);
+            rewritten to a [_datum] / [_redeemer] form or a located error
+            before the program leaves the parser. *)
+    | Cardano_validity_name of string * int
+        (** Narrowing surface Validity twin of
+            {!Pascard.Ast.cardano_predicate.Cardano_signed_by_name}. *)
 
   type stmt =
     | Accept
@@ -106,6 +114,23 @@ module Ast : sig
       }
     | Call_stmt of string * expr list
     | Case of { scrut : expr; arms : (expr * stmt) list; default : stmt }
+    | Narrow of {
+          nw_subject : narrow_subject;
+          nw_claim : narrow_claim;
+          nw_body : stmt;
+      }
+        (** m8 narrowing [with <subject> as <claim> do <body>]: proves a
+            constructor, opens its fields into scope bounded by the body.
+            Narrowing [ctx.script] states the purpose; narrowing [datum]
+            discharges the Maybe. *)
+
+  and narrow_subject =
+    | Narrow_path of { root : string; selector : string; line : int }
+    | Narrow_name of { name : string; line : int }
+
+  and narrow_claim =
+    | Claim_variant of string
+    | Claim_name of string
 
   type redeemer_tag =
     | Unit
@@ -129,6 +154,10 @@ module Ast : sig
   type script_argument = {
     context_name : string;
     redeemer : script_redeemer;
+    narrowed : bool;
+        (** True iff this binding is the m8 narrowing surface, whose
+            compile gates the program with [declare_purpose] of the
+            narrowed variant. *)
   }
 
   type schema_decl = {
@@ -219,10 +248,13 @@ module Lower : sig
         redeemer : Ast.script_redeemer;
         signer : bound_operand;
         validity : bound_operand;
+        gated : bool;
       }
-        (** The script-argument record surface: the signer and validity
-            operands are read from the script argument (datum projection or
-            the bound redeemer), never written as literals. *)
+        (** The script-argument record surface and its m8 narrowing twin:
+            the signer and validity operands are read from the script
+            argument (datum projection or the bound redeemer), never
+            written as literals. [gated] marks the narrowing surface,
+            where the narrowed variant is the S-02 gate. *)
 
   and bound_operand =
     | Op_none
@@ -241,18 +273,20 @@ end
 
 module Script_record : sig
   (** Compile the [Lower.Script_record] plan — the V3 script argument bound
-      as a named [ScriptContext] record, its datum reached by projection,
-      the redeemer bound or explicitly ignored, and the declared
-      [plutus …] target threaded into [Backend_config.target] (a V1/V2
-      declaration surfaces [BE-E011] from [compile_from_cps]) through
+      as a named [ScriptContext] record, its datum reached by projection
+      (m7) or by narrowing (m8), the redeemer bound by declaration or by
+      narrowing [ctx.redeemer], and the declared [plutus …] target
+      threaded into [Backend_config.target] (a V1/V2 declaration surfaces
+      [BE-E011] from [compile_from_cps]) through
       [Cabol_backend.Residual_sc_fragment]. Composition keeps the outermost
-      declared purpose: a datum walk records Spending, a redeemer binding
-      carries the program's declared purpose. *)
+      declared purpose: on the narrowing surface the [declare_purpose] wrap
+      is outermost, so the narrowed variant is the program's purpose. *)
 
   val compile :
     purpose:Cabol_kernel.Script_context.purpose ->
     target:Ast.target_version ->
     redeemer:Ast.script_redeemer ->
+    gated:bool ->
     signer:Lower.bound_operand ->
     validity:Lower.bound_operand ->
     unit ->
