@@ -63,6 +63,15 @@ type cardano_predicate =
   | Cardano_validity_redeemer
   (** The validity lower bound is the bound redeemer
       ([redeemer <name>: int]), decoded at run time, instead of a literal. *)
+  | Cardano_signed_by_name of string * int
+  (** [require <ctx>.tx.SignedBy(<name>)] on the narrowing surface, before
+      the resolver decides what [name] is. [snd] is the require's line.
+      Rewritten to a [_datum] / [_redeemer] form (or a located error) by
+      the narrowing pass — an unresolved name is an error, never a
+      literal, so this never reaches lowering. *)
+  | Cardano_validity_name of string * int
+  (** [require <ctx>.tx.Validity.StartsAtOrAfter(<name>)], the Validity twin
+      of {!Cardano_signed_by_name}. *)
 
 type stmt =
   | Accept
@@ -87,6 +96,35 @@ type stmt =
       [When_arm], the residual lower emits on-chain tag dispatch
       ([PUnConstrData]→[PFstPair]→[PEq]) + field projection binds; numeric
       / plain-operand patterns stay host-equality (legacy [nest_case]). *)
+  | Narrow of {
+        nw_subject : narrow_subject;
+        nw_claim : narrow_claim;
+        nw_body : stmt;
+    }
+  (** m8 narrowing [with <subject> as <claim> do <body>] — the one operation
+      that proves a constructor and rejects otherwise. It appears twice:
+      [with ctx.script as Spending do] proves the ScriptInfo variant (and
+      thereby states the purpose — the S-02 gate is this narrowing), and
+      [with datum as <Record> do] proves the Maybe and the record claim on
+      what it wraps. Each narrowing opens the proven constructor's fields
+      directly into scope, bounded by [nw_body]. *)
+
+and narrow_subject =
+  | Narrow_path of { root : string; selector : string; line : int }
+  (** A projection of the script argument: [<root>.script] or
+      [<root>.redeemer]. The selector is checked against
+      [Cabol_common.Ledger_v3.script_context]'s fields, never a local
+      copy of the ledger shape. *)
+  | Narrow_name of { name : string; line : int }
+  (** A name an enclosing narrowing opened ([datum]). *)
+
+and narrow_claim =
+  | Claim_variant of string
+  (** A [ScriptInfo] variant, canonical ([Spending] … [Proposing]); the
+      variants and their fields come from [Ledger_v3.script_info]. *)
+  | Claim_name of string
+  (** As written: a declared record type ([datum] narrowing) or an element
+      type word ([redeemer] narrowing); resolved by the narrowing pass. *)
 
 type redeemer_tag =
   | Unit
@@ -121,11 +159,23 @@ type script_redeemer =
     ([params <Name>: ScriptContext (of <Record>)?]): the V3 script argument
     is one [ScriptContext] record, named here and reached by projection.
     The declared [plutus …] version rides in [program.target] — it is a
-    program-level fact, not a property of the binding. *)
+    program-level fact, not a property of the binding.
+
+    The m8 narrowing surface binds the same one argument
+    ([params <Name>: ScriptContext], no [of], no purpose line, no redeemer
+    line): there the purpose is stated by narrowing [ctx.script] and the
+    redeemer, when read at all, by narrowing [ctx.redeemer]. *)
 type script_argument = {
   context_name : string;
       (** The name the source bound the ScriptContext parameter to. *)
   redeemer : script_redeemer;
+      (** m8: [Redeemer_ignored] unless the source narrows [ctx.redeemer],
+          in which case the narrowing pass rewrites this to the binding
+          the narrowing proves. *)
+  narrowed : bool;
+      (** True iff this binding is the m8 narrowing surface — the compile
+          route gates the program with [declare_purpose] of the narrowed
+          variant so the narrowing itself is the S-02 gate. *)
 }
 
 type schema_decl = {

@@ -82,6 +82,14 @@ type cardano_predicate =
       (** The validity lower bound is the bound redeemer
           ([redeemer <name>: int]), decoded at run time, instead of a
           literal. *)
+  | Cardano_signed_by_name of string * int
+      (** [require <ctx>.tx.SignedBy(<name>)] on the narrowing surface,
+          before the narrowing pass resolves [name]; [snd] is the require's
+          line. Rewritten to a [_datum] / [_redeemer] form or a located
+          error — an unresolved name is an error, never a literal. *)
+  | Cardano_validity_name of string * int
+      (** [require <ctx>.tx.Validity.StartsAtOrAfter(<name>)], the Validity
+          twin of {!Cardano_signed_by_name}. *)
 (** Canonical Wirth-shaped predicates backed by the residual ScriptContext
     builders. Names retain their source spelling. *)
 
@@ -120,6 +128,31 @@ type stmt =
   (** Variant [case scrut when Pat … end-case]. [When_arm] patterns lower to
       residual on-chain tag dispatch + field projection; plain-operand
       patterns stay host-equality (legacy [nest_case]). *)
+  | Narrow of {
+        nw_subject : narrow_subject;
+        nw_claim : narrow_claim;
+        nw_body : stmt;
+    }
+  (** m8 narrowing [with <subject> as <claim> do <body>] — proves a
+      constructor and rejects otherwise; opens the proven constructor's
+      fields into scope, bounded by [nw_body]. Narrowing [ctx.script]
+      states the purpose (S-02); narrowing [datum] discharges the Maybe. *)
+
+and narrow_subject =
+  | Narrow_path of { root : string; selector : string; line : int }
+  (** A projection of the script argument ([ctx.script] / [ctx.redeemer]);
+      the selector is validated against
+      [Cabol_common.Ledger_v3.script_context]. *)
+  | Narrow_name of { name : string; line : int }
+  (** A name an enclosing narrowing opened ([datum]). *)
+
+and narrow_claim =
+  | Claim_variant of string
+  (** A [ScriptInfo] variant, canonical; resolved through
+      [Ledger_v3.script_info]. *)
+  | Claim_name of string
+  (** A declared record type ([datum] narrowing) or an element type word
+      ([redeemer] narrowing), as written. *)
 
 (** Host-side redeemer tag for fixtures / tests (not Plutus [Data]).
 
@@ -158,11 +191,22 @@ type script_redeemer =
     ([params <Name>: ScriptContext (of <Record>)?]): the V3 script argument
     is one [ScriptContext] record, named here and reached by projection.
     The declared [plutus …] version rides in [program.target] — it is a
-    program-level fact, not a property of the binding. *)
+    program-level fact, not a property of the binding.
+
+    The m8 narrowing surface binds the same one argument
+    ([params <Name>: ScriptContext], no [of], no purpose line, no redeemer
+    line): there the purpose is stated by narrowing [ctx.script] and the
+    redeemer, when read at all, by narrowing [ctx.redeemer]. *)
 type script_argument = {
   context_name : string;
       (** The name the source bound the ScriptContext parameter to. *)
   redeemer : script_redeemer;
+      (** m8: [Redeemer_ignored] until the narrowing pass rewrites it to
+          the binding a [ctx.redeemer] narrowing proves. *)
+  narrowed : bool;
+      (** True iff this is the m8 narrowing surface — the compile route
+          then gates the program with [declare_purpose] of the narrowed
+          variant, so the narrowing itself is the S-02 gate. *)
 }
 
 (** Optional surface schema declaration (PASC-1): name + version +

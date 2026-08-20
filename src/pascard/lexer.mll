@@ -97,6 +97,11 @@ let keywords =
       ("true", TRUE);
       ("false", FALSE);
       ("opaque", OPAQUE);
+      (* m8 narrowing: Pascal's [with … as … do]. ["as"] and ["do"] are new
+         reserved words; no prior surface used them as identifiers. *)
+      ("with", WITH);
+      ("as", AS);
+      ("do", DO)
     ];
   t
 

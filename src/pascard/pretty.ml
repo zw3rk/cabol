@@ -89,6 +89,10 @@ let pp_cardano_predicate = function
       "require Context.Tx.SignedBy(<redeemer>)"
   | Cardano_validity_redeemer ->
       "require Context.Validity.StartsAtOrAfter(<redeemer>)"
+  | Cardano_signed_by_name (name, _) ->
+      Printf.sprintf "require ctx.tx.SignedBy(%s)" name
+  | Cardano_validity_name (name, _) ->
+      Printf.sprintf "require ctx.tx.Validity.StartsAtOrAfter(%s)" name
 
 let rec pp_stmt (s : stmt) : string =
   match s with
@@ -135,6 +139,18 @@ let rec pp_stmt (s : stmt) : string =
       in
       Printf.sprintf "case %s\n%s\notherwise\n%s\nend-case" (pp_operand scrut)
         arms_s (pp_stmt default)
+  | Narrow { nw_subject; nw_claim; nw_body } ->
+      let subject =
+        match nw_subject with
+        | Narrow_path { root; selector; _ } -> root ^ "." ^ selector
+        | Narrow_name { name; _ } -> name
+      in
+      let claim =
+        match nw_claim with
+        | Claim_variant variant -> variant
+        | Claim_name name -> name
+      in
+      Printf.sprintf "with %s as %s do\n%s" subject claim (pp_stmt nw_body)
 
 let pp_purpose (p : Cabol_kernel.Script_context.purpose option) : string =
   match p with
@@ -327,6 +343,14 @@ module Wirth = struct
           "redeemer-bound predicate needs the script-argument record \
            surface ('redeemer <name>: bytes|int'), which the host AST does \
            not carry; re-format from source"
+    | Cardano_signed_by_name (name, _)
+    | Cardano_validity_name (name, _) ->
+        Error
+          (Printf.sprintf
+             "name operand %S is resolved by the narrowing pass before the \
+              program leaves the parser; it cannot be re-formatted from the \
+              AST"
+             name)
 
   let expr_precedence = function
     | Add _ -> 2
@@ -505,6 +529,7 @@ module Wirth = struct
     let rec stmt = function
       | Accept | Reject _ | Require_cardano _ | RequireLovelaceLeq _
       | RequireValueLeq _ | Call_stmt _ -> Ok ()
+      | Narrow { nw_body; _ } -> stmt nw_body
       | If (_, t, e) -> (
           match stmt t with Error e -> Error e | Ok () -> stmt e)
       | Seq (a, b) -> (
@@ -558,6 +583,38 @@ module Wirth = struct
         match reject_message msg with
         | Ok line -> Ok [ line ]
         | Error e -> Error e)
+    | Narrow { nw_subject; nw_claim; nw_body } -> (
+        (* The body is one statement on the narrowing surface, so a
+           multi-statement body re-renders as the [begin … end] compound
+           it desugared from. *)
+        let subject_line =
+          match nw_subject with
+          | Narrow_path { root; selector; _ } -> (
+              match
+                ( identifier "narrowing root" root,
+                  identifier "narrowing selector" selector )
+              with
+              | Ok root, Ok selector -> Ok (root ^ "." ^ selector)
+              | Error e, _ | _, Error e -> Error e)
+          | Narrow_name { name; _ } -> (
+              match identifier "narrowing name" name with
+              | Ok name -> Ok name
+              | Error e -> Error e)
+        in
+        let claim_line =
+          match nw_claim with
+          | Claim_variant variant -> Ok variant
+          | Claim_name name -> (
+              match identifier "narrowing claim" name with
+              | Ok name -> Ok name
+              | Error e -> Error e)
+        in
+        match (subject_line, claim_line, statements nw_body) with
+        | Ok subject, Ok claim, Ok ([ single ]) ->
+            Ok [ "with " ^ subject ^ " as " ^ claim ^ " do " ^ single ]
+        | Ok subject, Ok claim, Ok many ->
+            Ok [ "with " ^ subject ^ " as " ^ claim ^ " do " ^ compound many ]
+        | Error e, _, _ | _, Error e, _ | _, _, Error e -> Error e)
     | Require_cardano predicate -> (
         match cardano_predicate predicate with
         | Ok line -> Ok [ line ]
@@ -821,6 +878,7 @@ module Wirth = struct
       | Accept | Reject _ | Require_cardano _ | RequireLovelaceLeq _
       | RequireValueLeq _ ->
           Ok ()
+      | Narrow { nw_body; _ } -> stmt nw_body
       | If (condition, then_s, else_s) -> (
           match expr condition with
           | Error e -> Error e

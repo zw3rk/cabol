@@ -2,7 +2,9 @@
 
     Plutus V3 passes the script **one** argument, and [ScriptContext] is a
     record: binding script arguments is ordinary field projection, not a
-    bespoke syntax. The surface this route serves:
+    bespoke syntax. Two surfaces lower through this route.
+
+    The m7 record surface:
 
     {v
     plutus v3
@@ -17,9 +19,31 @@
     end.
     v}
 
+    The m8 narrowing surface — one argument, paths from it, narrowing as
+    the single operation that proves a constructor. The purpose line, the
+    datum declaration and the ignore marker are gone: narrowing
+    [ctx.script] states the purpose, narrowing [datum] discharges the
+    Maybe, and a program that reads the redeemer narrows [ctx.redeemer].
+
+    {v
+    plutus v3
+    type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
+    params ctx: ScriptContext
+    begin
+      with ctx.script as Spending do
+        with datum as VestingDatum do
+        begin
+          require ctx.tx.SignedBy(beneficiary);
+          require ctx.tx.Validity.StartsAtOrAfter(deadline);
+          accept
+        end
+    end.
+    v}
+
     Lowering through [Cabol_backend.Residual_sc_fragment]:
 
     {v
+    declare_purpose (narrowed variant)  -- m8 only: the narrowing is the gate
     with_datum_field (field i, bytes)          -- datum bindings, ascending,
       with_datum_field (field j, integer)      --   outermost first
         with_redeemer_value (declared purpose) -- bind-or-nothing
@@ -29,13 +53,15 @@
     v}
 
     Purpose follows the backend's composition rule: the **outermost**
-    declared purpose survives, so a datum walk records Spending (a datum
-    exists only there) while a redeemer binding under [Guard_minting]
-    carries a minting policy that also requires a signature. The declared
-    [plutus] target is threaded into [Backend_config.target] verbatim — a
-    V1/V2 declaration reaches [compile_from_cps] and surfaces [BE-E011],
-    which is the seam proving the declaration is real rather than
-    decorative. *)
+    declared purpose survives. On the m8 surface the [declare_purpose] wrap
+    is outermost, so the narrowed variant is the program's purpose whatever
+    the inner legs record — which is what makes the narrowing, not a leg's
+    incidental purpose, the S-02 gate. On the m7 surface the gate comes
+    from the datum walk (a datum exists only under Spending) or the
+    redeemer binding's declared purpose, as before. The declared [plutus]
+    target is threaded into [Backend_config.target] verbatim — a V1/V2
+    declaration reaches [compile_from_cps] and surfaces [BE-E011], which is
+    the seam proving the declaration is real rather than decorative. *)
 
 open Cabol_backend
 
@@ -50,29 +76,31 @@ let backend_target_of (target : Ast.target_version) : Backend_config.target =
   | Ast.Cardano_uplc_v2 -> Backend_config.Cardano_uplc_v2
   | Ast.Cardano_uplc_v3 -> Backend_config.Cardano_uplc_v3
 
-(** Parse guarantees the record surface declares spending or minting when a
+(** Parse guarantees the m7 surface declares spending or minting when a
     redeemer is bound (PASC-E2312 refuses the other four purposes), and a
-    datum read implies spending. This maps the declared purpose onto the
-    fragment gate. *)
+    datum read implies spending. The m8 surface can narrow to any of the
+    six variants — [declare_purpose] and the redeemer binding both take
+    all six — so the mapping covers them all. *)
 let guard_of_purpose (purpose : Cabol_kernel.Script_context.purpose) :
     Residual_sc_fragment.guard_purpose =
   match purpose with
   | Cabol_kernel.Script_context.Spending ->
       Residual_sc_fragment.Guard_spending
   | Minting -> Residual_sc_fragment.Guard_minting
-  | Rewarding | Certifying | Voting | Proposing ->
-      (* The fragment gate covers spending and minting only; see
-         PASC-E2312 on the parse side. *)
-      invalid_arg
-        "pascard script-record: the residual purpose gate covers spending \
-         and minting only"
+  | Rewarding -> Residual_sc_fragment.Guard_rewarding
+  | Certifying -> Residual_sc_fragment.Guard_certifying
+  | Voting -> Residual_sc_fragment.Guard_voting
+  | Proposing -> Residual_sc_fragment.Guard_proposing
 
-(** Compile the script-argument record plan. [signer] / [validity] are the
-    plan's operands — [Op_datum] reads the spending datum, [Op_redeemer]
-    the bound redeemer, [Op_none] contributes no leg; [redeemer] is the
-    declared binding or the explicit ignore. *)
+(** Compile the script-argument plan. [signer] / [validity] are the plan's
+    operands — [Op_datum] reads the spending datum, [Op_redeemer] the bound
+    redeemer, [Op_none] contributes no leg; [redeemer] is the declared
+    binding (m7 header or m8 [ctx.redeemer] narrowing) or the implicit
+    unread; [gated] is the m8 narrowing surface, whose compile wraps the
+    whole composition in [declare_purpose] of the narrowed variant. *)
 let compile ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
+    ~(gated : bool)
     ~(signer : Lower.bound_operand) ~(validity : Lower.bound_operand) () :
     Compile.compile_outcome =
   let module F = Residual_sc_fragment in
@@ -185,6 +213,19 @@ let compile ~(purpose : Cabol_kernel.Script_context.purpose)
             bind_fields remaining ~ben_var:ben_var' ~ddl_var:ddl_var')
   in
   let fragment = get (bind_fields specs ~ben_var:None ~ddl_var:None) in
+  (* m8: the narrowing of [ctx.script] is the purpose declaration, so it —
+     not whatever a leg records incidentally — gates the program. The
+     outermost declared purpose wins, which is exactly why this wrap is
+     applied to the finished composition. *)
+  let fragment =
+    if gated then
+      F.declare_purpose ~purpose:guard ~scope ~context_var:"ctx"
+        ~site:(site "narrow-gate" 1)
+        ~reject:"pascard: the script does not run for this purpose"
+        ~success:fragment
+      |> get
+    else fragment
+  in
   let program =
     Cabol_backend.Cps_builder.program ~name:"pascard-script-record"
       ~params:[ "ctx" ] ~body:(F.term fragment) ()

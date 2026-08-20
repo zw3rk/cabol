@@ -229,6 +229,373 @@ let plutus_version_of ~(line : int) ~(word : string) : Ast.target_version =
         (Printf.sprintf "unknown Plutus version %S (expected v1, v2, or v3)"
            other)
 
+(* -------------------------------------------------------------------------- *)
+(* WO 2026-08-20 m8 — the narrowing surface: one argument, paths from it,     *)
+(* and narrowing as the single operation that proves a constructor.          *)
+(*                                                                            *)
+(* [params <Name>: ScriptContext] with no purpose line, no redeemer line     *)
+(* and no [of <Record>]: the three m7 declarations are gone and nothing      *)
+(* replaces them. The purpose is stated by narrowing [<Name>.script]; the    *)
+(* datum is reached by narrowing what Spending opens; the redeemer, when     *)
+(* read at all, by narrowing [<Name>.redeemer]. The ledger shape these       *)
+(* narrowings are checked against is [Cabol_common.Ledger_v3] — the same     *)
+(* vocabulary the backend walks. PASC-E23xx codes E2314…E2318 are this       *)
+(* surface's.                                                                 *)
+(* -------------------------------------------------------------------------- *)
+
+module Ledger = Cabol_common.Ledger_v3
+
+(** The narrowing surface of the program being parsed, set by
+    [apply_headers] once the params line is known and consulted by
+    [finish_program] to run the resolver. *)
+type narrow_surface = { nv_ctx : string; nv_line : int }
+
+let current_narrow_surface : narrow_surface option ref = ref None
+let narrow_script_count = ref 0
+let narrow_redeemer_count = ref 0
+let narrow_purpose : Cabol_kernel.Script_context.purpose option ref = ref None
+let narrow_redeemer_binding : Ast.script_redeemer ref = ref Ast.Redeemer_ignored
+
+let narrow_fail (line : int) (code : string) (msg : string) : 'a =
+  failwith (Printf.sprintf "PasCard parse: %s: line %d: %s" code line msg)
+
+(** PasCard's spelling of an element type mapped onto the ledger's name for
+    it. This table is spelling, not shape: what the element {e is} comes
+    from [Ledger_v3]. *)
+let narrow_element_of_word (word : string) : Ledger.element option =
+  match canon word with
+  | "pubkeyhash" -> Some Ledger.PubKeyHash
+  | "posixtime" -> Some Ledger.PosixTime
+  | "bytes" | "bytestring" -> Some Ledger.Bytes
+  | "integer" | "int" -> Some Ledger.Integer
+  | _ -> None
+
+let narrow_element_is_bytes = function
+  | Ledger.PubKeyHash | Ledger.Bytes -> true
+  | _ -> false
+
+let narrow_element_spelling = function
+  | `Bytes -> "PubKeyHash"
+  | `Int -> "PosixTime"
+
+(** What a name opened by a narrowing denotes. *)
+type narrow_binding =
+  | NB_context
+      (** the script argument itself — a root for paths, never an operand *)
+  | NB_maybe_datum
+      (** the Spending datum, still inside its Maybe: narrow it, do not read
+          it *)
+  | NB_field of string * string * int * Ledger.element * int ref
+      (** a field of the narrowed datum record: record name, field name,
+          0-based index, element, and the narrowing's read counter *)
+  | NB_redeemer of Ledger.element
+      (** the redeemer, narrowed to an element *)
+  | NB_unreadable of string
+      (** in scope and real, but no require leg reads this shape (the
+          Spending [ref], the Minting [policy], non-element record fields) *)
+
+(** Resolve the m8 body: rewrite [Cardano_*_name] operands against the
+    scope the enclosing narrowings opened, and check the narrowing tree.
+    Runs in [finish_program], after the whole body has parsed, because a
+    narrowing's names are known only when its enclosing [with] is
+    complete. The three scoping rules live here: an unresolved name is an
+    error (E2308), never a literal; shadowing is reported (E2315); the
+    names a narrowing opens are bounded by its body. *)
+let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
+    (body : Ast.stmt) : Ast.stmt =
+  let script_ctx = surface.nv_ctx in
+  let script_projections =
+    String.concat ", "
+      (List.map
+         (fun f -> script_ctx ^ "." ^ f.Ledger.name)
+         Ledger.script_context.Ledger.fields)
+  in
+  let shadow_check ~(line : int) (env : (string * narrow_binding) list)
+      (names : string list) : unit =
+    List.iter
+      (fun name ->
+        if List.mem_assoc name env then
+          narrow_fail line "PASC-E2315"
+            (Printf.sprintf
+               "%S is already in scope (opened by an enclosing narrowing); \
+                shadowing is reported, not silently rebound — rename the \
+                field or read the outer name outside the inner narrowing"
+               name))
+      names
+  in
+  let lookup ~(line : int) (env : (string * narrow_binding) list)
+      (name : string) : narrow_binding =
+    match List.assoc_opt name env with
+    | Some binding -> binding
+    | None ->
+        narrow_fail line "PASC-E2308"
+          (Printf.sprintf
+             "unresolved name %S — an unresolved name is an error, never a \
+              literal; names come from the enclosing narrowings \
+              ('with … as … do')"
+             name)
+  in
+  (* Resolve one require operand against the scope; [want] is the element
+     shape the require site reads. *)
+  let resolve_operand ~(line : int) (env : (string * narrow_binding) list)
+      ~(want : [ `Bytes | `Int ]) ~(accepts : string) (name : string)
+      : Ast.cardano_predicate =
+    match lookup ~line env name with
+    | NB_field (record, fname, index, element, reads) ->
+        incr reads;
+        if narrow_element_is_bytes element = (want = `Bytes) then
+          (match want with
+           | `Bytes -> Ast.Cardano_signed_by_datum (fname, index)
+           | `Int -> Ast.Cardano_validity_datum (fname, index))
+        else
+          narrow_fail line "PASC-E2308"
+            (Printf.sprintf "field %s.%s is a %s, but %s reads a %s field"
+               record fname (Ledger.element_name element) accepts
+               (narrow_element_spelling want))
+    | NB_redeemer element ->
+        if narrow_element_is_bytes element = (want = `Bytes) then
+          (match want with
+           | `Bytes -> Ast.Cardano_signed_by_redeemer
+           | `Int -> Ast.Cardano_validity_redeemer)
+        else
+          narrow_fail line "PASC-E2308"
+            (Printf.sprintf
+               "%s reads a %s redeemer, but ctx.redeemer was narrowed as %s \
+                ('with %s.redeemer as %s do')"
+               accepts (narrow_element_spelling want)
+               (Ledger.element_name element) script_ctx
+               (Ledger.element_name element))
+    | NB_maybe_datum ->
+        narrow_fail line "PASC-E2308"
+          (Printf.sprintf
+             "%S is the optional datum itself — narrow it to a record before \
+              reading fields: 'with datum as <Record> do'"
+             name)
+    | NB_unreadable ty ->
+        narrow_fail line "PASC-E2308"
+          (Printf.sprintf
+             "no require leg reads a %s; readable operands are fields of the \
+              narrowed datum and a narrowed redeemer"
+             ty)
+    | NB_context ->
+        narrow_fail line "PASC-E2308"
+          (Printf.sprintf
+             "the script argument %S is a root for paths (%s), not an \
+              operand itself"
+             name script_projections)
+  in
+  (* Open one narrowing: validate subject and claim against the ledger
+     vocabulary and the declared types, and return the names it opens plus
+     an exit check to run once the body has resolved. *)
+  let open_narrowing (env : (string * narrow_binding) list)
+      (subject : Ast.narrow_subject) (claim : Ast.narrow_claim) :
+      (string * narrow_binding) list * (unit -> unit) =
+    match subject with
+    | Ast.Narrow_path { root; selector; line } ->
+        if not (String.equal root script_ctx) then
+          narrow_fail line "PASC-E2314"
+            (Printf.sprintf
+               "%S is not the script argument (bound as %S by the params \
+                line)"
+               root script_ctx)
+        else
+          let field =
+            Ledger.field_of Ledger.script_context (canon selector)
+          in
+          let variants =
+            String.concat " | "
+              (List.map
+                 (fun v -> v.Ledger.variant_name)
+                 Ledger.script_info)
+          in
+          (match (field, claim) with
+           | Some { Ledger. ty = Sum "ScriptInfo"; _ }, Claim_variant variant
+             -> (
+               let variant_def = Ledger.variant variant in
+               let purpose =
+                 Cabol_kernel.Script_context.purpose_of_string
+                   (String.lowercase_ascii variant)
+               in
+               (match (variant_def, purpose) with
+                | Some v, Some p ->
+                    incr narrow_script_count;
+                    if !narrow_script_count > 1 then
+                      narrow_fail line "PASC-E2317"
+                        (Printf.sprintf
+                           "%s.script is narrowed exactly once — the \
+                            narrowing states the purpose, and a program has \
+                            one; this is the second"
+                           script_ctx);
+                    narrow_purpose := Some p;
+                    let opened =
+                      List.map
+                        (fun f ->
+                          match f.Ledger.ty with
+                          | Ledger.Maybe_of _ ->
+                              (f.Ledger.name, NB_maybe_datum)
+                          | _ ->
+                              ( f.Ledger.name,
+                                NB_unreadable
+                                  (Ledger.string_of_ty f.Ledger.ty) ))
+                        v.Ledger.variant_fields
+                    in
+                    shadow_check ~line env (List.map fst opened);
+                    (opened, fun () -> ())
+                | _ ->
+                    narrow_fail line "PASC-E2314"
+                      (Printf.sprintf "%S is not a ScriptInfo variant (%s)"
+                         variant variants)))
+           | Some { Ledger. ty = Sum "ScriptInfo"; _ }, Claim_name name ->
+               narrow_fail line "PASC-E2314"
+                 (Printf.sprintf
+                    "%s.script narrows to a ScriptInfo variant (%s); %S is \
+                     neither — a record name narrows the datum a Spending \
+                     narrowing opens"
+                    script_ctx variants name)
+           | Some { Ledger. ty = Element Data; _ }, Claim_name word -> (
+               match narrow_element_of_word word with
+               | None ->
+                   narrow_fail line "PASC-E2314"
+                     (Printf.sprintf
+                        "unknown element %S (PubKeyHash | PosixTime | Bytes | \
+                         Integer)"
+                        word)
+               | Some element ->
+                   incr narrow_redeemer_count;
+                   if !narrow_redeemer_count > 1 then
+                     narrow_fail line "PASC-E2317"
+                       (Printf.sprintf
+                          "%s.redeemer is narrowed at most once — the \
+                           redeemer is one value"
+                          script_ctx);
+                   narrow_redeemer_binding :=
+                     Ast.Redeemer_bound
+                       { name = "redeemer";
+                         element =
+                           (if narrow_element_is_bytes element then
+                              Ast.Redelem_bytes
+                            else Ast.Redelem_int) };
+                   shadow_check ~line env [ "redeemer" ];
+                   ([ ("redeemer", NB_redeemer element) ], fun () -> ()))
+           | Some { Ledger. ty = Element Data; _ }, Claim_variant variant ->
+               narrow_fail line "PASC-E2314"
+                 (Printf.sprintf
+                    "%S is a ScriptInfo variant; %s.%s carries an element, \
+                     not a sum — narrow it as one ('as PubKeyHash')"
+                    variant script_ctx selector)
+           | Some _, _ ->
+               narrow_fail line "PASC-E2314"
+                 (Printf.sprintf
+                    "%s.%s is not a sum — it is reached by the require paths \
+                      (%s.tx.SignedBy(…) / %s.tx.Validity.StartsAtOrAfter(…)), \
+                      not narrowed"
+                    script_ctx selector script_ctx script_ctx)
+           | None, _ ->
+               narrow_fail line "PASC-E2314"
+                 (Printf.sprintf
+                    "%S is not a projection of the script argument \
+                     (projections: %s)"
+                    selector script_projections))
+    | Ast.Narrow_name { name; line } -> (
+        match claim with
+        | Claim_variant variant ->
+            narrow_fail line "PASC-E2314"
+              (Printf.sprintf
+                 "%S is a ScriptInfo variant; %S is a name an enclosing \
+                  narrowing opened — narrow it to a record ('as <Record>')"
+                 variant name)
+        | Claim_name record_name -> (
+            let record_fields = function
+              | Record { name; fields } when String.equal name record_name ->
+                  Some fields
+              | _ -> None
+            in
+            let declared = List.find_map record_fields types in
+            match (declared, List.assoc_opt name env) with
+            | Some fields, Some NB_maybe_datum ->
+                let reads = ref 0 in
+                let opened =
+                  List.mapi
+                    (fun index (fname, ftyp) ->
+                      match narrow_element_of_word ftyp with
+                      | Some element ->
+                          (fname, NB_field (record_name, fname, index, element, reads))
+                      | None -> (fname, NB_unreadable ftyp))
+                    fields
+                in
+                shadow_check ~line env (List.map fst opened);
+                ( opened,
+                  fun () ->
+                    if !reads = 0 then
+                      narrow_fail line "PASC-E2316"
+                        (Printf.sprintf
+                           "the narrowing of %s as %s reads nothing — a datum \
+                            narrowing that reads no field cannot reject a \
+                            context whose ScriptInfo carries Nothing; read at \
+                            least one field in the body"
+                           name record_name) )
+            | Some _, Some _ ->
+                narrow_fail line "PASC-E2314"
+                  (Printf.sprintf
+                     "%S is not optional — narrowing applies to the spending \
+                      datum opened by 'with %s.script as Spending do'"
+                     name script_ctx)
+            | Some _, None | None, Some _ | None, None ->
+                if declared = None then
+                  narrow_fail line "PASC-E2314"
+                    (Printf.sprintf
+                       "%S is not a declared record type (expected 'type %s \
+                        record field:Type …')"
+                       record_name record_name)
+                else
+                  narrow_fail line "PASC-E2314"
+                    (Printf.sprintf
+                       "with narrows a name an enclosing narrowing opened; %S \
+                        is not in scope"
+                       name)))
+  in
+  let rec go (env : (string * narrow_binding) list) (s : Ast.stmt) : Ast.stmt
+      =
+    match s with
+    | Ast.Require_cardano (Ast.Cardano_signed_by_name (name, line)) ->
+        Ast.Require_cardano
+          (resolve_operand ~line env ~want:`Bytes
+             ~accepts:"ctx.tx.SignedBy" name)
+    | Ast.Require_cardano (Ast.Cardano_validity_name (name, line)) ->
+        Ast.Require_cardano
+          (resolve_operand ~line env ~want:`Int
+             ~accepts:"ctx.tx.Validity.StartsAtOrAfter" name)
+    | Ast.Narrow { nw_subject; nw_claim; nw_body } ->
+        let opened, exit_check = open_narrowing env nw_subject nw_claim in
+        let body' = go (opened @ env) nw_body in
+        exit_check ();
+        Ast.Narrow { nw_subject; nw_claim; nw_body = body' }
+    (* Sequence the sub-walks explicitly: OCaml does not define the
+       evaluation order of tuple arguments, and an unspecified order made
+       the resolver visit the second child of a [Seq] first — so the
+       "narrowed exactly once" diagnostic pointed at the first narrowing
+       and the leftmost error did not win. *)
+    | Ast.Seq (a, b) ->
+        let a' = go env a in
+        let b' = go env b in
+        Ast.Seq (a', b')
+    | Ast.If (c, t, e) ->
+        let t' = go env t in
+        let e' = go env e in
+        Ast.If (c, t', e')
+    | Ast.Let (x, e, b) ->
+        let b' = go env b in
+        Ast.Let (x, e, b')
+    | Ast.Case { scrut; arms; default } ->
+        let arms' =
+          List.map (fun (pat, b) -> (pat, go env b)) arms
+        in
+        let default' = go env default in
+        Ast.Case { scrut; arms = arms'; default = default' }
+    | other -> other
+  in
+  go [ (script_ctx, NB_context) ] body
+
 (** Header prep threaded to [finish_program]:
     bare params, purpose, declared target, legacy redeemer tag, the
     script-argument record binding, schema, types, bounds. *)
@@ -260,6 +627,11 @@ let apply_headers (hs : hdr list) : header_prep =
   let schema_seen = ref false in
   current_datum := None;
   current_script_record := None;
+  current_narrow_surface := None;
+  narrow_script_count := 0;
+  narrow_redeemer_count := 0;
+  narrow_purpose := None;
+  narrow_redeemer_binding := Ast.Redeemer_ignored;
   script_ctx_used := false;
   script_redeemer_used := false;
   List.iter
@@ -412,15 +784,38 @@ let apply_headers (hs : hdr list) : header_prep =
           let redeemer_line =
             match !redeemer_decl with Some (_, line) -> line | None -> 0
           in
+          (* m8: the narrowing surface is the params line with none of the
+             three m7 declarations — no [of <Record>], no purpose line, no
+             redeemer line. The purpose comes from narrowing ctx.script;
+             the redeemer, when read at all, from narrowing ctx.redeemer;
+             and there is nothing to leave unbound, so no ignore marker. *)
+          let is_narrow =
+            sp.sp_datum_record = None && !purpose = None
+            && !redeemer_decl = None
+          in
           let redeemer =
             match !redeemer_decl with
             | None ->
-                script_fail !params_line "PASC-E2305"
+                if is_narrow then Ast.Redeemer_ignored
+                else
+                  script_fail !params_line "PASC-E2305"
+                    (Printf.sprintf
+                       "the record surface states the redeemer: bind it \
+                        ('redeemer <name>: bytes|int') or explicitly ignore it \
+                        ('redeemer _') — the params line binding %s says \
+                        nothing about it"
+                       sp.sp_name)
+            | Some (R_ignore, line)
+              when !purpose = None && sp.sp_datum_record = None ->
+                (* the removed marker on an otherwise-narrowing source:
+                   keeping it would preserve the arity fiction this surface
+                   removes *)
+                script_fail line "PASC-E2318"
                   (Printf.sprintf
-                     "the record surface states the redeemer: bind it \
-                      ('redeemer <name>: bytes|int') or explicitly ignore it \
-                      ('redeemer _') — the params line binding %s says \
-                      nothing about it"
+                     "the ignore marker is gone: with one argument there is \
+                      nothing to leave unbound — reach the redeemer by \
+                      narrowing ('with %s.redeemer as PubKeyHash do') or drop \
+                      the line"
                      sp.sp_name)
             | Some (R_legacy_tag _, line) ->
                 script_fail line "PASC-E2305"
@@ -470,22 +865,30 @@ let apply_headers (hs : hdr list) : header_prep =
                   target: add a 'plutus v1|v2|v3' line before the params \
                   line binding %s"
                  sp.sp_name);
-          current_script_record :=
-            Some
-              { sr_ctx_name = sp.sp_name;
-                sr_ctx_line = sp.sp_line;
-                sr_datum_fields = datum_fields;
-                sr_redeemer_name =
-                  (match redeemer with
-                   | Ast.Redeemer_bound { name; _ } -> Some name
-                   | Ast.Redeemer_ignored -> None);
-                sr_redeemer_element =
-                  (match redeemer with
-                   | Ast.Redeemer_bound { element; _ } -> Some element
-                   | Ast.Redeemer_ignored -> None);
-                sr_redeemer_line = redeemer_line;
-              };
-          Some { Ast.context_name = sp.sp_name; redeemer }
+          if is_narrow then
+            (* The narrowing surface keeps no per-line usage state of its
+               own: the resolver runs over the whole body in
+               [finish_program], where the scope of every opened name is
+               known. *)
+            current_narrow_surface :=
+              Some { nv_ctx = sp.sp_name; nv_line = sp.sp_line }
+          else
+            current_script_record :=
+              Some
+                { sr_ctx_name = sp.sp_name;
+                  sr_ctx_line = sp.sp_line;
+                  sr_datum_fields = datum_fields;
+                  sr_redeemer_name =
+                    (match redeemer with
+                     | Ast.Redeemer_bound { name; _ } -> Some name
+                     | Ast.Redeemer_ignored -> None);
+                  sr_redeemer_element =
+                    (match redeemer with
+                     | Ast.Redeemer_bound { element; _ } -> Some element
+                     | Ast.Redeemer_ignored -> None);
+                  sr_redeemer_line = redeemer_line;
+                };
+          Some { Ast.context_name = sp.sp_name; redeemer; narrowed = is_narrow }
   in
   let bare_params =
     List.filter_map
@@ -495,9 +898,10 @@ let apply_headers (hs : hdr list) : header_prep =
         !params
   in
   let bare_params =
-    match !current_script_record with
-    | Some sr -> [ sr.sr_ctx_name ]
-    | None -> bare_params
+    match (!current_narrow_surface, !current_script_record) with
+    | Some ns, _ -> [ ns.nv_ctx ]
+    | None, Some sr -> [ sr.sr_ctx_name ]
+    | None, None -> bare_params
   in
   let legacy_redeemer_tag =
     match (!redeemer_decl, !current_script_record) with
@@ -537,6 +941,7 @@ let check_script_usage () : unit =
                   or declare the explicit ignore: redeemer _"
                  rname)
         | _ -> ())
+
 
 let builtins =
   [
@@ -924,7 +1329,12 @@ let validate_wirth_names (prep : header_prep) (funs : fun_decl list) =
 
     This is where declared-but-never-used record-surface bindings are
     reported: the usage flags were set while the body parsed, and the
-    header lines are where the reader looks. *)
+    header lines are where the reader looks. It is also where the m8
+    narrowing resolver runs — a narrowing's names are known only once its
+    whole body has parsed — and where the purpose and redeemer the
+    narrowings state are written back onto the program: narrowing
+    [ctx.script] {e is} the purpose declaration, so that is where the
+    program's purpose comes from on this surface. *)
 let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
     ~(body_funs : fun_decl list) : program =
   let ( params,
@@ -936,6 +1346,34 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
         types,
         _bounds ) = prep in
   check_script_usage ();
+  let (body, purpose, script_arg) =
+    match !current_narrow_surface with
+    | None -> (body, purpose, script_arg)
+    | Some surface ->
+        let body = resolve_narrow_program ~surface ~types body in
+        if !narrow_script_count = 0 then
+          narrow_fail surface.nv_line "PASC-E2317"
+            (Printf.sprintf
+               "%s names the script argument; narrow it exactly once — \
+                'with %s.script as Spending do' is what states the purpose"
+               surface.nv_ctx surface.nv_ctx);
+        let purpose =
+          match !narrow_purpose with
+          | Some p -> Some p
+          | None -> purpose (* unreachable: a narrowing sets one *)
+        in
+        let script_arg =
+          match script_arg with
+          | Some arg ->
+              Some
+                { arg with
+                  Ast.redeemer = !narrow_redeemer_binding;
+                  narrowed = true
+                }
+          | None -> script_arg
+        in
+        (body, purpose, script_arg)
+  in
   (match schema with
    | None -> ()
    | Some s ->
@@ -989,6 +1427,7 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
 %token BOUND REQUIRE_LEN LIST THRESHOLD OF AND
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
+%token WITH AS DO
 %token EQ COLON LPAREN RPAREN COMMA
 %token LT_OP LE_OP GT_OP GE_OP NE_OP PLUS MINUS
 %token ASSIGN SEMI DOT
@@ -1531,6 +1970,44 @@ simple_require:
                     Context.Validity.StartsAtOrAfter(<datum>.<field>))"
                    line context owner datum field))
     }
+  (** m8 validity leg: [require <ctx>.tx.Validity.StartsAtOrAfter(<name>)].
+      Four components, because the design's path is written out — the
+      validity interval lives inside [ctx.tx], and the leg says so. The
+      operand is a name an enclosing narrowing opened; the narrowing pass
+      resolves it. The shorter [ctx.Validity.…] spelling is refused above
+      precisely because it hides the [.tx] step. *)
+  | REQUIRE context = IDENT DOT tx_seg = IDENT DOT validity = IDENT
+  DOT method_name = IDENT LPAREN operand = narrow_operand RPAREN
+    {
+      let line = $startpos(operand).Lexing.pos_lnum in
+      match !current_narrow_surface with
+      | Some ns ->
+          if not (String.equal context ns.nv_ctx) then
+            script_fail line "PASC-E2308"
+              (Printf.sprintf
+                 "%S is not the script argument (bound as %S by the params \
+                  line)"
+                 context ns.nv_ctx)
+          else if
+            not
+              (String.equal (canon tx_seg) "tx"
+              && String.equal (canon validity) "validity"
+              && String.equal (canon method_name) "startsatorafter")
+          then
+            script_fail line "PASC-E2308"
+              (Printf.sprintf
+                 "unknown require path %s.%s.%s(%s) on the narrowing surface \
+                  (forms: %s.tx.SignedBy(<name>) | \
+                  %s.tx.Validity.StartsAtOrAfter(<name>), with names opened \
+                  by 'with … as … do')"
+                 tx_seg validity method_name operand ns.nv_ctx ns.nv_ctx)
+          else Require_cardano (Cardano_validity_name (operand, line))
+      | None ->
+          script_fail line "PASC-E2308"
+            "ctx.tx.Validity.StartsAtOrAfter(<name>) is the narrowing \
+             surface's validity leg — the legacy and record surfaces spell \
+             it Context.Validity.StartsAtOrAfter(…)"
+    }
   (** Record-surface datum projection: [require <Name>.Tx.SignedBy(
       <Name>.Datum.<field>)] and the Validity twin. The ScriptContext is a
       record, so binding script arguments is ordinary field projection:
@@ -1557,15 +2034,22 @@ simple_require:
             | "tx", "signedby" -> Datum_field_bytes
             | _ -> Datum_field_int
           in
-          match !current_script_record with
-          | None ->
+          match (!current_narrow_surface, !current_script_record) with
+          | Some ns, _ ->
+              script_fail line "PASC-E2308"
+                (Printf.sprintf
+                   "the datum is reached by narrowing on this surface — \
+                    'with datum as <Record> do' opens the record's fields as \
+                    names; %s.Datum.%s is the record surface's spelling"
+                   ns.nv_ctx field)
+          | None, None ->
               script_fail line "PASC-E2308"
                 (Printf.sprintf
                    "projecting %s.Datum.%s needs the script-argument record \
                     surface: declare 'params <Name>: ScriptContext of \
                     <Record>' (and a 'plutus v1|v2|v3' line)"
                    dsel field)
-          | Some sr ->
+          | None, Some sr ->
               if not (String.equal context sr.sr_ctx_name) then
                 script_fail line "PASC-E2308"
                   (Printf.sprintf
@@ -1618,16 +2102,51 @@ simple_require:
       Record surface: the operand must be the bound redeemer — a literal
       signer ident would silently bake a name (and a typo of the binding
       would become that literal), so literals are located errors here. The
-      Validity twin reads an [int]-bound redeemer. *)
+      Validity twin reads an [int]-bound redeemer.
+      Narrowing surface: the operand is a name an enclosing narrowing
+      opened, resolved (or refused as unresolved — never read as a
+      literal) by the narrowing pass after the body parses. [redeemer] is
+      a keyword, so the operand rule takes it as the name a
+      [ctx.redeemer] narrowing opens. *)
   | REQUIRE context = IDENT DOT owner = IDENT DOT method_name = IDENT
-  LPAREN operand = IDENT RPAREN
+  LPAREN operand = narrow_operand RPAREN
     {
       let line = $startpos(operand).Lexing.pos_lnum in
       let canonical =
         (String.lowercase_ascii owner, String.lowercase_ascii method_name)
       in
-      match (!current_script_record, canonical) with
-      | None, ("tx", "signedby") ->
+      match (!current_narrow_surface, !current_script_record, canonical) with
+      | Some ns, _, ("tx", "signedby") ->
+          if not (String.equal context ns.nv_ctx) then
+            script_fail line "PASC-E2308"
+              (Printf.sprintf
+                 "%S is not the script argument (bound as %S by the params \
+                  line)"
+                 context ns.nv_ctx)
+          else Require_cardano (Cardano_signed_by_name (operand, line))
+      | Some ns, _, ("validity", "startsatorafter") ->
+          (* Validity lives inside ctx.tx, and the surface writes the path:
+             [ctx.tx.Validity.StartsAtOrAfter(…)]. Accepting the short form
+             here would hide it — the exact error this surface exists to
+             refuse. *)
+          script_fail line "PASC-E2308"
+            (Printf.sprintf
+               "write the path to the validity interval: \
+                %s.tx.Validity.StartsAtOrAfter(%s) — Validity lives inside \
+                %s.tx, and a leg must not hide the path to what it reads"
+               ns.nv_ctx operand ns.nv_ctx)
+      | Some ns, _, _ ->
+          script_fail line "PASC-E2308"
+            (Printf.sprintf
+               "unknown require path %s.%s(%s) on the narrowing surface \
+                (forms: %s.tx.SignedBy(<name>) | \
+                %s.tx.Validity.StartsAtOrAfter(<name>), with names opened \
+                by 'with … as … do')"
+               owner method_name operand ns.nv_ctx ns.nv_ctx)
+      | None, _, _ -> (
+          (* legacy + record surfaces, unchanged *)
+          match (!current_script_record, canonical) with
+          | None, ("tx", "signedby") ->
           validate_canonical_component ~path:"Context.Tx.SignedBy"
             ~expected:"context" context;
           validate_canonical_component ~path:"Context.Tx.SignedBy"
@@ -1721,20 +2240,27 @@ simple_require:
                 surface (forms: <Name>.Tx.SignedBy(<redeemer> | \
                 <Name>.Datum.<field>) | <Name>.Validity.StartsAtOrAfter(\
                 <redeemer> | <Name>.Datum.<field>))"
-               owner method_name operand)
+               owner method_name operand))
     }
   | REQUIRE context = IDENT DOT validity = IDENT DOT method_name = IDENT
       LPAREN n = INT RPAREN
     {
-      (match !current_script_record with
-      | Some sr ->
-          script_fail ($startpos(n).Lexing.pos_lnum) "PASC-E2308"
-            (Printf.sprintf
-               "a literal validity bound is not part of the script-argument \
-                record surface — read the datum (%s.Datum.<field>) or an \
-                int redeemer ('redeemer <name>: int')"
-               sr.sr_ctx_name)
-      | None -> ());
+      (match (!current_narrow_surface, !current_script_record) with
+       | Some ns, _ ->
+           script_fail ($startpos(n).Lexing.pos_lnum) "PASC-E2308"
+             (Printf.sprintf
+                "a literal validity bound is not part of the narrowing \
+                 surface — read a name a narrowing opened ('with datum as \
+                 <Record> do' or 'with %s.redeemer as PosixTime do')"
+                ns.nv_ctx)
+       | None, Some sr ->
+           script_fail ($startpos(n).Lexing.pos_lnum) "PASC-E2308"
+             (Printf.sprintf
+                "a literal validity bound is not part of the script-argument \
+                 record surface — read the datum (%s.Datum.<field>) or an \
+                 int redeemer ('redeemer <name>: int')"
+                sr.sr_ctx_name)
+       | None, None -> ());
       validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
         ~expected:"context" context;
       validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
@@ -1746,6 +2272,15 @@ simple_require:
   | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
       LPAREN addr = IDENT COMMA n = INT RPAREN
     {
+      (match !current_narrow_surface with
+       | Some ns ->
+           script_fail ($startpos(addr).Lexing.pos_lnum) "PASC-E2308"
+             (Printf.sprintf
+                "the narrowing surface reads %s.tx.SignedBy(<name>) and \
+                 %s.tx.Validity.StartsAtOrAfter(<name>) with names opened by \
+                 'with … as … do'; literal-operand forms are not part of it"
+                ns.nv_ctx ns.nv_ctx)
+       | None -> ());
       validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
         ~expected:"context" context;
       validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
@@ -1758,6 +2293,15 @@ simple_require:
       LPAREN threshold = INT COMMA authorized = separated_nonempty_list(COMMA, IDENT)
       RPAREN
     {
+      (match !current_narrow_surface with
+       | Some ns ->
+           script_fail ($startpos(threshold).Lexing.pos_lnum) "PASC-E2308"
+             (Printf.sprintf
+                "the narrowing surface reads %s.tx.SignedBy(<name>) and \
+                 %s.tx.Validity.StartsAtOrAfter(<name>) with names opened by \
+                 'with … as … do'; literal-operand forms are not part of it"
+                ns.nv_ctx ns.nv_ctx)
+       | None -> ());
       validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
         ~expected:"context" context;
       validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
@@ -1943,9 +2487,9 @@ stmt:
       arms = of_arms opt_sep other = of_else_opt opt_sep END_KW
     {
       (match !current_script_record with
-      | Some sr when String.equal context sr.sr_ctx_name ->
-          script_ctx_used := true
-      | _ -> ());
+       | Some sr when String.equal context sr.sr_ctx_name ->
+           script_ctx_used := true
+       | _ -> ());
       let has_otherwise = match other with Some _ -> true | None -> false in
       validate_wirth_case_arms ~has_otherwise arms;
       let arms =
@@ -1965,6 +2509,53 @@ stmt:
           default = o;
         }
     }
+  (** m8 narrowing: [with <subject> as <claim> do <stmt>] — Pascal's [with],
+      which opens a record into scope, with [as] adding the proof
+      obligation. The body is one statement, so a multi-statement body is
+      the usual [begin … end] and the narrowing's scope is bounded by it;
+      nested narrowings parse as a [with] body directly, as in the design
+      example. *)
+  | WITH subject = with_subject AS claim = with_claim DO opt_sep body = stmt
+    { Narrow { nw_subject = subject; nw_claim = claim; nw_body = body } }
+  ;
+
+(** What a narrowing narrows: a projection of the script argument
+    ([ctx.script] / [ctx.redeemer]) or a name an enclosing narrowing opened
+    ([datum]). The selector is checked against [Ledger_v3.script_context]
+    by the resolver, not here — the grammar only carries the spelling. *)
+with_subject:
+  | root = IDENT DOT sel = IDENT
+    { Narrow_path
+        { root; selector = sel; line = $startpos(root).Lexing.pos_lnum } }
+  | root = IDENT DOT REDEEMER
+    { Narrow_path
+        { root; selector = "redeemer";
+          line = $startpos(root).Lexing.pos_lnum } }
+  | name = IDENT
+    { Narrow_name { name; line = $startpos(name).Lexing.pos_lnum } }
+  ;
+
+(** What a narrowing proves: a ScriptInfo variant (the six purpose words —
+    ledger types are supplied by the version, a source cannot declare
+    them), or a name — a declared record for a datum narrowing, an element
+    word for a redeemer narrowing; which one depends on the subject, so
+    the resolver decides. *)
+with_claim:
+  | SPENDING { Claim_variant "Spending" }
+  | MINTING { Claim_variant "Minting" }
+  | REWARDING { Claim_variant "Rewarding" }
+  | CERTIFYING { Claim_variant "Certifying" }
+  | VOTING { Claim_variant "Voting" }
+  | PROPOSING { Claim_variant "Proposing" }
+  | id = IDENT { Claim_name id }
+  ;
+
+(** An operand name of a narrowing-surface require. [redeemer] is a
+    reserved word, so it needs its own case: it is the name the
+    [with <ctx>.redeemer as … do] narrowing opens. *)
+narrow_operand:
+  | id = IDENT { id }
+  | REDEEMER { "redeemer" }
   ;
 
 (** W6-012: [pat : stmt] arms for [case … of … end], separated by [;]/nl.

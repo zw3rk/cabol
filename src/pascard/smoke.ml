@@ -502,13 +502,15 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
         ~mint_one:mints_one ?authority ()
   | Lower.Datum_bound { beneficiary; deadline } ->
       Datum_bound.compile ~beneficiary ~deadline ()
-  | Lower.Script_record { purpose; target; redeemer; signer; validity } ->
+  | Lower.Script_record { purpose; target; redeemer; signer; validity; gated } ->
       (* The declared purpose/target are facts about the program, not
          overrides: [compile_program] routes here before the legacy
          Spending-only check, because a minting record-surface program
          (redeemer + signer legs) is exactly the composition the backend's
-         outermost-purpose rule exists for. *)
-      Script_record.compile ~purpose ~target ~redeemer ~signer ~validity ()
+         outermost-purpose rule exists for. [gated] says the m8 narrowing
+         surface compiled this plan — there the narrowed variant, stated
+         by [with ctx.script as … do], is the gate. *)
+      Script_record.compile ~purpose ~target ~redeemer ~gated ~signer ~validity ()
 
 module Typed_surface = Pascore
 module Typed_bridge = Surface_bridge
@@ -886,6 +888,7 @@ let rec has_cardano_predicate = function
   | Ast.Seq (first, rest) ->
       has_cardano_predicate first || has_cardano_predicate rest
   | Ast.Let (_, _, body) -> has_cardano_predicate body
+  | Ast.Narrow { nw_body; _ } -> has_cardano_predicate nw_body
   | Ast.Case { arms; default; _ } ->
       List.exists (fun (_, body) -> has_cardano_predicate body) arms
       || has_cardano_predicate default

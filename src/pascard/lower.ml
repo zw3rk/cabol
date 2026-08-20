@@ -49,22 +49,30 @@ type cardano_plan =
           with a bound one is a source error, not a silent re-route. *)
   | Script_record of {
       purpose : Cabol_kernel.Script_context.purpose;
-          (** The declared purpose; the narrowing of ScriptInfo that makes
-              the datum reachable is [Spending] here. *)
+          (** The declared purpose; on the narrowing surface this is the
+              variant [with <ctx>.script as … do] proved — the narrowing
+              {e is} the purpose declaration there. *)
       target : Ast.target_version;
           (** The declared [plutus …] target, carried to the backend seam. *)
       redeemer : Ast.script_redeemer;
-          (** [Redeemer_ignored] or the binding the source declared. *)
+          (** [Redeemer_ignored] or the binding the source declared; on the
+              narrowing surface, the binding a [ctx.redeemer] narrowing
+              proved. *)
       signer : bound_operand;
       validity : bound_operand;
+      gated : bool;
+          (** True iff this is the narrowing surface: the compile route
+              then wraps the composition in [declare_purpose] of the
+              narrowed variant, so the narrowing itself — not a leg's
+              incidental purpose — is the S-02 gate. *)
     }
-      (** The script-argument record surface: the operands of the signer
-          and validity legs are read from the script argument (datum
-          projection or the bound redeemer) rather than written as
-          literals. Kept apart from [Datum_bound] because the binding is
-          the named ScriptContext parameter, the redeemer is bound or
-          explicitly ignored, and the purpose/target are declared facts
-          rather than implied Spending/hardcoded V3. *)
+      (** The script-argument record surface and its m8 narrowing twin:
+          the operands of the signer and validity legs are read from the
+          script argument (datum projection or the bound redeemer) rather
+          than written as literals. Kept apart from [Datum_bound] because
+          the binding is the named ScriptContext parameter, the redeemer
+          is bound or left unread, and the purpose/target are declared
+          facts rather than implied Spending/hardcoded V3. *)
 
 (** Where a leg's operand comes from. At most one signer and one validity
     leg compose in a [Script_record] plan, mirroring the one-predicate-per-
@@ -368,6 +376,9 @@ let rec continue_after (body : Ast.stmt) (cont : Ast.stmt) : Ast.stmt =
   | Ast.RequireLovelaceLeq r -> Ast.Seq (Ast.RequireLovelaceLeq r, cont)
   | Ast.RequireValueLeq r -> Ast.Seq (Ast.RequireValueLeq r, cont)
   | Ast.Call_stmt (n, a) -> Ast.Seq (Ast.Call_stmt (n, a), cont)
+  | Ast.Narrow { nw_subject; nw_claim; nw_body } ->
+      Ast.Narrow
+        { nw_subject; nw_claim; nw_body = continue_after nw_body cont }
   | Ast.Case { scrut; arms; default } ->
       Ast.Case
         {
@@ -495,6 +506,11 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
       Error
         "PasCard lower: canonical Cardano requirements must be lowered as a \
          complete sequence ending in accept"
+  | Ast.Narrow _ ->
+      Error
+        "PasCard lower: narrowing statements belong to the script-argument \
+         narrowing surface, which lowers as a residual plan — a scalar \
+         program cannot contain one"
   | Ast.Call_stmt (name, args) -> (
       match inline_call_stmt ~funs name args with
       | Error m -> Error m
@@ -549,7 +565,7 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
                  (fun (p, body) -> (p, continue_after body b))
                  arms)
             ~default:(continue_after default b)
-      | Ast.If _ | Ast.Let _ ->
+      | Ast.If _ | Ast.Let _ | Ast.Narrow _ ->
           Error
             "PasCard lower: Seq left must be Require*|Accept|Reject for now")
 
@@ -744,6 +760,7 @@ let rec contains_cardano_stmt (s : Ast.stmt) : bool =
   | Ast.If (_, t, e) -> contains_cardano_stmt t || contains_cardano_stmt e
   | Ast.Seq (a, b) -> contains_cardano_stmt a || contains_cardano_stmt b
   | Ast.Let (_, _, body) -> contains_cardano_stmt body
+  | Ast.Narrow { nw_body; _ } -> contains_cardano_stmt nw_body
   | Ast.Case { arms; default; _ } ->
       List.exists (fun (_, body) -> contains_cardano_stmt body) arms
       || contains_cardano_stmt default
@@ -870,6 +887,14 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
           "PasCard lower: redeemer-bound requirements route through the \
            script-argument record surface ('params <Name>: ScriptContext …' \
            + 'redeemer <name>: bytes|int'); here they have no binding"
+    | (Ast.Cardano_signed_by_name (name, _) | Ast.Cardano_validity_name (name, _))
+      :: _ ->
+        Error
+          (Printf.sprintf
+             "PasCard lower: name operand %S escaped the narrowing pass — \
+              the parser resolves these against the narrowings' scope \
+              before a program leaves the parser"
+             name)
   in
   match collect predicates with
   | Error _ as error -> error
@@ -962,6 +987,11 @@ let canonical_predicates (s : Ast.stmt) :
         "PasCard lower: canonical Cardano requirements must end with accept"
     | Ast.Seq (Ast.Require_cardano predicate, rest) ->
         collect (predicate :: acc) rest
+    | Ast.Narrow { nw_body; _ } ->
+        (* A narrowing is its body: the proof it discharges is emitted by
+           the compile route (the purpose gate and the datum/redeemer
+           walks), not by a predicate here. *)
+        collect acc nw_body
     | Ast.Accept ->
         if acc = [] then
           Error
@@ -1098,6 +1128,7 @@ let script_record_plan (p : Ast.program)
                          redeemer = binding.redeemer;
                          signer = !signer;
                          validity = !validity;
+                         gated = binding.narrowed;
                        }))))
 
 let rec stmt_terminates = function
@@ -1110,6 +1141,7 @@ let rec stmt_terminates = function
       stmt_terminates then_s && stmt_terminates else_s
   | Ast.Let (_, _, body) -> stmt_terminates body
   | Ast.Seq (_, rest) -> stmt_terminates rest
+  | Ast.Narrow { nw_body; _ } -> stmt_terminates nw_body
   | Ast.Case { arms; default; _ } ->
       stmt_terminates default
       && List.for_all (fun (_, body) -> stmt_terminates body) arms
@@ -1133,6 +1165,7 @@ let rec case_left_terminates = function
       case_left_terminates then_s && case_left_terminates else_s
   | Ast.Let (_, _, body) -> case_left_terminates body
   | Ast.Seq (_, rest) -> case_left_terminates rest
+  | Ast.Narrow { nw_body; _ } -> case_left_terminates nw_body
   | Ast.Case { arms; default; _ } ->
       case_left_terminates default
       && List.for_all (fun (_, body) -> case_left_terminates body) arms
@@ -1164,6 +1197,7 @@ let validate_no_unreachable_after_terminal (s : Ast.stmt) :
         | Error _ as error -> error
         | Ok () -> validate else_s)
     | Ast.Let (_, _, body) -> validate body
+    | Ast.Narrow { nw_body; _ } -> validate nw_body
     | Ast.Case { arms; default; _ } -> (
         match
           List.fold_left

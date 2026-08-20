@@ -105,6 +105,11 @@ let rec check_stmt ~(funs : fun_decl list) (assigned : S.t) (s : stmt) :
       match check_stmt ~funs assigned a with
       | Error m -> Error m
       | Ok a' -> check_stmt ~funs a' b)
+  | Narrow { nw_body; _ } ->
+      (* A narrowing opens names, it assigns nothing: the proof it
+         discharges is emitted by the residual compile route, and the host
+         never binds here. *)
+      check_stmt ~funs assigned nw_body
   | Case { scrut; arms; default } -> (
       match check_expr assigned scrut with
       | Error m -> Error m
