@@ -1,0 +1,668 @@
+(** The m8 narrowing surface: one argument, paths from it, narrowing as the
+    one operation that proves a constructor.
+
+    What these tests pin, in the order the work order asks for it:
+
+    - the design's example compiles, exactly as written, [/] comments and
+      all;
+    - the three removed declarations ([purpose:], [datum:], the ignore
+      marker) are gone: a source that writes one is refused with the reason
+      it was removed;
+    - narrowing [<arg>.script] exactly once is required, it is what gates
+      the program, and narrowing to the wrong variant for what the source
+      then reads is a located error;
+    - the Maybe is honest, both directions: a program that narrows the datum
+      rejects a context whose ScriptInfo carries Nothing, and a program that
+      does not narrow it accepts that context;
+    - no leg hides a path: the signatories and the validity bound are read
+      by their paths from the argument, and a name is never a literal;
+    - one artifact, many contexts: the datum property and the redeemer
+      property, with the test values asserted absent from the emitted UPLC;
+    - the previous surfaces still compile, unchanged. *)
+
+open OUnit2
+open Cabol_karda
+
+module M = Karda.Surface
+module N = Cabol_karda.Narrowing
+module Eval = Cabol_backend.Eval_reference
+module Fixture = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
+
+let path = "karda-narrowing.karda"
+
+(* The design's example for Karda, verbatim. *)
+let design_source =
+  "plutus: v3\n\
+   ctx: ScriptContext\n\
+   VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+   \n\
+   Spending $ ctx.script          / ref, datum now in scope\n\
+   VestingDatum $ datum           / beneficiary, deadline now in scope\n\
+   \n\
+   signed:   beneficiary in ctx.tx.signatories\n\
+   unlocked: ctx.tx.validity.from >= deadline\n\
+   require[\"vesting claim failed\"] signed & unlocked"
+
+let no_datum_source =
+  "plutus: v3\n\
+   ctx: ScriptContext\n\
+   \n\
+   Spending $ ctx.script\n\
+   \n\
+   signed: \"ben\" in ctx.tx.signatories\n\
+   require[\"signed\"] signed"
+
+let redeemer_source =
+  "plutus: v3\n\
+   ctx: ScriptContext\n\
+   Claim: [claimant: PaymentKeyHash]\n\
+   \n\
+   Spending $ ctx.script\n\
+   Claim $ ctx.redeemer\n\
+   \n\
+   signed: claimant in ctx.tx.signatories\n\
+   require[\"claim\"] signed"
+
+let minting_source =
+  "plutus: v3\n\
+   ctx: ScriptContext\n\
+   Claim: [claimant: PaymentKeyHash]\n\
+   \n\
+   Minting $ ctx.script\n\
+   Claim $ ctx.redeemer\n\
+   \n\
+   signed: claimant in ctx.tx.signatories\n\
+   require[\"authorized minter\"] signed"
+
+let artifacts_of (outcome : Cabol_backend.Compile.compile_outcome) =
+  match outcome.artifacts with
+  | Some arts -> arts
+  | None ->
+      assert_failure
+        ("compile produced no artifacts: "
+         ^ String.concat "; "
+             (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
+
+(* Compile exactly once per policy; every case below evaluates that artifact. *)
+let design_artifact () = artifacts_of (M.compile_located ~path design_source)
+let no_datum_artifact () = artifacts_of (M.compile_located ~path no_datum_source)
+let redeemer_artifact () = artifacts_of (M.compile_located ~path redeemer_source)
+let minting_artifact () = artifacts_of (M.compile_located ~path minting_source)
+
+let vesting_context ~beneficiary ~deadline ~signatories ~validity_lower =
+  Fixture.to_script_context_data ~signatories ~validity_lower
+    (Fixture.Spending
+       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = deadline; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = beneficiary })
+
+let minting_context ~signatories =
+  Fixture.to_script_context_data ~signatories
+    (Fixture.Minting
+       { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+let accepts arts ctx =
+  let outcome = Eval.evaluate_validator_with_data arts ctx in
+  assert_bool
+    (Printf.sprintf "expected accept, got: %s" (Eval.string_of_outcome outcome))
+    (Eval.is_unit_success outcome)
+
+let rejects arts ctx =
+  let outcome = Eval.evaluate_validator_with_data arts ctx in
+  assert_bool
+    (Printf.sprintf "expected reject, got: %s" (Eval.string_of_outcome outcome))
+    (Eval.is_failure outcome)
+
+(* Substitute the ScriptContext redeemer (field 1) with a record whose field
+   0 is the given key: what [with_redeemer_field ~index:0] decodes. *)
+let with_redeemer_record0 (key : string) (data : U.data) : U.data =
+  match data with
+  | U.Constr (tag, fields) ->
+      U.Constr
+        ( tag,
+          List.mapi
+            (fun i field ->
+              if i = 1 then U.Constr (Z.of_int 0, [ U.B (Bytes.of_string key) ])
+              else field)
+            fields )
+  | other -> other
+
+(* Replace the ScriptContext's ScriptInfo (field 2) with a Spending one that
+   carries no datum: Constr 1 [TxOutRef, Nothing]. This is the context the
+   Maybe-honesty tests turn on. *)
+let with_no_datum (data : U.data) : U.data =
+  match data with
+  | U.Constr (tag, fields) ->
+      U.Constr
+        ( tag,
+          List.mapi
+            (fun i field ->
+              if i = 2 then
+                Fixture.data_script_info_spending_no_datum ~tx_id:"tx" ~index:0
+              else field)
+            fields )
+  | other -> other
+
+(* Substring search with the honest boundary: running off the end means NOT
+   found, so the "nothing is baked in" assertions can actually fail. *)
+let contains needle haystack =
+  let n = String.length needle in
+  let nh = String.length haystack in
+  let rec loop i =
+    if i + n > nh then false
+    else String.sub haystack i n = needle || loop (i + 1)
+  in
+  n = 0 || loop 0
+
+let uplc_text arts = arts.Cabol_backend.Backend_artifacts.uplc_text
+
+let first_diagnostic (outcome : Cabol_backend.Compile.compile_outcome) =
+  match outcome.diagnostics with
+  | diagnostic :: _ -> diagnostic
+  | [] -> assert_failure "expected a diagnostic"
+
+let primary_line (diagnostic : Cabol_backend.Diagnostic.t) =
+  match diagnostic.Cabol_backend.Diagnostic.primary with
+  | Some loc -> Some loc.line_start
+  | None -> None
+
+(** Compile through the public route and demand one located refusal: the
+    right code, on the right line. *)
+let expect_diagnostic src ~code ~line =
+  match M.compile_located ~path src with
+  | { Cabol_backend.Compile.artifacts = Some _; _ } ->
+      assert_failure (code ^ " source unexpectedly compiled")
+  | outcome ->
+      let diagnostic = first_diagnostic outcome in
+      assert_equal ~msg:"code" ~printer:(fun s -> s) code
+        diagnostic.Cabol_backend.Diagnostic.code;
+      assert_equal ~msg:"located on the right line"
+        ~printer:(function Some l -> string_of_int l | None -> "none")
+        (Some line)
+        (primary_line diagnostic)
+
+(** {1 The design's example} *)
+
+let test_design_example_compiles _ =
+  let arts = design_artifact () in
+  assert_bool "artifact stamped residual"
+    (arts.Cabol_backend.Backend_artifacts.residual_mode
+     = Some Cabol_backend.Backend_artifacts.Residual);
+  assert_bool "uplc text present" (String.length (uplc_text arts) > 0)
+
+(** A leg takes what it needs and the path to it is written in the source:
+    the membership and the bound above read `ctx.tx.signatories` and
+    `ctx.tx.validity.from`, and nothing short-form exists. A source that
+    tries the short form finds no such name, because no path is hidden
+    behind one. *)
+let test_no_leg_hides_a_path _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     signed: \"ben\" in signatories\n\
+     require[\"x\"] signed"
+    ~code:"KARD-E2612" ~line:4;
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     ok: ctx.validity.from >= 1000\n\
+     require[\"x\"] ok"
+    ~code:"KARD-E2613" ~line:4
+
+(** {1 The removed declarations are gone} *)
+
+let test_removed_declarations _ =
+  (* `purpose:` — narrowing ctx.script is the purpose. *)
+  expect_diagnostic
+    "plutus: v3\n\
+     purpose: spending\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2617" ~line:2;
+  (* `datum:` — the datum is a path and a narrowing. *)
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     datum: [beneficiary: PaymentKeyHash]\n\
+     Spending $ ctx.script\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2617" ~line:3;
+  (* `redeemer: _` — with one argument there is nothing to ignore. *)
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     redeemer: _\n\
+     Spending $ ctx.script\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2617" ~line:3
+
+(** The version declaration stays, and the seam is real: a source declaring
+    V1 or V2 reaches the backend with its declared target and is refused
+    there, by name, with BE-E011. *)
+let test_v1_v2_surface_backend_refusal _ =
+  List.iter
+    (fun (version, spelled) ->
+      let src =
+        Printf.sprintf
+          "plutus: %s\n\
+           ctx: ScriptContext\n\
+           Spending $ ctx.script\n\
+           require[\"x\"] \"ben\" in ctx.tx.signatories"
+          version
+      in
+      match M.compile_located ~path src with
+      | { Cabol_backend.Compile.artifacts = Some _; _ } ->
+          assert_failure (version ^ " source unexpectedly compiled")
+      | outcome ->
+          assert_bool (version ^ " must be refused with BE-E011")
+            (List.exists
+               (fun (d : Cabol_backend.Diagnostic.t) ->
+                  String.equal d.Cabol_backend.Diagnostic.code "BE-E011")
+               outcome.Cabol_backend.Compile.diagnostics);
+          let refusal = first_diagnostic outcome in
+          assert_bool "the refusal must name the declared version"
+            (contains spelled refusal.Cabol_backend.Diagnostic.message))
+    [ ("v1", "Plutus V1"); ("v2", "Plutus V2") ];
+  (* ...and the same source under v3 compiles. *)
+  ignore (artifacts_of (M.compile_located ~path no_datum_source))
+
+(** {1 The narrowing gates the program} *)
+
+(** Narrowing ctx.script is required exactly once: never is a located
+    refusal, twice is a located refusal at the second one. *)
+let test_script_narrowing_once _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2606" ~line:1;
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     Minting $ ctx.script\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2607" ~line:4
+
+(** Narrowing to the wrong variant for what the source then reads is a
+    located error: the datum name exists only under Spending, and a field a
+    narrowing never opened is unresolved at its use. *)
+let test_wrong_variant_is_located _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     VestingDatum: [beneficiary: PaymentKeyHash]\n\
+     Minting $ ctx.script\n\
+     VestingDatum $ datum\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2610" ~line:5;
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     VestingDatum: [beneficiary: PaymentKeyHash]\n\
+     Minting $ ctx.script\n\
+     signed: beneficiary in ctx.tx.signatories\n\
+     require[\"x\"] signed"
+    ~code:"KARD-E2612" ~line:5
+
+(** The declared purpose is the program's purpose: a minting source that
+    requires the signature its redeemer names accepts its Minting context
+    and fails closed on a Spending one. *)
+let test_minting_purpose_gates _ =
+  let arts = minting_artifact () in
+  accepts arts
+    (with_redeemer_record0 "ben" (minting_context ~signatories:[ "ben" ]));
+  rejects arts
+    (with_redeemer_record0 "ben" (minting_context ~signatories:[ "cust" ]));
+  rejects arts
+    (with_redeemer_record0 "ben"
+       (vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories:[ "ben" ]
+          ~validity_lower:2000))
+
+(** A program can state a purpose without reading anything else: the gate
+    alone, through a purpose no other leg could carry. *)
+let test_exotic_purpose_declare_alone _ =
+  let arts =
+    artifacts_of
+      (M.compile_located ~path
+         "plutus: v3\n\
+          ctx: ScriptContext\n\
+          Voting $ ctx.script\n\
+          require[\"x\"] \"ben\" in ctx.tx.signatories")
+  in
+  (* The fixture builder has no Voting ScriptInfo, so one is written by
+     hand: Constr 4 [Voter], the shape Ledger_v3 describes. *)
+  let voting_context ~signatories =
+    let base = minting_context ~signatories in
+    match base with
+    | U.Constr (tag, fields) ->
+        U.Constr
+          ( tag,
+            List.mapi
+              (fun i field -> if i = 2 then U.Constr (Z.of_int 4, [ U.B (Bytes.of_string "voter" ) ]) else field)
+              fields )
+    | other -> other
+  in
+  accepts arts (voting_context ~signatories:[ "ben" ]);
+  rejects arts (voting_context ~signatories:[ "cust" ])
+
+(** {1 The Maybe is honest} *)
+
+(** A program that narrows the datum rejects a context whose ScriptInfo
+    carries Nothing: the narrowing proves Just, and absence fails closed. *)
+let test_narrowed_datum_rejects_nothing _ =
+  rejects (design_artifact ())
+    (with_no_datum
+       (vesting_context ~beneficiary:"ben" ~deadline:1000
+          ~signatories:[ "ben" ] ~validity_lower:2000))
+
+(** A program that does not narrow it accepts that context: the datum is
+    optional in the ledger, and refusing absence is a choice the source
+    makes by narrowing. The signer still gates. *)
+let test_unnarrowed_datum_accepts_nothing _ =
+  let arts = no_datum_artifact () in
+  accepts arts
+    (with_no_datum
+       (vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories:[ "ben" ]
+          ~validity_lower:0));
+  rejects arts
+    (with_no_datum
+       (vesting_context ~beneficiary:"unused" ~deadline:0
+          ~signatories:[ "cust" ] ~validity_lower:0))
+
+(** {1 One artifact, many contexts} *)
+
+(** The datum property: the beneficiary and the deadline are read from the
+    datum at run time, so one artifact follows the datum — which a baked-in
+    value could not do — and no test key appears in the emitted UPLC. *)
+let test_one_artifact_many_datums _ =
+  let arts = design_artifact () in
+  assert_bool "\"ben\" must not be baked into the artifact"
+    (not (contains "62656e" (uplc_text arts)));
+  assert_bool "\"cust\" must not be baked into the artifact"
+    (not (contains "63757374" (uplc_text arts)));
+  accepts arts
+    (vesting_context ~beneficiary:"ben" ~deadline:1000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  rejects arts
+    (vesting_context ~beneficiary:"cust" ~deadline:1000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  accepts arts
+    (vesting_context ~beneficiary:"cust" ~deadline:1000 ~signatories:[ "cust" ]
+       ~validity_lower:2000);
+  rejects arts
+    (vesting_context ~beneficiary:"ben" ~deadline:5000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  accepts arts
+    (vesting_context ~beneficiary:"ben" ~deadline:5000 ~signatories:[ "ben" ]
+       ~validity_lower:5000);
+  (* A Minting context has no Spending variant at all: the gate the
+     narrowing is rejects it. *)
+  rejects arts (minting_context ~signatories:[ "ben" ])
+
+(** The redeemer property: one artifact, different redeemers, different
+    verdicts, and the key is a run-time read — asserted against the emitted
+    text directly, because outcome tests alone pass even when a constant is
+    embedded and simply never matched. *)
+let test_one_artifact_many_redeemers _ =
+  let arts = redeemer_artifact () in
+  assert_bool "the signer comparison must be live"
+    (contains "equalsByteString" (uplc_text arts));
+  assert_bool "\"ben\" must not be baked into the artifact"
+    (not (contains "62656e" (uplc_text arts)));
+  let ctx ~key ~signatories =
+    with_redeemer_record0 key
+      (vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
+         ~validity_lower:2000)
+  in
+  accepts arts (ctx ~key:"ben" ~signatories:[ "ben" ]);
+  rejects arts (ctx ~key:"ben" ~signatories:[ "cust" ]);
+  accepts arts (ctx ~key:"cust" ~signatories:[ "cust" ]);
+  rejects arts (ctx ~key:"cust" ~signatories:[ "ben" ])
+
+(** {1 The scoping rules} *)
+
+(** An unresolved name is an error, never a literal: a mistyped field is
+    refused at its use, and so is a leg operand the route cannot bind. *)
+let test_unresolved_name_is_an_error _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+     Spending $ ctx.script\n\
+     VestingDatum $ datum\n\
+     signed: beneficiar in ctx.tx.signatories\n\
+     require[\"x\"] signed"
+    ~code:"KARD-E2612" ~line:6;
+  (* An int-kind field where the leg reads a key hash. *)
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+     Spending $ ctx.script\n\
+     VestingDatum $ datum\n\
+     signed: deadline in ctx.tx.signatories\n\
+     require[\"x\"] signed"
+    ~code:"KARD-E2614" ~line:6;
+  (* The bare Maybe is not a value: it must be narrowed to be read. *)
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     signed: datum in ctx.tx.signatories\n\
+     require[\"x\"] signed"
+    ~code:"KARD-E2614" ~line:4
+
+(** Shadowing is reported, not silently rebound: a binding that takes an
+    opened name, a narrowing that reopens one, and an argument named like a
+    variant field are all located errors. *)
+let test_shadowing_is_reported _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     VestingDatum: [beneficiary: PaymentKeyHash]\n\
+     Spending $ ctx.script\n\
+     VestingDatum $ datum\n\
+     beneficiary: \"ben\"\n\
+     require[\"x\"] beneficiary in ctx.tx.signatories"
+    ~code:"KARD-E2611" ~line:6;
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     VestingDatum: [beneficiary: PaymentKeyHash]\n\
+     Other: [beneficiary: Bytes]\n\
+     Spending $ ctx.script\n\
+     VestingDatum $ datum\n\
+     Other $ datum\n\
+     require[\"x\"] beneficiary in ctx.tx.signatories"
+    ~code:"KARD-E2611" ~line:7;
+  expect_diagnostic
+    "plutus: v3\n\
+     ref: ScriptContext\n\
+     Spending $ ref.script\n\
+     require[\"x\"] \"ben\" in ref.tx.signatories"
+    ~code:"KARD-E2611" ~line:3
+
+(** Fields are in scope only inside the narrowing's body — for this
+    surface the body is everything after the narrowing statement, so a use
+    before the narrowing cannot name it: the datum does not exist until
+    Spending opens it. *)
+let test_scope_is_bounded _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     VestingDatum: [beneficiary: PaymentKeyHash]\n\
+     VestingDatum $ datum\n\
+     Spending $ ctx.script\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2610" ~line:4;
+  (* A narrowing after the program has started is a mistake on its own
+     line, not a silently ignored extra. *)
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     signed: \"ben\" in ctx.tx.signatories\n\
+     Spending $ ctx.script\n\
+     require[\"x\"] signed"
+    ~code:"KARD-E2604" ~line:4
+
+(** {1 Paths resolve against the ledger} *)
+
+(** A projection that the ledger shape does not know is refused at its use,
+    with the shape it actually found — and a sum or a Maybe is narrowed,
+    not projected. *)
+let test_paths_resolve_against_ledger _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     signed: \"ben\" in ctx.tx.signers\n\
+     require[\"x\"] signed"
+    ~code:"KARD-E2613" ~line:4;
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     ok: ctx.tx.validity.to >= 1000\n\
+     require[\"x\"] ok"
+    ~code:"KARD-E2614" ~line:4;
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     ok: ctx.tx.validity.from >= ctx.tx.validity.to\n\
+     require[\"x\"] ok"
+    ~code:"KARD-E2614" ~line:4;
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending $ ctx.script\n\
+     ok: ctx.script.spending\n\
+     require[\"x\"] ok"
+    ~code:"KARD-E2613" ~line:4
+
+(** A record the ledger already defines is not the author's to declare:
+    the vocabulary comes from the version, not from the source. *)
+let test_ledger_types_not_declared _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     TxInfo: [id: Bytes]\n\
+     Spending $ ctx.script\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2616" ~line:3;
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Spending: [anything: Bytes]\n\
+     Spending $ ctx.script\n\
+     require[\"x\"] \"ben\" in ctx.tx.signatories"
+    ~code:"KARD-E2616" ~line:3
+
+(** {1 The previous surfaces still compile} *)
+
+(** The previous round's declaration header still compiles and still
+    decides per datum, and so do the header-less routes: the narrowing
+    surface is additive, and dispatch is by signature. *)
+let test_previous_surfaces_still_compile _ =
+  let old_header_source =
+    "plutus: v3\n\
+     purpose: spending\n\
+     datum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+     redeemer: _\n\
+     \n\
+     signed:   datum.beneficiary in tx.signatories\n\
+     unlocked: tx.validity.from >= datum.deadline\n\
+     require[\"vesting claim failed\"] signed & unlocked"
+  in
+  let arts = artifacts_of (M.compile_located ~path old_header_source) in
+  accepts arts
+    (vesting_context ~beneficiary:"ben" ~deadline:1000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  rejects arts
+    (vesting_context ~beneficiary:"cust" ~deadline:1000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  let old_plain_source =
+    "signed: datum.beneficiary in tx.signatories\n\
+     unlocked: tx.validity.from >= datum.deadline\n\
+     ok: signed & unlocked\n\
+     require[\"vesting claim failed\"] ok"
+  in
+  let arts = artifacts_of (M.compile_located ~path old_plain_source) in
+  accepts arts
+    (vesting_context ~beneficiary:"ben" ~deadline:1000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  rejects arts
+    (vesting_context ~beneficiary:"ben" ~deadline:5000 ~signatories:[ "ben" ]
+       ~validity_lower:2000);
+  let vector_source = "SIGNER \"ben\"\n" in
+  let arts = artifacts_of (M.compile_located ~path vector_source) in
+  accepts arts
+    (vesting_context ~beneficiary:"x" ~deadline:0 ~signatories:[ "ben" ]
+       ~validity_lower:0)
+
+(** Every ScriptInfo variant field is a path, and the two the backend could
+    only compare before are bindable: the minting policy and the spending
+    reference's fields. Both compose into the legs this route lowers, so
+    both are proved by evaluation rather than only by compiling. *)
+let test_bindable_variant_fields _ =
+  (* The policy, read as a value: the artifact accepts when this script's
+     own CurrencySymbol appears among the signatories. *)
+  let policy_arts =
+    artifacts_of
+      (M.compile_located ~path
+         "plutus: v3\n\
+          ctx: ScriptContext\n\
+          Minting $ ctx.script\n\
+          require[\"x\"] policy in ctx.tx.signatories")
+  in
+  accepts policy_arts (minting_context ~signatories:[ "pol" ]);
+  rejects policy_arts (minting_context ~signatories:[ "other" ]);
+  (* The reference's transaction id, read as a value: the fixture spends
+     output 0 of transaction "tx". *)
+  let ref_arts =
+    artifacts_of
+      (M.compile_located ~path
+         "plutus: v3\n\
+          ctx: ScriptContext\n\
+          Spending $ ctx.script\n\
+          require[\"x\"] ref.id in ctx.tx.signatories")
+  in
+  accepts ref_arts
+    (vesting_context ~beneficiary:"x" ~deadline:0 ~signatories:[ "tx" ]
+       ~validity_lower:0);
+  rejects ref_arts
+    (vesting_context ~beneficiary:"x" ~deadline:0 ~signatories:[ "other" ]
+       ~validity_lower:0)
+
+let suite =
+  "narrowing" >::: [
+    "design example compiles" >:: test_design_example_compiles;
+    "no leg hides a path" >:: test_no_leg_hides_a_path;
+    "removed declarations" >:: test_removed_declarations;
+    "v1 and v2 surface the backend refusal" >::
+      test_v1_v2_surface_backend_refusal;
+    "script narrowing once" >:: test_script_narrowing_once;
+    "wrong variant is located" >:: test_wrong_variant_is_located;
+    "minting purpose gates" >:: test_minting_purpose_gates;
+    "exotic purpose declare alone" >:: test_exotic_purpose_declare_alone;
+    "narrowed datum rejects Nothing" >:: test_narrowed_datum_rejects_nothing;
+    "unnarrowed datum accepts Nothing" >::
+      test_unnarrowed_datum_accepts_nothing;
+    "one artifact, many datums" >:: test_one_artifact_many_datums;
+    "one artifact, many redeemers" >:: test_one_artifact_many_redeemers;
+    "unresolved name is an error" >:: test_unresolved_name_is_an_error;
+    "shadowing is reported" >:: test_shadowing_is_reported;
+    "scope is bounded" >:: test_scope_is_bounded;
+    "paths resolve against the ledger" >:: test_paths_resolve_against_ledger;
+    "ledger types not declared" >:: test_ledger_types_not_declared;
+    "bindable variant fields" >:: test_bindable_variant_fields;
+    "previous surfaces still compile" >:: test_previous_surfaces_still_compile;
+  ]
+
+let () = run_test_tt_main suite

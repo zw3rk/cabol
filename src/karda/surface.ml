@@ -1252,14 +1252,17 @@ let compile_without_header ?(name = "Karda-surface-residual")
                  (Invalid_argument (Syntax.string_of_parse_error parse_error))
            | _ -> raise (Invalid_argument vec_err))
 
-(** The whole-source entry: the migration gate, then the script-argument
-    header, then the older routes.
+(** The whole-source entry: the migration gate, then the narrowing surface,
+    then the script-argument header, then the older routes.
 
-    A source that declares its Plutus version, purpose and argument records
-    (see [Script_argument]) takes that route alone: the header is a contract,
-    so an unlowerable body is refused where it stands rather than falling
-    back. A source with no declaration lines at all keeps the older routes
-    unchanged. *)
+    A source that names the one argument and narrows it (see [Narrowing])
+    takes that route alone. A source with the previous round's declaration
+    header (see [Script_argument]) keeps it, unchanged. A source with no
+    declaration lines at all keeps the older routes. The dispatch is decided
+    by signature: the narrowing surface's signatures are an argument
+    declaration (`ctx: ScriptContext`), a record declaration, or a `$`
+    narrowing line, any of which before the program; the previous round's
+    signatures are its `purpose:`/`datum:`/`redeemer:` keywords. *)
 let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization (src : string) :
@@ -1271,11 +1274,16 @@ let compile_auto ?(name = "Karda-surface-residual")
   (match Migration.detect src with
    | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
    | None -> ());
-  match Script_argument.split src with
+  match Narrowing.split src with
   | Error error -> raise (Invalid_argument (Typed.string_of_error error))
-  | Ok (Some split) -> Script_argument.compile ~path split
-  | Ok None ->
-      compile_without_header ~name ~path ?fc01_specialization ?fc05_specialization src
+  | Ok (Some split) -> Narrowing.compile ~path split
+  | Ok None -> (
+      match Script_argument.split src with
+      | Error error -> raise (Invalid_argument (Typed.string_of_error error))
+      | Ok (Some split) -> Script_argument.compile ~path split
+      | Ok None ->
+          compile_without_header ~name ~path ?fc01_specialization
+            ?fc05_specialization src)
 
 (** {1 The same route, without the exception}
 
