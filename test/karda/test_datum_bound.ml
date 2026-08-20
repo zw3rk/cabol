@@ -120,14 +120,18 @@ let first_diagnostic (outcome : Cabol_backend.Compile.compile_outcome) =
   | diagnostic :: _ -> diagnostic
   | [] -> assert_failure "expected a diagnostic"
 
+(* Substring search with the honest boundary: running off the end means NOT
+    found. The previous version returned true at the boundary, so every
+    `contains needle message` assertion below passed even when the needle was
+    absent -- the needle checks were vacuous. Written so they can fail. *)
 let contains needle haystack =
   let n = String.length needle in
+  let nh = String.length haystack in
   let rec loop i =
-    i + n > String.length haystack
-    || (String.sub haystack i n = needle)
-    || loop (i + 1)
+    if i + n > nh then false
+    else String.sub haystack i n = needle || loop (i + 1)
   in
-  loop 0
+  n = 0 || loop 0
 
 let expect_diagnostic src ~code ~needle ~line =
   match M.compile_located ~path src with

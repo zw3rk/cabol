@@ -1058,24 +1058,21 @@ let canonical_route (program : Syntax.program) : canonical_route =
        | Error error -> raise (Invalid_argument (Typed.string_of_error error))
        | Ok _ -> `Unsupported)
 
-(** Prefer the bounded, semantically recognized canonical FC01/FC03/FC05 plan
+(** The older routes, unchanged: no declaration header was present. Split out
+    so the header dispatch in {!compile_auto} is one decision rather than an
+    interleaving.
+
+    Prefer the bounded, semantically recognized canonical FC01/FC03/FC05 plan
     and route it through the existing live teaching-ScriptContext residual.
     FC01 and FC05 require explicit compile-time teaching specialization; remaining
     well-typed canonical programs retain the exact K1B fail-closed diagnostic.
     Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path. A
     source containing a vector candidate never falls back after a vector
     diagnostic. Fixture residual demos stamp Fixture_residual. *)
-let compile_auto ?(name = "Karda-surface-residual")
+let compile_without_header ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization (src : string) :
     Compile.compile_outcome =
-  (* R5: the retired tabular dialect is not Karda. Decide this first, so a
-     tabular source is reported at its first significant tabular token rather
-     than as a downstream array-syntax error. Sources the array language still
-     owns are unaffected and keep their own located diagnostics. *)
-  (match Migration.detect src with
-   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
-   | None -> ());
   match Syntax.parse src with
   | Ok ((_ :: _) as program)
     when Semantic_specialization.classify program = None
@@ -1254,6 +1251,31 @@ let compile_auto ?(name = "Karda-surface-residual")
                raise
                  (Invalid_argument (Syntax.string_of_parse_error parse_error))
            | _ -> raise (Invalid_argument vec_err))
+
+(** The whole-source entry: the migration gate, then the script-argument
+    header, then the older routes.
+
+    A source that declares its Plutus version, purpose and argument records
+    (see [Script_argument]) takes that route alone: the header is a contract,
+    so an unlowerable body is refused where it stands rather than falling
+    back. A source with no declaration lines at all keeps the older routes
+    unchanged. *)
+let compile_auto ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization (src : string) :
+    Compile.compile_outcome =
+  (* R5: the retired tabular dialect is not Karda. Decide this first, so a
+     tabular source is reported at its first significant tabular token rather
+     than as a downstream array-syntax error. Sources the array language still
+     owns are unaffected and keep their own located diagnostics. *)
+  (match Migration.detect src with
+   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
+   | None -> ());
+  match Script_argument.split src with
+  | Error error -> raise (Invalid_argument (Typed.string_of_error error))
+  | Ok (Some split) -> Script_argument.compile ~path split
+  | Ok None ->
+      compile_without_header ~name ~path ?fc01_specialization ?fc05_specialization src
 
 (** {1 The same route, without the exception}
 
