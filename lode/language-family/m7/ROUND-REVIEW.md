@@ -287,3 +287,63 @@ against consistent fixtures would have shown it.
 Deferred rather than fixed immediately because three lanes are still running
 against the current API. Extending a sum type mid-flight risks breaking their
 builds for no gain; both land in one pass once all four are in.
+
+## CardaLog — accepted (commit 4e7df4e7)
+
+Verified: `make test-cardalog` green (34 in the residual suite, 202 overall),
+`make test` exit 0 after merging, ACL clean.
+
+```prolog
+:- plutus(v3).
+:- purpose(spending).
+datum_type(vesting_datum, beneficiary(B)::bytes, deadline(D)::int).
+redeemer(_).
+tx_signed_by(B).
+tx_lower_bound(D).
+:- residual_sc.
+```
+
+The proposal parsed verbatim. Three additions, each of which the work order
+should have anticipated:
+
+- **`redeemer(...)` in three forms** — the ignore, a bare binding
+  (`with_redeemer_value`, for FC02/FC06 shapes), and record fields
+  (`with_redeemer_field`). A redeemer is not always a record and the surface
+  now says so.
+- **`_` as a skipped position inside a field list.** Fields are positional, so
+  without this, error-on-unused would make field 1 unreachable unless field 0
+  were also used. A small thing that falls straight out of combining
+  positional fields with unused-binding reporting, and would have been an
+  irritating hole.
+- **The previous round's `datum(...)` syntax is not superseded** — it compiles
+  unchanged, with a coexistence test proving the two build distinct artifacts,
+  and mixing them is a located error.
+
+### The sharpest test of the round
+
+`datum(_)` is proved to mean *not consulted* by substituting a ScriptInfo that
+carries `Nothing` — a Spending context with no datum at all — and asserting
+the program still accepts, while the `datum_type` program fails closed on that
+same context. That is the machine-level statement of the ignore marker, not
+the absence of a leg. The version seam is likewise asserted by the
+diagnostic's **origin being `Backend`**, which is a stronger check than the
+code string alone.
+
+### Backend finding: a minting policy of pure signature checks has no cheap gate
+
+`signer_present*` records `Guard_spending`, and the only entry points that
+record `Guard_minting` are a redeemer binding or a mint fact.
+`with_decoded_context ~purpose:Guard_minting` would install the gate but pays
+for a full TxInfo decode the program does not otherwise need, and
+`with_redeemer_value` cannot stand in because it decodes the redeemer and so
+rejects integer ones. So `:- purpose(minting). redeemer(_). tx_signed_by(ben).`
+is a located frontend refusal rather than a compiled program.
+
+This is the same root as the AdaBasic finding — the purpose gate is reachable
+only as a side effect of legs that want something else — seen from the other
+side. The API pass wants a gate-only entry point: a `purpose_gate ~purpose`
+that composes without a decode, so a program can state its purpose at its true
+cost.
+
+Minor, recorded: site `stable_name`s must be unique per scope with no API
+help, so every frontend hand-rolls index suffixes for repeated legs.
