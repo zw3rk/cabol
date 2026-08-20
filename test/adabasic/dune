@@ -256,3 +256,11 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_a4l_narrowing)
+ (modules test_a4l_narrowing)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
