@@ -173,12 +173,18 @@ TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME
 CONTEXT CTX AS SCRIPTCONTEXT
 WITH CTX.SCRIPT AS SPENDING
   WITH DATUM AS VestingDatum
-    REQUIRE HAS_SIGNER beneficiary
+    REQUIRE beneficiary IN CTX.TX.SIGNATORIES
     REQUIRE CTX.TX.VALIDITY.FROM >= deadline
     ACCEPT
   END WITH
 END WITH
 ```
+
+`REQUIRE beneficiary IN CTX.TX.SIGNATORIES` rather than the shipped
+`REQUIRE HAS_SIGNER beneficiary`. The old spelling never says where the
+signatories come from, while the line under it spells out
+`CTX.TX.VALIDITY.FROM` — so half the surface named its paths and half hid
+them behind a keyword.
 
 A block that bounds the scope, in the surface's existing uppercase register.
 
@@ -190,8 +196,9 @@ A block that bounds the scope, in the surface's existing uppercase register.
 
 script(Ctx, spending(_Ref, just(D))),
 datum(D, vesting_datum(Beneficiary, Deadline)),
-tx_signed_by(Ctx, Beneficiary),
-tx_lower_bound(Ctx, Deadline).
+tx(Ctx, Tx),
+signatories(Tx, Signers), member(Beneficiary, Signers),
+validity_from(Tx, From), From >= Deadline.
 :- residual_sc.
 ```
 
@@ -200,6 +207,13 @@ declaration, the `Maybe` narrowing and the field binding; a context that does
 not match simply fails, which is the fail-closed semantics the other three
 have to spell out. `_Ref` also shows the TxOutRef sitting where it really
 sits, as the datum's sibling, which no previous surface made visible.
+
+Note `tx(Ctx, Tx)` before the signature check, rather than the shipped
+`tx_signed_by(Ctx, Beneficiary)`. The latter takes the whole context and
+reaches into `.tx.signatories` inside the predicate — sugar that hides a path,
+which is the same move as putting the datum beside the redeemer. Projecting
+`Tx` first costs one goal and keeps the rule that every access is a stated
+path.
 
 ### Karda — `$`, the cast in q/k, as a bare statement
 
@@ -219,6 +233,19 @@ require["vesting claim failed"] signed & unlocked
 `$` is q's cast operator, so `Spending $ ctx.script` reads natively to anyone
 who knows the language this one is modelled on. As a bare statement rather
 than a binding, it opens scope instead of naming a value.
+
+## One rule the examples must not break
+
+A leg takes what it needs, and the path to it is written in the source. Two
+of the first drafts broke this: CardaLog's `tx_signed_by(Ctx, B)` and
+AdaBasic's `REQUIRE HAS_SIGNER b` both accept the whole context, or nothing at
+all, and locate the signatories themselves.
+
+That is the same error as the datum/redeemer split, one level down. A surface
+that hides `ctx.tx.signatories` inside a keyword is again modelling something
+other than what the ledger passes, and it is the shape a reader has to
+memorise rather than read. The convenience is real — `HAS_SIGNER b` is shorter
+— and it is the kind of convenience this design exists to refuse.
 
 ## Where the types come from
 
