@@ -6,7 +6,22 @@
       :- residual_sc.
 
     Wave 11 (D012): residual SC route requires [:- residual_sc.] goal.
-    Multi tx_signed_by → residual And. Unknown non-comment lines → error. *)
+    Multi tx_signed_by → residual And. Unknown non-comment lines → error.
+
+    The record view (WO "the script argument as a record") is the newer
+    spelling of this route: the source declares its Plutus version, its
+    script purpose, and the datum/redeemer record shapes it reads —
+
+      :- plutus(v3).
+      :- purpose(spending).
+      datum_type(vesting_datum, beneficiary(B)::bytes, deadline(D)::int).
+      redeemer(_).
+      tx_signed_by(B).
+      tx_lower_bound(D).
+      :- residual_sc.
+
+    — and lowers through [Residual_sc_fragment] field projection instead of
+    baked-in literals. See {!parse_record_surface} for the rules. *)
 
 module R = Cabol_backend.Residual_sc_pred
 module Arts = Cabol_backend.Backend_artifacts
@@ -50,6 +65,50 @@ type mint_facts = {
   authority : (string * int) option;
 }
 
+(** The record view of the script argument (WO "the script argument as a
+    record"). Plutus V3 passes one ScriptContext record; the source declares
+    what it is: a target version, a purpose that narrows ScriptInfo, and the
+    datum/redeemer shapes it reads. A [_] spec ignores a position without
+    binding it — positional filler, because field indexes count every declared
+    position. *)
+type record_field =
+  | Record_binding of datum_field
+  | Record_skip
+
+type redeemer_shape =
+  | Redeemer_ignored
+      (** [redeemer(_).] — the argument is seen and deliberately not consulted. *)
+  | Redeemer_value of {
+      var : string;
+      kind : Cabol_backend.Residual_sc_fragment.datum_element;
+    }
+      (** [redeemer(V::bytes).] — the redeemer is a bare value, not a record. *)
+  | Redeemer_record of record_field list
+      (** [redeemer(label(Var)::kind, ...).] — the redeemer is a record. *)
+
+type record_datum =
+  | Datum_ignored
+      (** [datum(_).] — the datum is seen and deliberately not consulted. *)
+  | Datum_type of { name : string; fields : record_field list }
+      (** [datum_type(name, label(Var)::kind, ...).] *)
+
+type declared_purpose = Record_spending | Record_minting
+
+(** A validated record-view program. [rp_target] carries what [:- plutus(v).]
+    declared, so a V1/V2 source reaches the backend and is refused there
+    (BE-E011) rather than being rewritten or refused by the frontend. *)
+type record_program = {
+  rp_target : Cabol_backend.Backend_config.target;
+  rp_purpose : declared_purpose;
+  rp_datum : record_datum option;
+  rp_datum_line : int;
+  rp_redeemer : redeemer_shape option;
+  rp_redeemer_line : int;
+  rp_legs : leg list;
+  rp_mint_one : bool;
+  rp_authority : (string * int) option;
+}
+
 type parse_result =
   | Not_residual
   | Residual of leg list
@@ -58,6 +117,8 @@ type parse_result =
   (* C7: [datum(...)] declaration, its legs, and the declaration's line (the
      legs' fragment sites hang off the declaration site). *)
   | Residual_datum of datum_field list * leg list * int
+  (* The record view: version + purpose + datum/redeemer shapes + legs. *)
+  | Residual_record of record_program
   | Residual_error of string * int option
       (** Message plus the 1-based source line it is about, when the failure
           is about a particular line. *)
@@ -92,6 +153,72 @@ let is_residual_goal line =
     let body = String.trim (String.sub s 0 (n - 1)) in
     let body = String.lowercase_ascii body in
     body = ":- residual_sc" || body = ":-residual_sc"
+
+(** The body of a [foo(...).] statement line without its trailing dot; [None]
+    when the line is not a parenthesised statement ending in [.]. Shared by the
+    residual routes' fact parsers. *)
+let statement_body line =
+  let s = String.trim line in
+  let n = String.length s in
+  if n = 0 || s.[n - 1] <> '.' then None
+  else
+    let body = String.trim (String.sub s 0 (n - 1)) in
+    if body = "" || body.[String.length body - 1] <> ')' then None
+    else Some body
+
+(** Split a [`:- name.] or [`:- name(arg).] directive line. Returns the
+    lowercased name and, for the argument form, the raw argument text with its
+    original case. Non-directive lines (and malformed ones) are [None]; callers
+    decide what a stray [:-] line means on their route. *)
+let split_directive line =
+  let s = String.trim line in
+  let n = String.length s in
+  if n = 0 || s.[n - 1] <> '.' then None
+  else
+    let body = String.trim (String.sub s 0 (n - 1)) in
+    let bl = String.length body in
+    if bl < 2 || body.[0] <> ':' || body.[1] <> '-' then None
+    else
+      let rest = String.trim (String.sub body 2 (bl - 2)) in
+      if rest = "" then None
+      else
+        match String.index_opt rest '(' with
+        | None -> Some (String.lowercase_ascii rest, None)
+        | Some open_pos -> (
+            match String.rindex_opt rest ')' with
+            | Some close_pos when close_pos > open_pos ->
+                let name = String.lowercase_ascii (String.trim (String.sub rest 0 open_pos)) in
+                let arg = String.sub rest (open_pos + 1) (close_pos - open_pos - 1) in
+                Some (name, Some arg)
+            | _ -> None)
+
+(** Drop spaces and tabs, so [datum( _ )] and [datum(_)] are one spelling. *)
+let squish text =
+  let n = String.length text in
+  let buffer = Buffer.create n in
+  String.iter
+    (fun c ->
+      if c <> ' ' && c <> '\t' && c <> '\r' then Buffer.add_char buffer c)
+    text;
+  Buffer.contents buffer
+
+(** The record view's whole-datum ignore line, [datum(_).] *)
+let is_datum_ignore_line line =
+  match statement_body line with
+  | None -> false
+  | Some body -> String.equal (String.lowercase_ascii (squish body)) "datum(_)"
+
+(** A record-view declaration line: a [:- plutus(v).] or [:- purpose(p).]
+    directive, a [datum_type(...)] declaration, a [datum(_).] ignore, or a
+    [redeemer(...)] declaration. Presence of any of these anywhere in the
+    source makes the whole program a record-view program, order-independent. *)
+let is_record_declaration line =
+  match split_directive line with
+  | Some ("plutus", Some _) | Some ("purpose", Some _) -> true
+  | _ ->
+      starts_with_ci line "datum_type("
+      || starts_with_ci line "redeemer("
+      || is_datum_ignore_line line
 
 let duplicate_strings xs =
   List.length xs <> List.length (List.sort_uniq String.compare xs)
@@ -164,6 +291,72 @@ let is_datum_label_token token =
           || (c >= '0' && c <= '9')
           || c = '_')
        token
+
+(** Shared [label(Var)::kind] field-spec parser. [subject] names the construct
+    in diagnostics ("datum field", "redeemer field") so the record view and the
+    C7 [datum(...)] declaration read their variables with one set of rules and
+    one spelling of every refusal. *)
+let field_spec_of ~subject (spec : string) : (datum_field, string) result =
+  match String.index_opt spec '(' with
+  | None -> Error (Printf.sprintf "residual SC surface: %s must be label(Variable)::kind" subject)
+  | Some open_pos -> (
+      match String.index_from_opt spec (open_pos + 1) ')' with
+      | None ->
+          Error (Printf.sprintf "residual SC surface: %s must be label(Variable)::kind" subject)
+      | Some close_pos ->
+          let label = String.trim (String.sub spec 0 open_pos) in
+          let var =
+            String.trim (String.sub spec (open_pos + 1) (close_pos - open_pos - 1))
+          in
+          let rest =
+            String.trim
+              (String.sub spec (close_pos + 1) (String.length spec - close_pos - 1))
+          in
+          let annotation =
+            if String.length rest >= 2 && String.sub rest 0 2 = "::" then
+              Some (String.trim (String.sub rest 2 (String.length rest - 2)))
+            else None
+          in
+          match annotation with
+          | None ->
+              Error
+                (Printf.sprintf
+                   "residual SC surface: %s needs a ::bytes or ::int annotation"
+                   subject)
+          | Some kind ->
+              if not (is_datum_label_token label) then
+                Error
+                  (Printf.sprintf
+                     "residual SC surface: %s label %S must be a lowercase name"
+                     subject label)
+              else if is_reserved_signer_token label || is_signer_operator label
+                      || is_signer_structural label
+              then
+                Error
+                  (Printf.sprintf "residual SC surface: %s label %S is reserved"
+                     subject label)
+              else if not (is_datum_var_token var) then
+                Error
+                  (Printf.sprintf
+                     "residual SC surface: %s must bind an uppercase variable, found %S"
+                     subject var)
+              else if is_reserved_signer_token var then
+                Error
+                  (Printf.sprintf "residual SC surface: %s variable %S is reserved"
+                     subject var)
+              else
+                match String.lowercase_ascii kind with
+                | "bytes" ->
+                    Ok { field_label = label; field_var = var;
+                         field_kind = Cabol_backend.Residual_sc_fragment.Datum_bytes }
+                | "int" ->
+                    Ok { field_label = label; field_var = var;
+                         field_kind = Cabol_backend.Residual_sc_fragment.Datum_int }
+                | _ ->
+                    Error
+                      (Printf.sprintf
+                         "residual SC surface: %s must be annotated ::bytes or ::int, found ::%S"
+                         subject kind))
 
 let parse_signer_count_fact line =
   let prefix = "tx_signer_count" in
@@ -314,6 +507,715 @@ let parse_signer_count_surface lines =
         ("residual SC surface: tx_signer_count requires :- residual_sc.", None)
   | None, Some fact, true -> Residual_count fact
 
+(** The record-view parser (WO "the script argument as a record").
+
+    Runs only when a record declaration is present ({!is_record_declaration}),
+    and then every substantive line must belong to the record view. Validation
+    is a post-pass, so declaration and use order never matters: a use may name
+    a variable whose declaration has not been seen yet.
+
+    What this pass enforces, in order:
+      - [:- residual_sc.] is still the route's goal;
+      - the Plutus version and the script purpose are declared — a source
+        that says nothing about its target is refused here, because the
+        backend cannot tell a declaration from an omission;
+      - the purpose narrows what is reachable: a datum exists only under
+        spending, and the mint facts / deadline leg only make sense where
+        they do not contradict the declared purpose;
+      - every variable a leg names is bound by a declaration, at the right
+        kind, and every declared binding is used.
+
+    A program that reads neither the datum nor the redeemer may simply not
+    mention them; [datum(_).] and [redeemer(_).] are how a source says it saw
+    the argument and deliberately did not consult it. *)
+let parse_record_surface lines =
+  let module FK = Cabol_backend.Residual_sc_fragment in
+  let record_field_bound = 8 in
+  let err = ref None in
+  let err_line = ref None in
+  let fail lineno msg =
+    if !err = None then (err_line := Some lineno; err := Some msg)
+  in
+  let has_goal = ref false in
+  let version = ref None in
+  let purpose = ref None in
+  let datum = ref None in
+  let redeemer = ref None in
+  let legs = ref [] in
+  let bound_uses = ref [] in
+  let has_validity = ref false in
+  let validity_line = ref 0 in
+  let mint_one = ref false in
+  let authority = ref None in
+  let mint_line = ref 0 in
+  let first_record_line = ref None in
+  let note_record_line lineno =
+    if !first_record_line = None then first_record_line := Some lineno
+  in
+  let parse_version lineno arg =
+    let v = String.lowercase_ascii (squish arg) in
+    match v with
+    | "v1" -> Some Cabol_backend.Backend_config.Cardano_uplc_v1
+    | "v2" -> Some Cabol_backend.Backend_config.Cardano_uplc_v2
+    | "v3" -> Some Cabol_backend.Backend_config.Cardano_uplc_v3
+    | _ ->
+        fail lineno
+          (Printf.sprintf
+             "residual SC surface: unsupported Plutus version %S: expected \
+              plutus(v1), plutus(v2), or plutus(v3)"
+             v);
+        None
+  in
+  (* datum_type(name, label(Var)::kind, ...). The name is for diagnostics;
+     the fields are positional, the first declared field being datum field 0.
+     A [_] spec consumes a position without binding it, so a later field is
+     reachable without forcing an earlier one to be used. *)
+  let parse_datum_type lineno line =
+    match statement_body line with
+    | None ->
+        fail lineno
+          "residual SC surface: malformed datum_type declaration (expected \
+           datum_type(name, label(Var)::kind, ...).)";
+        None
+    | Some body -> (
+        try
+          let i = String.index body '(' in
+          let j = String.rindex body ')' in
+          let inner = String.sub body (i + 1) (j - i - 1) in
+          match String.split_on_char ',' inner with
+          | [] | [ _ ] ->
+              fail lineno
+                "residual SC surface: datum_type(name, ...) must name at \
+                 least one field";
+              None
+          | name_token :: spec_tokens ->
+              let name = String.trim name_token in
+              if
+                List.exists
+                  (fun t -> String.equal (String.trim t) "")
+                  spec_tokens
+              then
+                (fail lineno
+                   "residual SC surface: malformed datum_type declaration \
+                    (empty field)";
+                 None)
+              else if not (is_datum_label_token name) then
+                (fail lineno
+                   (Printf.sprintf
+                      "residual SC surface: datum_type name %S must be a \
+                       lowercase name"
+                      name);
+                 None)
+              else if
+                is_reserved_signer_token name || is_signer_operator name
+                || is_signer_structural name
+              then
+                (fail lineno
+                   (Printf.sprintf
+                      "residual SC surface: datum_type name %S is reserved"
+                      name);
+                 None)
+              else
+                let parsed =
+                  List.map
+                    (fun token ->
+                      let token = String.trim token in
+                      if token = "_" then Ok Record_skip
+                      else
+                        match field_spec_of ~subject:"datum field" token with
+                        | Ok field -> Ok (Record_binding field)
+                        | Error msg -> Error msg)
+                    spec_tokens
+                in
+                (match
+                   List.find_map
+                     (function Error m -> Some m | Ok _ -> None)
+                     parsed
+                 with
+                 | Some msg ->
+                     fail lineno msg;
+                     None
+                 | None ->
+                     let fields =
+                       List.map
+                         (function Ok f -> f | Error _ -> assert false)
+                         parsed
+                     in
+                     let bound_fields =
+                       List.filter_map
+                         (function
+                           | Record_binding f -> Some f
+                           | Record_skip -> None)
+                         fields
+                     in
+                     let labels =
+                       List.map (fun f -> f.field_label) bound_fields
+                     in
+                     let vars = List.map (fun f -> f.field_var) bound_fields in
+                     if duplicate_strings labels then
+                       (fail lineno
+                          "residual SC surface: duplicate datum_type field \
+                           labels are not allowed";
+                        None)
+                     else if duplicate_strings vars then
+                       (fail lineno
+                          "residual SC surface: duplicate datum_type \
+                           variables are not allowed";
+                        None)
+                     else if List.length fields > record_field_bound then
+                       (fail lineno
+                          (Printf.sprintf
+                             "residual SC surface: datum_type(...) binds at \
+                              most %d fields"
+                             record_field_bound);
+                        None)
+                     else Some (Datum_type { name; fields }))
+        with _ ->
+          fail lineno "residual SC surface: malformed datum_type declaration";
+          None)
+  in
+  (* redeemer(_). / redeemer(V::bytes). / redeemer(label(Var)::kind, ...).
+     The redeemer is not always a record — FC02's is a bare byte string,
+     FC06's a bare preimage — so the bare form exists and needs its own kind
+     annotation. *)
+  let parse_redeemer lineno line =
+    match statement_body line with
+    | None ->
+        fail lineno "residual SC surface: malformed redeemer declaration";
+        None
+    | Some body -> (
+        try
+          let i = String.index body '(' in
+          let j = String.rindex body ')' in
+          let inner = String.sub body (i + 1) (j - i - 1) in
+          let squished = String.lowercase_ascii (squish inner) in
+          if squished = "_" then Some Redeemer_ignored
+          else if String.contains inner '(' then
+            let tokens =
+              List.map String.trim (String.split_on_char ',' inner)
+            in
+            if List.exists (fun t -> t = "") tokens then
+              (fail lineno
+                 "residual SC surface: malformed redeemer declaration \
+                  (empty field)";
+               None)
+            else
+              let parsed =
+                List.map
+                  (fun token ->
+                    if token = "_" then Ok Record_skip
+                    else
+                      match field_spec_of ~subject:"redeemer field" token with
+                      | Ok field -> Ok (Record_binding field)
+                      | Error msg -> Error msg)
+                  tokens
+              in
+              (match
+                 List.find_map
+                   (function Error m -> Some m | Ok _ -> None)
+                   parsed
+               with
+               | Some msg ->
+                   fail lineno msg;
+                   None
+               | None ->
+                   let fields =
+                     List.map
+                       (function Ok f -> f | Error _ -> assert false)
+                       parsed
+                   in
+                   let bound_fields =
+                     List.filter_map
+                       (function
+                         | Record_binding f -> Some f
+                         | Record_skip -> None)
+                       fields
+                   in
+                   let labels =
+                     List.map (fun f -> f.field_label) bound_fields
+                   in
+                   let vars = List.map (fun f -> f.field_var) bound_fields in
+                   if duplicate_strings labels then
+                     (fail lineno
+                        "residual SC surface: duplicate redeemer field labels \
+                         are not allowed";
+                       None)
+                   else if duplicate_strings vars then
+                     (fail lineno
+                        "residual SC surface: duplicate redeemer variables \
+                         are not allowed";
+                       None)
+                   else if List.length fields > record_field_bound then
+                     (fail lineno
+                        (Printf.sprintf
+                           "residual SC surface: redeemer(...) binds at most \
+                            %d fields"
+                           record_field_bound);
+                       None)
+                   else Some (Redeemer_record fields))
+          else
+            (* bare value redeemer: V::kind *)
+            (match String.split_on_char ':' (squish inner) with
+             | var :: "" :: kind :: _ ->
+                 let kind = String.lowercase_ascii kind in
+                 if not (is_datum_var_token var) then
+                   (fail lineno
+                      (Printf.sprintf
+                         "residual SC surface: redeemer(V::bytes) must bind \
+                          an uppercase variable, found %S"
+                         var);
+                    None)
+                 else if is_reserved_signer_token var then
+                   (fail lineno
+                      (Printf.sprintf
+                         "residual SC surface: redeemer variable %S is reserved"
+                         var);
+                    None)
+                 else
+                   (match kind with
+                    | "bytes" ->
+                        Some (Redeemer_value { var; kind = FK.Datum_bytes })
+                    | "int" -> Some (Redeemer_value { var; kind = FK.Datum_int })
+                    | _ ->
+                        fail lineno
+                          "residual SC surface: redeemer(V::bytes) must be \
+                           annotated ::bytes or ::int";
+                        None)
+             | _ ->
+                 fail lineno
+                   "residual SC surface: malformed redeemer declaration \
+                    (expected redeemer(_), redeemer(V::bytes), or \
+                    redeemer(label(Var)::kind, ...))";
+                 None)
+        with _ ->
+          fail lineno "residual SC surface: malformed redeemer declaration";
+          None)
+  in
+  (* Operand shapes shared with the C7 handlers: an unquoted uppercase token
+     is a variable use, anything else a literal with quotes stripped. *)
+  let operand_of body =
+    try
+      let i = String.index body '(' in
+      let j = String.rindex body ')' in
+      let raw = String.trim (String.sub body (i + 1) (j - i - 1)) in
+      if quote_count raw = 0 && is_datum_var_token raw then Ok (`Var raw)
+      else Ok (`Lit (strip_q raw))
+    with _ -> Error "malformed"
+  in
+  List.iter
+    (fun (lineno, line) ->
+      if !err = None then err_line := Some lineno;
+      if !err = None then
+        let low = String.lowercase_ascii line in
+        let () =
+          match split_directive line with
+          | Some ("residual_sc", None) -> has_goal := true
+          | Some ("residual_sc", Some _) ->
+              fail lineno
+                "residual SC surface: the residual goal takes no argument \
+                 (:- residual_sc.)"
+          | Some ("plutus", Some arg) ->
+              note_record_line lineno;
+              if !version <> None then
+                fail lineno "residual SC surface: duplicate :- plutus declarations"
+              else
+                (match parse_version lineno arg with
+                 | Some target -> version := Some (target, lineno)
+                 | None -> ())
+          | Some ("plutus", None) ->
+              note_record_line lineno;
+              fail lineno
+                "residual SC surface: the Plutus version declaration needs an \
+                 argument: :- plutus(v3)."
+          | Some ("purpose", Some arg) ->
+              note_record_line lineno;
+              if !purpose <> None then
+                fail lineno "residual SC surface: duplicate :- purpose declarations"
+              else
+                (match String.lowercase_ascii (squish arg) with
+                 | "spending" -> purpose := Some (Record_spending, lineno)
+                 | "minting" -> purpose := Some (Record_minting, lineno)
+                 | other ->
+                     fail lineno
+                       (Printf.sprintf
+                          "residual SC surface: purpose %S is not wired; this \
+                           backend guards spending and minting only"
+                          other))
+          | Some ("purpose", None) ->
+              note_record_line lineno;
+              fail lineno
+                "residual SC surface: the purpose declaration needs an \
+                 argument: :- purpose(spending)."
+          | Some (name, _) ->
+              fail lineno
+                (Printf.sprintf
+                   "residual SC surface: unexpected directive :- %s; the \
+                    record view allows plutus, purpose, and residual_sc"
+                   name)
+          | None ->
+              if starts_with_ci line "datum_type(" then (
+                note_record_line lineno;
+                if !datum <> None then
+                  fail lineno
+                    "residual SC surface: duplicate datum_type/datum declarations"
+                else
+                  match parse_datum_type lineno line with
+                  | Some shape -> datum := Some (shape, lineno)
+                  | None -> ())
+              else if is_datum_ignore_line line then (
+                note_record_line lineno;
+                if !datum <> None then
+                  fail lineno
+                    "residual SC surface: duplicate datum_type/datum declarations"
+                else datum := Some (Datum_ignored, lineno))
+              else if starts_with_ci line "datum(" then
+                fail lineno
+                  "residual SC surface: datum(...) is the pre-record \
+                   declaration; the record view declares datum_type(name, ...) \
+                   or ignores the datum with datum(_)"
+              else if starts_with_ci line "redeemer(" then (
+                note_record_line lineno;
+                if !redeemer <> None then
+                  fail lineno "residual SC surface: duplicate redeemer declarations"
+                else
+                  match parse_redeemer lineno line with
+                  | Some shape -> redeemer := Some (shape, lineno)
+                  | None -> ())
+              else if starts_with_ci line "tx_signed_by(" then (
+                match statement_body line with
+                | None ->
+                    fail lineno "residual SC surface: malformed tx_signed_by"
+                | Some body -> (
+                    match operand_of body with
+                    | Error _ ->
+                        fail lineno
+                          "residual SC surface: malformed tx_signed_by"
+                    | Ok (`Var v) ->
+                        bound_uses := (v, lineno, true) :: !bound_uses;
+                        legs := Signer_bound v :: !legs
+                    | Ok (`Lit s) -> legs := Signer s :: !legs))
+              else if starts_with_ci line "tx_lower_bound(" then (
+                match statement_body line with
+                | None ->
+                    fail lineno "residual SC surface: malformed tx_lower_bound"
+                | Some body -> (
+                    match operand_of body with
+                    | Error _ ->
+                        fail lineno
+                          "residual SC surface: malformed tx_lower_bound"
+                    | Ok (`Var v) ->
+                        if !has_validity then
+                          fail lineno
+                            "residual SC surface: duplicate tx_lower_bound \
+                             facts are not allowed"
+                        else (
+                          has_validity := true;
+                          validity_line := lineno;
+                          bound_uses := (v, lineno, false) :: !bound_uses;
+                          legs := Valid_bound v :: !legs)
+                    | Ok (`Lit s) -> (
+                        match int_of_string_opt s with
+                        | Some d ->
+                            if !has_validity then
+                              fail lineno
+                                "residual SC surface: duplicate \
+                                 tx_lower_bound facts are not allowed"
+                            else (
+                              has_validity := true;
+                              validity_line := lineno;
+                              legs := Valid d :: !legs)
+                        | None ->
+                            fail lineno
+                              (Printf.sprintf
+                                 "residual SC surface: invalid tx_lower_bound %S"
+                                 s))))
+              else if starts_with_ci line "tx_paid_to(" then
+                fail lineno
+                  "residual SC surface: tx_paid_to is not wired to the record view"
+              else if starts_with_ci line "tx_redeemer_message(" then
+                fail lineno
+                  "residual SC surface: tx_redeemer_message is the pre-record \
+                   redeemer check; the record view binds the redeemer with \
+                   redeemer(...)"
+              else if starts_with_ci line "tx_redeemer_sha256(" then
+                fail lineno
+                  "residual SC surface: tx_redeemer_sha256 is the pre-record \
+                   redeemer check; the record view binds the redeemer with \
+                   redeemer(...)"
+              else if is_count_candidate line then
+                fail lineno
+                  "residual SC surface: tx_signer_count cannot be combined \
+                   with the record view"
+              else if String.trim low = "always_accept." then
+                fail lineno
+                  "residual SC surface: always_accept is not a record-view \
+                   leg; state a demand"
+              else if String.starts_with ~prefix:"mints_exactly_one" low then begin
+                if !mint_one then
+                  fail lineno
+                    "residual SC surface: duplicate mints_exactly_one facts"
+                else (
+                  mint_one := true;
+                  mint_line := lineno)
+              end
+              else if String.starts_with ~prefix:"authority_spent(" low then (
+                match statement_body line with
+                | None ->
+                    fail lineno "residual SC surface: malformed authority_spent"
+                | Some body -> (
+                    try
+                      let i = String.index body '(' in
+                      let j = String.rindex body ')' in
+                      let args = String.sub body (i + 1) (j - i - 1) in
+                      match String.split_on_char ',' args with
+                      | [ tx; index ] -> (
+                          let tx_id = strip_q (String.trim tx) in
+                          match int_of_string_opt (String.trim index) with
+                          | Some value when value >= 0 && tx_id <> "" ->
+                              if !authority <> None then
+                                fail lineno
+                                  "residual SC surface: duplicate \
+                                   authority_spent facts"
+                              else (
+                                authority := Some (tx_id, value);
+                                mint_line := lineno)
+                          | _ ->
+                              fail lineno
+                                "residual SC surface: authority_spent expects \
+                                 (<tx-id>, <non-negative index>)")
+                      | _ ->
+                          fail lineno
+                            "residual SC surface: authority_spent expects \
+                             (<tx-id>, <index>)"
+                    with _ ->
+                      fail lineno
+                        "residual SC surface: malformed authority_spent"))
+              else if
+                String.starts_with ~prefix:"fact " low
+                || String.starts_with ~prefix:"rule " low
+                || String.starts_with ~prefix:"threshold" low
+                || String.starts_with ~prefix:"forbid" low
+                || String.starts_with ~prefix:"predicate" low
+                || String.starts_with ~prefix:"column" low
+              then
+                fail lineno
+                  "residual SC surface: FACT/RULE/THRESHOLD not allowed on \
+                   residual_sc route (use normal CardaLog path)"
+              else
+                fail lineno
+                  (Printf.sprintf
+                     "residual SC surface: substantive line %S is not allowed \
+                      in a record-view program"
+                     line)
+        in
+        ())
+    lines;
+  let located msg line = Residual_error (msg, Some line) in
+  match !err with
+  | Some msg -> Residual_error (msg, !err_line)
+  | None ->
+      let first_line =
+        match !first_record_line with Some l -> l | None -> 1
+      in
+      if not !has_goal then
+        Residual_error
+          ("residual SC surface: the record view requires :- residual_sc.", None)
+      else if !version = None then
+        located
+          "residual SC surface: the program does not declare its Plutus \
+           version; state :- plutus(v3)."
+          first_line
+      else if !purpose = None then
+        located
+          "residual SC surface: the program does not declare its script \
+           purpose; state :- purpose(spending). or :- purpose(minting)."
+          first_line
+      else
+        let purpose_decl, purpose_line = Option.get !purpose in
+        let target, _ = Option.get !version in
+        (* The purpose narrows ScriptInfo: the datum exists only in the
+           Spending variant, the mint facts only under Minting, and the
+           deadline leg's guard is Spending. *)
+        if purpose_decl = Record_minting && !datum <> None then
+          let _, dline = Option.get !datum in
+          located
+            "residual SC surface: the datum lives in the Spending variant of \
+             ScriptInfo; a minting program cannot name a datum"
+            dline
+        else if
+          purpose_decl = Record_spending && (!mint_one || !authority <> None)
+        then
+          located
+            "residual SC surface: mints_exactly_one/authority_spent claim the \
+             Minting purpose; this program declares spending"
+            !mint_line
+        else if purpose_decl = Record_minting && !has_validity then
+          located
+            "residual SC surface: the deadline leg gates the spending purpose; \
+             a minting program cannot state tx_lower_bound"
+            !validity_line
+        else
+          (* Variable resolution and the declared-but-never-used rule. *)
+          let datum_bindings =
+            match !datum with
+            | Some (Datum_type { fields; _ }, dline) ->
+                List.filter_map
+                  (function
+                    | Record_binding f ->
+                        Some
+                          ( f.field_var,
+                            f.field_kind,
+                            Printf.sprintf "datum field %s(%s)" f.field_label
+                              f.field_var,
+                            dline )
+                    | Record_skip -> None)
+                  fields
+            | _ -> []
+          in
+          let redeemer_bindings =
+            match !redeemer with
+            | Some (Redeemer_value { var; kind }, rline) ->
+                [ (var, kind, "redeemer binding " ^ var, rline) ]
+            | Some (Redeemer_record fields, rline) ->
+                List.filter_map
+                  (function
+                    | Record_binding f ->
+                        Some
+                          ( f.field_var,
+                            f.field_kind,
+                            Printf.sprintf "redeemer field %s(%s)" f.field_label
+                              f.field_var,
+                            rline )
+                    | Record_skip -> None)
+                  fields
+            | _ -> []
+          in
+          let bindings = datum_bindings @ redeemer_bindings in
+          (* A variable bound by both declarations is reported at the later
+             declaration — the one that introduced the collision. *)
+          let cross_dup =
+            List.find_map
+              (fun (var, _, _, _) ->
+                match
+                  ( List.find_opt
+                      (fun (v, _, _, _) -> String.equal v var)
+                      datum_bindings,
+                    List.find_opt
+                      (fun (v, _, _, _) -> String.equal v var)
+                      redeemer_bindings )
+                with
+                | Some (_, _, _, dline), Some (_, _, _, rline) ->
+                    Some (var, max dline rline)
+                | _ -> None)
+              bindings
+          in
+          let resolve_use (var, uline, signer_use) =
+            let predicate =
+              if signer_use then "tx_signed_by" else "tx_lower_bound"
+            in
+            match
+              List.find_opt (fun (v, _, _, _) -> String.equal v var) bindings
+            with
+            | None ->
+                Some
+                  ( Printf.sprintf
+                      "residual SC surface: %s names the variable %S, which \
+                       no datum_type or redeemer declaration binds"
+                      predicate var,
+                    uline )
+            | Some (_, kind, _, _) ->
+                let wanted =
+                  if signer_use then FK.Datum_bytes else FK.Datum_int
+                in
+                if kind <> wanted then
+                  Some
+                    ( Printf.sprintf
+                        "residual SC surface: %s names the variable %S, a %s \
+                         binding; %s compares %s"
+                        predicate var
+                        (match kind with
+                         | FK.Datum_bytes -> "bytes"
+                         | FK.Datum_int -> "int")
+                        predicate
+                        (if signer_use then "bytes" else "integers"),
+                      uline )
+                else None
+          in
+          let used var =
+            List.exists (fun (v, _, _) -> String.equal v var) !bound_uses
+          in
+          let unused =
+            List.find_map
+              (fun (var, _, desc, dline) ->
+                if used var then None
+                else
+                  Some
+                    ( Printf.sprintf
+                        "residual SC surface: %s is declared but never used"
+                        desc,
+                      dline ))
+              bindings
+          in
+          let resolved_legs = List.rev !legs in
+          (match cross_dup with
+           | Some (var, dup_line) ->
+               located
+                 (Printf.sprintf
+                    "residual SC surface: the variable %S is bound by both \
+                     the datum and the redeemer"
+                    var)
+                 dup_line
+           | None -> (
+               match List.find_map resolve_use (List.rev !bound_uses) with
+               | Some (msg, line) -> located msg line
+               | None -> (
+                   match unused with
+                   | Some (msg, line) -> located msg line
+                   | None ->
+                       if
+                         resolved_legs = [] && not !mint_one
+                         && !authority = None
+                       then
+                         Residual_error
+                           ( "residual SC surface: the record view states no \
+                              demand",
+                             Some first_line )
+                       else if
+                         purpose_decl = Record_minting
+                         && (match !redeemer with
+                             | Some (Redeemer_value _, _)
+                             | Some (Redeemer_record _, _) ->
+                                 false
+                             | _ -> true)
+                         && not !mint_one && !authority = None
+                       then
+                         (* Nothing outermost would record the Minting
+                            purpose: every leg here gates Spending, so the
+                            declared purpose would be silently lost. *)
+                         located
+                           "residual SC surface: nothing carries the Minting \
+                            purpose — bind the redeemer or state a minting fact"
+                           purpose_line
+                       else
+                         Residual_record
+                           {
+                             rp_target = target;
+                             rp_purpose = purpose_decl;
+                             rp_datum = Option.map fst !datum;
+                             rp_datum_line =
+                               (match !datum with
+                                | Some (_, l) -> l
+                                | None -> 0);
+                             rp_redeemer = Option.map fst !redeemer;
+                             rp_redeemer_line =
+                               (match !redeemer with
+                                | Some (_, l) -> l
+                                | None -> 0);
+                             rp_legs = resolved_legs;
+                             rp_mint_one = !mint_one;
+                             rp_authority = !authority;
+                           })))
+
 let parse_legs (src : string) : parse_result =
   (* Numbered so a rejection can name a line; comment and blank filtering
      makes list position meaningless as a location. *)
@@ -324,7 +1226,12 @@ let parse_legs (src : string) : parse_result =
            s <> ""
            && not (String.length s > 0 && (s.[0] = '%' || s.[0] = '#')))
   in
+  let has_record_intent =
+    List.exists (fun (_, line) -> is_record_declaration line) lines
+  in
   let has_residual_intent =
+    has_record_intent
+    ||
     List.exists
       (fun (_, line) ->
         is_residual_goal line || is_tx_candidate line
@@ -332,6 +1239,7 @@ let parse_legs (src : string) : parse_result =
       lines
   in
   if not has_residual_intent then Not_residual
+  else if has_record_intent then parse_record_surface lines
   else if List.exists (fun (_, line) -> is_count_candidate line) lines then
     parse_signer_count_surface lines
   else
@@ -361,22 +1269,12 @@ let parse_legs (src : string) : parse_result =
   in
   let err = ref None in
   let err_line = ref None in
-  let statement_body line =
-    let s = String.trim line in
-    let n = String.length s in
-    if n = 0 || s.[n - 1] <> '.' then None
-    else
-      let body = String.trim (String.sub s 0 (n - 1)) in
-      if body = "" || body.[String.length body - 1] <> ')' then None
-      else Some body
-  in
   (* C7 datum declaration: [datum(label(Var)::kind, ...).] Fields are
      positional — the first declared field is datum field 0 — and the kind
      annotation selects the on-chain decode. The same eight-field ceiling the
      other bounded walks use. *)
   let datum_field_bound = 8 in
   let parse_datum_fact line =
-    let module F = Cabol_backend.Residual_sc_fragment in
     let malformed msg = Error ("residual SC surface: " ^ msg) in
     match statement_body line with
     | None ->
@@ -391,91 +1289,7 @@ let parse_legs (src : string) : parse_result =
           if List.exists (fun spec -> spec = "") specs then
             malformed "datum(...) must name at least one field"
           else
-            let parse_spec spec =
-              match String.index_opt spec '(' with
-              | None ->
-                  Error
-                    "residual SC surface: datum field must be label(Variable)::kind"
-              | Some open_pos -> (
-                  match String.index_from_opt spec (open_pos + 1) ')' with
-                  | None ->
-                      Error
-                        "residual SC surface: datum field must be \
-                         label(Variable)::kind"
-                  | Some close_pos ->
-                      let label = String.trim (String.sub spec 0 open_pos) in
-                      let var =
-                        String.trim
-                          (String.sub spec (open_pos + 1)
-                             (close_pos - open_pos - 1))
-                      in
-                      let rest =
-                        String.trim
-                          (String.sub spec (close_pos + 1)
-                             (String.length spec - close_pos - 1))
-                      in
-                      let annotation =
-                        if
-                          String.length rest >= 2
-                          && String.sub rest 0 2 = "::"
-                        then
-                          Some
-                            (String.trim
-                               (String.sub rest 2 (String.length rest - 2)))
-                        else None
-                      in
-                      match annotation with
-                      | None ->
-                          Error
-                            "residual SC surface: datum field needs a ::bytes \
-                             or ::int annotation"
-                      | Some kind ->
-                          if not (is_datum_label_token label) then
-                            Error
-                              (Printf.sprintf
-                                 "residual SC surface: datum field label %S \
-                                  must be a lowercase name"
-                                 label)
-                          else if
-                            is_reserved_signer_token label
-                            || is_signer_operator label
-                            || is_signer_structural label
-                          then
-                            Error
-                              (Printf.sprintf
-                                 "residual SC surface: datum field label %S is \
-                                  reserved"
-                                 label)
-                          else if not (is_datum_var_token var) then
-                            Error
-                              (Printf.sprintf
-                                 "residual SC surface: datum field %S must \
-                                  bind an uppercase variable, found %S"
-                                 label var)
-                          else if is_reserved_signer_token var then
-                            Error
-                              (Printf.sprintf
-                                 "residual SC surface: datum variable %S is \
-                                  reserved"
-                                 var)
-                          else
-                            match String.lowercase_ascii kind with
-                            | "bytes" ->
-                                Ok
-                                  { field_label = label; field_var = var;
-                                    field_kind = F.Datum_bytes }
-                            | "int" ->
-                                Ok
-                                  { field_label = label; field_var = var;
-                                    field_kind = F.Datum_int }
-                            | _ ->
-                                Error
-                                  (Printf.sprintf
-                                     "residual SC surface: datum field %S \
-                                      must be annotated ::bytes or ::int, \
-                                      found ::%S"
-                                     label kind))
-            in
+            let parse_spec spec = field_spec_of ~subject:"datum field" spec in
             let parsed = List.map parse_spec specs in
             (match List.find_map (function Error m -> Some m | Ok _ -> None) parsed with
              | Some msg -> Error msg
@@ -1230,6 +2044,213 @@ let compile_mint ?(residual_mode = Arts.Residual)
   in
   Cabol_backend.Compile.compile_from_cps config input
 
+(** The record-view compiler: what the source declared, lowered through the
+    fragment API.
+
+    One artifact serves every agreement: the datum and redeemer values are
+    projected and decoded on chain, and the legs compare against the bound
+    variables rather than source literals. The composition order is the
+    declaration order — datum fields outermost, then the redeemer, then the
+    mint facts, then the legs — so the outermost guard is the one the source
+    declared: a datum walk records Spending, and a redeemer binding records
+    the declared purpose, whatever the inner legs gate.
+
+    [rp_target] flows into [Backend_config.target] as declared. A V1/V2
+    source therefore reaches [compile_from_cps] and is refused there with
+    BE-E011 — the honest seam, rather than a frontend refusal or a silent
+    V3 rewrite. *)
+let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail m = invalid_arg ("cardalog residual SC record view: " ^ m) in
+  let loc line =
+    { Cabol_common.Ast.filename = "cardalog-residual-sc.clog";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let guard =
+    match rp.rp_purpose with
+    | Record_spending -> Fragment.Guard_spending
+    | Record_minting -> Fragment.Guard_minting
+  in
+  let scope = get (Fragment.scope "cardalog-record-view") in
+  (* The innermost demand: the legs, reading bound variables by source name. *)
+  let core (bound : (string * string) list) =
+    let lookup var =
+      match List.assoc_opt var bound with
+      | Some binder -> binder
+      | None -> fail ("variable " ^ var ^ " is not bound by a declaration")
+    in
+    let done_f =
+      get (Fragment.unit_success ~scope ~site:(site "record-accept" 1))
+    in
+    let validity =
+      match
+        List.find_map
+          (function Valid_bound v -> Some v | _ -> None)
+          rp.rp_legs
+      with
+      | Some var ->
+          get
+            (Fragment.validity_starts_at_or_after_bound ~scope
+               ~context_var:"ctx" ~deadline_var:(lookup var)
+               ~site:(site ("record-validity-" ^ var) 1)
+               ~reject:
+                 "cardalog: validity lower bound is before the datum deadline"
+               ~success:done_f)
+      | None -> (
+          match
+            List.find_map (function Valid d -> Some d | _ -> None) rp.rp_legs
+          with
+          | Some deadline ->
+              get
+                (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+                   ~deadline ~site:(site "record-validity" 1)
+                   ~reject:
+                     "cardalog: validity lower bound is before the deadline"
+                   ~success:done_f)
+          | None -> done_f)
+    in
+    let _, folded =
+      List.fold_left
+        (fun (i, acc) leg ->
+          match leg with
+          | Signer pkh ->
+              ( i + 1,
+                get
+                  (Fragment.signer_present ~scope ~context_var:"ctx"
+                     ~pkh:(Bytes.of_string pkh)
+                     ~site:(site ("record-signer-" ^ string_of_int i) 1)
+                     ~reject:"cardalog: required signer is absent" ~success:acc)
+              )
+          | Signer_bound var ->
+              ( i + 1,
+                get
+                  (Fragment.signer_present_bound ~scope ~context_var:"ctx"
+                     ~pkh_var:(lookup var)
+                     ~site:(site ("record-signer-" ^ string_of_int i) 1)
+                     ~reject:"cardalog: the named key did not sign"
+                     ~success:acc) )
+          | _ -> (i, acc))
+        (0, validity) rp.rp_legs
+    in
+    folded
+  in
+  (* The mint facts wrap the core; both record the Minting purpose, so a
+     signer leg nested under them is a minting policy that requires a
+     signature — the outermost declaration wins. *)
+  let with_mint inner =
+    if not rp.rp_mint_one then inner
+    else
+      get
+        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+           ~max_policies:mint_bound ~site:(site "record-mint-one" 1)
+           ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
+  in
+  let with_authority inner =
+    match rp.rp_authority with
+    | None -> inner
+    | Some (tx_id, index) ->
+        get
+          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~site:(site "record-authority" 1)
+             ~reject:"cardalog: authority reference must be spent exactly once"
+             ~success:inner)
+  in
+  (* The declared purpose is explicit on the redeemer binders — the redeemer
+     exists under every purpose, so nothing here could infer it. *)
+  let under_redeemer ~bound body =
+    match rp.rp_redeemer with
+    | Some (Redeemer_value { var; kind }) ->
+        Fragment.with_redeemer_value ~purpose:guard ~scope ~context_var:"ctx"
+          ~element:kind
+          ~site:(site ("record-redeemer-" ^ var) rp.rp_redeemer_line)
+          ~reject:("cardalog: redeemer " ^ var ^ " is unreadable")
+          ~body:(fun binder -> body ((var, binder) :: bound))
+    | Some (Redeemer_record fields) ->
+        let rec bind idx remaining bound =
+          match remaining with
+          | [] -> body bound
+          | Record_skip :: rest -> bind (idx + 1) rest bound
+          | Record_binding f :: rest ->
+              Fragment.with_redeemer_field ~purpose:guard ~scope
+                ~context_var:"ctx" ~index:idx ~element:f.field_kind
+                ~site:
+                  (site ("record-redeemer-" ^ f.field_label) rp.rp_redeemer_line)
+                ~reject:
+                  ("cardalog: redeemer field " ^ f.field_label
+                 ^ " is unreadable")
+                ~body:(fun binder ->
+                  bind (idx + 1) rest ((f.field_var, binder) :: bound))
+        in
+        bind 0 fields bound
+    | _ -> body bound
+  in
+  (* The datum walk records the Spending gate itself. *)
+  let under_datum body =
+    match rp.rp_datum with
+    | Some (Datum_type { name; fields }) ->
+        let rec bind idx remaining bound =
+          match remaining with
+          | [] -> body bound
+          | Record_skip :: rest -> bind (idx + 1) rest bound
+          | Record_binding f :: rest ->
+              Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:idx
+                ~element:f.field_kind
+                ~site:(site ("record-datum-" ^ f.field_label) rp.rp_datum_line)
+                ~reject:
+                  ("cardalog: " ^ name ^ " field " ^ f.field_label
+                 ^ " is unreadable")
+                ~body:(fun binder ->
+                  bind (idx + 1) rest ((f.field_var, binder) :: bound))
+        in
+        bind 0 fields []
+    | _ -> body []
+  in
+  let fragment =
+    get
+      (under_datum (fun bound ->
+           under_redeemer ~bound (fun bound ->
+               Ok (with_authority (with_mint (core bound))))))
+  in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"cardalog-record-view"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    {
+      c with
+      target = rp.rp_target;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      pretty = true;
+      emit_source_map = false;
+      residual_mode = Some residual_mode;
+    }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose =
+        (match rp.rp_purpose with
+         | Record_spending -> Some Cabol_kernel.Script_context.Spending
+         | Record_minting -> Some Cabol_kernel.Script_context.Minting);
+      source_map_locs = None;
+    }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
+
 let try_compile ?residual_mode (src : string) =
   match parse_legs src with
   | Not_residual -> None
@@ -1254,3 +2275,8 @@ let try_compile ?residual_mode (src : string) =
         match residual_mode with Some m -> m | None -> mode_of_src src
       in
       Some (compile_datum_bound ~residual_mode ~fields ~line legs)
+  | Residual_record rp ->
+      let residual_mode =
+        match residual_mode with Some m -> m | None -> mode_of_src src
+      in
+      Some (compile_record_view ~residual_mode rp)
