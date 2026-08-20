@@ -248,3 +248,11 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_a4k_scriptcontext_record)
+ (modules test_a4k_scriptcontext_record)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
