@@ -127,7 +127,7 @@ let transform_validate ctx = function
             TLetCont (k, [pkh_data], TVar pkh_data,
               TPrimApp (PBData, [TVar pkh_raw], k)))
       in
-      let context_param = find_txinfo_var ctx.linkage_param_names in
+      let context_param = find_txinfo_var ctx in
 
       let sig_idx = Cabol_common.Plutus_v3.TxInfo.signatories in
       let k_contains = fresh_cont "sig_contains" in
@@ -169,7 +169,7 @@ let transform_validate ctx = function
             List.map2 (fun flag signer -> (Some flag, signer))
               flags threshold_signers
       in
-      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let txinfo = find_txinfo_var ctx in
       let sig_data = fresh_var "sig_data" in
       let sig_list = fresh_var "sig_list" in
       let initial_count = fresh_var "sig_count" in
@@ -300,7 +300,7 @@ let transform_validate ctx = function
          Extracts validRange (txInfo field 7) and navigates:
          Interval → LowerBound → Extended → Finite time value. *)
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
-      let context_param = find_txinfo_var ctx.linkage_param_names in
+      let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
 
@@ -334,7 +334,7 @@ let transform_validate ctx = function
       (* VALIDATE TIME-RANGE IS BEFORE: check if tx valid range ends before timestamp.
          Extracts validRange and navigates to UpperBound → Extended → Finite time. *)
       let expiry_timestamp = Transform_expr.transform_identifier ctx id in
-      let context_param = find_txinfo_var ctx.linkage_param_names in
+      let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
 
@@ -370,7 +370,7 @@ let transform_validate ctx = function
          bound is after a timestamp. This intentionally exposes the unsafe
          upper-bound check used by the CTF vesting example. *)
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
-      let context_param = find_txinfo_var ctx.linkage_param_names in
+      let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
 
@@ -690,7 +690,7 @@ let transform_assert ctx atype =
 
   | AssertOutputMatches (n, id) ->
       let expected_output_var = fresh_var "aexpout" in
-      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let txinfo = find_txinfo_var ctx in
       let outputs_data = fresh_var "outputs_d" in
       let outputs_list = fresh_var "outputs_l" in
       let output_data = fresh_var "txout" in
@@ -831,7 +831,7 @@ let transform_assert ctx atype =
 
   | AssertMintedValue id ->
       let expected_mint_var = fresh_var "aexpmint" in
-      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let txinfo = find_txinfo_var ctx in
       let mint_data = fresh_var "mint" in
       let cmp_result = fresh_var "eq" in
       let k_eq = fresh_cont "aeq" in
@@ -935,7 +935,7 @@ let transform_assert ctx atype =
          consuming a UTxO at the pool script" without binding the
          pool's datum — pure existence check. *)
       let target_hash_var = fresh_var "atin_target"  in
-      let txinfo          = find_txinfo_var ctx.linkage_param_names in
+      let txinfo          = find_txinfo_var ctx in
       let inputs_data     = fresh_var "atin_ins_d"   in
       let inputs_list     = fresh_var "atin_ins_l"   in
       let walker_fn       = fresh_var "atin_walker"  in
@@ -1165,7 +1165,7 @@ let transform_inspect ctx target tallying for_what =
          fstPair against policy ID using EqualsData. For matching policies,
          count inner map entries (each = one distinct asset). *)
       let policy_id_var = lookup_var ctx id in
-      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let txinfo = find_txinfo_var ctx in
       let mint_data = fresh_var "mint" in
       let mint_entries = fresh_var "mentries" in
       let count_fn = fresh_var "count_assets" in

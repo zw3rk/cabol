@@ -28,8 +28,6 @@
              88 MINT-TOKENS       VALUE 0.
              88 BURN-TOKENS       VALUE 1.
           05 OWNER-PKH            PIC X(28).
-       01 MINT-DATUM.
-          05 FILLER               PIC X(1).
       *
        01 NFT-TRANSACTION.
           05 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.

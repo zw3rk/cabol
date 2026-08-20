@@ -4664,7 +4664,7 @@ let wrap_txinfo_field_caches ctx ~txinfo_fields_var body =
 let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
                           ?(ref_input_bindings = []) body =
   let module P = Cabol_common.Plutus_v3 in
-  let assignments = assign_linkage_roles linkage_param_names in
+  let assignments = assign_linkage_roles purpose linkage_param_names in
   let ctx_var = find_role_name assignments Cabol_common.Linkage_role.Transaction "v3ctx" in
   let rdr_var = find_role_name assignments Cabol_common.Linkage_role.Redeemer "v3redeemer" in
   let datum_var = find_role_name assignments Cabol_common.Linkage_role.Datum "v3datum" in
@@ -5504,6 +5504,12 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     Transform_v3_helpers.txinfo_list_caches_for_field_caches
       txinfo_field_caches
   in
+  let reference_input_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectReferenceInput (n, _, _) -> Some n
+      | _ -> None)
+      prog.environment.node.reference_inputs
+  in
   let ctx =
     {
       ctx with
@@ -5514,6 +5520,8 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       txinfo_list_caches;
       script_credential_caches;
       ada_data_cache_var;
+      script_purpose = prog.identification.node.script_purpose;
+      reference_input_names;
     }
   in
 
@@ -5573,7 +5581,6 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       | _ -> None)
       prog.environment.node.reference_inputs
   in
-  let ref_input_names = List.map (fun (n, _, _) -> n) ref_input_bindings in
 
   (* The V3 preamble destructures [ctx] positionally into LINKAGE
      param names that aren't reference-input records. Reference-input
@@ -5581,7 +5588,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
      but the preamble binds them via the iterate-and-match walker
      rather than positional argument extraction. *)
   let positional_linkage_names =
-    List.filter (fun n -> not (List.mem n ref_input_names))
+    List.filter (fun n -> not (List.mem n ctx.reference_input_names))
       ctx.linkage_param_names
   in
   let v3_body =

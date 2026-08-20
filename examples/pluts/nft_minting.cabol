@@ -32,8 +32,6 @@
           05 ACTION               PIC 9(1).
              88 MINT-NFT          VALUE 0.
              88 BURN-NFT          VALUE 1.
-       01 MINT-DATUM.
-          05 FILLER               PIC X(1).
       *
        01 NFT-TRANSACTION.
           05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 20 TIMES.

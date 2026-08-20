@@ -66,6 +66,11 @@ type context = {
   (** Linkage record field mappings: record name -> (field name -> position) *)
   linkage_param_names : string list;
   (** Actual parameter names from LINKAGE SECTION in declaration order *)
+  script_purpose : script_purpose;
+  (** SCRIPT-PURPOSE. Roles are last-N of the remaining 01s. *)
+  reference_input_names : string list;
+  (** SELECT … REFERENCE-INPUT record names. They sit in LINKAGE for
+      field resolution but are not script-argument slots. *)
   linkage_records : (string * loc * data_entry node list) list;
   (** Full linkage records for hierarchical field resolution *)
   condition_values : (string * (string * string) list) list;
@@ -169,6 +174,8 @@ let empty_context =
     cont = None;
     linkage_fields = [];
     linkage_param_names = [];
+    script_purpose = Spending;
+    reference_input_names = [];
     linkage_records = [];
     condition_values = [];
     redefines = [];
@@ -192,42 +199,15 @@ let empty_context =
     current_loop_exit_flag = None;
   }
 
-(** {2 LINKAGE parameter role classification}
+(** {2 LINKAGE parameter role assignment}
 
-    The convention itself lives in {!Cabol_common.Linkage_role}, because the
-    validator needs the same answer to refuse a name that claims the wrong
-    role. These are aliases so the transform reads as it did. *)
+    Names do not matter. {!Cabol_common.Linkage_role.assign} takes the last
+    N remaining 01s for the script purpose. *)
 
 type linkage_role = Cabol_common.Linkage_role.t
 
-let ldatum : linkage_role = Cabol_common.Linkage_role.Datum
-let classify_linkage_param = Cabol_common.Linkage_role.classify
-
-(** Assign LINKAGE parameters to V3 ScriptContext roles.
-    Phase 1: classify all params by name suffix (DATUM/REDEEMER/TRANSACTION).
-    Phase 2: for unmatched params, assign from unclaimed roles in default
-    order [LDatum; LRedeemer; LTransaction].
-
-    The default order is the historical CABOL declaration convention —
-    datum, redeemer, transaction — which is the V1/V2 argument order rather
-    than the V3 field order [TxInfo; Redeemer; ScriptInfo]. It survives only
-    as a fallback for items whose names claim no role. *)
-let assign_linkage_roles param_names =
-  let classified = List.map (fun name ->
-    (name, classify_linkage_param name)
-  ) param_names in
-  let claimed = List.filter_map snd classified in
-  let default_order = Cabol_common.Linkage_role.default_order in
-  let unclaimed = List.filter (fun r -> not (List.mem r claimed)) default_order in
-  let _remaining, result = List.fold_left (fun (avail, acc) (name, matched) ->
-    match matched with
-    | Some role -> (avail, (name, role) :: acc)
-    | None ->
-      match avail with
-      | role :: rest -> (rest, (name, role) :: acc)
-      | [] -> ([], (name, ldatum) :: acc)
-  ) (unclaimed, []) classified in
-  List.rev result
+let assign_linkage_roles purpose names =
+  Cabol_common.Linkage_role.assign purpose names
 
 (** Find the parameter name assigned to a given role, with a default fallback *)
 let find_role_name assignments role default =

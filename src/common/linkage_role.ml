@@ -1,51 +1,54 @@
-(** Which piece of the one script argument a LINKAGE item names.
+(** Which piece of the one script argument a LINKAGE item occupies.
 
-    A V3 script is applied to a single value, the ScriptContext, which is
-    [Constr 0 [TxInfo; Redeemer; ScriptInfo]]. The emitted program is one
-    [lam ctx]. LINKAGE SECTION items are therefore not parameters — they are
-    names for pieces the V3 preamble projects out of that one value, matched
-    by name suffix.
+    Names do not matter. A V3 script is one [lam ctx] over ScriptContext,
+    which is [Constr 0 [TxInfo; Redeemer; ScriptInfo]]. LINKAGE 01 items
+    are names for the preamble's projections, taken from declaration
+    order after SELECT REFERENCE-INPUT records are removed.
 
-    This lives in [common] because two places need the same answer: the CPS
-    transform, which assigns the roles, and the validator, which refuses a
-    name that claims the wrong one. Two copies of a naming convention is how
-    a rename in one place silently stops matching in the other. *)
+    Roles are the last N of those remaining items, where N depends on
+    SCRIPT-PURPOSE:
+
+    - Spending: [Datum; Redeemer; Transaction]
+    - Every other purpose: [Redeemer; Transaction]
+      (ScriptInfo carries no datum; leading 01s are user aliases for
+      CURRENT-CERTIFICATE, CURRENT-VOTER, CURRENT-PROPOSAL, …)
+
+    Fewer items than N pair from the front of the slot list, so a
+    single spending item is the datum. Callers that need TxInfo must
+    declare the missing slots. *)
+
+open Ast
 
 type t =
   | Datum
   | Redeemer
   | Transaction
 
-let classify name =
-  let upper = String.uppercase_ascii name in
-  if String.ends_with ~suffix:"DATUM" upper then Some Datum
-  else if String.ends_with ~suffix:"REDEEMER" upper then Some Redeemer
-  else if String.ends_with ~suffix:"TRANSACTION" upper then Some Transaction
-  else None
+let slots = function
+  | Spending -> [ Datum; Redeemer; Transaction ]
+  | Minting | Certifying | Rewarding | Voting | Proposing ->
+      [ Redeemer; Transaction ]
 
-(** A suffix that is refused, and what to write instead.
+let rec drop k xs =
+  if k <= 0 then xs
+  else match xs with
+    | [] -> []
+    | _ :: t -> drop (k - 1) t
 
-    CONTEXT used to name the TxInfo role, so an item called [SCRIPT-CONTEXT]
-    was bound to ScriptContext field 0 — TxInfo, not the ScriptContext — and
-    sources read [TX-TIMESTAMP OF SALE-CONTEXT], saying "of the context" where
-    they meant "of the transaction".
+let rec take k xs =
+  if k <= 0 then []
+  else match xs with
+    | [] -> []
+    | x :: t -> x :: take (k - 1) t
 
-    It is refused rather than merely unmatched. With CONTEXT no longer
-    classified, such an item falls through to positional assignment, and
-    because the conventional declaration order is datum-redeemer-transaction
-    it lands on the same role and keeps working — silently right for the wrong
-    reason, and silently wrong the moment someone reorders the declarations. *)
-let retired_suffix name =
-  let upper = String.uppercase_ascii name in
-  if String.ends_with ~suffix:"CONTEXT" upper then
-    Some
-      "was bound to TxInfo rather than to the ScriptContext; rename it to end \
-       in TRANSACTION"
-  else None
+let take_last n xs = drop (List.length xs - n) xs
 
-(** Default order for items whose names claim no role.
-
-    This is the historical CABOL declaration convention, which is the V1/V2
-    argument order rather than V3's field order [TxInfo; Redeemer;
-    ScriptInfo]. It survives only as a fallback. *)
-let default_order = [ Datum; Redeemer; Transaction ]
+let assign purpose names =
+  let slots = slots purpose in
+  let n = List.length slots in
+  let chosen = take_last n names in
+  let used =
+    if List.length chosen < n then take (List.length chosen) slots
+    else slots
+  in
+  List.combine chosen used

@@ -72,10 +72,15 @@ let rec access_field_at list_var idx result_var body =
       (access_field_at tail_var (idx - 1) result_var body)
 
 (** Find the LINKAGE parameter bound to txInfo Data by the V3
-    preamble. Uses [assign_linkage_roles] for suffix-then-positional
-    fallback. *)
-let find_txinfo_var linkage_param_names =
-  let assignments = assign_linkage_roles linkage_param_names in
+    preamble. Roles are last-N remaining 01s for the script purpose;
+    SELECT REFERENCE-INPUT records are not slots. *)
+let find_txinfo_var ctx =
+  let names =
+    List.filter
+      (fun n -> not (List.mem n ctx.reference_input_names))
+      ctx.linkage_param_names
+  in
+  let assignments = assign_linkage_roles ctx.script_purpose names in
   find_role_name assignments Cabol_common.Linkage_role.Transaction "v3txInfo"
 
 (** Extract the field list of a Data Constr via UnConstrData + SndPair. *)
@@ -223,7 +228,7 @@ let txinfo_field_is_list_cache_candidate idx =
     signer appears in txInfo.signatories. If a pair is enabled but the
     signer is absent, reject, matching the CALL helper semantics. *)
 let count_signatures_in_lookup ctx pairs =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let sig_data = fresh_var "csi_sig_data" in
   let sig_list = fresh_var "csi_sig_list" in
   let initial_count = fresh_var "csi_count" in
@@ -480,7 +485,7 @@ let txinfo_list_caches_for_field_caches field_caches =
 let with_iter_list ctx target k =
   match find_field_index ctx.linkage_records target with
   | Some idx ->
-      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let txinfo = find_txinfo_var ctx in
       let field_data = fresh_var "fld" in
       let list_var = fresh_var "fld_list" in
       with_txinfo_list_field ctx txinfo idx field_data list_var (k list_var)
@@ -805,7 +810,7 @@ let lovelace_of_value_pairs_lookup ~ada_data_term outer_pairs_term =
 
 (** Open-code [outputs[N]] field-list extraction. *)
 let outputs_txout_fields_uncached ctx n =
-  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let txinfo = find_txinfo_var ctx in
   let outputs_data = fresh_var "voa_outs_d" in
   let outputs_list = fresh_var "voa_outs_l" in
   let output_data = fresh_var "voa_out" in
@@ -869,7 +874,7 @@ let output_asset_value_at_index_lookup ctx n
 
 (** Open-code [txInfo.inputs[N].resolved] field-list extraction. *)
 let inputs_txout_fields_uncached ctx n =
-  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let txinfo = find_txinfo_var ctx in
   let inputs_data = fresh_var "via_ins_d" in
   let inputs_list = fresh_var "via_ins_l" in
   let input_data = fresh_var "via_in" in
@@ -954,7 +959,7 @@ let input_asset_value_at_index_lookup ctx n
 (** Same shape for [txInfo.mint], which is already a Map without
     the outputs[N].value navigation. *)
 let mint_value_pair_list ctx =
-  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let txinfo = find_txinfo_var ctx in
   let mint_data    = fresh_var "vom_mint_d" in
   let unmap_result = fresh_var "vom_outer_unmap" in
   extract_txinfo_field_cached ctx txinfo
@@ -1000,7 +1005,7 @@ let mint_asset_value_lookup ctx ~policy_data_term ~name_data_term =
     Returns a CPS term that evaluates to the final integer sum. *)
 let value_paid_to_pubkey_lookup ctx
     ~pkh_data_term ~policy_data_term ~name_data_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outputs_d  = fresh_var "vpp_outs_d" in
   let outputs_l  = fresh_var "vpp_outs_l" in
   let walker_fn  = fresh_var "vpp_walker"  in
@@ -1110,7 +1115,7 @@ let value_paid_to_pubkey_lookup ctx
                   [TVar outputs_l; TVar zero_v]))))))))
 
 let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d = fresh_var "cti_bound_ins_d" in
   let inputs_l = fresh_var "cti_bound_ins_l" in
   let zero_v = fresh_var "cti_bound_zero" in
@@ -1186,7 +1191,7 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
             scan inputs_l limit (TVar zero_v))))))
 
 let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d = fresh_var "cti_exact_ins_d" in
   let inputs_l = fresh_var "cti_exact_ins_l" in
   let hash_var = fresh_var "cti_exact_hash_b" in
@@ -1244,7 +1249,7 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
 
 let input_zero_at_script_exact_one_guard_with_fields ctx ~hash_data_term
     ~fields_var ~success_term ~failure_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d = fresh_var "cti_exact1_ins_d" in
   let inputs_l = fresh_var "cti_exact1_ins_l" in
   let hash_var = fresh_var "cti_exact1_hash_b" in
@@ -1283,7 +1288,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
   if expected = limit then
     bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit
   else if expected = 0 then
-    let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+    let txinfo_var = find_txinfo_var ctx in
     let inputs_d = fresh_var "cti_eq_ins_d" in
     let inputs_l = fresh_var "cti_eq_ins_l" in
     let hash_var = fresh_var "cti_eq_hash_b" in
@@ -1339,7 +1344,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
         (bind_primop PUnListData [TVar inputs_d] inputs_l
           (scan inputs_l limit)))
   else if expected = 1 && limit = 2 then
-    let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+    let txinfo_var = find_txinfo_var ctx in
     let inputs_d = fresh_var "cti_one2_ins_d" in
     let inputs_l = fresh_var "cti_one2_ins_l" in
     let hash_var = fresh_var "cti_one2_hash_b" in
@@ -1412,7 +1417,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
 
 let bounded_two_inputs_at_script_count_one_status_lookup ctx
     ~first_hash_data_term ~second_hash_data_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d = fresh_var "cti_two_one_ins_d" in
   let inputs_l = fresh_var "cti_two_one_ins_l" in
   let first_hash_var = fresh_var "cti_two_one_first_hash_b" in
@@ -1513,7 +1518,7 @@ let bounded_two_inputs_at_script_count_one_status_lookup ctx
 let bounded_two_inputs_at_script_count_one_value_status_lookup ctx
     ~first_hash_data_term ~second_hash_data_term ~value_for_first
     ~policy_data_term ~name_data_term ~expected =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let value_bounds = input_value_map_bounds ctx.linkage_records in
   let inputs_d = fresh_var "cti_two_value_ins_d" in
   let inputs_l = fresh_var "cti_two_value_ins_l" in
@@ -1671,7 +1676,7 @@ let count_inputs_at_script_lookup ctx ~hash_data_term =
   | Some limit ->
       bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit
   | None ->
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "cti_ins_d"   in
   let inputs_l   = fresh_var "cti_ins_l"   in
   let walker_fn  = fresh_var "cti_walker"  in
@@ -1780,7 +1785,7 @@ let count_inputs_at_script_lookup ctx ~hash_data_term =
     set of consumed orders. *)
 let sum_input_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "siv_ins_d"   in
   let inputs_l   = fresh_var "siv_ins_l"   in
   let walker_fn  = fresh_var "siv_walker"  in
@@ -1891,7 +1896,7 @@ let sum_input_value_at_script_lookup ctx
                   [TVar inputs_l; TVar zero_v]))))))))
 
 let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d = fresh_var "siv_lov_bound_ins_d" in
   let inputs_l = fresh_var "siv_lov_bound_ins_l" in
   let hash_var = fresh_var "siv_lov_bound_hash_b" in
@@ -1982,7 +1987,7 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
 
 let bounded_sum_input_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let value_bounds = input_value_map_bounds ctx.linkage_records in
   let inputs_d = fresh_var "siv_bound_ins_d" in
   let inputs_l = fresh_var "siv_bound_ins_l" in
@@ -2099,7 +2104,7 @@ let bounded_sum_input_value_at_script_lookup ctx
     refuse anything other than Finite at the wallet/tx layer. *)
 
 let valid_from_lookup ctx =
-  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let txinfo = find_txinfo_var ctx in
   let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
   bind_primop PUnConstrData [TVar txinfo] "vf_ctx_pair" (
     bind_primop PSndPair [TVar "vf_ctx_pair"] "vf_ctx_fields" (
@@ -2119,7 +2124,7 @@ let valid_from_lookup ctx =
                             TPrimApp (PUnIData, [TVar "vf_val_data"], k))))))))))))))
 
 let valid_to_lookup ctx =
-  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let txinfo = find_txinfo_var ctx in
   let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
   bind_primop PUnConstrData [TVar txinfo] "vt_ctx_pair" (
     bind_primop PSndPair [TVar "vt_ctx_pair"] "vt_ctx_fields" (
@@ -2152,7 +2157,7 @@ let valid_to_lookup ctx =
     [result >= 1]. *)
 let value_spent_of_asset_lookup ctx
     ~policy_data_term ~name_data_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "vsa_ins_d"   in
   let inputs_l   = fresh_var "vsa_ins_l"   in
   let walker_fn  = fresh_var "vsa_walker"  in
@@ -2260,7 +2265,7 @@ let value_spent_of_asset_lookup ctx
     directly from the proposal spending input. *)
 let bounded_read_input_datum_field_lookup ctx
     ~hash_data_term ~field_idx ~unwrap_op limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "rid_bound_ins_d" in
   let inputs_l   = fresh_var "rid_bound_ins_l" in
   let hash_var   = fresh_var "rid_bound_hash_b" in
@@ -2382,7 +2387,7 @@ let read_input_datum_field_lookup ctx
       bounded_read_input_datum_field_lookup ctx
         ~hash_data_term ~field_idx ~unwrap_op limit
   | None ->
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "rid_ins_d"   in
   let inputs_l   = fresh_var "rid_ins_l"   in
   let walker_fn  = fresh_var "rid_walker"  in
@@ -2520,7 +2525,7 @@ let read_input_datum_field_lookup ctx
     pattern Cardano requires. *)
 let bounded_read_reference_input_datum_field_lookup ctx
     ~hash_data_term ~field_idx ~unwrap_op limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "rrid_bound_ins_d" in
   let inputs_l   = fresh_var "rrid_bound_ins_l" in
   let hash_var   = fresh_var "rrid_bound_hash_b" in
@@ -2642,7 +2647,7 @@ let read_reference_input_datum_field_lookup ctx
       bounded_read_reference_input_datum_field_lookup ctx
         ~hash_data_term ~field_idx ~unwrap_op limit
   | None ->
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "rrid_ins_d"   in
   let inputs_l   = fresh_var "rrid_ins_l"   in
   let walker_fn  = fresh_var "rrid_walker"  in
@@ -2777,7 +2782,7 @@ let read_reference_input_datum_field_lookup ctx
 (** count-tx-outputs-at-script: int count of outputs whose
     address has a ScriptCredential matching [hash_data_term]. *)
 let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "cto_bound_outs_d" in
   let outs_l = fresh_var "cto_bound_outs_l" in
   let zero_v = fresh_var "cto_bound_zero" in
@@ -2850,7 +2855,7 @@ let count_outputs_at_script_lookup ctx ~hash_data_term =
   | Some limit ->
       bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit
   | None ->
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d     = fresh_var "cto_outs_d"  in
   let outs_l     = fresh_var "cto_outs_l"  in
   let walker_fn  = fresh_var "cto_walker"  in
@@ -2938,7 +2943,7 @@ let count_outputs_at_script_lookup ctx ~hash_data_term =
             TApp (TVar walker_fn, [TVar outs_l; TVar zero_v]))))))
 
 let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "cto_exact_outs_d" in
   let outs_l = fresh_var "cto_exact_outs_l" in
   let hash_var = fresh_var "cto_exact_hash_b" in
@@ -2992,7 +2997,7 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
 
 let output_zero_at_script_exact_one_guard_with_fields ctx ~hash_data_term
     ~fields_var ~success_term ~failure_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "cto_exact1_outs_d" in
   let outs_l = fresh_var "cto_exact1_outs_l" in
   let hash_var = fresh_var "cto_exact1_hash_b" in
@@ -3027,7 +3032,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
   if expected = limit then
     bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit
   else if expected = 0 then
-    let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+    let txinfo_var = find_txinfo_var ctx in
     let outs_d = fresh_var "cto_eq_outs_d" in
     let outs_l = fresh_var "cto_eq_outs_l" in
     let hash_var = fresh_var "cto_eq_hash_b" in
@@ -3079,7 +3084,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
         Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
         (scan outs_l limit))
   else if expected = 1 then
-    let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+    let txinfo_var = find_txinfo_var ctx in
     let outs_d = fresh_var "cto_one2_outs_d" in
     let outs_l = fresh_var "cto_one2_outs_l" in
     let hash_var = fresh_var "cto_one2_hash_b" in
@@ -3155,7 +3160,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
     addresses without losing staking credentials. *)
 let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
     ~address_data_term ~minimum_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "coal_bound_outs_d" in
   let outs_l = fresh_var "coal_bound_outs_l" in
   let zero_v = fresh_var "coal_bound_zero" in
@@ -3248,7 +3253,7 @@ let count_outputs_at_address_lovelace_at_least_lookup ctx
       bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
         ~address_data_term ~minimum_term limit
   | None ->
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d     = fresh_var "coal_outs_d" in
   let outs_l     = fresh_var "coal_outs_l" in
   let walker_fn  = fresh_var "coal_walker" in
@@ -3338,7 +3343,7 @@ let count_outputs_at_address_lovelace_at_least_lookup ctx
 
 let bounded_outputs_at_address_lovelace_at_least_exists_lookup ctx
     ~address_data_term ~minimum_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "coal_exists_outs_d" in
   let outs_l = fresh_var "coal_exists_outs_l" in
 
@@ -3415,7 +3420,7 @@ let bounded_outputs_at_address_lovelace_at_least_exists_lookup ctx
     [minimum_term]. *)
 let count_inputs_at_address_lovelace_at_least_lookup ctx
     ~address_data_term ~minimum_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "cial_ins_d" in
   let inputs_l   = fresh_var "cial_ins_l" in
   let walker_fn  = fresh_var "cial_walker" in
@@ -3514,7 +3519,7 @@ let count_inputs_at_address_lovelace_at_least_lookup ctx
     every output whose full Address Data equals [address_data_term]. *)
 let sum_output_value_at_address_lookup ctx
     ~address_data_term ~policy_data_term ~name_data_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d     = fresh_var "soad_outs_d" in
   let outs_l     = fresh_var "soad_outs_l" in
   let walker_fn  = fresh_var "soad_walker" in
@@ -3597,7 +3602,7 @@ let sum_output_value_at_address_lookup ctx
 
 let bounded_sum_output_value_at_address_lookup ctx
     ~address_data_term ~policy_data_term ~name_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let value_bounds = output_value_map_bounds ctx.linkage_records in
   let outs_d = fresh_var "soad_bound_outs_d" in
   let outs_l = fresh_var "soad_bound_outs_l" in
@@ -3713,7 +3718,7 @@ let bounded_sum_output_value_at_address_lookup ctx
               scan outs_l limit (TVar zero_v))))))
 
 let sum_output_lovelace_at_address_lookup ctx ~address_data_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "soad_lov_outs_d" in
   let outs_l = fresh_var "soad_lov_outs_l" in
   let walker_fn = fresh_var "soad_lov_walker" in
@@ -3792,7 +3797,7 @@ let sum_output_lovelace_at_address_lookup ctx ~address_data_term =
 
 let bounded_sum_output_lovelace_at_address_lookup ctx
     ~address_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "soad_lov_bound_outs_d" in
   let outs_l = fresh_var "soad_lov_bound_outs_l" in
   let zero_v = fresh_var "soad_lov_bound_zero" in
@@ -3881,7 +3886,7 @@ let bounded_sum_output_lovelace_at_address_lookup ctx
     [address_data_term]. *)
 let sum_input_value_at_address_lookup ctx
     ~address_data_term ~policy_data_term ~name_data_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "siad_ins_d" in
   let inputs_l   = fresh_var "siad_ins_l" in
   let walker_fn  = fresh_var "siad_walker" in
@@ -3974,7 +3979,7 @@ let sum_input_value_at_address_lookup ctx
     matching [hash_data_term]. *)
 let sum_output_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d     = fresh_var "sov_outs_d"  in
   let outs_l     = fresh_var "sov_outs_l"  in
   let walker_fn  = fresh_var "sov_walker"  in
@@ -4078,7 +4083,7 @@ let sum_output_value_at_script_lookup ctx
                 [TVar outs_l; TVar zero_v])))))))
 
 let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "sov_lov_bound_outs_d" in
   let outs_l = fresh_var "sov_lov_bound_outs_l" in
   let hash_var = fresh_var "sov_lov_bound_hash_b" in
@@ -4162,7 +4167,7 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
 
 let bounded_single_output_lovelace_at_script_equals_lookup ctx
     ~hash_data_term ~expected_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d = fresh_var "sov_lov_one_outs_d" in
   let outs_l = fresh_var "sov_lov_one_outs_l" in
   let hash_var = fresh_var "sov_lov_one_hash_b" in
@@ -4242,7 +4247,7 @@ let bounded_single_output_lovelace_at_script_equals_lookup ctx
 
 let bounded_sum_output_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let value_bounds = output_value_map_bounds ctx.linkage_records in
   let outs_d = fresh_var "sov_bound_outs_d" in
   let outs_l = fresh_var "sov_bound_outs_l" in
@@ -4354,7 +4359,7 @@ let bounded_sum_output_value_at_script_lookup ctx
     list only once. *)
 let bounded_outputs_at_script_count_one_value_status_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term ~expected limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let value_bounds = output_value_map_bounds ctx.linkage_records in
   let outs_d = fresh_var "sov_one_value_outs_d" in
   let outs_l = fresh_var "sov_one_value_outs_l" in
@@ -4515,7 +4520,7 @@ let bounded_outputs_at_script_count_one_value_status_lookup ctx
     inline. *)
 let bounded_read_output_datum_field_lookup ctx
     ~hash_data_term ~field_idx ~unwrap_op limit =
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d     = fresh_var "rod_bound_outs_d" in
   let outs_l     = fresh_var "rod_bound_outs_l" in
   let hash_var   = fresh_var "rod_bound_hash_b" in
@@ -4630,7 +4635,7 @@ let read_output_datum_field_lookup ctx
       bounded_read_output_datum_field_lookup ctx
         ~hash_data_term ~field_idx ~unwrap_op limit
   | None ->
-  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let txinfo_var = find_txinfo_var ctx in
   let outs_d     = fresh_var "rod_outs_d"  in
   let outs_l     = fresh_var "rod_outs_l"  in
   let walker_fn  = fresh_var "rod_walker"  in

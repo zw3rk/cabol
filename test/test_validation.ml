@@ -518,6 +518,58 @@ END CONTRACT midnight-persistent-hash-call.
   let errors = validation_error_codes code in
   assert_has_error "TARGET016" errors
 
+let role_name = function
+  | Cabol_common.Linkage_role.Datum -> "Datum"
+  | Cabol_common.Linkage_role.Redeemer -> "Redeemer"
+  | Cabol_common.Linkage_role.Transaction -> "Transaction"
+
+let assign_names purpose names =
+  List.map
+    (fun (name, role) -> (name, role_name role))
+    (Cabol_common.Linkage_role.assign purpose names)
+
+(** − A TRANSACTION suffix on the first spending item must not steal
+    TxInfo. Roles are declaration order, not the last word of the name. *)
+let test_linkage_suffix_does_not_assign _ =
+  assert_equal
+    ~printer:(fun xs ->
+      String.concat "; "
+        (List.map (fun (n, r) -> n ^ "=" ^ r) xs))
+    [ ("SALE-TRANSACTION", "Datum");
+      ("SALE-DATUM", "Redeemer");
+      ("SALE-REDEEMER", "Transaction") ]
+    (assign_names Cabol_common.Ast.Spending
+       [ "SALE-TRANSACTION"; "SALE-DATUM"; "SALE-REDEEMER" ])
+
+(** + Spending: last three remaining 01s are datum, redeemer, txinfo. *)
+let test_linkage_spending_last_three _ =
+  assert_equal
+    ~printer:(fun xs ->
+      String.concat "; "
+        (List.map (fun (n, r) -> n ^ "=" ^ r) xs))
+    [ ("ALPHA", "Datum"); ("BETA", "Redeemer"); ("GAMMA", "Transaction") ]
+    (assign_names Cabol_common.Ast.Spending [ "ALPHA"; "BETA"; "GAMMA" ])
+
+(** + Minting has no datum slot. Last two items are redeemer, txinfo.
+    A leading alias (or a dummy 01) is ignored. *)
+let test_linkage_minting_last_two _ =
+  assert_equal
+    ~printer:(fun xs ->
+      String.concat "; "
+        (List.map (fun (n, r) -> n ^ "=" ^ r) xs))
+    [ ("ACCOUNT-REDEEMER", "Redeemer");
+      ("ACCOUNT-TX", "Transaction") ]
+    (assign_names Cabol_common.Ast.Minting
+       [ "ACCOUNT-REDEEMER"; "ACCOUNT-TX" ]);
+  assert_equal
+    ~printer:(fun xs ->
+      String.concat "; "
+        (List.map (fun (n, r) -> n ^ "=" ^ r) xs))
+    [ ("CERT-REDEEMER", "Redeemer");
+      ("CERT-TX", "Transaction") ]
+    (assign_names Cabol_common.Ast.Certifying
+       [ "CERT-CERTIFICATE"; "CERT-REDEEMER"; "CERT-TX" ])
+
 let spending_linkage tx_name =
   Printf.sprintf {|
 IDENTIFICATION DIVISION.
@@ -544,51 +596,10 @@ PROCEDURE DIVISION.
 END CONTRACT linkage-role-test.
 |} tx_name
 
-(** − The retired CONTEXT suffix must not fall through to positional
-    assignment. It used to name TxInfo, so a source could read
-    [TX-TIMESTAMP OF SALE-CONTEXT] and mean the transaction. *)
-let test_linkage_context_suffix_is_refused _ =
-  let code = spending_linkage "SALE-CONTEXT" in
-  let errors = validation_error_codes code in
-  assert_has_error "LINK003" errors;
-  match Parse.parse_string ~filename:"target.cabol" code with
-  | Error err ->
-      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
-  | Ok prog ->
-      (match Validator.validate_program prog with
-       | Validator.Valid ->
-           assert_failure "SALE-CONTEXT should be refused with LINK003"
-       | Validator.Invalid errs ->
-           let msg =
-             (List.find (fun e -> e.Validator.code = "LINK003") errs)
-               .Validator.message
-           in
-           assert_bool
-             ("LINK003 should advise TRANSACTION, got: " ^ msg)
-             (try
-                ignore (Str.search_forward (Str.regexp_string "TRANSACTION") msg 0);
-                true
-              with Not_found -> false))
-
-(** + The TRANSACTION suffix is the TxInfo role and must validate. *)
-let test_linkage_transaction_suffix_is_accepted _ =
-  let errors = validation_error_codes (spending_linkage "SALE-TRANSACTION") in
+(** + A CONTEXT name is just a name. Validation does not refuse it. *)
+let test_linkage_context_name_is_accepted _ =
+  let errors = validation_error_codes (spending_linkage "SALE-CONTEXT") in
   assert_lacks_error "LINK003" errors
-
-let test_linkage_role_classify _ =
-  let open Cabol_common.Linkage_role in
-  assert_equal ~msg:"DATUM suffix" (Some Datum) (classify "SALE-DATUM");
-  assert_equal ~msg:"REDEEMER suffix" (Some Redeemer) (classify "SALE-REDEEMER");
-  assert_equal ~msg:"TRANSACTION suffix" (Some Transaction)
-    (classify "SALE-TRANSACTION");
-  assert_equal ~msg:"retired CONTEXT suffix is not a role"
-    None (classify "SALE-CONTEXT");
-  assert_equal ~msg:"unclaimed name has no role" None (classify "SCRIPT-TX");
-  (match retired_suffix "SALE-CONTEXT" with
-   | Some _ -> ()
-   | None -> assert_failure "CONTEXT suffix must be retired");
-  assert_equal ~msg:"TRANSACTION is not retired" None
-    (retired_suffix "SALE-TRANSACTION")
 
 let suite =
   "Validation Tests" >::: [
@@ -621,10 +632,14 @@ let suite =
     >:: test_midnight_rejects_duplicate_entry_point;
     "midnight rejects persistent hash call"
     >:: test_midnight_rejects_persistent_hash_call;
-    "CONTEXT linkage suffix is refused" >:: test_linkage_context_suffix_is_refused;
-    "TRANSACTION linkage suffix is accepted"
-    >:: test_linkage_transaction_suffix_is_accepted;
-    "linkage role classification" >:: test_linkage_role_classify;
+    "suffix does not assign linkage roles"
+    >:: test_linkage_suffix_does_not_assign;
+    "spending last three 01s are the script argument"
+    >:: test_linkage_spending_last_three;
+    "minting last two 01s are redeemer and txinfo"
+    >:: test_linkage_minting_last_two;
+    "CONTEXT linkage name is accepted"
+    >:: test_linkage_context_name_is_accepted;
   ]
 
 let () =

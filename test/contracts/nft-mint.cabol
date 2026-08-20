@@ -24,9 +24,6 @@
       *    REDEEMER IS UNUSED, ACTION IS IMPLICIT (MINT).
        01 MINT-REDEEMER.
           05 FILLER               PIC X(1).
-      *    DATUM IS NOT APPLICABLE FOR A MINTING POLICY.
-       01 MINT-DATUM.
-          05 FILLER               PIC X(1).
       *
        01 NFT-TRANSACTION.
           05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 20 TIMES.
