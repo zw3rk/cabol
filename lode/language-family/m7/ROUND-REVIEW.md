@@ -347,3 +347,79 @@ cost.
 
 Minor, recorded: site `stable_name`s must be unique per scope with no API
 help, so every frontend hand-rolls index suffixes for repeated legs.
+
+## Karda — accepted (commit 276da82a)
+
+Verified: `test_script_argument.exe` 14/14, `test_datum_bound.exe` 8/8,
+`make test` exit 0 after merging, ACL clean.
+
+```
+plutus: v3
+purpose: spending
+datum: [beneficiary: PaymentKeyHash; deadline: PosixTime]
+redeemer: _
+
+signed:   datum.beneficiary in tx.signatories
+unlocked: tx.validity.from >= datum.deadline
+require["vesting claim failed"] signed & unlocked
+```
+
+One change from the proposal: braces became brackets, because Karda's lexer
+has no braces and bracket-with-semicolon is the language's literal shape.
+Declaration lines are their own syntactic class, parsed before the expression
+grammar, so a bracket on a declaration line cannot collide with an array
+literal.
+
+This closes the deviation left open in round one. The declaration now
+*derives* the typed schema and field order fixes the datum index each
+projection lowers to — the hardcoded `datum.beneficiary` / `datum.deadline`
+schema entries are gone. Karda was the lane that had fixed the shape rather
+than declaring it; it no longer does.
+
+### Four backend findings, all real
+
+1. **No purpose-only entry point.** Same root as the CardaLog finding: the
+   Minting gate is recordable only through `with_redeemer_*` or
+   `minting_policy_is`, so a redeemer-less minting policy of literal legs is
+   unstateable and refused (`KARD-E2512`) rather than miscompiled.
+2. **`with_decoded_context`'s guard precedence is the opposite of
+   `finish`'s.** It lets a guard already carried by the callback win over its
+   declared `~purpose`, while `finish` keeps the outermost explicit guard —
+   the rule the work order states and the one the backend test pins. Nesting a
+   signer-carrying fragment under `with_decoded_context ~purpose:Guard_minting`
+   therefore yields a Spending-gated program despite the outer declaration.
+   Karda's route never nests that way, so nothing is wrong today; two
+   contradictory precedence rules in one API is a trap for the next frontend
+   and the controller owns it.
+3. **A bare redeemer value cannot be referenced by name.**
+   `with_redeemer_value` exists but a name-based surface has nothing to bind
+   it to, so it only feeds exact-bytes legs. Record redeemers work; a bare
+   `redeemer: PaymentKeyHash` is refused with a message saying why.
+4. **A test helper made assertions unfalsifiable.** See below.
+
+### The vacuous-assertion bug, and who is responsible for it
+
+Round one's `test/karda/test_datum_bound.ml` defined:
+
+```ocaml
+let contains needle haystack =
+  let rec loop i =
+    i + n > String.length haystack   (* true on overrun *)
+    || (String.sub haystack i n = needle)
+    || loop (i + 1)
+```
+
+Running off the end yields `true`, so `contains` always returned true and
+every `contains needle message` assertion passed with the needle absent. The
+lane found it, fixed it, and reported it; the honest suite still passes, so
+the assertions were correct in substance — they simply were not being
+checked.
+
+The controller merged that helper without reading it. The lesson is not
+about Karda: a helper whose failure mode is "always true" cannot be caught by
+running the suite, because a green suite is exactly what it produces. Test
+helpers that decide assertions need reading, not running.
+
+Audited after the fact: the backend, AdaBasic and CardaLog helpers all return
+`false` at the boundary, and a scan of `test/**/*.ml` for the inverted shape
+finds no other instance. Blast radius was one file.
