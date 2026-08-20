@@ -129,3 +129,60 @@ being used end to end, by a frontend, for the first time.
 Both go in the API pass with the equality leg. Together they say the same
 thing: `Ledger_v3` was built as a description and is being used as a lookup
 service, and it should offer the lookups.
+
+## PasCard — accepted (commit 6b4d0500)
+
+Verified: `make test-pascard` green (389, 8 new), `make test` exit 0 after
+merging, ACL clean, `Ledger_v3` the only ledger-shape source. The design's
+construct spelling is kept verbatim.
+
+```pascal
+program VestingNarrowing;
+plutus v3
+type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
+params ctx: ScriptContext
+begin
+  with ctx.script as Spending do
+    with datum as VestingDatum do
+    begin
+      require ctx.tx.SignedBy(beneficiary);
+      require ctx.tx.Validity.StartsAtOrAfter(deadline);
+      accept
+    end
+end.
+```
+
+Two additions the design implies but never spelled: `with ctx.redeemer as
+PubKeyHash do`, which proves an element claim and opens the name — the
+redeemer property needs it; and the four-component `ctx.tx.Validity.…`, where
+the shorter `ctx.Validity.…` is a located error saying "write the path",
+because it hides the `.tx` step. The lane applied the no-path-hiding rule to a
+case the work order did not name, which is the rule working as intended.
+
+The lane also had to lift its own `guard_of_purpose` to all six purposes — an
+m7 restriction that was already stale, since `declare_purpose` and
+`with_redeemer_value` accept all six.
+
+Worth remembering from their notes: OCaml's unspecified argument evaluation
+order made their resolver visit `Seq` children right-to-left, so the
+"narrowed exactly once" diagnostic pointed at the wrong line. Fixed with
+explicitly sequenced sub-walks, which also makes diagnostics leftmost-wins.
+
+### Findings
+
+1. **Third independent report of the missing consuming leg.** `ref` and
+   `policy` are opened as names, and using one is a located "no require leg
+   reads a `<type>`" error. The lane declined to bind them speculatively,
+   correctly, since that would be dead code in the artifact. CardaLog reported
+   the same gap this round and AdaBasic reported its integer half in m7.
+   Three lanes, one missing fragment.
+2. **`Ledger_v3` has uneven provenance, and this one is mine.** Minting and
+   Spending take their field indices from `Plutus_v3.ScriptInfo.*`; Rewarding,
+   Certifying, Voting and Proposing carry hand-written `index = 0` / `index =
+   1` literals, because `Plutus_v3` has submodules only for the first two. The
+   module's entire justification is that indices come from one place and
+   cannot drift — and four of six variants sit outside that guarantee.
+   Verified by reading `ledger_v3.ml`: the criticism is exactly right.
+3. **`TxOutRef` is the DEF-011 teaching encoding**, not the ledger's wrapped
+   form. It has not mattered because nothing reads `ref` yet; it will matter
+   the moment finding 1 is closed and something does.
