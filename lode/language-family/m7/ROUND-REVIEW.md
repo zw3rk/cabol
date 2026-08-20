@@ -219,3 +219,71 @@ become something near 90.
 Real, quantified, and not urgent. Recorded as a follow-up rather than fixed
 in this round: a multi-field variant is a better shape once a contract needs
 more than two fields, and nothing in the family corpus does yet.
+
+# m7 round two — the script argument as a record
+
+## AdaBasic — accepted (commit faa6ed3c)
+
+Verified: 11/11 in `test_a4k_scriptcontext_record.exe`, `make test` exit 0
+after merging, ACL clean.
+
+```
+PLUTUS V3
+PURPOSE SPENDING
+DATUM TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME
+CONTEXT AS SCRIPTCONTEXT OF VestingDatum
+REDEEMER IGNORED
+REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary
+REQUIRE TX_LOWER_BOUND >= CONTEXT.DATUM.deadline
+ACCEPT
+```
+
+The substantive change over the previous round is that **fields are positional
+by declaration order**, replacing the frozen KEYHASH=0 / TIME=1 mapping. That
+is what makes this record projection rather than a bespoke declaration that
+happened to name the vesting shape, and it is the point of the round.
+
+Two additions the work order did not ask for and should have. `DATUM IGNORED`
+is the datum-side ignore marker, symmetric with `REDEEMER IGNORED`: under
+spending a source must address the datum one way or the other. Under minting
+*any* datum line is refused, because that purpose's ScriptInfo carries only a
+CurrencySymbol — there is no datum argument to read or to ignore. That is the
+narrowing working as intended.
+
+The version seam is real rather than asserted: the declared version threads
+into `Backend_config.target`, and the test pins that V1/V2 surface the
+**backend's** `BE-E011` while a missing declaration is the frontend's own
+located `ABAS-SC-RECORD`. Those two failures being distinguishable is what
+shows the seam is wired.
+
+### The bug that justifies the no-baked-constant check
+
+The lane's first cut took literal signer operands from the **case-folded**
+token list, so `HAS_SIGNER cust` baked `#43555354` — "CUST" — into the UPLC.
+Every outcome test would have passed, because the fixtures were case-matched;
+the deployed script would have rejected the real key.
+
+The assertion that caught it is the one adopted from this same lane last
+round. It has now paid for itself twice, and this is a sharper case than the
+first: the program was not merely carrying a constant it should not have, it
+was carrying the *wrong* constant, and no amount of accept/reject testing
+against consistent fixtures would have shown it.
+
+### Backend findings — both accepted, both deferred to one API pass
+
+1. **`guard_purpose` is a two-way sum.** The grammar accepts all six V3
+   purposes but the gate can only express Spending and Minting, so Rewarding,
+   Certifying, Voting and Proposing are refused in the frontend. The refusal
+   is honest but now lives in four frontends; it belongs next to the target
+   refusal, as a third variant or `Guard_other of purpose`. The kernel already
+   maps all six purposes to their ScriptInfo tags, so the gate has what it
+   needs.
+2. **No bound-integer equality leg.** `REDEEMER AS TIME` reaches
+   `validity_starts_at_or_after_bound`, but "the redeemer must equal exactly
+   N" is only expressible by abusing `dispatch_redeemer_int`, which is
+   branch-shaped and takes compile-time tags. A `bound_int_equals` fragment
+   would make exact-value redeemers first-class.
+
+Deferred rather than fixed immediately because three lanes are still running
+against the current API. Extending a sum type mid-flight risks breaking their
+builds for no gain; both land in one pass once all four are in.
