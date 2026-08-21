@@ -125,7 +125,14 @@ let assert_live_matrix compiled =
        (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"] ()));
   assert_bool "ninth well-formed signatory still finds the beneficiary"
     (accepted compiled
-       (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"; "x"] ()))
+       (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"; "x"] ()));
+  assert_bool "MAX 8 overflows before a ninth matching signer"
+    (not
+       (accepted compiled
+          (context
+             ~signers:
+               [ "x"; "x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary" ]
+             ())))
 
 let assert_malformed_context_matrix compiled =
   let base = context () in

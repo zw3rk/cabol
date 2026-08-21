@@ -303,7 +303,8 @@ let lower plan =
            ~deadline:(Z.to_int plan.policy.deadline)
            ~site:(fragment_site "fc01-validity" plan.sites.validity)
            ~reject:"AdaBasic FC01 validity REQUIRE failed" ~success in
-         Fragment.signer_present_in_context ~context
+         Fragment.signer_present_in_context
+           ~max_signatories:plan.max_signatories ~context
            ~pkh:plan.policy.beneficiary
            ~site:(fragment_site "fc01-signer" plan.sites.signer)
            ~reject:"AdaBasic FC01 signer REQUIRE failed" ~success:valid ())) in
