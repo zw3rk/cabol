@@ -4,7 +4,19 @@
     is parsed and checked first; [Fc01.validate_plan] then guards the complete
     nine-operation graph before the residual fragment is constructed.  The
     fragment deliberately supports only the teaching ScriptContext shape
-    documented by [Residual_sc_fragment]. *)
+    documented by [Residual_sc_fragment].
+
+    Datum ABI: the source reads [datum.beneficiary], [datum.amount] and
+    [datum.deadline], so the locked output's datum is the three-field
+    teaching product [Constr 0 [B beneficiary; I amount; I deadline]]
+    (field indices 0, 1, 2).  The residual reads the DEADLINE from the datum
+    exactly as the source does -- it is never baked from the CLI.  The paid
+    leg (beneficiary + minimum) is still bake-bound: the shared backend
+    fragment takes those two operands as constants, and no bound-variable
+    variant exists.  Baking is therefore loud (a compile-time warning
+    diagnostic) and cross-validated: the compiled artifact is probed against
+    a context built from the CLI specialization and the compile refuses if
+    the artifact rejects it. *)
 
 module S = Syntax
 module T = Typed
@@ -289,6 +301,14 @@ let build_fragment plan extracted =
   let sum_span = fused_span extracted.paid extracted.paid_lovelace in
   let done_site = site ~path "require" (I.span extracted.terminal) in
   let projection_site = site ~path "projection-fused" projection_span in
+  (* Where the source reads the datum's deadline (field 2 of the teaching
+     datum), and where it compares it. Both sites are the [unlocked]
+     operation's span: the datum deadline exists in the source only as that
+     leg's operand. *)
+  let datum_deadline_site =
+    site ~path "unlocked-datum" (I.span extracted.unlocked)
+  in
+  let unlocked_site = site ~path "unlocked" (I.span extracted.unlocked) in
   match F.scope "karda-fc01-live" with
   | Error error -> fragment_error plan error
   | Ok scope ->
@@ -301,11 +321,22 @@ let build_fragment plan extracted =
               ~decoder_use_site:projection_site ~stable_projection_site:None
               ~reject:"vesting claim failed"
               ~body:(fun context ->
+                (* The deadline is read from the datum the way the source
+                   reads it, not baked from the CLI: a wrong --deadline used
+                   to compile a confidently-wrong Residual artifact. The
+                   datum walk and the bound-variable validity leg are
+                   standalone fragments over the same program parameter
+                   [ctx]; they are spliced as the paid leg's continuation
+                   (an in-context leg accepts a standalone downstream), which
+                   composes correctly at the cost of re-walks of [ctx]. *)
                 let validity_result =
-                  F.validity_starts_at_or_after_in_context ~context
-                    ~deadline:(Z.to_int plan.specialization.deadline)
-                    ~site:(site ~path "unlocked" (I.span extracted.unlocked))
-                    ~reject:"vesting claim failed" ~success:done_fragment
+                  F.with_datum_field ~scope ~context_var:"ctx" ~index:2
+                    ~element:F.Datum_int ~site:datum_deadline_site
+                    ~reject:"vesting claim failed"
+                    ~body:(fun deadline_var ->
+                      F.validity_starts_at_or_after_bound ~scope
+                        ~context_var:"ctx" ~deadline_var ~site:unlocked_site
+                        ~reject:"vesting claim failed" ~success:done_fragment)
                 in
                 match validity_result with
                 | Error error -> Error error
@@ -334,6 +365,69 @@ let build_fragment plan extracted =
           (match fragment_result with
            | Error error -> fragment_error plan error
            | Ok fragment -> Ok fragment)
+
+(* A teaching Spending context whose locked output carries exactly the
+   specialization as its datum, one output pays the beneficiary exactly the
+   minimum, and the validity lower bound is the stated deadline: the probe
+   the compiled artifact is cross-validated against. If the artifact rejects
+   its own stated specialization, the compile refuses -- the CLI values and
+   the program disagree, and shipping that artifact would bake a confidently
+   wrong check. *)
+let probe_context (plan : plan) : Cabol_uplc.Uplc_ast.data =
+  let open Cabol_uplc.Uplc_ast in
+  let open Cabol_kernel.Sc_fixture in
+  let empty = DataList [] in
+  let beneficiary =
+    Cabol_kernel.Types.Pub_key_hash.to_string plan.specialization.beneficiary
+  in
+  let minimum = Z.to_int plan.specialization.minimum in
+  let deadline = Z.to_int plan.specialization.deadline in
+  let datum =
+    Constr (Z.zero,
+            [ B (Bytes.of_string beneficiary); I (Z.of_int minimum);
+              I (Z.of_int deadline) ])
+  in
+  let outputs =
+    DataList
+      [ data_teaching_txout ~address:beneficiary ~lovelace:minimum () ]
+  in
+  let txinfo =
+    Constr
+      (Z.zero,
+       [ empty; empty; outputs; I Z.zero; empty; empty; empty;
+         data_teaching_valid_range ~lower:deadline ();
+         DataList []; empty; empty; empty; empty; empty; empty; empty ])
+  in
+  let script_info =
+    (* Spending with a Just datum, in the same teaching shapes
+       [with_datum_field] decodes. *)
+    Constr
+      (Z.one,
+       [ Constr (Z.zero, [ B (Bytes.of_string "karda-fc01-live-probe");
+                           I Z.zero ]);
+         Constr (Z.zero, [ datum ]) ])
+  in
+  Constr (Z.zero, [ txinfo; I Z.zero; script_info ])
+
+(* Refuse an artifact that does not accept the context its own CLI
+   specialization describes. This is the honesty half of the bake-bound paid
+   leg: whatever is baked is at least self-consistent with what the source
+   program expects, or nothing is shipped. *)
+let cross_validate_specialization plan artifact =
+  let outcome =
+    Cabol_backend.Eval_reference.evaluate_validator_with_data artifact
+      (probe_context plan)
+  in
+  if Cabol_backend.Eval_reference.is_unit_success outcome then Ok ()
+  else
+    make_error "KARD-E2429" plan.source_span
+      (Printf.sprintf
+         "the compile-time specialization (beneficiary, minimum, deadline) \
+          does not satisfy the compiled FC01 program: the probe context that \
+          pays the stated beneficiary the stated minimum at the stated \
+          deadline evaluates to %s, so the artifact would reject every \
+          context it was configured for"
+         (Cabol_backend.Eval_reference.string_of_outcome outcome))
 
 let compile plan =
   match validate_and_extract ~guard_id:plan.guard_id ~maximum:plan.maximum
@@ -387,18 +481,21 @@ let compile plan =
                           "live FC01 backend produced no artifact"
                         else message)
                  | Some artifact ->
-                     (match artifact.residual_mode with
-                      | Some Cabol_backend.Backend_artifacts.Residual ->
-                          Ok { plan; cps_program; input; artifact }
-                      | Some mode ->
-                          make_error "KARD-E2428" plan.source_span
-                            (Printf.sprintf
-                               "live FC01 backend produced unexpected residual mode %s"
-                               (Cabol_backend.Backend_artifacts.string_of_residual_mode
-                                  mode))
-                      | None ->
-                          make_error "KARD-E2428" plan.source_span
-                            "live FC01 backend produced no residual mode"))))
+                     (match cross_validate_specialization plan artifact with
+                      | Error error -> Error error
+                      | Ok () ->
+                          (match artifact.residual_mode with
+                           | Some Cabol_backend.Backend_artifacts.Residual ->
+                               Ok { plan; cps_program; input; artifact }
+                           | Some mode ->
+                               make_error "KARD-E2428" plan.source_span
+                                 (Printf.sprintf
+                                    "live FC01 backend produced unexpected residual mode %s"
+                                    (Cabol_backend.Backend_artifacts.string_of_residual_mode
+                                       mode))
+                           | None ->
+                               make_error "KARD-E2428" plan.source_span
+                                 "live FC01 backend produced no residual mode")))))
 
 let evaluate compiled data =
   Cabol_backend.Eval_reference.evaluate_validator_with_data

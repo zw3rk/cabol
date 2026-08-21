@@ -154,7 +154,11 @@ let public_fc01_stable_sites plan =
           ("paid-paid_lovelace", sum_span);
           ("paid_enough", I.span paid_enough);
           ("outputs-overflow", projection_span);
-          ("unlocked", I.span unlocked); ("require", I.span terminal) ]
+          ("unlocked", I.span unlocked);
+          (* The datum deadline bind: same source span as the leg that reads
+             it, its own stable site since the 2026-08-21 datum-read fix. *)
+          ("unlocked-datum", I.span unlocked);
+          ("require", I.span terminal) ]
   | _ -> assert_failure "K1D FC01 operation count changed"
 
 let public_fc01_byte_encoding value =
@@ -264,6 +268,9 @@ let public_fc05_stable_sites plan =
     ([ ("redeemer-projection-fused", public_fc05_fused_span plan "claim_action" "cancel_action");
        ("claim-finish", span "require");
        ("unlocked", span "unlocked");
+       (* The datum deadline bind: same source span as the leg that reads
+          it, its own stable site since the 2026-08-21 datum-read fix. *)
+       ("unlocked-datum", span "unlocked");
        ("claim-output-loop", span "selected");
        ("claim-output-projection-fused", public_fc05_fused_span plan "credentials" "paid_lovelace");
        ("matches", span "matches");
@@ -294,6 +301,24 @@ let public_fc05_teaching_output address lovelace =
   Cabol_kernel.Sc_fixture.data_teaching_txout
     ~address:(Types.Pub_key_hash.to_string address) ~lovelace ()
 
+(* The teaching datum the FC05 live residual reads: [Constr 0 [B beneficiary;
+   B custodian; I amount; I deadline]] with the specialization's values.
+   Since the 2026-08-21 fix the residual reads the deadline from the datum,
+   so every evaluation context carries one. *)
+let public_fc05_vesting_datum () =
+  KU.Constr
+    (Z.zero,
+     [ KU.B
+         (Bytes.of_string
+            (Types.Pub_key_hash.to_string
+               public_fc05_specialization.Karda.Fc05_live.beneficiary));
+       KU.B
+         (Bytes.of_string
+            (Types.Pub_key_hash.to_string
+               public_fc05_specialization.Karda.Fc05_live.custodian));
+       KU.I public_fc05_specialization.Karda.Fc05_live.minimum;
+       KU.I public_fc05_specialization.Karda.Fc05_live.deadline ])
+
 let public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
     ?(validity = None) () =
   let empty = public_fc05_data_list [] in
@@ -309,7 +334,15 @@ let public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
          empty; valid_range; public_fc05_data_list signers; empty; empty;
          empty; empty; empty; empty; empty ])
   in
-  KU.Constr (Z.zero, [ txinfo; action_tag; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
+  let script_info =
+    (* Spending with a Just datum. *)
+    KU.Constr
+      (Z.one,
+       [ KU.Constr
+           (Z.zero, [ KU.B (Bytes.of_string "s02-fixture"); KU.I Z.zero ]);
+         KU.Constr (Z.zero, [ public_fc05_vesting_datum () ]) ])
+  in
+  KU.Constr (Z.zero, [ txinfo; action_tag; script_info ])
 
 let public_fc05_claim_context ?(outputs = [ public_fc05_teaching_output
                                                public_fc05_specialization.beneficiary 5 ])
@@ -6191,6 +6224,24 @@ let public_fc03_artifact ~label out =
   assert_equal ~msg:(label ^ ": no public diagnostics") [] out.diagnostics;
   artifact
 
+(* The live FC01/FC05 public routes carry a KARD-W baking warning (naming
+   what is baked where the source reads the datum) and must carry no Error.
+   [public_fc03_artifact] stays exact-empty because the FC03 route bakes
+   nothing. *)
+let public_live_artifact ~label out =
+  let artifact = assert_surface_artifacts ~label out in
+  assert_bool
+    (label ^ ": no Error diagnostics")
+    (not (Diagnostic.has_error out.diagnostics));
+  assert_bool
+    (label ^ ": carries the KARD-W baking warning")
+    (List.exists
+       (fun (d : Diagnostic.t) ->
+          String.length d.Diagnostic.code >= 8
+          && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
+       out.diagnostics);
+  artifact
+
 let test_k1c_public_fc03_surface _ =
   let artifact =
     public_fc03_artifact ~label:"K1C public FC03"
@@ -6394,7 +6445,7 @@ let test_k1c_public_fc03_determinism _ =
 let test_k1d_public_fc01_surface _ =
   assert_equal public_fc01_guard_id Surface.public_fc01_guard_id;
   let artifact =
-    public_fc03_artifact ~label:"K1D public FC01"
+    public_live_artifact ~label:"K1D public FC01"
       (Surface.compile_auto ~path:public_fc01_path
          ~fc01_specialization:public_fc01_specialization public_fc01_source)
   in
@@ -6485,6 +6536,10 @@ let public_fc01_host_environment outputs lower =
           ([ "tx"; "validity"; "from" ],
            KR.scalar_posix_time (KTypes.Posix_time.of_z (Z.of_int lower))) ]
 
+(* The datum the live residual reads: [Constr 0 [B beneficiary; I amount; I
+   deadline]] with the specialization's values. Since the 2026-08-21 fix the
+   residual reads the deadline from the datum, so every evaluation context
+   carries one. *)
 let public_fc01_data_context ?(validity = None) outputs lower =
   let empty = KU.DataList [] in
   let output_data =
@@ -6506,11 +6561,25 @@ let public_fc01_data_context ?(validity = None) outputs lower =
        [ empty; empty; output_data; KU.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
+  let datum =
+    KU.Constr
+      (Z.zero,
+       [ KU.B (Bytes.of_string "fc01-target");
+         KU.I public_fc01_specialization.Karda.Fc01_live.minimum;
+         KU.I public_fc01_specialization.Karda.Fc01_live.deadline ])
+  in
+  let script_info =
+    (* Spending with a Just datum. *)
+    KU.Constr
+      (Z.one,
+       [ KU.Constr (Z.zero, [ KU.B (Bytes.of_string "s02-fixture"); KU.I Z.zero ]);
+         KU.Constr (Z.zero, [ datum ]) ])
+  in
+  KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; script_info ])
 
 let test_k1d_public_fc01_matches_direct_and_source_map _ =
   let public =
-    public_fc03_artifact ~label:"K1D public/direct parity"
+    public_live_artifact ~label:"K1D public/direct parity"
       (Surface.compile_auto ~path:public_fc01_path
          ~fc01_specialization:public_fc01_specialization public_fc01_source)
   in
@@ -6592,7 +6661,7 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
 
 let test_k1d_public_fc01_live_context_matrix _ =
   let public =
-    public_fc03_artifact ~label:"K1D public/live matrix"
+    public_live_artifact ~label:"K1D public/live matrix"
       (Surface.compile_auto ~path:public_fc01_path
          ~fc01_specialization:public_fc01_specialization public_fc01_source)
   in
@@ -6686,7 +6755,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
 
 let test_k1d_public_fc01_determinism _ =
   let compile () =
-    public_fc03_artifact ~label:"K1D determinism"
+    public_live_artifact ~label:"K1D determinism"
       (Surface.compile_auto ~path:public_fc01_path
          ~fc01_specialization:public_fc01_specialization public_fc01_source)
   in
@@ -6970,12 +7039,12 @@ let test_k1e_public_fc05_dispatch_and_isolation _ =
   assert_equal fc03_without.source_map_v3 fc03_with.source_map_v3;
   assert_equal fc03_without.build_fingerprint fc03_with.build_fingerprint;
   let fc01_without =
-    public_fc03_artifact ~label:"K1E FC01 without FC05 config"
+    public_live_artifact ~label:"K1E FC01 without FC05 config"
       (Surface.compile_auto ~path:public_fc01_path
          ~fc01_specialization:public_fc01_specialization public_fc01_source)
   in
   let fc01_with =
-    public_fc03_artifact ~label:"K1E FC01 with FC05 config"
+    public_live_artifact ~label:"K1E FC01 with FC05 config"
       (Surface.compile_auto ~path:public_fc01_path
          ~fc01_specialization:public_fc01_specialization
          ~fc05_specialization:public_fc05_specialization public_fc01_source)
@@ -7255,6 +7324,70 @@ let test_w11_b_vesting_surface_programs _ =
   assert_bool "W11-B wrong refund signer rejects"
     (Eval_reference.is_failure (eval refund sc_refund_wrong))
 
+
+(** S3 follow-up (2026-08-21 review): the FC01/FC05 recognisers' fixed-tuple
+    matches must refuse an unknown operation shape with a clear LOCATED error
+    -- never a crash. An FC05 source with one extra binding and an FC01
+    source with a renamed binding both keep the located
+    [exactly N bindings and one terminal require] refusal. *)
+let test_fixed_tuple_shapes_refuse_located _ =
+  (* FC05 shape with one extra binding: sixteen bindings + require. *)
+  let fc05_extra =
+    public_fc05_source
+    ^ "\nextra: paid_lovelace >= 1\n"
+    |> fun with_extra ->
+       (* re-insert before the terminal require *)
+       let modules = String.split_on_char '\n' with_extra in
+       let rec insert acc = function
+         | [] -> List.rev acc
+         | line :: rest ->
+             if String.length line >= 7 && String.sub line 0 7 = "require["
+             then List.rev_append acc ("extra: paid_lovelace >= 1" :: line :: rest)
+             else insert (line :: acc) rest
+       in
+       String.concat "\n" (insert [] modules)
+  in
+  (* Through [Fc05_live.lower_source] -- the route the CLI preflight and the
+     configured compile take -- the wrong operation count is the fixed-tuple
+     refusal, located at the first statement. *)
+  (match
+     Karda.Fc05_live.lower_source ~path:public_fc05_path
+       ~output_guard_id:Surface.public_fc05_output_guard_id
+       ~signer_guard_id:Surface.public_fc05_signer_guard_id
+       ~specialization:public_fc05_specialization fc05_extra
+   with
+   | Error error ->
+       let msg = Karda.Fc05_live.string_of_error error in
+       assert_bool ("FC05 extra binding refused located: " ^ msg)
+         (contains_sub ~sub:"KARD-E2400" msg
+          && contains_sub ~sub:"fifteen bindings" msg
+          && contains_sub ~sub:"line 1" msg)
+   | Ok _ -> assert_failure "FC05 extra binding must be refused");
+  (* FC01 shape with a MISSING binding (the conjunction inlined into the
+     require): the count check is the fixed-tuple refusal, located at the
+     first statement. *)
+  let fc01_missing =
+    String.concat "\n"
+      [ "credentials: credential' tx`outputs`address";
+        "matches: credentials = datum`beneficiary";
+        "selected: tx`outputs`value where matches";
+        "paid: +/ selected";
+        "paid_lovelace: lovelace' paid";
+        "paid_enough: paid_lovelace >= datum`amount";
+        "unlocked: tx`validity`from >= datum`deadline";
+        "require[\"vesting claim failed\"] paid_enough & unlocked" ]
+  in
+  (match
+     Karda.Fc01_live.lower_source ~path:public_fc01_path
+       ~guard_id:Surface.public_fc01_guard_id
+       ~specialization:public_fc01_specialization fc01_missing
+   with
+   | Error error ->
+       let msg = Karda.Fc01_live.string_of_error error in
+       assert_bool ("FC01 missing binding refused located: " ^ msg)
+         (contains_sub ~sub:"KARD-E2400" msg
+          && contains_sub ~sub:"line " msg)
+   | Ok _ -> assert_failure "FC01 missing binding must be refused")
 
 let suite =
 
@@ -7603,6 +7736,8 @@ let suite =
            >:: test_mode_flag_and_directive_agreement;
          "S4: karda compile --mode drives the stamp end to end"
            >:: test_cli_mode_flag;
+         "S3: fixed-tuple shapes refuse with located errors"
+           >:: test_fixed_tuple_shapes_refuse_located;
          "K4: karda CLI version (API + binary)"
            >:: test_cli_version;
          "K4: karda CLI compile (API + binary)"

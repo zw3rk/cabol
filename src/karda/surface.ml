@@ -1114,6 +1114,16 @@ let canonical_route (program : Syntax.program) : canonical_route =
        | Error error -> raise (Invalid_argument (Typed.string_of_error error))
        | Ok _ -> `Unsupported)
 
+(** A [Diagnostic.loc] for a statement's span, for warnings that point into
+    the source the caller compiled. *)
+let statement_primary path (statement : Syntax.statement Syntax.located) :
+    Diagnostic.loc =
+  { Diagnostic.filename = path;
+    line_start = statement.Syntax.span.Syntax.start_pos.Syntax.line;
+    line_end = statement.Syntax.span.Syntax.end_pos.Syntax.line;
+    col_start = statement.Syntax.span.Syntax.start_pos.Syntax.column - 1;
+    col_end = statement.Syntax.span.Syntax.end_pos.Syntax.column - 1 }
+
 (** The older routes, unchanged: no declaration header was present. Split out
     so the header dispatch in {!compile_auto} is one decision rather than an
     interleaving.
@@ -1240,8 +1250,28 @@ let compile_without_header ?(name = "Karda-surface-residual")
                       | Error error ->
                           raise (Invalid_argument (Fc01_live.string_of_error error))
                       | Ok compiled ->
+                          (* Baking is never silent: the paid leg still takes
+                             the beneficiary and the minimum as compile-time
+                             constants where the source reads
+                             datum.beneficiary / datum.amount (no
+                             bound-variable paid fragment exists in the shared
+                             backend yet). The deadline IS read from the
+                             datum, and the artifact was cross-validated
+                             against the stated specialization -- but the
+                             artifact says so, loudly. *)
                           { artifacts = Some (Fc01_live.artifact compiled);
-                            diagnostics = [] })))
+                            diagnostics =
+                              [ Diagnostic.warning ~code:"KARD-W2401"
+                                  ~message:
+                                    ("FC01 live residual bakes the compile-time \
+                                     beneficiary and minimum into the paid-output \
+                                     leg where the source reads the datum; the \
+                                     deadline is enforced from the datum. The \
+                                     baked values were cross-validated against \
+                                     the compiled program at compile time.")
+                                  ~primary:(statement_primary path first_statement)
+                                  ~origin:Diagnostic.Lowering ~language_id:"karda" ()
+                              ] })))
        | `Fc03 ->
         (match
            Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id src
@@ -1277,8 +1307,26 @@ let compile_without_header ?(name = "Karda-surface-residual")
                       | Error error ->
                           raise (Invalid_argument (Fc05_live.string_of_error error))
                       | Ok compiled ->
+                          (* Same honesty note as FC01, plus the signer keys:
+                             the shared signer fragment enforces the declared
+                             signer bound only in its literal-key form, so the
+                             beneficiary/custodian signer legs and the paid
+                             leg bake the CLI values. The deadline is datum
+                             read; the baked values were cross-validated. *)
                           { artifacts = Some (Fc05_live.artifact compiled);
-                            diagnostics = [] })))
+                            diagnostics =
+                              [ Diagnostic.warning ~code:"KARD-W2450"
+                                  ~message:
+                                    ("FC05 live residual bakes the compile-time \
+                                     beneficiary, custodian and minimum into the \
+                                     signer and paid-output legs where the source \
+                                     reads the datum; the deadline is enforced \
+                                     from the datum. The baked values were \
+                                     cross-validated against the compiled program \
+                                     at compile time.")
+                                  ~primary:(statement_primary path first_statement)
+                                  ~origin:Diagnostic.Lowering ~language_id:"karda" ()
+                              ] })))
        | `Unsupported ->
         let error : Typed.error =
           { code = "KARD-E2213";

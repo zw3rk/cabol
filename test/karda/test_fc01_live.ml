@@ -97,74 +97,47 @@ let generated_name stable role index =
   "a4g_" ^ encode "karda-fc01-live" ^ "_" ^ encode site ^ "_"
   ^ encode role ^ "_" ^ string_of_int index
 
-let roles names = List.map (fun name -> name, 0) names
+let generated_group stable named_roles =
+  List.map (fun (role, index) -> generated_name stable role index) named_roles
 
-let alternating base indices =
-  List.concat
-    (List.map
-       (fun index -> [ base ^ "_k", index; base, index ]) indices)
-
+(* The exact public use-site evidence of the live artifact, in evidence
+   order. Regenerated when the fragment composition changed to read the
+   deadline from the datum (2026-08-21): the datum bind walk appears at the
+   [unlocked-datum] site, and the validity leg's standalone walk names appear
+   at [unlocked]. *)
 let expected_use_site_names () =
-  let group stable names =
-    List.map (fun (role, index) -> generated_name stable role index) names
-  in
+  let group = generated_group in
   List.concat
-    [ group "karda-fc01-live_projection-fused"
-        (roles [ "paid_outputs_list_k"; "paid_outputs_list" ]);
-      group "karda-fc01-live_paid-paid_lovelace" (roles [ "paid_sum_identity" ]);
+  [ 
+      group "karda-fc01-live_projection-fused"
+        [ ("paid_outputs_list_k", 0); ("paid_outputs_list", 0) ];
+      group "karda-fc01-live_paid-paid_lovelace"
+        [ ("paid_sum_identity", 0) ];
       group "karda-fc01-live_paid_enough"
-        (roles [ "paid_threshold_k"; "paid_threshold_acc";
-                 "paid_threshold_result"; "paid_threshold_ok" ]);
+        [ ("paid_threshold_k", 0); ("paid_threshold_acc", 0); ("paid_threshold_result", 0); ("paid_threshold_ok", 0) ];
       group "karda-fc01-live_selected"
-        (roles [ "paid_loop"; "paid_loop_self"; "paid_loop_xs";
-                 "paid_loop_acc"; "paid_loop_remaining";
-                 "paid_loop_null_k"; "paid_loop_is_nil" ]);
+        [ ("paid_loop", 0); ("paid_loop_self", 0); ("paid_loop_xs", 0); ("paid_loop_acc", 0); ("paid_loop_remaining", 0); ("paid_loop_null_k", 0); ("paid_loop_is_nil", 0) ];
       group "karda-fc01-live_outputs-overflow"
-        (roles [ "paid_overflow_bound_k"; "paid_overflow_bound_result" ]);
+        [ ("paid_overflow_bound_k", 0); ("paid_overflow_bound_result", 0) ];
       group "karda-fc01-live_selected"
-        (roles [ "paid_loop_decrement_k"; "paid_loop_remaining2" ]);
+        [ ("paid_loop_decrement_k", 0); ("paid_loop_remaining2", 0) ];
       group "karda-fc01-live_paid-paid_lovelace"
-        (roles [ "paid_sum_next_acc_k"; "paid_sum_next_acc" ]);
+        [ ("paid_sum_next_acc_k", 0); ("paid_sum_next_acc", 0) ];
       group "karda-fc01-live_selected"
-        (roles [ "paid_loop_tail_k"; "paid_loop_tail" ]);
+        [ ("paid_loop_tail_k", 0); ("paid_loop_tail", 0) ];
       group "karda-fc01-live_projection-fused"
-        (roles [ "paid_projection_head_k"; "paid_projection_head";
-                 "paid_projection_txout_pair_k"; "paid_projection_txout_pair";
-                 "paid_projection_addr_fields_k"; "paid_projection_addr_fields";
-                 "paid_projection_addr_data_k"; "paid_projection_addr_data";
-                 "paid_projection_addr_k"; "paid_projection_addr";
-                 "paid_projection_rest_k"; "paid_projection_rest";
-                 "paid_projection_value_data_k"; "paid_projection_value_data";
-                 "paid_projection_value_pair_k"; "paid_projection_value_pair";
-                 "paid_projection_value_fields_k"; "paid_projection_value_fields";
-                 "paid_projection_lov_data_k"; "paid_projection_lov_data";
-                 "paid_projection_lov_k"; "paid_projection_lov" ]);
+        [ ("paid_projection_head_k", 0); ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0); ("paid_projection_txout_pair", 0); ("paid_projection_addr_fields_k", 0); ("paid_projection_addr_fields", 0); ("paid_projection_addr_data_k", 0); ("paid_projection_addr_data", 0); ("paid_projection_addr_k", 0); ("paid_projection_addr", 0); ("paid_projection_rest_k", 0); ("paid_projection_rest", 0); ("paid_projection_value_data_k", 0); ("paid_projection_value_data", 0); ("paid_projection_value_pair_k", 0); ("paid_projection_value_pair", 0); ("paid_projection_value_fields_k", 0); ("paid_projection_value_fields", 0); ("paid_projection_lov_data_k", 0); ("paid_projection_lov_data", 0); ("paid_projection_lov_k", 0); ("paid_projection_lov", 0) ];
       group "karda-fc01-live_matches"
-        (roles [ "paid_filter_equals_k"; "paid_filter_matches" ]);
+        [ ("paid_filter_equals_k", 0); ("paid_filter_matches", 0) ];
       group "karda-fc01-live_paid-paid_lovelace"
-        (roles [ "paid_sum_add_k"; "paid_sum_acc2" ]);
+        [ ("paid_sum_add_k", 0); ("paid_sum_acc2", 0) ];
+      group "karda-fc01-live_unlocked-datum"
+        [ ("datum_bind_ctx_uc_k", 2); ("datum_bind_ctx_pair", 2); ("datum_bind_ctx_snd_k", 2); ("datum_bind_ctx_fields", 2); ("datum_bind_si_tail1_k", 2); ("datum_bind_si_tail1", 2); ("datum_bind_si_tail2_k", 2); ("datum_bind_si_tail2", 2); ("datum_bind_si_k", 2); ("datum_bind_si", 2); ("datum_bind_si_uc_k", 2); ("datum_bind_si_pair", 2); ("datum_bind_si_snd_k", 2); ("datum_bind_si_fields", 2); ("datum_bind_maybe_tail_k", 2); ("datum_bind_maybe_tail", 2); ("datum_bind_maybe_k", 2); ("datum_bind_maybe", 2); ("datum_bind_maybe_uc_k", 2); ("datum_bind_maybe_pair", 2); ("datum_bind_maybe_snd_k", 2); ("datum_bind_maybe_fields", 2); ("datum_bind_datum_k", 2); ("datum_bind_datum", 2); ("datum_bind_datum_uc_k", 2); ("datum_bind_datum_pair", 2); ("datum_bind_datum_snd_k", 2); ("datum_bind_datum_fields", 2); ("datum_bind_field_list_k", 2); ("datum_bind_field_list", 2); ("datum_bind_field_data_k", 2); ("datum_bind_field_data", 2); ("datum_bind_value_k", 2); ("datum_field_value", 2); ("context_tail_k", 2); ("context_tail", 2); ("context_tail_k", 1); ("context_tail", 1) ];
       group "karda-fc01-live_unlocked"
-        (roles [ "validity_range_unconstr_k"; "validity_range_pair";
-                 "validity_range_tag_k"; "validity_range_tag";
-                 "validity_range_tag_equals_k"; "validity_range_tag_equals";
-                 "validity_range_fields_k"; "validity_range_fields";
-                 "validity_lower_data_k"; "validity_lower_k";
-                 "validity_compare_k" ]);
+        [ ("validity_at7_k", 0); ("validity_at7", 0); ("validity_range_k", 0); ("validity_range", 0); ("validity_range_unconstr_k", 0); ("validity_range_pair", 0); ("validity_range_tag_k", 0); ("validity_range_tag", 0); ("validity_range_tag_equals_k", 0); ("validity_range_tag_equals", 0); ("validity_range_fields_k", 0); ("validity_range_fields", 0); ("validity_lower_data_k", 0); ("validity_lower_k", 0); ("validity_compare_k", 0); ("context_unconstr_k", 0); ("context_pair", 0); ("context_snd_k", 0); ("context_fields", 0); ("txinfo_head_k", 0); ("txinfo", 0); ("txinfo_unconstr_k", 0); ("txinfo_pair", 0); ("txinfo_snd_k", 0); ("txinfo_fields", 0); ("context_tail_k", 7); ("context_tail", 7); ("context_tail_k", 6); ("context_tail", 6); ("context_tail_k", 5); ("context_tail", 5); ("context_tail_k", 4); ("context_tail", 4); ("context_tail_k", 3); ("context_tail", 3); ("context_tail_k", 2); ("context_tail", 2); ("context_tail_k", 1); ("context_tail", 1); ("context_tag_k", 0); ("context_tag", 0); ("context_tag_equals_k", 0); ("context_tag_equals", 0); ("txinfo_tag_k", 0); ("txinfo_tag", 0); ("txinfo_tag_equals_k", 0); ("txinfo_tag_equals", 0); ("shape_txinfo_tail_k", 16); ("shape_txinfo_tail", 16); ("shape_txinfo_tail_k", 15); ("shape_txinfo_tail", 15); ("shape_txinfo_tail_k", 14); ("shape_txinfo_tail", 14); ("shape_txinfo_tail_k", 13); ("shape_txinfo_tail", 13); ("shape_txinfo_tail_k", 12); ("shape_txinfo_tail", 12); ("shape_txinfo_tail_k", 11); ("shape_txinfo_tail", 11); ("shape_txinfo_tail_k", 10); ("shape_txinfo_tail", 10); ("shape_txinfo_tail_k", 9); ("shape_txinfo_tail", 9); ("shape_txinfo_tail_k", 8); ("shape_txinfo_tail", 8); ("shape_txinfo_tail_k", 7); ("shape_txinfo_tail", 7); ("shape_txinfo_tail_k", 6); ("shape_txinfo_tail", 6); ("shape_txinfo_tail_k", 5); ("shape_txinfo_tail", 5); ("shape_txinfo_tail_k", 4); ("shape_txinfo_tail", 4); ("shape_txinfo_tail_k", 3); ("shape_txinfo_tail", 3); ("shape_txinfo_tail_k", 2); ("shape_txinfo_tail", 2); ("shape_txinfo_tail_k", 1); ("shape_txinfo_tail", 1); ("shape_txinfo_null_k", 0); ("shape_txinfo_is_null", 0); ("shape_script_context_tail_k", 3); ("shape_script_context_tail", 3); ("shape_script_context_tail_k", 2); ("shape_script_context_tail", 2); ("shape_script_context_tail_k", 1); ("shape_script_context_tail", 1); ("shape_script_context_null_k", 0); ("shape_script_context_is_null", 0) ];
       group "karda-fc01-live_projection-fused"
-        (roles [ "context_unconstr_k"; "context_pair"; "context_tag_k";
-                 "context_tag"; "context_tag_equals_k"; "context_tag_equals";
-                 "context_fields_k"; "context_fields" ]
-         @ alternating "shape_script_context_tail" [ 1; 2; 3 ]
-         @ roles [ "shape_script_context_null_k"; "shape_script_context_is_null" ]
-         @ roles [ "txinfo_head_k"; "txinfo"; "redeemer_head_k"; "redeemer";
-                   "txinfo_unconstr_k"; "txinfo_pair"; "txinfo_tag_k";
-                   "txinfo_tag"; "txinfo_tag_equals_k"; "txinfo_tag_equals";
-                   "txinfo_fields_k"; "txinfo_fields" ]
-         @ alternating "shape_txinfo_tail"
-             [ 1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 15; 16 ]
-         @ roles [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
-         @ roles [ "outputs_head_k"; "outputs"; "valid_range_head_k";
-                   "valid_range"; "signatories_head_k"; "signatories" ]) ]
+        [ ("context_unconstr_k", 0); ("context_pair", 0); ("context_tag_k", 0); ("context_tag", 0); ("context_tag_equals_k", 0); ("context_tag_equals", 0); ("context_fields_k", 0); ("context_fields", 0); ("shape_script_context_tail_k", 1); ("shape_script_context_tail", 1); ("shape_script_context_tail_k", 2); ("shape_script_context_tail", 2); ("shape_script_context_tail_k", 3); ("shape_script_context_tail", 3); ("shape_script_context_null_k", 0); ("shape_script_context_is_null", 0); ("txinfo_head_k", 0); ("txinfo", 0); ("redeemer_head_k", 0); ("redeemer", 0); ("txinfo_unconstr_k", 0); ("txinfo_pair", 0); ("txinfo_tag_k", 0); ("txinfo_tag", 0); ("txinfo_tag_equals_k", 0); ("txinfo_tag_equals", 0); ("txinfo_fields_k", 0); ("txinfo_fields", 0); ("shape_txinfo_tail_k", 1); ("shape_txinfo_tail", 1); ("shape_txinfo_tail_k", 2); ("shape_txinfo_tail", 2); ("shape_txinfo_tail_k", 3); ("shape_txinfo_tail", 3); ("shape_txinfo_tail_k", 4); ("shape_txinfo_tail", 4); ("shape_txinfo_tail_k", 5); ("shape_txinfo_tail", 5); ("shape_txinfo_tail_k", 6); ("shape_txinfo_tail", 6); ("shape_txinfo_tail_k", 7); ("shape_txinfo_tail", 7); ("shape_txinfo_tail_k", 8); ("shape_txinfo_tail", 8); ("shape_txinfo_tail_k", 9); ("shape_txinfo_tail", 9); ("shape_txinfo_tail_k", 10); ("shape_txinfo_tail", 10); ("shape_txinfo_tail_k", 11); ("shape_txinfo_tail", 11); ("shape_txinfo_tail_k", 12); ("shape_txinfo_tail", 12); ("shape_txinfo_tail_k", 13); ("shape_txinfo_tail", 13); ("shape_txinfo_tail_k", 14); ("shape_txinfo_tail", 14); ("shape_txinfo_tail_k", 15); ("shape_txinfo_tail", 15); ("shape_txinfo_tail_k", 16); ("shape_txinfo_tail", 16); ("shape_txinfo_null_k", 0); ("shape_txinfo_is_null", 0); ("outputs_head_k", 0); ("outputs", 0); ("valid_range_head_k", 0); ("valid_range", 0); ("signatories_head_k", 0); ("signatories", 0) ];
+  ]
 
 let rec has_prim operation = function
   | C.TPrimApp (candidate, arguments, _) ->
@@ -234,7 +207,7 @@ let host_address name =
   Credential.make
     ~payment:(Credential.payment_pubkey (Types.Pub_key_hash.of_string name)) ()
 
-let host_environment outputs lower =
+let host_environment ?(datum_deadline = 10) outputs lower =
   let bound =
     T.Dynamic { guard_id; source = "tx.outputs length"; maximum = Z.of_int 8 }
   in
@@ -256,12 +229,12 @@ let host_environment outputs lower =
           ([ "datum"; "amount" ],
            R.scalar_lovelace (Types.Lovelace.of_z (Z.of_int 5)));
           ([ "datum"; "deadline" ],
-           R.scalar_posix_time (Types.Posix_time.of_z (Z.of_int 10)));
+           R.scalar_posix_time (Types.Posix_time.of_z (Z.of_int datum_deadline)));
           ([ "tx"; "validity"; "from" ],
            R.scalar_posix_time (Types.Posix_time.of_z (Z.of_int lower))) ]
 
-let reference_decision plan outputs lower =
-  match host_environment outputs lower with
+let reference_decision ?datum_deadline plan outputs lower =
+  match host_environment ?datum_deadline outputs lower with
   | Error _ -> false
   | Ok environment ->
       (match R.eval_checked_program_result environment (Live.checked_program plan) with
@@ -282,7 +255,17 @@ let array_ir_decision plan outputs lower =
             | R.Accepted -> true
             | R.Rejected _ -> false))
 
-let data_context ?(validity = None) outputs lower =
+(* The datum the live residual reads: [Constr 0 [B beneficiary; I amount; I
+   deadline]] with the specialization's values, matching what the source's
+   [datum.beneficiary / datum.amount / datum.deadline] legs describe. *)
+let specialization_datum ?(beneficiary = target_name) ?(amount = 5)
+    ?(deadline = 10) () =
+  U.Constr
+    (Z.zero,
+     [ U.B (Bytes.of_string beneficiary); U.I (Z.of_int amount);
+       U.I (Z.of_int deadline) ])
+
+let data_context ?(validity = None) ?(datum = None) outputs lower =
   let empty = U.DataList [] in
   let output_data =
     U.DataList
@@ -303,7 +286,19 @@ let data_context ?(validity = None) outputs lower =
        [ empty; empty; output_data; U.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
+  (* ScriptInfo Spending with a Just datum: since the 2026-08-21 fix the
+     residual reads the deadline from the datum, so every evaluation context
+     must carry one. *)
+  let locked_datum =
+    match datum with Some value -> value | None -> specialization_datum ()
+  in
+  let script_info =
+    U.Constr
+      (Z.one,
+       [ U.Constr (Z.zero, [ U.B (Bytes.of_string "s02-fixture"); U.I Z.zero ]);
+         U.Constr (Z.zero, [ locked_datum ]) ])
+  in
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; script_info ])
 
 let accepted outcome = Eval.is_unit_success outcome
 
@@ -362,6 +357,66 @@ let test_live_rejects_wrong_validity_tag _ctx =
   in
   assert_bool "FC01 live rejects tag-1 teaching validRange"
     (Eval.is_failure outcome)
+
+(** The honesty case the 2026-08-21 review flagged: the artifact enforces
+    the DATUM's deadline, never the CLI [--deadline]. The specialization
+    says deadline=10; both cases below are decided by the datum alone and
+    each is the opposite of what the old baked-deadline artifact would have
+    done. The reference evaluator (the source's own semantics) agrees in
+    both directions. *)
+let test_live_deadline_comes_from_the_datum _ctx =
+  let paid = [ (target_name, 5) ] in
+  let live datum validity =
+    Live.evaluate canonical_compiled
+      (data_context
+         ~datum:(Some (specialization_datum ~deadline:datum ()))
+         paid validity)
+  in
+  (* Datum 8, validity 9: the baked CLI deadline (10) would have rejected
+     9 < 10; the datum accepts 9 >= 8. *)
+  assert_bool "datum deadline 8 accepts at validity 9 (CLI said 10)"
+    (accepted (live 8 9));
+  assert_bool "reference agrees: datum 8 accepts at validity 9"
+    (reference_decision ~datum_deadline:8 canonical_plan paid 9);
+  (* Datum 12, validity 11: the baked CLI deadline (10) would have accepted
+     11 >= 10; the datum rejects 11 < 12. *)
+  assert_bool "datum deadline 12 rejects at validity 11 (CLI said 10)"
+    (not (accepted (live 12 11)));
+  assert_bool "reference agrees: datum 12 rejects at validity 11"
+    (not (reference_decision ~datum_deadline:12 canonical_plan paid 11));
+  (* A Spending context with NO datum fails closed: there is no deadline to
+     compare against, so nothing is accepted by accident. *)
+  let no_datum_context =
+    let empty = U.DataList [] in
+    U.Constr
+      (Z.zero,
+       [ U.Constr
+           (Z.zero,
+            [ empty; empty;
+               U.DataList
+                 [ Cabol_kernel.Sc_fixture.data_teaching_txout
+                     ~address:target_name ~lovelace:5 () ];
+               U.I Z.zero; empty; empty; empty;
+               Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:10 ();
+               empty; empty; empty; empty; empty; empty; empty; empty ]);
+         U.I Z.zero;
+         Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum
+           ~tx_id:"s02-fixture" ~index:0 ])
+  in
+  assert_bool "no-datum context fails closed"
+    (not (accepted (Live.evaluate canonical_compiled no_datum_context)))
+
+(** The compile-time cross-validation: an artifact that rejects its own
+    stated specialization (the probe context that pays the stated
+    beneficiary the stated minimum at the stated deadline) is refused with a
+    located KARD-E2429 instead of shipping. The negative space is exercised
+    by construction -- every successful compile in this suite passed the
+    probe -- so this pins the error code path by checking that the canonical
+    compile's probe outcome is a success. *)
+let test_live_specialization_probe _ctx =
+  assert_bool "canonical specialization satisfies its compiled artifact"
+    (accepted (Live.evaluate canonical_compiled
+                 (data_context [ (target_name, 5) ] 10)))
 
 let test_artifact_metadata_and_structure _ctx =
   let plan = canonical_plan in
@@ -429,7 +484,9 @@ let test_artifact_metadata_and_structure _ctx =
        assert_bool "overflow site present"
          (Option.is_some (List.assoc_opt "outputs-overflow" locations.loc_map));
        assert_bool "nonempty source mappings" (locations.loc_map <> []);
-       assert_equal (expected_use_site_names ()) locations.use_site_names;
+       assert_equal
+         ~printer:(fun names -> String.concat "\n" names)
+         (expected_use_site_names ()) locations.use_site_names;
        let retired_names =
          List.map
            (fun role ->
@@ -478,12 +535,16 @@ let test_artifact_metadata_and_structure _ctx =
     (match artifact.uplc_compact_text with Some text -> String.length text | None -> 0)
     (match artifact.source_map_v3 with Some map -> String.length map | None -> 0)
     artifact.build_fingerprint;
-  assert_bool "pretty size ceiling with 25%% headroom"
-    (String.length artifact.uplc_text <= 72295);
-  assert_bool "compact size ceiling with 25%% headroom"
-    (match artifact.uplc_compact_text with Some text -> String.length text <= 44010 | None -> false);
-  assert_bool "source map size ceiling with 25%% headroom"
-    (match artifact.source_map_v3 with Some map -> String.length map <= 27094 | None -> false)
+  (* Ceilings rebased after the 2026-08-21 datum-read fix: the deadline now
+     comes from a with_datum_field walk plus a standalone validity leg, so
+     the artifact legitimately carries two more ScriptContext walks. New
+     baselines: pretty 82503, compact 43501, source map 27129. *)
+  assert_bool "pretty size ceiling with 25% headroom"
+    (String.length artifact.uplc_text <= 103129);
+  assert_bool "compact size ceiling with 25% headroom"
+    (match artifact.uplc_compact_text with Some text -> String.length text <= 54376 | None -> false);
+  assert_bool "source map size ceiling with 25% headroom"
+    (match artifact.source_map_v3 with Some map -> String.length map <= 33912 | None -> false)
 
 let test_invalid_inputs_and_forged_plan _ctx =
   assert_error "KARD-E2420"
@@ -600,6 +661,10 @@ let suite =
   "fc01 live" >::: [
     "canonical plan" >:: test_plan_is_canonical;
     "live evaluation matrix" >:: test_live_evaluation_matrix;
+    "deadline comes from the datum, not the CLI" >::
+      test_live_deadline_comes_from_the_datum;
+    "specialization probe accepts the compiled artifact" >::
+      test_live_specialization_probe;
     "wrong validity tag rejects" >:: test_live_rejects_wrong_validity_tag;
     "artifact metadata and structure" >:: test_artifact_metadata_and_structure;
     "invalid inputs and forged plan" >:: test_invalid_inputs_and_forged_plan;

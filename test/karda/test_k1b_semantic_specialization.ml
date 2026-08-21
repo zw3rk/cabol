@@ -114,7 +114,24 @@ let artifact source route =
   match compile_result source route with
   | Error message -> assert_failure message
   | Ok outcome ->
-      assert_equal ~msg:"specialized surface has no diagnostics" [] outcome.diagnostics;
+      (* Since the 2026-08-21 honesty fix the live FC01/FC05 routes carry a
+         KARD-W warning naming exactly which specialization values are baked
+         where the source reads the datum. Error diagnostics must be absent;
+         the warning must be present exactly when the route bakes. *)
+      assert_bool "specialized surface has no Error diagnostics"
+        (not (List.exists (fun d -> d.Diagnostic.severity = Diagnostic.Error)
+                outcome.diagnostics));
+      (match route with
+       | `Fc01 | `Fc05 ->
+           assert_bool "baked live route carries its KARD-W baking warning"
+             (List.exists
+                (fun d ->
+                   String.length d.Diagnostic.code >= 8
+                   && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
+                outcome.diagnostics)
+       | `Fc03 ->
+           assert_equal ~msg:"FC03 route has no diagnostics" []
+             outcome.diagnostics);
       (match outcome.artifacts with
        | Some artifact -> artifact
        | None -> assert_failure "specialized surface emitted no artifact")
@@ -350,6 +367,30 @@ let test_direct_live_provenance _ =
        assert_equal (Some Backend_artifacts.Residual)
          (Karda.Fc05_live.artifact compiled).residual_mode)
 
+(* ScriptInfo Spending with a Just datum: the live residuals read the
+   deadline (and FC05 the signer keys) from the datum, so every evaluation
+   context carries the specialization's datum. FC01's teaching datum is
+   [Constr 0 [B beneficiary; I amount; I deadline]]; FC05's is
+   [Constr 0 [B beneficiary; B custodian; I amount; I deadline]]. *)
+let spending_with_datum datum =
+  U.Constr
+    (Z.one,
+     [ U.Constr (Z.zero, [ U.B (Bytes.of_string "s02-fixture"); U.I Z.zero ]);
+       U.Constr (Z.zero, [ datum ]) ])
+
+let fc01_datum () =
+  U.Constr
+    (Z.zero,
+     [ U.B (Bytes.of_string "fc01-target"); U.I (Z.of_int 5);
+       U.I (Z.of_int 10) ])
+
+let fc05_datum () =
+  U.Constr
+    (Z.zero,
+     [ U.B (Bytes.of_string "fc05-target");
+       U.B (Bytes.of_string "fc05-custodian"); U.I (Z.of_int 5);
+       U.I (Z.of_int 10) ])
+
 let fc01_context outputs validity_lower =
   let empty = U.DataList [] in
   let output_data =
@@ -368,7 +409,7 @@ let fc01_context outputs validity_lower =
        [ empty; empty; output_data; U.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; spending_with_datum (fc01_datum ()) ])
 
 let fc05_context ~action_tag ~outputs ~signers ~validity_lower =
   let empty = U.DataList [] in
@@ -381,7 +422,7 @@ let fc05_context ~action_tag ~outputs ~signers ~validity_lower =
        [ empty; empty; U.DataList outputs; empty; empty; empty; empty; valid;
          U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; action_tag; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
+  U.Constr (Z.zero, [ txinfo; action_tag; spending_with_datum (fc05_datum ()) ])
 
 let test_reference_accept_reject_each_live_residual _ =
   let fc01 = artifact fc01_source `Fc01 in

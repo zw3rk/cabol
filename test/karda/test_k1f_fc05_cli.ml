@@ -288,15 +288,28 @@ let contains_sub ~sub text =
   in
   n = 0 || loop 0
 
+(* [expected] is either "" (stderr must be exactly empty) or a newline-joined
+   list of substrings that must all appear. The live FC01/FC05 routes now
+   emit a KARD-W baking warning whose line contains the source's temp path,
+   so exact equality is neither possible nor the point. *)
+let stderr_matches ~(expected : string) (actual : string) =
+  if expected = "" then actual = ""
+  else
+    List.for_all
+      (fun needle -> needle <> "" && contains_sub ~sub:needle actual)
+      (String.split_on_char '\n' expected)
+
 let test_compatibility_controls _ctx =
   let cases =
     [ ("canonical FC03 artifact", fc03_source, [], true, "stamp=[RESIDUAL-SC] ok\n", "", None);
       ("configured FC01", fc01_source, fc01_args,
-       true, "stamp=[RESIDUAL-SC] ok\n", "CPS optimizations: 1 substitutions\n",
+       true, "stamp=[RESIDUAL-SC] ok\n",
+       "CPS optimizations: 1 substitutions\nKARD-W2401",
        Some fc01_specialization);
       ("canonical FC03 stdout", fc03_source, [], false, "stamp=[RESIDUAL-SC] ok\n", "", None);
       ("configured FC01 stdout", fc01_source, fc01_args,
-       false, "stamp=[RESIDUAL-SC] ok\n", "CPS optimizations: 1 substitutions\n",
+       false, "stamp=[RESIDUAL-SC] ok\n",
+       "CPS optimizations: 1 substitutions\nKARD-W2401",
        Some fc01_specialization) ]
   in
   List.iter
@@ -317,8 +330,8 @@ let test_compatibility_controls _ctx =
               assert_equal ~msg:(label ^ ": artifact-mode exit") 0 artifact_result.status;
               assert_equal ~msg:(label ^ ": artifact-mode stdout") expected_stamp
                 artifact_result.stdout;
-              assert_equal ~msg:(label ^ ": artifact-mode stderr") expected_stderr
-                artifact_result.stderr;
+              assert_bool (label ^ ": artifact-mode stderr")
+                (stderr_matches ~expected:expected_stderr artifact_result.stderr);
               value := artifact_result.artifact);
             match !value with
             | Some artifact -> artifact
@@ -330,7 +343,8 @@ let test_compatibility_controls _ctx =
         in
         assert_equal ~printer:(fun value -> Printf.sprintf "%S" value)
           ~msg:(label ^ ": stdout") expected_stdout result.stdout;
-        assert_equal ~msg:(label ^ ": stderr") expected_stderr result.stderr;
+        assert_bool (label ^ ": stderr")
+          (stderr_matches ~expected:expected_stderr result.stderr);
         if output then assert_artifact label expected_uplc result
         else assert_bool (label ^ ": no output artifact") (result.artifact = None);
         ))
@@ -340,7 +354,10 @@ let test_legacy_token_compatibility _ctx =
   with_legacy_token_cli ~source:fc01_source (fun path result ->
     assert_equal 0 result.status;
     assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
-    assert_equal "CPS optimizations: 1 substitutions\n" result.stderr;
+    assert_bool "legacy token stderr keeps the CPS note and the baking warning"
+      (stderr_matches
+         ~expected:"CPS optimizations: 1 substitutions\nKARD-W2401"
+         result.stderr);
     let specialization =
       { Fc01_live.beneficiary =
           Cabol_kernel.Types.Pub_key_hash.of_string "-x";
@@ -691,16 +708,36 @@ let teaching_output hash amount =
   Cabol_kernel.Sc_fixture.data_teaching_txout
     ~address:(Cabol_kernel.Types.Pub_key_hash.to_string hash) ~lovelace:amount ()
 
+(* The teaching datum the live residual reads: [Constr 0 [B beneficiary; B
+   custodian; I amount; I deadline]] with the specialization's values. Since
+   the 2026-08-21 fix the residual reads the deadline from the datum, so
+   every evaluation context carries one. *)
+let vesting_datum () =
+  U.Constr
+    (Z.zero,
+     [ data_b (Cabol_kernel.Types.Pub_key_hash.to_string beneficiary);
+       data_b (Cabol_kernel.Types.Pub_key_hash.to_string custodian);
+       data_i 5; data_i 10 ])
+
 let teaching_context ~action_tag ~outputs ~signers ~validity_from =
   let empty = data_list [] in
-  let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_from () in
+  let valid =
+    Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_from ()
+  in
   let txinfo =
     U.Constr
       (Z.zero,
        [ empty; empty; data_list outputs; empty; empty; empty; empty; valid;
          data_list signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; action_tag; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
+  let script_info =
+    (* Spending with a Just datum. *)
+    U.Constr
+      (Z.one,
+       [ U.Constr (Z.zero, [ U.B (Bytes.of_string "s02-fixture"); U.I Z.zero ]);
+         U.Constr (Z.zero, [ vesting_datum () ]) ])
+  in
+  U.Constr (Z.zero, [ txinfo; action_tag; script_info ])
 
 let claim_context ?(outputs = [ teaching_output beneficiary 5 ])
     ?(signers = [ data_b (Cabol_kernel.Types.Pub_key_hash.to_string beneficiary) ])
@@ -715,7 +752,10 @@ let test_fc05_cli_positive_and_live_matrix _ctx =
   with_cli ~source:fc05_source ~args:fc05_args ~output:true (fun path result ->
     assert_equal 0 result.status;
     assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
-    assert_equal "CPS optimizations: 1 substitutions\n" result.stderr;
+    assert_bool "FC05 CLI stderr keeps the CPS note and the baking warning"
+      (stderr_matches
+         ~expected:"CPS optimizations: 1 substitutions\nKARD-W2450"
+         result.stderr);
     let direct = artifact_of_outcome "FC05 direct public artifact"
         (Surface.compile_auto ~path
            ~fc05_specialization:

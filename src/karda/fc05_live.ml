@@ -10,7 +10,20 @@
     ([outputs], [valid_range], [signatories]), the same constants
     [Cabol_common.Ledger_v3] stamps on its TxInfo description and the backend
     fragment walks use.  Direct [B] values stand for payment-key credentials.
-    This is not a ledger-complete codec. *)
+    This is not a ledger-complete codec.
+
+    Datum ABI: the source reads [datum.beneficiary], [datum.custodian],
+    [datum.amount] and [datum.deadline], so the locked output's datum is the
+    four-field teaching product [Constr 0 [B beneficiary; B custodian; I
+    amount; I deadline]] (field indices 0-3).  The residual reads the
+    DEADLINE from the datum exactly as the source does -- it is never baked
+    from the CLI.  The signer keys and the paid leg's beneficiary+minimum are
+    still bake-bound: the shared backend signer fragment enforces the
+    author-declared [?max_signatories] bound only in its literal-key form, and
+    no bound-variable paid leg exists.  Baking is therefore loud (a
+    compile-time warning diagnostic) and cross-validated: the compiled
+    artifact is probed against a claim context built from the CLI
+    specialization and the compile refuses if the artifact rejects it. *)
 
 module S = Syntax
 module T = Typed
@@ -449,6 +462,12 @@ let build_fragment value =
              fused_spans claim_selected [ _cancel_selected; authorized ]
            in
            let path = value.path in
+           (* Where the source reads the datum's deadline (field 3 of the
+              teaching datum): the [unlocked] operation's span, its own
+              stable site. *)
+           let datum_deadline_site =
+             site ~path "unlocked-datum" (I.span unlocked)
+           in
            (match dispatch_tags ~span:(program_span value.checked) action_tags with
             | Error value -> Error value
             | Ok (first_tag, second_tag) ->
@@ -472,72 +491,88 @@ let build_fragment value =
                          ~site:(success_site "claim-finish" terminal) with
                  | Error fragment_error -> Error fragment_error
                  | Ok claim_finish ->
-                     (match F.validity_starts_at_or_after_in_context ~context
-                              ~deadline:(Z.to_int value.specialization.deadline)
+                     (* The deadline is read from the datum the way the
+                        source reads it ([unlocked: tx.validity.from >=
+                        datum.deadline]), never baked from the CLI: a wrong
+                        --deadline used to compile a confidently wrong
+                        Residual artifact. The datum walk and the
+                        bound-variable validity leg are standalone fragments
+                        over the same program parameter [ctx], spliced as
+                        the signer leg's continuation (an in-context leg
+                        accepts a standalone downstream). *)
+                     (match
+                        F.with_datum_field ~scope ~context_var:"ctx" ~index:3
+                          ~element:F.Datum_int ~site:datum_deadline_site
+                          ~reject:(require_message value)
+                          ~body:(fun deadline_var ->
+                            F.validity_starts_at_or_after_bound ~scope
+                              ~context_var:"ctx" ~deadline_var
                               ~site:(success_site "unlocked" unlocked)
-                              ~reject:(require_message value) ~success:claim_finish with
+                              ~reject:(require_message value)
+                              ~success:claim_finish)
+                      with
                       | Error fragment_error -> Error fragment_error
                       | Ok claim_after_validity ->
-                               (match F.bounded_value_paid_to_at_least_in_context
+                          (match F.signer_present_in_context
+                                   ?max_signatories:
+                                     (Option.map Z.to_int value.signer_maximum)
                                    ~context
-                                   ~beneficiary_credential:(Bytes.of_string
+                                   ~pkh:(Bytes.of_string
                                      (Cabol_kernel.Types.Pub_key_hash.to_string
                                         value.specialization.beneficiary))
-                                   ~minimum:(Z.to_int value.specialization.minimum)
-                                   ?max_outputs:(Option.map Z.to_int value.output_maximum)
-                                   ~loop_site:(site ~path "claim-output-loop" (I.span selected))
-                                   ~projection_site:(site ~path "claim-output-projection-fused" output_projection)
-                                   ~filter_site:(site ~path "matches" (I.span matches))
-                                   ~sum_site:(site ~path "paid-sum-fused" paid_sum)
-                                   ~threshold_site:(site ~path "paid_enough" (I.span paid_enough))
-                                   ~overflow_site:(site ~path "claim-output-overflow" output_projection)
+                                   ~site:(site ~path "beneficiary_signed" (I.span beneficiary_signed))
                                    ~reject:(require_message value)
-                                   ~overflow_reject:"tx.outputs length exceeds the checked bound"
-                                   ~success:claim_after_validity with
+                                   ~success:claim_after_validity () with
                            | Error fragment_error -> Error fragment_error
-                           | Ok claim_after_paid ->
-                               (match F.signer_present_in_context
-                                        ?max_signatories:
-                                          (Option.map Z.to_int value.signer_maximum)
-                                        ~context
-                                        ~pkh:(Bytes.of_string
-                                          (Cabol_kernel.Types.Pub_key_hash.to_string
-                                             value.specialization.beneficiary))
-                                        ~site:(site ~path "beneficiary_signed" (I.span beneficiary_signed))
-                                        ~reject:(require_message value)
-                                        ~success:claim_after_paid () with
-                                | Error fragment_error -> Error fragment_error
-                                | Ok claim_branch ->
-                                    (match F.unit_success ~scope
-                                             ~site:(success_site "cancel-finish" _cancel_selected) with
-                                     | Error fragment_error -> Error fragment_error
-                                     | Ok cancel_finish ->
-                                         (match F.signer_present_in_context
-                                                  ?max_signatories:
-                                                    (Option.map Z.to_int value.signer_maximum)
-                                                  ~context
-                                                  ~pkh:(Bytes.of_string
-                                                    (Cabol_kernel.Types.Pub_key_hash.to_string
-                                                       value.specialization.custodian))
-                                                  ~site:(site ~path "custodian_signed" (I.span custodian_signed))
-                                                  ~reject:(require_message value)
-                                                  ~success:cancel_finish () with
-                                          | Error fragment_error -> Error fragment_error
-                                          | Ok cancel_branch ->
-                                              (match F.dispatch_redeemer_int_in_context
-                                                       ~context
-                                                       ~first_tag
-                                                       ~first_branch_site:(site ~path "claim-action-branch"
-                                                         (I.span claim_action))
-                                                       ~first_branch:claim_branch
-                                                       ~second_tag
-                                                       ~second_branch_site:(site ~path "cancel-action-branch"
-                                                         (I.span cancel_action))
-                                                       ~second_branch:cancel_branch
-                                                       ~dispatch_site:(site ~path "dispatch-fused" dispatch)
-                                                       ~reject:(require_message value) with
-                                               | Error fragment_error -> Error fragment_error
-                                               | Ok fragment -> Ok fragment))))))))
+                           | Ok claim_after_signed ->
+                               (match F.bounded_value_paid_to_at_least_in_context
+                                  ~context
+                                  ~beneficiary_credential:(Bytes.of_string
+                                    (Cabol_kernel.Types.Pub_key_hash.to_string
+                                       value.specialization.beneficiary))
+                                  ~minimum:(Z.to_int value.specialization.minimum)
+                                  ?max_outputs:(Option.map Z.to_int value.output_maximum)
+                                  ~loop_site:(site ~path "claim-output-loop" (I.span selected))
+                                  ~projection_site:(site ~path "claim-output-projection-fused" output_projection)
+                                  ~filter_site:(site ~path "matches" (I.span matches))
+                                  ~sum_site:(site ~path "paid-sum-fused" paid_sum)
+                                  ~threshold_site:(site ~path "paid_enough" (I.span paid_enough))
+                                  ~overflow_site:(site ~path "claim-output-overflow" output_projection)
+                                  ~reject:(require_message value)
+                                  ~overflow_reject:"tx.outputs length exceeds the checked bound"
+                                  ~success:claim_after_signed with
+                          | Error fragment_error -> Error fragment_error
+                          | Ok claim_branch ->
+                              (match F.unit_success ~scope
+                                       ~site:(success_site "cancel-finish" _cancel_selected) with
+                               | Error fragment_error -> Error fragment_error
+                               | Ok cancel_finish ->
+                                   (match F.signer_present_in_context
+                                            ?max_signatories:
+                                              (Option.map Z.to_int value.signer_maximum)
+                                            ~context
+                                            ~pkh:(Bytes.of_string
+                                              (Cabol_kernel.Types.Pub_key_hash.to_string
+                                                 value.specialization.custodian))
+                                            ~site:(site ~path "custodian_signed" (I.span custodian_signed))
+                                            ~reject:(require_message value)
+                                            ~success:cancel_finish () with
+                                    | Error fragment_error -> Error fragment_error
+                                    | Ok cancel_branch ->
+                                        (match F.dispatch_redeemer_int_in_context
+                                                 ~context
+                                                 ~first_tag
+                                                 ~first_branch_site:(site ~path "claim-action-branch"
+                                                   (I.span claim_action))
+                                                 ~first_branch:claim_branch
+                                                 ~second_tag
+                                                 ~second_branch_site:(site ~path "cancel-action-branch"
+                                                   (I.span cancel_action))
+                                                 ~second_branch:cancel_branch
+                                                 ~dispatch_site:(site ~path "dispatch-fused" dispatch)
+                                                 ~reject:(require_message value) with
+                                         | Error fragment_error -> Error fragment_error
+                                         | Ok fragment -> Ok fragment))))))))
                 in
                 (match fragment_result with
                  | Error fragment_error -> fragment_failure value fragment_error
@@ -547,6 +582,79 @@ let source_map value fragment =
   match F.to_source_map_locs ~output_file:(value.path ^ ".uplc") fragment with
   | Ok locations -> Ok locations
   | Error fragment_error -> fragment_failure value fragment_error
+
+(* A teaching Spending context whose locked output carries exactly the
+   specialization as its datum, whose redeememer selects the CLAIM branch,
+   whose outputs pay the beneficiary exactly the stated minimum, whose
+   signatories include the beneficiary, and whose validity lower bound is the
+   stated deadline: the probe the compiled artifact is cross-validated
+   against. If the artifact rejects its own stated specialization, the
+   compile refuses -- the CLI values and the program disagree, and shipping
+   that artifact would bake a confidently wrong check. *)
+let probe_context (value : plan) : Cabol_uplc.Uplc_ast.data =
+  let open Cabol_uplc.Uplc_ast in
+  let open Cabol_kernel.Sc_fixture in
+  let empty = DataList [] in
+  let beneficiary =
+    Cabol_kernel.Types.Pub_key_hash.to_string value.specialization.beneficiary
+  in
+  let custodian =
+    Cabol_kernel.Types.Pub_key_hash.to_string value.specialization.custodian
+  in
+  let minimum = Z.to_int value.specialization.minimum in
+  let deadline = Z.to_int value.specialization.deadline in
+  let claim_tag = function
+    | (_, tag) :: _ -> tag
+    | [] -> 1
+  in
+  let datum =
+    Constr
+      (Z.zero,
+       [ B (Bytes.of_string beneficiary); B (Bytes.of_string custodian);
+         I (Z.of_int minimum); I (Z.of_int deadline) ])
+  in
+  let outputs =
+    DataList [ data_teaching_txout ~address:beneficiary ~lovelace:minimum () ]
+  in
+  let txinfo =
+    Constr
+      (Z.zero,
+       [ empty; empty; outputs; I Z.zero; empty; empty; empty;
+         data_teaching_valid_range ~lower:deadline ();
+         DataList [ B (Bytes.of_string beneficiary) ];
+         empty; empty; empty; empty; empty; empty; empty ])
+  in
+  let script_info =
+    (* Spending with a Just datum, in the teaching shapes [with_datum_field]
+       decodes. *)
+    Constr
+      (Z.one,
+       [ Constr (Z.zero, [ B (Bytes.of_string "karda-fc05-live-probe");
+                           I Z.zero ]);
+         Constr (Z.zero, [ datum ]) ])
+  in
+  Constr (Z.zero, [ txinfo; I (Z.of_int (claim_tag value.action_tags));
+                    script_info ])
+
+(* Refuse an artifact that does not accept the claim context its own CLI
+   specialization describes. This is the honesty half of the bake-bound
+   signer and paid legs: whatever is baked is at least self-consistent with
+   what the source program expects, or nothing is shipped. *)
+let cross_validate_specialization value artifact =
+  let outcome =
+    Cabol_backend.Eval_reference.evaluate_validator_with_data artifact
+      (probe_context value)
+  in
+  if Cabol_backend.Eval_reference.is_unit_success outcome then Ok ()
+  else
+    error "KARD-E2459" (program_span value.checked)
+      (Printf.sprintf
+         "the compile-time specialization (beneficiary, custodian, minimum, \
+          deadline) does not satisfy the compiled FC05 program: the probe \
+          claim context built from those values evaluates to %s, so the \
+          artifact would reject every context it was configured for"
+         (Cabol_backend.Eval_reference.string_of_outcome outcome))
+
 
 let compile value =
   (* This is intentionally the final validation boundary before fragment
@@ -594,16 +702,19 @@ let compile value =
                     "FC05 live backend produced no artifact"
                   else diagnostics)
            | Some artifact ->
-               (match artifact.residual_mode with
-                | Some Cabol_backend.Backend_artifacts.Residual ->
-                    Ok { plan = value; cps_program; input; artifact }
-                | Some mode ->
-                    error "KARD-E2457" (program_span value.checked)
-                      (Printf.sprintf "FC05 live backend produced unexpected mode %s"
-                         (Cabol_backend.Backend_artifacts.string_of_residual_mode mode))
-                | None ->
-                    error "KARD-E2457" (program_span value.checked)
-                      "FC05 live backend produced no residual mode"))
+               (match cross_validate_specialization value artifact with
+                | Error value -> Error value
+                | Ok () ->
+                    (match artifact.residual_mode with
+                     | Some Cabol_backend.Backend_artifacts.Residual ->
+                         Ok { plan = value; cps_program; input; artifact }
+                     | Some mode ->
+                         error "KARD-E2457" (program_span value.checked)
+                           (Printf.sprintf "FC05 live backend produced unexpected mode %s"
+                              (Cabol_backend.Backend_artifacts.string_of_residual_mode mode))
+                     | None ->
+                         error "KARD-E2457" (program_span value.checked)
+                           "FC05 live backend produced no residual mode")))
 
 let evaluate value data =
   Cabol_backend.Eval_reference.evaluate_validator_with_data value.artifact data
