@@ -451,3 +451,74 @@ blueprint / bench-check tests pass unchanged.
 Deleted `src/uplc/uplc_pp_compact.ml` (154 lines) and its `dune`
 entry. Net: ~154 lines removed; no `.mli` to drop (none ever
 existed).
+
+## Adversarial-review fixes, substrate lane (2026-08-21)
+
+Deferrals recorded by the `fix/adv0821-substrate` lane while fixing the
+Substrate findings of `critical-review/adversarial-deep-review-2026-08-21.md`.
+
+### DEBT-SUB1: Codegen binder discipline still unenforced (named_debruijn.mli deleted)
+
+`src/uplc/named_debruijn.mli` was an interface with no implementation and
+no references — the abandoned start of a binder-uniques fix. Deleted
+(commit 77d48632). The underlying gap is open: `codegen_textual.ml`
+hardwires every binder unique to 0, and no arity/capture validator
+enforces binder discipline behind it. The full fix (real uniques in
+`Uplc_ast.reset_names`/codegen plus a validator gate) needs a dedicated
+pass with golden-output re-verification.
+
+### DEBT-SUB2: cps_builder discards all source spans
+
+`src/backend/cps_builder.ml` accepts spans on its whole API and drops
+them (`ignore_span`, "until Cps_ast carries locations"). Consequence: the
+FE path emits no genuine source-map spans, and the residual routes
+fabricate filenames/lines (`synthetic_span ~filename:"purpose-gate"`).
+Fixing this means teaching `Cps_ast` to carry locations end to end — a
+project, not a patch; recorded so it is tracked, not silent.
+
+### DEBT-SUB3: Reference-evaluator builtins that cannot run in-tree
+
+`eval_reference.ml` now has a complete arity table and named-reason
+`Unsupported` for what it cannot evaluate (commit e9768f33):
+`verifyEd25519Signature`, `verifyEcdsaSecp256k1Signature`,
+`verifySchnorrSecp256k1Signature` (no ed25519/secp256k1 library linked),
+all fourteen `Bls12_381_*` builtins (no pairing library), and
+`serialiseData` (needs a Plutus-conformant indefinite-length CBOR
+serialiser). None are faked. Wiring real ed25519/BLS would require
+adding e.g. hacl/blst OCaml bindings to the flake.
+
+### DEBT-SUB4: digestif 1.3.0 KECCAK_256 diverges on the empty input
+
+digestif's `KECCAK_256` matches the canonical keccak256 for non-empty
+inputs (pinned "abc" test) but produces a last-byte-divergent digest for
+the EMPTY input versus the canonical
+`c5d246...85a456` (observed `...85a470`). Likely an upstream empty-input
+bug. The evaluator uses digestif as-is; empty-input keccak evaluations
+would be wrong. Pin or patch once a fixed digestif lands.
+
+### DEBT-SUB5: lode m4 scripts still set CABOL_LEGACY_COMPILE=1
+
+`lode/language-family/m4/scripts/class-a-family-fixtures.sh` and
+`c01-agreement.sh` set `CABOL_LEGACY_COMPILE=1` for their "legacy" legs.
+The env var was removed with the legacy pipeline (commit cfeb090f) and is
+now inert: those legs silently produce backend artifacts under the old
+names. Re-point the scripts at the backend pipeline (or drop the legacy
+legs) — lode/ was out of scope for the substrate lane.
+
+### DEBT-SUB6: FE lanes still reference the Source_map_v3 alias
+
+`Cabol_backend.Source_map_v3` is now a pure include-alias over
+`Source_map_v3_reader` (commit 310976f8) so FE packages keep compiling
+while other lanes own their files. FE code and tests should migrate to
+`Cabol_backend.Source_map_v3_reader`; drop the alias afterwards.
+
+### DEBT-SUB7: residual_sc_fragment teaching ABI (incl. valid_range) unchanged
+
+Interval closures are honored in `src/cps/transform_validate.ml`,
+`transform_v3_helpers.ml`, and the kernel `Interval` (commit 5ec2deab),
+but `residual_sc_fragment.ml`'s ScriptContext field walks (TxOut
+Address/Value decode, inputs, valid_range) and `residual_sc_pred.ml`'s
+teaching validity checks are deliberately untouched — the ScriptContext
+ABI migration is a later wave that owns those modules. Their
+validity-lower checks remain integer-pair teaching shape with no closure
+booleans until then.

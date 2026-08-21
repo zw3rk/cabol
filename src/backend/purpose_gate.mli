@@ -29,6 +29,12 @@ type purpose =
   | Voting  (** [Constr 4 [Voter]] *)
   | Proposing  (** [Constr 5 [Integer; ProposalProcedure]] *)
 
+val of_kernel_purpose :
+  Cabol_kernel.Script_context.purpose -> purpose
+(** Total conversion from the kernel purpose every frontend declares in
+    [Backend_input.purpose]. Use it so the gate checks exactly the purpose
+    the frontend declared — one translation, no drift. *)
+
 val gate_term :
   sp:Cps_builder.span ->
   context_var:string ->

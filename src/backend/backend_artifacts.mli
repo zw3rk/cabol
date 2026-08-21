@@ -35,4 +35,10 @@ type t = {
   build_fingerprint : string;
   (** [None] = legacy/unknown (pre-W5-014). Prefer explicit labels. *)
   residual_mode : residual_mode option;
+  (** The optimization level ACTUALLY applied, not necessarily the level
+      requested in [Backend_config.optimization]: unmapped residual
+      artifacts are force-raised to O3+ (constant residuals only fold at
+      O3; mapped routes are exempt). When this differs from the request,
+      Compile also emits a [BE-OPT-FORCE] info diagnostic. *)
+  effective_optimization : Cabol_common.Optimization_level.t;
 }

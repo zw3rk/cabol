@@ -13,6 +13,13 @@ let residual_name = "CABOL-residual-c01"
 
 let default_reject = "CABOL-RESIDUAL-C01: redeemer or lovelace axis failed"
 
+(** S-02: the one purpose this residual is compiled for. It gates the CPS
+    (via [Purpose_gate]) AND is declared in [Backend_input.purpose], so the
+    declaration and the gate cannot drift apart: a ScriptContext whose
+    ScriptInfo is not Spending is rejected before any axis runs. *)
+let declared_purpose : Cabol_kernel.Script_context.purpose =
+  Cabol_kernel.Script_context.Spending
+
 let span_for () : Cps_builder.span =
   Cps_builder.synthetic_span ~filename:residual_name ()
 
@@ -20,11 +27,14 @@ let span_for () : Cps_builder.span =
 
     Walk:
     - SC → UnConstr → Snd → fields
+    - purpose gate: ScriptInfo (field 2) must be the declared purpose's
+      constructor shape (S-02) — runs before any business logic
     - redeemer = Head(Tail fields) → UnI → Eq redeemer_need
     - on ok: TxInfo = Head fields → UnConstr → Snd → skip inputs/ref/outputs
       → fee Head → UnI → need ≤ have → halt unit / error *)
 let residual_cps ?(redeemer_need = 0) ~(need : int)
-    ?(reject_message = default_reject) () : Cps_ast.program =
+    ?(reject_message = default_reject)
+    ?(purpose = declared_purpose) () : Cps_ast.program =
   let sp = span_for () in
   let lovelace_axis (sc_fields_var : string) : Cps_ast.term =
     Cps_builder.letcont sp "k_c01_txinfo" [ "txinfo" ]
@@ -93,6 +103,8 @@ let residual_cps ?(redeemer_need = 0) ~(need : int)
          [ Cps_builder.var sp "ctx" ] "k_sc_uc")
   in
   Cps_builder.program ~name:residual_name ~params:[ "ctx" ] ~body ()
+  |> Purpose_gate.gate_program ~reject:reject_message
+       ~purpose:(Purpose_gate.of_kernel_purpose purpose)
 
 let config () : Backend_config.t =
   let c = Backend_config.default () in
@@ -107,20 +119,22 @@ let config () : Backend_config.t =
     residual_mode = Some Backend_artifacts.Residual;
   }
 
-let input_of (program : Cps_ast.program) : Backend_input.t =
+let input_of ?(purpose = declared_purpose) (program : Cps_ast.program) :
+    Backend_input.t =
   {
     program;
     source_files = [];
     field_strategy = No_fields;
     language_id;
     language_version;
-    purpose = Some Cabol_kernel.Script_context.Spending;
+    purpose = Some purpose;
     source_map_locs = None;
   }
 
-let compile_c01 ?(redeemer_need = 0) ?(need = 5) () : Compile.compile_outcome =
-  let program = residual_cps ~redeemer_need ~need () in
-  Compile.compile_from_cps (config ()) (input_of program)
+let compile_c01 ?(redeemer_need = 0) ?(need = 5)
+    ?(purpose = declared_purpose) () : Compile.compile_outcome =
+  let program = residual_cps ~redeemer_need ~need ~purpose () in
+  Compile.compile_from_cps (config ()) (input_of ~purpose program)
 
 let eval_c01 ?(redeemer_need = 0) ?(need = 5)
     (fx : Cabol_kernel.Sc_fixture.t) :

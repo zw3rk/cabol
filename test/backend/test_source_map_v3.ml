@@ -1,6 +1,6 @@
 open OUnit2
 
-module Source_map = Cabol_backend.Source_map_v3
+module Source_map = Cabol_backend.Source_map_v3_reader
 
 let json ?(sources = [ "source.cbl" ]) ?(names = []) mappings =
   let strings values =

@@ -63,6 +63,19 @@ val warning :
   unit ->
   t
 
+val info :
+  code:string ->
+  message:string ->
+  ?primary:loc ->
+  ?notes:string list ->
+  ?help:string ->
+  ?origin:origin ->
+  ?language_id:string ->
+  unit ->
+  t
+(** Info-severity diagnostic: honest, non-failing notices such as the
+    [BE-OPT-FORCE] forced-optimization stamp. *)
+
 val has_error : t list -> bool
 
 val string_of_severity : severity -> string

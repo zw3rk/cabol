@@ -70,6 +70,22 @@ let guard_shape = function
   | Voting -> (P.ScriptInfo.voting_tag, 1)
   | Proposing -> (P.ScriptInfo.proposing_tag, 2)
 
+(** Convert the kernel purpose carried in [Backend_input.purpose] (set by
+    every frontend) to the gate's purpose, so a declared purpose can gate
+    its residual without a second translation layer drifting from the first.
+
+    Total: both types name exactly the six V3 script purposes. Unknown /
+    unstateable purposes do not exist here — a gate built from this value
+    fails closed on any ScriptInfo that does not match the declared shape. *)
+let of_kernel_purpose (p : Cabol_kernel.Script_context.purpose) : purpose =
+  match p with
+  | Cabol_kernel.Script_context.Spending -> Spending
+  | Cabol_kernel.Script_context.Minting -> Minting
+  | Cabol_kernel.Script_context.Rewarding -> Rewarding
+  | Cabol_kernel.Script_context.Certifying -> Certifying
+  | Cabol_kernel.Script_context.Voting -> Voting
+  | Cabol_kernel.Script_context.Proposing -> Proposing
+
 (** Validate ScriptContext field 2 and then run [body] unchanged.
 
     Extracts the ScriptInfo, requires the constructor tag and field count of
@@ -77,12 +93,12 @@ let guard_shape = function
     no business logic can run before the purpose is proven. [body] is spliced
     as an untouched subtree — nothing inside it is rewritten. *)
 let gate_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
+  let reject_term = Cps_builder.error sp reject in
   match gate_names (term_names body) 24 with
   | [ c_uc_k; c_pair; c_snd_k; c_fields; c_t1_k; c_t1; c_t2_k; c_t2;
       si_k; si; si_uc_k; si_pair; si_tag_k; si_tag; tag_eq_k; tag_eq;
       si_snd_k; si_fields; si_t1_k; si_t1; si_t2_k; si_t2; two_k; two ] ->
       let expected_tag, expected_fields = guard_shape purpose in
-      let reject_term = Cps_builder.error sp reject in
       (* One PTailList per expected field, then the list must be empty: that is
          "exactly [expected_fields] fields". A short ScriptInfo fails closed on
          the tail itself, a long one on the emptiness check. *)
@@ -136,7 +152,10 @@ let gate_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
       in
       Cps_builder.letcont sp c_uc_k [ c_pair ] c_snd
         (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
-  | _ -> body
+  (* Unreachable in practice — gate_names returns exactly [count] fresh
+     names — but the fallback must fail closed, not run the body ungated:
+     an internal bookkeeping bug must not turn into a purpose bypass. *)
+  | _ -> reject_term
 
 let gate_program ~reject ~purpose (program : C.program) : C.program =
   match program.params with

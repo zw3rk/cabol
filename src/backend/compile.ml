@@ -208,7 +208,7 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
     in
     let input_file = primary_source_path input in
     let map_json =
-      Cabol_uplc.Source_map_v3.generate ~input_file ~output_file ~mappings
+      Cabol_uplc.Source_map_v3_writer.generate ~input_file ~output_file ~mappings
     in
     (uplc_text, Some compact, Some map_json)
   else
@@ -284,7 +284,21 @@ let compile_from_cps_body (config : Backend_config.t)
   in
   if field_diags <> [] then outcome_error field_diags
   else
-    (* 4. CPS optimize at configured level. *)
+    (* 4. CPS optimize at configured level.
+
+       Residual artifacts that ship WITHOUT a source map are force-raised
+       to O3 at minimum. This is a deliberate, documented policy — not a
+       silent override: constant residuals only fold at O3+, and at O1 a
+       residual would walk a constant list on chain to recompute an
+       answer the compiler already knew (commit 922c07a0 measured a
+       CardaLog sample at 2,421 → 814 bytes). Mapped routes are exempt
+       because O3's CSE and eta reduction rewrite the very bindings a
+       source map refers to (12 suites asserted exact map structure).
+
+       The raise is now honest: whenever the effective level exceeds the
+       request, a BE-OPT-FORCE info diagnostic documents it and the
+       artifact stamps the level actually used. *)
+    let requested_optimization = config.optimization in
     let optimization =
       match (config.residual_mode, config.emit_source_map) with
       | Some Backend_artifacts.Residual, false ->
@@ -292,6 +306,25 @@ let compile_from_cps_body (config : Backend_config.t)
             Cabol_common.Optimization_level.O3 config.optimization
       | _ -> config.optimization
     in
+    let opt_diags =
+      if Cabol_common.Optimization_level.rank optimization
+         > Cabol_common.Optimization_level.rank requested_optimization then
+        [
+          Diagnostic.info ~code:"BE-OPT-FORCE"
+            ~message:
+              (Printf.sprintf
+                 "residual artifact without source map forces optimization \
+                  %s (requested %s): constant residuals fold only at O3+, \
+                  and O3 rewrites bindings a source map refers to — mapped \
+                  routes are exempt"
+                 (Cabol_common.Optimization_level.to_string optimization)
+                 (Cabol_common.Optimization_level.to_string
+                    requested_optimization))
+            ~origin:Diagnostic.Backend ?language_id ();
+        ]
+      else []
+    in
+    add opt_diags;
     let final_prog = Optimize.optimize_at_level optimization input.program in
 
     (* 5. CPS well-formedness (always on). *)
@@ -398,6 +431,7 @@ let compile_from_cps_body (config : Backend_config.t)
                     structural_report;
                     build_fingerprint = fingerprint_of uplc_text;
                     residual_mode = config.residual_mode;
+                    effective_optimization = optimization;
                   }
                 in
                 outcome_ok ~artifacts !diags_acc

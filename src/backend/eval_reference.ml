@@ -69,26 +69,117 @@ let lookup (env : env) (name : Uplc_ast.name) : (value, string) result =
 (* Builtin arities + application                                              *)
 (* -------------------------------------------------------------------------- *)
 
+(** Complete arity table for every [Uplc_ast.default_fun] (UPLC 1.1.0 /
+    Plutus V3 builtin set). Arity is a static property of the builtin and
+    is known even where evaluation is unsupported (see
+    {!unsupported_reason}); nothing returns -1 any more. *)
 let builtin_arity = function
-  | Uplc_ast.EqualsInteger | Uplc_ast.LessThanInteger
-  | Uplc_ast.LessThanEqualsInteger | Uplc_ast.AddInteger
-  | Uplc_ast.SubtractInteger | Uplc_ast.MultiplyInteger | Uplc_ast.MkCons
-  | Uplc_ast.EqualsByteString | Uplc_ast.EqualsData ->
+  (* Integer arithmetic *)
+  | Uplc_ast.AddInteger | Uplc_ast.SubtractInteger
+  | Uplc_ast.MultiplyInteger | Uplc_ast.DivideInteger
+  | Uplc_ast.QuotientInteger | Uplc_ast.RemainderInteger
+  | Uplc_ast.ModInteger | Uplc_ast.EqualsInteger
+  | Uplc_ast.LessThanInteger | Uplc_ast.LessThanEqualsInteger ->
       2
-  | Uplc_ast.IfThenElse -> 3
+  (* ByteString *)
+  | Uplc_ast.AppendByteString | Uplc_ast.ConsByteString
+  | Uplc_ast.IndexByteString | Uplc_ast.EqualsByteString
+  | Uplc_ast.LessThanByteString | Uplc_ast.LessThanEqualsByteString ->
+      2
+  | Uplc_ast.SliceByteString -> 3
+  | Uplc_ast.LengthOfByteString -> 1
+  (* Cryptographic — arity known, evaluation support varies *)
+  | Uplc_ast.Sha2_256 | Uplc_ast.Sha3_256 | Uplc_ast.Blake2b_256
+  | Uplc_ast.Blake2b_224 | Uplc_ast.Keccak_256 ->
+      1
+  | Uplc_ast.VerifyEd25519Signature | Uplc_ast.VerifyEcdsaSecp256k1Signature
+  | Uplc_ast.VerifySchnorrSecp256k1Signature ->
+      3
+  (* Bitwise (Chang-era; and/or/xor carry a fill/rounding Bool first) *)
+  | Uplc_ast.AndByteString | Uplc_ast.OrByteString | Uplc_ast.XorByteString
+  | Uplc_ast.WriteBitByteString ->
+      3
+  | Uplc_ast.ShiftByteString | Uplc_ast.RotateByteString
+  | Uplc_ast.TestBitByteString | Uplc_ast.ReplicateByte ->
+      2
+  | Uplc_ast.ComplementByteString -> 1
+  | Uplc_ast.IntegerToByteString -> 3
+  | Uplc_ast.ByteStringToInteger -> 2
+  (* BLS12-381 *)
+  | Uplc_ast.Bls12_381_G1_add | Uplc_ast.Bls12_381_G1_scalarMul
+  | Uplc_ast.Bls12_381_G1_equal | Uplc_ast.Bls12_381_G1_hashToGroup
+  | Uplc_ast.Bls12_381_G2_add | Uplc_ast.Bls12_381_G2_scalarMul
+  | Uplc_ast.Bls12_381_G2_equal | Uplc_ast.Bls12_381_G2_hashToGroup
+  | Uplc_ast.Bls12_381_millerLoop | Uplc_ast.Bls12_381_mulMlResult
+  | Uplc_ast.Bls12_381_finalVerify ->
+      2
+  | Uplc_ast.Bls12_381_G1_neg | Uplc_ast.Bls12_381_G1_compress
+  | Uplc_ast.Bls12_381_G1_uncompress | Uplc_ast.Bls12_381_G2_neg
+  | Uplc_ast.Bls12_381_G2_compress | Uplc_ast.Bls12_381_G2_uncompress ->
+      1
+  (* String *)
+  | Uplc_ast.AppendString | Uplc_ast.EqualsString -> 2
+  | Uplc_ast.EncodeUtf8 | Uplc_ast.DecodeUtf8 -> 1
+  (* Bool / Unit / Tracing *)
+  | Uplc_ast.IfThenElse | Uplc_ast.ChooseUnit -> 3
+  | Uplc_ast.Trace -> 2
+  (* Pairs *)
+  | Uplc_ast.FstPair | Uplc_ast.SndPair -> 1
+  (* Lists *)
   (* DEF-027: chooseList xs a b — empty → a, non-empty → b (Plutus order). *)
   | Uplc_ast.ChooseList -> 3
-  | Uplc_ast.Sha2_256 -> 1
-  | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList
-  | Uplc_ast.IData | Uplc_ast.UnIData | Uplc_ast.MkNilData
-  | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair
-  | Uplc_ast.UnListData | Uplc_ast.ListData | Uplc_ast.UnMapData
-  | Uplc_ast.MapData | Uplc_ast.BData | Uplc_ast.UnBData ->
-      1
+  | Uplc_ast.MkCons -> 2
+  | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList -> 1
+  (* Data *)
+  | Uplc_ast.ChooseData -> 6
   | Uplc_ast.ConstrData -> 2
-      (* Integer tag → List Data → Constr Data (W15 table-row residual) *)
-  | _ -> -1
-      (* unknown / unsupported for saturated reduction *)
+  | Uplc_ast.MapData | Uplc_ast.ListData | Uplc_ast.IData
+  | Uplc_ast.BData | Uplc_ast.UnConstrData | Uplc_ast.UnMapData
+  | Uplc_ast.UnListData | Uplc_ast.UnIData | Uplc_ast.UnBData
+  | Uplc_ast.MkNilData | Uplc_ast.MkNilPairData ->
+      1
+  | Uplc_ast.EqualsData | Uplc_ast.MkPairData -> 2
+  | Uplc_ast.SerialiseData -> 1
+
+(** Builtins whose {e evaluation} is genuinely unavailable in-tree, with
+    the reason. Reported as [Unsupported] naming the builtin the moment a
+    saturated application is attempted — never faked, never silently
+    wrong. Everything else in the arity table reduces in
+    [reduce_builtin]. *)
+let unsupported_reason (b : Uplc_ast.default_fun) : string option =
+  let name = Uplc_ast.string_of_builtin b in
+  match b with
+  | Uplc_ast.VerifyEd25519Signature ->
+      Some
+        (name
+       ^ ": ed25519 signature verification needs an ed25519 library; none \
+          is linked in-tree and crypto is not faked")
+  | Uplc_ast.VerifyEcdsaSecp256k1Signature
+  | Uplc_ast.VerifySchnorrSecp256k1Signature ->
+      Some
+        (name
+       ^ ": secp256k1 signature verification needs a secp256k1 library; \
+          none is linked in-tree and crypto is not faked")
+  | Uplc_ast.Bls12_381_G1_add | Uplc_ast.Bls12_381_G1_neg
+  | Uplc_ast.Bls12_381_G1_scalarMul | Uplc_ast.Bls12_381_G1_equal
+  | Uplc_ast.Bls12_381_G1_hashToGroup | Uplc_ast.Bls12_381_G1_compress
+  | Uplc_ast.Bls12_381_G1_uncompress | Uplc_ast.Bls12_381_G2_add
+  | Uplc_ast.Bls12_381_G2_neg | Uplc_ast.Bls12_381_G2_scalarMul
+  | Uplc_ast.Bls12_381_G2_equal | Uplc_ast.Bls12_381_G2_hashToGroup
+  | Uplc_ast.Bls12_381_G2_compress | Uplc_ast.Bls12_381_G2_uncompress
+  | Uplc_ast.Bls12_381_millerLoop | Uplc_ast.Bls12_381_mulMlResult
+  | Uplc_ast.Bls12_381_finalVerify ->
+      Some
+        (name
+       ^ ": BLS12-381 operations need a pairing library (blst or \
+          equivalent); none is linked in-tree")
+  | Uplc_ast.SerialiseData ->
+      Some
+        (name
+       ^ ": needs a Plutus-conformant CBOR serialiser (indefinite-length \
+          encodings per the ledger spec); not implemented in the reference \
+          evaluator")
+  | _ -> None
 
 let as_integer = function
   | VConst (Uplc_ast.Integer z) -> Some z
@@ -98,6 +189,14 @@ let as_bool = function
   | VConst (Uplc_ast.Bool b) -> Some b
   | _ -> None
 
+let as_bytestring = function
+  | VConst (Uplc_ast.ByteString b) -> Some b
+  | _ -> None
+
+let as_string = function
+  | VConst (Uplc_ast.String s) -> Some s
+  | _ -> None
+
 let as_const_list = function
   | VConst (Uplc_ast.List (ty, xs)) -> Some (ty, xs)
   | _ -> None
@@ -105,6 +204,177 @@ let as_const_list = function
 type step_err =
   | Step_fail of string
   | Step_unsup of string
+
+(* -------------------------------------------------------------------------- *)
+(* UPLC small-value helpers                                                   *)
+(* -------------------------------------------------------------------------- *)
+
+(** UPLC integer division family: ALL FOUR builtins truncate toward zero
+    (divide = quotient; mod = remainder, sign of the dividend) — unlike
+    OCaml's floor [Z.div]/[Z.mod_]. Zarith's [Z.div]/[Z.rem] are exactly
+    the UPLC semantics (note: zarith [Z.div]/[Z.rem] themselves truncate
+    toward zero — unlike OCaml stdlib's floor (/) and (mod)). Division by
+    zero is a hard failure on chain. *)
+let uplc_div name op x y =
+  if Z.sign y = 0 then Error (Step_fail (name ^ ": divide by zero"))
+  else Ok (VConst (Uplc_ast.Integer (op x y)))
+
+(** Byte value of an integer argument, two's complement mod 256 (matches
+    Haskell [fromIntegral @Integer @Word8]). *)
+let byte_of_zint z = Char.chr (Z.to_int (Z.logand z (Z.of_int 0xff)))
+
+(** Non-negative [Some n] integer, else [None] (caller names the builtin). *)
+let as_index = function
+  | VConst (Uplc_ast.Integer z) when Z.sign z >= 0 -> Some (Z.to_int z)
+  | _ -> None
+
+(** Bit [i] of a ByteString seen as a big-endian unsigned integer: bit 0 is
+    the LSB of the {e last} byte; indices at or beyond [8 × length] read as
+    [false] (the implied high bytes are zero). Negative indices are the
+    caller's error. *)
+let bs_test_bit bs i =
+  let len = Bytes.length bs in
+  let byte_idx = len - 1 - (i / 8) in
+  byte_idx >= 0 && (Char.code (Bytes.get bs byte_idx) land (1 lsl (i mod 8)) <> 0)
+
+(** [bs_set_bit bs i b] returns a copy of [bs] with bit [i] set/cleared.
+    Fails when [i] is at or beyond [8 × length] (Plutus writeBit does not
+    grow the bytestring). *)
+let bs_set_bit bs i set =
+  let len = Bytes.length bs in
+  let byte_idx = len - 1 - (i / 8) in
+  if byte_idx < 0 then
+    Error (Step_fail "writeBitByteString: index beyond bytestring")
+  else (
+    Bytes.set bs byte_idx
+      (let mask = 1 lsl (i mod 8) in
+       let cur = Char.code (Bytes.get bs byte_idx) in
+       Char.chr (if set then cur lor mask else cur land (lnot mask land 0xff)));
+    Ok (VConst (Uplc_ast.ByteString bs)))
+
+(** Big-endian minimal encoding of a non-negative integer (empty for 0),
+    or [width]-padded when [width > 0] (zeros at the big end when
+    [big_endian], at the little end otherwise). Fails when the value does
+    not fit [width] or the value is negative. *)
+let integer_to_bytestring ~big_endian ~width z =
+  if Z.sign z < 0 then
+    Error (Step_fail "integerToByteString: negative value (no two's complement)")
+  else if width < 0 then
+    Error (Step_fail "integerToByteString: negative width")
+  else
+    let rec minimal acc z =
+      if Z.equal z Z.zero then acc
+      else
+        minimal (byte_of_zint (Z.rem z (Z.of_int 256)) :: acc)
+          (Z.div z (Z.of_int 256))
+    in
+    let min_bytes = Array.of_list (minimal [] z) in
+    if width > 0 && Array.length min_bytes > width then
+      Error (Step_fail "integerToByteString: value does not fit in width")
+    else if width = 0 then
+      Ok (VConst (Uplc_ast.ByteString (Bytes.init (Array.length min_bytes) (Array.get min_bytes))))
+    else
+      let pad = width - Array.length min_bytes in
+      let out = Bytes.create width in
+      Bytes.fill out 0 width '\000';
+      Array.iteri
+        (fun i b ->
+          let pos = if big_endian then pad + i else i in
+          Bytes.set out pos b)
+        min_bytes;
+      Ok (VConst (Uplc_ast.ByteString out))
+
+(** Value of a ByteString as an unsigned integer, big- or little-endian. *)
+let bytestring_to_integer ~big_endian bs =
+  let len = Bytes.length bs in
+  let fold =
+    if big_endian then fun acc i -> Z.add (Z.mul acc (Z.of_int 256))
+        (Z.of_int (Char.code (Bytes.get bs i)))
+    else fun acc i -> Z.add (Z.mul acc (Z.of_int 256))
+        (Z.of_int (Char.code (Bytes.get bs (len - 1 - i))))
+  in
+  let acc = ref Z.zero in
+  for i = 0 to len - 1 do
+    acc := fold !acc i
+  done;
+  Ok (VConst (Uplc_ast.Integer !acc))
+
+(** Zip two ByteStrings bytewise with [op]; the shorter input contributes
+    [pad] beyond its end; [fill_right] keeps the result as long as the
+    longer input, otherwise as short as the shorter (Plutus rounding). *)
+let bs_bitwise ~fill_right ~pad op xs ys =
+  let lx = Bytes.length xs and ly = Bytes.length ys in
+  let out_len = if fill_right then max lx ly else min lx ly in
+  let at b i =
+    if i < Bytes.length b then Char.code (Bytes.get b i) else pad
+  in
+  let out = Bytes.create out_len in
+  for i = 0 to out_len - 1 do
+    Bytes.set out i (Char.chr ((op (at xs i) (at ys i)) land 0xff))
+  done;
+  VConst (Uplc_ast.ByteString out)
+
+(** Shift the bytestring's bits by [k] (positive toward the most
+    significant bit), keeping the length; bits shifted past either end are
+    lost. Implemented as a bit-loop over the big-endian bit numbering. *)
+let bs_shift bs k =
+  let len = Bytes.length bs in
+  let total = 8 * len in
+  let out = Bytes.make len '\000' in
+  if k >= 0 then
+    (* left: out bit (i + k) = in bit i *)
+    for i = 0 to total - 1 - k do
+      if bs_test_bit bs i then ignore (bs_set_bit out (i + k) true)
+    done
+  else
+    (* right by -k: out bit i = in bit (i - k) *)
+    for i = 0 to total - 1 do
+      if bs_test_bit bs (i - k) then ignore (bs_set_bit out i true)
+    done;
+  VConst (Uplc_ast.ByteString out)
+
+(** Rotate the bytestring's bits by [k] (positive toward the most
+    significant bit), wrapping within [8 × length] bits. *)
+let bs_rotate bs k =
+  let len = Bytes.length bs in
+  let total = 8 * len in
+  let r = ((k mod total) + total) mod total in
+  let out = Bytes.make len '\000' in
+  for i = 0 to total - 1 do
+    if bs_test_bit bs i then ignore (bs_set_bit out ((i + r) mod total) true)
+  done;
+  VConst (Uplc_ast.ByteString out)
+
+(** UTF-8 structural validation (overlong forms and surrogates rejected).
+    [EncodeUtf8]/[DecodeUtf8] keep OCaml-string representation — the AST
+    stores UPLC strings as their UTF-8 bytes — but decoding must still
+    refuse invalid sequences rather than pass them through silently. *)
+let valid_utf8 s =
+  let n = String.length s in
+  let cont i =
+    i < n && Char.code s.[i] land 0xC0 = 0x80
+  in
+  let rec go i =
+    i >= n
+    ||
+    let c = Char.code s.[i] in
+    if c < 0x80 then go (i + 1)
+    else if c < 0xC2 then false (* continuation or overlong 2-byte start *)
+    else if c < 0xE0 then cont (i + 1) && go (i + 2)
+    else if c < 0xF0 then
+      (* 3-byte: reject surrogates D800–DFFF (encoded in bytes 1–2) *)
+      cont (i + 1) && cont (i + 2)
+      && not (c = 0xE0 && Char.code s.[i + 1] < 0xA0)
+      && not (c = 0xED && Char.code s.[i + 1] >= 0xA0)
+      && go (i + 3)
+    else if c < 0xF5 then
+      cont (i + 1) && cont (i + 2) && cont (i + 3)
+      && not (c = 0xF0 && Char.code s.[i + 1] < 0x90)
+      && not (c = 0xF4 && Char.code s.[i + 1] >= 0x90)
+      && go (i + 4)
+    else false
+  in
+  go 0
 
 let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
     (value, step_err) result =
@@ -179,21 +449,39 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   (* W6-001/003: byte and Data equality for SC address/signer residual walks. *)
   (* W10-D004: the hashlock residuals need a real digest here, or every FC06
      program evaluates to Unsupported and its semantics cannot be observed.
-     Delegates to Cabol_common.Sha256, which wraps digestif; no hand-rolled
-     cryptography. *)
+     Digests delegate to Cabol_common.Sha256, which wraps digestif; no
+     hand-rolled cryptography. Keccak-256 is the pre-SHA3 padding variant
+     and differs from sha3_256. *)
   | Uplc_ast.Sha2_256, [ a ] -> (
-      match a with
-      | VConst (Uplc_ast.ByteString x) ->
-          let hex = Cabol_common.Sha256.hex_bytes x in
-          let digest = Bytes.create (String.length hex / 2) in
-          String.iteri
-            (fun index _ ->
-              if index mod 2 = 0 then
-                Bytes.set digest (index / 2)
-                  (Char.chr (int_of_string ("0x" ^ String.sub hex index 2))))
-            hex;
-          Ok (VConst (Uplc_ast.ByteString digest))
-      | _ -> Error (Step_unsup "sha2_256 expects a byte string"))
+      match as_bytestring a with
+      | Some x ->
+          Ok (VConst (Uplc_ast.ByteString (Cabol_common.Sha256.sha256_bytes x)))
+      | _ -> Error (Step_fail "sha2_256: non-bytestring arg"))
+  | Uplc_ast.Sha3_256, [ a ] -> (
+      match as_bytestring a with
+      | Some x ->
+          Ok (VConst (Uplc_ast.ByteString (Cabol_common.Sha256.sha3_256_bytes x)))
+      | _ -> Error (Step_fail "sha3_256: non-bytestring arg"))
+  | Uplc_ast.Keccak_256, [ a ] -> (
+      match as_bytestring a with
+      | Some x ->
+          Ok
+            (VConst (Uplc_ast.ByteString (Cabol_common.Sha256.keccak_256_bytes x)))
+      | _ -> Error (Step_fail "keccak_256: non-bytestring arg"))
+  | Uplc_ast.Blake2b_256, [ a ] -> (
+      match as_bytestring a with
+      | Some x ->
+          Ok
+            (VConst
+               (Uplc_ast.ByteString (Cabol_common.Sha256.blake2b_256_bytes x)))
+      | _ -> Error (Step_fail "blake2b_256: non-bytestring arg"))
+  | Uplc_ast.Blake2b_224, [ a ] -> (
+      match as_bytestring a with
+      | Some x ->
+          Ok
+            (VConst
+               (Uplc_ast.ByteString (Cabol_common.Sha256.blake2b_224_bytes x)))
+      | _ -> Error (Step_fail "blake2b_224: non-bytestring arg"))
   | Uplc_ast.EqualsByteString, [ a; c ] -> (
       match (a, c) with
       | VConst (Uplc_ast.ByteString x), VConst (Uplc_ast.ByteString y) ->
@@ -289,7 +577,200 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.SndPair, [ VConst (Uplc_ast.Pair (_, _, _, b)) ] ->
       Ok (VConst b)
   | Uplc_ast.SndPair, _ -> Error (Step_fail "sndPair: expected pair")
+  (* ---- Integer division family: UPLC truncates toward zero for ALL
+     four builtins — divide = quotient, mod = remainder (sign of the
+     dividend). OCaml's [Z.div]/[Z.mod_] are floor semantics and would
+     diverge from the chain on negative operands. ---- *)
+  | Uplc_ast.DivideInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> uplc_div "divideInteger" Z.div x y
+      | _ -> Error (Step_fail "divideInteger: non-integer args"))
+  | Uplc_ast.QuotientInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> uplc_div "quotientInteger" Z.div x y
+      | _ -> Error (Step_fail "quotientInteger: non-integer args"))
+  | Uplc_ast.RemainderInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> uplc_div "remainderInteger" Z.rem x y
+      | _ -> Error (Step_fail "remainderInteger: non-integer args"))
+  | Uplc_ast.ModInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> uplc_div "modInteger" Z.rem x y
+      | _ -> Error (Step_fail "modInteger: non-integer args"))
+  (* ---- ByteString structural family ---- *)
+  | Uplc_ast.AppendByteString, [ a; c ] -> (
+      match (as_bytestring a, as_bytestring c) with
+      | Some xs, Some ys -> Ok (VConst (Uplc_ast.ByteString (Bytes.cat xs ys)))
+      | _ -> Error (Step_fail "appendByteString: non-bytestring args"))
+  | Uplc_ast.ConsByteString, [ a; c ] -> (
+      match (as_integer a, as_bytestring c) with
+      | Some n, Some ys ->
+          Ok
+            (VConst
+               (Uplc_ast.ByteString (Bytes.cat (Bytes.make 1 (byte_of_zint n)) ys)))
+      | _ -> Error (Step_fail "consByteString: expected integer and bytestring"))
+  | Uplc_ast.LengthOfByteString, [ a ] -> (
+      match as_bytestring a with
+      | Some xs ->
+          Ok (VConst (Uplc_ast.Integer (Z.of_int (Bytes.length xs))))
+      | _ -> Error (Step_fail "lengthOfByteString: non-bytestring arg"))
+  | Uplc_ast.IndexByteString, [ a; c ] -> (
+      match (as_bytestring a, as_index c) with
+      | Some xs, Some i when i < Bytes.length xs ->
+          Ok (VConst (Uplc_ast.Integer (Z.of_int (Char.code (Bytes.get xs i)))))
+      | Some _, Some _ ->
+          Error (Step_fail "indexByteString: index out of bounds")
+      | _ -> Error (Step_fail "indexByteString: expected bytestring and index"))
+  | Uplc_ast.SliceByteString, [ a; c; d ] -> (
+      match (as_index a, as_index c, as_bytestring d) with
+      | Some from, Some len, Some xs when from <= Bytes.length xs ->
+          let available = Bytes.length xs - from in
+          let taken = min len available in
+          Ok
+            (VConst
+               (Uplc_ast.ByteString (Bytes.sub xs from taken)))
+      | Some _, Some _, Some _ ->
+          Error (Step_fail "sliceByteString: start beyond bytestring")
+      | _ ->
+          Error (Step_fail "sliceByteString: negative start/length or bad args"))
+  | Uplc_ast.LessThanByteString, [ a; c ] -> (
+      match (as_bytestring a, as_bytestring c) with
+      | Some xs, Some ys ->
+          Ok (VConst (Uplc_ast.Bool (Bytes.compare xs ys < 0)))
+      | _ -> Error (Step_fail "lessThanByteString: non-bytestring args"))
+  | Uplc_ast.LessThanEqualsByteString, [ a; c ] -> (
+      match (as_bytestring a, as_bytestring c) with
+      | Some xs, Some ys ->
+          Ok (VConst (Uplc_ast.Bool (Bytes.compare xs ys <= 0)))
+      | _ -> Error (Step_fail "lessThanEqualsByteString: non-bytestring args"))
+  (* ---- Bitwise family (bytestring = big-endian integer, bit 0 = LSB of
+     the last byte; and/or/xor take a fill/rounding Bool first; AND pads
+     with 0xff so a missing byte behaves as all-ones, OR/XOR with 0x00) ---- *)
+  | Uplc_ast.AndByteString, [ fill; xs; ys ] -> (
+      match (as_bool fill, as_bytestring xs, as_bytestring ys) with
+      | Some fr, Some x, Some y ->
+          Ok (bs_bitwise ~fill_right:fr ~pad:0xff (land) x y)
+      | _ -> Error (Step_fail "andByteString: expected bool and bytestrings"))
+  | Uplc_ast.OrByteString, [ fill; xs; ys ] -> (
+      match (as_bool fill, as_bytestring xs, as_bytestring ys) with
+      | Some fr, Some x, Some y ->
+          Ok (bs_bitwise ~fill_right:fr ~pad:0x00 (lor) x y)
+      | _ -> Error (Step_fail "orByteString: expected bool and bytestrings"))
+  | Uplc_ast.XorByteString, [ fill; xs; ys ] -> (
+      match (as_bool fill, as_bytestring xs, as_bytestring ys) with
+      | Some fr, Some x, Some y ->
+          Ok (bs_bitwise ~fill_right:fr ~pad:0x00 (lxor) x y)
+      | _ -> Error (Step_fail "xorByteString: expected bool and bytestrings"))
+  | Uplc_ast.ComplementByteString, [ a ] -> (
+      match as_bytestring a with
+      | Some xs ->
+          Ok
+            (VConst
+               (Uplc_ast.ByteString
+                  (Bytes.map (fun c -> Char.chr (lnot (Char.code c) land 0xff)) xs)))
+      | _ -> Error (Step_fail "complementByteString: non-bytestring arg"))
+  | Uplc_ast.ShiftByteString, [ a; c ] -> (
+      match (as_bytestring a, as_integer c) with
+      | Some xs, Some k -> Ok (bs_shift xs (Z.to_int k))
+      | _ -> Error (Step_fail "shiftByteString: expected bytestring and integer"))
+  | Uplc_ast.RotateByteString, [ a; c ] -> (
+      match (as_bytestring a, as_integer c) with
+      | Some xs, Some k -> Ok (bs_rotate xs (Z.to_int k))
+      | _ -> Error (Step_fail "rotateByteString: expected bytestring and integer"))
+  | Uplc_ast.TestBitByteString, [ a; c ] -> (
+      match (as_bytestring a, as_integer c) with
+      | Some xs, Some i when Z.sign i >= 0 ->
+          Ok (VConst (Uplc_ast.Bool (bs_test_bit xs (Z.to_int i))))
+      | Some _, Some _ ->
+          Error (Step_fail "testBitByteString: negative bit index")
+      | _ ->
+          Error (Step_fail "testBitByteString: expected bytestring and index"))
+  | Uplc_ast.WriteBitByteString, [ a; c; d ] -> (
+      match (as_bytestring a, as_integer c, as_bool d) with
+      | Some xs, Some i, Some set when Z.sign i >= 0 ->
+          bs_set_bit (Bytes.copy xs) (Z.to_int i) set
+      | Some _, Some _, Some _ ->
+          Error (Step_fail "writeBitByteString: negative bit index")
+      | _ ->
+          Error
+            (Step_fail "writeBitByteString: expected bytestring, index and bool"))
+  | Uplc_ast.ReplicateByte, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some n, Some b ->
+          (* Negative count gives the empty bytestring (BS.replicate
+             semantics); the byte is two's complement mod 256. *)
+          let count = max 0 (Z.to_int n) in
+          Ok
+            (VConst (Uplc_ast.ByteString (Bytes.make count (byte_of_zint b))))
+      | _ -> Error (Step_fail "replicateByte: expected two integers"))
+  | Uplc_ast.IntegerToByteString, [ a; c; d ] -> (
+      match (as_bool a, as_integer c, as_integer d) with
+      | Some big_endian, Some width, Some v ->
+          integer_to_bytestring ~big_endian ~width:(Z.to_int width) v
+      | _ ->
+          Error
+            (Step_fail
+               "integerToByteString: expected bool, width and value integers"))
+  | Uplc_ast.ByteStringToInteger, [ a; c ] -> (
+      match (as_bool a, as_bytestring c) with
+      | Some big_endian, Some xs -> bytestring_to_integer ~big_endian xs
+      | _ -> Error (Step_fail "byteStringToInteger: expected bool and bytestring"))
+  (* ---- String family. The AST stores UPLC strings as their UTF-8
+     bytes (OCaml string), so encode is the identity and decode is
+     validation + identity. ---- *)
+  | Uplc_ast.AppendString, [ a; c ] -> (
+      match (as_string a, as_string c) with
+      | Some x, Some y -> Ok (VConst (Uplc_ast.String (x ^ y)))
+      | _ -> Error (Step_fail "appendString: non-string args"))
+  | Uplc_ast.EqualsString, [ a; c ] -> (
+      match (as_string a, as_string c) with
+      | Some x, Some y -> Ok (VConst (Uplc_ast.Bool (String.equal x y)))
+      | _ -> Error (Step_fail "equalsString: non-string args"))
+  | Uplc_ast.EncodeUtf8, [ a ] -> (
+      match as_string a with
+      | Some s -> Ok (VConst (Uplc_ast.ByteString (Bytes.of_string s)))
+      | _ -> Error (Step_fail "encodeUtf8: non-string arg"))
+  | Uplc_ast.DecodeUtf8, [ a ] -> (
+      match as_bytestring a with
+      | Some xs when valid_utf8 (Bytes.to_string xs) ->
+          Ok (VConst (Uplc_ast.String (Bytes.to_string xs)))
+      | Some _ -> Error (Step_fail "decodeUtf8: invalid UTF-8")
+      | _ -> Error (Step_fail "decodeUtf8: non-bytestring arg"))
+  (* ---- Unit / tracing ---- *)
+  | Uplc_ast.ChooseUnit, [ u; a; _ ] -> (
+      match u with
+      | VConst Uplc_ast.Unit -> Ok a
+      | _ -> Error (Step_fail "chooseUnit: non-unit arg"))
+  | Uplc_ast.Trace, [ _msg; a ] ->
+      (* Traces are diagnostics; the reference evaluator drops them and
+         yields the payload. No output is produced. *)
+      Ok a
+  (* ---- Data constructors / selectors still missing above ---- *)
+  | Uplc_ast.MkNilPairData, [ VConst Uplc_ast.Unit ] ->
+      Ok (VConst (Uplc_ast.List (Uplc_ast.TyPair (Uplc_ast.TyData, Uplc_ast.TyData), [])))
+  | Uplc_ast.MkNilPairData, _ ->
+      Error (Step_fail "mkNilPairData: expected unit")
+  | Uplc_ast.MkPairData, [ VConst (Uplc_ast.Data k); VConst (Uplc_ast.Data v) ] ->
+      Ok
+        (VConst
+           (Uplc_ast.Pair (Uplc_ast.TyData, Uplc_ast.TyData,
+             Uplc_ast.Data k, Uplc_ast.Data v)))
+  | Uplc_ast.MkPairData, _ ->
+      Error (Step_fail "mkPairData: expected two Data")
+  | Uplc_ast.ChooseData, [ d; c; m; l; i; by ] -> (
+      match d with
+      | VConst (Uplc_ast.Data (Uplc_ast.Constr _)) -> Ok c
+      | VConst (Uplc_ast.Data (Uplc_ast.Map _)) -> Ok m
+      | VConst (Uplc_ast.Data (Uplc_ast.DataList _)) -> Ok l
+      | VConst (Uplc_ast.Data (Uplc_ast.I _)) -> Ok i
+      | VConst (Uplc_ast.Data (Uplc_ast.B _)) -> Ok by
+      | _ -> Error (Step_fail "chooseData: non-Data scrutinee"))
   | _ ->
+      (* Unreachable for the builtins implemented above; arity support is
+         total, so landing here means an implemented builtin met an
+         argument shape it explicitly rejects only in code (a bug) or a
+         genuinely unhandled case. Unsupported builtins (crypto / BLS /
+         serialiseData) are intercepted in [eval] with a named reason. *)
       Error
         (Step_unsup
            (Printf.sprintf "Builtin %s (not in BE-009 residual fragment)"
@@ -325,14 +806,15 @@ let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
             | Ok xv ->
                 let acc' = acc @ [ xv ] in
                 let ar = builtin_arity b in
-                if ar < 0 then
-                  Error
-                    (Step_unsup
-                       (Printf.sprintf
-                          "Builtin %s (not in BE-009 residual fragment)"
-                          (Uplc_ast.string_of_builtin b)))
-                else if List.length acc' < ar then Ok (VBuiltin (b, acc'))
-                else if List.length acc' = ar then reduce_builtin b acc'
+                if List.length acc' < ar then Ok (VBuiltin (b, acc'))
+                else if List.length acc' = ar then (
+                  (* Arity is total; unsupported builtins (crypto / BLS /
+                     serialiseData) are named with their reason at
+                     saturation — a saturated application can never be
+                     reduced, so refuse it instead of reducing wrongly. *)
+                  match unsupported_reason b with
+                  | Some reason -> Error (Step_unsup reason)
+                  | None -> reduce_builtin b acc')
                 else Error (Step_fail "builtin: over-applied"))
         | Ok (VConst _) ->
             Error (Step_fail "applied non-function (constant)")

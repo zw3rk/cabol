@@ -1,7 +1,9 @@
-(** Source Map v3 format generator 
-    
-    Generates standard JavaScript Source Map v3 format with VLQ-encoded mappings
-*)
+(** Source Map v3 format {b writer} (generator).
+
+    Generates standard JavaScript Source Map v3 format with VLQ-encoded
+    mappings. The decoding half lives in
+    [Cabol_backend.Source_map_v3_reader]; the two deliberately no longer
+    share the name [Source_map_v3] across libraries. *)
 
 open Position_tracker
 

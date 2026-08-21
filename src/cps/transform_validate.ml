@@ -36,6 +36,36 @@ let is_empty_literal_operand = function
   | OpLiteral "" -> true
   | _ -> false
 
+(** {2 Plutus V3 Bound closure decoding}
+
+    A Plutus [Bound] is [Constr 0 [Extended, Closure]] where [Closure]
+    is a Data boolean ([Constr 1 [] = True] closed / inclusive,
+    [Constr 0 [] = False] strict / exclusive). The time validations
+    below used to read only the [Extended] finite value and treat every
+    bound as closed; the closure boolean was decoded by nothing in the
+    tree. It is now part of every bound comparison:
+
+    - effective inclusive lower endpoint = value + (closed ? 0 : 1)
+      (first POSIX millisecond a strict lower bound admits)
+    - effective inclusive upper endpoint = value − (closed ? 0 : 1)
+      (last POSIX millisecond a strict upper bound admits)
+
+    so [ValidateTimeAfter] accepts iff deadline < effective start,
+    [ValidateTimeBefore] iff effective end < expiry, and
+    [ValidateRangeEndAfter] iff deadline < effective end — exactly the
+    Plutus [Interval] bound comparisons rather than raw finite values. *)
+
+let bound_closure_flag ~(bound_fields : string) ~(prefix : string)
+    (inner : string -> Cps_ast.term) : Cps_ast.term =
+  bind_primop PTailList [ TVar bound_fields ] (prefix ^ "_cl_tail") (
+    bind_primop PHeadList [ TVar (prefix ^ "_cl_tail") ] (prefix ^ "_cl_data") (
+      bind_primop PUnConstrData [ TVar (prefix ^ "_cl_data") ] (prefix ^ "_cl_pair") (
+        bind_primop PFstPair [ TVar (prefix ^ "_cl_pair") ] (prefix ^ "_cl_tag") (
+          bind_primop PEq
+            [ TVar (prefix ^ "_cl_tag"); mk_value (VInt 1) ]
+            (prefix ^ "_closed")
+            (inner (prefix ^ "_closed"))))))
+
 let signatories_occurs_bound linkage_records =
   let target = Cabol_common.Plutus_v3.TxInfo.signatories in
   let rec search_entries entries =
@@ -298,7 +328,10 @@ let transform_validate ctx = function
   | ValidateTimeAfter id ->
       (* VALIDATE TIME-RANGE IS AFTER: check if tx valid range starts after timestamp.
          Extracts validRange (txInfo field 7) and navigates:
-         Interval → LowerBound → Extended → Finite time value. *)
+         Interval → LowerBound → Extended → Finite time value, then honors
+         the LowerBound closure boolean: deadline < effective start, where a
+         strict lower bound makes effective start = value + 1 (Plutus bound
+         comparison, not the raw finite value). *)
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -317,22 +350,31 @@ let transform_validate ctx = function
                           bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
                             bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
                               bind_primop PUnIData [TVar "time_val_data"] "time_range_start" (
-                                let dl_var = fresh_var "deadline" in
-                                let dl_is_data = Field_resolver.find_field_hierarchical
-                                  ctx.linkage_records ctx.linkage_param_names id <> None in
-                                TLet (dl_var, deadline_timestamp,
-                                  Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
-                                    let k = fresh_cont "validate_time" in
-                                    let cond_var = fresh_var "time_valid" in
-                                    TLetCont (k, [cond_var],
-                                      TIf (TVar cond_var,
-                                        mk_value VUnit,
-                                        TError "Transaction not valid yet"),
-                                      TPrimApp (PLt, [TVar dl_ref; TVar "time_range_start"], k)))))))))))))))))
+                                bound_closure_flag ~bound_fields:"time_lb_fields" ~prefix:"time_lb"
+                                  (fun lb_closed ->
+                                    bind_primop PAdd
+                                      [TVar "time_range_start"; TVar lb_closed]
+                                      "time_eff_start"
+                                      (let dl_var = fresh_var "deadline" in
+                                       let dl_is_data = Field_resolver.find_field_hierarchical
+                                         ctx.linkage_records ctx.linkage_param_names id <> None in
+                                       TLet (dl_var, deadline_timestamp,
+                                         Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
+                                           let k = fresh_cont "validate_time" in
+                                           let cond_var = fresh_var "time_valid" in
+                                           TLetCont (k, [cond_var],
+                                             TIf (TVar cond_var,
+                                               mk_value VUnit,
+                                               TError "Transaction not valid yet"),
+                                             TPrimApp (PLt, [TVar dl_ref; TVar "time_eff_start"], k)))))))))))))))))))
 
   | ValidateTimeBefore id ->
       (* VALIDATE TIME-RANGE IS BEFORE: check if tx valid range ends before timestamp.
-         Extracts validRange and navigates to UpperBound → Extended → Finite time. *)
+         Extracts validRange and navigates to UpperBound → Extended → Finite time,
+         then honors the UpperBound closure boolean: effective end < expiry, where
+         a strict upper bound (the Plutus default, e.g. [to t]) makes effective
+         end = value − 1. The raw-value comparison treated every upper bound as
+         closed — off by one millisecond against Plutus [to]-shaped ranges. *)
       let expiry_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -352,23 +394,31 @@ let transform_validate ctx = function
                             bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
                               bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
                                 bind_primop PUnIData [TVar "time_val_data"] "time_range_end" (
-                                  let exp_var = fresh_var "expiry" in
-                                  let exp_is_data = Field_resolver.find_field_hierarchical
-                                    ctx.linkage_records ctx.linkage_param_names id <> None in
-                                  TLet (exp_var, expiry_timestamp,
-                                    Transform_expr.maybe_unwrap_int exp_is_data exp_var (fun exp_ref ->
-                                      let k = fresh_cont "validate_time" in
-                                      let cond_var = fresh_var "time_valid" in
-                                      TLetCont (k, [cond_var],
-                                        TIf (TVar cond_var,
-                                          mk_value VUnit,
-                                          TError "Transaction expired"),
-                                        TPrimApp (PLt, [TVar "time_range_end"; TVar exp_ref], k))))))))))))))))))
+                                  bound_closure_flag ~bound_fields:"time_ub_fields" ~prefix:"time_ub"
+                                    (fun ub_closed ->
+                                      bind_primop PSub
+                                        [TVar "time_range_end"; TVar ub_closed]
+                                        "time_eff_end"
+                                        (let exp_var = fresh_var "expiry" in
+                                         let exp_is_data = Field_resolver.find_field_hierarchical
+                                           ctx.linkage_records ctx.linkage_param_names id <> None in
+                                         TLet (exp_var, expiry_timestamp,
+                                           Transform_expr.maybe_unwrap_int exp_is_data exp_var (fun exp_ref ->
+                                             let k = fresh_cont "validate_time" in
+                                             let cond_var = fresh_var "time_valid" in
+                                             TLetCont (k, [cond_var],
+                                               TIf (TVar cond_var,
+                                                 mk_value VUnit,
+                                                 TError "Transaction expired"),
+                                               TPrimApp (PLt, [TVar "time_eff_end"; TVar exp_ref], k))))))))))))))))))))
 
   | ValidateRangeEndAfter id ->
       (* VALIDATE VALIDITY-RANGE END IS AFTER: check if tx valid range upper
          bound is after a timestamp. This intentionally exposes the unsafe
-         upper-bound check used by the CTF vesting example. *)
+         upper-bound check used by the CTF vesting example. Honors the
+         UpperBound closure boolean: deadline < effective end, where a strict
+         upper bound (Plutus default) makes effective end = value − 1, so a
+         deadline equal to a strict upper bound is no longer "after" it. *)
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -388,18 +438,23 @@ let transform_validate ctx = function
                             bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
                               bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
                                 bind_primop PUnIData [TVar "time_val_data"] "time_range_end" (
-                                  let dl_var = fresh_var "deadline" in
-                                  let dl_is_data = Field_resolver.find_field_hierarchical
-                                    ctx.linkage_records ctx.linkage_param_names id <> None in
-                                  TLet (dl_var, deadline_timestamp,
-                                    Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
-                                      let k = fresh_cont "validate_time" in
-                                      let cond_var = fresh_var "time_valid" in
-                                      TLetCont (k, [cond_var],
-                                        TIf (TVar cond_var,
-                                          mk_value VUnit,
-                                          TError "Transaction validity range end is too early"),
-                                        TPrimApp (PLt, [TVar dl_ref; TVar "time_range_end"], k))))))))))))))))))
+                                  bound_closure_flag ~bound_fields:"time_ub_fields" ~prefix:"time_ub"
+                                    (fun ub_closed ->
+                                      bind_primop PSub
+                                        [TVar "time_range_end"; TVar ub_closed]
+                                        "time_eff_end"
+                                        (let dl_var = fresh_var "deadline" in
+                                         let dl_is_data = Field_resolver.find_field_hierarchical
+                                           ctx.linkage_records ctx.linkage_param_names id <> None in
+                                         TLet (dl_var, deadline_timestamp,
+                                           Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
+                                             let k = fresh_cont "validate_time" in
+                                             let cond_var = fresh_var "time_valid" in
+                                             TLetCont (k, [cond_var],
+                                               TIf (TVar cond_var,
+                                                 mk_value VUnit,
+                                                 TError "Transaction validity range end is too early"),
+                                               TPrimApp (PLt, [TVar dl_ref; TVar "time_eff_end"], k))))))))))))))))))))
 
 (** {2 ASSERT statement transforms}
 

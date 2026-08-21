@@ -9,7 +9,7 @@
   list_helpers
   position_tracker
   vlq_encoder
-  source_map_v3
+  source_map_v3_writer
   span_final_complete
   span_tree_enhanced
   span_flatten_stack

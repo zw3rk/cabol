@@ -298,12 +298,17 @@ let run_batch opts =
   let successes = List.filter (fun (_, ok, _) -> ok) results in
   let failures = List.filter (fun (_, ok, _) -> not ok) results in
   
-  Printf.eprintf "\nBatch compilation complete: %d/%d succeeded\n" 
+  Printf.eprintf "\nBatch compilation complete: %d/%d succeeded\n"
     (List.length successes) (List.length files);
-  
+
   if failures <> [] then begin
     Printf.eprintf "\nFailed files:\n";
     List.iter (fun (file, _, msg) ->
       Printf.eprintf "  %s: %s\n" file msg
-    ) failures
+    ) failures;
+    (* S7 exit-code honesty: a batch with any failed file must fail CI,
+       not report success. Previously this printed the failure summary and
+       returned normally, so `cabol batch` exited 0 even when every file
+       failed. *)
+    exit 1
   end
