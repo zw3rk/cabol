@@ -153,6 +153,110 @@ let test_value_sum_empty _ =
   | Ok _ -> assert_failure "expected Value scalar"
   | Error error -> assert_failure (R.string_of_error error)
 
+(** {1 Boolean reductions (&/ and |/) and sha256' -- previously accepted by
+    the type checker but unevaluable by the reference evaluator (review
+    2026-08-21)} *)
+
+let assert_boolean expected = function
+  | R.Scalar (R.Boolean actual) -> assert_equal expected actual
+  | _ -> assert_failure "expected boolean scalar"
+
+let boolean_vector values =
+  R.array ~element:T.Boolean ~axis:(T.Declared_row "rows")
+    (List.map (fun value -> R.Boolean value) values)
+
+let test_boolean_all_reduction _ =
+  let path = [ "rows"; "flag" ] in
+  let schema = custom_schema path T.Boolean (T.Declared_row "rows") in
+  let evaluate flags =
+    let env = environment [ (path, boolean_vector flags) ] in
+    match R.eval_checked_expr env (checked_expr ~schema "&/ rows`flag") with
+    | Ok value -> assert_boolean (List.for_all (fun v -> v) flags) value
+    | Error error -> assert_failure (R.string_of_error error)
+  in
+  evaluate [];
+  evaluate [ true ];
+  evaluate [ true; true; true ];
+  evaluate [ true; false; true ];
+  evaluate [ false ]
+
+let test_boolean_any_reduction _ =
+  let path = [ "rows"; "flag" ] in
+  let schema = custom_schema path T.Boolean (T.Declared_row "rows") in
+  let evaluate flags =
+    let env = environment [ (path, boolean_vector flags) ] in
+    match R.eval_checked_expr env (checked_expr ~schema "|/ rows`flag") with
+    | Ok value -> assert_boolean (List.exists (fun v -> v) flags) value
+    | Error error -> assert_failure (R.string_of_error error)
+  in
+  evaluate [];
+  evaluate [ false ];
+  evaluate [ false; false; false ];
+  evaluate [ false; true; false ];
+  evaluate [ true ]
+
+(* The Boolean-reduction payload is decoded, not assumed: a runtime payload
+   of the wrong scalar tag is refused by the projection walk with a located
+   type error, never folded into a wrong answer. *)
+let test_boolean_reduction_payload_type _ =
+  let path = [ "rows"; "flag" ] in
+  let schema = custom_schema path T.Boolean (T.Declared_row "rows") in
+  let env =
+    environment
+      [
+        ( path,
+          R.array ~element:T.Boolean ~axis:(T.Declared_row "rows")
+            [ R.Integer (Z.of_int 1) ] );
+      ]
+  in
+  match R.eval_checked_expr env (checked_expr ~schema "&/ rows`flag") with
+  | Error error ->
+      assert_bool ("payload type error expected, got: " ^ R.string_of_error error)
+        (contains ~needle:"KARD-E2103" (R.string_of_error error))
+  | Ok _ -> assert_failure "malformed payload must be refused"
+
+let test_sha256_of_string _ =
+  (* The digest is hex-encoded so it compares against a hex literal; the
+     value is the real sha256 of the preimage, via the same digestif-backed
+     helper the CEK evaluator uses. *)
+  let digest = Cabol_common.Sha256.hex_string "preimage" in
+  let sha256 source =
+    match R.eval_checked_expr (environment []) (checked_expr source) with
+    | Error error -> assert_failure (source ^ ": " ^ R.string_of_error error)
+    | Ok (R.Scalar (R.String actual)) -> actual
+    | Ok _ -> assert_failure (source ^ ": expected string scalar")
+  in
+  let actual = sha256 "sha256' \"preimage\"" in
+  assert_equal ~printer:(fun s -> s) digest actual;
+  assert_bool "digest is 64 hex characters" (String.length actual = 64);
+  (* A different preimage digests differently. *)
+  assert_bool "distinct preimages digest distinctly"
+    (digest <> sha256 "sha256' \"other\"")
+
+let test_sha256_operand_type _ =
+  (* The checked type says String but the runtime payload disagrees: the
+     evaluator decodes rather than assumes, and refuses with a located
+     error naming the operand. *)
+  let schema =
+    match
+      T.add_scalar_projection T.default_schema ~path:[ "rows"; "note" ]
+        ~element:T.String
+    with
+    | Error error -> assert_failure (T.string_of_schema_error error)
+    | Ok schema -> schema
+  in
+  let env = environment [ ([ "rows"; "note" ], R.scalar_integer (Z.of_int 1)) ] in
+  match
+    R.eval_checked_expr env (checked_expr ~schema "sha256' rows`note")
+  with
+  | Error error ->
+      (* The projection walk refuses the wrong runtime tag before the sha256
+         leg runs: decoded, never assumed. *)
+      assert_bool ("operand type error expected, got: " ^ R.string_of_error error)
+        (contains ~needle:"KARD-E2103" (R.string_of_error error)
+         && contains ~needle:"runtime scalar tag" (R.string_of_error error))
+  | Ok _ -> assert_failure "runtime-tag mismatch must be refused"
+
 let test_value_sum_with_asset _ =
   let asset =
     {
@@ -1252,6 +1356,12 @@ let suite =
          "reduction checked axis" >:: test_reduction_preserves_checked_axis;
          "value sum" >:: test_value_sum;
          "empty value sum" >:: test_value_sum_empty;
+         "boolean all reduction (&/)" >:: test_boolean_all_reduction;
+         "boolean any reduction (|/)" >:: test_boolean_any_reduction;
+         "boolean reduction payload is decoded" >::
+           test_boolean_reduction_payload_type;
+         "sha256' of a string" >:: test_sha256_of_string;
+         "sha256' operand is decoded" >:: test_sha256_operand_type;
          "value sum with asset" >:: test_value_sum_with_asset;
          "membership" >:: test_membership;
          "membership false" >:: test_membership_false;

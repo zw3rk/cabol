@@ -830,6 +830,54 @@ let rec eval_core resolve_name checked environment (cardinalities : cardinality_
           fail_at operand.source "KARD-E2102"
             (Printf.sprintf "value reduction got %s"
                (string_of_runtime runtime)))
+  | Typed.Checked_reduction ((Syntax.All | Syntax.Any) as reduction, operand),
+      Typed.Scalar Typed.Boolean ->
+      (* [&/] and [|/] over a Boolean vector. The type layer has accepted
+         them since the reduction types were introduced; the evaluator's
+         catch-all used to make every such program unevaluable, so a source
+         could pass checking and still never run. *)
+      let reduce payload =
+        (* All = for_all (early [false] on the first false, [true] at the
+           end); Any = exists (early [true] on the first true, [false] at
+           the end). In both cases the walk stops on a Boolean equal to
+           [is_any] with the result [is_any], and otherwise continues. *)
+        let is_any = reduction = Syntax.Any in
+        let rec walk = function
+          | [] -> Ok (not is_any)
+          | Boolean value :: rest ->
+              if value = is_any then Ok is_any else walk rest
+          | malformed :: _ ->
+              fail_at operand.source "KARD-E2103"
+                (Printf.sprintf
+                   "boolean reduction payload contains %s instead of Boolean"
+                   (string_of_scalar malformed))
+        in
+        walk payload
+      in
+      (match eval operand environment cardinalities with
+       | Error _ as error -> error
+       | Ok (Array array, cardinalities) ->
+           (match reduce array.payload with
+            | Error _ as error -> error
+            | Ok value -> Ok (Scalar (Boolean value), cardinalities))
+       | Ok (runtime, _) ->
+          fail_at operand.source "KARD-E2102"
+            (Printf.sprintf "boolean reduction got %s"
+               (string_of_runtime runtime)))
+  | Typed.Checked_sha256_of operand, Typed.Scalar Typed.String ->
+      (* sha256' re-hex-encodes so the digest can be compared against a hex
+         literal. Delegates to Cabol_common.Sha256 (digestif-backed), the
+         same implementation the CEK evaluator and the residual fragment
+         use; no hand-rolled cryptography. *)
+      (match eval operand environment cardinalities with
+       | Error _ as error -> error
+       | Ok (Scalar (String value), cardinalities) ->
+           Ok (Scalar (String (Cabol_common.Sha256.hex_string value)),
+               cardinalities)
+       | Ok (runtime, _) ->
+           fail_at operand.source "KARD-E2102"
+             (Printf.sprintf "sha256' operand got %s"
+                (string_of_runtime runtime)))
   | Typed.Checked_greater_equal (left, right), Typed.Scalar Typed.Boolean ->
       (* Evaluate operands left to right and thread the accumulated
          cardinality constraints through both, so an operand that resolves a
