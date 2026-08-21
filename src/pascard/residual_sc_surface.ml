@@ -698,11 +698,9 @@ let parse_legs (src : string) : parse_result =
             ("residual SC surface: residual keywords but no valid legs", None)
         else Not_residual
 
-(** FC04 bound: the same eight-element ceiling the other bounded walks use. *)
-let mint_bound = 8
-
 (** Compile the FC04 minting legs into one residual; they compose through the
-    fragment success continuation and the purpose gate excludes Spending. *)
+    fragment success continuation and the purpose gate excludes Spending.
+    No author MAX: the mint Value / input list is walked until null. *)
 let compile_mint ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
@@ -725,7 +723,7 @@ let compile_mint ?(residual_mode = Arts.Residual) (legs : leg list) :
     else
       get
         (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ~max_policies:mint_bound ~site:(site "fc04-mint-one" 2)
+           ?max_policies:None ~site:(site "fc04-mint-one" 2)
            ~reject:"pascard: policy must mint exactly one token" ~success:inner)
   in
   let with_authority inner =
@@ -737,7 +735,7 @@ let compile_mint ?(residual_mode = Arts.Residual) (legs : leg list) :
     | Some (tx_id, index) ->
         get
           (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
              ~site:(site "fc04-authority" 3)
              ~reject:"pascard: authority reference must be spent exactly once"
              ~success:inner)

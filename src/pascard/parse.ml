@@ -154,7 +154,11 @@ let rec rewrite_cardano_bools (env : (string * expr) list) (s : stmt) : stmt =
       let e' = subst_cardano_expr env e in
       (match cardano_polarity e' with
       | Some _ -> rewrite_cardano_bools ((x, e') :: env) body
-      | None -> Let (x, e', rewrite_cardano_bools env body))
+      | None ->
+          (* A non-Cardano [let] shadows any outer Cardano binding of [x].
+             Keeping [env] would substitute SignedBy through
+             [let ok := false]. *)
+          Let (x, e', rewrite_cardano_bools (List.remove_assoc x env) body))
   | If (c, t, e) -> (
       let c' = subst_cardano_expr env c in
       let t' = rewrite_cardano_bools env t in
