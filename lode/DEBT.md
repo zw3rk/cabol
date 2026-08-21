@@ -522,3 +522,53 @@ teaching validity checks are deliberately untouched — the ScriptContext
 ABI migration is a later wave that owns those modules. Their
 validity-lower checks remain integer-pair teaching shape with no closure
 booleans until then.
+
+### DEBT-SURF1: flagship_envelope pascard↔karda fully diverged (no shared core)
+
+`src/pascard/flagship_envelope.ml` (620 lines) and
+`src/karda/flagship_envelope.ml` (703 lines) are forks in name only —
+~1,300 diff lines. They no longer share a type vocabulary (pascard:
+`expectation`/`metric`/`report` over `Flagship_process`; karda:
+`decision`/`exunits`/`evidence` with its own inline waitpid/timeout loop),
+and each embeds its FE's fixture sources and eval plumbing. Their report
+shapes are consumed directly by `test/pascard` and `test/karda`
+respectively.
+
+Unification is deferred because a behavior-preserving extraction needs
+edits on the karda side (frozen this wave: karda is done) plus a
+parameterization wide enough to carry both report shapes — the churn would
+land in test suites with zero artifact-level payoff. Migration sketch,
+once karda reopens: (1) extract the shared core both already implement —
+temp-file management, subprocess-with-timeout, pluc argv construction,
+cost-line parsing, size metrics (text/compact/flat/double-cbor) — into a
+`src/backend` harness module (see DEBT-SURF2, same seam); (2) reduce each
+FE's envelope to its fixture table + report codec; (3) migrate the karda
+suite's string pins in the same commit, never after.
+
+### DEBT-SURF2: pluc subprocess + cost-parsing harness triplicated with policy drift
+
+Three harnesses run `pluc` and parse its cost output:
+
+- `src/adabasic/basic_signer_envelope.ml` (`run_pluc` + `parse_cost_line`,
+  argv `timeout 20s pluc --timeout 15`, byte-capped input,
+  measurement-error taxonomy consumed by its envelope type);
+- `src/adabasic/basic_pluc_measurement.ml` (`run_pluc` + a byte-identical
+  second `parse_cost_line` — the two AdaBasic copies have already drifted
+  only in annotations, but scan costs in reverse line order);
+- `src/pascard/flagship_process.ml` + `measurement_tools.ml`
+  (`cost_from_output`, argv `timeout -k 2s 20s pluc --timeout 15`, and a
+  timeout normalizer that hard-clamps every caller timeout to 5.0s — the
+  clamp is owned by a separate later wave and was deliberately not
+  touched here).
+
+Deferred rather than extracted into `src/backend` now because the
+harnesses differ exactly where policy lives: timeout budget and clamping
+(a later wave owns the pascard clamp value), argv spelling, output caps,
+and the error/cost result types each FE's tests pattern-match. A shared
+module parameterized over all of those would be designed around policy in
+flux. When the clamp wave lands, extract one `Backend_pluc` with: a pure
+`parse_cost_line : string -> (int * int) option` (one canonical scan
+order), an argv builder taking the timeout policy as data, and the
+subprocess loop (karda's `flagship_envelope` inline loop is the fourth
+caller — see DEBT-SURF1); then delete the three private copies in the
+same commit.
