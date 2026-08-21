@@ -458,17 +458,15 @@ let checked_projection expression element expected_axis expected_bound environme
                        (Array array,
                         (array.axis, List.length array.payload) :: cardinalities))))
 
-let rec eval checked environment (cardinalities : cardinality_state) =
+let rec eval_core resolve_name checked environment (cardinalities : cardinality_state) =
+  let eval = eval_core resolve_name in
   match checked.Typed.form, checked.Typed.typ with
   | Typed.Checked_string_literal value, Typed.Scalar Typed.String ->
       Ok (Scalar (String value), cardinalities)
   | Typed.Checked_integer_literal value, Typed.Scalar Typed.Integer ->
       Ok (Scalar (Integer value), cardinalities)
   | Typed.Checked_name name, _ ->
-      (match find [ name ] environment with
-       | Some value -> Ok (value, cardinalities)
-       | None -> fail_at checked.source "KARD-E2101"
-           (Printf.sprintf "missing runtime binding `%s`" name))
+      resolve_name environment name checked.source cardinalities
   | Typed.Checked_array_literal values, Typed.Shaped_array (element, shape) ->
       let rec collect payload cards = function
         | [] ->
@@ -833,26 +831,38 @@ let rec eval checked environment (cardinalities : cardinality_state) =
             (Printf.sprintf "value reduction got %s"
                (string_of_runtime runtime)))
   | Typed.Checked_greater_equal (left, right), Typed.Scalar Typed.Boolean ->
-      (match eval left environment cardinalities, eval right environment cardinalities with
-       | Error error, _ | _, Error error -> Error error
-       | Ok (Scalar (Integer left), cards), Ok (Scalar (Integer right), _) ->
-           Ok (Scalar (Boolean (Z.geq left right)), cards)
-       | Ok (Scalar (Lovelace left), cards),
-         Ok (Scalar (Lovelace right), _) ->
-           Ok
-             (Scalar
-                (Boolean
-                   (Cabol_kernel.Types.Lovelace.compare left right >= 0)), cards)
-       | Ok (Scalar (Posix_time left), cards),
-         Ok (Scalar (Posix_time right), _) ->
-           Ok
-             (Scalar
-                (Boolean
-                   (Cabol_kernel.Types.Posix_time.compare left right >= 0)), cards)
-       | Ok (left, _), Ok (right, _) ->
-           fail_at checked.source "KARD-E2013"
-             (Printf.sprintf "comparison got %s and %s"
-                (string_of_runtime left) (string_of_runtime right)))
+      (* Evaluate operands left to right and thread the accumulated
+         cardinality constraints through both, so an operand that resolves a
+         forward binding (e.g. a reduction) cannot drop or restart the
+         cardinality recorded by an earlier operand. *)
+      (match eval left environment cardinalities with
+       | Error error -> Error error
+       | Ok (left_runtime, cards) ->
+           (match eval right environment cards with
+            | Error error -> Error error
+            | Ok (right_runtime, final_cards) ->
+                (match left_runtime, right_runtime with
+                 | Scalar (Integer left_value), Scalar (Integer right_value) ->
+                     Ok (Scalar (Boolean (Z.geq left_value right_value)), final_cards)
+                 | Scalar (Lovelace left_value), Scalar (Lovelace right_value) ->
+                     Ok
+                       (Scalar
+                          (Boolean
+                             (Cabol_kernel.Types.Lovelace.compare left_value right_value
+                                >= 0)),
+                        final_cards)
+                 | Scalar (Posix_time left_value), Scalar (Posix_time right_value) ->
+                     Ok
+                       (Scalar
+                          (Boolean
+                             (Cabol_kernel.Types.Posix_time.compare left_value right_value
+                                >= 0)),
+                        final_cards)
+                 | left_runtime, right_runtime ->
+                     fail_at checked.source "KARD-E2013"
+                       (Printf.sprintf "comparison got %s and %s"
+                          (string_of_runtime left_runtime)
+                          (string_of_runtime right_runtime)))))
   | Typed.Checked_boolean_and (left, right), Typed.Scalar Typed.Boolean ->
       (match eval left environment cardinalities with
        | Error _ as error -> error
@@ -936,41 +946,109 @@ let rec eval checked environment (cardinalities : cardinality_state) =
       fail_at checked.source "KARD-E2107"
        "inconsistent checked expression form"
 
+(* Resolution used when no program-local resolver is active, e.g. by
+   [eval_checked_expr].  It preserves the original external-environment
+   behavior for [Checked_name]. *)
+let default_resolve environment name (expression : Syntax.expr Syntax.located) cardinalities
+    =
+  match find [ name ] environment with
+  | Some value -> Ok (value, cardinalities)
+  | None ->
+      Error
+        { code = "KARD-E2101";
+          span = expression.Syntax.span;
+          message = Printf.sprintf "missing runtime binding `%s`" name }
+
 let eval_checked_expr environment checked =
-  match eval checked environment [] with
+  match eval_core default_resolve checked environment [] with
   | Error _ as error -> error
   | Ok (runtime, _) -> Ok runtime
 
+(* Per-invocation dependency memo for [eval_checked_program_result].  An entry
+   absent from [entries] is [Unseen]; [Visiting] marks a binding whose value is
+   currently being evaluated, so a re-entry is a forged binding cycle; [Done]
+   caches a fully evaluated binding so it is never recomputed within the
+   invocation.  The record is allocated fresh per invocation and never escapes
+   it, so concurrent invocations (e.g. across OCaml 5 [Domain]s) each carry an
+   independent memo and need no global lock. *)
+type binding_state =
+  | Visiting
+  | Done of runtime
+
+type binding_memo = { mutable entries : (string * binding_state) list }
+
+(* Resolve a [Checked_name] against a checked program's binding set on demand.
+   A [Done] binding is returned from the memo while retaining the caller's
+   accumulated cardinality constraints; a first-time binding is evaluated with
+   the current cardinality threaded through it, then cached.  A name that is
+   neither a program binding nor present in the external environment falls back
+   to the same controlled [KARD-E2101] used when no resolver is active. *)
+let rec program_resolve (memo : binding_memo) bindings environment name
+    (expression : Syntax.expr Syntax.located) cardinalities =
+  match List.assoc_opt name memo.entries with
+  | Some (Done value) -> Ok (value, cardinalities)
+  | Some Visiting ->
+      Error
+        { code = "KARD-E2208";
+          span = expression.Syntax.span;
+          message = Printf.sprintf "binding cycle involving `%s`" name }
+  | None ->
+      (match List.assoc_opt name bindings with
+       | Some value ->
+           memo.entries <- (name, Visiting) :: memo.entries;
+           (match eval_core (program_resolve memo bindings) value environment cardinalities with
+            | Error _ as error -> error
+            | Ok (runtime, cardinalities) ->
+                memo.entries <- (name, Done runtime) :: memo.entries;
+                Ok (runtime, cardinalities))
+       | None -> default_resolve environment name expression cardinalities)
+
 let eval_checked_program_result environment program =
+  let bindings =
+    List.filter_map
+      (function
+       | Typed.Checked_binding binding ->
+           Some
+             (binding.Typed.source_binding.Syntax.node.name.Syntax.node,
+              binding.Typed.value)
+       | Typed.Checked_require _ -> None)
+      program
+  in
+  let memo = { entries = [] } in
+  let resolve = program_resolve memo bindings in
+  (* Traverse the checked statements in source order to build the returned
+     binding list; on-demand resolution and the memo determine each value, not
+     the traversal order.  The external [environment] feeds projections and the
+     collision check; program bindings are never read back out of it. *)
   let rec loop results local_environment cardinalities = function
     | [] -> Ok { bindings = List.rev results; decision = Accepted }
     | Typed.Checked_binding binding :: rest ->
-       (match eval binding.Typed.value local_environment cardinalities with
-        | Error _ as error -> error
-        | Ok (value, cardinalities) ->
-            (match add local_environment
-                     ~path:[ binding.Typed.source_binding.Syntax.node.name.Syntax.node ]
-                     value with
-             | Error _ as error -> error
-             | Ok local_environment ->
-                 loop
-                   ({ name = binding.Typed.source_binding.Syntax.node.name.Syntax.node;
-                      value } :: results)
-                   local_environment cardinalities rest))
+        let name = binding.Typed.source_binding.Syntax.node.name.Syntax.node in
+        (match
+           resolve environment name binding.Typed.value.Typed.source cardinalities
+         with
+         | Error _ as error -> error
+         | Ok (value, cardinalities) ->
+             (match add local_environment ~path:[ name ] value with
+              | Error _ as error -> error
+              | Ok local_environment ->
+                  loop ({ name; value } :: results) local_environment cardinalities rest))
     | Typed.Checked_require require :: rest ->
         if rest <> [] then
           fail_at require.predicate.source "KARD-E2205"
             "require must be the terminal statement"
         else
-          (match eval require.predicate local_environment cardinalities with
+          (match eval_core resolve require.predicate environment cardinalities with
            | Error _ as error -> error
            | Ok (Scalar (Boolean true), _) ->
                Ok { bindings = List.rev results; decision = Accepted }
            | Ok (Scalar (Boolean false), _) ->
                Ok { bindings = List.rev results;
-                    decision = Rejected {
-                      message = require.source_require.Syntax.node.message.Syntax.node;
-                      span = require.source_require.Syntax.span } }
+                    decision =
+                      Rejected
+                        { message =
+                            require.source_require.Syntax.node.message.Syntax.node;
+                          span = require.source_require.Syntax.span } }
            | Ok (runtime, _) ->
                fail_at require.predicate.source "KARD-E2206"
                  (Printf.sprintf "require predicate evaluated to %s"

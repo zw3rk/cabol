@@ -929,9 +929,324 @@ let test_checked_lookup_errors_are_precise_and_deterministic _ =
        "karda syntax line 1, column 43-line 1, column 43: expected an integer"
        (S.string_of_parse_error error)
 
+(* ===== K-P0-REF: dependency-directed reference evaluation ===== *)
+
+let program_checked ?(schema = T.default_schema) source =
+  match S.parse source with
+  | Error error -> assert_failure (S.string_of_parse_error error)
+  | Ok source ->
+      (match T.check_program ~schema source with
+       | Ok checked -> checked
+       | Error error -> assert_failure (T.string_of_error error))
+
+let binding_value name bindings =
+  match List.find_opt (fun binding -> binding.R.name = name) bindings with
+  | Some binding -> binding.R.value
+  | None -> assert_failure ("missing binding " ^ name)
+
+let assert_boolean expected = function
+  | R.Scalar (R.Boolean actual) -> assert_equal expected actual
+  | other -> assert_failure ("expected boolean, got " ^ R.string_of_runtime other)
+
+let assert_integer_runtime expected = function
+  | R.Scalar (R.Integer actual) -> assert_equal expected actual
+  | other -> assert_failure ("expected integer, got " ^ R.string_of_runtime other)
+
+let two_projection_schema path_a element_a path_b element_b axis =
+  match T.add_projection T.default_schema ~path:path_a ~element:element_a ~axis with
+  | Ok schema ->
+      (match T.add_projection schema ~path:path_b ~element:element_b ~axis with
+       | Ok schema -> schema
+       | Error error -> assert_failure (T.string_of_schema_error error))
+  | Error error -> assert_failure (T.string_of_schema_error error)
+
+let checked_name_expr referent span =
+  { T.source = { node = S.Name referent; span };
+    T.typ = T.Scalar T.Boolean;
+    T.form = T.Checked_name referent }
+
+let span_of ~line ~start_column ~end_column : S.span =
+  { start_pos = { line; column = start_column };
+    end_pos = { line; column = end_column } }
+
+let checked_name_binding ~name ~name_span ~value =
+  let source_binding =
+    { S.node = { S.name = { S.node = name; S.span = name_span };
+                 S.value = value.T.source };
+      S.span = name_span }
+  in
+  T.Checked_binding { source_binding; value }
+
+(* 1. One-step forward dependency: [b] depends on a later [a]. *)
+let test_forward_dependency_one_step _ =
+  let checked = program_checked "b: a >= 1\na: 1\nrequire[\"ok\"] b" in
+  (match R.eval_checked_program_result (environment []) checked with
+   | Ok { R.bindings; decision = R.Accepted } ->
+       assert_equal [ "b"; "a" ] (List.map (fun b -> b.R.name) bindings);
+       assert_boolean true (binding_value "b" bindings);
+       assert_integer_runtime (Z.of_int 1) (binding_value "a" bindings)
+   | Ok _ -> assert_failure "expected Accepted decision"
+   | Error error -> assert_failure (R.string_of_error error))
+
+(* 2. Multi-hop forward dependency: c -> b -> a. *)
+let test_forward_dependency_multi_hop _ =
+  let checked =
+    program_checked "c: b >= 1\nb: a\na: 2\nrequire[\"ok\"] c"
+  in
+  (match R.eval_checked_program_result (environment []) checked with
+   | Ok { R.bindings; decision = R.Accepted } ->
+       assert_equal [ "c"; "b"; "a" ] (List.map (fun b -> b.R.name) bindings);
+       assert_boolean true (binding_value "c" bindings);
+       assert_integer_runtime (Z.of_int 2) (binding_value "b" bindings);
+       assert_integer_runtime (Z.of_int 2) (binding_value "a" bindings)
+   | Ok _ -> assert_failure "expected Accepted decision"
+   | Error error -> assert_failure (R.string_of_error error))
+
+(* 3. Diamond dependency: top joins two peers that share one base. *)
+let test_forward_dependency_diamond _ =
+  let checked =
+    program_checked
+      "top: left >= right\nleft: base\nright: base\nbase: 3\nrequire[\"ok\"] top"
+  in
+  (match R.eval_checked_program_result (environment []) checked with
+   | Ok { R.bindings; decision = R.Accepted } ->
+       assert_equal [ "top"; "left"; "right"; "base" ]
+         (List.map (fun b -> b.R.name) bindings);
+       assert_boolean true (binding_value "top" bindings);
+       assert_integer_runtime (Z.of_int 3) (binding_value "left" bindings);
+       assert_integer_runtime (Z.of_int 3) (binding_value "right" bindings);
+       assert_integer_runtime (Z.of_int 3) (binding_value "base" bindings)
+   | Ok _ -> assert_failure "expected Accepted decision"
+   | Error error -> assert_failure (R.string_of_error error))
+
+(* 4. Terminal require over a forward dependency (Accepted and Rejected). *)
+let test_require_over_forward_dependency _ =
+  let accept =
+    program_checked
+      "gate: limit >= amount\nlimit: 5\namount: 3\nrequire[\"insufficient\"] gate"
+  in
+  let reject =
+    program_checked
+      "gate: limit >= amount\nlimit: 5\namount: 10\nrequire[\"insufficient\"] gate"
+  in
+  (match R.eval_checked_program_result (environment []) accept with
+   | Ok { R.decision = R.Accepted; _ } -> ()
+   | Ok _ -> assert_failure "expected forward require to be accepted"
+   | Error error -> assert_failure (R.string_of_error error));
+  match R.eval_checked_program_result (environment []) reject with
+  | Ok { R.decision = R.Rejected { message; span }; _ } ->
+      assert_equal ~printer:(fun s -> s) "insufficient" message;
+      assert_equal ~printer:(fun s -> s) "line 4, column 1-line 4, column 29"
+        (S.string_of_span span)
+  | Ok _ -> assert_failure "expected forward require to be rejected"
+  | Error error -> assert_failure (R.string_of_error error)
+
+(* 5. Ordered control: an already-topological program keeps its source order. *)
+let test_ordered_control_remains _ =
+  let checked = program_checked "a: 1\nb: a >= 1\nrequire[\"ok\"] b" in
+  (match R.eval_checked_program_result (environment []) checked with
+   | Ok { R.bindings; decision = R.Accepted } ->
+       assert_equal [ "a"; "b" ] (List.map (fun b -> b.R.name) bindings);
+       assert_integer_runtime (Z.of_int 1) (binding_value "a" bindings);
+       assert_boolean true (binding_value "b" bindings)
+   | Ok _ -> assert_failure "expected Accepted decision"
+   | Error error -> assert_failure (R.string_of_error error))
+
+(* 6. Checker cycle rejection: a cyclic source is still KARD-E2008. *)
+let test_checker_rejects_source_cycle _ =
+  (match S.parse "a: b\nb: a\nrequire[\"ok\"] a" with
+   | Error error -> assert_failure (S.string_of_parse_error error)
+   | Ok source ->
+       (match T.check_program source with
+        | Error error -> assert_equal ~printer:(fun s -> s) "KARD-E2008" error.T.code
+        | Ok _ -> assert_failure "expected checker to reject the source cycle"))
+
+(* 7. Forged checked cycle: controlled KARD-E2208 at the re-entered name. *)
+let test_forged_checked_cycle_is_controlled _ =
+  let span_a_value = span_of ~line:1 ~start_column:5 ~end_column:6 in
+  let span_b_value = span_of ~line:2 ~start_column:5 ~end_column:6 in
+  let program =
+    [
+      checked_name_binding ~name:"a"
+        ~name_span:(span_of ~line:1 ~start_column:1 ~end_column:2)
+        ~value:(checked_name_expr "b" span_a_value);
+      checked_name_binding ~name:"b"
+        ~name_span:(span_of ~line:2 ~start_column:1 ~end_column:2)
+        ~value:(checked_name_expr "a" span_b_value);
+    ]
+  in
+  let first =
+    match R.eval_checked_program_result (environment []) program with
+    | Ok _ -> assert_failure "forged cycle was accepted"
+    | Error error -> error
+  in
+  assert_equal ~printer:(fun s -> s) "KARD-E2208" first.R.code;
+  assert_equal ~printer:(fun s -> s) "binding cycle involving `a`" first.R.message;
+  assert_equal ~printer:(fun s -> s) "line 2, column 5-line 2, column 6"
+    (S.string_of_span first.R.span);
+  let second =
+    match R.eval_checked_program_result (environment []) program with
+    | Ok _ -> assert_failure "forged cycle was accepted on repeat"
+    | Error error -> error
+  in
+  assert_equal (R.string_of_error first) (R.string_of_error second)
+
+(* 8. Source-order independence: two acyclic permutations of one graph. *)
+let test_source_order_independence _ =
+  let check source names =
+    let checked = program_checked source in
+    (match R.eval_checked_program_result (environment []) checked with
+     | Ok { R.bindings; decision = R.Accepted } ->
+         assert_equal names (List.map (fun b -> b.R.name) bindings);
+         assert_integer_runtime (Z.of_int 1) (binding_value "a" bindings);
+         assert_boolean true (binding_value "b" bindings)
+     | Ok _ -> assert_failure "expected Accepted decision"
+     | Error error -> assert_failure (R.string_of_error error))
+  in
+  check "b: a >= 1\na: 1\nrequire[\"ok\"] b" [ "b"; "a" ];
+  check "a: 1\nb: a >= 1\nrequire[\"ok\"] b" [ "a"; "b" ]
+
+let rows_amount_schema () =
+  custom_schema [ "rows"; "amount" ] T.Integer (T.Declared_row "rows")
+
+let rows_amount_environment amounts =
+  environment
+    [
+      ( [ "rows"; "amount" ],
+        R.array ~element:T.Integer ~axis:(T.Declared_row "rows")
+          (List.map (fun value -> R.Integer value) amounts) );
+    ]
+
+(* 9. Repeated no-state control: accept, reject, accept over one program. *)
+let test_repeated_evaluation_no_state _ =
+  let checked =
+    program_checked ~schema:(rows_amount_schema ())
+      "gate: limit >= payload\nlimit: 5\npayload: +/ rows`amount\nrequire[\"insufficient\"] gate"
+  in
+  let expect_accept env label =
+    match R.eval_checked_program_result env checked with
+    | Ok { R.decision = R.Accepted; _ } -> ()
+    | Ok _ -> assert_failure (label ^ ": expected Accepted")
+    | Error error -> assert_failure (label ^ ": " ^ R.string_of_error error)
+  in
+  let expect_reject env label =
+    match R.eval_checked_program_result env checked with
+    | Ok { R.decision = R.Rejected { message; _ }; _ } ->
+        assert_equal ~printer:(fun s -> s) "insufficient" message
+    | Ok _ -> assert_failure (label ^ ": expected Rejected")
+    | Error error -> assert_failure (label ^ ": " ^ R.string_of_error error)
+  in
+  expect_accept (rows_amount_environment [ Z.of_int 3 ]) "first accept";
+  expect_reject (rows_amount_environment [ Z.of_int 10 ]) "reject";
+  expect_accept (rows_amount_environment [ Z.of_int 3 ]) "second accept"
+
+(* 10. Concurrent no-state control: one program across several Domains. *)
+let test_concurrent_evaluation_no_state _ =
+  let checked =
+    program_checked ~schema:(rows_amount_schema ())
+      "gate: limit >= payload\nlimit: 5\npayload: +/ rows`amount\nrequire[\"insufficient\"] gate"
+  in
+  let accept_env = rows_amount_environment [ Z.of_int 3 ] in
+  let reject_env = rows_amount_environment [ Z.of_int 10 ] in
+  let domains =
+    Array.init 8 (fun i ->
+        let env = if i land 1 = 0 then accept_env else reject_env in
+        Domain.spawn (fun () ->
+            match R.eval_checked_program_result env checked with
+            | Ok { R.decision = R.Accepted; _ } -> Ok (i, true)
+            | Ok { R.decision = R.Rejected { message; _ }; _ } ->
+                Ok (i, String.equal message "insufficient")
+            | Error error -> Error (Printf.sprintf "domain %d: %s" i (R.string_of_error error))))
+  in
+  Array.iter
+    (fun domain ->
+      match Domain.join domain with
+      | Ok (i, ok) -> assert_bool (Printf.sprintf "domain %d result mismatch" i) ok
+      | Error message -> assert_failure message)
+    domains
+
+(* 11. Eager-operand cardinality threading: [0 >= later] must thread
+       cardinality forward so a later peer projection conflicts. *)
+let test_eager_operand_cardinality_threading _ =
+  let schema =
+    two_projection_schema [ "rows"; "amount" ] T.Integer
+      [ "rows"; "flags" ] T.Integer (T.Declared_row "rows")
+  in
+  let checked =
+    program_checked ~schema
+      "first: 0 >= later\nlater: +/ rows`amount\nother: rows`flags"
+  in
+  let env =
+    environment
+      [
+        ( [ "rows"; "amount" ],
+          R.array ~element:T.Integer ~axis:(T.Declared_row "rows")
+            [ R.Integer (Z.of_int 1); R.Integer (Z.of_int 2) ] );
+        ( [ "rows"; "flags" ],
+          R.array ~element:T.Integer ~axis:(T.Declared_row "rows") [] );
+      ]
+  in
+  match R.eval_checked_program_result env checked with
+  | Error error -> assert_equal ~printer:(fun s -> s) "KARD-E2105" error.R.code
+  | Ok _ -> assert_failure "expected cardinality mismatch KARD-E2105"
+
+(* 12. Missing/collision compatibility: KARD-E2001, forged KARD-E2101,
+       projection-not-binding, and external root collision KARD-E2106. *)
+let test_missing_and_collision_compatibility _ =
+  (* unknown source name remains a checker KARD-E2001 *)
+  (match S.parse "a: b\nrequire[\"ok\"] a" with
+   | Error error -> assert_failure (S.string_of_parse_error error)
+   | Ok source ->
+       (match T.check_program source with
+        | Error error -> assert_equal ~printer:(fun s -> s) "KARD-E2001" error.T.code
+        | Ok _ -> assert_failure "expected unknown name KARD-E2001"));
+  (* forged missing Checked_name returns controlled KARD-E2101 *)
+  let ghost =
+    checked_name_binding ~name:"a"
+      ~name_span:(span_of ~line:1 ~start_column:1 ~end_column:2)
+      ~value:
+        (checked_name_expr "ghost"
+           (span_of ~line:1 ~start_column:5 ~end_column:10))
+  in
+  (match R.eval_checked_program_result (environment []) [ ghost ] with
+   | Error error -> assert_equal ~printer:(fun s -> s) "KARD-E2101" error.R.code
+   | Ok _ -> assert_failure "expected forged missing Checked_name KARD-E2101");
+  (* a missing external Checked_projection is not treated as a program binding *)
+  (match
+     R.eval_checked_program_result (environment [])
+       (program_checked "a: tx`outputs`value")
+   with
+   | Error error -> assert_equal ~printer:(fun s -> s) "KARD-E2101" error.R.code
+   | Ok _ -> assert_failure "expected missing projection KARD-E2101");
+  (* an external root path colliding with a program binding remains KARD-E2106 *)
+  let colliding =
+    environment [ ([ "a" ], R.scalar_string "external") ]
+  in
+  (match
+     R.eval_checked_program_result colliding
+       (program_checked "a: 1\nrequire[\"ok\"] a")
+   with
+   | Error error -> assert_equal ~printer:(fun s -> s) "KARD-E2106" error.R.code
+   | Ok _ -> assert_failure "expected root path collision KARD-E2106")
+
 let suite =
   "karda reference"
   >::: [
+         (* ---- K-P0-REF: dependency-directed reference evaluation ---- *)
+         "forward dependency one step" >:: test_forward_dependency_one_step;
+         "forward dependency multi hop" >:: test_forward_dependency_multi_hop;
+         "forward dependency diamond" >:: test_forward_dependency_diamond;
+         "require over forward dependency" >:: test_require_over_forward_dependency;
+         "ordered control remains" >:: test_ordered_control_remains;
+         "checker rejects source cycle" >:: test_checker_rejects_source_cycle;
+         "forged checked cycle controlled" >:: test_forged_checked_cycle_is_controlled;
+         "source order independence" >:: test_source_order_independence;
+         "repeated evaluation no state" >:: test_repeated_evaluation_no_state;
+         "concurrent evaluation no state" >:: test_concurrent_evaluation_no_state;
+         "eager operand cardinality threading"
+           >:: test_eager_operand_cardinality_threading;
+         "missing and collision compatibility"
+           >:: test_missing_and_collision_compatibility;
          "integer sum" >:: test_integer_sum;
          "integer sum edge cases" >:: test_integer_sum_edge_cases;
          "reduction checked axis" >:: test_reduction_preserves_checked_axis;
