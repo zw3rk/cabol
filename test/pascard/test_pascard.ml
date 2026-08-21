@@ -3237,6 +3237,26 @@ let test_signed_by_let_shadowing _ =
       assert_failure "shadowed ok := false must reject"
   | Error m -> assert_failure ("shadowed let host_eval: " ^ m)
 
+let test_signed_by_repeated_let_shadowing _ =
+  let src =
+    membership_bool_source
+      [ "let ok := ctx.tx.SignedBy(beneficiary);";
+        "let ok := ctx.tx.SignedBy(beneficiary);";
+        "let ok := false;";
+        "if not ok then reject" ]
+  in
+  let p = parse_membership src in
+  (match Pascard.Lower.lower_program p with
+   | Ok (Pascard.Lower.Cardano _) ->
+       assert_failure
+         "two SignedBy lets then false must not revive the first SignedBy"
+   | Ok (Pascard.Lower.Cps _) | Error _ -> ());
+  match Pascard.Host_eval.eval_program p with
+  | Ok (Pascard.Host_eval.Reject _) -> ()
+  | Ok Pascard.Host_eval.Accept ->
+      assert_failure "repeated SignedBy then false must reject"
+  | Error m -> assert_failure ("repeated shadow host_eval: " ^ m)
+
 let test_host_not_bool _ =
   let src =
     "program HostNot;\n\
@@ -10818,6 +10838,8 @@ let suite =
          >:: test_signed_by_if_not_expr_reject;
          "membership bool: inner let shadows Cardano ok"
          >:: test_signed_by_let_shadowing;
+         "membership bool: two SignedBy lets then false shadows both"
+         >:: test_signed_by_repeated_let_shadowing;
          "membership bool: if not false then accept else reject"
          >:: test_host_not_bool;
          "m8: narrowing one artifact, many datums"
