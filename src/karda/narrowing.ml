@@ -191,12 +191,37 @@ let tx_field =
   | None -> invalid_arg "karda narrowing: ScriptContext carries no TxInfo"
 
 let signatories_field =
-  (* TxInfo's list of public key hashes. *)
-  field_by_ty
-    (function
-      | List_of (Element e) -> e = L.PubKeyHash
-      | _ -> false)
-    L.tx_info.L.fields
+  (* TxInfo's list of public key hashes. "Signatories is TxInfo field 8" was
+     derived three different ways across the tree: a hard-coded
+     [tails_n ~n:8] in the oldest backend predicate module, the index-derived
+     walk in the fragment layer, and a pure shape match here. The canonical
+     derivation is the one every ledger consumer shares: the index
+     [Cabol_common.Plutus_v3.TxInfo.signatories] carries, which
+     [Ledger_v3.tx_info] also stamps on its field. Selection is by that
+     index and is then verified against the expected shape, so the two facts
+     cannot drift apart silently -- a ledger reorder moves the index, a
+     second PubKeyHash list would move the shape. *)
+  let canonical_index = Cabol_common.Plutus_v3.TxInfo.signatories in
+  match
+    List.find_opt
+      (fun (f : L.field) -> f.L.index = canonical_index)
+      L.tx_info.L.fields
+  with
+  | Some ({ L.ty = List_of (Element e); _ } as field) when e = L.PubKeyHash ->
+      Some field
+  | Some field ->
+      invalid_arg
+        (Printf.sprintf
+           "karda narrowing: Ledger_v3's field at TxInfo index %d is `%s`, \
+            not the signatories list -- the ledger description and the \
+            Plutus_v3 layout have diverged"
+           canonical_index field.L.name)
+  | None ->
+      invalid_arg
+        (Printf.sprintf
+           "karda narrowing: Ledger_v3 TxInfo has no field at the \
+            Plutus_v3 signatories index %d"
+           canonical_index)
 
 let validity_field =
   field_by_ty (function Record _ -> true | _ -> false) L.tx_info.L.fields

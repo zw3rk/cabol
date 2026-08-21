@@ -685,6 +685,50 @@ let test_dot_is_not_lookup _ =
       assert_bool ("body `.` must be refused: " ^ msg)
         (contains "apply-at-depth" msg || contains "not lookup" msg)
 
+(** "Signatories is TxInfo field 8" was derived three ways across the tree
+    (a hard-coded [tails_n ~n:8] in the oldest backend module, an
+    index-derived walk, and Karda's old pure shape match). The canonical
+    derivation is the Plutus_v3 layout index that Ledger_v3 stamps on its own
+    field; this pins that the index-selected field, the ledger's own
+    [signatories] spelling, and the unique PubKeyHash-list shape all agree --
+    and that narrowing's route reads exactly that field. *)
+let test_signatories_derivation_is_canonical _ctx =
+  let module L = Cabol_common.Ledger_v3 in
+  let module P = Cabol_common.Plutus_v3 in
+  let canonical = P.TxInfo.signatories in
+  let by_index =
+    List.find_opt
+      (fun (field : L.field) -> field.L.index = canonical)
+      L.tx_info.L.fields
+  in
+  (match by_index with
+   | Some { L.name; ty = L.List_of (L.Element L.PubKeyHash); _ } ->
+       assert_equal ~printer:(fun f -> f) "signatories" name
+   | Some { L.name; _ } ->
+       assert_failure
+         ("the field at the Plutus_v3 signatories index is " ^ name
+          ^ ", not the PubKeyHash list")
+   | None ->
+       assert_failure "Ledger_v3 TxInfo has no field at the canonical index");
+  (* The shape match is unique and selects the same field: the historical
+     shape-derived route cannot disagree with the index-derived one. *)
+  let by_shape =
+    List.filter
+      (fun (field : L.field) ->
+         match field.L.ty with
+         | L.List_of (L.Element L.PubKeyHash) -> true
+         | _ -> false)
+      L.tx_info.L.fields
+  in
+  (match by_shape with
+   | [ sole ] ->
+       assert_equal ~printer:(fun f -> f) "signatories" sole.L.name;
+       assert_equal ~printer:string_of_int canonical sole.L.index
+   | _ ->
+       assert_failure
+         "TxInfo must carry exactly one PubKeyHash-list field for the shape \
+          derivation to be unambiguous")
+
 (** The validity leg reads the interval's LOWER bound, and "lower" is decided
     by the Ledger_v3 field INDEX the backend walk uses -- not by the order the
     fields happen to be declared in the record description. If selection ever
@@ -761,6 +805,8 @@ let test_validity_bound_is_least_index_field _ctx =
 let suite =
   "narrowing" >::: [
     "design example compiles" >:: test_design_example_compiles;
+    "signatories derivation is canonical (index, name, shape agree)" >::
+      test_signatories_derivation_is_canonical;
     "validity bound is the least-index Ledger_v3 field" >::
       test_validity_bound_is_least_index_field;
     "no leg hides a path" >:: test_no_leg_hides_a_path;

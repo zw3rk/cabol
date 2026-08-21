@@ -5,8 +5,12 @@
 
     [ScriptContext = Constr [TxInfo; I redeemer_tag; ScriptInfo]], with TxInfo
     field 2 = bounded teaching outputs, field 7 = validity lower, and field 8
-    = bounded [List Data] signatories.  Direct [B] values stand for payment-key
-    credentials.  This is not a ledger-complete codec. *)
+    = bounded [List Data] signatories.  Those positions are not local
+    folklore: they are [Cabol_common.Plutus_v3.TxInfo]'s own indices
+    ([outputs], [valid_range], [signatories]), the same constants
+    [Cabol_common.Ledger_v3] stamps on its TxInfo description and the backend
+    fragment walks use.  Direct [B] values stand for payment-key credentials.
+    This is not a ledger-complete codec. *)
 
 module S = Syntax
 module T = Typed
