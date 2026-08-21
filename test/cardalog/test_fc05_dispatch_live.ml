@@ -866,24 +866,24 @@ let test_runtime_matrix _ =
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:99) false;
   assert_result compiled "claim wrong validity-range tag rejects"
     (wrong_validity_tag claim_ok) false;
-  assert_result compiled "claim malformed signer tail rejects"
+  assert_result compiled "claim malformed signer tail after a match accepts"
     (malformed_txinfo_field 8 (U.DataList [ U.B (Bytes.of_string "ben"); U.I Z.zero ]) claim_ok) true;
   assert_result compiled "claim malformed output rejects"
     (malformed_txinfo_field 2 (U.DataList [ U.I Z.zero ]) claim_ok) false;
   assert_result compiled "claim malformed validity rejects"
     (malformed_txinfo_field 7 (U.I Z.zero) claim_ok) false;
-  assert_result compiled "claim ninth signer rejects"
+  assert_result compiled "claim ninth signer accepts"
     (context ~redeemer_int:0
        ~signatories:[ "ben"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
        ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) true;
   assert_result compiled "cancel missing custodian rejects"
     (context ~redeemer_int:1 ~signatories:[] ~outputs:[] ~lower:0) false;
-  assert_result compiled "cancel ninth signer rejects"
+  assert_result compiled "cancel ninth signer accepts"
     (context ~redeemer_int:1
        ~signatories:[ "cust"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
        ~outputs:[] ~lower:0) true;
   let nine_outputs = List.init 9 (fun _ -> "ben", 1) in
-  assert_result compiled "claim ninth output rejects"
+  assert_result compiled "claim ninth output accepts"
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:nine_outputs ~lower:100)
     true;
   assert_result compiled "cancel is lazy over over-bound claim outputs"
