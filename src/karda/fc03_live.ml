@@ -12,8 +12,6 @@ module R = Fc03_residual
 module F = Cabol_backend.Residual_sc_fragment
 module Cps_builder = Cabol_backend.Cps_builder
 
-let max_signers_ceiling = 8
-
 type plan = {
   path : string;
   source : string;
@@ -62,10 +60,16 @@ let full_loc ~path (span : S.span) =
     col_end = span.end_pos.column - 1 }
 
 let validate_maximum ~span maximum =
-  if Z.sign maximum < 0 || Z.gt maximum (Z.of_int max_signers_ceiling) then
+  (* Author-declared signer bounds are language. A teaching ceiling of 8
+     is not a refuse: only a negative bound, or a value outside the host
+     [int] domain used by the residual fragment, is illegal here. *)
+  if Z.sign maximum < 0 then
     make_error "KARD-E2420" span
-      (Printf.sprintf "signer maximum must be between 0 and %d, got %s"
-         max_signers_ceiling (Z.to_string maximum))
+      (Printf.sprintf "signer maximum must be non-negative, got %s"
+         (Z.to_string maximum))
+  else if not (Z.fits_int maximum) then
+    make_error "KARD-E2424" span
+      "signer maximum is outside the host integer domain"
   else Ok ()
 
 let validate_authorized ~span values =
@@ -82,10 +86,6 @@ let validate_authorized ~span values =
   in
   if values = [] then
     make_error "KARD-E2432" span "authorized signer list must not be empty"
-  else if List.length values > max_signers_ceiling then
-    make_error "KARD-E2433" span
-      (Printf.sprintf "authorized signer list exceeds the bound of %d"
-         max_signers_ceiling)
   else loop [] values
 
 (** Floor is zero, not one.

@@ -12,8 +12,6 @@ module I = Array_ir
 module F = Cabol_backend.Residual_sc_fragment
 module Cps_builder = Cabol_backend.Cps_builder
 
-let max_outputs_ceiling = 8
-
 type specialization = {
   beneficiary : Cabol_kernel.Types.Pub_key_hash.t;
   minimum : Z.t;
@@ -91,11 +89,13 @@ let validate_int ~span ~label value =
       (Printf.sprintf "%s is outside the host integer domain" label)
 
 let validate_maximum ~span maximum =
-  if Z.sign maximum < 0 || Z.gt maximum (Z.of_int max_outputs_ceiling) then
+  (* Author-declared bounds are language. The teaching ceiling of 8 is not
+     a refuse: only a negative bound, or a value outside the host [int]
+     domain used by the residual fragment, is illegal here. *)
+  if Z.sign maximum < 0 then
     make_error "KARD-E2420" span
-      (Printf.sprintf
-         "output maximum must be between 0 and %d, got %s"
-         max_outputs_ceiling (Z.to_string maximum))
+      (Printf.sprintf "output maximum must be non-negative, got %s"
+         (Z.to_string maximum))
   else if not (Z.fits_int maximum) then
     make_error "KARD-E2424" span
       "output maximum is outside the host integer domain"

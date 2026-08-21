@@ -15,7 +15,6 @@ module F = Cabol_backend.Residual_sc_fragment
 module C = Cabol_cps.Cps_ast
 module Cps_builder = Cabol_backend.Cps_builder
 
-let max_bound = 8
 let output_source = "tx.outputs length"
 let signer_source = "tx.signatories length"
 
@@ -63,10 +62,14 @@ let program_span checked = Fc05.source_span checked
 let normalized checked = I.checked_program (Fc05.plan checked)
 
 let validate_bound ~span ~label value =
-  if Z.sign value < 0 || Z.gt value (Z.of_int max_bound) then
+  (* Author-declared output/signer bounds are language. The teaching
+     ceiling of 8 is not a refuse: only a negative bound, or a value
+     outside the host [int] domain used by the residual fragment, is
+     illegal here. *)
+  if Z.sign value < 0 then
     error "KARD-E2450" span
-      (Printf.sprintf "%s must be between 0 and %d, got %s"
-         label max_bound (Z.to_string value))
+      (Printf.sprintf "%s must be non-negative, got %s"
+         label (Z.to_string value))
   else if not (Z.fits_int value) then
     error "KARD-E2451" span
       (Printf.sprintf "%s is outside the host integer domain" label)

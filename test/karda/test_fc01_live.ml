@@ -14,13 +14,13 @@ module Credential = Cabol_kernel.Credential
 module Value = Cabol_kernel.Value
 
 let source =
-  "credentials: credential' tx.outputs.address\n\
-   matches: credentials = datum.beneficiary\n\
-   selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = datum`beneficiary\n\
+   selected: tx`outputs`value where matches\n\
    paid: +/ selected\n\
    paid_lovelace: lovelace' paid\n\
-   paid_enough: paid_lovelace >= datum.amount\n\
-   unlocked: tx.validity.from >= datum.deadline\n\
+   paid_enough: paid_lovelace >= datum`amount\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
    claim_ok: paid_enough & unlocked\n\
    require[\"vesting claim failed\"] claim_ok"
 
@@ -39,6 +39,21 @@ let assert_error code = function
       assert_bool
         (Printf.sprintf "expected %s, got %s" code (Live.string_of_error error))
         (String.equal code error.T.code)
+
+let assert_ok label = function
+  | Ok value -> value
+  | Error error -> assert_failure (label ^ ": " ^ Live.string_of_error error)
+
+let compile_or_backend_residual plan =
+  match Live.compile plan with
+  | Ok compiled -> Some compiled
+  | Error error ->
+      assert_bool
+        (Printf.sprintf
+           "author bound 9 must not be a teaching-ceiling refuse: %s"
+           (Live.string_of_error error))
+        (error.T.code <> "KARD-E2420");
+      None
 
 let build_plan () =
   match
@@ -477,8 +492,14 @@ let test_invalid_inputs_and_forged_plan _ctx =
   assert_error "KARD-E2420"
     (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int (-1))
        ~specialization source);
-  assert_error "KARD-E2420"
-    (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9)
+  let maximum_nine =
+    assert_ok "author maximum 9"
+      (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9)
+         ~specialization source)
+  in
+  assert_equal (Z.of_int 9) (Live.maximum maximum_nine);
+  assert_error "KARD-E2424"
+    (Live.lower_source ~path ~guard_id ~maximum:(Z.shift_left Z.one 1000)
        ~specialization source);
   assert_error "KARD-E2421"
     (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 8)
@@ -502,6 +523,24 @@ let test_invalid_inputs_and_forged_plan _ctx =
        in
        assert_error "KARD-E2400" (Karda.Fc01.validate_plan forged)
    | _ -> assert_failure "canonical operation seam changed")
+
+let test_author_maximum_nine _ctx =
+  let plan =
+    assert_ok "lower maximum 9"
+      (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9)
+         ~specialization source)
+  in
+  assert_equal (Z.of_int 9) (Live.maximum plan);
+  match compile_or_backend_residual plan with
+  | None -> ()
+  | Some compiled ->
+      let nine =
+        (target_name, 2) :: (target_name, 3)
+        :: List.init 6 (fun _ -> (wrong_name, 0))
+        @ [ (target_name, 1) ]
+      in
+      assert_bool "9th matching output succeeds at maximum 9"
+        (accepted (Live.evaluate compiled (data_context nine 10)))
 
 let test_deterministic_artifact _ctx =
   let first_plan = build_plan () in
@@ -569,6 +608,7 @@ let suite =
     "wrong validity tag rejects" >:: test_live_rejects_wrong_validity_tag;
     "artifact metadata and structure" >:: test_artifact_metadata_and_structure;
     "invalid inputs and forged plan" >:: test_invalid_inputs_and_forged_plan;
+    "author maximum 9" >:: test_author_maximum_nine;
     "deterministic artifact" >:: test_deterministic_artifact;
     "pluc cost" >:: test_pluc_cost_when_available;
   ]

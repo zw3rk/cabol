@@ -52,7 +52,7 @@ let canonical_unsupported_message =
 
 let public_fc03_source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
-   signed: authorized in tx.signatories\n\
+   signed: authorized in tx`signatories\n\
    votes: int' signed\n\
    count: +/ votes\n\
    enough: count >= 2\n\
@@ -63,13 +63,13 @@ let public_fc03_guard_id = "karda-public-fc03"
 let public_fc03_maximum = Z.of_int 8
 
 let public_fc01_source =
-  "credentials: credential' tx.outputs.address\n\
-   matches: credentials = datum.beneficiary\n\
-   selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = datum`beneficiary\n\
+   selected: tx`outputs`value where matches\n\
    paid: +/ selected\n\
    paid_lovelace: lovelace' paid\n\
-   paid_enough: paid_lovelace >= datum.amount\n\
-   unlocked: tx.validity.from >= datum.deadline\n\
+   paid_enough: paid_lovelace >= datum`amount\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
    claim_ok: paid_enough & unlocked\n\
    require[\"vesting claim failed\"] claim_ok"
 
@@ -82,18 +82,18 @@ let public_fc01_specialization =
     deadline = Z.of_int 10 }
 
 let public_fc05_source =
-  "credentials: credential' tx.outputs.address\n\
-   matches: credentials = datum.beneficiary\n\
-   selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = datum`beneficiary\n\
+   selected: tx`outputs`value where matches\n\
    paid: +/ selected\n\
    paid_lovelace: lovelace' paid\n\
-   beneficiary_signed: datum.beneficiary in tx.signatories\n\
-   custodian_signed: datum.custodian in tx.signatories\n\
-   paid_enough: paid_lovelace >= datum.amount\n\
-   unlocked: tx.validity.from >= datum.deadline\n\
+   beneficiary_signed: datum`beneficiary in tx`signatories\n\
+   custodian_signed: datum`custodian in tx`signatories\n\
+   paid_enough: paid_lovelace >= datum`amount\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
    claim_ok: beneficiary_signed & unlocked & paid_enough\n\
-   claim_action: redeemer.action = \"CLAIM\"\n\
-   cancel_action: redeemer.action = \"CANCEL\"\n\
+   claim_action: redeemer`action = \"CLAIM\"\n\
+   cancel_action: redeemer`action = \"CANCEL\"\n\
    claim_selected: claim_action & claim_ok\n\
    cancel_selected: cancel_action & custodian_signed\n\
    authorized: claim_selected | cancel_selected\n\
@@ -383,7 +383,7 @@ let semantic_program (program : KS.program) =
 
 let test_syntax_positive_ast _ =
   match
-    KS.parse "paid: +/ tx.outputs.value\nowner_signed: \"owner\" in tx.signatories"
+    KS.parse "paid: +/ tx`outputs`value\nowner_signed: \"owner\" in tx`signatories"
   with
   | Error error -> assert_failure (KS.string_of_parse_error error)
   | Ok [ { node = KS.Binding paid; span = paid_span };
@@ -413,7 +413,7 @@ let test_syntax_positive_ast _ =
 
 let test_syntax_pretty_round_trip _ =
   let source =
-    "paid: +/ tx.outputs.value\nowner_signed: \"owner\" in tx.signatories"
+    "paid: +/ tx`outputs`value\nowner_signed: \"owner\" in tx`signatories"
   in
   match KS.parse source with
   | Error error -> assert_failure (KS.string_of_parse_error error)
@@ -427,7 +427,7 @@ let test_syntax_pretty_round_trip _ =
             (semantic_program program) (semantic_program reparsed)
 
 let test_syntax_lookup_integer_round_trip _ =
-  let source = "found: lookup[rows.values; rows.keys; default:-7]\ncount: -2" in
+  let source = "found: lookup[rows`values; rows`keys; default:-7]\ncount: -2" in
   match KS.parse source with
   | Error error -> assert_failure (KS.string_of_parse_error error)
   | Ok program ->
@@ -438,18 +438,20 @@ let test_syntax_lookup_integer_round_trip _ =
           assert_equal (semantic_program program) (semantic_program reparsed)
 
 let test_syntax_negative_location _ =
-  match KS.parse "paid: +/ tx.outputs.\n" with
+  match KS.parse "paid: +/ tx`outputs.\n" with
   | Ok _ -> assert_failure "malformed dotted projection must be rejected"
   | Error error ->
       assert_equal 1 error.span.start_pos.line;
       assert_equal 20 error.span.start_pos.column;
       assert_equal 20 error.span.end_pos.column;
-      assert_equal "expected an identifier after `.`" error.message;
+      assert_equal
+        "`.` is apply-at-depth, not lookup; write `a`b` not `a.b`"
+        error.message;
       assert_bool "located error is human-readable"
         (String.length (KS.string_of_parse_error error) > 0)
 
 let test_syntax_lookup_bad_default_location _ =
-  match KS.parse "v: lookup[rows.values; rows.keys; default:oops]" with
+  match KS.parse "v: lookup[rows`values; rows`keys; default:oops]" with
   | Ok _ -> assert_failure "bad lookup default must be rejected"
   | Error error ->
       assert_equal 1 error.span.start_pos.line;
@@ -458,10 +460,10 @@ let test_syntax_lookup_bad_default_location _ =
       assert_equal "expected an integer" error.message
 
 let test_syntax_duplicate_binding_location _ =
-  (match KS.parse "paid: tx.outputs.value\nowner: tx.signatories\n" with
+  (match KS.parse "paid: tx`outputs`value\nowner: tx`signatories\n" with
   | Error error -> assert_failure (KS.string_of_parse_error error)
   | Ok _ -> ());
-  match KS.parse "paid: tx.outputs.value\npaid: tx.signatories\n" with
+  match KS.parse "paid: tx`outputs`value\npaid: tx`signatories\n" with
   | Ok _ -> assert_failure "duplicate immutable binding must be rejected"
   | Error error ->
       assert_equal 2 error.span.start_pos.line;
@@ -510,16 +512,16 @@ let assert_type_error code expected_span source =
 let test_typed_default_projections _ =
   assert_inferred_type
     (KT.Array (KT.Value, KT.Output))
-    "tx.outputs.value";
+    "tx`outputs`value";
   assert_inferred_type
     (KT.Array (KT.Address, KT.Output))
-    "tx.outputs.address";
+    "tx`outputs`address";
   assert_inferred_type
     (KT.Array (KT.Payment_key_hash, KT.Signer))
-    "tx.signatories";
+    "tx`signatories";
   assert_inferred_type
     (KT.Array (KT.Integer, KT.Asset))
-    "tx.mint.quantity"
+    "tx`mint`quantity"
 
 let test_typed_declared_row_projection _ =
   match
@@ -528,33 +530,33 @@ let test_typed_declared_row_projection _ =
   with
   | Error error -> assert_failure (KT.string_of_schema_error error)
   | Ok schema ->
-      (match KT.check_expr ~schema (typed_expression "payout.amount") with
+      (match KT.check_expr ~schema (typed_expression "payout`amount") with
        | Error error -> assert_failure (KT.string_of_error error)
        | Ok checked ->
           assert_equal "Integer[Declared_row \"payout\"]"
             (KT.string_of_type checked.typ))
 
 let test_typed_reductions _ =
-  assert_inferred_type (KT.Scalar KT.Value) "+/ tx.outputs.value";
-  assert_inferred_type (KT.Scalar KT.Integer) "+/ tx.mint.quantity"
+  assert_inferred_type (KT.Scalar KT.Value) "+/ tx`outputs`value";
+  assert_inferred_type (KT.Scalar KT.Integer) "+/ tx`mint`quantity"
 
 let test_typed_membership _ =
   assert_inferred_type (KT.Scalar KT.Boolean)
-    "\"owner\" in tx.signatories"
+    "\"owner\" in tx`signatories"
 
 let test_typed_projection_errors _ =
   assert_type_error "KARD-E2001" "line 1, column 8-line 1, column 26"
-    "tx.outputs.unknown";
+    "tx`outputs`unknown";
   assert_type_error "KARD-E2001" "line 1, column 8-line 1, column 32"
-    "tx.outputs.value.missing"
+    "tx`outputs`value`missing"
 
 let test_typed_invalid_reduction _ =
   assert_type_error "KARD-E2002" "line 1, column 8-line 1, column 29"
-    "+/ tx.outputs.address"
+    "+/ tx`outputs`address"
 
 let test_typed_membership_mismatch _ =
   assert_type_error "KARD-E2003" "line 1, column 8-line 1, column 35"
-    "\"owner\" in tx.outputs.value"
+    "\"owner\" in tx`outputs`value"
 
 let test_typed_schema_conflict _ =
   match
@@ -5961,7 +5963,7 @@ let test_k1c_public_fc03_live_context_and_evidence _ =
 let test_k1c_public_fc03_negative_policy _ =
   let source authorized threshold =
     Printf.sprintf
-      "authorized: [%s]\nsigned: authorized in tx.signatories\nvotes: int' signed\ncount: +/ votes\nenough: count >= %s\nrequire[\"policy\"] enough"
+      "authorized: [%s]\nsigned: authorized in tx`signatories\nvotes: int' signed\ncount: +/ votes\nenough: count >= %s\nrequire[\"policy\"] enough"
       authorized threshold
   in
   let assert_code label code needle source =
@@ -5977,14 +5979,34 @@ let test_k1c_public_fc03_negative_policy _ =
           (contains_sub ~sub:(String.lowercase_ascii needle)
              (String.lowercase_ascii diagnostic))
   in
-  assert_code "nine authorized" "KARD-E2433" "authorized signer list exceeds"
-    (source "\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"" "1");
+  let nine_authorized =
+    source "\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"" "1"
+  in
+  (match
+     Karda.Fc03_live.lower_source ~path:public_fc03_path
+       ~guard_id:public_fc03_guard_id ~maximum:public_fc03_maximum
+       nine_authorized
+   with
+   | Error error ->
+       assert_failure
+         ("nine authorized must lower: "
+          ^ Karda.Fc03_live.string_of_error error)
+   | Ok plan ->
+       assert_equal 9 (List.length (Karda.Fc03_live.authorized plan)));
+  (match compile_auto_with_path public_fc03_path nine_authorized with
+   | Ok _ -> ()
+   | Error diagnostic ->
+       assert_bool
+         ("nine authorized must not be KARD-E2433: " ^ diagnostic)
+         (not
+            (String.length diagnostic >= 10
+             && String.sub diagnostic 0 10 = "KARD-E2433")));
   assert_code "duplicate authorized" "KARD-E2209" "duplicate"
     (source "\"a\"; \"a\"" "1");
   assert_code "empty authorized" "KARD-E2430" "must not be empty"
     (source "\"\"" "1");
   (* Zero is a legal 0-of-N threshold now -- the canonical way this array
-     language says "no condition" while still projecting tx.signatories, which
+     language says "no condition" while still projecting tx`signatories, which
      is what lets FC00 be written canonically. Negative is still below the
      floor and still rejected. *)
   assert_code "threshold below zero" "KARD-E2212" "threshold"
@@ -6519,17 +6541,17 @@ let test_k1e_public_fc05_dispatch_and_isolation _ =
   in
   let reordered =
     String.concat "\n"
-      [ "credentials: credential' tx.outputs.address";
-        "matches: credentials = datum.beneficiary";
-        "selected: tx.outputs.value where matches";
+      [ "credentials: credential' tx`outputs`address";
+        "matches: credentials = datum`beneficiary";
+        "selected: tx`outputs`value where matches";
         "paid: +/ selected"; "paid_lovelace: lovelace' paid";
-        "beneficiary_signed: datum.beneficiary in tx.signatories";
-        "custodian_signed: datum.custodian in tx.signatories";
-        "paid_enough: paid_lovelace >= datum.amount";
-        "unlocked: tx.validity.from >= datum.deadline";
+        "beneficiary_signed: datum`beneficiary in tx`signatories";
+        "custodian_signed: datum`custodian in tx`signatories";
+        "paid_enough: paid_lovelace >= datum`amount";
+        "unlocked: tx`validity`from >= datum`deadline";
         "claim_ok: beneficiary_signed & unlocked & paid_enough";
-        "cancel_action: redeemer.action = \"CANCEL\"";
-        "claim_action: redeemer.action = \"CLAIM\"";
+        "cancel_action: redeemer`action = \"CANCEL\"";
+        "claim_action: redeemer`action = \"CLAIM\"";
         "claim_selected: claim_action & claim_ok";
         "cancel_selected: cancel_action & custodian_signed";
         "authorized: claim_selected | cancel_selected";
@@ -6537,17 +6559,17 @@ let test_k1e_public_fc05_dispatch_and_isolation _ =
   in
   let mutated =
     String.concat "\n"
-      [ "credentials: credential' tx.outputs.address";
-        "matches: credentials = datum.beneficiary";
-        "selected: tx.outputs.value where matches";
+      [ "credentials: credential' tx`outputs`address";
+        "matches: credentials = datum`beneficiary";
+        "selected: tx`outputs`value where matches";
         "paid: +/ selected"; "paid_lovelace: lovelace' paid";
-        "beneficiary_signed: datum.beneficiary in tx.signatories";
-        "custodian_signed: datum.custodian in tx.signatories";
-        "paid_enough: paid_lovelace >= datum.amount";
-        "unlocked: tx.validity.from >= datum.deadline";
+        "beneficiary_signed: datum`beneficiary in tx`signatories";
+        "custodian_signed: datum`custodian in tx`signatories";
+        "paid_enough: paid_lovelace >= datum`amount";
+        "unlocked: tx`validity`from >= datum`deadline";
         "claim_ok: beneficiary_signed & unlocked & paid_enough";
-        "claim_action: redeemer.action = \"CLAIMED\"";
-        "cancel_action: redeemer.action = \"CANCEL\"";
+        "claim_action: redeemer`action = \"CLAIMED\"";
+        "cancel_action: redeemer`action = \"CANCEL\"";
         "claim_selected: claim_action & claim_ok";
         "cancel_selected: cancel_action & custodian_signed";
         "authorized: claim_selected | cancel_selected";

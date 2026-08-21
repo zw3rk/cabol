@@ -14,7 +14,7 @@ module Core = Array_core
 
 let source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
-   signed: authorized in tx.signatories\n\
+   signed: authorized in tx`signatories\n\
    votes: int' signed\n\
    count: +/ votes\n\
    enough: count >= 2\n\
@@ -32,6 +32,28 @@ let assert_error code = function
       assert_bool
         (Printf.sprintf "expected %s, got %s" code (Live.string_of_error error))
         (String.equal code error.T.code)
+
+let assert_ok label = function
+  | Ok value -> value
+  | Error error -> assert_failure (label ^ ": " ^ Live.string_of_error error)
+
+let compile_or_backend_residual plan =
+  match Live.compile plan with
+  | Ok compiled -> Some compiled
+  | Error error ->
+      assert_bool
+        (Printf.sprintf
+           "author bound 9 must not be a teaching-ceiling refuse: %s"
+           (Live.string_of_error error))
+        (error.T.code <> "KARD-E2420" && error.T.code <> "KARD-E2433");
+      None
+
+let nine_authorized_source =
+  String.concat "\n"
+    [ "authorized: [\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"]";
+      "signed: authorized in tx`signatories"; "votes: int' signed";
+      "count: +/ votes"; "enough: count >= 1";
+      "require[\"x\"] enough" ]
 
 let build_plan () =
   match Live.lower_source ~path ~guard_id ~maximum source with
@@ -367,12 +389,18 @@ let test_artifact_metadata_and_structure _ctx =
 let test_invalid_inputs_and_forged_plan _ctx =
   assert_error "KARD-E2420"
     (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int (-1)) source);
-  assert_error "KARD-E2420"
-    (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9) source);
+  let maximum_nine =
+    assert_ok "author maximum 9"
+      (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9) source)
+  in
+  assert_equal (Z.of_int 9) (Live.maximum maximum_nine);
+  assert_error "KARD-E2424"
+    (Live.lower_source ~path ~guard_id
+       ~maximum:(Z.shift_left Z.one 1000) source);
   assert_error "KARD-E2000"
     (Live.lower_source ~path ~guard_id ~maximum
        ("authorized: []\n\
-        signed: authorized in tx.signatories\n\
+        signed: authorized in tx`signatories\n\
         votes: int' signed\n\
         count: +/ votes\n\
         enough: count >= 1\n\
@@ -381,11 +409,11 @@ let test_invalid_inputs_and_forged_plan _ctx =
     (Live.lower_source ~path ~guard_id ~maximum
        (String.concat "\n"
           [ "authorized: [\"alice\"; \"alice\"]";
-            "signed: authorized in tx.signatories"; "votes: int' signed";
+            "signed: authorized in tx`signatories"; "votes: int' signed";
             "count: +/ votes"; "enough: count >= 1";
             "require[\"x\"] enough" ]));
   (* Zero is legal now, by decision: a 0-of-N threshold is how this array
-     language states "no condition" while still projecting tx.signatories,
+     language states "no condition" while still projecting tx`signatories,
      which is what lets FC00 be written canonically -- `&/ ()` is not an
      expression and `[]` is refused as an empty array literal. Negative and
      over-cardinality thresholds below stay rejected; those catch real
@@ -394,7 +422,7 @@ let test_invalid_inputs_and_forged_plan _ctx =
      Live.lower_source ~path ~guard_id ~maximum
        (String.concat "\n"
           [ "authorized: [\"alice\"; \"bob\"]";
-            "signed: authorized in tx.signatories"; "votes: int' signed";
+            "signed: authorized in tx`signatories"; "votes: int' signed";
             "count: +/ votes"; "enough: count >= 0";
             "require[\"x\"] enough" ])
    with
@@ -406,7 +434,7 @@ let test_invalid_inputs_and_forged_plan _ctx =
     (Live.lower_source ~path ~guard_id ~maximum
        (String.concat "\n"
           [ "authorized: [\"alice\"; \"bob\"]";
-            "signed: authorized in tx.signatories"; "votes: int' signed";
+            "signed: authorized in tx`signatories"; "votes: int' signed";
             "count: +/ votes"; "enough: count >= 3";
             "require[\"x\"] enough" ]));
   let huge_threshold = Z.shift_left Z.one 1000 |> Z.to_string in
@@ -414,7 +442,7 @@ let test_invalid_inputs_and_forged_plan _ctx =
     (Live.lower_source ~path ~guard_id ~maximum
        (String.concat "\n"
           [ "authorized: [\"alice\"; \"bob\"]";
-            "signed: authorized in tx.signatories"; "votes: int' signed";
+            "signed: authorized in tx`signatories"; "votes: int' signed";
             "count: +/ votes";
             "enough: count >= " ^ huge_threshold;
             "require[\"x\"] enough" ]));
@@ -422,16 +450,14 @@ let test_invalid_inputs_and_forged_plan _ctx =
     (Live.lower_source ~path ~guard_id ~maximum
        (String.concat "\n"
           [ "authorized: [\"\"]";
-            "signed: authorized in tx.signatories"; "votes: int' signed";
+            "signed: authorized in tx`signatories"; "votes: int' signed";
             "count: +/ votes"; "enough: count >= 1";
             "require[\"x\"] enough" ]));
-  assert_error "KARD-E2433"
-    (Live.lower_source ~path ~guard_id ~maximum
-       (String.concat "\n"
-          [ "authorized: [\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"]";
-            "signed: authorized in tx.signatories"; "votes: int' signed";
-            "count: +/ votes"; "enough: count >= 1";
-            "require[\"x\"] enough" ]));
+  let nine_authorized =
+    assert_ok "nine authorized keys"
+      (Live.lower_source ~path ~guard_id ~maximum nine_authorized_source)
+  in
+  assert_equal 9 (List.length (Live.authorized nine_authorized));
   assert_error "KARD-E2000"
     (Live.lower_source ~path ~guard_id ~maximum "not canonical Karda");
   let _, signed, _, _, _, terminal = plan_operations canonical_plan in
@@ -444,6 +470,36 @@ let test_invalid_inputs_and_forged_plan _ctx =
            ~guard_source:"tx.signatories length" ~maximum forged with
    | Error error -> assert_equal "KARD-E2213" error.T.code
    | Ok _ -> assert_failure "forged/reordered FC03 plan was accepted")
+
+let test_author_maximum_nine _ctx =
+  let plan =
+    assert_ok "lower maximum 9"
+      (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9) source)
+  in
+  assert_equal (Z.of_int 9) (Live.maximum plan);
+  let nine_authorized =
+    assert_ok "lower nine authorized at maximum 9"
+      (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9)
+         nine_authorized_source)
+  in
+  assert_equal 9 (List.length (Live.authorized nine_authorized));
+  (match compile_or_backend_residual plan with
+   | None -> ()
+   | Some compiled ->
+       let rows =
+         [ `Valid "alice"; `Valid "bob"; `Valid "unrelated-1";
+           `Valid "unrelated-2"; `Valid "unrelated-3"; `Valid "unrelated-4";
+           `Valid "unrelated-5"; `Valid "unrelated-6"; `Valid "unrelated-7" ]
+       in
+       assert_bool "9th matching signer succeeds at maximum 9"
+         (Eval.is_unit_success
+            (Live.evaluate compiled (teaching_context rows))));
+  match compile_or_backend_residual nine_authorized with
+  | None -> ()
+  | Some compiled ->
+      assert_bool "ninth authorized key matches"
+        (Eval.is_unit_success
+           (Live.evaluate compiled (teaching_context [ `Valid "i" ])))
 
 let assert_input_metadata_equal first second =
   assert_equal first.Cabol_backend.Backend_input.language_id
@@ -509,6 +565,7 @@ let suite =
     "malformed and overflow order" >:: test_malformed_and_overflow_order;
     "artifact metadata and structure" >:: test_artifact_metadata_and_structure;
     "invalid inputs and forged plan" >:: test_invalid_inputs_and_forged_plan;
+    "author maximum 9" >:: test_author_maximum_nine;
     "determinism" >:: test_determinism;
     "pluc cost" >:: test_pluc_cost_when_available;
   ]

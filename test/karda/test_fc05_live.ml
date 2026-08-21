@@ -15,18 +15,18 @@ module V = Cabol_kernel.Value
 module Core = Array_core
 
 let source =
-  "credentials: credential' tx.outputs.address\n\
-matches: credentials = datum.beneficiary\n\
-selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+matches: credentials = datum`beneficiary\n\
+selected: tx`outputs`value where matches\n\
 paid: +/ selected\n\
 paid_lovelace: lovelace' paid\n\
-beneficiary_signed: datum.beneficiary in tx.signatories\n\
-custodian_signed: datum.custodian in tx.signatories\n\
-paid_enough: paid_lovelace >= datum.amount\n\
-unlocked: tx.validity.from >= datum.deadline\n\
+beneficiary_signed: datum`beneficiary in tx`signatories\n\
+custodian_signed: datum`custodian in tx`signatories\n\
+paid_enough: paid_lovelace >= datum`amount\n\
+unlocked: tx`validity`from >= datum`deadline\n\
 claim_ok: beneficiary_signed & unlocked & paid_enough\n\
-claim_action: redeemer.action = \"CLAIM\"\n\
-cancel_action: redeemer.action = \"CANCEL\"\n\
+claim_action: redeemer`action = \"CLAIM\"\n\
+cancel_action: redeemer`action = \"CANCEL\"\n\
 claim_selected: claim_action & claim_ok\n\
 cancel_selected: cancel_action & custodian_signed\n\
 authorized: claim_selected | cancel_selected\n\
@@ -51,6 +51,21 @@ let assert_error code = function
       assert_bool
         (Printf.sprintf "expected %s, got %s" code (Live.string_of_error error))
         (String.equal code error.T.code)
+
+let assert_ok label = function
+  | Ok value -> value
+  | Error error -> assert_failure (label ^ ": " ^ Live.string_of_error error)
+
+let compile_or_backend_residual plan =
+  match Live.compile plan with
+  | Ok compiled -> Some compiled
+  | Error error ->
+      assert_bool
+        (Printf.sprintf
+           "author bound 9 must not be a teaching-ceiling refuse: %s"
+           (Live.string_of_error error))
+        (error.T.code <> "KARD-E2450");
+      None
 
 let build_plan () =
   match Live.lower_source ~path ~output_guard_id ~signer_guard_id
@@ -757,18 +772,18 @@ let test_source_maps_sizes_and_determinism _ctx =
 
 let source_with_actions claim_literal cancel_literal =
   String.concat "\n"
-    [ "credentials: credential' tx.outputs.address";
-      "matches: credentials = datum.beneficiary";
-      "selected: tx.outputs.value where matches";
+    [ "credentials: credential' tx`outputs`address";
+      "matches: credentials = datum`beneficiary";
+      "selected: tx`outputs`value where matches";
       "paid: +/ selected";
       "paid_lovelace: lovelace' paid";
-      "beneficiary_signed: datum.beneficiary in tx.signatories";
-      "custodian_signed: datum.custodian in tx.signatories";
-      "paid_enough: paid_lovelace >= datum.amount";
-      "unlocked: tx.validity.from >= datum.deadline";
+      "beneficiary_signed: datum`beneficiary in tx`signatories";
+      "custodian_signed: datum`custodian in tx`signatories";
+      "paid_enough: paid_lovelace >= datum`amount";
+      "unlocked: tx`validity`from >= datum`deadline";
       "claim_ok: beneficiary_signed & unlocked & paid_enough";
-      "claim_action: redeemer.action = \"" ^ claim_literal ^ "\"";
-      "cancel_action: redeemer.action = \"" ^ cancel_literal ^ "\"";
+      "claim_action: redeemer`action = \"" ^ claim_literal ^ "\"";
+      "cancel_action: redeemer`action = \"" ^ cancel_literal ^ "\"";
       "claim_selected: claim_action & claim_ok";
       "cancel_selected: cancel_action & custodian_signed";
       "authorized: claim_selected | cancel_selected";
@@ -848,18 +863,24 @@ let test_adversarial_plan_validator _ctx =
     (make_plan operations forged_root)
 
 let test_invalid_inputs _ctx =
-  assert_error "KARD-E2450"
-    (Live.lower_source ~path ~output_guard_id ~signer_guard_id
-       ~output_maximum:(Z.of_int 9) ~signer_maximum:maximum ~specialization source);
+  let output_nine =
+    assert_ok "author output maximum 9"
+      (Live.lower_source ~path ~output_guard_id ~signer_guard_id
+         ~output_maximum:(Z.of_int 9) ~signer_maximum:maximum ~specialization source)
+  in
+  assert_equal (Z.of_int 9) (Live.output_maximum output_nine);
   assert_error "KARD-E2450"
     (Live.lower_source ~path ~output_guard_id ~signer_guard_id
        ~output_maximum:maximum ~signer_maximum:(Z.of_int (-1)) ~specialization source);
   assert_error "KARD-E2450"
     (Live.lower_source ~path ~output_guard_id ~signer_guard_id
        ~output_maximum:(Z.of_int (-1)) ~signer_maximum:maximum ~specialization source);
-  assert_error "KARD-E2450"
-    (Live.lower_source ~path ~output_guard_id ~signer_guard_id
-       ~output_maximum:maximum ~signer_maximum:(Z.of_int 9) ~specialization source);
+  let signer_nine =
+    assert_ok "author signer maximum 9"
+      (Live.lower_source ~path ~output_guard_id ~signer_guard_id
+         ~output_maximum:maximum ~signer_maximum:(Z.of_int 9) ~specialization source)
+  in
+  assert_equal (Z.of_int 9) (Live.signer_maximum signer_nine);
   assert_error "KARD-E2452"
     (Live.lower_source ~path ~output_guard_id ~signer_guard_id
        ~output_maximum:maximum ~signer_maximum:maximum
@@ -887,6 +908,31 @@ let test_invalid_inputs _ctx =
     (Live.lower_source ~path ~output_guard_id ~signer_guard_id
        ~output_maximum:maximum ~signer_maximum:maximum ~specialization
        (source_with_actions "CANCEL" "CANCEL"))
+
+let test_author_maximum_nine _ctx =
+  let plan =
+    assert_ok "lower output/signer maximum 9"
+      (Live.lower_source ~path ~output_guard_id ~signer_guard_id
+         ~output_maximum:(Z.of_int 9) ~signer_maximum:(Z.of_int 9)
+         ~specialization source)
+  in
+  assert_equal (Z.of_int 9) (Live.output_maximum plan);
+  assert_equal (Z.of_int 9) (Live.signer_maximum plan);
+  match compile_or_backend_residual plan with
+  | None -> ()
+  | Some compiled ->
+      let nine_signers =
+        data_b (Types.Pub_key_hash.to_string beneficiary)
+        :: List.init 8 (fun _ ->
+             data_b (Types.Pub_key_hash.to_string stranger))
+      in
+      assert_bool "9th matching signer succeeds at maximum 9"
+        (is_accepting
+           (Live.evaluate compiled (claim_context ~signers:nine_signers ())));
+      let nine_outputs = List.init 9 (fun _ -> teaching_output beneficiary 1) in
+      assert_bool "9th matching output succeeds at maximum 9"
+        (is_accepting
+           (Live.evaluate compiled (claim_context ~outputs:nine_outputs ())))
 
 let string_of_data value =
   let rec print = function
@@ -936,6 +982,7 @@ let suite =
     "source maps sizes determinism" >:: test_source_maps_sizes_and_determinism;
     "adversarial plan validator" >:: test_adversarial_plan_validator;
     "invalid inputs" >:: test_invalid_inputs;
+    "author maximum 9" >:: test_author_maximum_nine;
     "pluc cost" >:: test_pluc_cost_when_available;
   ]
 
