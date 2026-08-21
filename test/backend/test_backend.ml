@@ -1640,6 +1640,256 @@ let test_be_opt_force_notice_and_stamp _ =
           (fun (d : Diagnostic.t) -> d.Diagnostic.code = "BE-OPT-FORCE")
           plain.diagnostics))
 
+
+(* -------------------------------------------------------------------------- *)
+(* Interval closure polarity, end to end (source -> CPS -> UPLC -> CEK)       *)
+(*                                                                            *)
+(* Plutus Bound arithmetic: effective inclusive lower = value + (strict?1:0); *)
+(* effective inclusive upper = value - (strict?1:0). A CLOSED bound is never  *)
+(* shifted; a STRICT one is. These tests compile real CABOL sources and       *)
+(* evaluate them against hand-built ScriptContext Data so both closure        *)
+(* polarities are observed semantically (not via primop counts).              *)
+(* -------------------------------------------------------------------------- *)
+
+(* Plutus Interval/Bound/Extended/Bool Data builders (Cabal Plutus_v3 layout:
+   Interval = Constr 0 [Bound, Bound]; Bound = Constr 0 [Extended, Closure];
+   Extended Finite = Constr 1 [a]; Bool True = Constr 1 [], False = Constr 0 []). *)
+let dbool b = U.Constr (Z.of_int (if b then 1 else 0), [])
+let dfinite n = U.Constr (Z.of_int 1, [ U.I (Z.of_int n) ])
+let dbound n ~closed = U.Constr (Z.of_int 0, [ dfinite n; dbool closed ])
+let dinterval ~lo ~lo_closed ~hi ~hi_closed =
+  U.Constr (Z.of_int 0, [ dbound lo ~closed:lo_closed; dbound hi ~closed:hi_closed ])
+
+let dempty = U.DataList []
+
+(* TxInfo = Constr 0 [16 Conway fields]; valid_range is field 7. *)
+let txinfo_with_range valid_range =
+  U.Constr
+    ( Z.of_int 0,
+      [
+        dempty; dempty; dempty; U.I Z.zero; dempty; dempty; dempty;
+        valid_range;
+        dempty; dempty; dempty; dempty; dempty; dempty; U.I Z.zero;
+        U.I Z.zero;
+      ] )
+
+(* ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]; the Spending
+   ScriptInfo carries a Just-vesting datum whose I slot is the DEADLINE the
+   VALIDATE programs read (matches Sc_fixture.data_vesting_datum). *)
+let sc_with ~deadline ~valid_range =
+  U.Constr
+    ( Z.of_int 0,
+      [
+        txinfo_with_range valid_range;
+        U.I Z.zero;
+        U.Constr
+          ( Z.of_int 1,
+            [
+              U.Constr (Z.of_int 0, [ U.B (Bytes.of_string "tx"); U.I Z.zero ]);
+              (* single-field datum: the linkage declares TIME-DATUM >
+                 DEADLINE as its only child, so field 0 is the deadline
+                 integer (a two-field vesting datum would put the
+                 beneficiary bytes at index 0 and the PUnIData read
+                 would fail). *)
+              U.Constr
+                ( Z.of_int 0,
+                  [ U.Constr (Z.of_int 0, [ U.I (Z.of_int deadline) ]) ] );
+            ] );
+      ] )
+
+let compile_cabol ~name code =
+  match Cabol_parser.Parse.parse_string ~filename:(name ^ ".cabol") code with
+  | Error err -> assert_failure ("closure test parse: " ^ Cabol_parser.Parse.format_error err)
+  | Ok program ->
+      let cps = Cabol_cps.Transform.transform_program program in
+      let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
+      let input =
+        make_input
+          ~field_strategy:(Backend_input.Cabol_fields field_info)
+          cps
+      in
+      let out = Compile.compile_from_cps (default_config ()) input in
+      (match out.artifacts with
+      | None ->
+          assert_failure
+            ("closure test compile: "
+             ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
+      | Some arts -> arts)
+
+(** Evaluate a compiled validator against ScriptContext Data; true iff the
+    script accepts (unit result). *)
+let accepts_with ctx arts =
+  match Eval_reference.evaluate_validator_with_data arts ctx with
+  | Eval_reference.Success (Eval_reference.VConst U.Unit) -> true
+  | other ->
+      Printf.eprintf "closure eval: %s\n" (Eval_reference.string_of_outcome other);
+      false
+
+(** Program reading FUNCTION TX-VALID-FROM/TO and comparing against the
+    expected integer via EQ-INTEGER (both proven CABOL constructs). *)
+let lookup_program fn expected =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. closure-lookup-%s-%d.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-V PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-E PIC S9(18) USAGE COMP-5 VALUE %d.
+77 WS-OK PIC 9(1) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 C.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION %s() TO WS-V.
+        COMPUTE WS-OK = FUNCTION EQ-INTEGER(WS-V, WS-E).
+        IF WS-OK = TRUE
+           ACCEPT
+        ELSE
+           REJECT
+        END-IF.
+
+END CONTRACT closure-lookup-%s-%d.
+|}
+    fn expected expected fn fn expected
+
+(** Program running one VALIDATE statement against the datum DEADLINE (the
+    shape proven by the FILLER-TxINFO feature test). *)
+let validate_program stmt =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. closure-validate.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 TIME-DATUM.
+   15 DEADLINE PIC S9(18).
+
+PROCEDURE DIVISION.
+    MAIN.
+        VALIDATE %s.
+        ACCEPT.
+
+END CONTRACT closure-validate.
+|}
+    stmt
+
+let expect_lookup ~fn ~ctx ~expected ~accepts label =
+  let arts = compile_cabol ~name:("closure-" ^ fn) (lookup_program fn expected) in
+  assert_bool
+    (Printf.sprintf "TX lookup %s (fn=%s expected=%d accepts=%b)" label fn expected
+       accepts)
+    (accepts_with ctx arts = accepts)
+
+(** Closure polarity through the real pipeline.
+
+    Range shapes under test (f = 1000, t = 2000):
+    - default chain shape: closed lower bound at f, STRICT upper at t
+      -> TX-VALID-FROM = f (closed: no shift), TX-VALID-TO = t - 1
+    - strict lower at f -> TX-VALID-FROM = f + 1 (strict: shifted)
+    - closed upper at t -> TX-VALID-TO = t (closed: no shift)
+    and the ValidateTime* comparisons against the effective endpoints. *)
+let test_interval_closure_polarity_lookups _ =
+  let f = 1000 and t = 2000 in
+  (* Default chain range: closed lower f, strict upper t. *)
+  let default_range = dinterval ~lo:f ~lo_closed:true ~hi:t ~hi_closed:false in
+  let ctx = sc_with ~deadline:0 ~valid_range:default_range in
+  expect_lookup ~fn:"TX-VALID-FROM" ~ctx ~expected:f ~accepts:true
+    "default: closed lower not shifted (from = f)" ;
+  expect_lookup ~fn:"TX-VALID-FROM" ~ctx ~expected:(f + 1) ~accepts:false
+    "default: closed lower must NOT shift (+1 rejected)" ;
+  expect_lookup ~fn:"TX-VALID-TO" ~ctx ~expected:(t - 1) ~accepts:true
+    "default: strict upper shifted (to = t-1)" ;
+  expect_lookup ~fn:"TX-VALID-TO" ~ctx ~expected:t ~accepts:false
+    "default: strict upper must shift (t rejected)" ;
+  (* Strict lower bound: shifted by +1. *)
+  let strict_lo = dinterval ~lo:f ~lo_closed:false ~hi:t ~hi_closed:false in
+  let ctx_strict = sc_with ~deadline:0 ~valid_range:strict_lo in
+  expect_lookup ~fn:"TX-VALID-FROM" ~ctx:ctx_strict ~expected:(f + 1) ~accepts:true
+    "strict lower shifted (from = f+1)" ;
+  expect_lookup ~fn:"TX-VALID-FROM" ~ctx:ctx_strict ~expected:f ~accepts:false
+    "strict lower must shift (f rejected)" ;
+  (* Closed upper bound: NOT shifted. *)
+  let closed_hi = dinterval ~lo:f ~lo_closed:true ~hi:t ~hi_closed:true in
+  let ctx_closed = sc_with ~deadline:0 ~valid_range:closed_hi in
+  expect_lookup ~fn:"TX-VALID-TO" ~ctx:ctx_closed ~expected:t ~accepts:true
+    "closed upper not shifted (to = t)" ;
+  expect_lookup ~fn:"TX-VALID-TO" ~ctx:ctx_closed ~expected:(t - 1) ~accepts:false
+    "closed upper must NOT shift (t-1 rejected)"
+
+let test_interval_closure_polarity_validate _ =
+  let f = 1000 and t = 2000 in
+  let run_case ~stmt ~lo ~lo_closed ~hi ~hi_closed ~deadline ~accepts label =
+    let arts = compile_cabol ~name:"closure-validate" (validate_program stmt) in
+    let ctx =
+      sc_with ~deadline ~valid_range:(dinterval ~lo ~lo_closed ~hi ~hi_closed)
+    in
+    assert_bool (Printf.sprintf "VALIDATE %s accepts=%b" label accepts)
+      (accepts_with ctx arts = accepts)
+  in
+  (* Default chain range: lower closed at f (effective start f), upper
+     strict at t (effective end t-1). *)
+  run_case ~stmt:"TIME-RANGE IS AFTER DEADLINE" ~lo:f ~lo_closed:true ~hi:t
+    ~hi_closed:false ~deadline:(f - 1) ~accepts:true
+    "default: after accepts deadline < f";
+  run_case ~stmt:"TIME-RANGE IS AFTER DEADLINE" ~lo:f ~lo_closed:true ~hi:t
+    ~hi_closed:false ~deadline:f ~accepts:false
+    "default: after rejects deadline = f (closed lower contains f)";
+  run_case ~stmt:"TIME-RANGE IS BEFORE DEADLINE" ~lo:f ~lo_closed:true ~hi:t
+    ~hi_closed:false ~deadline:(t - 1) ~accepts:false
+    "default: before rejects expiry = t-1 (effective end)";
+  run_case ~stmt:"TIME-RANGE IS BEFORE DEADLINE" ~lo:f ~lo_closed:true ~hi:t
+    ~hi_closed:false ~deadline:t ~accepts:true
+    "default: before accepts expiry = t (t-1 < t)";
+  run_case ~stmt:"VALIDITY-RANGE END IS AFTER DEADLINE" ~lo:f ~lo_closed:true
+    ~hi:t ~hi_closed:false ~deadline:(t - 2) ~accepts:true
+    "default: end-after accepts deadline < t-1";
+  run_case ~stmt:"VALIDITY-RANGE END IS AFTER DEADLINE" ~lo:f ~lo_closed:true
+    ~hi:t ~hi_closed:false ~deadline:(t - 1) ~accepts:false
+    "default: end-after rejects deadline = t-1 (effective end)";
+  (* Strict lower at f: effective start f+1 — deadline f is now "after". *)
+  run_case ~stmt:"TIME-RANGE IS AFTER DEADLINE"
+    ~lo:f ~lo_closed:false ~hi:t ~hi_closed:false ~deadline:f ~accepts:true
+    "strict lower: after accepts deadline = f (effective start f+1)";
+  run_case ~stmt:"TIME-RANGE IS AFTER DEADLINE"
+    ~lo:f ~lo_closed:false ~hi:t ~hi_closed:false ~deadline:(f + 1) ~accepts:false
+    "strict lower: after rejects deadline = f+1";
+  (* Closed upper at t: effective end t — deadline t IS in the range. *)
+  run_case ~stmt:"TIME-RANGE IS BEFORE DEADLINE"
+    ~lo:f ~lo_closed:true ~hi:t ~hi_closed:true ~deadline:t ~accepts:false
+    "closed upper: before rejects expiry = t (effective end t)";
+  run_case ~stmt:"TIME-RANGE IS BEFORE DEADLINE"
+    ~lo:f ~lo_closed:true ~hi:t ~hi_closed:true ~deadline:(t + 1) ~accepts:true
+    "closed upper: before accepts expiry = t+1";
+  run_case ~stmt:"VALIDITY-RANGE END IS AFTER DEADLINE"
+    ~lo:f ~lo_closed:true ~hi:t ~hi_closed:true ~deadline:t ~accepts:false
+    "closed upper: end-after rejects deadline = t (effective end t, not <)";
+  run_case ~stmt:"VALIDITY-RANGE END IS AFTER DEADLINE"
+    ~lo:f ~lo_closed:true ~hi:t ~hi_closed:true ~deadline:(t - 1) ~accepts:true
+    "closed upper: end-after accepts deadline = t-1"
+
 let suite =
   "backend"
   >::: [
@@ -1739,6 +1989,10 @@ let suite =
          >:: test_eval_unsupported_crypto;
          "BE-OPT-FORCE: residual O3 raise is noticed and stamped"
          >:: test_be_opt_force_notice_and_stamp;
+         "interval closure polarity: TX-VALID-FROM/TO effective bounds"
+         >:: test_interval_closure_polarity_lookups;
+         "interval closure polarity: VALIDATE TIME-RANGE endpoints"
+         >:: test_interval_closure_polarity_validate;
          "DEF-027: chooseList empty/non-empty deterministic"
          >:: test_def027_choose_list;
          "DEF-012: Residual_c01 no empty source map"
