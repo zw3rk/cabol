@@ -18,7 +18,11 @@ document.addEventListener('DOMContentLoaded', function () {
       'OTHER', 'TYPE', 'ENUM', 'CONST', 'MAP_SUM', 'MAP_LOOKUP',
       'SC_OUTPUTS_SUM'
     ],
-    karda: ['TABLE', 'ROW', 'THRESHOLD', 'GROUP'],
+    karda: [
+      'TABLE', 'ROW', 'THRESHOLD', 'GROUP', 'ASSERT', 'SIGNERS', 'IN',
+      'VALID-LOWER', 'PAID-TO', 'authorized', 'signed', 'flags', 'count',
+      'ok', 'require', 'tx.signatories'
+    ],
     cardalog: ['FACT', 'RULE', 'THRESHOLD', 'FORBID', 'EXPLAIN', 'COLUMN', 'PREDICATE'],
     cabol: [
       'IDENTIFICATION', 'DIVISION', 'ENVIRONMENT', 'DATA', 'WORKING-STORAGE',

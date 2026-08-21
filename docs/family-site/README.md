@@ -23,7 +23,7 @@ Then visit http://localhost:8765
 
 - `index.html` — main landing page (already designed)
 - `matrix.html` — honest feature matrix across the CABOL family
-- `portfolio.html` — interactive FC00–FC07 source comparison with language and variant tabs
+- `portfolio.html` — interactive FC00–FC07 source comparison with language and variant tabs (regenerate with `make generate-family-site`)
 - `assets/site.css` — dark slate/cyan theme, sticky header, responsive grid
 - `assets/highlight.js` — syntax highlighting for CABOL family code blocks
 - `README.md` — this file

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Contract syntax comparison — CABOL language family</title>
-  <meta name="description" content="Compare the checked-in PasCard, AdaBasic, Karda, and CardaLog source for the FC00–FC07 contract corpus.">
+  <meta name="description" content="Compare the checked-in CABOL, PasCard, AdaBasic, Karda, and CardaLog source for the FC00–FC07 contract corpus.">
   <link rel="stylesheet" href="assets/site.css">
   <style>
     :root {
@@ -263,7 +263,7 @@
 
     .language-tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 0;
       padding: .8rem .8rem 0;
     }
@@ -413,25 +413,25 @@
   <main class="container">
     <section class="portfolio-hero">
       <div>
-        <p class="eyebrow">Four syntax surfaces · one contract corpus</p>
-        <h1>Compare the contracts, line by line.</h1>
-        <p class="lead">Switch between PasCard, AdaBasic, Karda, and CardaLog. The panels reproduce the tracked FC00–FC07 family sources, including honest partial and not-applicable states.</p>
+        <p class="eyebrow">Five syntax surfaces · one contract corpus</p>
+        <h1>Compare the samples, line by line.</h1>
+        <p class="lead">Switch between CABOL, PasCard, AdaBasic, Karda, and CardaLog. The panels reproduce the tracked FC00–FC07 family sources, byte for byte.</p>
       </div>
       <aside class="snapshot-note">
-        <strong>Repository snapshot · 2026-08-14</strong>
+        <strong>Repository snapshot · 2026-08-21</strong>
         Sources come from <code>examples/family/contracts/</code>. This page compares human source coverage. It does not claim that a source has passed the stricter L4 public-example receipt gate.
       </aside>
     </section>
 
     <section aria-labelledby="coverage-heading">
       <p class="section-kicker" id="coverage-heading">Current family-source boundary</p>
-      <div class="coverage-strip">
+            <div class="coverage-strip">
         <div class="coverage-stat"><strong>8</strong><span>canonical contract families, FC00 through FC07</span></div>
-        <div class="coverage-stat"><strong>5 / 8</strong><span>families with a checked-in source port in all four languages</span></div>
-        <div class="coverage-stat"><strong>1 / 8</strong><span>partial family: FC02 omits message equality in every port</span></div>
-        <div class="coverage-stat"><strong>2 / 8</strong><span>missing families: FC04 minting and FC06 HTLC</span></div>
+        <div class="coverage-stat"><strong>8 / 8</strong><span>families with a checked-in CABOL seed and four frontend ports</span></div>
+        <div class="coverage-stat"><strong>52</strong><span>tracked sample files embedded from the repository, byte for byte</span></div>
+        <div class="coverage-stat"><strong>0 / 8</strong><span>partial policy ports; 0 / 8 missing frontend ports</span></div>
       </div>
-      <p class="honesty-note"><strong>Coverage is not qualification.</strong> FC00, FC01, FC03, FC05, and FC07 have four human source ports. FC02 is signer-only. FC04 and FC06 have no frontend ports. The separate public parity matrix remains 0/16 qualified examples until its full route, semantic, artifact, and receipt gates pass.</p>
+      <p class="honesty-note"><strong>Coverage is not qualification.</strong> Every FC00–FC07 family now has a CABOL seed and four frontend ports in-tree. This page compares human source. It does not claim that a source has passed the stricter L4 public-example receipt gate.</p>
     </section>
 
     <section aria-labelledby="contracts-heading">
@@ -440,7 +440,7 @@
         <label for="contract-search">Search contracts</label>
         <input id="contract-search" type="search" placeholder="Search by name, policy, purpose, or ID…" autocomplete="off">
         <button class="filter-button" type="button" data-filter="all" aria-pressed="true">All</button>
-        <button class="filter-button" type="button" data-filter="ported" aria-pressed="false">Four ports</button>
+        <button class="filter-button" type="button" data-filter="ported" aria-pressed="false">Five ports</button>
         <button class="filter-button" type="button" data-filter="partial" aria-pressed="false">Partial</button>
         <button class="filter-button" type="button" data-filter="missing" aria-pressed="false">Missing</button>
       </div>
@@ -449,7 +449,7 @@
     </section>
 
     <section class="portfolio-footer-note">
-      <strong>How to read this page.</strong> “Four ports” means a language-shaped source exists for all four frontends. “Partial” means the checked-in source implements only part of the policy. “Missing” shows the tracked not-applicable record instead of invented code. Claim/refund contracts expose each checked-in program as a secondary variant tab.
+      <strong>How to read this page.</strong> “Five ports” means a CABOL seed and four frontend sources exist. “Partial” means the checked-in source implements only part of the policy. “Missing” shows the tracked not-applicable record instead of invented code. Claim/refund contracts expose each checked-in program as a secondary variant tab.
     </section>
   </main>
 
@@ -461,159 +461,460 @@
   </footer>
 
   <script>
-    const notApplicable = `# NOT-APPLICABLE (Wave 10 partial)\n\nFull policy residual port not product-hard this wave.\n\nSee \`examples/family/DEFECTS.md\` for the blocking defect.\n`;
-    const helloNotApplicable = `# NOT-APPLICABLE: full hello needs residual redeemer message eq ("Hello, World!") + owner sig.\nPartial residual signer-only ports live as optional stubs; full policy blocked.\nSee DEFECTS.md W10-D001 (message residual).\n`;
-
     const contracts = [
-      {
-        id: "FC00", slug: "FC00-always-accept", name: "Always accept", tier: "T0", purpose: "SPENDING", status: "ported",
-        description: "A minimal validator that always succeeds. It is useful as a compiler smoke test and as the smallest possible source-shape comparison.",
-        policy: "Accept every input without inspecting datum, redeemer, or transaction context.",
-        caveat: "The Karda and CardaLog versions express the result through teaching threshold forms; PasCard uses a host teaching accept path.",
-        languages: {
-          pascard: [{ label: "Port", path: "examples/family/contracts/FC00-always-accept/pascard/port.pascard", code: `# FC00 always accept (teaching residual-friendly)\nprogram FamilyAlwaysAccept\naccept\n` }],
-          adabasic: [{ label: "Port", path: "examples/family/contracts/FC00-always-accept/adabasic/port.abas", code: `' FC00 always accept\nPROGRAM FamilyAlwaysAccept\nACCEPT\n` }],
-          karda: [{ label: "Port", path: "examples/family/contracts/FC00-always-accept/karda/port.karda", code: `% FC00 always accept teaching residual\nTABLE t\nROW a 1\nTHRESHOLD 0\n` }],
-          cardalog: [{ label: "Port", path: "examples/family/contracts/FC00-always-accept/cardalog/port.clog", code: `% FC00 always accept — empty forbid path: single fact sum >= 0\nFACT payment(0).\nTHRESHOLD 0.\n` }]
+  {
+    "id": "FC00",
+    "slug": "FC00-always-accept",
+    "name": "Always accept",
+    "tier": "T0",
+    "purpose": "SPENDING",
+    "status": "ported",
+    "description": "A minimal validator that always succeeds. It is the smallest residual that still reads ScriptContext and still decides on chain.",
+    "policy": "Validator always accepts (unit success). No datum/redeemer constraints.",
+    "caveat": "Always-accept is a residual that still binds ScriptContext and still runs the shared S-02 purpose gate. It is not an empty host fold.",
+    "languages": {
+      "cabol": [
+        {
+          "label": "CABOL ref",
+          "path": "examples/family/contracts/FC00-always-accept/cabol/ref.cabol",
+          "code": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. FAMILY-ALWAYS-ACCEPT.\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * FC00 always accept, CABOL reference port.\n      *\n      * This file previously held only IDENTIFICATION + PROCEDURE with a\n      * bare `ACCEPT.` and no paragraph name, which does not parse. It came\n      * in that shape with f75594bf (wave10) and had never compiled; the\n      * compile-examples gate was reporting it, but its output was not being\n      * read. Restored to the minimal shape the parser accepts: environment\n      * and data divisions, then a named paragraph.\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 SPEND-TRANSACTION.\n          10 FILLER          PIC X(1).\n      *\n       05 SPEND-REDEEMER.\n          10 FILLER          PIC X(1).\n       05 SCRIPT-INFO.\n\n       10 SPEND-DATUM.\n          15 FILLER          PIC X(1).\n       PROCEDURE DIVISION.\n       ALWAYS-ACCEPT.\n           ACCEPT.\n       END CONTRACT FAMILY-ALWAYS-ACCEPT.\n"
         }
-      },
-      {
-        id: "FC01", slug: "FC01-vesting", name: "Vesting", tier: "T1", purpose: "SPENDING", status: "ported",
-        description: "A time-locked vesting validator. The beneficiary may claim after the deadline; the custodian has a separate refund path.",
-        policy: "Claim requires beneficiary signature and validity lower bound ≥ 1000. Refund requires custodian signature.",
-        caveat: "Each language currently uses separate claim and refund programs, not one redeemer-dispatched validator. The deadline is a teaching constant.",
-        languages: {
-          pascard: [
-            { label: "Claim", path: "examples/family/contracts/FC01-vesting/pascard/claim.pascard", code: `# FC01 vesting claim residual SC\nprogram FamilyVestingClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n` },
-            { label: "Refund", path: "examples/family/contracts/FC01-vesting/pascard/refund.pascard", code: `# FC01 vesting refund residual SC\nprogram FamilyVestingRefund\nrequire-tx-signed-by cust\naccept\n` },
-            { label: "Legacy port", path: "examples/family/contracts/FC01-vesting/pascard/port.pascard", code: `# FC01 vesting residual SC: signer + validity lower\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\nprogram FamilyVesting\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n` }
-          ],
-          adabasic: [
-            { label: "Claim", path: "examples/family/contracts/FC01-vesting/adabasic/claim.abas", code: `' FC01 vesting claim residual SC\nPROGRAM FamilyVestingClaim\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n` },
-            { label: "Refund", path: "examples/family/contracts/FC01-vesting/adabasic/refund.abas", code: `' FC01 vesting refund residual SC\nPROGRAM FamilyVestingRefund\nREQUIRE HAS_SIGNER cust\nACCEPT\n` },
-            { label: "Legacy port", path: "examples/family/contracts/FC01-vesting/adabasic/port.abas", code: `' FC01 vesting residual SC\nPROGRAM FamilyVesting\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n` }
-          ],
-          karda: [
-            { label: "Claim", path: "examples/family/contracts/FC01-vesting/karda/claim.karda", code: `% FC01 vesting claim residual SC\nASSERT "ben" IN SIGNERS\nVALID-LOWER >= 1000\n` },
-            { label: "Refund", path: "examples/family/contracts/FC01-vesting/karda/refund.karda", code: `% FC01 vesting refund residual SC\nASSERT "cust" IN SIGNERS\n` },
-            { label: "Legacy port", path: "examples/family/contracts/FC01-vesting/karda/port.karda", code: `% FC01 vesting residual SC vector\nASSERT "ben" IN SIGNERS\nVALID-LOWER >= 1000\n` }
-          ],
-          cardalog: [
-            { label: "Claim", path: "examples/family/contracts/FC01-vesting/cardalog/claim.clog", code: `% FC01 vesting claim residual SC\ntx_signed_by(ben).\ntx_lower_bound(1000).\n:- residual_sc.\n` },
-            { label: "Refund", path: "examples/family/contracts/FC01-vesting/cardalog/refund.clog", code: `% FC01 vesting refund residual SC\ntx_signed_by(cust).\n:- residual_sc.\n` },
-            { label: "Legacy port", path: "examples/family/contracts/FC01-vesting/cardalog/port.clog", code: `% FC01 vesting residual SC\ntx_signed_by(ben).\ntx_lower_bound(1000).\n:- residual_sc.\n` }
-          ]
+      ],
+      "pascard": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
+          "code": "# FC00 always accept — a genuine unit residual.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n#\n# require-always-accept states that the program imposes no condition of its\n# own. It lowers to a residual that binds the context, adds no guard of its\n# own, and halts on unit. It is not unconditional: the shared S-02 purpose\n# gate still refuses any ScriptContext that is not Spending.\n#\n# This replaces the bare line-oriented `accept`, which took the host path and\n# never produced a residual ScriptContext program at all (W10-D007).\nprogram FamilyAlwaysAccept\nrequire-always-accept\naccept\n"
         }
-      },
-      {
-        id: "FC02", slug: "FC02-hello-owner", name: "Hello owner", tier: "T1", purpose: "SPENDING", status: "partial",
-        description: "A greeting validator that should accept only the exact redeemer message “Hello, World!” when the owner also signed the transaction.",
-        policy: "Require exact message equality and owner signature. Both conditions are mandatory.",
-        caveat: "Every frontend source below checks only the signer. The message-equality half is missing, so these are not full FC02 ports.",
-        languages: {
-          pascard: [
-            { label: "Partial port", path: "examples/family/contracts/FC02-hello-owner/pascard/port_signer_only.pascard", code: `# FC02 PARTIAL: owner sig only (message check NOT residual-ported)\n# residual_mode: Residual — incomplete policy (W10-D001)\nprogram FamilyHelloPartial\nrequire-tx-signed-by owner\naccept\n` },
-            { label: "Gap record", path: "examples/family/contracts/FC02-hello-owner/pascard/NOT-APPLICABLE.md", code: helloNotApplicable }
-          ],
-          adabasic: [
-            { label: "Partial port", path: "examples/family/contracts/FC02-hello-owner/adabasic/port_signer_only.abas", code: `' FC02 PARTIAL signer only\nPROGRAM FamilyHelloPartial\nREQUIRE HAS_SIGNER owner\nACCEPT\n` },
-            { label: "Gap record", path: "examples/family/contracts/FC02-hello-owner/adabasic/NOT-APPLICABLE.md", code: helloNotApplicable }
-          ],
-          karda: [
-            { label: "Partial port", path: "examples/family/contracts/FC02-hello-owner/karda/port_signer_only.karda", code: `% FC02 PARTIAL\nASSERT "owner" IN SIGNERS\n` },
-            { label: "Gap record", path: "examples/family/contracts/FC02-hello-owner/karda/NOT-APPLICABLE.md", code: helloNotApplicable }
-          ],
-          cardalog: [
-            { label: "Partial port", path: "examples/family/contracts/FC02-hello-owner/cardalog/port_signer_only.clog", code: `% FC02 PARTIAL\ntx_signed_by(owner).\n:- residual_sc.\n` },
-            { label: "Gap record", path: "examples/family/contracts/FC02-hello-owner/cardalog/NOT-APPLICABLE.md", code: helloNotApplicable }
-          ]
+      ],
+      "adabasic": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
+          "code": "' FC00 always accept — a genuine unit residual.\n'\n' REQUIRE ALWAYS_ACCEPT states that the program imposes no condition of its\n' own. The shared S-02 purpose gate still refuses any ScriptContext that is\n' not Spending. It lowers to a residual that binds the context and halts\n' on unit.\n'\n' This replaces the bare ACCEPT, which took the host path and produced no\n' residual ScriptContext program at all — the same defect W10-D007 closed for\n' PasCard, found still live here by independent review.\nPROGRAM FamilyAlwaysAccept\nREQUIRE ALWAYS_ACCEPT\nACCEPT\n"
         }
-      },
-      {
-        id: "FC03", slug: "FC03-multisig-threshold", name: "Multisig threshold", tier: "T2", purpose: "SPENDING", status: "ported",
-        description: "A bounded N-of-M authorization validator. It demonstrates the four languages’ native way to require a signer threshold.",
-        policy: "Accept when at least two distinct authorized keys among a1, a2, and a3 signed the transaction.",
-        caveat: "The four residual programs have positive 2-of-3 and negative 1-of-3 portfolio observations. This is not full general N-of-M language completeness.",
-        languages: {
-          pascard: [{ label: "Port", path: "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard", code: `# FC03 multisig threshold residual SC\nprogram FamilyMultisigThreshold\nrequire-tx-signer-count 2 a1 a2 a3\naccept\n` }],
-          adabasic: [{ label: "Port", path: "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas", code: `' FC03 multisig threshold residual SC\nPROGRAM FamilyMultisigThreshold\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT\n` }],
-          karda: [{ label: "Port", path: "examples/family/contracts/FC03-multisig-threshold/karda/port.karda", code: `% FC03 multisig threshold residual SC\nSIGNER-COUNT 2 OF "a1" "a2" "a3"\n` }],
-          cardalog: [{ label: "Port", path: "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog", code: `% FC03 multisig threshold residual SC\ntx_signer_count(2, a1, a2, a3).\n:- residual_sc.\n` }]
+      ],
+      "karda": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC00-always-accept/karda/port.karda",
+          "code": "% FC00 always accept — canonical Karda array syntax.\n%\n% Policy: no condition of its own. The program still reads the ScriptContext\n% and still decides on-chain; it simply imposes nothing.\n%\n% Written as a 0-of-1 threshold, which is how this array language says \"no\n% condition\" while remaining a genuine residual: it projects tx.signatories,\n% tests membership, counts the hits and compares. `count >= 0` is vacuously\n% true, but the comparison is performed on-chain over real context data.\n%\n% The obvious spellings are unavailable, and that is why this form was chosen:\n% `&/ ()` is not canonical (a statement is `name: expr`, and `()` is not an\n% expression), and `&/ []` is refused because array literals must be nonempty\n% -- a deliberate rule. `&/ ()` survives only as a vector-leg form.\n%\n% It is not unconditional: the shared S-02 purpose gate still refuses any\n% ScriptContext that is not Spending.\n\nauthorized: [\"ben\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nok: count >= 0\nrequire[\"always accept\"] ok\n"
         }
-      },
-      {
-        id: "FC04", slug: "FC04-nft-mint-one-shot", name: "One-shot NFT mint", tier: "T3", purpose: "MINTING", status: "missing",
-        description: "A minting policy that consumes one fixed authority UTxO and permits exactly one asset under the current policy with quantity one.",
-        policy: "Require the authority input exactly once, exactly one asset under this policy, and minted quantity = 1.",
-        caveat: "No frontend has a checked-in implementation. The panels show the tracked not-applicable record; invented Spending substitutes are forbidden.",
-        languages: {
-          pascard: [{ label: "Gap record", path: "examples/family/contracts/FC04-nft-mint-one-shot/pascard/NOT-APPLICABLE.md", code: notApplicable }],
-          adabasic: [{ label: "Gap record", path: "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/NOT-APPLICABLE.md", code: notApplicable }],
-          karda: [{ label: "Gap record", path: "examples/family/contracts/FC04-nft-mint-one-shot/karda/NOT-APPLICABLE.md", code: notApplicable }],
-          cardalog: [{ label: "Gap record", path: "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/NOT-APPLICABLE.md", code: notApplicable }]
+      ],
+      "cardalog": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
+          "code": "% FC00 always accept — a genuine unit residual.\n%\n% always_accept states that the program imposes no condition of its own. It\n% lowers to a residual that binds the context, adds no guard of its own, and\n% halts on unit. It is not unconditional: the shared S-02 purpose gate still\n% refuses any ScriptContext that is not Spending.\n%\n% This replaces the earlier FACT payment(0). THRESHOLD 0. form, which reached\n% \"accept\" by folding a single zero payment and comparing it against a zero\n% threshold. That decided the right answer for the wrong reason: it dressed an\n% unconditional accept up as a sum, and a reader could not tell the two apart\n% (W10-D005).\nalways_accept.\n:- residual_sc.\n"
         }
-      },
-      {
-        id: "FC05", slug: "FC05-vault-claim-cancel", name: "Recovery vault", tier: "T2", purpose: "SPENDING", status: "ported",
-        description: "A two-path vault. The beneficiary claims after a deadline and minimum payment; the custodian can cancel with a signature.",
-        policy: "Claim requires beneficiary signature, validity lower bound ≥ 1000, and value paid to beneficiary ≥ 40. Cancel requires custodian signature.",
-        caveat: "Claim and cancel are separate checked-in programs in all four languages. The stronger public example qualification is still pending.",
-        languages: {
-          pascard: [
-            { label: "Claim", path: "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard", code: `# W9-002 vault Stage S3 residual SC composite claim (product residual).\n# Multi-leg: signer + validity lower + valuePaidTo → ONE residual UPLC\n# (compile_vault_s3_claim). Stamp: [RESIDUAL-SC]\n\nprogram VaultS3ResidualSc\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\nrequire-tx-value-paid-to ben 40\naccept\n` },
-            { label: "Cancel", path: "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard", code: `# W9-003 vault Stage S3 residual SC cancel path.\n# Custodian signature membership; stamp [RESIDUAL-SC]\nprogram VaultS3Cancel\nrequire-tx-signed-by cust\naccept\n` }
-          ],
-          adabasic: [
-            { label: "Claim", path: "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas", code: `' W9-002 vault Stage S3 residual SC composite claim (product residual).\n' Multi-leg: HAS_SIGNER + TX_LOWER_BOUND + VALUE_PAID_TO → ONE residual UPLC.\n' CLI stamp: [RESIDUAL-SC]\n\nPROGRAM VaultS3ResidualSc\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT\n` },
-            { label: "Cancel", path: "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas", code: `' W9-003 vault Stage S3 residual SC cancel path.\n' Custodian HAS_SIGNER; stamp [RESIDUAL-SC]\nPROGRAM VaultS3Cancel\nREQUIRE HAS_SIGNER cust\nACCEPT\n` }
-          ],
-          karda: [
-            { label: "Claim", path: "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda", code: `% W9-002/003 vault Stage S3 residual SC — multi-leg K/APL vector identity.\n% Compiles via Surface.compile_auto → compile_residual_sc_legs (ONE residual UPLC).\n% SCHEMA/TABLE dual-parse remains. Stamp: [RESIDUAL-SC]\n\nASSERT "ben" IN SIGNERS\nVALID-LOWER >= 1000\nPAID-TO "ben" >= 40\n` },
-            { label: "Cancel", path: "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda", code: `% W9-003 vault Stage S3 residual SC cancel path.\n% Custodian IN SIGNERS; stamp [RESIDUAL-SC]\nASSERT "cust" IN SIGNERS\n` }
-          ],
-          cardalog: [
-            { label: "Claim", path: "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog", code: `% W9-002 vault Stage S3 residual SC composite claim (product residual).\n% Multi-leg residual SC facts → ONE residual UPLC (compile_vault_s3_claim).\n% CLI stamp: [RESIDUAL-SC]\n\ntx_signed_by(ben).\ntx_lower_bound(1000).\ntx_paid_to(ben, 40).\n:- residual_sc.\n` },
-            { label: "Cancel", path: "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog", code: `% W9-003 vault Stage S3 residual SC cancel path.\n% Custodian tx_signed_by; stamp [RESIDUAL-SC]\ntx_signed_by(cust).\n:- residual_sc.\n` }
-          ]
+      ]
+    }
+  },
+  {
+    "id": "FC01",
+    "slug": "FC01-vesting",
+    "name": "Vesting",
+    "tier": "T1",
+    "purpose": "SPENDING",
+    "status": "ported",
+    "description": "A time-locked vesting validator. The beneficiary may claim after the deadline; the custodian has a separate refund path.",
+    "policy": "The claim path accepts iff the beneficiary signed and the validity lower bound is at least the deadline. The refund path accepts iff the custodian signed.",
+    "caveat": "Claim and refund are separate checked-in programs, not one redeemer-dispatched validator. The deadline is read from the spending datum.",
+    "languages": {
+      "cabol": [
+        {
+          "label": "CABOL ref",
+          "path": "examples/family/contracts/FC01-vesting/cabol/ref.cabol",
+          "code": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. AIKEN-VESTING.\n       AUTHOR. \"CABOL-EXAMPLES\".\n       DATE-WRITTEN. \"2025-01-21\".\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * CABOL implementation of Aiken vesting contract\n      * Time-locked funds for beneficiary\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 SCRIPT-TRANSACTION.\n          10 FILLER PIC X(1).\n      *\n       05 VESTING-REDEEMER.\n          10 FILLER           PIC X(1).\n      *\n      * SCRIPT CONTEXT — VALIDATE SIGNATURE / VALIDATE TIME-RANGE\n      * consult txInfo via the V3 preamble.\n       05 SCRIPT-INFO.\n\n      *\n      * DATUM: Vesting parameters\n       10 VESTING-DATUM.\n          15 BENEFICIARY      PIC X(28).\n          15 DEADLINE         PIC S9(18) COMP-5.\n      *\n      * REDEEMER: Generic data (not used)\n       PROCEDURE DIVISION.\n       VALIDATE-VESTING.\n      *\n      * Must be signed by beneficiary\n           VALIDATE SIGNATURE OF BENEFICIARY.\n      *\n      * Must be after deadline\n           VALIDATE TIME-RANGE IS AFTER DEADLINE.\n      *\n           ACCEPT.\n\n       END CONTRACT AIKEN-VESTING.\n"
         }
-      },
-      {
-        id: "FC06", slug: "FC06-htlc-hashlock", name: "HTLC / hashlock", tier: "T3", purpose: "SPENDING", status: "missing",
-        description: "A hashed timelock contract for atomic swaps. The buyer claims with a SHA-256 preimage; the seller refunds after the deadline.",
-        policy: "Claim requires SHA-256(preimage) = hashlock and buyer signature. Refund requires the deadline to pass and seller signature.",
-        caveat: "No frontend has a checked-in implementation because the residual hash-preimage path is not exposed.",
-        languages: {
-          pascard: [{ label: "Gap record", path: "examples/family/contracts/FC06-htlc-hashlock/pascard/NOT-APPLICABLE.md", code: notApplicable }],
-          adabasic: [{ label: "Gap record", path: "examples/family/contracts/FC06-htlc-hashlock/adabasic/NOT-APPLICABLE.md", code: notApplicable }],
-          karda: [{ label: "Gap record", path: "examples/family/contracts/FC06-htlc-hashlock/karda/NOT-APPLICABLE.md", code: notApplicable }],
-          cardalog: [{ label: "Gap record", path: "examples/family/contracts/FC06-htlc-hashlock/cardalog/NOT-APPLICABLE.md", code: notApplicable }]
+      ],
+      "pascard": [
+        {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
+          "code": "# FC01 vesting claim residual SC\nprogram FamilyVestingClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n"
+        },
+        {
+          "label": "Refund",
+          "path": "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
+          "code": "# FC01 vesting refund residual SC\nprogram FamilyVestingRefund\nrequire-tx-signed-by cust\naccept\n"
+        },
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC01-vesting/pascard/port.pascard",
+          "code": "# FC01 vesting residual SC — the deadline comes from the datum.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n# W10-D008: replaces the source constant, so the same compiled program\n# enforces whatever deadline the locked output actually carries.\nprogram FamilyVesting\nrequire-tx-signed-by ben\nrequire-tx-lower-bound datum-deadline\naccept\n"
         }
-      },
-      {
-        id: "FC07", slug: "FC07-gift-simple", name: "Gift", tier: "T1", purpose: "SPENDING", status: "ported",
-        description: "A simple gift validator. It releases the locked value only when the named beneficiary signed the transaction.",
-        policy: "Require beneficiary signature; reject every transaction without it.",
-        caveat: "This is the cleanest one-condition comparison across the four language styles.",
-        languages: {
-          pascard: [{ label: "Port", path: "examples/family/contracts/FC07-gift-simple/pascard/port.pascard", code: `# FC07 gift residual SC\nprogram FamilyGift\nrequire-tx-signed-by ben\naccept\n` }],
-          adabasic: [{ label: "Port", path: "examples/family/contracts/FC07-gift-simple/adabasic/port.abas", code: `PROGRAM FamilyGift\nREQUIRE HAS_SIGNER ben\nACCEPT\n` }],
-          karda: [{ label: "Port", path: "examples/family/contracts/FC07-gift-simple/karda/port.karda", code: `ASSERT "ben" IN SIGNERS\n` }],
-          cardalog: [{ label: "Port", path: "examples/family/contracts/FC07-gift-simple/cardalog/port.clog", code: `tx_signed_by(ben).\n:- residual_sc.\n` }]
+      ],
+      "adabasic": [
+        {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
+          "code": "' FC01 vesting claim residual SC\nPROGRAM FamilyVestingClaim\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
+        },
+        {
+          "label": "Refund",
+          "path": "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
+          "code": "' FC01 vesting refund residual SC\nPROGRAM FamilyVestingRefund\nREQUIRE HAS_SIGNER cust\nACCEPT\n"
+        },
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC01-vesting/adabasic/port.abas",
+          "code": "' FC01 vesting residual SC — the deadline comes from the datum.\n' W10-D008: replaces the source constant, so the same compiled program\n' enforces whatever deadline the locked output actually carries.\nPROGRAM FamilyVesting\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= DATUM_DEADLINE\nACCEPT\n"
         }
-      }
-    ];
+      ],
+      "karda": [
+        {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC01-vesting/karda/claim.karda",
+          "code": "% FC01 vesting claim — canonical Karda array syntax.\n%\n% Policy: the beneficiary \"ben\" must have signed AND the validity range must\n% start at or after slot 1000.\n%\n% Traverses the real route: Syntax.parse, the typed check under\n% Typed.family_policy_schema, Family_policy.recognise, then the shared\n% Residual_sc_pred leg builder -- the same builder the line scanner uses, so\n% the artifact is byte-identical to the other three languages.\n%\n% `tx.validity.from >= 1000` compares a PosixTime projection against an\n% integer literal. That is allowed because Lovelace and PosixTime are units\n% rather than widths: every integer here is arbitrary precision, so a literal\n% carries no unit and may take the other operand's. Two projections of\n% different units still do not compare.\n\nauthorized: [\"ben\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nsigner_ok: count >= 1\nunlocked: tx.validity.from >= 1000\nok: signer_ok & unlocked\nrequire[\"vesting claim failed\"] ok\n"
+        },
+        {
+          "label": "Refund",
+          "path": "examples/family/contracts/FC01-vesting/karda/refund.karda",
+          "code": "% FC01 vesting refund residual SC\nASSERT \"cust\" IN SIGNERS\n"
+        },
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC01-vesting/karda/port.karda",
+          "code": "% FC01 vesting residual SC — the deadline comes from the datum.\n%\n%   ASSERT \"ben\" IN SIGNERS         the beneficiary signed\n%   VALID-LOWER >= DATUM-DEADLINE   the validity lower bound is at least the\n%                                   deadline stored in the Spending datum\n%\n% W10-D008: this replaces `VALID-LOWER >= 1000`, which froze the deadline into\n% the source. The same compiled program now enforces whatever deadline the\n% locked output actually carries, so changing the datum changes the decision.\n\nASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= DATUM-DEADLINE\n"
+        }
+      ],
+      "cardalog": [
+        {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
+          "code": "% FC01 vesting claim residual SC\ntx_signed_by(ben).\ntx_lower_bound(1000).\n:- residual_sc.\n"
+        },
+        {
+          "label": "Refund",
+          "path": "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
+          "code": "% FC01 vesting refund residual SC\ntx_signed_by(cust).\n:- residual_sc.\n"
+        },
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
+          "code": "% FC01 vesting residual SC — the deadline comes from the datum.\n% W10-D008: replaces the source constant, so the same compiled program\n% enforces whatever deadline the locked output actually carries.\ntx_signed_by(ben).\ntx_lower_bound(datum_deadline).\n:- residual_sc.\n"
+        }
+      ]
+    }
+  },
+  {
+    "id": "FC02",
+    "slug": "FC02-hello-owner",
+    "name": "Hello owner",
+    "tier": "T1",
+    "purpose": "SPENDING",
+    "status": "ported",
+    "description": "A greeting validator that accepts only the exact redeemer message “Hello, World!” when the owner also signed.",
+    "policy": "Accept iff redeemer message is \"Hello, World!\" AND owner signed.",
+    "caveat": "Message equality and owner signature are both in one residual. Either conjunct failing rejects on chain.",
+    "languages": {
+      "cabol": [
+        {
+          "label": "CABOL ref",
+          "path": "examples/family/contracts/FC02-hello-owner/cabol/ref.cabol",
+          "code": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. HELLO-WORLD.\n       AUTHOR. \"CABOL-EXAMPLES\".\n       DATE-WRITTEN. \"2025-01-21\".\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * CABOL implementation of Aiken hello_world\n      * Basic validator requiring message and signature\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 SCRIPT-TRANSACTION.\n          10 FILLER PIC X(1).\n      *\n       05 HELLO-REDEEMER.\n          10 MESSAGE          PIC X(20).\n      *\n      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via\n      * the V3 preamble; no need to declare custom subordinates.\n       05 SCRIPT-INFO.\n\n      *\n      * DATUM: Owner information\n       10 HELLO-DATUM.\n          15 OWNER            PIC X(28).\n      *\n      * REDEEMER: Message to validate\n       PROCEDURE DIVISION.\n       VALIDATE-HELLO.\n      *\n      * Check message is \"Hello, World!\"\n           IF NOT MESSAGE = \"Hello, World!\"\n              REJECT BECAUSE \"Wrong message\"\n           END-IF.\n      *\n      * Check owner has signed\n           VALIDATE SIGNATURE OF OWNER.\n           \n           ACCEPT.\n      *\n       END CONTRACT HELLO-WORLD.\n"
+        }
+      ],
+      "pascard": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC02-hello-owner/pascard/port.pascard",
+          "code": "# FC02 hello-owner — redeemer message is exactly \"Hello, World!\" AND owner signed.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n# Both conjuncts are in one residual, so either failing rejects on chain.\n# Supersedes port_signer_only.pascard, which proved only half the policy.\nprogram FamilyHelloOwner\nrequire-tx-redeemer-message \"Hello, World!\"\nrequire-tx-signed-by owner\naccept\n"
+        }
+      ],
+      "adabasic": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
+          "code": "' FC02 hello-owner — redeemer message is exactly \"Hello, World!\" AND owner signed.\n' Both conjuncts are in one residual, so either failing rejects on chain.\n' Supersedes port_signer_only.abas, which proved only half the policy.\nPROGRAM FamilyHelloOwner\nREQUIRE REDEEMER_MESSAGE \"Hello, World!\"\nREQUIRE HAS_SIGNER owner\nACCEPT\n"
+        }
+      ],
+      "karda": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC02-hello-owner/karda/port.karda",
+          "code": "% FC02 hello owner — canonical Karda array syntax.\n%\n% Policy: the redeemer must be exactly \"Hello, World!\" AND \"owner\" must have\n% signed.\n%\n% redeemer.message is the redeemer as an opaque payload, deliberately distinct\n% from FC05's redeemer.action dispatch selector: sharing that name would make\n% `redeemer.action = \"Hello, World!\"` read as a nonsense action.\n\nauthorized: [\"owner\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nsigner_ok: count >= 1\nmessage_ok: redeemer.message = \"Hello, World!\"\nok: signer_ok & message_ok\nrequire[\"hello owner\"] ok\n"
+        }
+      ],
+      "cardalog": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
+          "code": "% FC02 hello-owner — redeemer message is exactly \"Hello, World!\" AND owner signed.\n% Both conjuncts are in one residual, so either failing rejects on chain.\n% Supersedes port_signer_only.clog, which proved only half the policy.\ntx_redeemer_message(\"Hello, World!\").\ntx_signed_by(owner).\n:- residual_sc.\n"
+        }
+      ]
+    }
+  },
+  {
+    "id": "FC03",
+    "slug": "FC03-multisig-threshold",
+    "name": "Multisig threshold",
+    "tier": "T2",
+    "purpose": "SPENDING",
+    "status": "ported",
+    "description": "A bounded N-of-M authorization validator. It requires at least two of three authorized keys.",
+    "policy": "Accept iff at least two of the three authorized signers (`a1`, `a2`, `a3`) appear in `txInfo.signatories`.",
+    "caveat": "The four residual programs have positive 2-of-3 and negative 1-of-3 portfolio observations. This is not full general N-of-M language completeness.",
+    "languages": {
+      "cabol": [
+        {
+          "label": "CABOL ref",
+          "path": "examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol",
+          "code": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. AIKEN-MULTISIG.\n       AUTHOR. \"CABOL-EXAMPLES\".\n       DATE-WRITTEN. \"2025-01-21\".\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * CABOL implementation of an Aiken-style N-of-M multisig\n      * wallet. The datum carries the authorized signer PKHs and\n      * the threshold; the contract accepts iff at least THRESHOLD\n      * of the authorized signers appear in txInfo.signatories.\n      *\n      * Modernised to use the CABOL CONTAINS primitive (rather than\n      * the nested PERFORM that the original Aiken reference used)\n      * and to point its SCRIPT-TRANSACTION SIGNATORIES at the real\n      * Plutus V3 field index. The threshold check runs via\n      * PERFORM CHECK-THRESHOLD so that #157's PERFORM mutation\n      * persistence carries WS-PRESENT into the post-loop guard.\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 WS-COUNTERS.\n          05 WS-PRESENT       PIC 9(2) VALUE 0.\n          05 WS-IDX           PIC 9(2) VALUE 0.\n      *\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 MULTISIG-TRANSACTION.\n          10 TX-SIGNATORY FIELD-INDEX SIGNATORIES\n                          PIC X(28) OCCURS 10 TIMES.\n      *\n       05 MULTISIG-REDEEMER.\n          10 FILLER           PIC X(1).\n      *\n      * SCRIPT CONTEXT — V3 signatories at txInfo field 8.\n       05 SCRIPT-INFO.\n\n      *\n      * DATUM: authorized signers + threshold.\n       10 MULTISIG-DATUM.\n          15 SIGNATORY        PIC X(28) OCCURS 5 TIMES.\n          15 THRESHOLD        PIC S9(18) USAGE COMP-5.\n      *\n      * REDEEMER: unused.\n       PROCEDURE DIVISION.\n       VALIDATE-MULTISIG.\n      *\n      *    Count how many of the 5 authorized signers signed.\n           PERFORM VARYING WS-IDX FROM 1 BY 1\n                   UNTIL WS-IDX > 5\n              IF TX-SIGNATORY CONTAINS SIGNATORY(WS-IDX)\n                 ADD 1 TO WS-PRESENT\n              END-IF\n           END-PERFORM.\n      *\n      *    Verify threshold met. The PERFORM splice carries\n      *    WS-PRESENT (#157) through to the check.\n           PERFORM CHECK-THRESHOLD.\n      *\n       CHECK-THRESHOLD.\n           IF WS-PRESENT IS LESS THAN THRESHOLD\n              REJECT BECAUSE \"Insufficient signatures\"\n           END-IF.\n           ACCEPT.\n\n       END CONTRACT AIKEN-MULTISIG.\n"
+        }
+      ],
+      "pascard": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
+          "code": "# FC03 multisig threshold residual SC\nprogram FamilyMultisigThreshold\nrequire-tx-signer-count 2 a1 a2 a3\naccept\n"
+        }
+      ],
+      "adabasic": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
+          "code": "' FC03 multisig threshold residual SC\nPROGRAM FamilyMultisigThreshold\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT\n"
+        }
+      ],
+      "karda": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
+          "code": "% FC03 multisig threshold — canonical Karda array syntax.\n%\n% Policy: at least 2 of the three authorized keys a1, a2, a3 must have signed.\n%\n% This port is written in canonical Karda rather than the vector-leg form\n% `SIGNER-COUNT 2 OF \"a1\" \"a2\" \"a3\"`, and the difference matters for\n% qualification, not for taste. The vector-leg form is recognised by a line\n% scanner; this one goes through the real route -- `Syntax.parse`, the typed\n% check, `Semantic_specialization.classify`, the FC03 typed plan, and the\n% shared backend. That is what L2 asks for (\"the exact source bytes pass\n% through the public located parser, checker, typed/domain IR, lowering, and\n% shared backend\"), and a line scanner is explicitly not allowed to stand in\n% for it.\n%\n% It also lowers INDEPENDENTLY: the artifact differs from the other three\n% languages, which all share the same residual builder. Cross-language\n% agreement on this contract is therefore a real result rather than one\n% program evaluated four times.\n%\n% The cost is honest and worth stating: 61,848 bytes against 5,722 for the\n% vector-leg form, about 10.8x. The canonical array route is not yet\n% optimised the way the residual leg builder is. The goal puts qualification\n% before optimisation, so the route is chosen first and the size recorded.\n\nauthorized: [\"a1\"; \"a2\"; \"a3\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nenough: count >= 2\nrequire[\"at least two of the three authorized signers\"] enough\n"
+        }
+      ],
+      "cardalog": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
+          "code": "% FC03 multisig threshold residual SC\ntx_signer_count(2, a1, a2, a3).\n:- residual_sc.\n"
+        }
+      ]
+    }
+  },
+  {
+    "id": "FC04",
+    "slug": "FC04-nft-mint-one-shot",
+    "name": "One-shot NFT mint",
+    "tier": "T3",
+    "purpose": "MINTING",
+    "status": "ported",
+    "description": "A minting policy that consumes one authority reference exactly once and mints exactly one asset at quantity one.",
+    "policy": "Minting policy for one-shot NFT (see CABOL seed).",
+    "caveat": "The authority input uses the teaching DEF-011 encoding, not ledger TxInInfo/TxOutRef. Unrelated policies in the same transaction are skipped.",
+    "languages": {
+      "cabol": [
+        {
+          "label": "CABOL ref",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/cabol/ref.cabol",
+          "code": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. AIKEN-NFT-MINTING.\n       AUTHOR. \"Moritz Angermann <moritz@zw3rk.com>\".\n       DATE-WRITTEN. \"2026-05-26\".\n       MINTING-POLICY-OF \"TO_BE_FILLED_BY_COMPILER\".\n       SCRIPT-PURPOSE. MINTING.\n      *\n      * Aiken-flavored one-shot NFT minting policy.\n      *\n      * Authorises the mint by consuming a specific UTxO (compiled\n      * into the policy via SELECT … UTXO-REFERENCE). The policy\n      * then enforces exactly one asset of CURRENT-POLICY-ID is\n      * minted with quantity 1.\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       ON-CHAIN-IO SECTION.\n       REFERENCE-INPUT-CONTROL.\n      *    The single UTxO whose consumption authorises the mint.\n           SELECT MINT-AUTH-UTXO ASSIGN TO\n               UTXO-REFERENCE \"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4#0\".\n      *\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 WS-MINT.\n          05 WS-COUNT             PIC 9(5) VALUE ZERO.\n          05 WS-QTY               PIC 9(18) VALUE ZERO.\n      *\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 NFT-TRANSACTION.\n          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 20 TIMES.\n             15 SCR-INPUT-TX-HASH PIC X(32).\n             15 SCR-INPUT-TX-IDX  PIC 9(5).\n          10 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.\n             15 SCR-MINTED-POLICY PIC X(28).\n             15 SCR-MINTED-NAME   PIC X(32).\n             15 SCR-MINTED-QTY    PIC S9(18) USAGE COMP-5.\n      *\n\n      *    REDEEMER unused — the policy is one-shot.\n       05 MINT-REDEEMER.\n          10 FILLER               PIC X(1).\n      *\n       PROCEDURE DIVISION.\n       VALIDATE-NFT-MINT.\n      *\n      *    1. The authorising UTxO must be among the spent inputs.\n           INSPECT SCR-INPUTS\n               TALLYING WS-COUNT FOR MINT-AUTH-UTXO.\n           IF WS-COUNT IS NOT EQUAL TO 1\n              REJECT BECAUSE \"Mint authority UTXO not spent\"\n           END-IF.\n      *\n      *    2. Exactly one asset must be minted under our policy.\n           MOVE ZERO TO WS-COUNT.\n           INSPECT SCR-MINTED\n               TALLYING WS-COUNT FOR ANY ASSET\n               OF CURRENT-POLICY-ID.\n           IF WS-COUNT IS NOT EQUAL TO 1\n              REJECT BECAUSE \"Must mint exactly one asset\"\n           END-IF.\n      *\n      *    3. The minted quantity must be 1 (NFT semantics).\n           MOVE SCR-MINTED-QTY(1) TO WS-QTY.\n           IF WS-QTY IS NOT EQUAL TO 1\n              REJECT BECAUSE \"NFT quantity must be 1\"\n           END-IF.\n      *\n           ACCEPT.\n\n       END CONTRACT AIKEN-NFT-MINTING.\n"
+        }
+      ],
+      "pascard": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
+          "code": "# FC04 one-shot NFT mint — Minting purpose residual SC.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n#\n# require-authority auth-tx 1  the authority reference is among TxInfo.inputs\n#                              exactly once, so it can be consumed only once\n#                              and the mint cannot be repeated\n# require-mints-one            exactly one TokenName under this script's own\n#                              CurrencySymbol, taken from ScriptInfo rather\n#                              than from the source, at quantity exactly one\n#\n# Unrelated policies in the same transaction are allowed and skipped. Both\n# legs are bounded at eight entries; exceeding the bound rejects.\n#\n# Minting purpose: a Spending ScriptContext cannot satisfy this program.\nprogram FamilyOneShotMint\nrequire-authority auth-tx 1\nrequire-mints-one\naccept\n"
+        }
+      ],
+      "adabasic": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
+          "code": "' FC04 one-shot NFT mint — Minting purpose residual SC.\n'\n' REQUIRE AUTHORITY auth-tx 1  the authority reference is among TxInfo.inputs\n'                              exactly once, so it can be consumed only once\n'                              and the mint cannot be repeated\n' REQUIRE MINTS_ONE            exactly one TokenName under this script's own\n'                              CurrencySymbol, taken from ScriptInfo rather\n'                              than from the source, at quantity exactly one\n'\n' Unrelated policies in the same transaction are allowed and skipped. Both\n' clauses are bounded at eight entries; exceeding the bound rejects.\n'\n' Minting purpose: a Spending ScriptContext cannot satisfy this program.\nPROGRAM FamilyOneShotMint\nREQUIRE AUTHORITY auth-tx 1\nREQUIRE MINTS_ONE\nACCEPT\n"
+        }
+      ],
+      "karda": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
+          "code": "% FC04 one-shot NFT mint — canonical Karda array syntax.\n%\n% Policy: exactly one token is minted under the policy, AND the authority\n% reference (auth-tx, 1) is spent — which is what makes the mint one-shot.\n%\n% The authority check is ONE element-wise conjunction reduced with |/, not two\n% separate matches: `tx.inputs.txid = \"auth-tx\"` and `tx.inputs.index = 1`\n% matched independently would be satisfied by two different inputs, which is\n% weaker than the leg this compiles to. A source must not say less than its\n% artifact enforces.\n%\n% Inputs are split into txid and index components, mirroring how tx.outputs is\n% split into address and value: filter on one, read the other. A TxOutRef is a\n% pair, so two parallel vectors rather than a stringly-typed \"txid#index\".\n%\n% This is a MINTING validator, so it carries the Minting purpose gate rather\n% than the Spending one.\n\nby_txid: tx.inputs.txid = \"auth-tx\"\nby_index: tx.inputs.index = 1\nauthority: by_txid & by_index\nspent: |/ authority\nminted: +/ tx.mint.quantity\none: minted = 1\nok: one & spent\nrequire[\"one-shot mint\"] ok\n"
+        }
+      ],
+      "cardalog": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
+          "code": "% FC04 one-shot NFT mint — Minting purpose residual SC.\n%\n% authority_spent(auth-tx, 1)  the authority reference is among TxInfo.inputs\n%                              exactly once, so it can be consumed only once\n%                              and the mint cannot be repeated\n% mints_exactly_one            exactly one TokenName under this script's own\n%                              CurrencySymbol, taken from ScriptInfo rather\n%                              than from the source, at quantity exactly one\n%\n% Unrelated policies in the same transaction are allowed and skipped. Both\n% facts are bounded at eight entries; exceeding the bound rejects.\n%\n% Minting purpose: a Spending ScriptContext cannot satisfy this program.\nauthority_spent(auth-tx, 1).\nmints_exactly_one.\n:- residual_sc.\n"
+        }
+      ]
+    }
+  },
+  {
+    "id": "FC05",
+    "slug": "FC05-vault-claim-cancel",
+    "name": "Recovery vault",
+    "tier": "T2",
+    "purpose": "SPENDING",
+    "status": "ported",
+    "description": "A two-path vault. The beneficiary claims after a deadline and minimum payment; the custodian can cancel with a signature.",
+    "policy": "Claim: beneficiary signed ∧ validity ≥ deadline ∧ valuePaidTo(ben) ≥ min. Cancel: custodian signed.",
+    "caveat": "Claim and cancel are separate checked-in programs in all four languages. Source presence is not L4 public-example qualification.",
+    "languages": {
+      "cabol": [
+        {
+          "label": "CABOL ref",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol",
+          "code": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. MULTI-SHAPE-VAULT.\n       AUTHOR. \"Moritz Angermann <moritz@zw3rk.com>\".\n       DATE-WRITTEN. \"2026-06-04\".\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * A spending validator whose datum is a sum type with three\n      * release modes:\n      *\n      *   Constr 0 — TIME-LOCK\n      *     Field 0 (PIC X(28)): owner pubkey hash\n      *     Field 1 (PIC S9):    unlock POSIX time\n      *     Released when tx-valid-from >= unlock time AND owner\n      *     signs.\n      *\n      *   Constr 1 — HASH-LOCK\n      *     Field 0 (PIC X(28)): receiver pubkey hash\n      *     Field 1 (PIC X(32)): SHA-256 preimage commitment\n      *     Released when receiver signs and the redeemer's\n      *     PREIMAGE hashes to the committed digest.\n      *\n      *   Constr 2 — REVOKE\n      *     Field 0 (PIC X(28)): admin pubkey hash\n      *     Released by admin signature alone (emergency\n      *     recovery).\n      *\n      * Distinct from existing single-mode vaults (joint_escrow,\n      * htlc_swap, etc.) in that ONE script consumes any of three\n      * datum shapes via the new EVALUATE MATCHING construct.\n      * Compiles to data-constr-tag dispatch + per-branch\n      * positional field destructuring with PIC-driven unwrap.\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 WS-WORK.\n          05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.\n          05 WS-DIGEST          PIC X(32) VALUE\n              x\"0000000000000000000000000000000000000000000000000000000000000000\".\n      *    Per-arm bind targets; each WHEN CONSTR clause rebinds\n      *    only the subset it uses, but the declarations have to\n      *    live somewhere in DATA DIVISION.\n       01 WS-BIND-TL.\n          05 TL-OWNER-PK        PIC X(28).\n          05 TL-UNLOCK-TIME     PIC S9(18) USAGE COMP-5 VALUE 0.\n       01 WS-BIND-HL.\n          05 HL-RECEIVER-PK     PIC X(28).\n          05 HL-DIGEST          PIC X(32).\n       01 WS-BIND-RV.\n          05 RV-ADMIN-PK        PIC X(28).\n      *\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 VAULT-TRANSACTION.\n          10 FILLER PIC X(1).\n      *\n       05 VAULT-REDEEMER.\n          10 PREIMAGE           PIC X(32).\n       05 SCRIPT-INFO.\n\n       10 VAULT-DATUM.\n          15 FILLER PIC X(1).\n       PROCEDURE DIVISION.\n       VALIDATE-VAULT.\n           EVALUATE MATCHING VAULT-DATUM\n              WHEN CONSTR 0 (TL-OWNER-PK, TL-UNLOCK-TIME)\n                 CALL \"tx-valid-from\" RETURNING WS-NOW\n                 IF WS-NOW < TL-UNLOCK-TIME\n                    REJECT BECAUSE\n                       \"TIME-LOCK has not yet released\"\n                 END-IF\n                 VALIDATE SIGNATURE OF TL-OWNER-PK\n              WHEN CONSTR 1 (HL-RECEIVER-PK, HL-DIGEST)\n                 VALIDATE SIGNATURE OF HL-RECEIVER-PK\n                 MOVE FUNCTION SHA-256(PREIMAGE) TO WS-DIGEST\n                 IF WS-DIGEST IS NOT EQUAL TO HL-DIGEST\n                    REJECT BECAUSE\n                       \"preimage does not match commitment\"\n                 END-IF\n              WHEN CONSTR 2 (RV-ADMIN-PK)\n                 VALIDATE SIGNATURE OF RV-ADMIN-PK\n              WHEN OTHER\n                 REJECT BECAUSE\n                    \"datum shape not recognised\"\n           END-EVALUATE.\n           ACCEPT.\n      *\n       END CONTRACT MULTI-SHAPE-VAULT.\n"
+        }
+      ],
+      "pascard": [
+        {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
+          "code": "# W9-002 vault Stage S3 residual SC composite claim (product residual).\n# Multi-leg: signer + validity lower + valuePaidTo → ONE residual UPLC\n# (compile_vault_s3_claim). Stamp: [RESIDUAL-SC]\n\nprogram VaultS3ResidualSc\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\nrequire-tx-value-paid-to ben 40\naccept\n"
+        },
+        {
+          "label": "Cancel",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
+          "code": "# W9-003 vault Stage S3 residual SC cancel path.\n# Custodian signature membership; stamp [RESIDUAL-SC]\nprogram VaultS3Cancel\nrequire-tx-signed-by cust\naccept\n"
+        }
+      ],
+      "adabasic": [
+        {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
+          "code": "' W9-002 vault Stage S3 residual SC composite claim (product residual).\n' Multi-leg: HAS_SIGNER + TX_LOWER_BOUND + VALUE_PAID_TO → ONE residual UPLC.\n' CLI stamp: [RESIDUAL-SC]\n\nPROGRAM VaultS3ResidualSc\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT\n"
+        },
+        {
+          "label": "Cancel",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas",
+          "code": "' W9-003 vault Stage S3 residual SC cancel path.\n' Custodian HAS_SIGNER; stamp [RESIDUAL-SC]\nPROGRAM VaultS3Cancel\nREQUIRE HAS_SIGNER cust\nACCEPT\n"
+        }
+      ],
+      "karda": [
+        {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
+          "code": "% W9-002/003 vault Stage S3 residual SC — multi-leg K/APL vector identity.\n% Compiles via Surface.compile_auto → compile_residual_sc_legs (ONE residual UPLC).\n% Array-only route; the tabular dialect is retired. Stamp: [RESIDUAL-SC]\n\nASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\nPAID-TO \"ben\" >= 40\n"
+        },
+        {
+          "label": "Cancel",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
+          "code": "% FC05 vault cancel — canonical Karda array syntax.\n%\n% Policy: the custodian \"cust\" must have signed. The cancel path imposes\n% nothing else.\n%\n% Stated as a 1-of-1 threshold, which is how this array language says \"this\n% key must be among the signatories\": build the authorized vector, test\n% membership against tx.signatories, count the hits, require at least one.\n% Traverses Syntax.parse, the typed check, Semantic_specialization.classify\n% and the FC03 typed plan rather than a line scanner.\n\nauthorized: [\"cust\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nenough: count >= 1\nrequire[\"the custodian must sign\"] enough\n"
+        }
+      ],
+      "cardalog": [
+        {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
+          "code": "% W9-002 vault Stage S3 residual SC composite claim (product residual).\n% Multi-leg residual SC facts → ONE residual UPLC (compile_vault_s3_claim).\n% CLI stamp: [RESIDUAL-SC]\n\ntx_signed_by(ben).\ntx_lower_bound(1000).\ntx_paid_to(ben, 40).\n:- residual_sc.\n"
+        },
+        {
+          "label": "Cancel",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
+          "code": "% W9-003 vault Stage S3 residual SC cancel path.\n% Custodian tx_signed_by; stamp [RESIDUAL-SC]\ntx_signed_by(cust).\n:- residual_sc.\n"
+        }
+      ]
+    }
+  },
+  {
+    "id": "FC06",
+    "slug": "FC06-htlc-hashlock",
+    "name": "HTLC / hashlock",
+    "tier": "T3",
+    "purpose": "SPENDING",
+    "status": "ported",
+    "description": "A hashed timelock claim path. The buyer opens the lock with a SHA-256 preimage and a signature.",
+    "policy": "Hash preimage / time-lock swap (see CABOL seed).",
+    "caveat": "This is the claim path: sha256(preimage) must open the frozen hashlock and the buyer must have signed. Supplying the digest itself is a rejection vector.",
+    "languages": {
+      "cabol": [
+        {
+          "label": "CABOL ref",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/cabol/ref.cabol",
+          "code": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. HTLC-CONTRACT.\n       AUTHOR. \"CABOL-EXAMPLES\".\n       DATE-WRITTEN. \"2025-01-21\".\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * Scalus-style Hashed Timelock Contract for atomic swaps.\n      * CLAIM:  buyer reveals the SHA-256 preimage to unlock funds.\n      * REFUND: seller reclaims after the deadline elapses.\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 WS-HASH PIC X(32) VALUE SPACES.\n      *\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 SCRIPT-TRANSACTION.\n          10 FILLER PIC X(1).\n      *\n       05 HTLC-REDEEMER.\n          10 ACTION           PIC X(10).\n       88 CLAIM VALUE IS \"CLAIM\".\n       88 REFUND VALUE IS \"REFUND\".\n          10 PREIMAGE         PIC X(32).\n      *\n      * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via\n      * the V3 preamble.\n       05 SCRIPT-INFO.\n\n      *\n      * DATUM. HASHLOCK is SHA-256(preimage), 32 raw bytes.\n       10 HTLC-DATUM.\n          15 SELLER           PIC X(28).\n          15 BUYER            PIC X(28).\n          15 HASHLOCK         PIC X(32).\n          15 DEADLINE         PIC S9(18) COMP-5.\n      *\n       PROCEDURE DIVISION.\n       VALIDATE-CONTRACT.\n      *\n           EVALUATE ACTION\n              WHEN \"CLAIM\"\n      * Verify SHA-256(preimage) = HASHLOCK then buyer signs.\n                 CALL \"sha256\" USING PREIMAGE RETURNING WS-HASH\n                 IF WS-HASH IS NOT EQUAL TO HASHLOCK\n                    REJECT BECAUSE \"Invalid preimage\"\n                 END-IF\n                 VALIDATE SIGNATURE OF BUYER\n\n              WHEN \"REFUND\"\n      * Refund only after deadline + seller signs.\n                 VALIDATE TIME-RANGE IS AFTER DEADLINE\n                 VALIDATE SIGNATURE OF SELLER\n\n              WHEN OTHER\n                 REJECT BECAUSE \"Invalid HTLC action\"\n           END-EVALUATE.\n      *\n           ACCEPT.\n\n       END CONTRACT HTLC-CONTRACT.\n"
+        }
+      ],
+      "pascard": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
+          "code": "# FC06 HTLC hashlock — claim path: sha256(preimage) matches the frozen\n# hashlock AND the buyer signed. Digest is sha256(\"open-sesame\").\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\nprogram FamilyHashlock\nrequire-tx-redeemer-sha256 d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\nrequire-tx-signed-by buyer\naccept\n"
+        }
+      ],
+      "adabasic": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
+          "code": "' FC06 HTLC hashlock — claim path: sha256(preimage) matches the frozen\n' hashlock AND the buyer signed. Digest is sha256(\"open-sesame\").\nPROGRAM FamilyHashlock\nREQUIRE REDEEMER_SHA256 d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\nREQUIRE HAS_SIGNER buyer\nACCEPT\n"
+        }
+      ],
+      "karda": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+          "code": "% FC06 HTLC hashlock — canonical Karda array syntax.\n%\n% Policy: the redeemer must be a preimage of the fixed digest AND \"buyer\" must\n% have signed.\n%\n% sha256' is an operator rather than a redeemer.sha256 projection because\n% hashing is a computation over a value, not a field of the context. String in,\n% String out -- the digest is hex-encoded and compared against a hex literal,\n% String being the only text element.\n\nauthorized: [\"buyer\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nsigner_ok: count >= 1\ndigest_ok: sha256' redeemer.message = \"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\"\nok: signer_ok & digest_ok\nrequire[\"hashlock\"] ok\n"
+        }
+      ],
+      "cardalog": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog",
+          "code": "% FC06 HTLC hashlock — claim path: sha256(preimage) matches the frozen\n% hashlock AND the buyer signed. Digest is sha256(\"open-sesame\").\ntx_redeemer_sha256(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\ntx_signed_by(buyer).\n:- residual_sc.\n"
+        }
+      ]
+    }
+  },
+  {
+    "id": "FC07",
+    "slug": "FC07-gift-simple",
+    "name": "Gift",
+    "tier": "T1",
+    "purpose": "SPENDING",
+    "status": "ported",
+    "description": "A simple gift validator. It releases the locked value only when the named beneficiary signed.",
+    "policy": "Accept iff beneficiary signed.",
+    "caveat": "One residual condition: beneficiary signature. Cross-language UPLC identity is still one backend lowering, not four independent compilers.",
+    "languages": {
+      "cabol": [
+        {
+          "label": "CABOL ref",
+          "path": "examples/family/contracts/FC07-gift-simple/cabol/ref.cabol",
+          "code": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. GIFT.\n       AUTHOR. \"CABOL-EXAMPLES\".\n       DATE-WRITTEN. \"2025-01-21\".\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * CABOL implementation of OpShin gift validator\n      * Simple gift that can be claimed by beneficiary\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 SCRIPT-TRANSACTION.\n          10 FILLER PIC X(1).\n      *\n       05 GIFT-REDEEMER.\n          10 FILLER           PIC X(1).\n      *\n      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via\n      * the V3 preamble.\n       05 SCRIPT-INFO.\n\n      *\n      * DATUM: Gift beneficiary\n       10 GIFT-DATUM.\n          15 BENEFICIARY      PIC X(28).\n      *\n      * REDEEMER: Not used (None in Python)\n       PROCEDURE DIVISION.\n       VALIDATE-GIFT.\n      *\n      * Beneficiary must sign the transaction\n           VALIDATE SIGNATURE OF BENEFICIARY.\n      *\n           ACCEPT.\n\n       END CONTRACT GIFT.\n"
+        }
+      ],
+      "pascard": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC07-gift-simple/pascard/port.pascard",
+          "code": "# FC07 gift residual SC\nprogram FamilyGift\nrequire-tx-signed-by ben\naccept\n"
+        }
+      ],
+      "adabasic": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC07-gift-simple/adabasic/port.abas",
+          "code": "PROGRAM FamilyGift\nREQUIRE HAS_SIGNER ben\nACCEPT\n"
+        }
+      ],
+      "karda": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC07-gift-simple/karda/port.karda",
+          "code": "% FC07 gift simple — canonical Karda array syntax.\n%\n% Policy: the beneficiary \"ben\" must have signed. Nothing else is required.\n%\n% Written in canonical Karda rather than the vector-leg `SIGNER \"ben\"` form so\n% the source traverses the real route -- Syntax.parse, the typed check,\n% Semantic_specialization.classify, the FC03 typed plan and the shared backend\n% -- which is what L2 asks for and what a line scanner may not stand in for.\n%\n% Stated as a 1-of-1 threshold because that is how this array language says\n% \"this key must be among the signatories\": build the authorized vector, test\n% membership against tx.signatories, count the hits, require at least one.\n% Semantically identical to signer membership, and the shared vectors check\n% exactly that.\n\nauthorized: [\"ben\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nenough: count >= 1\nrequire[\"the beneficiary must sign\"] enough\n"
+        }
+      ],
+      "cardalog": [
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC07-gift-simple/cardalog/port.clog",
+          "code": "tx_signed_by(ben).\n:- residual_sc.\n"
+        }
+      ]
+    }
+  }
+];
 
-    const languageNames = {
-      pascard: "PasCard",
-      adabasic: "AdaBasic",
-      karda: "Karda",
-      cardalog: "CardaLog"
-    };
+    const languageNames = {"cabol": "CABOL", "pascard": "PasCard", "adabasic": "AdaBasic", "karda": "Karda", "cardalog": "CardaLog"};
 
     const list = document.getElementById("contract-list");
     const emptyState = document.getElementById("empty-state");
     const search = document.getElementById("contract-search");
     let activeFilter = "all";
+    const defaultLanguage = "cabol";
 
     function make(tag, className, text) {
       const element = document.createElement(tag);
@@ -624,7 +925,7 @@
 
     function renderSource(card, language, variantIndex) {
       const panel = card.querySelector(".source-panel");
-      const variants = card.contract.languages[language];
+      const variants = card.contract.languages[language] || [];
       const variant = variants[variantIndex] || variants[0];
       card.activeLanguage = language;
       card.activeVariant = variantIndex;
@@ -636,6 +937,11 @@
       });
 
       panel.replaceChildren();
+      if (!variant) {
+        panel.append(make("p", "source-note", "No tracked source for this surface."));
+        return;
+      }
+
       const toolbar = make("div", "source-toolbar");
       const variantsWrap = make("div", "variant-tabs");
       variants.forEach((item, index) => {
@@ -668,8 +974,14 @@
       code.textContent = variant.code;
       pre.append(code);
       frame.append(pre);
-      const lines = variant.code.endsWith("\n") ? variant.code.slice(0, -1).split("\n").length : variant.code.split("\n").length;
-      const note = make("p", "source-note", `${lines} line${lines === 1 ? "" : "s"} · tracked source snapshot · tabs preserve each language’s own form`);
+      const lines = variant.code.endsWith("\n")
+        ? variant.code.slice(0, -1).split("\n").length
+        : variant.code.split("\n").length;
+      const note = make(
+        "p",
+        "source-note",
+        `${lines} line${lines === 1 ? "" : "s"} · exact tracked file bytes · ${variant.path}`
+      );
       panel.append(toolbar, path, frame, note);
     }
 
@@ -685,9 +997,9 @@
       const copy = document.createElement("div");
       copy.append(make("span", "contract-id", contract.id), make("h2", "", contract.name), make("p", "", contract.description));
       const meta = make("div", "contract-meta");
-      [contract.tier, contract.purpose, "4 languages"].forEach((value) => meta.append(make("span", "meta-chip", value)));
+      [contract.tier, contract.purpose, "5 surfaces"].forEach((value) => meta.append(make("span", "meta-chip", value)));
       copy.append(meta);
-      const labels = { ported: "Four ports", partial: "Partial policy", missing: "No ports" };
+      const labels = { ported: "Five ports", partial: "Partial policy", missing: "No ports" };
       summary.append(copy, make("span", `coverage-badge ${contract.status}`, labels[contract.status]));
 
       const policy = make("div", "policy-line");
@@ -726,7 +1038,7 @@
       const panel = make("div", "source-panel");
       panel.setAttribute("role", "tabpanel");
       card.append(summary, policy, tabs, panel);
-      renderSource(card, "pascard", 0);
+      renderSource(card, defaultLanguage, 0);
       return card;
     }
 

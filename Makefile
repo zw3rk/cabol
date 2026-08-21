@@ -44,7 +44,7 @@ test: ## Run all tests (dune + compile-examples)
 	@$(MAKE) --no-print-directory test-family-contract-coverage-audit
 	@$(MAKE) --no-print-directory test-language-sample-parity-audit
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site
 
 emit-cell-evidence: ## Record qualification evidence for every family source
 	@timeout 900 dune exec test/family/emit_cell_evidence.exe 2>/dev/null
@@ -58,6 +58,9 @@ test-family-contract-coverage-self-test: ## Run C32 semantic and structural self
 
 test-family-contract-coverage: ## Honest completeness RED: all 32 cells remain L0
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --completeness || { code=$$?; test $$code -eq 1; echo "Make maps valid incomplete census to exit 2" >&2; exit 2; }
+
+generate-family-site: ## Rebuild docs/family-site/portfolio.html from tracked family sources
+	@python3 scripts/generate_family_site_portfolio.py
 
 generate-family-contract-coverage: ## Generate the C32 report and bounded document blocks
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --generate
