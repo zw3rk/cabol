@@ -396,7 +396,7 @@ let external_row_id index value =
     (Z.to_string index) (Fact_catalog.string_of_value value)
 
 let validate_external (relation : Cardano_relations.external_relation)
-    authorized span =
+    authorized ~bound span =
   let expected =
     match authorized with
     | first :: second :: _ ->
@@ -423,7 +423,7 @@ let validate_external (relation : Cardano_relations.external_relation)
      [ expected_first; (expected_second_index, second_opaque); expected_third ],
      [ duplicate ])
     when relation.kind = Cardano_relations.Tx_signatory
-         && relation.finite_bound = Z.of_int 8
+         && relation.finite_bound = bound
          && relation.source_occurrence_count = Z.of_int 4
          && relation.admitted_count = Z.of_int 3
          && expected_second_index = Z.one
@@ -732,7 +732,10 @@ let build_internal () =
     then Ok ()
     else error "CLOG-E2773" span "authorized catalog rows are not source facts"
   in
-  let* () = validate_external analysis.signatories authorized_bytes span in
+  let* () =
+    validate_external analysis.signatories authorized_bytes
+      ~bound:bounds.tx_signatory span
+  in
   let* reference =
     match Reference_executor.execute analysis with
     | Ok reference -> Ok reference
@@ -790,7 +793,7 @@ let build_internal () =
        present_signatory_goal; threshold_count_goal; threshold_comparison_goal; threshold_count;
        threshold_comparison; external_signatories = analysis.signatories; present_rows;
        count_observation; comparison_observation; threshold_row; threshold_proof;
-       authorized_bytes; threshold; max_signatories = Z.of_int 8; spans }
+       authorized_bytes; threshold; max_signatories = bounds.tx_signatory; spans }
 
 let build () = build_internal ()
 

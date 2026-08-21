@@ -45,7 +45,6 @@ val build_decoded_fragment_internal :
   scope:Cabol_backend.Residual_sc_fragment.scope ->
   minimum:int ->
   deadline:int ->
-  max_outputs:int ->
   Fc05_claim_plan.candidate ->
   (Cabol_backend.Residual_sc_fragment.fragment,
    Cabol_backend.Residual_sc_fragment.error) result

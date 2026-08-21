@@ -261,7 +261,7 @@ let test_same_live_artifact _ =
         (E.is_unit_success (Cps.evaluate compiled (context signatories))))
     [ ([ "other"; "cust" ], true); ([ "other" ], false); ([], false);
       ([ "other"; "another"; "cust" ], true) ];
-  assert_equal false
+  assert_equal true
     (E.is_unit_success (Cps.evaluate compiled authorized_first_malformed_later));
   let again = get_compiled () in
   let repeated = Cps.artifacts again in

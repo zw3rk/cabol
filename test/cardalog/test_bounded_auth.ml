@@ -225,9 +225,18 @@ let test_negative_matrix _ =
   expect_build_code "non-ground fact" "CLOG-E2005"
     (Str.global_replace (Str.regexp "allow_member(alice).")
        "allow_member(Unknown)." source);
-  expect_build_code "more than eight facts" "CLOG-LC2-E-BOUND"
-    (source ^ "\nallow_member(dave).\nallow_member(erin).\nallow_member(frank).\n"
-           ^ "allow_member(gina).\nallow_member(henry).\nallow_member(ivy).\n");
+  (match
+     B.build ~filename:fixture
+       (source
+      ^ "\nallow_member(dave).\nallow_member(erin).\nallow_member(frank).\n"
+      ^ "allow_member(gina).\nallow_member(henry).\nallow_member(ivy).\n")
+   with
+   | Error error ->
+       assert_failure
+         ("nine allow facts must not be a teaching overflow: " ^ B.format_error error)
+   | Ok nine ->
+       assert_bool "nine allow facts: planner bound is at least 9"
+         (Z.compare nine.bounds.allow (Z.of_int 9) >= 0));
   expect_build_code "additional rule" "CLOG-LC2-E-SHAPE"
     (source ^ "\nauthorized_now(Other) :- allow_member(Other).\n");
   expect_build_code "unrelated valid Horn source" "CLOG-LC2-E-SHAPE"

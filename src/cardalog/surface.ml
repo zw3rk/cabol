@@ -522,7 +522,7 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     in
     let cardano predicate = Ok (Cardano { predicate; line }) in
     match kw with
-    | "always_accept" when String.trim after = "" ->
+    | "always_accept" | "accept" when String.trim after = "" ->
         cardano Clog_always_accept
     | "mints_exactly_one" when String.trim after = "" -> cardano Clog_mints_one
     | "tx_signed_by" -> (
@@ -1193,9 +1193,11 @@ let has_forbid (prog : program) : bool =
 let has_rule (prog : program) : bool =
   List.exists (function Rule _ -> true | _ -> false) prog
 
-(** Is this program exactly a residual policy? Legs plus the [:- residual_sc.]
-    goal, nothing else. Whole-program, for the same reason as the other
-    languages: a policy leg among relational statements has no meaning. *)
+(** Is this program exactly a residual policy? Cardano legs, optionally
+    marked with [:- residual_sc.]. The residual_sc goal is sugar — [member/2]
+    friends and [always_accept] already state the query. Whole-program, for
+    the same reason as the other languages: a policy leg among relational
+    statements has no meaning. *)
 let cardano_policy_legs (prog : program) : cardano_predicate list option =
   let legs =
     List.filter_map
@@ -1203,8 +1205,9 @@ let cardano_policy_legs (prog : program) : cardano_predicate list option =
       prog
   in
   if List.length legs <> List.length prog then None
-  else if not (List.mem Clog_residual_sc_goal legs) then None
-  else Some (List.filter (fun l -> l <> Clog_residual_sc_goal) legs)
+  else
+    let policy = List.filter (fun l -> l <> Clog_residual_sc_goal) legs in
+    if policy = [] then None else Some policy
 
 (** Dispatch a recognised policy to the SHARED residual builders -- the same
     ones the line scanner uses, so both routes emit one artifact.

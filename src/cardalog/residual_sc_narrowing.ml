@@ -20,7 +20,9 @@
       tx(Ctx, Tx),
       signatories(Tx, Signers), member(Beneficiary, Signers),
       validity_from(Tx, From), From >= Deadline.
-      :- residual_sc.
+
+    [:- residual_sc.] is optional sugar that selects this residual route.
+    [member/2] and the other narrowing goals already state the query.
 
     Three declarations from the earlier views are gone and nothing replaces
     them. [:- purpose(...)] — narrowing [script(Ctx, ...)] states the purpose,
@@ -83,6 +85,15 @@ let is_var_token token =
   let n = String.length token in
   n > 0 && token.[0] >= 'A' && token.[0] <= 'Z'
   && String.for_all is_ident_char token
+
+(** [always_accept.] / [accept.] — FC00, a genuine always-true goal. *)
+let is_always_accept_line line =
+  let low = String.lowercase_ascii (String.trim line) in
+  let n = String.length low in
+  if n = 0 || low.[n - 1] <> '.' then false
+  else
+    let body = String.trim (String.sub low 0 (n - 1)) in
+    body = "always_accept" || body = "accept"
 
 let is_label_token token =
   let n = String.length token in
@@ -319,6 +330,7 @@ type program = {
   p_deadline : (deadline_leg * int) option;
   p_mint_one : bool;
   p_authority : (string * int) option;
+  p_always_accept : bool;
 }
 
 (* The six variants, in tag order, spelled by the shared vocabulary — an
@@ -347,13 +359,11 @@ type field_raw = { fr_var : string; fr_index : int }
     with its line. *)
 let parse (lines : (int * string) list) : (program, string * int option) result =
   let module FK = Cabol_backend.Residual_sc_fragment in
-  let field_bound = 8 in
   let err = ref None in
   let err_line = ref None in
   let fail lineno msg =
     if !err = None then (err_line := Some lineno; err := Some msg)
   in
-  let has_goal = ref false in
   let version = ref None in
   let ctx = ref None in
   let script = ref None in
@@ -367,6 +377,8 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
   let mint_one = ref false in
   let authority = ref None in
   let mint_line = ref 0 in
+  let always_accept = ref false in
+  let always_accept_line = ref 0 in
   let parse_version lineno arg =
     match String.lowercase_ascii (squish arg) with
     | "v1" -> Some Cabol_backend.Backend_config.Cardano_uplc_v1
@@ -493,12 +505,6 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                  lowercase name"
                 subject name);
            None)
-        else if List.length args > field_bound then
-          (fail lineno
-             (Printf.sprintf
-                "residual SC surface: %s(...) binds at most %d fields"
-                subject field_bound);
-           None)
         else
           let rec loop idx = function
             | [] -> Ok []
@@ -549,7 +555,10 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
       if !err = None then begin
         let trimmed = String.trim line in
         match directive_split line with
-        | Some ("residual_sc", None) -> has_goal := true
+        | Some ("residual_sc", None) ->
+            (* Optional sugar: selects the residual route. The goals already
+               state the query. *)
+            ()
         | Some ("residual_sc", Some _) ->
             fail lineno
               "residual SC surface: the residual goal takes no argument \
@@ -701,6 +710,14 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                              (expected redeemer(Ctx, R) or \
                              redeemer(Ctx, name(Field, ...)))")
                 end
+                else if is_always_accept_line trimmed then begin
+                  if !always_accept then
+                    fail lineno
+                      "residual SC surface: duplicate always_accept goals"
+                  else (
+                    always_accept := true;
+                    always_accept_line := lineno)
+                end
                 else if
                   starts_with_ci trimmed "tx_signed_by("
                   || starts_with_ci trimmed "tx_lower_bound("
@@ -708,7 +725,6 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                   || starts_with_ci trimmed "tx_redeemer_message("
                   || starts_with_ci trimmed "tx_redeemer_sha256("
                   || starts_with_ci low "tx_signer_count"
-                  || starts_with_ci trimmed "always_accept"
                 then fail lineno ("residual SC surface: " ^ old_leg_spelling)
                 else if
                   String.starts_with ~prefix:"fact " low
@@ -913,13 +929,12 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
     lines;
   (* ---------- the post-pass: declaredness, paths, kinds ---------- *)
   let located msg line = Error (msg, Some line) in
-  let plain msg = Error (msg, None) in
   match !err with
   | Some msg -> Error (msg, !err_line)
   | None ->
-      if not !has_goal then
-        plain "residual SC surface: the narrowing view requires :- residual_sc."
-      else if !version = None then
+      (* [:- residual_sc.] is optional sugar. The script narrowing, member/2,
+         and the other goals already state the residual query. *)
+      if !version = None then
         located
           "residual SC surface: the program does not declare its Plutus \
            version; state :- plutus(v3)."
@@ -996,6 +1011,18 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                      claim the Minting purpose; this program narrows %s"
                     variant.L.variant_name,
                   !mint_line )
+          in
+          let always_accept_mix =
+            if not !always_accept then None
+            else if
+              !members <> [] || !deadline <> None || !mint_one
+              || !authority <> None
+            then
+              Some
+                ( "residual SC surface: always_accept states no condition and \
+                   cannot be combined with other facts",
+                  !always_accept_line )
+            else None
           in
           (* The binding table: one entry per name the source binds. *)
           let datum_fields_raw =
@@ -1329,6 +1356,9 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                     match mint_misclaim with
                     | Some p -> Some p
                     | None -> (
+                    match always_accept_mix with
+                    | Some p -> Some p
+                    | None -> (
                         match find_dup () with
                         | Some (name, earlier_desc, later_desc, line) ->
                             Some
@@ -1357,7 +1387,7 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                                                    path from it"
                                                   name,
                                                 line )
-                                        | None -> kind_problem)))))))
+                                        | None -> kind_problem))))))))
           in
           match first_problem with
           | Some (msg, line) -> located msg line
@@ -1432,6 +1462,7 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                      | None -> None);
                   p_mint_one = !mint_one;
                   p_authority = !authority;
+                  p_always_accept = !always_accept;
                 }
 
 (* ---------- lowering ---------- *)
@@ -1459,9 +1490,6 @@ let kernel_purpose_of_variant (v : L.variant_def) :
       invalid_arg
         ("cardalog residual SC narrowing: no kernel purpose for "
        ^ v.L.variant_name)
-
-(** The same eight-element ceiling the other bounded walks use. *)
-let mint_bound = 8
 
 (** Lower a validated program. The narrowing's purpose is declared at the
     outermost position, so the gate is what the source narrowed and cannot
@@ -1549,7 +1577,8 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
     else
       get
         (Fragment.minting_exactly_one_token ~scope ~context_var:ctx
-           ~max_policies:mint_bound ~site:(site "m8-mint-one" p.p_script_line)
+           ?max_policies:None
+           ~site:(site "m8-mint-one" p.p_script_line)
            ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
   in
   let with_authority inner =
@@ -1558,7 +1587,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
     | Some (tx_id, index) ->
         get
           (Fragment.minting_authority_input_spent ~scope ~context_var:ctx
-             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
              ~site:(site "m8-mint-authority" p.p_script_line)
              ~reject:"cardalog: authority reference must be spent exactly once"
              ~success:inner)

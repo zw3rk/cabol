@@ -363,7 +363,7 @@ let test_representative_evidence _ =
     assert_scheduled_order "fc01_vested" ["tx_output"; "<comparison>"; "tx_validity_lower"; "<comparison>"] [0; 1; 2; 3]
       (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 0; "tx_validity_lower", 1; "tx_output", 8; "fc01_vested", 1 ];
-    assert_source_map_counts json ~mapped:62 ~retained:73;
+    assert_source_map_counts json ~mapped:59 ~retained:71;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -377,7 +377,7 @@ let test_representative_evidence _ =
     assert_scheduled_order "present" ["tx_signatory"; "authorized_signer"] [1; 0] (json_member "planner" json);
     assert_scheduled_order "threshold_met" ["present"; "<comparison>"] [0; 1] (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 8; "authorized_signer", 8; "present", 8; "threshold_met", 1 ];
-    assert_source_map_counts json ~mapped:84 ~retained:79;
+    assert_source_map_counts json ~mapped:81 ~retained:77;
     assert_unavailable_reason json
   in
   let check_fc05 json =
@@ -398,7 +398,7 @@ let test_representative_evidence _ =
       assert_bool "FC05 association retains source goals" (List.length (json_list "source_goals" association) > 0)) associations;
     assert_bounds json [ "tx_signatory", 8; "tx_redeemer_int", 1; "claim_tag", 1;
                          "cancel_tag", 1; "selected_claim", 1; "selected_cancel", 1 ];
-    assert_source_map_counts json ~mapped:95 ~retained:97;
+    assert_source_map_counts json ~mapped:82 ~retained:91;
     assert_unavailable_reason json
   in
   with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));
@@ -1674,7 +1674,16 @@ let test_bounded_failure_compatibility _ =
   with_file ".unsafe.clog" unsafe (fun unsafe_path ->
     assert_same "unsafe NAF diagnostics" (current_error unsafe_path unsafe) (direct_error unsafe_path));
   with_file ".bound.clog" over_bound (fun bound_path ->
-    assert_same "over-bound diagnostics" (current_error bound_path over_bound) (direct_error bound_path));
+    (match Bounded_auth_plan.build ~filename:bound_path over_bound with
+     | Error error ->
+         assert_failure
+           ("nine allow facts must not be teaching overflow: "
+          ^ Bounded_auth_plan.format_error error)
+     | Ok _ -> ());
+    (match Tooling.prepare_bounded_auth ~input_file:bound_path with
+     | Error error ->
+         assert_failure ("nine allow facts preparation: " ^ error)
+     | Ok _ -> ()));
   with_file ".typed.clog" typed (fun typed_path ->
     assert_same "checked diagnostics" (current_error typed_path typed) (direct_error typed_path));
   assert_same "missing-file diagnostics"

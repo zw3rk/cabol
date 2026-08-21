@@ -335,13 +335,8 @@ let expected_fc01_use_site_names =
       ("c4i_paid_loop", "paid_loop_self", 0);
       ("c4i_paid_loop", "paid_loop_xs", 0);
       ("c4i_paid_loop", "paid_loop_acc", 0);
-      ("c4i_paid_loop", "paid_loop_remaining", 0);
       ("c4i_paid_loop", "paid_loop_null_k", 0);
       ("c4i_paid_loop", "paid_loop_is_nil", 0);
-      ("c4i_paid_overflow", "paid_overflow_bound_k", 0);
-      ("c4i_paid_overflow", "paid_overflow_bound_result", 0);
-      ("c4i_paid_loop", "paid_loop_decrement_k", 0);
-      ("c4i_paid_loop", "paid_loop_remaining2", 0);
       ("c4i_paid_sum", "paid_sum_next_acc_k", 0);
       ("c4i_paid_sum", "paid_sum_next_acc", 0);
       ("c4i_paid_loop", "paid_loop_tail_k", 0);
@@ -514,7 +509,7 @@ let test_anti_theater_and_source_map _ =
     (fun needle -> assert_bool ("missing live residual operation " ^ needle)
        (contains uplc needle))
     [ "unconstrdata"; "unlistdata"; "unbdata"; "headlist"; "taillist";
-      "nulllist"; "equalsbytestring"; "addinteger"; "subtractinteger";
+      "nulllist"; "equalsbytestring"; "addinteger";
       "lessthanequalsinteger"; "ifthenelse" ];
   assert_equal "CardaLog-C4i-FC01-live" metadata.program_name;
   assert_equal [ "ctx" ] metadata.program_params;

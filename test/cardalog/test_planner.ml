@@ -923,6 +923,26 @@ let test_legacy_characterizations_remain _ =
   assert_bool "legacy Surface.compile artifacts present"
     (Option.is_some compiled.artifacts)
 
+(** MINUS: a declared finite bound of 9 is not teaching overflow. *)
+let test_finite_bound_nine_is_not_teaching_overflow _ =
+  let source =
+    "pred alpha(integer::out) is det.\n\
+     pred beta(integer::out) is det.\n"
+  in
+  match
+    P.plan_source
+      ~bounds:
+        [ { P.predicate = "alpha"; maximum = Z.of_int 9 };
+          { P.predicate = "beta"; maximum = Z.of_int 9 } ]
+      source
+  with
+  | Error error -> assert_failure (P.format_error error)
+  | Ok plan ->
+      assert_equal ~printer:Z.to_string (Z.of_int 9)
+        (predicate plan "alpha").P.finite_bound;
+      assert_equal ~printer:Z.to_string (Z.of_int 9)
+        (predicate plan "beta").P.finite_bound
+
 let suite =
   "planner"
   >::: [
@@ -955,6 +975,8 @@ let suite =
          "complete explain" >:: test_explain_is_complete_and_deterministic;
          "state isolation" >:: test_repeated_programs_have_no_state_leakage;
          "legacy characterizations" >:: test_legacy_characterizations_remain;
+         "finite bound 9 is not teaching overflow"
+         >:: test_finite_bound_nine_is_not_teaching_overflow;
        ]
 
 let () = run_test_tt_main suite

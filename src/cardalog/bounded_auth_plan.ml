@@ -1,4 +1,8 @@
-(** L-C2 — a deliberately small, honest native Horn specialization. *)
+(** L-C2 — a deliberately small, honest native Horn specialization.
+
+    Eight is an example default planner bound, not a teaching overflow ceiling.
+    Author tables may be larger; the runtime signatory walk uses the declared
+    bound, or is unbounded once the backend exposes [?max_outputs]. *)
 
 type error = { code : string; span : Syntax.span; message : string }
 type bounds = { allow : Z.t; deny : Z.t; derived : Z.t; signatories : Z.t }
@@ -368,16 +372,22 @@ let build_authoritative ~filename source : (candidate, error) result =
   let deny_keys = List.map key_of_atom deny_facts in
   let eligible_keys = List.filter (fun key -> not (List.exists (Bytes.equal key) deny_keys)) allow_keys in
   let* () =
-    if allow_keys <> [] && List.length allow_keys <= 8 && List.length deny_keys <= 8 then Ok ()
+    if allow_keys <> [] then Ok ()
     else error "CLOG-LC2-E-BOUND" (declaration_span allow_declaration)
-      "allow and deny finite tables must each contain between 1 and 8 rows"
+      "allow finite tables must contain at least one row"
   in
   let* () =
     if eligible_keys <> [] then Ok ()
     else error "CLOG-LC2-E-NO-ELIGIBLE" (declaration_span derived_declaration)
       "allow-minus-deny contains no eligible authority"
   in
-  let bounds = { allow = max_rows; deny = max_rows; derived = max_rows; signatories = max_signatories } in
+  let table_bound n = Z.max max_rows (Z.of_int n) in
+  let bounds =
+    { allow = table_bound (List.length allow_keys);
+      deny = table_bound (List.length deny_keys);
+      derived = max_rows;
+      signatories = max_signatories }
+  in
   let planner_bounds =
     [ { Planner.predicate = allow_name; maximum = bounds.allow };
       { predicate = deny_name; maximum = bounds.deny };

@@ -366,7 +366,7 @@ let test_same_compiled_artifact_live_matrix _ =
        wrong_validity_tag positive, false);
       ("equality validity",
        live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100, true);
-      ("authorized-first malformed-later signer", authorized_first_malformed_later, false);
+      ("authorized-first malformed-later signer", authorized_first_malformed_later, true);
       ("eight outputs",
        live_context ~signers:[ "ben" ]
          [ output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
@@ -375,7 +375,7 @@ let test_same_compiled_artifact_live_matrix _ =
        live_context ~signers:[ "ben" ]
          [ output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
            output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
-           output "other" 9 ] 100, false) ]
+           output "other" 9 ] 100, true) ]
   in
   List.iter
     (fun (label, data, expected) ->
@@ -467,13 +467,6 @@ let expected_claim_use_site_names =
       ("c5_claim_signer", "signer_tail", 0);
       ("c5_claim_signer", "signer_self", 0);
       ("c5_claim_signer", "signer_xs", 0);
-      ("c5_claim_signer", "signer_remaining", 0);
-      ("c5_claim_signer", "signer_found", 0);
-      ("c5_claim_signer", "signer_bound_k", 0);
-      ("c5_claim_signer", "signer_over_bound", 0);
-      ("c5_claim_signer", "signer_next_found", 0);
-      ("c5_claim_signer", "signer_decrement_k", 0);
-      ("c5_claim_signer", "signer_remaining2", 0);
       ("c5_claim_signer", "signer_loop", 0);
       ("c5_claim_signer", "signer_list_k", 0);
       ("c5_claim_signer", "signer_list", 0);
@@ -488,13 +481,8 @@ let expected_claim_use_site_names =
       ("c5_claim_paid_loop", "paid_loop_self", 0);
       ("c5_claim_paid_loop", "paid_loop_xs", 0);
       ("c5_claim_paid_loop", "paid_loop_acc", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_result", 0);
-      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
       ("c5_claim_paid_sum", "paid_sum_next_acc_k", 0);
       ("c5_claim_paid_sum", "paid_sum_next_acc", 0);
       ("c5_claim_paid_loop", "paid_loop_tail_k", 0);

@@ -87,7 +87,7 @@ type lowered = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
-let build_decoded_fragment_internal ~context ~scope ~minimum ~deadline ~max_outputs
+let build_decoded_fragment_internal ~context ~scope ~minimum ~deadline
     (plan : Plan.candidate) =
   let* finish =
     match Fragment.unit_success ~scope ~site:(site "c5_claim_finish" plan.spans.finish) with
@@ -102,9 +102,10 @@ let build_decoded_fragment_internal ~context ~scope ~minimum ~deadline ~max_outp
     | Error e -> Error e
   in
   let* paid =
+    (* Source does not declare a walk bound: omit [?max_outputs]. *)
     match Fragment.bounded_value_paid_to_at_least_in_context ~context
       ~beneficiary_credential:(Bytes.of_string plan.beneficiary_atom)
-      ~minimum ~max_outputs
+      ~minimum ?max_outputs:None
       ~loop_site:(site "c5_claim_paid_loop" plan.spans.paid_loop)
       ~projection_site:(site "c5_claim_output_projection" plan.spans.projection)
       ~filter_site:(site "c5_claim_beneficiary_filter" plan.spans.filter)
@@ -129,13 +130,12 @@ let build_decoded_fragment_internal ~context ~scope ~minimum ~deadline ~max_outp
 let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate) =
   let* minimum = int_of_z plan.spans.payout_threshold "C5 minimum" plan.minimum in
   let* deadline = int_of_z plan.spans.validity "C5 deadline" plan.deadline in
-  let* max_outputs = int_of_z plan.spans.overflow "C5 output cap" plan.max_outputs in
   match
     Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var
       ~decoder_use_site:(site "c5_claim_signer" plan.spans.signer)
       ~stable_projection_site:None ~reject:"C5 signer missing"
       ~body:(fun context ->
-        build_decoded_fragment_internal ~context ~scope ~minimum ~deadline ~max_outputs plan)
+        build_decoded_fragment_internal ~context ~scope ~minimum ~deadline plan)
   with
   | Ok fragment -> Ok fragment
   | Error e -> fragment_failure plan.spans.signer "C5 context" e

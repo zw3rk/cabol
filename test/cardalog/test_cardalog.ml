@@ -5397,11 +5397,19 @@ let test_w11_b_surface_signer_count_integrity _ =
     (not (Diagnostic.has_error valid.diagnostics))
 
 let test_w11_b_surface_signer_count_requires_goal _ =
-  let out = Surface.compile "tx_signer_count(2,a1,a2,a3).\n" in
-  assert_bool "W11-B count without goal has no artifacts" (out.artifacts = None);
-  assert_bool "W11-B count without goal is an Error"
-    (Diagnostic.has_error out.diagnostics);
-  assert_equal "[HOST-FOLD]" (Residual_sc.cli_stamp_of_outcome out)
+  (* [:- residual_sc.] is optional sugar: the tx_signer_count fact already
+     states the query. *)
+  let arts =
+    assert_surface_residual_artifacts ~label:"W11-B count without residual_sc"
+      (Surface.compile "tx_signer_count(2,a1,a2,a3).\n")
+  in
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories fx
+  in
+  assert_bool "W11-B count without residual_sc accepts two authorized"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (ctx [ "a1"; "a2" ])))
 
 let test_w11_b_surface_vesting_claim _ =
   let source =
@@ -5655,11 +5663,12 @@ let test_c7_datum_bound_diagnostics _ =
   assert_c7_located_error ~label:"C7 validity without a declaration"
     ("tx_lower_bound(D)." ^ goal)
     ~line:1 "no datum(...) declaration";
-  assert_c7_located_error ~label:"C7 too many datum fields"
-    ( "datum(a(A)::bytes, b(B)::bytes, c(C)::bytes, d(D)::bytes, e(E)::bytes, \
-       f(F)::bytes, g(G)::bytes, h(H)::bytes, i(I)::bytes, j(J)::bytes)."
-    ^ goal )
-    ~line:1 "at most 8 fields"
+  ignore
+    (assert_surface_residual_artifacts ~label:"C7 nine datum fields"
+       (Surface.compile
+          ( "datum(a(A)::bytes, b(B)::bytes, c(C)::bytes, d(D)::bytes, \
+             e(E)::bytes, f(F)::bytes, g(G)::bytes, h(H)::bytes, i(I)::bytes)."
+          ^ goal )))
 
 (** Record view (WO "the script argument as a record"): the work order's
     proposal source, kept verbatim. The datum and redeemer are records the
@@ -6862,6 +6871,97 @@ let test_narrowing_previous_surfaces_still_build _ =
     (List.length texts)
     (List.length (List.sort_uniq String.compare texts))
 
+(** MINUS: member/2 already states the query. The narrowing program without
+    [:- residual_sc.] must compile; it must not fail "requires :- residual_sc". *)
+let test_member_without_residual_sc _ =
+  let source =
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_Ref, just(D))),\n\
+     datum(D, vesting_datum(Beneficiary, Deadline)),\n\
+     tx(Ctx, Tx),\n\
+     signatories(Tx, Signers), member(Beneficiary, Signers),\n\
+     validity_from(Tx, From), From >= Deadline.\n"
+  in
+  let out = Surface.compile source in
+  (match out.diagnostics with
+  | diags ->
+      assert_bool "member/2 without residual_sc must not require :- residual_sc"
+        (not
+           (List.exists
+              (fun d ->
+                contains_substr (String.lowercase_ascii d.Diagnostic.message)
+                  "requires :- residual_sc")
+              diags)));
+  let arts =
+    assert_surface_residual_artifacts ~label:"member/2 without residual_sc" out
+  in
+  assert_bool "the test beneficiary is not baked in"
+    (not (contains_substr arts.Backend_artifacts.uplc_text "62656e"));
+  let eval ctx = Eval_reference.evaluate_validator_with_data arts ctx in
+  assert_bool "member/2 without residual_sc accepts datum ben signed by ben"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:1000
+             ~signatories:[ "ben" ] ~validity_lower:2000)));
+  assert_bool "member/2 without residual_sc rejects the wrong signer"
+    (Eval_reference.is_failure
+       (eval
+          (record_vesting_context ~beneficiary:"ben" ~deadline:1000
+             ~signatories:[ "cust" ] ~validity_lower:2000)));
+  (* Backend signer_present is an unbounded first-match walk: the 9th matching
+     signer is a member. *)
+  let ninth = "s9" in
+  let nine =
+    [ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8"; ninth ]
+  in
+  assert_bool "9th matching signer membership succeeds when walks are unbounded"
+    (Eval_reference.is_unit_success
+       (eval
+          (record_vesting_context ~beneficiary:ninth ~deadline:1000
+             ~signatories:nine ~validity_lower:2000)))
+
+(** PLUS: the design example with [:- residual_sc.] still compiles. *)
+let test_member_with_residual_sc_still_compiles _ =
+  ignore
+    (assert_surface_residual_artifacts ~label:"member/2 with residual_sc sugar"
+       (Surface.compile narrowing_vesting_source))
+
+let minting_script_context () =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+    ~validity_lower:0
+    (Cabol_kernel.Sc_fixture.Minting
+       { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+let spending_script_context () =
+  record_vesting_context ~beneficiary:"ben" ~deadline:0 ~signatories:[]
+    ~validity_lower:0
+
+(** PLUS: FC00 [always_accept.] / [accept.] is a unit residual with the S-02
+    Spending gate. MINUS: it is not a special-case record-view error. *)
+let test_always_accept_fc00_unit_residual _ =
+  let eval_src label source =
+    let arts =
+      assert_surface_residual_artifacts ~label (Surface.compile source)
+    in
+    let eval ctx = Eval_reference.evaluate_validator_with_data arts ctx in
+    assert_bool (label ^ ": spending accepts")
+      (Eval_reference.is_unit_success (eval (spending_script_context ())));
+    assert_bool (label ^ ": S-02 rejects minting")
+      (Eval_reference.is_failure (eval (minting_script_context ())));
+    arts
+  in
+  ignore (eval_src "always_accept." "always_accept.\n");
+  ignore (eval_src "always_accept. with residual_sc sugar"
+            "always_accept.\n:- residual_sc.\n");
+  ignore (eval_src "accept." "accept.\n");
+  ignore
+    (eval_src "record-view always_accept"
+       ":- plutus(v3).\n\
+        :- purpose(spending).\n\
+        always_accept.\n")
+
 module Cardalog_syntax = Cardalog.Syntax
 
 let syntax_parse_ok source =
@@ -7403,6 +7503,12 @@ let suite =
          >:: test_narrowing_bare_gate;
          "narrowing view: earlier surfaces still build"
          >:: test_narrowing_previous_surfaces_still_build;
+         "member/2 without :- residual_sc compiles"
+         >:: test_member_without_residual_sc;
+         "member/2 with :- residual_sc sugar still compiles"
+         >:: test_member_with_residual_sc_still_compiles;
+         "FC00 always_accept/accept is a unit residual with S-02"
+         >:: test_always_accept_fc00_unit_residual;
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;

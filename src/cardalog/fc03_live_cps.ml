@@ -136,9 +136,6 @@ type lowered = {
 
 let build_lowered (plan : Plan.candidate) =
   let* threshold = int_of_z plan.spans.threshold_comparison "FC03 threshold" plan.threshold in
-  let* max_signatories =
-    int_of_z plan.spans.overflow "FC03 maximum signatories" plan.max_signatories
-  in
   let* scope =
     match Fragment.make_scope c7_scope with
     | Ok scope -> Ok scope
@@ -150,8 +147,9 @@ let build_lowered (plan : Plan.candidate) =
     | Error e -> fragment_failure plan.spans.finish "C7 finish" e
   in
   let* residual =
+    (* Source does not declare a walk bound: omit [?max_signatories]. *)
     match Fragment.bounded_authorized_signer_count_at_least ~scope ~context_var:"ctx"
-      ~authorized:plan.authorized_bytes ~threshold ~max_signatories
+      ~authorized:plan.authorized_bytes ~threshold ?max_signatories:None
       ~loop_site:(site "c7_loop" plan.spans.present_rule)
       ~membership_site:(site "c7_membership" plan.spans.authorized_goal)
       ~sum_site:(site "c7_sum" plan.spans.threshold_count)

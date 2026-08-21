@@ -11,7 +11,6 @@ module FC = Cabol_cardalog.Fact_catalog
 module U = Cabol_uplc.Uplc_ast
 module E = Cabol_backend.Eval_reference
 module F = Cabol_kernel.Sc_fixture
-module Ast = Cabol_cps.Cps_ast
 
 let plan =
   match Plan.build () with
@@ -59,41 +58,6 @@ let encoded_name text =
   let buffer = Buffer.create (String.length text * 3) in
   String.iter (fun c -> Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c))) text;
   Buffer.contents buffer
-
-let rec find_cont name = function
-  | Ast.TLetCont (candidate, params, body, rest) when candidate = name ->
-      Some (params, body, rest)
-  | Ast.TValue _ | Ast.TVar _ | Ast.TError _ -> None
-  | Ast.TLet (_, value, body) | Ast.TLetCont (_, _, value, body) ->
-      (match find_cont name value with Some found -> Some found | None -> find_cont name body)
-  | Ast.TApp (fn, args) ->
-      (match find_cont name fn with Some found -> Some found | None -> List.find_map (find_cont name) args)
-  | Ast.TContApp (_, args) | Ast.TPrimApp (_, args, _) ->
-      List.find_map (find_cont name) args
-  | Ast.TIf (condition, when_true, when_false) ->
-      (match find_cont name condition with
-       | Some found -> Some found
-       | None ->
-           (match find_cont name when_true with
-            | Some found -> Some found | None -> find_cont name when_false))
-  | Ast.TSelect (term, _) | Ast.THalt term -> find_cont name term
-
-let rec count_prim operation = function
-  | Ast.TPrimApp (candidate, args, _) ->
-      (if candidate = operation then 1 else 0)
-      + List.fold_left (fun total term -> total + count_prim operation term) 0 args
-  | Ast.TValue _ | Ast.TVar _ | Ast.TError _ -> 0
-  | Ast.TLet (_, value, body) | Ast.TLetCont (_, _, value, body) ->
-      count_prim operation value + count_prim operation body
-  | Ast.TApp (fn, args) ->
-      count_prim operation fn
-      + List.fold_left (fun total term -> total + count_prim operation term) 0 args
-  | Ast.TContApp (_, args) ->
-      List.fold_left (fun total term -> total + count_prim operation term) 0 args
-  | Ast.TIf (condition, when_true, when_false) ->
-      count_prim operation condition + count_prim operation when_true
-      + count_prim operation when_false
-  | Ast.TSelect (term, _) | Ast.THalt term -> count_prim operation term
 
 (* S-02: canonical Spending ScriptInfo; the malformed [Constr 0 []] these
    fixtures used is now rejected by finalized Spending routes. *)
@@ -505,7 +469,7 @@ let test_same_artifact_live_matrix _ =
       ("unrelated", [ "unrelated"; "other" ], false);
       ("eight with two", [ "alice"; "unrelated1"; "unrelated2"; "unrelated3";
                             "unrelated4"; "unrelated5"; "unrelated6"; "bob" ], true);
-      ("nine valid", [ "alice"; "bob"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7" ], false) ]
+      ("nine valid", [ "alice"; "bob"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7" ], true) ]
   in
   List.iter
     (fun (label, signatories, expected) ->
@@ -601,46 +565,15 @@ let test_pluc_cost_when_available _ =
      | Ok cost -> report "below-threshold" (Ok cost))
 
 let test_structural_overflow_before_decode _ =
-  let program =
-    match Cps.build_program plan with
-    | Ok program -> program
-    | Error error -> assert_failure (Cps.format_error error)
-  in
+  (* Canonical FC03 source does not declare a walk bound, so lowering omits
+     [?max_signatories] and there is no teaching remaining-counter. *)
   let locs = match Cps.source_map_locs compiled with
     | Some locs -> locs
     | None -> assert_failure "missing C7 source-map locations" in
-  let bound_k =
-    let needle = encoded_name "signer_overflow_bound_k" in
-    match List.find_opt
-      (fun (name, location) ->
-        contains name needle
-        && location.Cabol_common.Ast.line_start = plan.spans.signatory_goal.start_pos.line
-        && location.Cabol_common.Ast.col_start =
-           max 0 (plan.spans.signatory_goal.start_pos.column - 1)) locs.use_locs with
-    | Some (name, _) -> name
-    | None -> assert_failure "missing source-mapped signer overflow continuation"
-  in
-  match find_cont bound_k program.body with
-  | Some
-      ( [ bound_result ],
-        Ast.TIf
-          ( Ast.TVar tested,
-            Ast.TError overflow_error,
-            allowed_branch ),
-        Ast.TPrimApp
-          ( Ast.PLte,
-            [ Ast.TVar _remaining; Ast.TValue (Ast.VInt 0) ],
-            continuation ) ) ->
-      assert_equal bound_result tested;
-      assert_equal bound_k continuation;
-      assert_bool "overflow branch is an error" (overflow_error <> "");
-      assert_equal 0 (count_prim Ast.PHeadList (Ast.TError overflow_error));
-      assert_equal 0 (count_prim Ast.PUnBData (Ast.TError overflow_error));
-      assert_bool "allowed branch projects signer head"
-        (count_prim Ast.PHeadList allowed_branch > 0);
-      assert_bool "allowed branch decodes signer bytes"
-        (count_prim Ast.PUnBData allowed_branch > 0)
-  | _ -> assert_failure "overflow is not checked before M+1 list decode"
+  let needle = encoded_name "signer_overflow_bound_k" in
+  assert_bool "unbounded walk does not emit teaching overflow remaining-counter"
+    (not
+       (List.exists (fun (name, _) -> contains name needle) locs.use_locs))
 
 let suite =
   "fc03_live"

@@ -3,10 +3,11 @@
       tx_signed_by(ben).
       tx_lower_bound(1000).
       tx_paid_to(ben, 40).
-      :- residual_sc.
 
-    Wave 11 (D012): residual SC route requires [:- residual_sc.] goal.
-    Multi tx_signed_by → residual And. Unknown non-comment lines → error.
+    [:- residual_sc.] is optional sugar that selects this residual route.
+    The tx_* facts (and member/2 on the narrowing surface) already state
+    the query. Multi tx_signed_by → residual And. Unknown non-comment
+    lines → error.
 
     The record view (WO "the script argument as a record") is the newer
     spelling of this route: the source declares its Plutus version, its
@@ -18,7 +19,6 @@
       redeemer(_).
       tx_signed_by(B).
       tx_lower_bound(D).
-      :- residual_sc.
 
     — and lowers through [Residual_sc_fragment] field projection instead of
     baked-in literals. See {!parse_record_surface} for the rules.
@@ -162,6 +162,15 @@ let is_residual_goal line =
     let body = String.trim (String.sub s 0 (n - 1)) in
     let body = String.lowercase_ascii body in
     body = ":- residual_sc" || body = ":-residual_sc"
+
+(** [always_accept.] / [accept.] — FC00, a genuine always-true fact/goal. *)
+let is_always_accept_line line =
+  let low = String.lowercase_ascii (String.trim line) in
+  let n = String.length low in
+  if n = 0 || low.[n - 1] <> '.' then false
+  else
+    let body = String.trim (String.sub low 0 (n - 1)) in
+    body = "always_accept" || body = "accept"
 
 (** The body of a [foo(...).] statement line without its trailing dot; [None]
     when the line is not a parenthesised statement ending in [.]. Shared by the
@@ -511,10 +520,7 @@ let parse_signer_count_surface lines =
   | Some msg, _, _ -> Residual_error (msg, !err_line)
   | None, None, _ ->
       Residual_error ("residual SC surface: missing tx_signer_count fact", None)
-  | None, Some _, false ->
-      Residual_error
-        ("residual SC surface: tx_signer_count requires :- residual_sc.", None)
-  | None, Some fact, true -> Residual_count fact
+  | None, Some fact, _ -> Residual_count fact
 
 (** The record-view parser (WO "the script argument as a record").
 
@@ -524,7 +530,7 @@ let parse_signer_count_surface lines =
     a variable whose declaration has not been seen yet.
 
     What this pass enforces, in order:
-      - [:- residual_sc.] is still the route's goal;
+      - [:- residual_sc.] is optional sugar; the legs already state the query;
       - the Plutus version and the script purpose are declared — a source
         that says nothing about its target is refused here, because the
         backend cannot tell a declaration from an omission;
@@ -539,13 +545,11 @@ let parse_signer_count_surface lines =
     the argument and deliberately did not consult it. *)
 let parse_record_surface lines =
   let module FK = Cabol_backend.Residual_sc_fragment in
-  let record_field_bound = 8 in
   let err = ref None in
   let err_line = ref None in
   let fail lineno msg =
     if !err = None then (err_line := Some lineno; err := Some msg)
   in
-  let has_goal = ref false in
   let version = ref None in
   let purpose = ref None in
   let datum = ref None in
@@ -671,13 +675,6 @@ let parse_record_surface lines =
                           "residual SC surface: duplicate datum_type \
                            variables are not allowed";
                         None)
-                     else if List.length fields > record_field_bound then
-                       (fail lineno
-                          (Printf.sprintf
-                             "residual SC surface: datum_type(...) binds at \
-                              most %d fields"
-                             record_field_bound);
-                        None)
                      else Some (Datum_type { name; fields }))
         with _ ->
           fail lineno "residual SC surface: malformed datum_type declaration";
@@ -754,13 +751,6 @@ let parse_record_surface lines =
                         "residual SC surface: duplicate redeemer variables \
                          are not allowed";
                        None)
-                   else if List.length fields > record_field_bound then
-                     (fail lineno
-                        (Printf.sprintf
-                           "residual SC surface: redeemer(...) binds at most \
-                            %d fields"
-                           record_field_bound);
-                       None)
                    else Some (Redeemer_record fields))
           else
             (* bare value redeemer: V::kind *)
@@ -818,7 +808,10 @@ let parse_record_surface lines =
         let low = String.lowercase_ascii line in
         let () =
           match split_directive line with
-          | Some ("residual_sc", None) -> has_goal := true
+          | Some ("residual_sc", None) ->
+              (* Optional sugar: selects the residual route. The legs already
+                 state the query. *)
+              ()
           | Some ("residual_sc", Some _) ->
               fail lineno
                 "residual SC surface: the residual goal takes no argument \
@@ -955,10 +948,12 @@ let parse_record_surface lines =
                 fail lineno
                   "residual SC surface: tx_signer_count cannot be combined \
                    with the record view"
-              else if String.trim low = "always_accept." then
-                fail lineno
-                  "residual SC surface: always_accept is not a record-view \
-                   leg; state a demand"
+              else if is_always_accept_line line then (
+                if List.exists (function Always_accept -> true | _ -> false) !legs
+                then
+                  fail lineno
+                    "residual SC surface: duplicate always_accept facts"
+                else legs := Always_accept :: !legs)
               else if String.starts_with ~prefix:"mints_exactly_one" low then begin
                 if !mint_one then
                   fail lineno
@@ -1026,10 +1021,7 @@ let parse_record_surface lines =
       let first_line =
         match !first_record_line with Some l -> l | None -> 1
       in
-      if not !has_goal then
-        Residual_error
-          ("residual SC surface: the record view requires :- residual_sc.", None)
-      else if !version = None then
+      if !version = None then
         located
           "residual SC surface: the program does not declare its Plutus \
            version; state :- plutus(v3)."
@@ -1181,7 +1173,21 @@ let parse_record_surface lines =
                    match unused with
                    | Some (msg, line) -> located msg line
                    | None ->
-                       if
+                       let has_always =
+                         List.mem Always_accept resolved_legs
+                       in
+                       let other_legs =
+                         List.exists
+                           (function Always_accept -> false | _ -> true)
+                           resolved_legs
+                       in
+                       if has_always && (other_legs || !mint_one || !authority <> None)
+                       then
+                         Residual_error
+                           ( "residual SC surface: always_accept states no \
+                              condition and cannot be combined with other facts",
+                             Some first_line )
+                       else if
                          resolved_legs = [] && not !mint_one
                          && !authority = None
                        then
@@ -1197,6 +1203,7 @@ let parse_record_surface lines =
                                  false
                              | _ -> true)
                          && not !mint_one && !authority = None
+                         && not has_always
                        then
                          (* Nothing outermost would record the Minting
                             purpose: every leg here gates Spending, so the
@@ -1251,7 +1258,8 @@ let parse_legs (src : string) : parse_result =
     List.exists
       (fun (_, line) ->
         is_residual_goal line || is_tx_candidate line
-        || starts_with_ci line "datum(")
+        || starts_with_ci line "datum("
+        || is_always_accept_line line)
       lines
   in
   if not has_residual_intent then Not_residual
@@ -1291,9 +1299,7 @@ let parse_legs (src : string) : parse_result =
   let err_line = ref None in
   (* C7 datum declaration: [datum(label(Var)::kind, ...).] Fields are
      positional — the first declared field is datum field 0 — and the kind
-     annotation selects the on-chain decode. The same eight-field ceiling the
-     other bounded walks use. *)
-  let datum_field_bound = 8 in
+     annotation selects the on-chain decode. *)
   let parse_datum_fact line =
     let malformed msg = Error ("residual SC surface: " ^ msg) in
     match statement_body line with
@@ -1325,10 +1331,6 @@ let parse_legs (src : string) : parse_result =
                    malformed "duplicate datum field labels are not allowed"
                  else if duplicate_strings vars then
                    malformed "duplicate datum variables are not allowed"
-                 else if List.length fields > datum_field_bound then
-                   malformed
-                     (Printf.sprintf
-                        "datum(...) binds at most %d fields" datum_field_bound)
                  else Ok fields)
         with _ -> malformed "malformed datum declaration")
   in
@@ -1414,10 +1416,12 @@ let parse_legs (src : string) : parse_result =
           else (
             has_validity := true;
             legs := Valid_from_datum :: !legs))
-        else if String.trim low = "always_accept." then (
+        else if is_always_accept_line line then (
           hit := true;
           if !mint_seen then err := Some (mint_mix ())
           else if !datum_seen then err := Some (datum_mix "always_accept")
+          else if List.exists (function Always_accept -> true | _ -> false) !legs
+          then err := Some "residual SC surface: duplicate always_accept facts"
           else legs := Always_accept :: !legs)
         else if String.starts_with ~prefix:"tx_redeemer_sha256(" low then (
           match statement_body line with
@@ -1640,15 +1644,13 @@ let parse_legs (src : string) : parse_result =
       match check_datum_uses () with
       | Some (msg, line) -> Residual_error (msg, Some line)
       | None ->
-        (* D012: require residual_sc goal for residual SC product route. *)
-        (* Minting facts satisfy the residual goal on their own: they carry no
-           tx_* legs, but they are still a residual SC program. *)
-        if List.mem Always_accept !legs && !has_residual_sc_goal then
+        (* [:- residual_sc.] is optional sugar. The tx_* facts, minting facts,
+           and always_accept already state the residual query. *)
+        if List.mem Always_accept !legs then
           Residual (List.rev !legs)
-        else if !mint_seen && !has_residual_sc_goal then
+        else if !mint_seen then
           Residual_mint { mint_one = !mint_one; authority = !authority }
-        else if !hit && (!legs <> [] || !datum_seen) && !has_residual_sc_goal
-        then (
+        else if !hit && (!legs <> [] || !datum_seen) then (
           (* A datum(...) declaration may stand alone: it still gates the
              Spending purpose and the datum shape, accepting a well-formed
              spending context with no further demand. [!datum_fields] is
@@ -1657,9 +1659,6 @@ let parse_legs (src : string) : parse_result =
           if !datum_seen then
             Residual_datum (!datum_fields, List.rev !legs, !datum_line)
           else Residual (List.rev !legs))
-        else if !hit && (!legs <> [] || !datum_seen) then
-          (* Fall through to normal CardaLog surface (Not residual special route). *)
-          Not_residual
         else if !has_residual_sc_goal && !legs = [] && not !datum_seen then
           Residual_error
             ( "residual SC surface: :- residual_sc. but no tx_* or minting facts",
@@ -2004,8 +2003,7 @@ let error_outcome ?line ?(filename = "") msg =
       ];
   }
 
-(** FC04 bound: the same eight-element ceiling the other bounded walks use. *)
-let mint_bound = 8
+(** FC04 minting facts: walk bounds omitted — the source does not declare them. *)
 
 (** Compile the FC04 minting facts into one residual; the facts compose through
     the fragment success continuation and the purpose gate excludes Spending. *)
@@ -2031,7 +2029,7 @@ let compile_mint ?(residual_mode = Arts.Residual)
     else
       get
         (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ~max_policies:mint_bound ~site:(site "fc04-mint-one" 2)
+           ?max_policies:None ~site:(site "fc04-mint-one" 2)
            ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
   in
   let with_authority inner =
@@ -2040,7 +2038,7 @@ let compile_mint ?(residual_mode = Arts.Residual)
     | Some (tx_id, index) ->
         get
           (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
              ~site:(site "fc04-authority" 3)
              ~reject:"cardalog: authority reference must be spent exactly once"
              ~success:inner)
@@ -2169,7 +2167,7 @@ let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
     else
       get
         (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ~max_policies:mint_bound ~site:(site "record-mint-one" 1)
+           ?max_policies:None ~site:(site "record-mint-one" 1)
            ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
   in
   let with_authority inner =
@@ -2178,7 +2176,7 @@ let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
     | Some (tx_id, index) ->
         get
           (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
              ~site:(site "record-authority" 1)
              ~reject:"cardalog: authority reference must be spent exactly once"
              ~success:inner)
@@ -2233,11 +2231,32 @@ let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
         bind 0 fields []
     | _ -> body []
   in
-  let fragment =
+  let inner =
     get
       (under_datum (fun bound ->
            under_redeemer ~bound (fun bound ->
                Ok (with_authority (with_mint (core bound))))))
+  in
+  (* FC00: always_accept is a real always-true demand. The declared purpose
+     is the S-02 gate; the body imposes no further condition. *)
+  let fragment =
+    if List.mem Always_accept rp.rp_legs then
+      if List.exists (function Always_accept -> false | _ -> true) rp.rp_legs
+         || rp.rp_mint_one || rp.rp_authority <> None
+      then
+        fail
+          "always_accept states no condition and cannot be combined with other \
+           facts"
+      else
+        get
+          (Fragment.declare_purpose ~purpose:guard ~scope ~context_var:"ctx"
+             ~site:(site "record-always-accept" 1)
+             ~reject:
+               (match rp.rp_purpose with
+                | Record_spending -> "S-02: script purpose is not Spending"
+                | Record_minting -> "S-02: script purpose is not Minting")
+             ~success:inner)
+    else inner
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"cardalog-record-view"

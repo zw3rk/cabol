@@ -104,7 +104,6 @@ type lowered = {
 let build_lowered (plan : Plan.candidate) =
   let* minimum = int_of_z plan.spans.payout_threshold "FC01 minimum" plan.minimum in
   let* deadline = int_of_z plan.spans.validity "FC01 deadline" plan.deadline in
-  let* max_outputs = int_of_z plan.spans.overflow "FC01 max outputs" plan.max_outputs in
   let* scope =
     match Fragment.make_scope c4i_scope with
     | Ok scope -> Ok scope
@@ -126,9 +125,10 @@ let build_lowered (plan : Plan.candidate) =
               ~site:(site "c4i_validity" plan.spans.validity)
               ~reject:"FC01 validity too early" ~success:finish
           in
+          (* Source does not declare a walk bound: omit [?max_outputs]. *)
           Fragment.bounded_value_paid_to_at_least_in_context ~context
             ~beneficiary_credential:(Bytes.of_string plan.beneficiary)
-            ~minimum ~max_outputs
+            ~minimum ?max_outputs:None
             ~loop_site:(site "c4i_paid_loop" plan.spans.paid_loop)
             ~projection_site:(site "c4i_output_projection" plan.spans.projection)
             ~filter_site:(site "c4i_beneficiary_filter" plan.spans.filter)

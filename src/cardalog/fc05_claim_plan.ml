@@ -203,7 +203,7 @@ let aggregate goal span =
 
 let validate_schedule (rule : Planner.rule_plan)
     (declarations : Checked.declaration * Checked.declaration * Checked.declaration *
-      Checked.declaration * Checked.declaration) span =
+      Checked.declaration * Checked.declaration) ~output_bound span =
   let tx_signatory, beneficiary, validity, output, claim = declarations in
   let indices = List.mapi (fun i (g : Planner.scheduled_goal) -> i, g.source_index) rule.goals in
   if indices <> [ (0, 1); (1, 0); (2, 2); (3, 3); (4, 4); (5, 5) ] then
@@ -316,7 +316,7 @@ let validate_schedule (rule : Planner.rule_plan)
                  && paid_sum.counted_relation = output.name
                  && paid_sum.counted_declaration = output
                  && paid_sum.multiplicity = Checked.Set
-                 && paid_sum.finite_bound = Z.of_int 8
+                 && paid_sum.finite_bound = output_bound
                  && paid_sum.result_name = "Paid"
                  && paid_sum.result_type = Checked.Integer)
             paid_sum_goal.goal.span "canonical Sum evidence changed"
@@ -670,7 +670,7 @@ let build_internal () =
   let* planner_rule = find_rule planner_analysis span in
   let* _, _, _, _, _, _,
       _, planner_payout_comparison, planner_validity_comparison_evidence =
-    validate_schedule planner_rule declarations span
+    validate_schedule planner_rule declarations ~output_bound:bounds.tx_output span
   in
   let extracted_integer (evidence : Planner.comparison_evidence) label =
     match evidence.right.source with
@@ -726,7 +726,7 @@ let build_internal () =
   let* source_goals = Ok source_rule.body in
   let* signer_goal, beneficiary_goal, paid_sum_goal, payout_goal, validity_goal,
       validity_comparison_goal, paid_sum, payout_comparison, validity_comparison =
-      validate_schedule rule declarations span
+      validate_schedule rule declarations ~output_bound:bounds.tx_output span
   in
   let* minimum = extracted_integer payout_comparison "FC05 minimum" in
   let* deadline = extracted_integer validity_comparison "FC05 deadline" in

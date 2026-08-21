@@ -1,9 +1,10 @@
 (** L-C2 bounded native authorization plan.
 
     Supported boundary: one nonrecursive, finite, set-semantics
-    allow-minus-deny signer authorization family, at most eight allow rows and
-    eight deny rows, completed lower-stratum ground NAF, specialized through
-    the shared ScriptContext backend.  This is not arbitrary Horn lowering,
+    allow-minus-deny signer authorization family, completed lower-stratum
+    ground NAF, specialized through the shared ScriptContext backend.  Eight
+    is an example default planner bound, not a teaching overflow ceiling.
+    This is not arbitrary Horn lowering,
     recursive fixpoints, general stratified Datalog, dynamic on-chain relation
     evaluation, aggregates, bag semantics, or arbitrary relation schemas. *)
 

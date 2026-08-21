@@ -223,7 +223,7 @@ let source_goal_span (goal : Planner.scheduled_goal) = goal.goal.span
 
 let validate_scheduled_shape (rule : Planner.rule_plan)
     (validity_decl : Checked.declaration) (vested_decl : Checked.declaration)
-    output_decl span =
+    output_decl ~output_bound span =
   let scheduled_indices =
     List.mapi
       (fun scheduled_index (goal : Planner.scheduled_goal) ->
@@ -310,7 +310,7 @@ let validate_scheduled_shape (rule : Planner.rule_plan)
           let* () = check "counted declaration"
               (paid_sum.counted_declaration = output_decl) in
           let* () = check "multiplicity" (paid_sum.multiplicity = Checked.Set) in
-          check "finite bound" (paid_sum.finite_bound = Z.of_int 8)
+          check "finite bound" (paid_sum.finite_bound = output_bound)
       | Planner.Count ->
           error "CLOG-E2736" paid_sum_goal.goal.span "canonical aggregate is not Sum"
     in
@@ -402,7 +402,7 @@ let validate_reference (outputs : Cardano_relations.typed_external_relation)
        || sum.result_name <> "Paid"
        || sum.count <> Z.of_int 2
        || sum.result <> Z.of_int 5
-       || sum.match_count <> Z.of_int 2 || sum.finite_bound <> Z.of_int 8
+       || sum.match_count <> Z.of_int 2 || sum.finite_bound <> paid_sum.finite_bound
        || sum.multiplicity <> Checked.Set
        || sum.aggregate_source_index <> paid_sum_goal.source_index
        || sum.aggregate_span <> paid_sum.aggregate_span
@@ -697,7 +697,8 @@ let build_internal () =
   let* rule = find_rule_plan analysis anchor in
   let* paid_sum_goal, paid_sum, payout_goal, payout_comparison, validity_goal,
       validity_comparison_goal, validity_comparison =
-    validate_scheduled_shape rule validity_decl vested_decl output_decl anchor
+    validate_scheduled_shape rule validity_decl vested_decl output_decl
+      ~output_bound:bounds.tx_output anchor
   in
   let* () =
     validate_reference analysis.outputs reference vested_decl rule paid_sum_goal

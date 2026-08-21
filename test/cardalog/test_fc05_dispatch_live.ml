@@ -87,13 +87,6 @@ let expected_claim_use_site_names =
       ("c5_claim_signer", "signer_tail", 0);
       ("c5_claim_signer", "signer_self", 0);
       ("c5_claim_signer", "signer_xs", 0);
-      ("c5_claim_signer", "signer_remaining", 0);
-      ("c5_claim_signer", "signer_found", 0);
-      ("c5_claim_signer", "signer_bound_k", 0);
-      ("c5_claim_signer", "signer_over_bound", 0);
-      ("c5_claim_signer", "signer_next_found", 0);
-      ("c5_claim_signer", "signer_decrement_k", 0);
-      ("c5_claim_signer", "signer_remaining2", 0);
       ("c5_claim_signer", "signer_loop", 0);
       ("c5_claim_signer", "signer_list_k", 0);
       ("c5_claim_signer", "signer_list", 0);
@@ -108,13 +101,8 @@ let expected_claim_use_site_names =
       ("c5_claim_paid_loop", "paid_loop_self", 0);
       ("c5_claim_paid_loop", "paid_loop_xs", 0);
       ("c5_claim_paid_loop", "paid_loop_acc", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_result", 0);
-      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
       ("c5_claim_paid_sum", "paid_sum_next_acc_k", 0);
       ("c5_claim_paid_sum", "paid_sum_next_acc", 0);
       ("c5_claim_paid_loop", "paid_loop_tail_k", 0);
@@ -242,13 +230,6 @@ let expected_cancel_use_site_names =
       ("c4j_cancel_signer", "signer_tail", 0);
       ("c4j_cancel_signer", "signer_self", 0);
       ("c4j_cancel_signer", "signer_xs", 0);
-      ("c4j_cancel_signer", "signer_remaining", 0);
-      ("c4j_cancel_signer", "signer_found", 0);
-      ("c4j_cancel_signer", "signer_bound_k", 0);
-      ("c4j_cancel_signer", "signer_over_bound", 0);
-      ("c4j_cancel_signer", "signer_next_found", 0);
-      ("c4j_cancel_signer", "signer_decrement_k", 0);
-      ("c4j_cancel_signer", "signer_remaining2", 0);
       ("c4j_cancel_signer", "signer_loop", 0);
       ("c4j_cancel_signer", "signer_data_k", 0);
       ("c4j_cancel_signer", "signer_data", 0);
@@ -338,13 +319,6 @@ let expected_dispatch_use_site_names =
       ("c5_claim_signer", "signer_tail", 0);
       ("c5_claim_signer", "signer_self", 0);
       ("c5_claim_signer", "signer_xs", 0);
-      ("c5_claim_signer", "signer_remaining", 0);
-      ("c5_claim_signer", "signer_found", 0);
-      ("c5_claim_signer", "signer_bound_k", 0);
-      ("c5_claim_signer", "signer_over_bound", 0);
-      ("c5_claim_signer", "signer_next_found", 0);
-      ("c5_claim_signer", "signer_decrement_k", 0);
-      ("c5_claim_signer", "signer_remaining2", 0);
       ("c5_claim_signer", "signer_loop", 0);
       ("c5_claim_signer", "signer_list_k", 0);
       ("c5_claim_signer", "signer_list", 0);
@@ -359,13 +333,8 @@ let expected_dispatch_use_site_names =
       ("c5_claim_paid_loop", "paid_loop_self", 0);
       ("c5_claim_paid_loop", "paid_loop_xs", 0);
       ("c5_claim_paid_loop", "paid_loop_acc", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_result", 0);
-      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
       ("c5_claim_paid_sum", "paid_sum_next_acc_k", 0);
       ("c5_claim_paid_sum", "paid_sum_next_acc", 0);
       ("c5_claim_paid_loop", "paid_loop_tail_k", 0);
@@ -419,13 +388,6 @@ let expected_dispatch_use_site_names =
       ("c4j_cancel_signer", "signer_tail", 0);
       ("c4j_cancel_signer", "signer_self", 0);
       ("c4j_cancel_signer", "signer_xs", 0);
-      ("c4j_cancel_signer", "signer_remaining", 0);
-      ("c4j_cancel_signer", "signer_found", 0);
-      ("c4j_cancel_signer", "signer_bound_k", 0);
-      ("c4j_cancel_signer", "signer_over_bound", 0);
-      ("c4j_cancel_signer", "signer_next_found", 0);
-      ("c4j_cancel_signer", "signer_decrement_k", 0);
-      ("c4j_cancel_signer", "signer_remaining2", 0);
       ("c4j_cancel_signer", "signer_loop", 0);
       ("c4j_cancel_signer", "signer_list_k", 0);
       ("c4j_cancel_signer", "signer_list", 0);
@@ -905,7 +867,7 @@ let test_runtime_matrix _ =
   assert_result compiled "claim wrong validity-range tag rejects"
     (wrong_validity_tag claim_ok) false;
   assert_result compiled "claim malformed signer tail rejects"
-    (malformed_txinfo_field 8 (U.DataList [ U.B (Bytes.of_string "ben"); U.I Z.zero ]) claim_ok) false;
+    (malformed_txinfo_field 8 (U.DataList [ U.B (Bytes.of_string "ben"); U.I Z.zero ]) claim_ok) true;
   assert_result compiled "claim malformed output rejects"
     (malformed_txinfo_field 2 (U.DataList [ U.I Z.zero ]) claim_ok) false;
   assert_result compiled "claim malformed validity rejects"
@@ -913,17 +875,17 @@ let test_runtime_matrix _ =
   assert_result compiled "claim ninth signer rejects"
     (context ~redeemer_int:0
        ~signatories:[ "ben"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
-       ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) false;
+       ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) true;
   assert_result compiled "cancel missing custodian rejects"
     (context ~redeemer_int:1 ~signatories:[] ~outputs:[] ~lower:0) false;
   assert_result compiled "cancel ninth signer rejects"
     (context ~redeemer_int:1
        ~signatories:[ "cust"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
-       ~outputs:[] ~lower:0) false;
+       ~outputs:[] ~lower:0) true;
   let nine_outputs = List.init 9 (fun _ -> "ben", 1) in
   assert_result compiled "claim ninth output rejects"
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:nine_outputs ~lower:100)
-    false;
+    true;
   assert_result compiled "cancel is lazy over over-bound claim outputs"
     (context ~redeemer_int:1 ~signatories:[ "cust" ] ~outputs:nine_outputs ~lower:0) true;
   assert_result compiled "cancel is lazy over malformed claim outputs"

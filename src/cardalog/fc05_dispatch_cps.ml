@@ -115,10 +115,6 @@ let build_lowered (plan : Plan.candidate) =
     claim_int_of_z plan.claim_plan.spans.validity "C5 deadline"
       plan.claim_plan.deadline
   in
-  let* claim_max_outputs =
-    claim_int_of_z plan.claim_plan.spans.overflow "C5 output cap"
-      plan.claim_plan.max_outputs
-  in
   let* dispatch =
     match
       Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
@@ -129,7 +125,7 @@ let build_lowered (plan : Plan.candidate) =
           let* claim =
             Fc05_claim_cps.build_decoded_fragment_internal ~context ~scope
               ~minimum:claim_minimum ~deadline:claim_deadline
-              ~max_outputs:claim_max_outputs plan.claim_plan
+              plan.claim_plan
           in
           let* cancel =
             Fc05_cancel_cps.build_decoded_fragment_internal ~context ~scope
