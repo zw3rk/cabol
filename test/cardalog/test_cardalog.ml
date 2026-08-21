@@ -3756,6 +3756,197 @@ let test_surface_compile_with_context_route_conflict _ =
     (fun text -> Surface.compile_with_context ~context:[] text)
     "FACT payment(10).\nFORBID blocked.\nRULE ok(X) :- payment(X).\nTHRESHOLD 1.\n"
 
+(** {1 S6 regression — compile_with_context on a THRESHOLD-less RULE}
+
+    A [RULE] program without a [THRESHOLD] used to crash
+    [compile_with_context] with a raw [Option.get] Match_failure while
+    plain [compile] produced a located error. Both entries must reject the
+    program with the SAME located error, at the RULE line. *)
+let test_surface_compile_with_context_rule_without_threshold _ =
+  let src = "FACT payment(10).\nRULE ok(X) :- payment(X).\n" in
+  (try
+     ignore (Surface.compile_with_context ~context:[] src);
+     assert_failure "compile_with_context THRESHOLD-less RULE should reject"
+   with
+   | Invalid_argument msg ->
+       assert_bool "context rule error names the missing THRESHOLD"
+         (contains_substr msg "no THRESHOLD statement in program");
+       assert_bool "context rule error is located at the RULE line"
+         (contains_substr msg "cardalog surface line 2")
+   | Match_failure _ ->
+       assert_failure "compile_with_context crashed with Match_failure");
+  (try ignore (Surface.compile src);
+     assert_failure "compile THRESHOLD-less RULE should reject"
+   with Invalid_argument msg ->
+     assert_bool "plain compile rule error is at the RULE line too"
+       (contains_substr msg "cardalog surface line 2"))
+
+(** {1 S4 regression — MODE HOST-FOLD is a parsed pragma, never a comment}
+
+    The teaching host-fold route is selected by an explicit
+    [MODE HOST-FOLD.] statement only. Comment text (a copied
+    "mode: host-fold" marker) must NOT select it, the default (no MODE)
+    stays the general residual route, and conflicting/duplicate/unknown
+    MODE directives are located rejections. *)
+let test_surface_mode_host_fold_directive _ =
+  let residual_mode_of src =
+    let out = Surface.compile src in
+    assert_bool "MODE compile has no Error diagnostics"
+      (not (Diagnostic.has_error out.diagnostics));
+    match out.artifacts with
+    | Some a -> a.residual_mode
+    | None -> assert_failure "MODE compile produced no artifacts"
+  in
+  (* The directive selects the host-fold stamp. *)
+  (match
+     residual_mode_of
+       "FACT claim_paid(60).\nFACT claim_paid(0).\nMODE HOST-FOLD.\n\
+        THRESHOLD 50.\n"
+   with
+   | Some Backend_artifacts.Host_fold -> ()
+   | other ->
+       assert_failure
+         ("MODE HOST-FOLD did not stamp HOST-FOLD: "
+          ^ Printf.sprintf "%s"
+              (match other with
+               | None -> "no stamp"
+               | Some m -> Backend_artifacts.string_of_residual_mode m)));
+  (* A comment naming the old marker does NOT select host-fold: the default
+     is the general residual route. *)
+  (match
+     residual_mode_of
+       "%% mode: host-fold (a copied comment must not select a lowering)\n\
+        FACT claim_paid(60).\nFACT claim_paid(0).\nTHRESHOLD 50.\n"
+   with
+   | Some Backend_artifacts.Residual -> ()
+   | other ->
+       assert_failure
+         ("comment-sniffed host-fold still active: "
+          ^ Printf.sprintf "%s"
+              (match other with
+               | None -> "no stamp"
+               | Some m -> Backend_artifacts.string_of_residual_mode m)));
+  (* Conflicts with the other route selectors are located. *)
+  assert_surface_conflict_rejected ~label:"MODE plus FORBID"
+    ~needle:"conflicts with MODE" ~later_line:3 ~first_line:2
+    Surface.compile
+    "FACT payment(10).\nMODE HOST-FOLD.\nFORBID blocked.\nTHRESHOLD 5.\n";
+  assert_surface_conflict_rejected ~label:"FORBID before MODE"
+    ~needle:"conflicts with FORBID" ~later_line:3 ~first_line:2
+    Surface.compile
+    "FACT payment(10).\nFORBID blocked.\nMODE HOST-FOLD.\nTHRESHOLD 5.\n";
+  assert_surface_conflict_rejected ~label:"MODE plus RULE"
+    ~needle:"conflicts with MODE" ~later_line:3 ~first_line:2
+    Surface.compile
+    "FACT payment(10).\nMODE HOST-FOLD.\nRULE ok(X) :- payment(X).\n\
+     THRESHOLD 5.\n";
+  (* Duplicate MODE and unknown modes are located at their line. *)
+  (try
+     ignore
+       (Surface.compile
+          "FACT payment(10).\nMODE HOST-FOLD.\nMODE HOST-FOLD.\nTHRESHOLD 5.\n");
+     assert_failure "duplicate MODE should reject"
+   with Invalid_argument msg ->
+     assert_bool "duplicate MODE is located"
+       (contains_substr msg "line 3");
+     assert_bool "duplicate MODE is named"
+       (contains_substr msg "duplicate MODE directive"));
+  (try
+     ignore (Surface.compile "FACT payment(10).\nMODE NOPE.\nTHRESHOLD 5.\n");
+     assert_failure "unknown MODE should reject"
+   with Invalid_argument msg ->
+     assert_bool "unknown MODE is located"
+       (contains_substr msg "line 2");
+     assert_bool "unknown MODE names what it expected"
+       (contains_substr msg "MODE: expected HOST-FOLD"));
+  (* The context-inject route refuses the pragma: injected facts feed the
+     on-chain residual fold, which a host-decided outcome would ignore. *)
+  (try
+     ignore
+       (Surface.compile_with_context ~context:[]
+          "FACT payment(10).\nMODE HOST-FOLD.\nTHRESHOLD 5.\n");
+     assert_failure "compile_with_context MODE should reject"
+   with Invalid_argument msg ->
+     assert_bool "context MODE refusal is located"
+       (contains_substr msg "line 2");
+     assert_bool "context MODE refusal explains why"
+       (contains_substr msg "MODE HOST-FOLD is not supported"));
+  (* EXPLAIN is honest about the route: a MODE program's note says
+     host-fold, and the honesty line names the HOST-decided outcome. *)
+  let tree =
+    Surface.explain
+      "FACT payment(10).\nMODE HOST-FOLD.\nTHRESHOLD 5.\nEXPLAIN payment.\n"
+  in
+  assert_bool "explain note says host-fold"
+    (contains_substr tree "residual-path: host-fold");
+  assert_bool "explain honesty names the host-decided outcome"
+    (contains_substr tree "HOST folds the sum")
+
+(** {1 S3/grammar-routing regression — a typed Datalog source gets its own
+    error, not the line grammar's}
+
+    [Surface.compile] routes by fall-through; a typed Datalog source used
+    to die in the line grammar with "expected ':-' neck". Now the line
+    grammar's failure consults the typed grammar: a source the typed
+    grammar ACCEPTS gets the no-general-route boundary (naming the routes
+    that do compile typed sources), and a source only the typed grammar
+    can diagnose gets THAT error, with the line grammar's kept as context. *)
+let test_surface_typed_datalog_routing_diagnostics _ =
+  (* Fully valid typed Datalog: the boundary is named, at the first
+     declaration line. *)
+  (try
+     ignore
+       (Surface.compile
+          "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+           pred vested(integer::out) is semidet.\n\
+           vested(Paid) :- Paid >= 5.\n");
+     assert_failure "typed Datalog should not take the line route"
+   with Invalid_argument msg ->
+     assert_bool "valid typed source reports the typed boundary"
+       (contains_substr msg "no general typed Datalog compile route");
+     assert_bool "valid typed source names the flagship boundary"
+       (contains_substr msg "--flagship");
+     assert_bool "valid typed source names the native boundary"
+       (contains_substr msg "--native bounded-auth");
+     assert_bool "valid typed boundary is located at line 1"
+       (contains_substr msg "cardalog surface line 1"));
+  (* Typed Datalog with a typed-grammar error: the TYPED error is primary,
+     the line grammar's complaint is kept as context. *)
+  (try
+     ignore
+       (Surface.compile
+          "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+           pred vested(integer::out) is semidet.\n\
+           vested(Paid) :- Paid >== 5.\n");
+     assert_failure "broken typed Datalog should reject"
+   with Invalid_argument msg ->
+     assert_bool "typed source gets the typed grammar's error"
+       (contains_substr msg "typed Datalog source");
+     assert_bool "typed error text comes from the typed grammar"
+       (contains_substr msg "invalid character");
+     assert_bool "typed error is located at the typed failure line"
+       (contains_substr msg "cardalog surface line 3");
+     assert_bool "line grammar complaint is kept as context"
+       (contains_substr msg "also rejected this source"));
+  (* A pure line-grammar mistake (no typed shape, typed grammar fails no
+     further) keeps the line grammar's own error. *)
+  (try ignore (Surface.compile "FACT payment(10)\n");
+     assert_failure "line-grammar error should still reject"
+   with Invalid_argument msg ->
+     assert_bool "line-grammar error stays a line-grammar error"
+       (contains_substr msg "cardalog surface line 1");
+     assert_bool "no typed misattribution"
+       (not (contains_substr msg "typed Datalog")));
+  (* [explain] shares the same routing diagnosis. *)
+  (try
+     ignore
+       (Surface.explain
+          "pred vested(integer::out) is semidet.\nvested(Paid) :- Paid >= 5.\n");
+     assert_failure "typed Datalog should not explain on the line route"
+   with Invalid_argument msg ->
+     assert_bool "explain names the typed boundary"
+       (contains_substr msg "no general typed Datalog compile route"))
+
 (** {1 W9 — surface residual NAF stand-in (FORBID directive)} *)
 
 (** W9 example: allow sum 10+20=30 ≥ 25 AND forbid bag empty → accept. *)
@@ -4979,7 +5170,11 @@ let assert_cardalog_example ~(label : string) (name : string)
   (match expect_path with
    | Surface.RNafStandIn -> surface_assert_naf_builtins ~label a.uplc_text
    | Surface.RSumThreshold | Surface.RRuleHead | Surface.RGoalThreshold ->
-     surface_assert_rule_builtins ~label a.uplc_text);
+     surface_assert_rule_builtins ~label a.uplc_text
+   | Surface.RHostFold ->
+     (* No example asserts a host-fold path yet; the teaching route bakes a
+        host-decided constant instead of the fold builtins. *)
+     ());
   (* Classify and assert the routed path (mirrors compile precedence). *)
   let prog =
     match Surface.parse src with
@@ -7754,6 +7949,12 @@ let suite =
          >:: test_surface_compile_route_conflicts;
          "C1 compile_with_context route conflict is rejected"
          >:: test_surface_compile_with_context_route_conflict;
+         "S6 compile_with_context THRESHOLD-less RULE is a located error"
+         >:: test_surface_compile_with_context_rule_without_threshold;
+         "S4 MODE HOST-FOLD pragma (no comment sniffing)"
+         >:: test_surface_mode_host_fold_directive;
+         "S3 typed Datalog sources get typed-grammar diagnostics"
+         >:: test_surface_typed_datalog_routing_diagnostics;
          (* W11 — minimal EXPLAIN planner surface (host explain + residual note) *)
          "W11 surface EXPLAIN parse (pred + line)"
          >:: test_surface_explain_parse;
