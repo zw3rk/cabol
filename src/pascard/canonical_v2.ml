@@ -508,7 +508,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
              ~pkh:(Bytes.of_string plan.beneficiary)
              ~site:(site "fc05.claim.signer" plan.claim_signer_span)
              ~reject:"pascard-v2: claim beneficiary signer missing"
-             ~success:claim_valid
+             ~success:claim_valid ()
          in
          let* cancel_done =
            F.unit_success ~scope
@@ -519,7 +519,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
              ~pkh:(Bytes.of_string plan.custodian)
              ~site:(site "fc05.cancel.signer" plan.cancel_signer_span)
              ~reject:"pascard-v2: cancel custodian signer missing"
-             ~success:cancel_done
+             ~success:cancel_done ()
          in
          if plan.claim_tag < plan.cancel_tag then
            F.dispatch_redeemer_int_in_context ~context
@@ -731,7 +731,7 @@ let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source 
                        ~pkh:(Bytes.of_string p.signer)
                        ~site:(site "pascard.v2.fc01.signer" p.span)
                        ~reject:"pascard-v2: required signer missing"
-                       ~success:valid_fragment)
+                       ~success:valid_fragment ())
              | _ -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
         | Error message, _ ->
             (match program.P.body with

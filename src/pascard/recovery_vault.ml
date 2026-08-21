@@ -371,7 +371,7 @@ let build_fragment (plan : plan) =
                F.signer_present_in_context ~context
                  ~pkh:(Bytes.of_string beneficiary)
                  ~site:(site "fc05.claim.signer" claim_signer_span)
-                 ~reject:"claim beneficiary signer missing" ~success:claim_valid
+                 ~reject:"claim beneficiary signer missing" ~success:claim_valid ()
              in
              let* cancel_done =
                F.unit_success ~scope
@@ -381,7 +381,7 @@ let build_fragment (plan : plan) =
                F.signer_present_in_context ~context
                  ~pkh:(Bytes.of_string custodian)
                  ~site:(site "fc05.cancel.signer" cancel_signer_span)
-                 ~reject:"cancel custodian signer missing" ~success:cancel_done
+                 ~reject:"cancel custodian signer missing" ~success:cancel_done ()
              in
              F.dispatch_redeemer_int_in_context ~context
                ~first_tag:claim_tag

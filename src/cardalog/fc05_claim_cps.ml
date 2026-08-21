@@ -121,7 +121,7 @@ let build_decoded_fragment_internal ~context ~scope ~minimum ~deadline
     match Fragment.signer_present_in_context ~context
       ~pkh:(Bytes.of_string plan.beneficiary_atom)
       ~site:(site "c5_claim_signer" plan.spans.signer)
-      ~reject:"C5 signer missing" ~success:paid with
+      ~reject:"C5 signer missing" ~success:paid () with
     | Ok fragment -> Ok fragment
     | Error e -> Error e
   in

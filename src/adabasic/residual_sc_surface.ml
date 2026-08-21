@@ -2295,7 +2295,7 @@ let compile_record_program ?(residual_mode = Arts.Residual)
                                    (Printf.sprintf "record-signer-%d" index)
                                    line)
                               ~reject:"adabasic: required signer is absent"
-                              ~success:acc),
+                              ~success:acc ()),
                          index + 1 )
                    | _ -> (acc, index))
                  (inner, 0) rp.record_legs

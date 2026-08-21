@@ -237,7 +237,9 @@ let expected_use_site_names () =
         (roles [ "signer_null_k"; "signer_is_nil"; "signer_head_k"; "signer_head";
                  "signer_unb_k"; "signer_bytes"; "signer_equals_k"; "signer_equal";
                  "signer_tail_k"; "signer_tail"; "signer_self"; "signer_xs";
-                 "signer_loop"; "signer_list_k"; "signer_list" ]);
+                 "signer_loop"; "signer_list_k"; "signer_list";
+                 "signer_remaining"; "signer_remaining2"; "signer_decrement_k";
+                 "signer_overflow_bound_k"; "signer_overflow_bound" ]);
       group "karda-fc05-live_claim-output-projection-fused"
         (roles [ "paid_outputs_list_k"; "paid_outputs_list" ]);
       group "karda-fc05-live_paid-sum-fused" (roles [ "paid_sum_identity" ]);
@@ -283,7 +285,9 @@ let expected_use_site_names () =
         (roles [ "signer_null_k"; "signer_is_nil"; "signer_head_k"; "signer_head";
                  "signer_unb_k"; "signer_bytes"; "signer_equals_k"; "signer_equal";
                  "signer_tail_k"; "signer_tail"; "signer_self"; "signer_xs";
-                 "signer_loop"; "signer_list_k"; "signer_list" ]);
+                 "signer_loop"; "signer_list_k"; "signer_list";
+                 "signer_remaining"; "signer_remaining2"; "signer_decrement_k";
+                 "signer_overflow_bound_k"; "signer_overflow_bound" ]);
       group "karda-fc05-live_redeemer-projection-fused"
         (roles [ "context_unconstr_k"; "context_pair"; "context_tag_k";
                  "context_tag"; "context_tag_equals_k"; "context_tag_equals";
@@ -481,6 +485,11 @@ let test_bounded_signers_and_outputs _ctx =
   assert_bool "well-formed ninth signer is still a member"
     (is_accepting (Live.evaluate canonical_compiled
        (claim_context ~signers:(eight_signers @ [ name stranger ]) ())));
+  assert_failure_outcome "MAX 8 overflows before a ninth matching signer"
+    (Live.evaluate canonical_compiled
+       (claim_context
+          ~signers:(List.init 8 (fun _ -> name stranger)
+                    @ [ name beneficiary ]) ()));
   assert_failure_outcome "exact eight unrelated signers reject"
     (Live.evaluate canonical_compiled
        (claim_context ~signers:(List.init 8 (fun _ -> name stranger)) ()));
@@ -829,6 +838,14 @@ let test_author_maximum_nine _ctx =
   assert_bool "9th matching signer succeeds at maximum 9"
     (is_accepting
        (Live.evaluate compiled (claim_context ~signers:nine_signers ())));
+  let ninth_is_beneficiary =
+    List.init 8 (fun _ -> data_b (Types.Pub_key_hash.to_string stranger))
+    @ [ data_b (Types.Pub_key_hash.to_string beneficiary) ]
+  in
+  assert_bool "MAX 9 finds a matching signer in position nine"
+    (is_accepting
+       (Live.evaluate compiled
+          (claim_context ~signers:ninth_is_beneficiary ())));
   let nine_outputs = List.init 9 (fun _ -> teaching_output beneficiary 1) in
   assert_bool "9th matching output succeeds at maximum 9"
     (is_accepting

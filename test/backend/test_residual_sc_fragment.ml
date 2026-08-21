@@ -1972,7 +1972,7 @@ let decoded_paid_fragment () =
       in
       F.signer_present_in_context ~context ~pkh:(Bytes.of_string "ben")
         ~site:(site "3b-paid-signer" 308) ~reject:"3b signer missing"
-        ~success:validity)
+        ~success:validity ())
 
 let decoded_count_dispatch_fragment () =
   decoded_fragment ~projection:(Some (site "3b-count-projection" 320))
@@ -2016,7 +2016,7 @@ let decoded_dispatch_fragment () =
         get
           (F.signer_present_in_context ~context
              ~pkh:(Bytes.of_string "ben") ~site:(site "3a-claim-signer" 204)
-             ~reject:"claim signer" ~success:claim_valid)
+             ~reject:"claim signer" ~success:claim_valid ())
       in
       let cancel_done =
         get (F.unit_success ~scope:sc ~site:(site "3a-cancel-done" 205))
@@ -2025,7 +2025,7 @@ let decoded_dispatch_fragment () =
         get
           (F.signer_present_in_context ~context
              ~pkh:(Bytes.of_string "cust") ~site:(site "3a-cancel-signer" 206)
-             ~reject:"cancel signer" ~success:cancel_done)
+             ~reject:"cancel signer" ~success:cancel_done ())
       in
       F.dispatch_redeemer_int_in_context ~context ~first_tag:0
         ~first_branch_site:(site "3a-claim-branch" 207) ~first_branch:claim
@@ -2565,7 +2565,7 @@ let test_decoded_context_3a_ownership _ =
              get
                (F.signer_present_in_context ~context ~pkh:(Bytes.of_string "x")
                   ~site:(site "3a-owned" 222) ~reject:"missing"
-                  ~success:done_f)
+                  ~success:done_f ())
            in
            owned_inside := Some owned;
            Ok done_f))
@@ -2607,7 +2607,7 @@ let test_decoded_context_3a_ownership _ =
          ~body:(fun context ->
            F.signer_present_in_context ~context ~pkh:(Bytes.of_string "same")
              ~site:(site "3a-owner-same-peer" 225) ~reject:"missing"
-             ~success:done_f))
+             ~success:done_f ()))
   in
   let _ = F.term same_owner_closed in
   (* A callback cannot return an owned fragment from a different context. *)
@@ -3674,7 +3674,7 @@ let test_purpose_precedence_agrees _ =
            let done2 = get (F.unit_success ~scope:sc2 ~site:(site "pp-fin2" 108)) in
            F.signer_present_in_context ~context ~pkh:(Bytes.of_string "ben")
              ~site:(site "pp-sig2" 109) ~reject:"missing signer"
-             ~success:done2))
+             ~success:done2 ()))
   in
   let a2, _ = assert_artifacts via_context "prec_context.uplc" in
   assert_success_eval a2 minting

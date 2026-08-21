@@ -306,7 +306,7 @@ let lower plan =
          Fragment.signer_present_in_context ~context
            ~pkh:plan.policy.beneficiary
            ~site:(fragment_site "fc01-signer" plan.sites.signer)
-           ~reject:"AdaBasic FC01 signer REQUIRE failed" ~success:valid)) in
+           ~reject:"AdaBasic FC01 signer REQUIRE failed" ~success:valid ())) in
   Ok (Builder.program ~name:"Fc01Vesting-fc01" ~params:["ctx"]
         ~body:(Fragment.term fragment) (), fragment)
 

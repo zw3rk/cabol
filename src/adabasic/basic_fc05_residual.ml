@@ -390,7 +390,7 @@ let lower plan =
              Fragment.signer_present_in_context ~context
                ~pkh:policy.beneficiary
                ~site:(fragment_site "signer" sites.signer)
-               ~reject:"AdaBasic Claim signer REQUIRE failed" ~success:valid)) in
+               ~reject:"AdaBasic Claim signer REQUIRE failed" ~success:valid ())) in
       Ok (Builder.program ~name:"RecoveryVault-fc05-claim" ~params:["ctx"]
             ~body:(Fragment.term fragment) (), fragment)
   | _ -> error_at plan.selected.span malformed_core "FC05 plan association is incomplete"

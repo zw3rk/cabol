@@ -442,11 +442,15 @@ val with_decoded_context :
   (fragment, error) result
 
 val signer_present_in_context :
+  ?max_signatories:int ->
+  ?overflow_site:site ->
+  ?overflow_reject:string ->
   context:decoded_context ->
   pkh:bytes ->
   site:site ->
   reject:string ->
   success:fragment ->
+  unit ->
   (fragment, error) result
 
 val validity_starts_at_or_after_in_context :

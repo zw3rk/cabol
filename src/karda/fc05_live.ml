@@ -493,13 +493,15 @@ let build_fragment value =
                            | Error fragment_error -> Error fragment_error
                            | Ok claim_after_paid ->
                                (match F.signer_present_in_context
+                                        ?max_signatories:
+                                          (Option.map Z.to_int value.signer_maximum)
                                         ~context
                                         ~pkh:(Bytes.of_string
                                           (Cabol_kernel.Types.Pub_key_hash.to_string
                                              value.specialization.beneficiary))
                                         ~site:(site ~path "beneficiary_signed" (I.span beneficiary_signed))
                                         ~reject:(require_message value)
-                                        ~success:claim_after_paid with
+                                        ~success:claim_after_paid () with
                                 | Error fragment_error -> Error fragment_error
                                 | Ok claim_branch ->
                                     (match F.unit_success ~scope
@@ -507,13 +509,15 @@ let build_fragment value =
                                      | Error fragment_error -> Error fragment_error
                                      | Ok cancel_finish ->
                                          (match F.signer_present_in_context
+                                                  ?max_signatories:
+                                                    (Option.map Z.to_int value.signer_maximum)
                                                   ~context
                                                   ~pkh:(Bytes.of_string
                                                     (Cabol_kernel.Types.Pub_key_hash.to_string
                                                        value.specialization.custodian))
                                                   ~site:(site ~path "custodian_signed" (I.span custodian_signed))
                                                   ~reject:(require_message value)
-                                                  ~success:cancel_finish with
+                                                  ~success:cancel_finish () with
                                           | Error fragment_error -> Error fragment_error
                                           | Ok cancel_branch ->
                                               (match F.dispatch_redeemer_int_in_context

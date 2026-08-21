@@ -923,36 +923,102 @@ let signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject ~success =
   signer_present_gen ~scope ~context_var
     ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~success
 
-let signer_present_in_context ~context ~pkh ~site ~reject ~success =
+let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
+    ~context ~pkh ~site ~reject ~success () =
   let* () = validate_message "reject" reject in
-  let* b = in_context_builder context ~success [ site ] in
-  let sp = span site in
-  let* null_k = fresh b ~role:"signer_null_k" ~index:0 site in
-  let* is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
-  let* head_k = fresh b ~role:"signer_head_k" ~index:0 site in
-  let* head = fresh b ~role:"signer_head" ~index:0 site in
-  let* bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
-  let* head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
-  let* eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
-  let* equal = fresh b ~role:"signer_equal" ~index:0 site in
-  let* tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
-  let* tail = fresh b ~role:"signer_tail" ~index:0 site in
-  let* self = fresh b ~role:"signer_self" ~index:0 site in
-  let* xs = fresh b ~role:"signer_xs" ~index:0 site in
-  let* loop = fresh b ~role:"signer_loop" ~index:0 site in
-  let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
-  let* sig_list = fresh b ~role:"signer_list" ~index:0 site in
-  let names =
-    { signer_null_k = null_k; signer_is_nil = is_nil; signer_head_k = head_k;
-      signer_head = head; signer_bytes_k = bytes_k;
-      signer_head_bytes = head_bytes; signer_eq_k = eq_k;
-      signer_equal = equal; signer_tail_k = tail_k; signer_tail = tail;
-      signer_self = self; signer_xs = xs; signer_loop = loop;
-      signer_list_k = sig_list_k; signer_list = sig_list }
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
+      ~label:"max_signatories" ~minimum:0 max_signatories
+  in
+  let overflow_reject =
+    Option.value overflow_reject
+      ~default:"tx.signatories length exceeds the checked bound"
+  in
+  let membership_site : site = site in
+  let overflow_site = Option.value overflow_site ~default:membership_site in
+  let* () =
+    match bound with
+    | Walk_unbounded -> Ok ()
+    | Walk_at_most _ -> validate_message "overflow" overflow_reject
+  in
+  let builder_sites =
+    match bound with
+    | Walk_unbounded -> [ membership_site ]
+    | Walk_at_most _ when overflow_site.stable_name = membership_site.stable_name
+      ->
+        [ membership_site ]
+    | Walk_at_most _ -> [ membership_site; overflow_site ]
+  in
+  let* b = in_context_builder context ~success builder_sites in
+  let sp = span membership_site in
+  let* null_k = fresh b ~role:"signer_null_k" ~index:0 membership_site in
+  let* is_nil = fresh b ~role:"signer_is_nil" ~index:0 membership_site in
+  let* head_k = fresh b ~role:"signer_head_k" ~index:0 membership_site in
+  let* head = fresh b ~role:"signer_head" ~index:0 membership_site in
+  let* bytes_k = fresh b ~role:"signer_unb_k" ~index:0 membership_site in
+  let* head_bytes = fresh b ~role:"signer_bytes" ~index:0 membership_site in
+  let* eq_k = fresh b ~role:"signer_equals_k" ~index:0 membership_site in
+  let* equal = fresh b ~role:"signer_equal" ~index:0 membership_site in
+  let* tail_k = fresh b ~role:"signer_tail_k" ~index:0 membership_site in
+  let* tail = fresh b ~role:"signer_tail" ~index:0 membership_site in
+  let* self = fresh b ~role:"signer_self" ~index:0 membership_site in
+  let* xs = fresh b ~role:"signer_xs" ~index:0 membership_site in
+  let* loop = fresh b ~role:"signer_loop" ~index:0 membership_site in
+  let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 membership_site in
+  let* sig_list = fresh b ~role:"signer_list" ~index:0 membership_site in
+  let* counter =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* remaining =
+          fresh b ~role:"signer_remaining" ~index:0 membership_site
+        in
+        let* remaining2 =
+          fresh b ~role:"signer_remaining2" ~index:0 membership_site
+        in
+        let* decrement_k =
+          fresh b ~role:"signer_decrement_k" ~index:0 membership_site
+        in
+        let* bound_k =
+          fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
+        in
+        let* over_bound =
+          fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+        in
+        Ok
+          (Some
+             { remaining; remaining2; decrement_k; bound_k; over_bound })
+  in
+  let pkh_term = bytes sp pkh in
+  let reject_term = Cps_builder.error sp reject in
+  let overflow_term = Cps_builder.error (span overflow_site) overflow_reject in
+  let miss =
+    list_walk_advance ~sp ~self ~xs ~tail_k ~tail ~next_args:[] counter
+  in
+  let inspect =
+    Cps_builder.letcont sp head_k [ head ]
+      (Cps_builder.letcont sp bytes_k [ head_bytes ]
+         (Cps_builder.letcont sp eq_k [ equal ]
+            (Cps_builder.if_ sp (v sp equal) success.body miss)
+            (Cps_builder.prim sp C.PEqualsByteString
+               [ pkh_term; v sp head_bytes ] eq_k))
+         (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
+  in
+  let walk =
+    list_walk_null ~sp ~xs ~null_k ~is_nil ~on_null:reject_term
+      ~on_element:inspect ~reject_term:overflow_term counter
+  in
+  let remaining_name =
+    match counter with None -> None | Some r -> Some r.remaining
   in
   let body =
-    signer_present_core ~sp ~pkh_term:(bytes sp pkh) ~reject ~success
-      ~signatories_data:context.raw_signatories names
+    Cps_builder.letcont sp sig_list_k [ sig_list ]
+      (Cps_builder.let_ sp loop
+         (fix_list_walk ~self ~xs ?remaining:remaining_name walk)
+         (start_list_walk ~sp ~loop ~xs_term:(v sp sig_list) [] bound))
+      (Cps_builder.prim sp C.PUnListData
+         [ v sp context.raw_signatories ] sig_list_k)
   in
   Ok (finish ~owner:(Some context.owner) b body)
 
