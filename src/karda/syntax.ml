@@ -64,6 +64,7 @@ let is_ident_char c = is_ident_start c || (c >= '0' && c <= '9')
 type token_kind =
   | Ident of string | String of string | Integer of Z.t
   | Lbracket | Rbracket | Lparen | Rparen | Semicolon | Colon | Dot
+  | Backtick
   | In | Where | Apostrophe | Equal | Sum_op | And_reduce | Or_reduce
   | Scan_op | Ge | Amp | Bar
 type token = { kind : token_kind; first : int; last : int }
@@ -94,7 +95,8 @@ let lex ~line_no line =
           Ok (List.rev acc)
       | '[' -> one Lbracket | ']' -> one Rbracket
       | '(' -> one Lparen | ')' -> one Rparen | ';' -> one Semicolon
-      | ':' -> one Colon | '.' -> one Dot | '\'' -> one Apostrophe
+      | ':' -> one Colon | '.' -> one Dot | '`' -> one Backtick
+      | '\'' -> one Apostrophe
       | '=' when i + 1 < String.length line && line.[i + 1] = '=' ->
           fail (i + 1) "unexpected `==`; use single `=`"
       | '=' -> one Equal
@@ -384,13 +386,23 @@ and parse_int_each p =
          | _ -> parse_primary p)
     | _ -> parse_primary p
 and parse_primary_after_ident p first =
+  (* Lookup is k's dict apply: `s`datum`. Contiguous `s.datum` is q's later
+     field sugar, not k; `.` is apply-at-depth (spaced) or a special name
+     (leading). *)
   let rec parts values last =
-    if at p Dot then
+    if at p Backtick then
       (ignore (take p);
        match current p with
        | Some { kind = Ident value; last = next; _ } ->
            ignore (take p); parts (value :: values) next
-       | _ -> parse_fail p "expected an identifier after `.`")
+       | _ -> parse_fail p "expected an identifier after `` ` ``")
+    else if at p Dot then
+      (match current p with
+       | Some { first = dot_first; _ } when dot_first = last ->
+           parse_fail p
+             "`.` is apply-at-depth, not lookup; write `a`b` not `a.b`"
+       | _ ->
+           parse_fail p "apply-at-depth `.` is not implemented")
     else Ok (List.rev values, last)
   in
   let initial =
@@ -487,6 +499,28 @@ and parse_primary p =
       parse_alignment p { kind = Ident "align"; first; last }
   | Some { kind = Ident value; first; last } ->
       parse_primary_after_ident p { kind = Ident value; first; last }
+  | Some { kind = Dot; first; _ } ->
+      (* Special names: `.z`, `.z.ts`, `.Q`. Dots here are the namespace
+         path, not dict lookup. *)
+      let rec parts acc =
+        match current p with
+        | Some { kind = Ident s; last = next; _ } ->
+            ignore (take p);
+            if at p Dot then (
+              match current p with
+              | Some { first = dot_first; _ } when dot_first = next ->
+                  ignore (take p);
+                  parts (s :: acc)
+              | _ -> Ok (List.rev (s :: acc), next))
+            else Ok (List.rev (s :: acc), next)
+        | _ -> parse_fail p "expected a name after `.`"
+      in
+      (match parts [] with
+       | Error _ as e -> e
+       | Ok ([], _) -> parse_fail p "expected a name after `.`"
+       | Ok (segments, last) ->
+           let name = "." ^ String.concat "." segments in
+           Ok (located p (Name name) first last))
   | Some { kind = Lbracket; first; _ } ->
       let rec elements acc =
         if at p Rbracket then
@@ -774,7 +808,7 @@ let rec serialize_expr ?(minimum_precedence = 0)
     | Array_literal values ->
         "[" ^ String.concat "; " (List.map (fun value -> child value) values) ^ "]"
     | Name name -> name
-    | Projection path -> String.concat "." path
+    | Projection path -> String.concat "`" path
     | Int_each value -> "int' " ^ child ~minimum_precedence:9 value
     | Credential_each value -> "credential' " ^ child ~minimum_precedence:9 value
     | Lovelace_of value -> "lovelace' " ^ child ~minimum_precedence:9 value

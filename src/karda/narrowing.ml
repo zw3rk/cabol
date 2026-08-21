@@ -72,15 +72,32 @@ let significant (line : string) : string option =
   then None
   else Some t
 
-(* Cut a trailing `/ ...` comment. The design writes its narrowing lines as
-   `Spending $ ctx.script   / ref, datum now in scope`, so [/] is this
-   surface's trailing-comment marker on declaration and narrowing lines.
-   Those lines carry no string literals, so cutting at the first [/] cannot
-   cut inside one; body lines keep the body lexer's own [%] and [//] rule. *)
+(* Cut a trailing `/ ...` comment. Header lines write
+   `s: Spending $ ctx`script   / purpose gate`, so [/] is this surface's
+   trailing-comment marker on declaration and narrowing lines. Those lines
+   carry no string literals, so cutting at the first [/] cannot cut inside
+   one; body lines keep the body lexer's own [%] and [//] rule. *)
 let cut_slash_comment (s : string) : string =
   match String.index_opt s '/' with
   | None -> s
   | Some i -> String.sub s 0 i
+
+(* Lookup path: k's `` ` `` only. `.` is apply-at-depth / special names. *)
+let split_k_path (s : string) : string list =
+  let buf = Buffer.create 16 in
+  let acc = ref [] in
+  let flush () =
+    let part = Buffer.contents buf in
+    Buffer.clear buf;
+    if part <> "" then acc := part :: !acc
+  in
+  String.iter
+    (fun c -> if c = '`' then flush () else Buffer.add_char buf c)
+    s;
+  flush ();
+  List.rev !acc
+
+let path_equal a b = List.equal String.equal (split_k_path a) (split_k_path b)
 
 (* 1-based column of [sub] in [t], or 1 when it does not occur. Found by
    substring search on the trimmed line, so positions are approximate up to
@@ -228,6 +245,7 @@ type record_decl = {
 }
 
 type arg_narrowing = {
+  bound : string;
   record : record_decl;
   subject : [ `Datum | `Redeemer ];
   line : int;
@@ -239,6 +257,7 @@ type split = {
   arg_line : int;
   records : record_decl list;
   script_variant : string;
+  script_bind : string;
   script_line : int;
   arg_narrowings : arg_narrowing list;
   body : string;
@@ -363,8 +382,10 @@ type line_class =
       (* name, type text, name column, type column *)
   | C_record of string * string * int  (* name, value text, value column *)
   | C_old of string  (* purpose/datum/redeemer: the removed declarations *)
-  | C_narrowing of string * string * int * int
-      (* constructor, target text, columns of each *)
+  | C_narrowing of string * string * string * int * int * int
+      (* bind, constructor, target text, columns of each *)
+  | C_bare_narrowing of string * string * int * int
+      (* constructor, target — refused: `$` is a cast, bind it *)
   | C_program
 
 (* The declaration keywords the previous round's header owned. They name the
@@ -403,14 +424,38 @@ let classify (line : string) : line_class =
   if t = "" then C_program
   else
     (* A narrowing line contains [$]; the character is in no Karda token, so
-       its presence before the program is unambiguous. *)
+       its presence before the program is unambiguous. The k form binds the
+       cast: `s: Spending $ ctx`script`. A bare `Spending $ ctx`script` is
+       classified so it can be refused with that reason. *)
     match String.index_opt t '$' with
     | Some dollar ->
-        let lhs = trim (String.sub t 0 dollar) in
-        let rhs = trim (String.sub t (dollar + 1) (String.length t - dollar - 1)) in
-        if is_identifier lhs && rhs <> "" then
-          C_narrowing (lhs, rhs, column_of t lhs, column_of t rhs)
-        else C_program
+        let left = trim (String.sub t 0 dollar) in
+        let rhs =
+          trim (String.sub t (dollar + 1) (String.length t - dollar - 1))
+        in
+        if rhs = "" then C_program
+        else (
+          match String.index_opt left ':' with
+          | Some colon ->
+              let bind = trim (String.sub left 0 colon) in
+              let constr =
+                trim
+                  (String.sub left (colon + 1)
+                     (String.length left - colon - 1))
+              in
+              if is_identifier bind && is_identifier constr then
+                C_narrowing
+                  ( bind,
+                    constr,
+                    rhs,
+                    column_of t bind,
+                    column_of t constr,
+                    column_of t rhs )
+              else C_program
+          | None ->
+              if is_identifier left then
+                C_bare_narrowing (left, rhs, column_of t left, column_of t rhs)
+              else C_program)
     | None -> (
         match String.index_opt t ':' with
         | None -> C_program
@@ -441,8 +486,9 @@ type scan_state = {
       (* name, type text, name column, line *)
   mutable records_raw : (string * string * int * int) list;
       (* name, value text, value column, line; in order *)
-  mutable narrowings_raw : (string * string * int * int * int) list;
-      (* lhs, rhs, lhs col, rhs col, line; in order *)
+  mutable narrowings_raw :
+    (string * string * string * int * int * int * int) list;
+      (* bind, constr, rhs, bind col, constr col, rhs col, line *)
   mutable old_lines : (string * int) list;
       (* keyword, line; for the removed-declaration refusal *)
   mutable first_line : int option;
@@ -459,12 +505,11 @@ let set_bad (st : scan_state) e = if st.bad = None then st.bad <- Some e
 let old_keyword_message keyword =
   match keyword with
   | "purpose" ->
-      "there is no `purpose:` declaration here: narrowing the script \
-       (`Spending $ <arg>.script`) is what states the purpose"
+      "there is no `purpose:` declaration here: casting the script \
+       (`s: Spending $ <arg>`script`) is what states the purpose"
   | "datum" ->
       "there is no `datum:` declaration here: the datum is a path from the \
-       argument -- narrow the script to Spending and the datum it opens, \
-       like any other sum"
+       Spending cast (`d: VestingDatum $ s`datum`), like any other sum"
   | _ ->
       "there is no `redeemer:` declaration here: the redeemer is a path from \
        the argument (`<Record> $ <arg>.redeemer`), not a sibling of the datum"
@@ -498,7 +543,7 @@ let scan (src : string) : scan_state =
                           | C_plutus _ -> "declaration"
                           | C_arg _ -> "argument declaration"
                           | C_record _ -> "record declaration"
-                          | C_narrowing _ -> "narrowing"
+                          | C_narrowing _ | C_bare_narrowing _ -> "narrowing"
                           | C_old _ | C_program -> "declaration"
                         in
                         set_bad st
@@ -547,15 +592,33 @@ let scan (src : string) : scan_state =
                       st.records_raw <-
                         (name, value, value_column, lineno) :: st.records_raw
                   | C_old keyword -> st.old_lines <- (keyword, lineno) :: st.old_lines
-                  | C_narrowing (lhs, rhs, lhs_column, rhs_column) ->
+                  | C_narrowing
+                      (bind, constr, rhs, bind_column, constr_column, rhs_column)
+                    ->
                       st.narrowings_raw <-
-                        (lhs, rhs, lhs_column, rhs_column, lineno)
-                        :: st.narrowings_raw);
+                        ( bind,
+                          constr,
+                          rhs,
+                          bind_column,
+                          constr_column,
+                          rhs_column,
+                          lineno )
+                        :: st.narrowings_raw
+                  | C_bare_narrowing (constr, _, constr_column, _) ->
+                      set_bad st
+                        (error ~code:"KARD-E2618"
+                           ~span:(point lineno constr_column)
+                           (Printf.sprintf
+                              "narrowing is a cast; bind the result (`s: %s $ \
+                               ctx`script`). A bare `$` does not open fields"
+                              constr)));
                  (* The signature is what routes a source here: an argument
                     declaration, a record declaration, or a narrowing, seen
                     before the program. An old keyword does not sign. *)
                  (match class_ with
-                  | C_arg _ | C_record _ | C_narrowing _ -> st.signature <- true
+                  | C_arg _ | C_record _ | C_narrowing _ | C_bare_narrowing _
+                    ->
+                      st.signature <- true
                   | _ -> ());
                  (* Only the header's own lines are consumed; the program
                     starts here and keeps its lines. *)
@@ -639,23 +702,23 @@ let split (src : string) : (split option, Typed.error) result =
         in
         (* The derived target spellings, now that the argument name is
            known. *)
-        let script_path =
-          arg_name ^ "."
-          ^ (match script_field with
-             | Some f -> f.L.name
-             | None -> invalid_arg "karda narrowing: no script field")
+        let script_field_name =
+          match script_field with
+          | Some f -> f.L.name
+          | None -> invalid_arg "karda narrowing: no script field"
         in
-        let redeemer_path =
-          arg_name ^ "."
-          ^ (match redeemer_field with
-             | Some f -> f.L.name
-             | None -> invalid_arg "karda narrowing: no redeemer field")
+        let redeemer_field_name =
+          match redeemer_field with
+          | Some f -> f.L.name
+          | None -> invalid_arg "karda narrowing: no redeemer field"
         in
         let datum_name =
           match datum_field with
           | Some f -> f.L.name
           | None -> invalid_arg "karda narrowing: no datum field"
         in
+        let script_path = arg_name ^ "`" ^ script_field_name in
+        let redeemer_path = arg_name ^ "`" ^ redeemer_field_name in
         let variant_names =
           String.concat "|"
             (List.map
@@ -663,96 +726,102 @@ let split (src : string) : (split option, Typed.error) result =
                L.script_info)
         in
         let narrowings = List.rev st.narrowings_raw in
-        (* One ordered pass over the narrowings, because the scope a
-           narrowing opens exists from its statement on: the datum name is
-           there only after a Spending narrowing opened it, a use before it
-           cannot name it, and a collision is reported at the narrowing
-           that opens it. Statement order is the scope. *)
+        (* Assigned names only. `$` is a cast: `s: Spending $ ctx`script`
+           binds `s`. Fields are reached by path (`s`datum`), not opened. *)
         let opened = ref [ (arg_name, span_of_line arg_line) ] in
-        let open_name name line =
+        let bind_name name line =
           if List.mem_assoc name !opened then
             refuse
               (error ~code:"KARD-E2611" ~span:(span_of_line line)
                  (Printf.sprintf
-                    "the narrowing on line %d opens `%s`, which is already in \
-                     scope; narrowing does not shadow" line name))
+                    "the cast on line %d binds `%s`, which is already in \
+                     scope; a cast does not shadow" line name))
           else opened := (name, span_of_line line) :: !opened
         in
         let script = ref None in
         let arg_narrowings_rev = ref [] in
         List.iter
-          (fun (lhs, rhs, _, rhs_column, line) ->
-            if L.variant lhs <> None then begin
-              if not (String.equal rhs script_path) then
+          (fun (bind, constr, rhs, bind_column, _, rhs_column, line) ->
+            if not (is_decl_identifier bind) then
+              refuse
+                (error ~code:"KARD-E2605" ~span:(point line bind_column)
+                   (Printf.sprintf "`%s` is not a valid binding name" bind));
+            bind_name bind line;
+            if String.contains rhs '.' then
+              refuse
+                (error ~code:"KARD-E2609" ~span:(point line rhs_column)
+                   "`.` is apply-at-depth, not lookup; write `ctx`script` \
+                    not `ctx.script`");
+            if L.variant constr <> None then begin
+              if not (path_equal rhs script_path) then
                 refuse
                   (error ~code:"KARD-E2609" ~span:(point line rhs_column)
                      (Printf.sprintf
-                        "the variant narrowing `%s $ %s` must target `%s`" lhs
-                        rhs script_path));
+                        "the variant narrowing `%s $ %s` must target `%s`"
+                        constr rhs script_path));
               if !script <> None then
                 refuse
                   (error ~code:"KARD-E2607" ~span:(span_of_line line)
                      "the script is narrowed twice; a program states one \
                       purpose");
-              let def =
-                match L.variant lhs with
-                | Some v -> v
-                | None -> assert false
-              in
-              List.iter
-                (fun (f : L.field) ->
-                  open_name f.L.name line)
-                def.L.variant_fields;
-              script := Some (lhs, line)
+              script := Some (bind, constr, line)
             end
             else
-              match record_of lhs with
+              match record_of constr with
               | None ->
                   refuse
                     (error ~code:"KARD-E2608" ~span:(span_of_line line)
                        (Printf.sprintf
                           "unknown constructor `%s`; a narrowing names a \
-                           ledger variant (%s) or a declared record" lhs
+                           ledger variant (%s) or a declared record" constr
                           variant_names))
               | Some record ->
-                  let open_record subject =
-                    List.iter
-                      (fun (f : rfield) -> open_name f.name line)
-                      record.fields;
+                  let bind_record subject =
                     arg_narrowings_rev :=
-                      { record; subject; line } :: !arg_narrowings_rev
+                      { bound = bind; record; subject; line }
+                      :: !arg_narrowings_rev
                   in
-                  if String.equal rhs redeemer_path then open_record `Redeemer
-                  else if String.equal rhs datum_name then
-                    (* The datum name is in scope only where the Spending
-                       variant put it; a Minting program has none, and a
-                       Spending one not yet written has not opened it. *)
-                    if not (List.mem_assoc datum_name !opened) then
-                      refuse
-                        (error ~code:"KARD-E2610" ~span:(span_of_line line)
-                           (Printf.sprintf
-                              "the datum exists only in the %s variant; a \
-                               program that narrows it must narrow the script \
-                               to %s first" spending_def.L.variant_name
-                              spending_def.L.variant_name))
-                    else open_record `Datum
-                  else if String.equal rhs script_path then
-                    refuse
-                      (error ~code:"KARD-E2609" ~span:(point line rhs_column)
-                         (Printf.sprintf
-                            "`%s` is a declared record, not a variant; its \
-                             narrowing targets `%s` or `%s`" lhs redeemer_path
-                            datum_name))
+                  if path_equal rhs redeemer_path then bind_record `Redeemer
                   else
-                    refuse
-                      (error ~code:"KARD-E2609" ~span:(point line rhs_column)
-                         (Printf.sprintf
-                            "the narrowing `%s $ %s` targets neither `%s` nor \
-                             `%s`" lhs rhs redeemer_path datum_name)))
+                    let rhs_parts = split_k_path rhs in
+                    let spending_bind =
+                      match !script with
+                      | Some (b, variant, _)
+                        when String.equal variant spending_def.L.variant_name
+                        ->
+                          Some b
+                      | _ -> None
+                    in
+                    let datum_path_of s_bind = [ s_bind; datum_name ] in
+                    if
+                      match spending_bind with
+                      | Some s_bind ->
+                          List.equal String.equal rhs_parts
+                            (datum_path_of s_bind)
+                      | None -> false
+                    then bind_record `Datum
+                    else if path_equal rhs script_path then
+                      refuse
+                        (error ~code:"KARD-E2609"
+                           ~span:(point line rhs_column)
+                           (Printf.sprintf
+                              "`%s` is a declared record, not a variant; its \
+                               narrowing targets `%s` or `%s`datum`" constr
+                              redeemer_path
+                              (Option.value spending_bind ~default:"s")))
+                    else
+                      refuse
+                        (error ~code:"KARD-E2610"
+                           ~span:(point line rhs_column)
+                           (Printf.sprintf
+                              "the datum is a field of the %s cast; narrow \
+                               the script to %s first (`d: %s $ s`%s`)"
+                              spending_def.L.variant_name
+                              spending_def.L.variant_name constr datum_name)))
           narrowings;
-        let script_variant, script_line =
+        let script_bind, script_variant, script_line =
           match !script with
-          | Some (variant, line) -> (variant, line)
+          | Some (bind, variant, line) -> (bind, variant, line)
           | None ->
               refuse
                 (error ~code:"KARD-E2606" ~span:at_first
@@ -777,6 +846,7 @@ let split (src : string) : (split option, Typed.error) result =
                arg_line;
                records;
                script_variant;
+               script_bind;
                script_line;
                arg_narrowings;
                body;
@@ -794,17 +864,25 @@ type leaf =
   | Leaf_policy
   | Leaf_ref of L.field  (* a field of the spending output reference *)
 
+type shape =
+  | Ledger of L.ty
+  | User of record_decl * [ `Datum | `Redeemer ]
+  | Variant of L.variant_def
+
 type value = {
-  ty : L.ty;
+  shape : shape;
   leaf : leaf option;
   from_ref : bool;
       (* this value is the spending output reference; its fields bind *)
 }
 
-(* The environment the body resolves in: the argument root, the names the
-   narrowings opened, and what each one is. Built from Ledger_v3 shapes --
-   a Maybe-typed variant field is the narrowable datum, a record-typed one
-   the reference whose fields bind, a CurrencySymbol the policy. *)
+let string_of_shape = function
+  | Ledger t -> L.string_of_ty t
+  | User (r, _) -> r.record_name
+  | Variant v -> v.L.variant_name
+
+(* The environment the body resolves in: the argument root and the names
+   bound by casts. Fields are not opened; they are reached by path. *)
 let env_of (sp : split) : (string * value) list =
   let script_def =
     match L.variant sp.script_variant with
@@ -812,52 +890,41 @@ let env_of (sp : split) : (string * value) list =
     | None -> assert false
   in
   let arg_value =
-    { ty = L.Record L.script_context.L.record_name;
+    { shape = Ledger (L.Record L.script_context.L.record_name);
       leaf = None;
       from_ref = false }
   in
-  let variant_values =
-    List.filter_map
-      (fun (f : L.field) ->
-        let value =
-          match f.L.ty with
-          | L.Maybe_of _ ->
-              Some { ty = f.L.ty; leaf = None; from_ref = false }
-          | L.Record _ -> Some { ty = f.L.ty; leaf = None; from_ref = true }
-          | L.Element e when e = L.CurrencySymbol ->
-              Some { ty = f.L.ty; leaf = Some Leaf_policy; from_ref = false }
-          | L.Element _ -> Some { ty = f.L.ty; leaf = None; from_ref = false }
-          | L.List_of _ | L.Sum _ -> None
-        in
-        Option.map (fun v -> (f.L.name, v)) value)
-      script_def.L.variant_fields
+  let script_value =
+    { shape = Variant script_def; leaf = None; from_ref = false }
   in
-  let narrowing_values (n : arg_narrowing) =
-    List.map
-      (fun (f : rfield) ->
-        let leaf =
-          match n.subject with
-          | `Datum -> Leaf_datum (n.record, f)
-          | `Redeemer -> Leaf_redeemer (n.record, f)
-        in
-        ( f.name,
-          { ty = L.Element f.element; leaf = Some leaf; from_ref = false } ))
-      n.record.fields
+  let narrowing_value (n : arg_narrowing) =
+    ( n.bound,
+      { shape = User (n.record, n.subject); leaf = None; from_ref = false } )
   in
   (sp.arg_name, arg_value)
-  :: (variant_values @ List.concat_map narrowing_values sp.arg_narrowings)
+  :: (sp.script_bind, script_value)
+  :: List.map narrowing_value sp.arg_narrowings
 
 (* Step one field into [v]. Sums and Maybes refuse with the narrowing that
    would prove them, which is the operation the surface offers instead.
    Returns the message rather than a located error: the caller knows the
    span, this function knows the shape. *)
+let value_of_ledger_field (field : L.field) : value =
+  match field.L.ty with
+  | L.Record _ ->
+      { shape = Ledger field.L.ty; leaf = None; from_ref = true }
+  | L.Element e when e = L.CurrencySymbol ->
+      { shape = Ledger field.L.ty; leaf = Some Leaf_policy; from_ref = false }
+  | _ ->
+      { shape = Ledger field.L.ty; leaf = None; from_ref = false }
+
 let step_value ~(so_far : string) (v : value) (f : string) :
     (value, string) result =
   if v.from_ref then
     match L.field_of ref_record_def f with
     | Some field ->
         Ok
-          { ty = field.L.ty;
+          { shape = Ledger field.L.ty;
             leaf =
               (match as_element field.L.ty with
                | Some _ -> Some (Leaf_ref field)
@@ -868,38 +935,69 @@ let step_value ~(so_far : string) (v : value) (f : string) :
           (Printf.sprintf "`%s` has no field `%s`; it is a %s" so_far f
              ref_record_name)
   else
-    match v.ty with
-    | L.Record name -> (
+    match v.shape with
+    | Variant def -> (
+        match
+          List.find_opt
+            (fun (field : L.field) -> String.equal field.L.name f)
+            def.L.variant_fields
+        with
+        | Some field -> Ok (value_of_ledger_field field)
+        | None ->
+            Error
+              (Printf.sprintf "`%s` is a %s; it has no field `%s`" so_far
+                 def.L.variant_name f))
+    | User (record, subject) -> (
+        match List.find_opt (fun (rf : rfield) -> String.equal rf.name f)
+            record.fields
+        with
+        | Some rf ->
+            let leaf =
+              match subject with
+              | `Datum -> Leaf_datum (record, rf)
+              | `Redeemer -> Leaf_redeemer (record, rf)
+            in
+            Ok
+              { shape = Ledger (L.Element rf.element);
+                leaf = Some leaf;
+                from_ref = false }
+        | None ->
+            Error
+              (Printf.sprintf "`%s` is a %s; it has no field `%s`" so_far
+                 record.record_name f))
+    | Ledger (L.Record name) -> (
         match L.record name with
         | Some def -> (
             match L.field_of def f with
             | Some field ->
-                Ok { ty = field.L.ty; leaf = None; from_ref = false }
+                Ok
+                  { shape = Ledger field.L.ty;
+                    leaf = None;
+                    from_ref = false }
             | None ->
                 Error
                   (Printf.sprintf "`%s` is a %s; it has no field `%s`" so_far
                      name f))
         | None -> assert false)
-    | L.Sum name ->
+    | Ledger (L.Sum name) ->
         Error
           (Printf.sprintf
-             "`%s` is the sum %s; narrow it (`<Variant> $ %s`) rather than \
-              project a field" so_far name so_far)
-    | L.Maybe_of _ ->
+             "`%s` is the sum %s; narrow it (`s: <Variant> $ %s`) rather \
+              than project a field" so_far name so_far)
+    | Ledger (L.Maybe_of _) ->
         Error
           (Printf.sprintf
-             "`%s` is a Maybe; narrow it (`<Record> $ %s`) rather than \
+             "`%s` is a Maybe; narrow it (`d: <Record> $ %s`) rather than \
               project it" so_far so_far)
-    | L.Element e ->
+    | Ledger (L.Element e) ->
         Error
           (Printf.sprintf "`%s` is a %s; it has no field `%s`" so_far
              (L.element_name e) f)
-    | L.List_of _ ->
+    | Ledger (L.List_of _) ->
         Error (Printf.sprintf "`%s` is a list; it has no field `%s`" so_far f)
 
-(* Resolve a projection path. A root that is neither the argument nor an
-   opened name is either a binding -- paths do not join through bindings
-   here; the path is written from its root -- or a typo: both are named. *)
+(* Resolve a projection path. A root that is neither the argument nor a
+   name bound by a cast is a body binding or a typo: both are named. *)
 let resolve_path env (path : string list) (span : S.span) :
     (value, Typed.error) result =
   match path with
@@ -911,7 +1009,7 @@ let resolve_path env (path : string list) (span : S.span) :
             (error ~code:"KARD-E2612" ~span
                (Printf.sprintf
                   "`%s` is not in scope; a path starts at the argument or at \
-                   a name a narrowing opened" root))
+                   a name bound by a cast" root))
       | Some v ->
           let rec walk rest v acc =
             match rest with
@@ -928,9 +1026,9 @@ let resolve_path env (path : string list) (span : S.span) :
 (* {1 Checking the body} *)
 
 (* Every name and projection the body uses, resolved. Bindings enter scope
-   in statement order -- the same order the narrowings live by -- and a
-   binding that shadows the argument or an opened name is reported at the
-   binding, not silently rebound. *)
+   in statement order -- the same order the casts live by -- and a binding
+   that shadows the argument or a cast name is reported at the binding, not
+   silently rebound. *)
 let rec check_expr env bindings (e : S.expr S.located) : unit =
   match e.S.node with
   | S.Name name -> (
@@ -1085,7 +1183,7 @@ let canonical_paths (sp : split) : string list * string list =
   ( [ sp.arg_name; tx_name; signatories_name ],
     [ sp.arg_name; tx_name; validity_name; from_field.L.name ] )
 
-let string_of_path = String.concat "."
+let string_of_path = String.concat "`"
 
 let recognise_legs (sp : split) (env : (string * value) list)
     (program : S.program) : leg list =
@@ -1139,8 +1237,8 @@ let recognise_legs (sp : split) (env : (string * value) list)
   (* An operand of a leg: a narrowed leaf of the wanted kind, or a located
      refusal that names what the operand turned out to be. *)
   let leaf_operand kind (e : S.expr S.located) : leaf =
-    (* [resolve] answers [None] for a name that is not a binding -- which is
-       what an opened name is. Look at the expression itself then. *)
+    (* [resolve] answers [None] for a name that is not a body binding -- a
+       cast name lives in [env], not here. Look at the expression then. *)
     let seen =
       match resolve bindings fuel e with
       | Some seen -> seen
@@ -1158,18 +1256,18 @@ let recognise_legs (sp : split) (env : (string * value) list)
                      (Printf.sprintf
                         "the operand is %s, which this leg cannot read; the \
                          leg reads %s" (leaf_describe leaf) (kind_name kind))))
-        | Some { leaf = None; ty; _ } ->
+        | Some { leaf = None; shape; _ } ->
             refuse
               (error ~code:"KARD-E2614" ~span:e.S.span
                  (Printf.sprintf
                     "the operand is a %s; this route cannot bind it as %s"
-                    (L.string_of_ty ty) (kind_name kind)))
+                    (string_of_shape shape) (kind_name kind)))
         | None ->
             refuse
               (error ~code:"KARD-E2614" ~span:e.S.span
                  (Printf.sprintf
                     "`%s` is an intermediate binding; a leg operand is a \
-                     literal or a name a narrowing opened" name)))
+                     literal or a path from a cast" name)))
     | S.Projection path -> (
         match resolve_path env path e.S.span with
         | Error err -> refuse err
@@ -1182,12 +1280,13 @@ let recognise_legs (sp : split) (env : (string * value) list)
                      (Printf.sprintf
                         "the operand is %s, which this leg cannot read; the \
                          leg reads %s" (leaf_describe leaf) (kind_name kind))))
-        | Ok { ty; _ } ->
+        | Ok { shape; _ } ->
             refuse
               (error ~code:"KARD-E2614" ~span:e.S.span
                  (Printf.sprintf
-                    "the path `%s` is a %s; only narrowing opens a value this \
-                     leg can read" (string_of_path path) (L.string_of_ty ty))))
+                    "the path `%s` is a %s; only a cast opens a value this \
+                     leg can read" (string_of_path path)
+                    (string_of_shape shape))))
     | _ -> unrecognised e
   in
   let is_canonical (e : S.expr S.located) canonical =
