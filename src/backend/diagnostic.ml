@@ -46,6 +46,10 @@ let warning ~code ~message ?primary ?notes ?help ?origin ?language_id () =
   make ~severity:Warning ~code ~message ?primary ?notes ?help ?origin
     ?language_id ()
 
+let info ~code ~message ?primary ?notes ?help ?origin ?language_id () =
+  make ~severity:Info ~code ~message ?primary ?notes ?help ?origin
+    ?language_id ()
+
 let has_error diags =
   List.exists (fun d -> d.severity = Error) diags
 

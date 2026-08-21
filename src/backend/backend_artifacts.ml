@@ -36,4 +36,8 @@ type t = {
   structural_report : structural_report;
   build_fingerprint : string;
   residual_mode : residual_mode option;
+  (* BE-OPT-FORCE honesty stamp: the optimization level ACTUALLY used,
+     which may exceed the caller's request (residual artifacts are forced
+     to O3+ when they ship without a source map — see Compile step 4). *)
+  effective_optimization : Cabol_common.Optimization_level.t;
 }

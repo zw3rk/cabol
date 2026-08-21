@@ -1607,6 +1607,39 @@ let test_eval_unsupported_crypto _ =
     (U.Apply (U.Builtin U.SerialiseData, U.Constant (U.Data (U.I Z.one))))
     "serialiseData"
 
+(** BE-OPT-FORCE: residual artifacts without a source map are force-raised
+    to O3+ — the policy is deliberate (constant residuals fold only at
+    O3), and since the S7 honesty pass it is loud: a BE-OPT-FORCE info
+    diagnostic names both levels and the artifact stamps the level
+    actually used. Non-residual compiles respect the requested level. *)
+let test_be_opt_force_notice_and_stamp _ =
+  let out = Residual_c01.compile_c01 ~need:5 () in
+  (match out.artifacts with
+  | None -> assert_failure "BE-OPT-FORCE: residual compile"
+  | Some arts ->
+      assert_bool "residual artifact stamps effective O3"
+        (arts.Backend_artifacts.effective_optimization
+         = Cabol_common.Optimization_level.O3));
+  assert_bool "BE-OPT-FORCE diagnostic emitted"
+    (List.exists
+       (fun (d : Diagnostic.t) -> d.Diagnostic.code = "BE-OPT-FORCE")
+       out.diagnostics);
+  (* A non-residual compile at the same requested level is not raised. *)
+  let config = default_config () in
+  let input = make_input c00_accept_program in
+  let plain = Compile.compile_from_cps config input in
+  (match plain.artifacts with
+  | None -> assert_failure "BE-OPT-FORCE: plain compile"
+  | Some arts ->
+      assert_bool "plain artifact stamps the requested level"
+        (arts.Backend_artifacts.effective_optimization
+         = config.Backend_config.optimization));
+  assert_bool "plain compile emits no BE-OPT-FORCE"
+    (not
+       (List.exists
+          (fun (d : Diagnostic.t) -> d.Diagnostic.code = "BE-OPT-FORCE")
+          plain.diagnostics))
+
 let suite =
   "backend"
   >::: [
@@ -1704,6 +1737,8 @@ let suite =
          >:: test_eval_data_misc_builtins;
          "eval: unsupported crypto named with reason"
          >:: test_eval_unsupported_crypto;
+         "BE-OPT-FORCE: residual O3 raise is noticed and stamped"
+         >:: test_be_opt_force_notice_and_stamp;
          "DEF-027: chooseList empty/non-empty deterministic"
          >:: test_def027_choose_list;
          "DEF-012: Residual_c01 no empty source map"
