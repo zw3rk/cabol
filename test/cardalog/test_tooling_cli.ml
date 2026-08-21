@@ -432,8 +432,37 @@ let test_rejected_injection_and_cross_route _ =
     assert_bool "cross-flag source rejected as selected FC03" (result.status <> 0 && contains result.stderr "fc03_live.clog");
     assert_bool "cross-flag source did not fall back" (not (contains result.stderr "fc01_live.clog")))
 
-let test_source_map_decoder _ =
-  let map ?(source = "canonical.clog") names mappings =
+(** The canonical-source refusal is a located, explanatory boundary: it
+    names the selected route, the retained canonical file it alone accepts,
+    the first differing line of the GIVEN source, and the general route
+    that compiles a modified policy. *)
+let test_canonical_mismatch_is_located_and_explanatory _ =
+  let edited =
+    String.concat "\n"
+      [ "pred tx_signatory(payment_key_hash::out) is nondet."
+      ; "pred vested(integer::out) is semidet."
+      ; "vested(Paid) :- Paid >= 5." ]
+  in
+  with_file ".clog" edited (fun path ->
+    let result = run [ "compile"; path; "--flagship"; "fc01" ] in
+    assert_bool "edited source refused" (result.status <> 0);
+    let err = result.stderr in
+    assert_bool "refusal is located (file:line:col)"
+      (contains err (path ^ ":2:1:"));
+    assert_bool "refusal names the canonical-source mismatch"
+      (contains err "canonical-source mismatch");
+    assert_bool "refusal names the selected route"
+      (contains err "--flagship fc01 route accepts ONLY the retained canonical source fc01_live.clog");
+    assert_bool "refusal explains why (pinned plan/lowering)"
+      (contains err "pinned to that exact program");
+    assert_bool "refusal names the first differing line"
+      (contains err "First difference from fc01_live.clog is at line 2");
+    assert_bool "refusal names the alternative route"
+      (contains err "cardalog compile FILE (no --flagship)");
+    assert_bool "refusal quotes the differing source line"
+      (contains err "\"pred vested(integer::out) is semidet.\""))
+
+let test_source_map_decoder _ =  let map ?(source = "canonical.clog") names mappings =
     Printf.sprintf "{\"version\":3,\"sources\":[%S],\"names\":[%s],\"mappings\":\"%s\"}"
       source names mappings
   in
@@ -1702,6 +1731,7 @@ let suite =
     "missing source-map evidence" >:: test_missing_source_map_evidence;
     "location-free semantic projection" >:: test_semantic_projection_is_location_free;
     "injection and cross-route rejection" >:: test_rejected_injection_and_cross_route;
+    "canonical mismatch is located and explanatory" >:: test_canonical_mismatch_is_located_and_explanatory;
     "located input errors" >:: test_located_input_errors;
     "identical invocations" >:: test_identical_invocations;
     "legacy parity and exact bytes" >:: test_legacy_parity_and_bytes;
