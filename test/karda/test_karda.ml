@@ -47,6 +47,18 @@ let contains_sub ~(sub : string) (s : string) : bool =
     in
     loop 0
 
+(** Run a source through [Surface.compile_auto], folding both the
+    [Invalid_argument] route and the Error-diagnostic route into one
+    [Error message] so refusal tests can assert on the text. *)
+let compile_message (src : string) : (Compile.compile_outcome, string) result =
+  match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
+  | Error msg -> Error msg
+  | Ok out ->
+      if Diagnostic.has_error out.diagnostics then
+        Error (String.concat "\n"
+                 (List.map Diagnostic.to_string out.diagnostics))
+      else Ok out
+
 let canonical_unsupported_message =
   "canonical lowering through Surface.compile_auto is not yet supported"
 
@@ -5215,6 +5227,40 @@ let k5_vector_src () : string =
 
 (** {1 W5-009 — eval readability (Surface.eval_summary)} *)
 
+(** A trailing [%]/[//] comment after leg text is legal canonical syntax, so
+    it must be legal vector-leg syntax too. The scanner used to keep the
+    marker and its text as tokens and rejected the leg as malformed. A [%]
+    inside a quoted redeemer message stays content, not a comment. *)
+let test_vector_trailing_comments _ =
+  let commented =
+    String.concat "\n"
+      [ "% whole-line comment";
+        "SIGNER \"ben\" % the authorized signer";
+        "VALID-LOWER >= 1000 // and the deadline";
+        "PAID-TO \"ben\" >= 40 % pays the beneficiary" ]
+  in
+  (match compile_message commented with
+   | Error msg ->
+       assert_failure ("vector trailing comments must compile: " ^ msg)
+   | Ok out ->
+       assert_bool "vector trailing comments: no Error diagnostics"
+         (not (Diagnostic.has_error out.diagnostics));
+       (match out.artifacts with
+        | None -> assert_failure "vector trailing comments: expected artifacts"
+        | Some a ->
+            (* Same legs as the comment-free source, so the same residual
+               stamp and a paid-to sum fold must be present. *)
+            assert_bool "vector trailing comments: residual carries sum fold"
+              (contains_sub ~sub:"addinteger"
+                 (String.lowercase_ascii a.uplc_text))));
+  (* A quoted value containing [%] is content: the digest-style message must
+     survive intact into the redeemer leg, not be cut at the marker. *)
+  (match
+     compile_message "REDEEMER-IS \"50% off\"\nASSERT \"ben\" IN SIGNERS\n"
+   with
+   | Error msg -> assert_failure ("quoted % must be content: " ^ msg)
+   | Ok out -> assert_bool "quoted %: artifacts present" (out.artifacts <> None))
+
 (** {1 K4 — karda CLI (version / compile / eval / cost)} *)
 
 (** Project root (where [dune-project] lives), found by walking parents of the
@@ -5249,18 +5295,6 @@ let hashlock_src digest =
       "hash_ok: sha256' redeemer`message = \"" ^ digest ^ "\"";
       "ok: signer_ok & hash_ok";
       "require[\"claim\"] ok" ]
-
-(** Run a source through [Surface.compile_auto], folding both the
-    [Invalid_argument] route and the Error-diagnostic route into one
-    [Error message] so refusal tests can assert on the text. *)
-let compile_message (src : string) : (Compile.compile_outcome, string) result =
-  match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
-  | Error msg -> Error msg
-  | Ok out ->
-      if Diagnostic.has_error out.diagnostics then
-        Error (String.concat "\n"
-                 (List.map Diagnostic.to_string out.diagnostics))
-      else Ok out
 
 (** A malformed digest must be a located diagnostic naming the offending
     text, never the raw [Failure("int_of_string")] the hex decoder used to
@@ -7378,6 +7412,8 @@ let suite =
            >:: test_cli_missing_input_file;
          "S7: karda eval exit codes documented in usage"
            >:: test_cli_eval_exit_codes_documented;
+         "Karda review: trailing % comments legal in vector legs"
+           >:: test_vector_trailing_comments;
          "K4: karda CLI version (API + binary)"
            >:: test_cli_version;
          "K4: karda CLI compile (API + binary)"

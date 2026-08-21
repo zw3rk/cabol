@@ -4,8 +4,9 @@
     composition of vector legs over the [ScriptContext]; the accept/reject
     outcome is decided by RESIDUAL UPLC, never by a host boolean.
 
-    Legs (one per line; blank lines and [%]/[#]/[//] comments ignored;
-    statements carry no trailing period, unlike CardaLog):
+    Legs (one per line; blank lines and [%]/[//] comments ignored, including
+    a trailing comment after leg text; statements carry no trailing period,
+    unlike CardaLog):
 
       {v
       ASSERT <value> IN SIGNERS      signer membership
@@ -85,6 +86,27 @@ let trim (s : string) : string =
 let is_comment (s : string) : bool =
   String.length s > 0 && (s.[0] = '#' || s.[0] = '%')
 
+(** Cut a line at the first [%] (or [//]) comment marker that sits outside a
+    double-quoted string. The canonical lexer stops the same way, so a
+    trailing comment after a leg -- [SIGNER "ben" % the custodian] -- is legal
+    canonical syntax and must be legal vector-leg syntax too; the vector
+    scanner used to keep the marker and its text as tokens and reject the leg
+    as malformed. A [%] inside a quoted value ([REDEEMER-IS "50% off"]) is
+    content, not a comment. *)
+let strip_line_comment (line : string) : string =
+  let n = String.length line in
+  let rec scan index quoted =
+    if index >= n then line
+    else
+      match line.[index] with
+      | '"' -> scan (index + 1) (not quoted)
+      | '%' when not quoted -> String.sub line 0 index
+      | '/' when not quoted && index + 1 < n && line.[index + 1] = '/' ->
+          String.sub line 0 index
+      | _ -> scan (index + 1) quoted
+  in
+  scan 0 false
+
 (** Split a line into whitespace-separated tokens (spaces and tabs). *)
 let tokenize (line : string) : string list =
   let n = String.length line in
@@ -106,10 +128,15 @@ let tokenize (line : string) : string list =
 
 (** Non-comment, non-blank lines paired with their 1-based source line number,
     so a leg that needs a real source location (the minting legs, which build
-    source-mapped fragments) can carry one instead of a synthetic guess. *)
+    source-mapped fragments) can carry one instead of a synthetic guess.
+
+    A trailing [%]/[//] comment after leg text is stripped first (quote-aware,
+    see {!strip_line_comment}), so whole-line comments still vanish by the
+    blank filter below while inline comments no longer corrupt the leg's
+    tokens. *)
 let vector_noncomment_lines_numbered (src : string) : (int * string) list =
   src |> String.split_on_char '\n'
-  |> List.mapi (fun index line -> (index + 1, trim line))
+  |> List.mapi (fun index line -> (index + 1, trim (strip_line_comment line)))
   |> List.filter (fun (_, s) ->
          s <> ""
          && not (is_comment s)
