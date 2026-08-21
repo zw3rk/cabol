@@ -57,3 +57,8 @@ comparison/examples/plutarch/dist-newstyle/
 # Python bytecode (was tracked by accident)
 __pycache__/
 *.pyc
+
+# Session scratch / receipts (18GB, kept local; lode/ holds the durable evidence)
+SCRATCH/
+.scratch/
+.glm-wo/
