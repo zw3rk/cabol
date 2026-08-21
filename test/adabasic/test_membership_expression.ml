@@ -3,6 +3,16 @@ open OUnit2
 module A = Cabol_adabasic
 module Arts = Cabol_backend.Backend_artifacts
 
+let contains_substr hay needle =
+  let n = String.length needle in
+  let len = String.length hay in
+  let rec loop i =
+    if i + n > len then false
+    else if String.sub hay i n = needle then true
+    else loop (i + 1)
+  in
+  loop 0
+
 let compile src =
   A.Surface.parse_and_compile src
 
@@ -83,6 +93,27 @@ let test_let_if_matches_require_plan _ =
 let test_in_matches_require_plan _ =
   same_residual (artifacts require_src) (artifacts in_src)
 
+let test_in_outputs_is_not_signer_membership _ =
+  let src =
+    "PROGRAM BadIn\n\
+     IF NOT (beneficiary IN outputs) THEN REJECT\n\
+     ACCEPT\n"
+  in
+  match (compile src).Cabol_backend.Compile.artifacts with
+  | Some _ ->
+      assert_failure
+        "beneficiary IN outputs must not compile as signer membership"
+  | None ->
+      let diags =
+        String.concat "; "
+          (List.map Cabol_backend.Diagnostic.to_string
+             (compile src).diagnostics)
+      in
+      assert_bool ("IN outputs diagnostic: " ^ diags)
+        (contains_substr diags "signatories"
+         || contains_substr diags "SIGNERS"
+         || contains_substr diags "IN")
+
 let structured_max9 =
   "CONTRACT Gate\n\
    TARGET Cardano.PlutusV3\n\
@@ -130,6 +161,26 @@ let test_max9_structured_does_not_die _ =
   | [ A.Basic_core.List_declaration declaration ] ->
       assert_equal (Z.of_int 9) declaration.max_size
   | _ -> assert_failure "expected one Signers list declaration"
+
+let test_structured_let_if_compiles _ =
+  match
+    A.Basic_signer_residual.compile_source ~filename:"let-if.abas"
+      ~source:structured_let_if
+      [ A.Basic_eval.List
+          { type_name = "Signers";
+            elements =
+              [ A.Basic_eval.PaymentKeyHash "a";
+                A.Basic_eval.PaymentKeyHash "beneficiary" ];
+            max_size = Z.of_int 16 };
+        A.Basic_eval.PaymentKeyHash "beneficiary" ]
+  with
+  | Error error ->
+      assert_failure (A.Basic_signer_residual.error_to_string error)
+  | Ok compiled ->
+      assert_bool "structured LET/IF IN residual UPLC"
+        (match compiled.outcome.Cabol_backend.Compile.artifacts with
+         | Some arts -> String.length arts.uplc_text > 0
+         | None -> false)
 
 let test_structured_let_if_in _ =
   let contract = check_source ~filename:"let-if.abas" structured_let_if in
@@ -217,8 +268,12 @@ let suite =
          >:: test_let_if_matches_require_plan;
          "IN residual plan matches REQUIRE HAS_SIGNER"
          >:: test_in_matches_require_plan;
+         "IN outputs is not signer membership"
+         >:: test_in_outputs_is_not_signer_membership;
          "MAX 9 structured list is admitted" >:: test_max9_structured_does_not_die;
          "structured LET/IF IN" >:: test_structured_let_if_in;
+         "structured LET/IF IN residual compiles"
+         >:: test_structured_let_if_compiles;
          "structured HAS_SIGNER LET" >:: test_structured_has_signer_let_if;
          "structured IN evaluates" >:: test_structured_eval_in;
          "FC01 MAX 8 still compiles" >:: test_fc01_max8_still_compiles ]

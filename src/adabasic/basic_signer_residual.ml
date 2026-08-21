@@ -192,6 +192,64 @@ type statement_shape = {
 
 let append_intrinsics left right = left @ right
 
+let rec subst_core env (expression : Core.expr) : Core.expr =
+  match expression.Core.node with
+  | Core.Name binding -> (
+      match List.assoc_opt (key binding.Core.declared_name) env with
+      | Some replacement -> replacement
+      | None -> expression)
+  | Core.Parenthesized inner -> subst_core env inner
+  | Core.Unary (Core.Not, inner) ->
+      { expression with
+        Core.node = Core.Unary (Core.Not, subst_core env inner) }
+  | _ -> expression
+
+let rec is_membership_bool (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Signer_present _ | Core.Transaction_signed_by _ -> true
+  | Core.Parenthesized inner | Core.Unary (Core.Not, inner) ->
+      is_membership_bool inner
+  | _ -> false
+
+(** Inline LET-bound membership booleans and rewrite
+    [IF NOT mem THEN REJECT] to [REQUIRE mem], so residual lowering sees the
+    same SIGNER_PRESENT (or HAS_SIGNER) intrinsic as a bare REQUIRE. *)
+let rec desugar_membership env (statements : Core.statement list) =
+  match statements with
+  | [] -> []
+  | statement :: rest ->
+      (match statement.Core.node with
+       | Core.Bind (name, expression) ->
+           let expression = subst_core env expression in
+           if is_membership_bool expression then
+             desugar_membership
+               ((key name.Core.declared_name, expression) :: env)
+               rest
+           else
+             { statement with Core.node = Core.Bind (name, expression) }
+             :: desugar_membership
+                  (List.remove_assoc (key name.Core.declared_name) env)
+                  rest
+       | Core.If (test, then_body, else_body) ->
+           let test = subst_core env test in
+           let then_body = desugar_membership env then_body in
+           let else_body = desugar_membership env else_body in
+           (match test.Core.node, then_body with
+            | Core.Unary (Core.Not, inner),
+              [ { Core.node = Core.Reject _; _ } ]
+              when is_membership_bool inner ->
+                { statement with Core.node = Core.Require inner }
+                :: desugar_membership env rest
+            | _ ->
+                { statement with
+                  Core.node = Core.If (test, then_body, else_body) }
+                :: desugar_membership env rest)
+       | Core.Require expression ->
+           { statement with
+             Core.node = Core.Require (subst_core env expression) }
+           :: desugar_membership env rest
+       | _ -> statement :: desugar_membership env rest)
+
 let rec validate_sequence (statements : Core.statement list) :
     (statement_shape, error) result =
   match statements with
@@ -396,7 +454,8 @@ let prepare_core ?validator ~filename ~source (contract : Core.contract)
               | Error error -> Error error
               | Ok (list_parameter, required_parameters, list_type_name,
                    declared_max) ->
-               match validate_sequence validator.Core.body with
+               match validate_sequence
+                       (desugar_membership [] validator.Core.body) with
               | Error error -> Error error
               | Ok { intrinsic = []; falls_through = true } ->
                   error_at validator.Core.span malformed_core
@@ -837,7 +896,8 @@ let lower prepared =
        | Ok (membership_lambda, state) ->
            (match
               lower_sequence prepared state ~membership_var
-                prepared.validator.Core.body terminal
+                (desugar_membership [] prepared.validator.Core.body)
+                terminal
             with
             | Error error -> Error error
             | Ok (body, state) ->

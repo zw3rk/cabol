@@ -208,13 +208,21 @@ let parse_has_signer_call (tokens : string list) :
       Some (strip_q name, rest)
   | _ -> None
 
+let signer_collection_name name =
+  let u = String.uppercase_ascii name in
+  u = "SIGNERS" || u = "TXSIGNERS" || u = "TX.SIGNATORIES"
+  || u = "SIGNATORIES" || String.ends_with ~suffix:"SIGNERS" u
+  || String.ends_with ~suffix:"SIGNATORIES" u
+
 let parse_in_membership (tokens : string list) :
     (string * string list) option =
   match List.map String.uppercase_ascii tokens, tokens with
-  | "(" :: _ :: "IN" :: _ :: ")" :: _,
-    _ :: name :: _ :: _list :: _ :: rest ->
+  | "(" :: _ :: "IN" :: coll :: ")" :: _,
+    _ :: name :: _ :: _list :: _ :: rest
+    when signer_collection_name coll ->
       Some (strip_q name, rest)
-  | _ :: "IN" :: _ :: _, name :: _ :: _list :: rest ->
+  | _ :: "IN" :: coll :: _, name :: _ :: _list :: rest
+    when signer_collection_name coll ->
       Some (strip_q name, rest)
   | _ -> None
 
@@ -664,7 +672,12 @@ let parse_legs (src : string) : parse_result =
                         membership %S"
                        (String.concat " " leftover))
             | None ->
-                if residual_candidate then
+                if tokens_have_in (List.map String.uppercase_ascii rhs) then
+                  err :=
+                    Some
+                      "residual SC surface: IN membership requires a \
+                       signatories collection (SIGNERS / TX.SIGNATORIES)"
+                else if residual_candidate then
                   err :=
                     Some
                       (Printf.sprintf
@@ -704,7 +717,13 @@ let parse_legs (src : string) : parse_result =
                                    name)
                           else ())
                  | _ ->
-                     if residual_candidate then
+                     if tokens_have_in (List.map String.uppercase_ascii rest)
+                     then
+                       err :=
+                         Some
+                           "residual SC surface: IN membership requires a \
+                            signatories collection (SIGNERS / TX.SIGNATORIES)"
+                     else if residual_candidate then
                        err :=
                          Some
                            (Printf.sprintf
@@ -1240,13 +1259,9 @@ let compile_count ?(residual_mode = Arts.Residual)
     ({ threshold; authorized } : count_clause) =
   R.compile_signer_count_ge ~residual_mode ~authorized ~threshold ()
 
-(** FC04 bound: the same eight-element ceiling the other bounded walks use, so
-    an over-long mint Value or input list rejects rather than being truncated. *)
-let mint_bound = 8
-
 (** Compile the FC04 minting clauses into one residual. The clauses compose
     through the fragment success continuation, and the purpose gate means a
-    Spending ScriptContext satisfies neither. *)
+    Spending ScriptContext satisfies neither. No author MAX: walk until null. *)
 let compile_mint ?(residual_mode = Arts.Residual)
     ({ mint_one; authority } : mint_clause) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
@@ -1269,7 +1284,7 @@ let compile_mint ?(residual_mode = Arts.Residual)
     else
       get
         (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ~max_policies:mint_bound ~site:(site "fc04-mint-one" 2)
+           ?max_policies:None ~site:(site "fc04-mint-one" 2)
            ~reject:"adabasic: policy must mint exactly one token" ~success:inner)
   in
   let with_authority inner =
@@ -1278,7 +1293,7 @@ let compile_mint ?(residual_mode = Arts.Residual)
     | Some (tx_id, index) ->
         get
           (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
              ~site:(site "fc04-authority" 3)
              ~reject:"adabasic: authority reference must be spent exactly once"
              ~success:inner)
