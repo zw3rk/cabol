@@ -487,14 +487,16 @@ all fourteen `Bls12_381_*` builtins (no pairing library), and
 serialiser). None are faked. Wiring real ed25519/BLS would require
 adding e.g. hacl/blst OCaml bindings to the flake.
 
-### DEBT-SUB4: digestif 1.3.0 KECCAK_256 diverges on the empty input
+### DEBT-SUB4: WITHDRAWN — no digestif keccak divergence (entry was wrong)
 
-digestif's `KECCAK_256` matches the canonical keccak256 for non-empty
-inputs (pinned "abc" test) but produces a last-byte-divergent digest for
-the EMPTY input versus the canonical
-`c5d246...85a456` (observed `...85a470`). Likely an upstream empty-input
-bug. The evaluator uses digestif as-is; empty-input keccak evaluations
-would be wrong. Pin or patch once a fixed digestif lands.
+This entry claimed digestif 1.3.0's KECCAK_256 diverges from the
+canonical keccak256("") digest. It does not: the 2026-08-21 adversarial
+validator ran digestif directly and confirmed
+keccak256("") = `c5d246...85a470`, exactly the canonical constant — the
+entry's "canonical" constant (`...85a456`) was itself misquoted. Kept
+as a withdrawn stub rather than deleted so numbering stays stable; the
+empty-input keccak256 vector is now pinned alongside "abc" in
+`test/backend/test_backend.ml`.
 
 ### DEBT-SUB5: lode m4 scripts still set CABOL_LEGACY_COMPILE=1
 
