@@ -5234,6 +5234,163 @@ let karda_project_root =
 let karda_exe =
   Filename.concat karda_project_root "_build/default/src/karda/karda_main.exe"
 
+(** {1 S6 fixes (2026-08-21 review) — located digest diagnostics, missing
+    input file, eval exit codes} *)
+
+(** The canonical hashlock leg source builder: a signer threshold conjoined
+    with [sha256' redeemer.message = DIGEST]. *)
+let hashlock_src digest =
+  String.concat "\n"
+    [ "authorized: [\"ben\"]";
+      "signed: authorized in tx`signatories";
+      "flags: int' signed";
+      "count: +/ flags";
+      "signer_ok: count >= 1";
+      "hash_ok: sha256' redeemer`message = \"" ^ digest ^ "\"";
+      "ok: signer_ok & hash_ok";
+      "require[\"claim\"] ok" ]
+
+(** Run a source through [Surface.compile_auto], folding both the
+    [Invalid_argument] route and the Error-diagnostic route into one
+    [Error message] so refusal tests can assert on the text. *)
+let compile_message (src : string) : (Compile.compile_outcome, string) result =
+  match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
+  | Error msg -> Error msg
+  | Ok out ->
+      if Diagnostic.has_error out.diagnostics then
+        Error (String.concat "\n"
+                 (List.map Diagnostic.to_string out.diagnostics))
+      else Ok out
+
+(** A malformed digest must be a located diagnostic naming the offending
+    text, never the raw [Failure("int_of_string")] the hex decoder used to
+    raise. Even-length non-hex, odd-length, and wrong-length digests are all
+    refused; only a real 64-hex-character sha256 digest compiles. *)
+let test_family_hashlock_digest_diagnostics _ =
+  (* Even-length non-hex: the exact case that used to crash the CLI. *)
+  (match compile_message (hashlock_src "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz") with
+   | Error msg ->
+       assert_bool ("non-hex digest: KARD-E2215 expected, got: " ^ msg)
+         (contains_sub ~sub:"KARD-E2215" msg);
+       assert_bool "non-hex digest: quotes the offending text"
+         (contains_sub ~sub:"zzzzzzzz" msg);
+       assert_bool "non-hex digest: carries a source location"
+         (contains_sub ~sub:"line " msg)
+   | Ok _ -> assert_failure "non-hex digest: compilation must be refused");
+  (* Odd length. *)
+  (match compile_message (hashlock_src "abc") with
+   | Error msg ->
+       assert_bool ("odd-length digest: KARD-E2215 expected, got: " ^ msg)
+         (contains_sub ~sub:"KARD-E2215" msg)
+   | Ok _ -> assert_failure "odd-length digest: compilation must be refused");
+  (* Even-length hex but not 32 bytes: a sha256 digest is always 32 bytes,
+     so a shorter one can never match anything and must be refused. *)
+  (match compile_message (hashlock_src "deadbeef") with
+   | Error msg ->
+       assert_bool ("short digest: KARD-E2215 expected, got: " ^ msg)
+         (contains_sub ~sub:"KARD-E2215" msg);
+       assert_bool "short digest: says 64 hex characters are required"
+         (contains_sub ~sub:"64 hex" msg)
+   | Ok _ -> assert_failure "short digest: compilation must be refused");
+  (* A real digest of a real preimage compiles. *)
+  let real = Cabol_common.Sha256.hex_string "karda-hashlock-preimage" in
+  assert_bool "real digest is 64 hex characters" (String.length real = 64);
+  (match compile_message (hashlock_src real) with
+   | Error msg -> assert_failure ("real digest must compile, got: " ^ msg)
+   | Ok out ->
+       assert_bool "real digest: artifacts present" (out.artifacts <> None))
+
+(** The vector-route [REDEEMER-SHA256] leg shares the 32-byte rule. *)
+let test_vector_hashlock_digest_diagnostics _ =
+  (match compile_message "REDEEMER-SHA256 \"deadbeef\"\nASSERT \"ben\" IN SIGNERS\n" with
+   | Error msg ->
+       assert_bool ("vector short digest refused: " ^ msg)
+         (contains_sub ~sub:"REDEEMER-SHA256" msg
+          && contains_sub ~sub:"64 hex" msg)
+   | Ok _ -> assert_failure "vector short digest must be refused");
+  let real = Cabol_common.Sha256.hex_string "vector-preimage" in
+  (match
+     compile_message
+       ("REDEEMER-SHA256 \"" ^ real ^ "\"\nASSERT \"ben\" IN SIGNERS\n")
+   with
+   | Error msg -> assert_failure ("vector real digest must compile: " ^ msg)
+   | Ok out ->
+       assert_bool "vector real digest: artifacts present"
+         (out.artifacts <> None))
+
+(** A missing input file is a clean one-line error and exit 1 on every
+    command that reads a source -- never the raw [Sys_error] crash. *)
+let test_cli_missing_input_file _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let missing =
+    Filename.concat (Filename.get_temp_dir_name ())
+      "karda-definitely-missing-20260821.karda"
+  in
+  let out_tmp = Filename.temp_file "karda_missing" ".out" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_tmp with _ -> ())
+    (fun () ->
+      List.iter
+        (fun command ->
+          let status =
+            Sys.command
+              (Printf.sprintf "%s %s %s >%s 2>&1"
+                 (Filename.quote karda_exe) command
+                 (Filename.quote missing) (Filename.quote out_tmp))
+          in
+          let ic = open_in out_tmp in
+          let len = in_channel_length ic in
+          let buf = Bytes.create len in
+          really_input ic buf 0 len;
+          close_in ic;
+          let out = Bytes.sub_string buf 0 len in
+          assert_equal ~printer:string_of_int
+            ~msg:("missing file " ^ command ^ ": exit 1") 1 status;
+          assert_bool
+            ("missing file " ^ command ^ ": clean message, got: " ^ out)
+            (contains_sub ~sub:"cannot read" out);
+          assert_bool
+            ("missing file " ^ command ^ ": names the path, got: " ^ out)
+            (contains_sub ~sub:missing out);
+          assert_bool
+            ("missing file " ^ command ^ ": no crash trace, got: " ^ out)
+            (not (contains_sub ~sub:"Fatal error" out)
+             && not (contains_sub ~sub:"Sys_error" out)))
+        [ "compile"; "eval"; "cost" ])
+
+
+(** [karda eval] exit codes are part of the CLI contract and are documented
+    in the usage text: 0 accept, 1 reject/error, 3 the reference evaluator
+    cannot evaluate the residual ([Unsupported] -- currently a defensive
+    branch: every Karda residual decodes the ScriptContext, so a dummy-unit
+    argument fails before any unsupported builtin can be reached; the code
+    exists so CI can tell "not evaluated" apart from "rejected" the day a
+    residual does hit the reference evaluator's coverage edge). *)
+let test_cli_eval_exit_codes_documented _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let out_tmp = Filename.temp_file "karda_help" ".out" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_tmp with _ -> ())
+    (fun () ->
+      let status =
+        Sys.command
+          (Printf.sprintf "%s help >%s 2>&1"
+             (Filename.quote karda_exe) (Filename.quote out_tmp))
+      in
+      assert_equal ~printer:string_of_int ~msg:"karda help exit 0" 0 status;
+      let ic = open_in out_tmp in
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      close_in ic;
+      let out = Bytes.sub_string buf 0 len in
+      assert_bool "usage documents eval exit 3 (unsupported)"
+        (contains_sub ~sub:"3 = reference evaluator" out);
+      assert_bool "usage documents eval exit 0 (accept)"
+        (contains_sub ~sub:"0 = accept" out);
+      assert_bool "usage documents the missing-file behavior"
+        (contains_sub ~sub:"missing or unreadable FILE" out))
+
 (** R5 migration control. This exact source used to make [karda eval] print
     the W5-009 table summary. The tabular dialect is retired and the legacy
     summary is gone, so [eval] must now reject it like [compile] and [cost]:
@@ -7213,6 +7370,14 @@ let suite =
            >:: test_kard5_scan_pluc_cost;
          "W5-009: karda CLI eval prints sum/threshold numbers"
            >:: test_w5_009_cli_eval_summary_numbers;
+         "S6: canonical hashlock digest diagnostics (located, KARD-E2215)"
+           >:: test_family_hashlock_digest_diagnostics;
+         "S6: vector REDEEMER-SHA256 digest diagnostics"
+           >:: test_vector_hashlock_digest_diagnostics;
+         "S6: missing input file is a clean error + exit 1"
+           >:: test_cli_missing_input_file;
+         "S7: karda eval exit codes documented in usage"
+           >:: test_cli_eval_exit_codes_documented;
          "K4: karda CLI version (API + binary)"
            >:: test_cli_version;
          "K4: karda CLI compile (API + binary)"

@@ -34,7 +34,10 @@ type legs = {
           datum alongside a literal [deadline]. At most one of the two forms
           may appear. *)
   message : string option;
-  sha256 : string option;
+  sha256 : (string * S.span) option;
+      (** FC06 leg: [sha256' redeemer.message = "<hex>"].  The literal is
+          paired with its source span so a malformed digest is a located
+          diagnostic, never a host [Failure] out of the hex decoder. *)
   authority : (string * int) option;
   mints_one : bool;
 }
@@ -53,15 +56,19 @@ let rec resolve env fuel (expression : S.expr S.located) : S.expr option =
         | None -> None)
     | node -> Some node
 
-(** Flatten [a & b & c] into its conjuncts, resolving names as it goes. *)
-let rec conjuncts env fuel (expression : S.expr S.located) : S.expr list option =
+(** Flatten [a & b & c] into its conjuncts, resolving names as it goes.  Each
+    conjunct keeps the span of the expression that stated it, so a leg that
+    turns out to be malformed can be reported where it was written rather
+    than with a host-level crash message. *)
+let rec conjuncts env fuel (expression : S.expr S.located) :
+    (S.expr * S.span) list option =
   match resolve env fuel expression with
   | None -> None
   | Some (S.Boolean_and (left, right)) -> (
       match (conjuncts env fuel left, conjuncts env fuel right) with
       | Some l, Some r -> Some (l @ r)
       | _ -> None)
-  | Some node -> Some [ node ]
+  | Some node -> Some [ (node, expression.S.span) ]
 
 let string_literals (values : S.expr S.located list) : string list option =
   let rec loop acc = function
@@ -212,7 +219,7 @@ let recognise (program : S.program) : legs option =
           let message = ref None and sha256 = ref None in
           let authority = ref None and minted_one = ref false in
           List.iter
-            (fun part ->
+            (fun (part, span) ->
               match part with
               | S.Greater_equal (left, right) -> (
                   match signer_threshold env fuel left right.S.node with
@@ -234,7 +241,8 @@ let recognise (program : S.program) : legs option =
               | S.Equality_each (left, right) -> (
                   match redeemer_equality env fuel left right with
                   | Some (`Message m) when !message = None -> message := Some m
-                  | Some (`Sha256 h) when !sha256 = None -> sha256 := Some h
+                  | Some (`Sha256 h) when !sha256 = None ->
+                      sha256 := Some (h, span)
                   | Some _ -> other := true
                   | None ->
                       if mints_one env fuel left right.S.node

@@ -47,23 +47,35 @@ let usage () =
     \    --beneficiary PKH --custodian PKH --minimum INT --deadline INT\n\
     \  (--map-output requires -o and a distinct output path)\n\
     \  karda eval FILE\n\
+    \    (exit 0 = accept, 1 = reject or error, 3 = reference evaluator\n\
+    \     cannot evaluate the residual)\n\
     \  karda cost FILE\n\
     \  karda plan FILE --flagship fc01 ...\n\
     \  karda audit-normalize FILE --flagship fc01 ...\n\
+    \  (a missing or unreadable FILE is a clean error message + exit 1)\n\
     \  karda help"
 
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
-let read_file (path : string) : string =
-  let ic = open_in path in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr ic)
-    (fun () ->
-      let len = in_channel_length ic in
-      let buf = Bytes.create len in
-      really_input ic buf 0 len;
-      Bytes.sub_string buf 0 len)
+(** Read the whole input file.  A missing or unreadable path is [Error] --
+    reported as a clean one-line message and a non-zero exit -- rather than
+    the raw [Sys_error] crash every command used to raise. *)
+let read_file (path : string) : (string, string) result =
+  try
+    let ic = open_in path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () ->
+        let len = in_channel_length ic in
+        let buf = Bytes.create len in
+        really_input ic buf 0 len;
+        Ok (Bytes.sub_string buf 0 len))
+  with Sys_error message -> Error message
+
+let unreadable_file path (message : string) =
+  prerr_endline (Printf.sprintf "karda: cannot read %s: %s" path message);
+  1
 
 let write_text ~path text =
   let oc = open_out path in
@@ -169,7 +181,9 @@ let cmd_compile (path : string) (out_opt : string option)
     (map_output : string option)
     (fc01_specialization : Fc01_live.specialization option)
     (fc05_specialization : Fc05_live.specialization option) : int =
-  let src = read_file path in
+  match read_file path with
+  | Error message -> unreadable_file path message
+  | Ok src -> (
   (* The retired-dialect boundary comes FIRST, before the FC05 preflight below.
      The preflight lowers through Fc05_live, which knows nothing about the
      tabular dialect, so with --flagship fc05 a tabular file used to fail with
@@ -249,7 +263,7 @@ let cmd_compile (path : string) (out_opt : string option)
                  (Cabol_backend.Backend_artifacts.cli_stamp_of_option
                     a.residual_mode);
                print_diagnostics out.diagnostics;
-               0)
+               0))
 
 (** [karda eval FILE] — parse → residual compile → run the in-tree
     [Eval_reference] reference evaluator on the artifacts (applies a dummy
@@ -257,9 +271,17 @@ let cmd_compile (path : string) (out_opt : string option)
     table summary. FC01/FC03 routes need teaching [ScriptContext Data], so
     they have no truthful live-context evaluator here. The resulting CEK
     outcome still has dummy-[Unit] semantics; [eval] is not the live context
-    command, and the legacy summary is unavailable for those routes. *)
+    command, and the legacy summary is unavailable for those routes.
+
+    Exit codes: [0] the compiled residual accepted the dummy argument,
+    [1] it rejected (or compilation failed), and [3] the reference evaluator
+    cannot evaluate the residual ([Unsupported]) -- reported rather than
+    folded into success, so CI never reads an unevaluated artifact as a
+    passing one. *)
 let cmd_eval (path : string) : int =
-  let src = read_file path in
+  match read_file path with
+  | Error message -> unreadable_file path message
+  | Ok src ->
   match parse_and_compile ~path src with
   | None -> 1
   | Some out ->
@@ -281,10 +303,16 @@ let cmd_eval (path : string) : int =
           let ev = Eval_reference.evaluate_validator a in
           print_endline (Eval_reference.string_of_outcome ev);
           if Eval_reference.is_unit_success ev then 0
-          else if Eval_reference.is_unsupported ev then
+          else if Eval_reference.is_unsupported ev then begin
             (* The residual walk builtins may exceed the in-tree reference's
-               coverage (BE-009 fragment); report as a non-fatal limitation. *)
-            0
+               coverage (BE-009 fragment). That is a limitation of the
+               evaluator, not a pass: exit 3 says "not evaluated" so CI can
+               tell it apart from both accept (0) and reject (1). *)
+            prerr_endline
+              "karda eval: the reference evaluator does not cover this \
+               residual (unsupported); exit 3";
+            3
+          end
           else 1
 
 (** [karda cost FILE] — parse → residual compile → measure the ledger cost via
@@ -294,7 +322,9 @@ let cmd_eval (path : string) : int =
     [pluc] is not on PATH. The residual needs a dummy argument applied to
     execute the walk, so [--arg '(con unit ())'] is passed. *)
 let cmd_cost (path : string) : int =
-  let src = read_file path in
+  match read_file path with
+  | Error message -> unreadable_file path message
+  | Ok src ->
   match parse_and_compile ~path src with
   | None -> 1
   | Some out ->

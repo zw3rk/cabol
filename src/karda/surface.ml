@@ -345,12 +345,21 @@ let parse_vector_sc_legs_unguarded (src : string) :
               | [ _; quoted ] -> (
                   let hex = strip_q quoted in
                   match decode_hex hex with
-                  | Some _ -> redeemer_sha256 := Some hex
+                  | Some bytes when Bytes.length bytes = 32 ->
+                      redeemer_sha256 := Some hex
+                  | Some _ ->
+                      refuse :=
+                        Some
+                          (Printf.sprintf
+                             "karda vector REDEEMER-SHA256: a sha256 digest is \
+                              32 bytes; expected 64 hex characters, got %d (%S)"
+                             (String.length hex / 2) hex)
                   | None ->
                       refuse :=
                         Some
-                          "karda vector REDEEMER-SHA256: expected an even-length \
-                           hex digest")
+                          (Printf.sprintf
+                             "karda vector REDEEMER-SHA256: expected 64 hex \
+                              characters, got %S" hex))
               | _ ->
                   refuse :=
                     Some
@@ -1106,12 +1115,26 @@ let compile_without_header ?(name = "Karda-surface-residual")
            else
              let digest =
                Option.map
-                 (fun hex ->
-                   let n = String.length hex in
-                   if n mod 2 <> 0 then
-                     raise (Invalid_argument "karda: sha256' digest has odd length");
-                   Bytes.init (n / 2) (fun i ->
-                       Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
+                 (fun (hex, span) ->
+                   (* A sha256 digest is exactly 32 bytes, so anything that is
+                      not 64 hex characters can never equal the digest of any
+                      preimage: compiling it would silently produce a
+                      never-true comparison. Refuse it here, located at the
+                      conjunct that stated it, instead of crashing out of
+                      [int_of_string] (or compiling a dead check). *)
+                   match decode_hex hex with
+                   | Some bytes when Bytes.length bytes = 32 -> bytes
+                   | Some _ | None ->
+                       let error : Typed.error =
+                         { code = "KARD-E2215";
+                           span;
+                           message =
+                             Printf.sprintf
+                               "sha256' digest must be 64 hex characters \
+                                (32 bytes), got %S"
+                               hex }
+                       in
+                       raise (Invalid_argument (Typed.string_of_error error)))
                  legs.Family_policy.sha256
              in
              Cabol_backend.Residual_sc_pred.compile_redeemer_legs

@@ -17,7 +17,10 @@ type legs = {
   deadline_datum : bool;
       (** [tx.validity.from >= datum.deadline] -- exclusive with [deadline]. *)
   message : string option;  (** [redeemer.message = "..."] *)
-  sha256 : string option;  (** [sha256' redeemer.message = "hex"] *)
+  sha256 : (string * Syntax.span) option;
+      (** [sha256' redeemer.message = "hex"] -- paired with the span of the
+          conjunct that stated it, so a malformed digest is reported where it
+          was written. *)
   authority : (string * int) option;
       (** [|/ (tx.inputs.txid = t & tx.inputs.index = i)] *)
   mints_one : bool;  (** [(+/ tx.mint.quantity) = 1] *)
