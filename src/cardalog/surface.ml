@@ -108,6 +108,13 @@ type stmt =
   | Predicate of { name : string; line : int }
   | Column of { index : int; line : int }
   | Forbid of { name : string; line : int }
+  (** [MODE HOST-FOLD.] — an explicit compile-mode pragma (a parsed
+      statement, never a comment sniff). [host_fold] selects the S1 teaching
+      host-fold lowering for the plain W8 sum-threshold path; the default
+      (no [MODE] directive) is the general residual route. Conflicts with
+      the other route selectors ([FORBID]/[RULE]/goal) are rejected by
+      [validate_program], so a [MODE] can never be silently ignored. *)
+  | Mode of { host_fold : bool; line : int }
   (** [W10] — minimal finite rule surface. Host-resolved by the RelCore join
       engine, then the derived head column feeds the W6 residual fold (see
       [compile_rule]). The body is exactly ONE positive enumerating goal — a
@@ -176,6 +183,8 @@ let stmt_to_string (s : stmt) : string =
   | Threshold { value; _ } -> Printf.sprintf "THRESHOLD %d" value
   | Predicate { name; _ } -> Printf.sprintf "PREDICATE %s" name
   | Column { index; _ } -> Printf.sprintf "COLUMN %d" index
+  | Mode { host_fold; _ } ->
+    if host_fold then "MODE HOST-FOLD" else "MODE (unset)"
   | Forbid { name; _ } -> Printf.sprintf "FORBID %s" name
   | Rule { head; body_pred; head_var; body_var; _ } ->
     Printf.sprintf "RULE %s(%s) :- %s(%s)" head head_var body_pred body_var
@@ -298,6 +307,19 @@ let parse_forbid ~line ~raw (after : string) : (stmt, parse_error) result =
   if not (is_valid_ident s) then
     err ~line ~raw (Printf.sprintf "FORBID: expected identifier, found %S" s)
   else Ok (Forbid { name = s; line })
+
+(** Parse [MODE HOST-FOLD] (the text after the [MODE] keyword) — the
+    explicit compile-mode pragma. This is a REAL parsed statement: the
+    teaching host-fold route is selected by what the source SAYS, never by
+    substring sniffing over comments (the old mechanism could flip a
+    program's semantics with a copied comment; see the adversarial review
+    S4). Unknown modes are rejected here, at the MODE line. *)
+let parse_mode ~line ~raw (after : string) : (stmt, parse_error) result =
+  match String.uppercase_ascii (String.trim after) with
+  | "HOST-FOLD" -> Ok (Mode { host_fold = true; line })
+  | other ->
+    err ~line ~raw
+      (Printf.sprintf "MODE: expected HOST-FOLD, found %S" other)
 
 (** {2 W10 — minimal RULE surface grammar}
 
@@ -569,6 +591,7 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "PREDICATE" -> parse_predicate ~line ~raw after
     | "COLUMN" -> parse_column ~line ~raw after
     | "FORBID" -> parse_forbid ~line ~raw after
+    | "MODE" -> parse_mode ~line ~raw after
     | "RULE" -> parse_rule ~line ~raw after
     | "EXPLAIN" -> parse_explain ~line ~raw after
     | _ -> (
@@ -633,6 +656,105 @@ let parse (src : string) : (program, parse_error) result =
   in
   loop [] 1 lines
 
+(** {1 Grammar-routing diagnostics}
+
+    [compile] routes a source through up to four grammars by fall-through:
+    the canonical Cardano policy legs (a subset of the line grammar), the
+    residual-SC line scanner, the full line grammar, and — only on the
+    flagship/native CLI routes — the typed Datalog grammar
+    ([Syntax.parse]). A source written in one grammar used to die in
+    another with that grammar's complaint (a typed Datalog source failed in
+    the line grammar with "expected ':-' neck"), which points the user at
+    the wrong language. When the line grammar rejects a source, these
+    helpers consult the typed Datalog grammar and report the error from the
+    grammar the source actually belongs to: a typed declaration
+    ([pred name(...) is det.]) is a strong shape indicator, and otherwise
+    the grammar whose error reached the furthest line wins. *)
+
+(** The 1-based line of the first typed Datalog declaration in [src] — a
+    line of the shape [pred name(args) is det[ bag].] (case-insensitive,
+    comment lines skipped). Such a line cannot be a line-grammar statement,
+    so its presence means the source is typed Datalog. *)
+let typed_declaration_line (src : string) : int option =
+  let contains_sub ~needle hay =
+    let n = String.length needle and m = String.length hay in
+    let rec go i =
+      i + n <= m && (String.sub hay i n = needle || go (i + 1))
+    in
+    n = 0 || go 0
+  in
+  let looks_typed t =
+    String.length t >= 5
+    && (String.sub t 0 5 = "pred " || String.sub t 0 5 = "pred\t")
+    && contains_sub ~needle:" is " t
+  in
+  let rec go n = function
+    | [] -> None
+    | raw :: rest ->
+        let t = String.lowercase_ascii (String.trim raw) in
+        if looks_typed t then Some n else go (n + 1) rest
+  in
+  go 1 (String.split_on_char '\n' src)
+
+(** The trimmed source text of 1-based [line] (for the [raw] field of a
+    routed diagnostic). *)
+let source_line (src : string) (line : int) : string =
+  match List.nth_opt (String.split_on_char '\n' src) (line - 1) with
+  | Some raw -> String.trim raw
+  | None -> "<program>"
+
+(** The single message naming the boundary a fully typed program hits: the
+    general compile route lowers the line-oriented surface grammar only;
+    typed Datalog compiles through the canonical flagship fixtures and the
+    bounded-auth native route. *)
+let typed_no_route_message : string =
+  "typed Datalog program: no general typed Datalog compile route exists. \
+   This route compiles the line-oriented surface grammar (FACT / THRESHOLD \
+   / PREDICATE / COLUMN / FORBID / RULE / tx_* policy legs). Typed programs \
+   compile only through the canonical flagship routes (cardalog compile \
+   --flagship fc01|fc03|fc05, which accept the exact canonical fixture \
+   source only) or the bounded-auth route (--native bounded-auth)"
+
+(** Improve a line-grammar parse error by consulting the typed Datalog
+    grammar ([Syntax.parse]):
+
+      - the typed grammar ACCEPTS the source → the source is a valid typed
+        program with no general route; report that boundary, located at the
+        first typed declaration;
+      - the typed grammar also fails → prefer the typed error when the
+        source carries a typed declaration (shape indicator) or the typed
+        error reached a further line; the other grammar's complaint is kept
+        in the message so nothing is hidden;
+      - otherwise keep the line-grammar error unchanged. *)
+let diagnose_parse_error (src : string) (line_error : parse_error) :
+    parse_error =
+  match Syntax.parse ~filename:"<cardalog>" src with
+  | Ok _ ->
+      let line =
+        match typed_declaration_line src with
+        | Some l -> l
+        | None -> if line_error.line > 0 then line_error.line else 1
+      in
+      { line; msg = typed_no_route_message; raw = source_line src line }
+  | Error typed_error ->
+      let typed_line = typed_error.Syntax.span.Syntax.start_pos.Syntax.line in
+      let prefer_typed =
+        match typed_declaration_line src with
+        | Some _ -> true
+        | None -> typed_line > line_error.line
+      in
+      if prefer_typed then
+        {
+          line = typed_line;
+          msg =
+            Printf.sprintf
+              "typed Datalog source — %s (the line-oriented surface grammar \
+               also rejected this source: %s)"
+              typed_error.Syntax.message line_error.msg;
+          raw = source_line src typed_line;
+        }
+      else line_error
+
 (** {1 Resolve} *)
 
 (** A resolved residual-sum-threshold policy ready for the on-chain fold. *)
@@ -693,6 +815,7 @@ let validate_program (prog : program) : (unit, parse_error) result =
         | Rule { line; _ } when String.equal kind "RULE" -> Some line
         | Predicate { line; _ } when String.equal kind "PREDICATE" -> Some line
         | Threshold { line; _ } when String.equal kind "THRESHOLD" -> Some line
+        | Mode { line; _ } when String.equal kind "MODE" -> Some line
         | Goal { pred; args = [ _ ]; line }
           when String.equal kind "goal threshold"
                && String.equal pred goal_threshold_pred -> Some line
@@ -719,7 +842,9 @@ let validate_program (prog : program) : (unit, parse_error) result =
   (* Each pair is a mutually exclusive route/selection combination. The
      declarations are compared by source line, so swapping their order
      changes only which later declaration is located, never the meaning of
-     the validation. *)
+     the validation. [MODE] applies to the plain W8 sum-threshold path only;
+     paired with another route selector it would be silently ignored, so it
+     is a conflict like the rest. *)
   let route_conflicts =
     [
       ("FORBID", "RULE");
@@ -727,6 +852,9 @@ let validate_program (prog : program) : (unit, parse_error) result =
       ("RULE", "goal threshold");
       ("THRESHOLD", "goal threshold");
       ("PREDICATE", "RULE");
+      ("MODE", "FORBID");
+      ("MODE", "RULE");
+      ("MODE", "goal threshold");
     ]
   in
   let conflict_candidates =
@@ -775,6 +903,7 @@ let validate_program (prog : program) : (unit, parse_error) result =
       ( "COLUMN", (function Column { line; _ } -> Some line | _ -> None) );
       ( "FORBID", (function Forbid { line; _ } -> Some line | _ -> None) );
       ( "RULE", (function Rule { line; _ } -> Some line | _ -> None) );
+      ( "MODE", (function Mode { line; _ } -> Some line | _ -> None) );
       ( "EXPLAIN", (function Explain { line; _ } -> Some line | _ -> None) );
     ]
   in
@@ -1054,7 +1183,11 @@ let resolve_rule_unchecked (prog : program) : (policy, parse_error) result =
     last_directive prog (function Threshold { value; _ } -> Some value | _ -> None)
   in
   match (threshold, rule_directive prog) with
-  | None, _ -> prog_err 0 "no THRESHOLD statement in program"
+  (* Located at the RULE line: the rule is what routed the program here, so
+     the missing THRESHOLD is reported against the route selector itself. *)
+  | None, Some r ->
+    prog_err r.r_line "no THRESHOLD statement in program"
+  | None, None -> prog_err 0 "no THRESHOLD statement in program"
   | _, None -> prog_err 0 "no RULE statement in program"
   | Some threshold, Some r ->
     let base = build_base prog in
@@ -1192,6 +1325,20 @@ let has_forbid (prog : program) : bool =
     [compile] to auto-route to the W10 rule path when a [RULE] is present. *)
 let has_rule (prog : program) : bool =
   List.exists (function Rule _ -> true | _ -> false) prog
+
+(** Does a parsed program carry an explicit [MODE HOST-FOLD.] pragma? The
+    default (no [MODE]) is the general residual route. *)
+let has_mode_host_fold (prog : program) : bool =
+  List.exists
+    (function Mode { host_fold = true; _ } -> true | _ -> false)
+    prog
+
+(** The [MODE] statement's line, if any (for located refusals on routes that
+    do not lower a host-fold). *)
+let mode_line (prog : program) : int option =
+  List.find_map
+    (function Mode { line; _ } -> Some line | _ -> None)
+    prog
 
 (** Is this program exactly a residual policy? Cardano legs, optionally
     marked with [:- residual_sc.]. The residual_sc goal is sugar — [member/2]
@@ -1387,10 +1534,14 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
   | None ->
   (* W8-001: residual SC surface (tx_signed_by / tx_paid_to / …). *)
   (match Residual_sc_surface.try_compile src with
-  | Some out -> out
-  | None ->
+   | Some out -> out
+   | None ->
   match parse src with
-  | Error e -> invalid_arg (parse_error_message e)
+  | Error e ->
+      (* The line grammar rejected the source — report the error from the
+         grammar the source actually belongs to (typed Datalog vs line
+         surface), not whichever grammar happened to reject first. *)
+      invalid_arg (parse_error_message (diagnose_parse_error src e))
   | Ok prog ->
     (match validate_program prog with
      | Error e -> invalid_arg (parse_error_message e)
@@ -1428,28 +1579,17 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
         in
         compile_goal_threshold ~name:goal_name ?config p)
     else
-      (* W8 plain sum-threshold path (or S1 host-fold teaching).
-         Host-fold is opt-in via explicit markers only — do NOT match
-         comparative stage tables in comments ("S1 teaching host-fold …"
-         inside an S2/S3 file must not force host-fold). *)
+      (* W8 plain sum-threshold path, or the S1 teaching host-fold route.
+         Host-fold is selected by the EXPLICIT [MODE HOST-FOLD.] directive
+         only — a parsed statement (see [parse_mode]). The default (no
+         [MODE]) is the general residual route; comment text can never
+         select a lowering (adversarial review S4: the old contains_ci
+         sniff over comments could flip a program's semantics with a copied
+         comment). *)
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p ->
-           let lsrc = String.lowercase_ascii src in
-           let contains needle =
-             let n = String.length needle in
-             let rec has i =
-               i + n <= String.length lsrc
-               && (String.sub lsrc i n = needle || has (i + 1))
-             in
-             n = 0 || has 0
-           in
-           let host_fold =
-             contains "mode: host-fold"
-             || contains "mode=host-fold"
-             || contains "teaching host-fold vault"
-           in
-           if host_fold then compile_policy_host_fold ~name p
+           if has_mode_host_fold prog then compile_policy_host_fold ~name p
            else compile_policy ~name ?config p)))
 
 (** {1 W6-033 — context-fact inject (host facts before residual)}
@@ -1521,11 +1661,29 @@ let inject_context (base : Relcore.fact_base) (cx : context_atom list) :
 let compile_with_context ?(name = "CardaLog-surface-residual") ?config
     ~(context : context_atom list) (src : string) : Compile.compile_outcome =
   match parse src with
-  | Error e -> invalid_arg (parse_error_message e)
+  | Error e ->
+      (* Same grammar-routing diagnosis as [compile]: a typed Datalog source
+         must not die here with the line grammar's complaint. *)
+      invalid_arg (parse_error_message (diagnose_parse_error src e))
   | Ok prog ->
     (match validate_program prog with
      | Error e -> invalid_arg (parse_error_message e)
      | Ok () ->
+    (* The context inject feeds the on-chain residual fold; a host-decided
+       host-fold outcome would make the injected facts meaningless, so the
+       [MODE HOST-FOLD] pragma is refused on this route (located at the
+       directive). *)
+    (match mode_line prog with
+     | Some mline ->
+         invalid_arg
+           (parse_error_message
+              { line = mline;
+                msg =
+                  "MODE HOST-FOLD is not supported on the context-inject \
+                   route: injected context facts feed the on-chain residual \
+                   fold, which a host-decided host-fold outcome would ignore";
+                raw = source_line src mline })
+     | None ->
     let base = inject_context (build_base prog) context in
     (* Fold over the (possibly saturated) enriched base — the residual fold
        decides accept/reject ON-CHAIN. [saturate] is a no-op over an empty
@@ -1564,11 +1722,23 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
                  | Some c -> c
                  | None -> 0
                in
+               (* Same located error as the plain [compile] route
+                  ([resolve_rule]): a THRESHOLD-less rule program is a
+                  malformed program, never a crash ([Option.get] on the
+                  missing directive used to raise an unlocated
+                  Match_failure here). *)
                let threshold =
-                 Option.get
-                   (last_directive prog
-                      (function Threshold { value; _ } -> Some value
-                       | _ -> None))
+                 match
+                   last_directive prog
+                     (function Threshold { value; _ } -> Some value | _ -> None)
+                 with
+                 | Some t -> t
+                 | None ->
+                     invalid_arg
+                       (parse_error_message
+                          { line = r.r_line;
+                            msg = "no THRESHOLD statement in program";
+                            raw = source_line src r.r_line })
                in
                let rule_name =
                  if name = "CardaLog-surface-residual" then
@@ -1590,7 +1760,7 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p -> compile_sum ~pred:p.pred ~col:p.col ~threshold:p.threshold base name)
-    )
+    ))
 
 (** {1 W11 — minimal EXPLAIN planner surface (host)}
 
@@ -1620,6 +1790,9 @@ type residual_path =
   | RGoalThreshold
   (** W6-031 goal-drive: a [:- threshold(N).] goal directive drives the
       residual sum-threshold fold (the goal IS the threshold). *)
+  | RHostFold
+  (** S1 teaching host-fold: an explicit [MODE HOST-FOLD.] directive makes
+      the HOST fold the sum (no on-chain fold at all). *)
 
 (** Deterministic short label for a residual path (used by the EXPLAIN note
     and tests). *)
@@ -1629,6 +1802,7 @@ let residual_path_label (p : residual_path) : string =
   | RNafStandIn -> "naf-stand-in"
   | RRuleHead -> "rule-head"
   | RGoalThreshold -> "goal-threshold"
+  | RHostFold -> "host-fold"
 
 (** Classify a parsed program into the residual path [compile] would take.
 
@@ -1636,11 +1810,13 @@ let residual_path_label (p : residual_path) : string =
       - [FORBID] present → [RNafStandIn];
       - else [RULE] present → [RRuleHead];
       - else a [:- threshold(N).] goal present → [RGoalThreshold];
+      - else a [MODE HOST-FOLD.] directive present → [RHostFold];
       - else [RSumThreshold]. *)
 let residual_path_of (prog : program) : residual_path =
   if has_forbid prog then RNafStandIn
   else if has_rule prog then RRuleHead
   else if has_goal_threshold prog then RGoalThreshold
+  else if has_mode_host_fold prog then RHostFold
   else RSumThreshold
 
 (** Answer an [EXPLAIN <pred>.] directive HOST-SIDE for a parsed program.
@@ -1662,7 +1838,9 @@ let residual_path_of (prog : program) : residual_path =
     [compile]). The returned string is deterministic for a fixed program. *)
 let explain (src : string) : string =
   match parse src with
-  | Error e -> invalid_arg (parse_error_message e)
+  | Error e ->
+      (* Same grammar-routing diagnosis as [compile]. *)
+      invalid_arg (parse_error_message (diagnose_parse_error src e))
   | Ok prog ->
     (match validate_program prog with
      | Error e -> invalid_arg (parse_error_message e)
@@ -1723,8 +1901,14 @@ let explain (src : string) : string =
           FINITE RelCore (ground atoms + single positive RULE, no recursion), and
           the accept/reject OUTCOME is decided on-chain by the residual fold. This
           explicitly documents the FACT/RULE → fold mapping WITHOUT claiming
-          Prolog-style unbounded resolution or a generic logic engine. *)
-       let honesty = "finite RelCore; residual fold on-chain" in
+          Prolog-style unbounded resolution or a generic logic engine. Under an
+          explicit [MODE HOST-FOLD.] directive the outcome is HOST-decided
+          (teaching route) — the note says so instead of claiming a fold. *)
+       let honesty =
+         match path with
+         | RHostFold -> "finite RelCore; HOST folds the sum (MODE HOST-FOLD teaching route)"
+         | _ -> "finite RelCore; residual fold on-chain"
+       in
        let note =
          Printf.sprintf "residual-path: %s" (residual_path_label path)
        in

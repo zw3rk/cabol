@@ -483,10 +483,6 @@ let unavailable_serialization reason =
   obj [ field "flat" (obj [ field "status" (str "unavailable"); field "reason" (str reason) ]);
         field "double_cbor" (obj [ field "status" (str "unavailable"); field "reason" (str reason) ]) ]
 
-let error_span filename =
-  { Syntax.start_pos = { filename; line = 1; column = 1 };
-    end_pos = { filename; line = 1; column = 1 } }
-
 let report_error message =
   prerr_endline ("cardalog plan: " ^ message);
   1
@@ -1139,9 +1135,53 @@ type canonical_compiled =
   | Compiled_fc03 of Fc03_live_plan.candidate * Fc03_live_cps.compiled
   | Compiled_fc05 of Fc05_dispatch_plan.candidate * Fc05_dispatch_cps.compiled
 
-let canonical_mismatch_message ~filename message =
-  Printf.sprintf "canonical-source mismatch at %s: %s"
-    (Syntax.string_of_span (error_span filename)) message
+(** The first 1-based line at which [actual] differs from [canonical]
+    (including one file having more lines than the other). *)
+let first_differing_line ~canonical ~actual : (int * string) option =
+  let rec go n canonical_lines actual_lines =
+    match (canonical_lines, actual_lines) with
+    | [], [] -> None
+    | canonical_line :: rest_c, actual_line :: rest_a ->
+        if canonical_line <> actual_line then Some (n, actual_line)
+        else go (n + 1) rest_c rest_a
+    | [], actual_line :: _ -> Some (n, actual_line)
+    | _ :: _, [] -> Some (n, "")
+  in
+  go 1
+    (String.split_on_char '\n' canonical)
+    (String.split_on_char '\n' actual)
+
+(** The flagship canonical-source refusal: a LOCATED, explanatory boundary.
+
+    The refusal itself is the honest boundary (the flagship route's plan and
+    lowering are pinned to the retained canonical fixture program — it is a
+    canonical-fixture compiler, not a general one), so the diagnostic says
+    exactly that: which route was selected, which canonical file (and bytes)
+    it accepts, the first line of the GIVEN source that differs, and which
+    route compiles a modified policy instead. *)
+let canonical_mismatch_message ~input_file ~flagship_name ~canonical_source
+    ~canonical_filename (source : string) : string =
+  let boundary =
+    Printf.sprintf
+      "the --flagship %s route accepts ONLY the retained canonical source \
+       %s: this route's plan and lowering are pinned to that exact program, \
+       so any edited source cannot take it. To compile a modified policy, \
+       use the general route: cardalog compile FILE (no --flagship)"
+      flagship_name canonical_filename
+  in
+  match first_differing_line ~canonical:canonical_source ~actual:source with
+  | Some (line, actual_line) ->
+      Printf.sprintf "%s:%d:1: canonical-source mismatch: %s First \
+                      difference from %s is at line %d: %S"
+        input_file line boundary canonical_filename line actual_line
+  | None ->
+      (* Byte-identical sources reach the checked-structure comparison; a
+         mismatch there is an internal inconsistency, still located at the
+         whole input file. *)
+      Printf.sprintf "%s:1:1: canonical-source mismatch: %s (the source \
+                      bytes match %s, but the checked semantic structure \
+                      differs from the retained plan)"
+        input_file boundary canonical_filename
 
 let compile_canonical_checked ~input_file ~source ~checked_input flagship =
   match flagship with
@@ -1150,12 +1190,16 @@ let compile_canonical_checked ~input_file ~source ~checked_input flagship =
        | Error error -> Error (Fc01_live_plan.string_of_error error)
        | Ok plan ->
            if source <> Fc01_live_plan.canonical_source then
-             Error (canonical_mismatch_message ~filename:input_file
-                      "selected fc01_live.clog source bytes differ from the retained canonical source")
+             Error (canonical_mismatch_message ~input_file ~flagship_name:"fc01"
+                      ~canonical_source:Fc01_live_plan.canonical_source
+                      ~canonical_filename:Fc01_live_plan.canonical_filename
+                      source)
            else if semantic_checked_program checked_input <>
                    semantic_checked_program plan.checked_program then
-             Error (canonical_mismatch_message ~filename:input_file
-                      "selected fc01_live.clog checked semantic structure differs")
+             Error (canonical_mismatch_message ~input_file ~flagship_name:"fc01"
+                      ~canonical_source:Fc01_live_plan.canonical_source
+                      ~canonical_filename:Fc01_live_plan.canonical_filename
+                      source)
            else
              (match Fc01_live_cps.compile plan with
               | Error error -> Error (Fc01_live_cps.string_of_error error)
@@ -1165,12 +1209,16 @@ let compile_canonical_checked ~input_file ~source ~checked_input flagship =
        | Error error -> Error (Fc03_live_plan.string_of_error error)
        | Ok plan ->
            if source <> Fc03_live_plan.canonical_source then
-             Error (canonical_mismatch_message ~filename:input_file
-                      "selected fc03_live.clog source bytes differ from the retained canonical source")
+             Error (canonical_mismatch_message ~input_file ~flagship_name:"fc03"
+                      ~canonical_source:Fc03_live_plan.canonical_source
+                      ~canonical_filename:Fc03_live_plan.canonical_filename
+                      source)
            else if semantic_checked_program checked_input <>
                    semantic_checked_program plan.checked_program then
-             Error (canonical_mismatch_message ~filename:input_file
-                      "selected fc03_live.clog checked semantic structure differs")
+             Error (canonical_mismatch_message ~input_file ~flagship_name:"fc03"
+                      ~canonical_source:Fc03_live_plan.canonical_source
+                      ~canonical_filename:Fc03_live_plan.canonical_filename
+                      source)
            else
              (match Fc03_live_cps.compile plan with
               | Error error -> Error (Fc03_live_cps.string_of_error error)
@@ -1180,12 +1228,16 @@ let compile_canonical_checked ~input_file ~source ~checked_input flagship =
        | Error error -> Error (Fc05_dispatch_plan.string_of_error error)
        | Ok plan ->
            if source <> Fc05_dispatch_plan.canonical_source then
-             Error (canonical_mismatch_message ~filename:input_file
-                      "selected fc05_dispatch_live.clog source bytes differ from the retained canonical source")
+             Error (canonical_mismatch_message ~input_file ~flagship_name:"fc05"
+                      ~canonical_source:Fc05_dispatch_plan.canonical_source
+                      ~canonical_filename:Fc05_dispatch_plan.canonical_filename
+                      source)
            else if semantic_checked_program checked_input <>
                    semantic_checked_program plan.checked_program then
-             Error (canonical_mismatch_message ~filename:input_file
-                      "selected fc05_dispatch_live.clog checked semantic structure differs")
+             Error (canonical_mismatch_message ~input_file ~flagship_name:"fc05"
+                      ~canonical_source:Fc05_dispatch_plan.canonical_source
+                      ~canonical_filename:Fc05_dispatch_plan.canonical_filename
+                      source)
            else
              (match Fc05_dispatch_cps.compile plan with
               | Error error -> Error (Fc05_dispatch_cps.string_of_error error)

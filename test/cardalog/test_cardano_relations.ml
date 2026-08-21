@@ -663,6 +663,7 @@ let test_explain_evidence_and_limitations _ =
       assert_contains ("limitation " ^ field) explanation field)
     [
       "tx_signatory_fixture_row_identity=Supported";
+      "tx_output_residual_sum_multiplicity=Deferred";
       "duplicate_rule_derivation_analysis=Deferred";
       "script_context_data_decoding=Deferred";
       "rule_query_execution=Deferred";
@@ -690,6 +691,104 @@ let test_explain_evidence_and_limitations _ =
   assert_equal "Deferred" (match value.R.limitations.duplicate_rule_derivation_analysis with
     | R.Deferred -> "Deferred" | R.Supported -> "Supported")
 
+(** {1 S3 regression — duplicate identical outputs follow SET semantics}
+
+    [tx_output] is materialized with SET semantics (declared multiplicity
+    is Set; the flagship plans validate [Checked.Set]; duplicate identical
+    tuples collapse to one admitted row with duplicate provenance). This
+    end-to-end regression runs the canonical FC01 sum policy over
+    DUPLICATE IDENTICAL outputs: the Set model must decide the policy —
+    [(ben 3); (ben 3)] sums the DISTINCT tuple (3 < 5 → reject) where a
+    bag sum (6 ≥ 5) would accept. The divergence of the on-chain residual
+    paid-value walk (which sums every occurrence — shared backend
+    fragment) is recorded as the
+    [tx_output_residual_sum_multiplicity] limitation instead of being
+    silent. *)
+let fc01_sum_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred fc01_vested(integer::out, integer::out) is semidet.\n\
+   fc01_vested(Paid, Lower) :- sum(tx_output(ben, Amount), Amount, Paid), \
+   Paid >= 5, tx_validity_lower(Lower), Lower >= 100.\n"
+
+let fc01_bounds =
+  [
+    { P.predicate = "tx_signatory"; maximum = Z.of_int 8 };
+    { P.predicate = "tx_validity_lower"; maximum = Z.of_int 1 };
+    { P.predicate = "tx_output"; maximum = Z.of_int 8 };
+    { P.predicate = "fc01_vested"; maximum = Z.of_int 1 };
+  ]
+
+let analyze_fc01 ~outputs =
+  match
+    R.analyze_source ~filename:"fc01-set.clog" ~bounds:fc01_bounds
+      ~signatories:[] ~validity_lower:(Z.of_int 100) ~outputs fc01_sum_source
+  with
+  | Ok value -> value
+  | Error error -> assert_failure (R.format_error error)
+
+let vested_rows analysis =
+  match Cabol_cardalog.Reference_executor.execute analysis with
+  | Ok result -> (
+      match
+        List.find_opt
+          (fun (relation : Cabol_cardalog.Reference_executor.relation) ->
+            relation.declaration.C.name = "fc01_vested")
+          result.Cabol_cardalog.Reference_executor.relations
+      with
+      | Some relation -> relation.rows
+      | None -> assert_failure "missing fc01_vested relation")
+  | Error error ->
+      assert_failure (Cabol_cardalog.Reference_executor.format_error error)
+
+let test_tx_output_duplicate_set_semantics _ =
+  (* Duplicate identical outputs collapse to ONE admitted row with
+     duplicate provenance — the Set materialization. *)
+  let duplicates = analyze_fc01 ~outputs:[ pkh "ben", Z.of_int 3; pkh "ben", Z.of_int 3 ] in
+  assert_equal (Z.of_int 2) duplicates.R.outputs.R.source_occurrence_count;
+  assert_equal (Z.of_int 1) duplicates.R.outputs.R.admitted_count;
+  (match duplicates.R.outputs.R.duplicates with
+   | [ duplicate ] ->
+       assert_equal (Z.of_int 1) duplicate.R.origin.R.fixture_index
+   | _ -> assert_failure "duplicate output provenance is missing");
+  (* The Set model decides the policy: the distinct tuple sums to 3 < 5, so
+     the rule yields no rows. A bag sum (3 + 3 = 6 >= 5) would accept —
+     this assertion is what a silent model change to bag semantics would
+     break. *)
+  (match vested_rows duplicates with
+   | [] -> ()
+   | rows ->
+       assert_failure
+         ("duplicate identical outputs inflated the Set sum: "
+          ^ String.concat "; "
+              (List.map
+                 (fun (row : Cabol_cardalog.Reference_executor.row) ->
+                   F.string_of_tuple row.values)
+                 rows)));
+  (* Distinct outputs sum normally (3 + 2 = 5 >= 5): the Set semantics is
+     not an under-restriction, just duplicate-collapsing. *)
+  let distinct = analyze_fc01 ~outputs:[ pkh "ben", Z.of_int 3; pkh "ben", Z.of_int 2 ] in
+  assert_equal (Z.of_int 2) distinct.R.outputs.R.admitted_count;
+  (match vested_rows distinct with
+   | [ row ] ->
+       (match row.values with
+        | [ F.Integer paid; F.Integer lower ] ->
+            assert_equal (Z.of_int 5) paid;
+            assert_equal (Z.of_int 100) lower
+        | values ->
+            assert_failure ("unexpected vested tuple: " ^ F.string_of_tuple values))
+   | [] -> assert_failure "distinct outputs did not sum to the threshold"
+   | _ -> assert_failure "distinct outputs produced more than one vested row");
+  (* The residual divergence is recorded, not silent. *)
+  let empty_outputs = analyze_fc01 ~outputs:[] in
+  assert_equal "Deferred"
+    (match empty_outputs.R.limitations.tx_output_residual_sum_multiplicity with
+     | R.Deferred -> "Deferred" | R.Supported -> "Supported");
+  assert_contains "explain names the residual sum multiplicity boundary"
+    (R.explain empty_outputs)
+    "tx_output_residual_sum_multiplicity=Deferred"
+
 let suite =
   "cardano-relations"
   >::: [
@@ -708,6 +807,8 @@ let suite =
          "nominal_tags_and_source_external_separation"
          >:: test_nominal_tags_and_source_external_separation;
          "explain_evidence_and_limitations" >:: test_explain_evidence_and_limitations;
+         "S3 tx_output duplicate identical outputs follow Set semantics"
+         >:: test_tx_output_duplicate_set_semantics;
        ]
 
 let () = run_test_tt_main suite
