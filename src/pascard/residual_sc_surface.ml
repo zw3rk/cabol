@@ -1,4 +1,4 @@
-(** W8/W11: PasCard residual SC surface forms → Residual_sc_pred.
+(** W8/W11: PasCard residual SC surface → Residual_sc_pred.
 
     Residual-SC-only programs (line surface; not full Menhir):
 
@@ -13,10 +13,26 @@
     - unknown non-comment lines → hard error (not silent ignore)
     - reject → hard error on residual SC route
     - malformed ints → hard error
-    - multi signer → residual And (not find_map collapse) *)
+    - multi signer → residual And (not find_map collapse)
+
+    The line-DSL CORE — hex decoding, the [MODE] directive, the mint/purity
+    guards, and the fragment plumbing of the shared compile routes — lives
+    in [Cabol_backend.Residual_line_dsl], shared with the AdaBasic and
+    CardaLog forks (adversarial review S5). This file is the PasCard
+    dialect: its grammar, its keyword spellings, and thin wrappers.
+
+    2026-08-21 (review S2/S4/S6):
+    - the honesty stamp is selected by a parsed [MODE RESIDUAL] /
+      [MODE FIXTURE-RESIDUAL] directive, never by comment text;
+    - a minting leg mixed with a spending leg is a located refusal naming
+      both requirements — the residual route refuses exactly what the
+      structured lower refuses, so no requirement is ever silently dropped;
+    - unsupported combinations come back as located diagnostics, never as
+      escaping [Invalid_argument]. *)
 
 module R = Cabol_backend.Residual_sc_pred
 module Arts = Cabol_backend.Backend_artifacts
+module Dsl = Cabol_backend.Residual_line_dsl
 
 type leg =
   | Signer of string
@@ -38,45 +54,35 @@ type leg =
 
 type parse_result =
   | Not_residual
-  | Residual of leg list
+  | Residual of Dsl.mode_directive option * leg list
   | Residual_error of string * int option
       (** Message plus the 1-based source line it is about, when the failure
           is about a particular line. Whole-program failures ("no accept
           line") legitimately have none. *)
 
-let decode_hex (value : string) : bytes option =
-  let n = String.length value in
-  if n = 0 || n mod 2 <> 0 then None
-  else
-    try
-      Some
-        (Bytes.init (n / 2) (fun index ->
-             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
-    with _ -> None
+(* The PasCard dialect's spelling of each leg class, for the shared purity
+   messages. *)
+let pascard_fe : Dsl.fe =
+  {
+    Dsl.fe_id = "pascard";
+    fe_language_version = "0.1.0-rc1";
+    fe_diag_code = "PC-RESIDUAL-SC";
+    fe_filename = "pascard-residual-sc.pascard";
+    fe_leg_name =
+      (function
+        | Dsl.Leg_signer -> "require-tx-signed-by"
+        | Dsl.Leg_valid -> "require-tx-lower-bound"
+        | Dsl.Leg_paid -> "require-tx-value-paid-to"
+        | Dsl.Leg_count -> "require-tx-signer-count"
+        | Dsl.Leg_mint -> "require-mints-one/require-authority"
+        | Dsl.Leg_redeemer -> "require-tx-redeemer-message/require-tx-redeemer-sha256"
+        | Dsl.Leg_always_accept -> "require-always-accept"
+        | Dsl.Leg_datum_deadline -> "require-tx-lower-bound datum-deadline"
+        | Dsl.Leg_datum_bound -> "datum-bound requirements");
+  }
 
-let strip_q s =
-  let n = String.length s in
-  if n >= 2 && ((s.[0] = '"' && s.[n - 1] = '"') || (s.[0] = '\'' && s.[n - 1] = '\''))
-  then String.sub s 1 (n - 2)
-  else s
-
-let contains_quote s =
-  String.contains s '"' || String.contains s '\''
-
-let properly_quoted s =
-  let n = String.length s in
-  if n < 2 then false
-  else
-    let quote = s.[0] in
-    let matching_end = (quote = '"' || quote = '\'') && s.[n - 1] = quote in
-    if not matching_end then false
-    else
-      let rec no_inner_quote i =
-        if i >= n - 1 then true
-        else if s.[i] = '"' || s.[i] = '\'' then false
-        else no_inner_quote (i + 1)
-      in
-      no_inner_quote 1
+let strip_q = Dsl.strip_q_any
+let decode_hex = Dsl.decode_hex
 
 let reserved_tokens =
   [
@@ -155,6 +161,7 @@ let reserved_tokens =
     "require-tx-redeemer-message";
     "require-tx-redeemer-sha256";
     "require-always-accept";
+    "mode";
   ]
 
 let operator_tokens =
@@ -184,6 +191,22 @@ let operator_tokens =
   ]
 
 let validate_authorized_token token =
+  let contains_quote s = String.contains s '"' || String.contains s '\'' in
+  let properly_quoted s =
+    let n = String.length s in
+    if n < 2 then false
+    else
+      let quote = s.[0] in
+      let matching_end = (quote = '"' || quote = '\'') && s.[n - 1] = quote in
+      if not matching_end then false
+      else
+        let rec no_inner_quote i =
+          if i >= n - 1 then true
+          else if s.[i] = '"' || s.[i] = '\'' then false
+          else no_inner_quote (i + 1)
+        in
+        no_inner_quote 1
+  in
   if contains_quote token && not (properly_quoted token) then
     Some
       (Printf.sprintf
@@ -291,6 +314,19 @@ let first_duplicate xs =
   in
   loop [] xs
 
+(** The PasCard spelling of a MODE line: [MODE <argument>], two or more
+    whitespace-separated tokens whose first is [mode] case-insensitively.
+    Everything after the keyword is handed to the shared validator, so
+    [MODE] alone and [MODE nonsense] are located errors rather than silently
+    ignored lines. *)
+let mode_argument (text : string) : string option =
+  match split_words text with
+  | [] -> None
+  | keyword :: _ ->
+      if String.equal (String.lowercase_ascii keyword) "mode" then
+        Some (String.trim (String.concat " " (List.tl (split_words text))))
+      else None
+
 let is_residual_candidate line =
   let low = String.lowercase_ascii line in
   String.starts_with ~prefix:"require-tx-" low
@@ -334,6 +370,16 @@ let validate_signer_count ~(threshold : int) ~(authorized : string list) :
              threshold (List.length authorized))
     | None -> None
 
+let leg_class_of = function
+  | Signer _ -> Some Dsl.Leg_signer
+  | Signer_count _ -> Some Dsl.Leg_count
+  | Valid _ -> Some Dsl.Leg_valid
+  | Paid _ -> Some Dsl.Leg_paid
+  | Mint_one | Authority _ -> Some Dsl.Leg_mint
+  | Redeemer_message _ | Redeemer_sha256 _ -> Some Dsl.Leg_redeemer
+  | Always_accept -> Some Dsl.Leg_always_accept
+  | Valid_from_datum -> Some Dsl.Leg_datum_deadline
+
 let parse_legs (src : string) : parse_result =
   let stripped, block_comment_error =
     match strip_block_comments src with
@@ -349,7 +395,24 @@ let parse_legs (src : string) : parse_result =
     |> List.mapi (fun index text -> (index + 1, String.trim text))
     |> List.filter (fun (_, text) -> not (is_comment text))
   in
+  (* S4: pull the MODE directive out before the grammar runs, so a MODE line
+     is a directive of this surface (parsed, at most one) rather than an
+     unknown line, and no comment ever selects the stamp. *)
+  let lines, directive, mode_error =
+    match Dsl.scan_mode_lines ~mode_argument lines with
+    | Dsl.Mode_scan_error (msg, line) ->
+        (* Keep the lines: candidacy below must still see the residual
+           requirements, and [err] already holds the directive's refusal so
+           the grammar loop will not run. *)
+        (lines, None, Some (msg, Some line))
+    | Dsl.Mode_scan_ok (kept, directive) -> (kept, directive, None)
+  in
   let legs = ref [] in
+  let leg_lines = ref [] in
+  let push leg lineno =
+    legs := leg :: !legs;
+    leg_lines := lineno :: !leg_lines
+  in
   let residual_kw = ref false in
   let program_seen = ref false in
   let params_seen = ref false in
@@ -363,6 +426,7 @@ let parse_legs (src : string) : parse_result =
      line is where a reader would look, but the parser only learns of it at
      EOF, so it is reported without a line rather than with a wrong one. *)
   let err = ref (Option.map (fun msg -> (msg, None)) block_comment_error) in
+  if mode_error <> None && !err = None then err := mode_error;
   let residual_candidate =
     List.exists (fun (_, text) -> is_residual_candidate text) lines
   in
@@ -512,17 +576,17 @@ let parse_legs (src : string) : parse_result =
             when String.lowercase_ascii a = "require-tx-lower-bound"
                  && String.lowercase_ascii d = "datum-deadline" ->
               residual_body_started ();
-              if !err = None then legs := Valid_from_datum :: !legs
+              if !err = None then push Valid_from_datum lineno
           | [ a ] when String.lowercase_ascii a = "require-always-accept" ->
               residual_body_started ();
-              if !err = None then legs := Always_accept :: !legs
+              if !err = None then push Always_accept lineno
           | [ a; hex ]
             when String.lowercase_ascii a = "require-tx-redeemer-sha256" -> (
               residual_body_started ();
               if !err = None then
                 let hex = strip_q hex in
                 match decode_hex hex with
-                | Some _ -> legs := Redeemer_sha256 hex :: !legs
+                | Some _ -> push (Redeemer_sha256 hex) lineno
                 | None ->
                     set_error
                       "residual SC surface: require-tx-redeemer-sha256 expects \
@@ -539,14 +603,14 @@ let parse_legs (src : string) : parse_result =
                 if n >= 2
                    && ((joined.[0] = '"' && joined.[n - 1] = '"')
                       || (joined.[0] = '\'' && joined.[n - 1] = '\''))
-                then legs := Redeemer_message (String.sub joined 1 (n - 2)) :: !legs
+                then push (Redeemer_message (String.sub joined 1 (n - 2))) lineno
                 else
                   set_error
                     "residual SC surface: require-tx-redeemer-message expects \
                      a quoted message")
           | [ a ] when String.lowercase_ascii a = "require-mints-one" ->
               residual_body_started ();
-              if !err = None then legs := Mint_one :: !legs
+              if !err = None then push Mint_one lineno
           | [ a; tx; index ] when String.lowercase_ascii a = "require-authority"
             -> (
               residual_body_started ();
@@ -554,7 +618,7 @@ let parse_legs (src : string) : parse_result =
                 let tx_id = strip_q tx in
                 match int_of_string_opt index with
                 | Some value when value >= 0 && tx_id <> "" ->
-                    legs := Authority (tx_id, value) :: !legs
+                    push (Authority (tx_id, value)) lineno
                 | _ ->
                     set_error
                       "residual SC surface: require-authority expects \
@@ -564,7 +628,7 @@ let parse_legs (src : string) : parse_result =
               if !err = None then
                 (match validate_authorized_token b with
                 | Some msg -> set_error msg
-                | None -> legs := Signer (strip_q b) :: !legs)
+                | None -> push (Signer (strip_q b)) lineno)
           | a :: threshold_token :: authorized
             when String.lowercase_ascii a = "require-tx-signer-count" ->
               residual_body_started ();
@@ -590,8 +654,7 @@ let parse_legs (src : string) : parse_result =
                           match validate_signer_count ~threshold ~authorized with
                           | Some msg -> set_error msg
                           | None ->
-                              legs :=
-                                Signer_count (threshold, authorized) :: !legs)))
+                              push (Signer_count (threshold, authorized)) lineno)))
           | a :: [] when String.lowercase_ascii a = "require-tx-signer-count" ->
               residual_body_started ();
               if !err = None then (
@@ -615,7 +678,7 @@ let parse_legs (src : string) : parse_result =
                 else (
                   lower_bound_seen := true;
                   match int_of_string_opt b with
-                  | Some n -> legs := Valid n :: !legs
+                  | Some n -> push (Valid n) lineno
                   | None ->
                       set_error
                         (Printf.sprintf
@@ -631,7 +694,7 @@ let parse_legs (src : string) : parse_result =
                 else (
                   value_paid_to_seen := true;
                   match int_of_string_opt c with
-                  | Some n -> legs := Paid (strip_q b, n) :: !legs
+                  | Some n -> push (Paid (strip_q b, n)) lineno
                   | None ->
                       set_error
                         (Printf.sprintf
@@ -654,7 +717,8 @@ let parse_legs (src : string) : parse_result =
     match !err with
     | Some (msg, line) -> Residual_error (msg, line)
     | None ->
-      let legs = List.rev !legs in
+      let numbered = List.rev (List.combine !legs !leg_lines) in
+      let legs = List.map fst numbered in
       let mixed_with =
         List.find_map
           (function
@@ -669,6 +733,55 @@ let parse_legs (src : string) : parse_result =
             | Always_accept -> Some "require-always-accept"
             | Valid_from_datum -> Some "require-tx-lower-bound")
           legs
+      in
+      (* S2: a minting leg mixed with anything else is refused HERE, naming
+         both requirements and pointing at the line of the requirement that
+         would otherwise be silently dropped. The structured lower has always
+         refused this mix; the residual route must refuse exactly the same
+         programs, never drop a requirement. *)
+      let mint_mix () =
+        let has_mint =
+          List.exists (function Mint_one | Authority _ -> true | _ -> false) legs
+        in
+        if not has_mint then None
+        else
+          let offending =
+            List.find_opt
+              (fun (leg, _) ->
+                 match leg with
+                 | Mint_one | Authority _ | Signer_count _ -> false
+                 | _ -> true)
+              numbered
+          in
+          match offending with
+          | None -> None
+          | Some (leg, line) ->
+              let class_of =
+                match leg_class_of leg with
+                | Some (Dsl.Leg_mint | Dsl.Leg_count) -> Dsl.Leg_signer
+                | Some other -> other
+                | None -> Dsl.Leg_signer
+              in
+              Some
+                ( Dsl.mint_mix_message pascard_fe ~offending:class_of,
+                  Some line )
+      in
+      (* S6: an always-accept leg states no condition; the old route let it
+         reach the compiler and crashed there. Refuse here, at the leg that
+         cannot keep company. *)
+      let always_mix () =
+        if not (List.mem Always_accept legs) then None
+        else
+          let other =
+            List.find_opt
+              (fun (leg, _) ->
+                 match leg with Always_accept | Signer_count _ -> false | _ -> true)
+              numbered
+          in
+          match other with
+          | None -> None
+          | Some (_, line) ->
+              Some (Dsl.always_accept_mix_message pascard_fe, Some line)
       in
         if not !program_seen then
           Residual_error
@@ -691,215 +804,103 @@ let parse_legs (src : string) : parse_result =
                      mixed with %s"
                     keyword,
                   None )
-          | None -> Residual legs
-        else if !residual_kw && legs <> [] then Residual legs
-        else if !residual_kw && legs = [] then
-          Residual_error
-            ("residual SC surface: residual keywords but no valid legs", None)
-        else Not_residual
+          | None -> Residual (directive, legs)
+        else
+          match mint_mix () with
+          | Some (msg, line) -> Residual_error (msg, line)
+          | None ->
+              (match always_mix () with
+               | Some (msg, line) -> Residual_error (msg, line)
+               | None ->
+                   if !residual_kw && legs <> [] then Residual (directive, legs)
+                   else if !residual_kw && legs = [] then
+                     Residual_error
+                       ("residual SC surface: residual keywords but no valid legs", None)
+                   else Not_residual)
 
 (** Compile the FC04 minting legs into one residual; they compose through the
     fragment success continuation and the purpose gate excludes Spending.
     No author MAX: the mint Value / input list is walked until null. *)
 let compile_mint ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail message = invalid_arg ("pascard residual SC minting: " ^ message) in
-  let loc line =
-    { Cabol_common.Ast.filename = "pascard-residual-sc.pascard";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function
-    | Ok value -> value
-    | Error error -> fail (Fragment.error_message error)
-  in
-  let scope = get (Fragment.scope "pascard-fc04-mint") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc04-accept" 1)) in
-  let with_mint inner =
-    if not (List.exists (function Mint_one -> true | _ -> false) legs) then inner
-    else
-      get
-        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ?max_policies:None ~site:(site "fc04-mint-one" 2)
-           ~reject:"pascard: policy must mint exactly one token" ~success:inner)
-  in
-  let with_authority inner =
-    match
-      List.find_map
-        (function Authority (tx, ix) -> Some (tx, ix) | _ -> None) legs
-    with
-    | None -> inner
-    | Some (tx_id, index) ->
-        get
-          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
-             ~site:(site "fc04-authority" 3)
-             ~reject:"pascard: authority reference must be spent exactly once"
-             ~success:inner)
-  in
-  let fragment = with_authority (with_mint success) in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"pascard-fc04-mint"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "pascard"; language_version = "0.1.0-rc1";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "pascard"; language_version = "0.1.0-rc1";
-      purpose = Some Cabol_kernel.Script_context.Minting;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
+  (* Nothing may be dropped on the way here: the parse refuses every mint
+     mix, and the wrapper re-checks so a future grammar change cannot bring
+     a dropped requirement back silently (S2). *)
+  match
+    List.find_opt (function Mint_one | Authority _ -> false | _ -> true) legs
+  with
+  | Some leg ->
+      let class_of =
+        match leg_class_of leg with
+        | Some c -> c
+        | None -> Dsl.Leg_signer
+      in
+      Dsl.error_outcome ~code:"PC-RESIDUAL-SC" ~language_id:"pascard"
+        (Dsl.mint_mix_message pascard_fe ~offending:class_of)
+  | None ->
+      let mint_one = List.mem Mint_one legs in
+      let authority =
+        List.find_map (function Authority (tx, ix) -> Some (tx, ix) | _ -> None) legs
+      in
+      Dsl.compile_mint_route pascard_fe ~residual_mode ~mint_one ~authority ()
 
 (** FC02: exact redeemer message conjoined with the signer legs. *)
 let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail m = invalid_arg ("pascard residual SC redeemer: " ^ m) in
-  let loc line =
-    { Cabol_common.Ast.filename = "pascard-residual-sc.pascard";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
   if
     List.exists
       (function Valid _ | Paid _ | Signer_count (_, _) -> true | _ -> false)
       legs
   then
-    fail
+    Dsl.error_outcome ~code:"PC-RESIDUAL-SC" ~language_id:"pascard"
       "require-tx-redeemer-message composes with require-tx-signed-by only; \
        lower-bound, value-paid-to, and signer-count are not yet wired to this \
-       route";
-  let scope = get (Fragment.scope "pascard-fc02-redeemer") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc02-accept" 1)) in
-  let with_signers inner =
-    List.fold_left
-      (fun (acc, i) leg ->
-        match leg with
-        | Signer pkh ->
-            ( get
-                (Fragment.signer_present ~scope ~context_var:"ctx"
-                   ~pkh:(Bytes.of_string pkh)
-                   ~site:(site (Printf.sprintf "fc02-signer-%d" i) (i + 1))
-                   ~reject:"pascard: required signer is absent" ~success:acc),
-              i + 1 )
-        | _ -> (acc, i))
-      (inner, 0) legs
-    |> fst
-  in
-  let inner = with_signers success in
-  let fragment =
-    match
-      (List.find_map (function Redeemer_message m -> Some m | _ -> None) legs,
-       List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs)
-    with
+       route"
+  else
+    let signers =
+      List.filter_map (function Signer p -> Some p | _ -> None) legs
+    in
+    let message =
+      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
+    in
+    let sha256 =
+      List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs
+    in
+    match (message, sha256) with
     | Some _, Some _ ->
-        fail
+        Dsl.error_outcome ~code:"PC-RESIDUAL-SC" ~language_id:"pascard"
           "require-tx-redeemer-message and require-tx-redeemer-sha256 cannot \
            be combined"
-    | None, Some hex ->
-        let digest =
-          match decode_hex hex with
-          | Some v -> v
-          | None -> fail "require-tx-redeemer-sha256 digest is not valid hex"
-        in
-        get
-          (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
-             ~site:(site "fc06-hashlock" 1)
-             ~reject:"pascard: preimage does not open the hashlock"
-             ~success:inner)
-    | None, None -> inner
+    | _, Some hex -> (
+        match decode_hex hex with
+        | Some digest ->
+            Dsl.compile_redeemer_route pascard_fe ~residual_mode ~signers
+              ~digest ()
+        | None ->
+            Dsl.error_outcome ~code:"PC-RESIDUAL-SC" ~language_id:"pascard"
+              "require-tx-redeemer-sha256 digest is not valid hex")
     | Some message, None ->
-        get
-          (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
-             ~message:(Bytes.of_string message) ~site:(site "fc02-redeemer" 1)
-             ~reject:"pascard: redeemer message does not match" ~success:inner)
-  in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"pascard-fc02-redeemer"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "pascard"; language_version = "0.1.0-rc1";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "pascard"; language_version = "0.1.0-rc1";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
+        Dsl.compile_redeemer_route pascard_fe ~residual_mode ~signers ~message ()
+    | None, None ->
+        (* Unreachable today — the parse only builds a redeemer leg when a
+           redeemer keyword is present — but refusing beats crashing. *)
+        Dsl.error_outcome ~code:"PC-RESIDUAL-SC" ~language_id:"pascard"
+          "require-tx-redeemer-message composes with require-tx-signed-by only"
 
 (** W10-D008: deadline projected from the Spending datum, conjoined with the
     signer legs. *)
 let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail m = invalid_arg ("pascard residual SC datum deadline: " ^ m) in
-  let loc line =
-    { Cabol_common.Ast.filename = "pascard-residual-sc";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
   if List.exists (function Paid _ -> true | _ -> false) legs then
-    fail "require-tx-lower-bound datum-deadline composes with require-tx-signed-by only; value-paid-to is not yet wired to this route";
-  let scope = get (Fragment.scope "pascard-fc01-datum-deadline") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc01-accept" 1)) in
-  let with_signers inner =
-    List.fold_left
-      (fun (acc, i) leg ->
-        match leg with
-        | Signer pkh ->
-            ( get
-                (Fragment.signer_present ~scope ~context_var:"ctx"
-                   ~pkh:(Bytes.of_string pkh)
-                   ~site:(site (Printf.sprintf "fc01-signer-%d" i) (i + 1))
-                   ~reject:"pascard: required signer is absent" ~success:acc),
-              i + 1 )
-        | _ -> (acc, i))
-      (inner, 0) legs
-    |> fst
-  in
-  let fragment =
-    get
-      (Fragment.validity_lower_at_least_datum_deadline ~scope ~context_var:"ctx"
-         ~site:(site "fc01-datum-deadline" 1)
-         ~reject:"pascard: validity lower bound is before the datum deadline"
-         ~success:(with_signers success))
-  in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"pascard-fc01-datum-deadline"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "pascard"; language_version = "0.1.0-rc1";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "pascard"; language_version = "0.1.0-rc1";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
+    Dsl.error_outcome ~code:"PC-RESIDUAL-SC" ~language_id:"pascard"
+      "require-tx-lower-bound datum-deadline composes with require-tx-signed-by \
+       only; value-paid-to is not yet wired to this route"
+  else
+    let signers =
+      List.filter_map (function Signer p -> Some p | _ -> None) legs
+    in
+    Dsl.compile_datum_deadline_route pascard_fe
+      ~filename:(Some "pascard-residual-sc")
+      ~residual_mode ~signers ()
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
@@ -907,9 +908,10 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     compile_datum_deadline ~residual_mode legs
   else if List.mem Always_accept legs then
     if List.exists (function Always_accept -> false | _ -> true) legs then
-      invalid_arg
-        "pascard residual SC: require-always-accept states no condition and \
-         cannot be combined with other requirements"
+      (* S6: the old route raised Invalid_argument here and crashed the CLI.
+         The parse now refuses this mix with a line; this is the backstop. *)
+      Dsl.error_outcome ~code:"PC-RESIDUAL-SC" ~language_id:"pascard"
+        (Dsl.always_accept_mix_message pascard_fe)
     else R.compile_accept_all ~residual_mode ()
   else if
     List.exists
@@ -925,7 +927,7 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
   match
     List.find_map
       (function Signer_count (threshold, authorized) ->
-        Some (threshold, authorized) | _ -> None)
+         Some (threshold, authorized) | _ -> None)
       legs
   with
   | Some (threshold, authorized) ->
@@ -940,21 +942,6 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
       let valid = List.find_map (function Valid n -> Some n | _ -> None) legs in
       R.compile_residual_sc_legs ~residual_mode ~signers ?deadline:valid ?paid ()
 
-let contains_ci hay needle =
-  let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in
-  let nh = String.length h and nn = String.length n in
-  let rec scan i =
-    if i + nn > nh then false
-    else if String.sub h i nn = n then true
-    else scan (i + 1)
-  in
-  nn = 0 || scan 0
-
-let mode_of_src (src : string) : Arts.residual_mode =
-  if contains_ci src "fixture-residual" || contains_ci src "mode: fixture" then
-    Arts.Fixture_residual
-  else Arts.Residual
-
 (** Build the rejection diagnostic.
 
     [line] is attached as the primary span when the failure is about a
@@ -965,22 +952,8 @@ let mode_of_src (src : string) : Arts.residual_mode =
     narrowing to a column would claim precision the parser does not have. *)
 let error_outcome ?line ?(filename = "") msg :
     Cabol_backend.Compile.compile_outcome =
-  let primary =
-    Option.map
-      (fun line : Cabol_backend.Diagnostic.loc ->
-        { filename; line_start = line; line_end = line; col_start = 1;
-          col_end = 1 })
-      line
-  in
-  {
-    artifacts = None;
-    diagnostics =
-      [
-        Cabol_backend.Diagnostic.error ~code:"PC-RESIDUAL-SC" ~message:msg
-          ?primary ~language_id:"pascard"
-          ~origin:Cabol_backend.Diagnostic.Parser ();
-      ];
-  }
+  Dsl.error_outcome ~code:"PC-RESIDUAL-SC" ~language_id:"pascard" ?line
+    ~filename msg
 
 type classification =
   | Classified_not_residual
@@ -993,13 +966,15 @@ let classify ?residual_mode
   match parse_legs src with
   | Not_residual -> Classified_not_residual
   | Residual_error (msg, line) -> Classified_error (msg, line)
-  | Residual legs -> (
+  | Residual (directive, legs) -> (
       match purpose with
-      | Some Cabol_kernel.Script_context.Spending | None ->
-          let residual_mode =
-            match residual_mode with Some mode -> mode | None -> mode_of_src src
-          in
-          Classified_residual (residual_mode, legs)
+      | Some Cabol_kernel.Script_context.Spending | None -> (
+          (* S4: the stamp comes from an explicit caller flag and/or the
+             source's MODE directive — never from comment text. A flag that
+             disagrees with the directive is a located refusal. *)
+          match Dsl.resolve_mode ~caller:residual_mode ~directive with
+          | Error (msg, line) -> Classified_error (msg, line)
+          | Ok residual_mode -> Classified_residual (residual_mode, legs))
       | Some unsupported ->
           Classified_error
             ( Printf.sprintf

@@ -9312,6 +9312,99 @@ let test_w11b_singleton_residual_duplicates _ =
       "program U\nrequire-tx-value-paid-to bob 2\nrequire-tx-value-paid-to alice 1\naccept\n";
     ]
 
+(** Adversarial review 2026-08-21 S2: the residual/fixture route refused to
+    drop a signer requirement silently. [require-tx-signed-by] +
+    [require-mints-one] used to compile with the signer absent from the UPLC
+    (the mint builder covered only Signer_count in its mix guard); it is now
+    a located refusal naming BOTH requirements, with or without the old
+    comment marker, via the parsed MODE directive or the default route. The
+    structured lower has always refused the same program ("minting
+    predicates compose with each other only"). *)
+let test_adv0821_s2_mint_mix_refused _ =
+  (* The mode may arrive as the legacy comment (no longer load-bearing), the
+     parsed directive, or neither — every path refuses the mix. *)
+  let sources =
+    [
+      "program V\n# mode: fixture\nrequire-tx-signed-by ben\nrequire-mints-one\naccept\n";
+      "program V\nmode fixture-residual\nrequire-tx-signed-by ben\nrequire-mints-one\naccept\n";
+      "program V\nrequire-tx-signed-by ben\nrequire-authority \"tx\" 0\naccept\n";
+    ]
+  in
+  List.iter
+    (fun source ->
+       assert_public_residual_error ~source
+         ~message:"cannot be mixed with require-tx-signed-by")
+    sources;
+  (* Mint-only still compiles, and still stamps what the directive says. *)
+  let mint_only =
+    Pascard.compile_source
+      "program One\nmode fixture-residual\nrequire-mints-one\naccept\n"
+  in
+  assert_artifacts_ok ~label:"adv0821 mint-only compile" mint_only;
+  (match mint_only.artifacts with
+  | None -> assert_failure "adv0821: mint-only artifacts"
+  | Some a ->
+      assert_bool "adv0821 mint-only FIXTURE-RESIDUAL stamp"
+        (a.residual_mode = Some Backend_artifacts.Fixture_residual));
+  (* Any signer-checking route that does compile keeps the signer bytes in
+     the emitted UPLC — nothing is dropped on the way to the chain. *)
+  let signer_route =
+    Pascard.compile_source
+      "program V\nmode fixture-residual\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n"
+  in
+  assert_artifacts_ok ~label:"adv0821 signer route compile" signer_route;
+  (match signer_route.artifacts with
+  | None -> assert_failure "adv0821: signer route artifacts"
+  | Some a ->
+      assert_bool "adv0821 signer bytes present in UPLC"
+        (contains_substr a.uplc_text "#62656e"))
+
+(** Adversarial review 2026-08-21 S6: [require-always-accept] mixed with
+    another requirement under the fixture marker crashed the CLI with a raw
+    [Invalid_argument]. It is now a located refusal. *)
+let test_adv0821_s6_always_accept_mix_located _ =
+  assert_public_residual_error
+    ~source:
+      "program V\n# mode: fixture\nrequire-always-accept\nrequire-tx-signed-by ben\naccept\n"
+    ~message:"require-always-accept states no condition";
+  assert_public_residual_error
+    ~source:"program V\nrequire-always-accept\nrequire-tx-lower-bound 5\naccept\n"
+    ~message:"require-always-accept states no condition"
+
+(** Adversarial review 2026-08-21 S4: the honesty stamp is selected by a
+    parsed MODE directive, never by comment text. A copied comment string
+    must no longer flip the artifact class. *)
+let test_adv0821_s4_mode_directive_not_comments _ =
+  (* The directive stamps FIXTURE-RESIDUAL. *)
+  let directive =
+    Pascard.compile_source
+      "program V\nmode fixture-residual\nrequire-tx-signed-by ben\naccept\n"
+  in
+  (match directive.artifacts with
+  | None -> assert_failure "adv0821 S4: directive compile artifacts"
+  | Some a ->
+      assert_bool "adv0821 MODE FIXTURE-RESIDUAL stamp"
+        (a.residual_mode = Some Backend_artifacts.Fixture_residual));
+  (* The same comment text that used to flip the stamp now compiles as a
+     plain Residual — pin the fix. *)
+  let comment_only =
+    Pascard.compile_source
+      "program V\n# mode: fixture\n# fixture-residual\nrequire-tx-signed-by ben\naccept\n"
+  in
+  (match comment_only.artifacts with
+  | None -> assert_failure "adv0821 S4: comment-only compile artifacts"
+  | Some a ->
+      assert_bool "adv0821 comment no longer flips the stamp"
+        (a.residual_mode = Some Backend_artifacts.Residual));
+  (* Malformed and duplicated directives are located errors. *)
+  assert_public_residual_error
+    ~source:"program V\nmode nonsense\nrequire-tx-signed-by ben\naccept\n"
+    ~message:"MODE";
+  assert_public_residual_error
+    ~source:
+      "program V\nmode residual\nmode fixture-residual\nrequire-tx-signed-by ben\naccept\n"
+    ~message:"multiple MODE directives"
+
 let test_w11_residual_sc_multi_signer_and _ =
   let src =
     "program U\nrequire-tx-signed-by alice\nrequire-tx-signed-by bob\naccept\n"
@@ -10386,6 +10479,12 @@ let suite =
          >:: test_w11_signer_count_validation;
          "W11-B signer-count mixed-form diagnostics"
          >:: test_w11_signer_count_mixed_forms;
+         "adv0821 S2: residual mint mix refused, mint-only compiles, signer bytes kept"
+         >:: test_adv0821_s2_mint_mix_refused;
+         "adv0821 S6: always-accept mix is a located refusal"
+         >:: test_adv0821_s6_always_accept_mix_located;
+         "adv0821 S4: MODE directive selects the stamp, comments do not"
+         >:: test_adv0821_s4_mode_directive_not_comments;
          "W11-B signer-count token validation"
          >:: test_w11b_signer_count_token_validation;
 
