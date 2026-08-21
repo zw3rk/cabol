@@ -88,6 +88,11 @@ type limitations = {
   tx_validity_lower_fixture_row_identity : semantic_status;
   tx_output_fixture_row_identity : semantic_status;
   tx_redeemer_int_fixture_row_identity : semantic_status;
+  (* [Deferred]: the on-chain residual paid-value walk sums every output
+     occurrence while this model materializes tx_output as a Set; duplicate
+     identical outputs therefore diverge (model < chain) until the shared
+     fragment gains a distinct-pair sum walk. *)
+  tx_output_residual_sum_multiplicity : semantic_status;
   duplicate_rule_derivation_analysis : semantic_status;
   script_context_data_decoding : semantic_status;
   rule_query_execution : semantic_status;
