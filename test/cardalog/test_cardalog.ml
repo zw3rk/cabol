@@ -5418,7 +5418,7 @@ let test_w11_b_surface_signer_count _ =
     (Eval_reference.is_failure ev_one);
   assert_bool "W11-B count ignores unauthorized signer"
     (Eval_reference.is_failure ev_unauthorized);
-  let fixture_out = Surface.compile (source ^ "% mode: fixture\n") in
+  let fixture_out = Surface.compile (source ^ "mode(fixture_residual).\n") in
   match fixture_out.artifacts with
   | None -> assert_failure "W11-B fixture-residual count artifacts"
   | Some fixture_arts ->
@@ -5486,6 +5486,47 @@ let assert_surface_residual_syntax_error ~label source =
   assert_bool (label ^ ": CLOG-RESIDUAL-SC diagnostic")
     (List.exists
        (fun d -> String.equal d.Diagnostic.code "CLOG-RESIDUAL-SC")
+       out.diagnostics)
+
+(* ------------------------------------------------------------------ *)
+(* Adversarial review 2026-08-21: the MODE directive selects the stamp
+   (S4 — a copied comment no longer flips the artifact class), and an
+   always_accept mix is a located refusal instead of an Invalid_argument
+   crash (S6).                                                        *)
+(* ------------------------------------------------------------------ *)
+
+let test_adv0821_mode_directive_not_comments _ =
+  let base = "tx_signed_by(ben).\ntx_lower_bound(1000).\n" in
+  let directive = Surface.compile (base ^ "mode(fixture_residual).\n") in
+  (match directive.artifacts with
+  | None -> assert_failure "adv0821: directive compile artifacts"
+  | Some a ->
+      assert_equal (Some Backend_artifacts.Fixture_residual) a.residual_mode);
+  (* The comment text that used to flip the stamp now compiles as a plain
+     Residual — pin the fix. *)
+  let comment = Surface.compile (base ^ "% mode: fixture\n% fixture-residual\n") in
+  (match comment.artifacts with
+  | None -> assert_failure "adv0821: comment-only compile artifacts"
+  | Some a ->
+      assert_equal (Some Backend_artifacts.Residual) a.residual_mode);
+  (* A malformed or duplicated directive is a located error. *)
+  assert_surface_residual_syntax_error ~label:"adv0821 malformed MODE"
+    (base ^ "mode(nonsense).\n");
+  assert_surface_residual_syntax_error ~label:"adv0821 duplicate MODE"
+    (base ^ "mode(residual).\nmode(fixture_residual).\n")
+
+let test_adv0821_always_accept_mix_located _ =
+  (* always_accept states no condition; mixed with a signer fact this used
+     to escape try_compile as a raw Invalid_argument. Now: a located
+     CLOG-RESIDUAL-SC refusal. *)
+  let out = Surface.compile "always_accept.\ntx_signed_by(ben).\n" in
+  assert_bool "adv0821: no artifacts" (out.artifacts = None);
+  assert_bool "adv0821: located refusal"
+    (List.exists
+       (fun d ->
+          String.equal d.Diagnostic.code "CLOG-RESIDUAL-SC"
+          && contains_substr (String.lowercase_ascii d.Diagnostic.message)
+               "always_accept states no condition")
        out.diagnostics)
 
 let test_w11_b_surface_residual_statement_boundaries _ =
@@ -5778,7 +5819,7 @@ let test_c7_datum_bound_one_artifact_many_contexts _ =
           (c7_vesting_context ~beneficiary:"ben" ~deadline:5000
              ~signatories:[ "ben" ] ~validity_lower:5000)));
   (* The datum-bound route still honours the fixture-residual marker. *)
-  let fixture_out = Surface.compile (c7_datum_source ^ "% mode: fixture\n") in
+  let fixture_out = Surface.compile (c7_datum_source ^ "mode(fixture_residual).\n") in
   (match fixture_out.artifacts with
   | None -> assert_failure "C7 fixture-residual artifacts"
   | Some fixture_arts ->
@@ -5986,7 +6027,7 @@ let test_record_view_one_artifact_many_datums _ =
           (record_vesting_context ~beneficiary:"ben" ~deadline:5000
              ~signatories:[ "ben" ] ~validity_lower:5000)));
   (* The record view keeps the fixture-residual marker semantics. *)
-  let fixture_out = Surface.compile (record_vesting_source ^ "% mode: fixture\n") in
+  let fixture_out = Surface.compile (record_vesting_source ^ "mode(fixture_residual).\n") in
   (match fixture_out.artifacts with
   | None -> assert_failure "record fixture-residual artifacts"
   | Some fixture_arts ->
@@ -6569,7 +6610,7 @@ let test_narrowing_design_example_one_artifact_many_datums _ =
           (record_vesting_context ~beneficiary:"ben" ~deadline:5000
              ~signatories:[ "ben" ] ~validity_lower:5000)));
   let fixture_out =
-    Surface.compile (narrowing_vesting_source ^ "% mode: fixture\n")
+    Surface.compile (narrowing_vesting_source ^ "mode(fixture_residual).\n")
   in
   (match fixture_out.artifacts with
   | None -> assert_failure "narrowing fixture-residual artifacts"
@@ -7767,6 +7808,10 @@ let suite =
 
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
+         "adv0821 S4: mode(...) directive selects the stamp, comments do not"
+         >:: test_adv0821_mode_directive_not_comments;
+         "adv0821 S6: always_accept mix is a located refusal"
+         >:: test_adv0821_always_accept_mix_located;
          "W11-B signer count compile/evaluate"
          >:: test_w11_b_surface_signer_count;
          "W11-B signer count validation"

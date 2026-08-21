@@ -53,6 +53,33 @@
 
 module R = Cabol_backend.Residual_sc_pred
 module Arts = Cabol_backend.Backend_artifacts
+module Dsl = Cabol_backend.Residual_line_dsl
+
+(* The AdaBasic dialect's spelling of each leg class, for the shared purity
+   messages, and the identity the shared compile routes stamp. 2026-08-21
+   (adversarial review S4/S5/S6): the line-DSL core — hex decoding, the
+   [MODE] directive, the route-purity refusals, and the fragment plumbing
+   of the redeemer / datum-deadline / mint routes — lives in
+   [Cabol_backend.Residual_line_dsl], shared with the PasCard and CardaLog
+   forks; this file keeps the AdaBasic dialect only. *)
+let adabasic_fe : Dsl.fe =
+  {
+    Dsl.fe_id = "adabasic";
+    fe_language_version = "0.0.0";
+    fe_diag_code = "ABAS-RESIDUAL-SC";
+    fe_filename = "adabasic-residual-sc.abas";
+    fe_leg_name =
+      (function
+        | Dsl.Leg_signer -> "HAS_SIGNER"
+        | Dsl.Leg_valid -> "TX_LOWER_BOUND"
+        | Dsl.Leg_paid -> "VALUE_PAID_TO"
+        | Dsl.Leg_count -> "SIGNER_COUNT"
+        | Dsl.Leg_mint -> "MINTS_ONE/AUTHORITY"
+        | Dsl.Leg_redeemer -> "REDEEMER_MESSAGE/REDEEMER_SHA256"
+        | Dsl.Leg_always_accept -> "ALWAYS_ACCEPT"
+        | Dsl.Leg_datum_deadline -> "TX_LOWER_BOUND >= DATUM_DEADLINE"
+        | Dsl.Leg_datum_bound -> "DATUM-bound requirements");
+  }
 
 type leg =
   | Signer of string
@@ -95,20 +122,9 @@ type parse_result =
       (** Message plus the 1-based source line it is about, when the failure
           is about a particular line. *)
 
-let strip_q s =
-  let n = String.length s in
-  if n >= 2 && s.[0] = '"' && s.[n - 1] = '"' then String.sub s 1 (n - 2)
-  else s
+let strip_q = Dsl.strip_q_double
 
-let decode_hex (value : string) : bytes option =
-  let n = String.length value in
-  if n = 0 || n mod 2 <> 0 then None
-  else
-    try
-      Some
-        (Bytes.init (n / 2) (fun index ->
-             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
-    with _ -> None
+let decode_hex = Dsl.decode_hex
 
 let is_reserved_authorized_token token =
   match String.uppercase_ascii token with
@@ -145,6 +161,29 @@ let is_noise s =
 let line_tokens line =
   line |> String.split_on_char ' ' |> List.map String.trim
   |> List.filter (( <> ) "")
+
+(* Numbered, noise-filtered lines — the shared pre-pass every route below
+   starts from. Keeping the 1-based number beside each line is what lets a
+   rejection point at one: comment filtering makes list position useless as
+   a location. *)
+let numbered_lines (src : string) : (int * string) list =
+  src |> String.split_on_char '\n'
+  |> List.mapi (fun index text -> (index + 1, String.trim text))
+  |> List.filter (fun (_, s) ->
+         not (is_noise s) && String.length s > 0 && s.[0] <> '\'')
+
+(** The AdaBasic spelling of a MODE directive: [MODE RESIDUAL] /
+    [MODE FIXTURE-RESIDUAL], case-insensitive, whitespace-separated. The
+    argument is validated by the shared core; [MODE] alone and [MODE
+    nonsense] are located errors, not silently ignored lines. A directive
+    line is not a requirement — it never keys route candidacy. *)
+let mode_argument (text : string) : string option =
+  match line_tokens text with
+  | [] -> None
+  | keyword :: rest ->
+      if String.equal (String.uppercase_ascii keyword) "MODE" then
+        Some (String.concat " " rest)
+      else None
 
 (* Split attached parentheses so HAS_SIGNER(alice) and (x IN ys) are
    ordinary token sequences. The scanner stays sugar: REQUIRE HAS_SIGNER
@@ -236,17 +275,7 @@ let then_reject_rest rest =
   | "THEN" :: "REJECT" :: _ -> true
   | _ -> false
 
-let parse_legs (src : string) : parse_result =
-  (* Keep the 1-based source line beside each line so a rejection can point
-     at one. Noise and comment filtering makes the list position useless for
-     that, and a diagnostic without a location cannot tell a caller where to
-     look. *)
-  let lines =
-    src |> String.split_on_char '\n'
-    |> List.mapi (fun index text -> (index + 1, String.trim text))
-    |> List.filter (fun (_, s) ->
-           not (is_noise s) && String.length s > 0 && s.[0] <> '\'')
-  in
+let parse_legs_lines (lines : (int * string) list) : parse_result =
   let residual_candidate =
     List.exists (fun (_, s) -> is_residual_candidate s) lines
   in
@@ -302,7 +331,7 @@ let parse_legs (src : string) : parse_result =
       (fun (bound, _) -> String.uppercase_ascii bound = key)
       !membership_lets
   in
-  let add_literal_signer pkh =
+  let add_literal_signer ~(lineno : int) pkh =
     hit := true;
     residual_seen := true;
     if !count_seen <> None then
@@ -345,7 +374,17 @@ let parse_legs (src : string) : parse_result =
                     :: !legs)
     else (
       legacy_seen := true;
-      legs := Signer (strip_q pkh) :: !legs)
+      (* Keyhash parity (review, AdaBasic highlights): a 56-hex-character
+         literal is a real keyhash — decode it so the on-chain comparison
+         sees the 28 bytes, exactly like the CLI route; a 56-character
+         literal that is not hex is a located refusal. Short teaching names
+         keep their raw bytes. *)
+      match Dsl.normalize_source_keyhash ~line:lineno (strip_q pkh) with
+      | Ok key ->
+          legs := Signer key :: !legs
+      | Error (msg, line) ->
+          err := Some msg;
+          err_line := Some line)
   in
   List.iter
     (fun (lineno, line) ->
@@ -645,10 +684,10 @@ let parse_legs (src : string) : parse_result =
                          "residual SC surface: invalid AUTHORITY %S %S" tx_id
                          index))
         | [ "REQUIRE"; "HAS_SIGNER"; _ ], [ _; _; pkh ] ->
-            add_literal_signer pkh
+            add_literal_signer ~lineno pkh
         | "REQUIRE" :: "HAS_SIGNER" :: "(" :: _ :: ")" :: [],
           _ :: _ :: _ :: pkh :: _ :: [] ->
-            add_literal_signer pkh
+            add_literal_signer ~lineno pkh
         | "LET" :: _ :: "=" :: _, _ :: name :: _ :: rhs -> (
             match parse_membership_expr rhs with
             | Some (pkh, []) ->
@@ -694,7 +733,7 @@ let parse_legs (src : string) : parse_result =
                        "residual SC surface: IF NOT membership must be \
                         IF NOT ... THEN REJECT, got %S"
                        line)
-              else add_literal_signer pkh
+              else add_literal_signer ~lineno pkh
             in
             match parse_membership_expr rest with
             | Some (pkh, leftover) ->
@@ -737,12 +776,12 @@ let parse_legs (src : string) : parse_result =
              | Some (_, []) -> true
              | _ -> false) -> (
             match parse_membership_expr rest with
-            | Some (pkh, []) -> add_literal_signer pkh
+            | Some (pkh, []) -> add_literal_signer ~lineno pkh
             | _ -> ())
         | [ "REQUIRE"; name ], [ _; bound_name ]
           when lookup_membership bound_name <> None -> (
             match lookup_membership bound_name with
-            | Some (_, pkh) -> add_literal_signer pkh
+            | Some (_, pkh) -> add_literal_signer ~lineno pkh
             | None ->
                 ignore name;
                 ())
@@ -910,144 +949,56 @@ let parse_legs (src : string) : parse_result =
         | None -> Not_residual
 
 (** FC02: exact redeemer message conjoined with the signer legs, via the
-    fragment API (the pred API has no redeemer check). *)
+    fragment API (the pred API has no redeemer check). The fragment plumbing
+    lives in the shared line-DSL core; this wrapper keeps the AdaBasic
+    combination rules and their spellings, and refuses with a located
+    diagnostic where the old route raised [Invalid_argument] (S6). *)
 let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail m = invalid_arg ("adabasic residual SC redeemer: " ^ m) in
-  let loc line =
-    { Cabol_common.Ast.filename = "adabasic-residual-sc.abas";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
   if List.exists (function Valid _ | Paid _ -> true | _ -> false) legs then
-    fail
+    Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
       "REDEEMER_MESSAGE composes with HAS_SIGNER only; TX_LOWER_BOUND and \
-       VALUE_PAID_TO are not yet wired to this route";
-  let scope = get (Fragment.scope "adabasic-fc02-redeemer") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc02-accept" 1)) in
-  let with_signers inner =
-    List.fold_left
-      (fun (acc, i) leg ->
-        match leg with
-        | Signer pkh ->
-            ( get
-                (Fragment.signer_present ~scope ~context_var:"ctx"
-                   ~pkh:(Bytes.of_string pkh)
-                   ~site:(site (Printf.sprintf "fc02-signer-%d" i) (i + 1))
-                   ~reject:"adabasic: required signer is absent" ~success:acc),
-              i + 1 )
-        | _ -> (acc, i))
-      (inner, 0) legs
-    |> fst
-  in
-  let inner = with_signers success in
-  let hashlock =
-    List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs
-  in
-  let fragment =
-    match
-      (List.find_map (function Redeemer_message m -> Some m | _ -> None) legs,
-       hashlock)
-    with
+       VALUE_PAID_TO are not yet wired to this route"
+  else
+    let signers =
+      List.filter_map (function Signer p -> Some p | _ -> None) legs
+    in
+    let message =
+      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
+    in
+    let hashlock =
+      List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs
+    in
+    match (message, hashlock) with
     | Some _, Some _ ->
-        fail "REDEEMER_MESSAGE and REDEEMER_SHA256 cannot be combined"
-    | None, Some hex ->
-        let digest =
-          match decode_hex hex with
-          | Some v -> v
-          | None -> fail "REDEEMER_SHA256 digest is not valid hex"
-        in
-        get
-          (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
-             ~site:(site "fc06-hashlock" 1)
-             ~reject:"adabasic: preimage does not open the hashlock"
-             ~success:inner)
-    | None, None -> inner
+        Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
+          "REDEEMER_MESSAGE and REDEEMER_SHA256 cannot be combined"
+    | None, Some hex -> (
+        match decode_hex hex with
+        | Some digest ->
+            Dsl.compile_redeemer_route adabasic_fe ~residual_mode ~signers
+              ~digest ()
+        | None ->
+            Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
+              "REDEEMER_SHA256 digest is not valid hex")
     | Some message, None ->
-        get
-          (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
-             ~message:(Bytes.of_string message) ~site:(site "fc02-redeemer" 1)
-             ~reject:"adabasic: redeemer message does not match" ~success:inner)
-  in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"adabasic-fc02-redeemer"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "adabasic"; language_version = "0.0.0";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "adabasic"; language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
+        Dsl.compile_redeemer_route adabasic_fe ~residual_mode ~signers ~message ()
+    | None, None ->
+        Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
+          "REDEEMER_MESSAGE composes with HAS_SIGNER only"
 
 (** W10-D008: deadline projected from the Spending datum, conjoined with the
-    signer legs. *)
+    signer legs. The fragment plumbing lives in the shared line-DSL core. *)
 let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail m = invalid_arg ("adabasic residual SC datum deadline: " ^ m) in
-  let loc line =
-    { Cabol_common.Ast.filename = "adabasic-residual-sc.abas";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
   if List.exists (function Paid _ -> true | _ -> false) legs then
-    fail
+    Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
       "TX_LOWER_BOUND >= DATUM_DEADLINE composes with HAS_SIGNER only; \
-       VALUE_PAID_TO is not yet wired to this route";
-  let scope = get (Fragment.scope "adabasic-fc01-datum-deadline") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc01-accept" 1)) in
-  let with_signers inner =
-    List.fold_left
-      (fun (acc, i) leg ->
-        match leg with
-        | Signer pkh ->
-            ( get
-                (Fragment.signer_present ~scope ~context_var:"ctx"
-                   ~pkh:(Bytes.of_string pkh)
-                   ~site:(site (Printf.sprintf "fc01-signer-%d" i) (i + 1))
-                   ~reject:"adabasic: required signer is absent" ~success:acc),
-              i + 1 )
-        | _ -> (acc, i))
-      (inner, 0) legs
-    |> fst
-  in
-  let fragment =
-    get
-      (Fragment.validity_lower_at_least_datum_deadline ~scope ~context_var:"ctx"
-         ~site:(site "fc01-datum-deadline" 1)
-         ~reject:"adabasic: validity lower bound is before the datum deadline"
-         ~success:(with_signers success))
-  in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"adabasic-fc01-datum-deadline"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "adabasic"; language_version = "0.0.0";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "adabasic"; language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
+       VALUE_PAID_TO is not yet wired to this route"
+  else
+    let signers =
+      List.filter_map (function Signer p -> Some p | _ -> None) legs
+    in
+    Dsl.compile_datum_deadline_route adabasic_fe ~filename:None ~residual_mode
+      ~signers ()
 
 (** WO 2026-08-19: script arguments read from the declared datum, so one
     compiled artifact serves every agreement — changing the beneficiary or the
@@ -1229,9 +1180,10 @@ let compile_datum_bound ?(residual_mode = Arts.Residual) (legs : leg list) =
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
   if List.mem Always_accept legs then
     if List.exists (function Always_accept -> false | _ -> true) legs then
-      invalid_arg
-        "adabasic residual SC: ALWAYS_ACCEPT states no condition and cannot be \
-         combined with other requirements"
+      (* S6: the old route raised Invalid_argument here and crashed callers
+         of try_compile. A located refusal names the leg and its rule. *)
+      Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
+        (Dsl.always_accept_mix_message adabasic_fe)
     else R.compile_accept_all ~residual_mode ()
   else if
     List.exists
@@ -1260,62 +1212,13 @@ let compile_count ?(residual_mode = Arts.Residual)
   R.compile_signer_count_ge ~residual_mode ~authorized ~threshold ()
 
 (** Compile the FC04 minting clauses into one residual. The clauses compose
-    through the fragment success continuation, and the purpose gate means a
-    Spending ScriptContext satisfies neither. No author MAX: walk until null. *)
+    through the fragment success continuation (in the shared line-DSL core),
+    and the purpose gate means a Spending ScriptContext satisfies neither.
+    No author MAX: walk until null. The scanner refuses every minting mix at
+    parse time, so nothing can be dropped on the way here. *)
 let compile_mint ?(residual_mode = Arts.Residual)
     ({ mint_one; authority } : mint_clause) =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail message = invalid_arg ("adabasic residual SC minting: " ^ message) in
-  let loc line =
-    { Cabol_common.Ast.filename = "adabasic-residual-sc.abas";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function
-    | Ok value -> value
-    | Error error -> fail (Fragment.error_message error)
-  in
-  let scope = get (Fragment.scope "adabasic-fc04-mint") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc04-accept" 1)) in
-  let with_mint inner =
-    if not mint_one then inner
-    else
-      get
-        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ?max_policies:None ~site:(site "fc04-mint-one" 2)
-           ~reject:"adabasic: policy must mint exactly one token" ~success:inner)
-  in
-  let with_authority inner =
-    match authority with
-    | None -> inner
-    | Some (tx_id, index) ->
-        get
-          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
-             ~site:(site "fc04-authority" 3)
-             ~reject:"adabasic: authority reference must be spent exactly once"
-             ~success:inner)
-  in
-  let fragment = with_authority (with_mint success) in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"adabasic-fc04-mint"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "adabasic"; language_version = "0.0.0";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "adabasic"; language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Minting;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
+  Dsl.compile_mint_route adabasic_fe ~residual_mode ~mint_one ~authority ()
 
 (* ========================================================================== *)
 (* WO 2026-08-20 — the script argument as a record                            *)
@@ -1459,14 +1362,8 @@ let classify_projection (token : string) : record_projection =
     it is about. Cross-checks that need the whole source (purpose vs datum,
     OF vs DATUM TYPE, unused bindings) run after the line walk, each pointing
     at the declaration the reader must fix. *)
-let parse_record_program (src : string) :
+let parse_record_program (lines : (int * string) list) :
     (record_program, string * int option) result =
-  let lines =
-    src |> String.split_on_char '\n'
-    |> List.mapi (fun index text -> (index + 1, String.trim text))
-    |> List.filter (fun (_, s) ->
-           not (is_noise s) && String.length s > 0 && s.[0] <> '\'')
-  in
   let err = ref None in
   let err_line = ref None in
   let fail line message =
@@ -1557,7 +1454,13 @@ let parse_record_program (src : string) :
     | Proj_literal ->
         let unquoted = strip_q token in
         if unquoted = "" then fail line "HAS_SIGNER needs a key"
-        else push (Record_signer unquoted) line
+        else
+          (* Keyhash parity with the CLI route: 56 hex characters decode to
+             the 28 real bytes; a 56-character non-hex literal is a located
+             refusal. *)
+          match Dsl.normalize_source_keyhash ~line unquoted with
+          | Ok key -> push (Record_signer key) line
+          | Error (msg, err_line) -> fail err_line msg
   in
   (* The same operand for TX_LOWER_BOUND >= …: an int literal, a TIME field,
      or the TIME-bound redeemer. At most one deadline leg per program. *)
@@ -2508,15 +2411,9 @@ let is_valid_narrow_name token =
     error. The line walk builds the WITH tree and enforces the purely textual
     rules (block structure, one ACCEPT, nothing after it but its END WITHs);
     everything about names, paths and types is the resolver's job below. *)
-let parse_narrowing_program (src : string) :
+let parse_narrowing_program (lines : (int * string) list) :
     (narrow_program, string * int option) result =
   let ( >>= ) v f = match v with Error e -> Error e | Ok x -> f x in
-  let lines =
-    src |> String.split_on_char '\n'
-    |> List.mapi (fun index text -> (index + 1, String.trim text))
-    |> List.filter (fun (_, s) ->
-           not (is_noise s) && String.length s > 0 && s.[0] <> '\'')
-  in
   let context : (string * int) option ref = ref None in
   let plutus : (Cabol_backend.Backend_config.target * int) option ref =
     ref None
@@ -3010,7 +2907,13 @@ let resolve_narrowing_program (np : narrow_program) :
       if bytes_wanted then
         let key = String.sub token 1 (String.length token - 2) in
         if key = "" then Error ("an empty key quotes nothing", Some line)
-        else Ok (Op_key key)
+        else
+          (* Keyhash parity with the CLI route: 56 hex characters decode to
+             the 28 real bytes; 56 non-hex characters are a located
+             refusal. *)
+          match Dsl.normalize_source_keyhash ~line key with
+          | Ok key -> Ok (Op_key key)
+          | Error (msg, err_line) -> Error (msg, Some err_line)
       else
         Error
           ( Printf.sprintf "%S is a key; a time is written as a number" token,
@@ -3585,91 +3488,66 @@ let compile_narrowing_program ?(residual_mode = Arts.Residual)
   in
   Cabol_backend.Compile.compile_from_cps config input
 
-let contains_ci hay needle =
-  let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in
-  let nh = String.length h and nn = String.length n in
-  let rec scan i =
-    if i + nn > nh then false
-    else if String.sub h i nn = n then true
-    else scan (i + 1)
-  in
-  nn = 0 || scan 0
-
-let mode_of_src src =
-  if contains_ci src "fixture-residual" || contains_ci src "mode: fixture" then
-    Arts.Fixture_residual
-  else Arts.Residual
-
 (** [line] becomes the primary span when the failure is about one line; see
     the PasCard surface for why the ladder needs it. *)
 let error_outcome ?line ?(code = "ABAS-RESIDUAL-SC") ?(filename = "") msg =
-  let primary =
-    Option.map
-      (fun line : Cabol_backend.Diagnostic.loc ->
-        { filename; line_start = line; line_end = line; col_start = 1;
-          col_end = 1 })
-      line
-  in
-  {
-    Cabol_backend.Compile.artifacts = None;
-    diagnostics =
-      [
-        Cabol_backend.Diagnostic.error ~code ~message:msg ?primary
-          ~language_id:"adabasic"
-          ~origin:Cabol_backend.Diagnostic.Parser ();
-      ];
-  }
+  Dsl.error_outcome ~code ~language_id:"adabasic" ?line ~filename msg
 
 let try_compile ?residual_mode (src : string) =
-  (* The narrowing route goes first: its WITH lines and named CONTEXT are
-     unknown lines on every earlier route, so a narrowing source would
-     otherwise die with a generic scanner error instead of this route's
-     located diagnostics. The record and legacy routes below are untouched
-     and still take everything they ever took. *)
-  if is_narrowing_candidate src then
-    let residual_mode =
-      match residual_mode with Some m -> m | None -> mode_of_src src
-    in
-    match parse_narrowing_program src with
-    | Error (msg, line) -> Some (error_outcome ?line ~code:"ABAS-SC-NARROW" msg)
-    | Ok program -> (
-        match resolve_narrowing_program program with
-        | Error (msg, line) ->
-            Some (error_outcome ?line ~code:"ABAS-SC-NARROW" msg)
-        | Ok resolved ->
-            Some (compile_narrowing_program ~residual_mode resolved))
-  else
-  (* The record route is tried first: its declarations (PLUTUS / DATUM TYPE /
-     CONTEXT / REDEEMER lines) are unknown lines on the legacy scanner, so a
-     record source would otherwise die with a generic scanner error instead
-     of the record route's located diagnostics. Sources that spell neither
-     route are untouched. *)
-  if is_record_candidate src then
-    match parse_record_program src with
-    | Error (msg, line) -> Some (error_outcome ?line ~code:"ABAS-SC-RECORD" msg)
-    | Ok program ->
-        let residual_mode =
-          match residual_mode with
-          | Some m -> m
-          | None -> mode_of_src src
-        in
-        Some (compile_record_program ~residual_mode program)
-  else
-  match parse_legs src with
-  | Not_residual -> None
-  | Residual_error (msg, line) -> Some (error_outcome ?line msg)
-  | Residual legs ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_legs ~residual_mode legs)
-  | Residual_count count ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_count ~residual_mode count)
-  | Residual_mint mint ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_mint ~residual_mode mint)
+  (* S4: the honesty stamp is selected by an explicit caller flag and/or the
+     source's parsed MODE directive — never by comment text. The directive is
+     pulled out of the numbered lines once, here, so every route below sees a
+     line list with the MODE line removed (numbering preserved) and the same
+     resolved mode. *)
+  match Dsl.scan_mode_lines ~mode_argument (numbered_lines src) with
+  | Dsl.Mode_scan_error (msg, line) -> Some (error_outcome ~line msg)
+  | Dsl.Mode_scan_ok (lines, directive) -> (
+      match Dsl.resolve_mode ~caller:residual_mode ~directive with
+      | Error (msg, line) -> Some (error_outcome ?line msg)
+      | Ok residual_mode ->
+          if is_narrowing_candidate src then
+            (* The narrowing route goes first: its WITH lines and named
+               CONTEXT are unknown lines on every earlier route, so a
+               narrowing source would otherwise die with a generic scanner
+               error instead of this route's located diagnostics. The record
+               and legacy routes below are untouched and still take
+               everything they ever took. The compile still runs under the
+               shared guard: an internal Invalid_argument becomes a located
+               refusal instead of a CLI crash (S6). *)
+            match parse_narrowing_program lines with
+            | Error (msg, line) ->
+                Some (error_outcome ?line ~code:"ABAS-SC-NARROW" msg)
+            | Ok program -> (
+                match resolve_narrowing_program program with
+                | Error (msg, line) ->
+                    Some (error_outcome ?line ~code:"ABAS-SC-NARROW" msg)
+                | Ok resolved ->
+                    Some
+                      (Dsl.guarding_route ~code:"ABAS-SC-NARROW"
+                         ~language_id:"adabasic" (fun () ->
+                              compile_narrowing_program ~residual_mode resolved)))
+          else if is_record_candidate src then
+            (* The record route is tried before the legacy scanner: its
+               declarations (PLUTUS / DATUM TYPE / CONTEXT / REDEEMER lines)
+               are unknown lines there. *)
+            match parse_record_program lines with
+            | Error (msg, line) ->
+                Some (error_outcome ?line ~code:"ABAS-SC-RECORD" msg)
+            | Ok program ->
+                Some
+                  (Dsl.guarding_route ~code:"ABAS-SC-RECORD"
+                     ~language_id:"adabasic" (fun () ->
+                          compile_record_program ~residual_mode program))
+          else
+            match parse_legs_lines lines with
+            | Not_residual -> None
+            | Residual_error (msg, line) -> Some (error_outcome ?line msg)
+            | Residual legs ->
+                Some
+                  (Dsl.guarding_route ~code:"ABAS-RESIDUAL-SC"
+                     ~language_id:"adabasic" (fun () ->
+                          compile_legs ~residual_mode legs))
+            | Residual_count count ->
+                Some (compile_count ~residual_mode count)
+            | Residual_mint mint ->
+                Some (compile_mint ~residual_mode mint))

@@ -31,6 +31,33 @@
 
 module R = Cabol_backend.Residual_sc_pred
 module Arts = Cabol_backend.Backend_artifacts
+module Dsl = Cabol_backend.Residual_line_dsl
+
+(* The CardaLog dialect's spelling of each leg class, for the shared purity
+   messages, and the identity the shared compile routes stamp. 2026-08-21
+   (adversarial review S4/S5/S6): the line-DSL core — hex decoding, the
+   [MODE] directive, the route-purity refusals, and the fragment plumbing
+   of the redeemer / datum-deadline / mint routes — lives in
+   [Cabol_backend.Residual_line_dsl], shared with the PasCard and AdaBasic
+   forks; this file keeps the CardaLog dialect only. *)
+let cardalog_fe : Dsl.fe =
+  {
+    Dsl.fe_id = "cardalog";
+    fe_language_version = "0.0.0";
+    fe_diag_code = "CLOG-RESIDUAL-SC";
+    fe_filename = "cardalog-residual-sc.clog";
+    fe_leg_name =
+      (function
+        | Dsl.Leg_signer -> "tx_signed_by"
+        | Dsl.Leg_valid -> "tx_lower_bound"
+        | Dsl.Leg_paid -> "tx_paid_to"
+        | Dsl.Leg_count -> "tx_signer_count"
+        | Dsl.Leg_mint -> "mints_exactly_one/authority_spent"
+        | Dsl.Leg_redeemer -> "tx_redeemer_message/tx_redeemer_sha256"
+        | Dsl.Leg_always_accept -> "always_accept"
+        | Dsl.Leg_datum_deadline -> "tx_lower_bound(datum_deadline)"
+        | Dsl.Leg_datum_bound -> "datum(...)-bound requirements");
+  }
 
 type leg =
   | Signer of string
@@ -132,20 +159,9 @@ type parse_result =
       (** Message plus the 1-based source line it is about, when the failure
           is about a particular line. *)
 
-let decode_hex (value : string) : bytes option =
-  let n = String.length value in
-  if n = 0 || n mod 2 <> 0 then None
-  else
-    try
-      Some
-        (Bytes.init (n / 2) (fun index ->
-             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
-    with _ -> None
+let decode_hex = Dsl.decode_hex
 
-let strip_q s =
-  let n = String.length s in
-  if n >= 2 && s.[0] = '"' && s.[n - 1] = '"' then String.sub s 1 (n - 2)
-  else s
+let strip_q = Dsl.strip_q_double
 
 let starts_with_ci line prefix =
   String.starts_with ~prefix (String.lowercase_ascii line)
@@ -209,6 +225,31 @@ let split_directive line =
                 let arg = String.sub rest (open_pos + 1) (close_pos - open_pos - 1) in
                 Some (name, Some arg)
             | _ -> None)
+
+(* Numbered, comment-filtered lines — the pre-pass every route below starts
+   from; the number is what lets a rejection point at one. *)
+let numbered_lines (src : string) : (int * string) list =
+  src |> String.split_on_char '\n'
+  |> List.mapi (fun index text -> (index + 1, String.trim text))
+  |> List.filter (fun (_, s) ->
+         s <> ""
+         && not (String.length s > 0 && (s.[0] = '%' || s.[0] = '#')))
+
+(** The CardaLog spelling of a MODE directive: a [mode(<argument>).] fact,
+    the Datalog form this dialect's declarations take. The argument is
+    validated by the shared core; a malformed [mode(...)] is a located
+    error, and a directive line is not a requirement — it never keys route
+    intent. *)
+let mode_argument (text : string) : string option =
+  match statement_body text with
+  | None -> None
+  | Some body -> (
+      let n = String.length body in
+      if n > 5 && starts_with_ci body "mode(" && body.[n - 1] = ')' then
+        Some (String.sub body 5 (n - 6))
+      else if starts_with_ci body "mode" then
+        Some (String.trim (String.sub body 4 (n - 4)))
+      else None)
 
 (** Drop spaces and tabs, so [datum( _ )] and [datum(_)] are one spelling. *)
 let squish text =
@@ -1232,16 +1273,7 @@ let parse_record_surface lines =
                              rp_authority = !authority;
                            })))
 
-let parse_legs (src : string) : parse_result =
-  (* Numbered so a rejection can name a line; comment and blank filtering
-     makes list position meaningless as a location. *)
-  let lines =
-    src |> String.split_on_char '\n'
-    |> List.mapi (fun index text -> (index + 1, String.trim text))
-    |> List.filter (fun (_, s) ->
-           s <> ""
-           && not (String.length s > 0 && (s.[0] = '%' || s.[0] = '#')))
-  in
+let parse_legs_lines (lines : (int * string) list) : parse_result =
   let has_record_intent =
     List.exists (fun (_, line) -> is_record_declaration line) lines
   in
@@ -1679,18 +1711,11 @@ let parse_legs (src : string) : parse_result =
               None )
         else Not_residual)
 
-(** FC02: exact redeemer message conjoined with the signer facts. *)
+(** FC02: exact redeemer message conjoined with the signer facts. The
+    fragment plumbing lives in the shared line-DSL core; this wrapper keeps
+    the CardaLog combination rules and their spellings, and refuses with a
+    located diagnostic where the old route raised [Invalid_argument] (S6). *)
 let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail m = invalid_arg ("cardalog residual SC redeemer: " ^ m) in
-  let loc line =
-    { Cabol_common.Ast.filename = "cardalog-residual-sc.clog";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
   if
     List.exists
       (function
@@ -1699,133 +1724,55 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
         | _ -> false)
       legs
   then
-    fail
+    Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
       "tx_redeemer_message composes with tx_signed_by only; tx_lower_bound and \
-       tx_paid_to are not yet wired to this route";
-  let scope = get (Fragment.scope "cardalog-fc02-redeemer") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc02-accept" 1)) in
-  let with_signers inner =
-    List.fold_left
-      (fun (acc, i) leg ->
-        match leg with
-        | Signer pkh ->
-            ( get
-                (Fragment.signer_present ~scope ~context_var:"ctx"
-                   ~pkh:(Bytes.of_string pkh)
-                   ~site:(site (Printf.sprintf "fc02-signer-%d" i) (i + 1))
-                   ~reject:"cardalog: required signer is absent" ~success:acc),
-              i + 1 )
-        | _ -> (acc, i))
-      (inner, 0) legs
-    |> fst
-  in
-  let inner = with_signers success in
-  let fragment =
-    match
-      (List.find_map (function Redeemer_message m -> Some m | _ -> None) legs,
-       List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs)
-    with
+       tx_paid_to are not yet wired to this route"
+  else
+    let signers =
+      List.filter_map (function Signer p -> Some p | _ -> None) legs
+    in
+    let message =
+      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
+    in
+    let sha256 =
+      List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs
+    in
+    match (message, sha256) with
     | Some _, Some _ ->
-        fail "tx_redeemer_message and tx_redeemer_sha256 cannot be combined"
-    | None, Some hex ->
-        let digest =
-          match decode_hex hex with
-          | Some v -> v
-          | None -> fail "tx_redeemer_sha256 digest is not valid hex"
-        in
-        get
-          (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
-             ~site:(site "fc06-hashlock" 1)
-             ~reject:"cardalog: preimage does not open the hashlock"
-             ~success:inner)
-    | None, None -> inner
+        Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
+          "tx_redeemer_message and tx_redeemer_sha256 cannot be combined"
+    | None, Some hex -> (
+        match decode_hex hex with
+        | Some digest ->
+            Dsl.compile_redeemer_route cardalog_fe ~residual_mode ~signers
+              ~digest ()
+        | None ->
+            Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
+              "tx_redeemer_sha256 digest is not valid hex")
     | Some message, None ->
-        get
-          (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
-             ~message:(Bytes.of_string message) ~site:(site "fc02-redeemer" 1)
-             ~reject:"cardalog: redeemer message does not match" ~success:inner)
-  in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"cardalog-fc02-redeemer"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "cardalog"; language_version = "0.0.0";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "cardalog"; language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
+        Dsl.compile_redeemer_route cardalog_fe ~residual_mode ~signers ~message ()
+    | None, None ->
+        Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
+          "tx_redeemer_message composes with tx_signed_by only"
 
-(** W10-D008: deadline projected from the Spending datum, conjoined with the
-    signer legs. *)
+(** W10-D008: deadline projected from the Spending datum, conjoined with
+    the signer legs. The fragment plumbing lives in the shared line-DSL
+    core. *)
 let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail m = invalid_arg ("cardalog residual SC datum deadline: " ^ m) in
-  let loc line =
-    { Cabol_common.Ast.filename = "cardalog-residual-sc";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
   if
     List.exists
-      (function
-        | Paid _ | Signer_bound _ | Valid_bound _ -> true
-        | _ -> false)
+      (function Paid _ | Signer_bound _ | Valid_bound _ -> true | _ -> false)
       legs
   then
-    fail
-      "tx_lower_bound(datum_deadline) composes with tx_signed_by only; tx_paid_to is not yet wired to this route";
-  let scope = get (Fragment.scope "cardalog-fc01-datum-deadline") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc01-accept" 1)) in
-  let with_signers inner =
-    List.fold_left
-      (fun (acc, i) leg ->
-        match leg with
-        | Signer pkh ->
-            ( get
-                (Fragment.signer_present ~scope ~context_var:"ctx"
-                   ~pkh:(Bytes.of_string pkh)
-                   ~site:(site (Printf.sprintf "fc01-signer-%d" i) (i + 1))
-                   ~reject:"cardalog: required signer is absent" ~success:acc),
-              i + 1 )
-        | _ -> (acc, i))
-      (inner, 0) legs
-    |> fst
-  in
-  let fragment =
-    get
-      (Fragment.validity_lower_at_least_datum_deadline ~scope ~context_var:"ctx"
-         ~site:(site "fc01-datum-deadline" 1)
-         ~reject:"cardalog: validity lower bound is before the datum deadline"
-         ~success:(with_signers success))
-  in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"cardalog-fc01-datum-deadline"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "cardalog"; language_version = "0.0.0";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "cardalog"; language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
+    Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
+      "tx_lower_bound(datum_deadline) composes with tx_signed_by only; \
+       tx_paid_to is not yet wired to this route"
+  else
+    let signers =
+      List.filter_map (function Signer p -> Some p | _ -> None) legs
+    in
+    Dsl.compile_datum_deadline_route cardalog_fe ~filename:None ~residual_mode
+      ~signers ()
 
 (** C7: [datum(...)] binding. Every declared field is projected from the
     spending datum and decoded on chain, outermost first, and the legs read
@@ -1953,15 +1900,17 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
       (function Signer_bound _ | Valid_bound _ -> true | _ -> false)
       legs
   then
-    invalid_arg
+    (* S6: was a raw Invalid_argument escape. *)
+    Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
       "cardalog residual SC: datum variables require a datum(...) declaration"
   else if List.mem Valid_from_datum legs then
     compile_datum_deadline ~residual_mode legs
   else if List.mem Always_accept legs then
     if List.exists (function Always_accept -> false | _ -> true) legs then
-      invalid_arg
-        "cardalog residual SC: always_accept states no condition and cannot be \
-         combined with other facts"
+      (* S6: the old route raised Invalid_argument here and crashed callers
+         of try_compile. A located refusal names the leg and its rule. *)
+      Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
+        (Dsl.always_accept_mix_message cardalog_fe)
     else R.compile_accept_all ~residual_mode ()
   else if
     List.exists
@@ -1981,100 +1930,6 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
 let compile_signer_count ?(residual_mode = Arts.Residual)
     ({ threshold; authorized } : signer_count) =
   R.compile_signer_count_ge ~residual_mode ~authorized ~threshold ()
-
-let contains_ci hay needle =
-  let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in
-  let nh = String.length h and nn = String.length n in
-  let rec scan i =
-    if i + nn > nh then false
-    else if String.sub h i nn = n then true
-    else scan (i + 1)
-  in
-  nn = 0 || scan 0
-
-let mode_of_src src =
-  if contains_ci src "fixture-residual" || contains_ci src "mode: fixture" then
-    Arts.Fixture_residual
-  else Arts.Residual
-
-(** [line] becomes the primary span when the failure is about one line; see
-    the PasCard surface for why the ladder needs it. *)
-let error_outcome ?line ?(filename = "") msg =
-  let primary =
-    Option.map
-      (fun line : Cabol_backend.Diagnostic.loc ->
-        { filename; line_start = line; line_end = line; col_start = 1;
-          col_end = 1 })
-      line
-  in
-  {
-    Cabol_backend.Compile.artifacts = None;
-    diagnostics =
-      [
-        Cabol_backend.Diagnostic.error ~code:"CLOG-RESIDUAL-SC" ~message:msg
-          ?primary ~language_id:"cardalog"
-          ~origin:Cabol_backend.Diagnostic.Parser ();
-      ];
-  }
-
-(** FC04 minting facts: walk bounds omitted — the source does not declare them. *)
-
-(** Compile the FC04 minting facts into one residual; the facts compose through
-    the fragment success continuation and the purpose gate excludes Spending. *)
-let compile_mint ?(residual_mode = Arts.Residual)
-    ({ mint_one; authority } : mint_facts) =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let fail message = invalid_arg ("cardalog residual SC minting: " ^ message) in
-  let loc line =
-    { Cabol_common.Ast.filename = "cardalog-residual-sc.clog";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let get = function
-    | Ok value -> value
-    | Error error -> fail (Fragment.error_message error)
-  in
-  let scope = get (Fragment.scope "cardalog-fc04-mint") in
-  let success = get (Fragment.unit_success ~scope ~site:(site "fc04-accept" 1)) in
-  let with_mint inner =
-    if not mint_one then inner
-    else
-      get
-        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ?max_policies:None ~site:(site "fc04-mint-one" 2)
-           ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
-  in
-  let with_authority inner =
-    match authority with
-    | None -> inner
-    | Some (tx_id, index) ->
-        get
-          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
-             ~site:(site "fc04-authority" 3)
-             ~reject:"cardalog: authority reference must be spent exactly once"
-             ~success:inner)
-  in
-  let fragment = with_authority (with_mint success) in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"cardalog-fc04-mint"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Cabol_backend.Backend_config.default () in
-    { c with language_id = "cardalog"; language_version = "0.0.0";
-      pretty = true; emit_source_map = false;
-      residual_mode = Some residual_mode }
-  in
-  let input : Cabol_backend.Backend_input.t =
-    { program; source_files = []; field_strategy = No_fields;
-      language_id = "cardalog"; language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Minting;
-      source_map_locs = None }
-  in
-  Cabol_backend.Compile.compile_from_cps config input
 
 (** The record-view compiler: what the source declared, lowered through the
     fragment API.
@@ -2304,37 +2159,52 @@ let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
   in
   Cabol_backend.Compile.compile_from_cps config input
 
+(** FC04 minting facts: walk bounds omitted — the source does not declare
+    them. The fragment plumbing lives in the shared line-DSL core; the
+    facts compose through the fragment success continuation and the purpose
+    gate excludes Spending. The scanner refuses every minting mix at parse
+    time (the fresh mint_seen guards), so nothing can be dropped on the way
+    here. *)
+let compile_mint ?(residual_mode = Arts.Residual)
+    ({ mint_one; authority } : mint_facts) =
+  Dsl.compile_mint_route cardalog_fe ~residual_mode ~mint_one ~authority ()
+
+(** [line] becomes the primary span when the failure is about one line; see
+    the PasCard surface for why the ladder needs it. *)
+let error_outcome ?line ?(filename = "") msg =
+  Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog" ?line
+    ~filename msg
+
 let try_compile ?residual_mode (src : string) =
-  match parse_legs src with
-  | Not_residual -> None
-  | Residual_error (msg, line) -> Some (error_outcome ?line msg)
-  | Residual legs ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_legs ~residual_mode legs)
-  | Residual_count fact ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_signer_count ~residual_mode fact)
-  | Residual_mint mint ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_mint ~residual_mode mint)
-  | Residual_datum (fields, legs, line) ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_datum_bound ~residual_mode ~fields ~line legs)
-  | Residual_record rp ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_record_view ~residual_mode rp)
-  | Residual_narrowing program ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (Residual_sc_narrowing.compile ~residual_mode program)
+  (* S4: the honesty stamp is selected by an explicit caller flag and/or the
+     source's parsed MODE directive — never by comment text. The directive is
+     pulled out of the numbered lines once, here, so every route below sees a
+     line list with the MODE line removed (numbering preserved) and the same
+     resolved mode. The FE-specific routes still run under the shared guard:
+     an internal Invalid_argument becomes a located refusal instead of a CLI
+     crash (S6). *)
+  match Dsl.scan_mode_lines ~mode_argument (numbered_lines src) with
+  | Dsl.Mode_scan_error (msg, line) -> Some (error_outcome ~line msg)
+  | Dsl.Mode_scan_ok (lines, directive) -> (
+      match Dsl.resolve_mode ~caller:residual_mode ~directive with
+      | Error (msg, line) -> Some (error_outcome ?line msg)
+      | Ok residual_mode ->
+          let guarded ~code compile =
+            Some (Dsl.guarding_route ~code ~language_id:"cardalog" compile)
+          in
+          (match parse_legs_lines lines with
+           | Not_residual -> None
+           | Residual_error (msg, line) -> Some (error_outcome ?line msg)
+           | Residual legs -> Some (compile_legs ~residual_mode legs)
+           | Residual_count fact ->
+               Some (compile_signer_count ~residual_mode fact)
+           | Residual_mint mint -> Some (compile_mint ~residual_mode mint)
+           | Residual_datum (fields, legs, line) ->
+               guarded ~code:"CLOG-RESIDUAL-SC" (fun () ->
+                   compile_datum_bound ~residual_mode ~fields ~line legs)
+           | Residual_record rp ->
+               guarded ~code:"CLOG-SC-RECORD" (fun () ->
+                   compile_record_view ~residual_mode rp)
+           | Residual_narrowing program ->
+               guarded ~code:"CLOG-SC-NARROW" (fun () ->
+                   Residual_sc_narrowing.compile ~residual_mode program)))

@@ -293,6 +293,84 @@ let test_fc01_max8_still_compiles _ =
       assert_equal 8
         (A.Basic_fc01_residual.artifact_evidence compiled).max_signatories
 
+(* ------------------------------------------------------------------ *)
+(* Adversarial review 2026-08-21: MODE directive (S4) and source-literal
+   keyhash parity with the CLI route.                                  *)
+(* ------------------------------------------------------------------ *)
+
+let test_adv0821_mode_directive_selects_stamp _ =
+  let directive_src =
+    "PROGRAM ModeStamp\nMODE FIXTURE-RESIDUAL\nREQUIRE HAS_SIGNER beneficiary\nACCEPT\n"
+  in
+  let arts = assert_compiles "MODE FIXTURE-RESIDUAL" directive_src in
+  assert_equal (Some Arts.Fixture_residual) arts.residual_mode;
+  (* The comment text that used to flip the stamp no longer does. *)
+  let comment_src =
+    "PROGRAM ModeStamp\nREM mode: fixture fixture-residual\n\
+     REQUIRE HAS_SIGNER beneficiary\nACCEPT\n"
+  in
+  let arts = assert_compiles "comment does not flip" comment_src in
+  assert_equal (Some Arts.Residual) arts.residual_mode
+
+let test_adv0821_mode_directive_malformed _ =
+  let bad =
+    compile "PROGRAM ModeStamp\nMODE nonsense\nREQUIRE HAS_SIGNER b\nACCEPT\n"
+  in
+  assert_bool "malformed MODE refuses (no artifacts)"
+    (bad.Cabol_backend.Compile.artifacts = None);
+  assert_bool "malformed MODE diagnostic is located"
+    (Cabol_backend.Diagnostic.has_error bad.diagnostics
+     && List.exists
+          (fun d ->
+             contains_substr
+               (String.lowercase_ascii d.Cabol_backend.Diagnostic.message)
+               "mode")
+          bad.diagnostics)
+
+let test_adv0821_keyhash_parity _ =
+  (* A real 56-hex Ed25519 keyhash in source compiles against its 28
+     decoded bytes, exactly like the CLI route — not against the raw ASCII
+     of the hex string (which could never match a real signatory). *)
+  let keyhash =
+    "00112233445566778899aabbccddeeff00112233445566778899aabb"
+  in
+  (* A DATUM declaration makes this a scanner-only source (the canonical
+     grammar has no DATUM), so the literal signer goes through the residual
+     surface's keyhash normalization. *)
+  let src =
+    "PROGRAM KeyhashGate\nDATUM beneficiary AS KEYHASH\n\
+     REQUIRE HAS_SIGNER DATUM.beneficiary\n\
+     REQUIRE HAS_SIGNER " ^ keyhash ^ "\nACCEPT\n"
+  in
+  let arts = assert_compiles "56-hex keyhash" src in
+  assert_bool "decoded keyhash bytes in UPLC"
+    (contains_substr arts.uplc_text ("#" ^ keyhash));
+  assert_bool "raw ASCII hex string absent from UPLC"
+    (not (contains_substr arts.uplc_text "#3030313132323333343435353636"));
+  (* A 56-character literal that is not hex is unambiguously a mangled
+     keyhash: a located refusal, not a never-true comparison. *)
+  let garbage = String.make 56 'z' in
+  let out =
+    compile
+      ("PROGRAM KeyhashGate\nDATUM beneficiary AS KEYHASH\n\
+        REQUIRE HAS_SIGNER DATUM.beneficiary\n\
+        REQUIRE HAS_SIGNER " ^ garbage ^ "\nACCEPT\n")
+  in
+  assert_bool "garbage keyhash refuses (no artifacts)"
+    (out.Cabol_backend.Compile.artifacts = None);
+  assert_bool "garbage keyhash diagnostic names the problem"
+    (Cabol_backend.Diagnostic.has_error out.diagnostics
+     && List.exists
+          (fun d ->
+             contains_substr
+               (String.lowercase_ascii d.Cabol_backend.Diagnostic.message)
+               "not hexadecimal")
+          out.diagnostics);
+  (* Short teaching names keep their raw bytes (fixtures depend on it). *)
+  let arts = assert_compiles "short name unchanged" require_src in
+  assert_bool "beneficiary bytes unchanged"
+    (contains_substr arts.uplc_text "#62656e6566696369617279")
+
 let suite =
   "membership_expression"
   >::: [ "REQUIRE HAS_SIGNER still compiles"
@@ -302,6 +380,12 @@ let suite =
          "IF NOT (x IN ys) compiles" >:: test_if_not_in_compiles;
          "REQUIRE HAS_SIGNER(...) compiles"
          >:: test_require_has_signer_call_compiles;
+         "adv0821 S4: MODE directive selects the stamp, comments do not"
+         >:: test_adv0821_mode_directive_selects_stamp;
+         "adv0821 S4: malformed MODE is a located refusal"
+         >:: test_adv0821_mode_directive_malformed;
+         "adv0821 keyhash parity: 56-hex decodes, garbage refuses"
+         >:: test_adv0821_keyhash_parity;
          "LET/IF residual plan matches REQUIRE HAS_SIGNER"
          >:: test_let_if_matches_require_plan;
          "IN residual plan matches REQUIRE HAS_SIGNER"
