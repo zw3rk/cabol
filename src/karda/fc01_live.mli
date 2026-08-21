@@ -1,8 +1,17 @@
 (** Canonical FC01 live teaching-ScriptContext residual.
 
-    The datum values are explicit compile-time teaching specialization.  The
-    output rows and validity lower bound are decoded from the supplied
-    ScriptContext Data by the residual artifact at evaluation time. *)
+    The source reads [datum.beneficiary], [datum.amount] and
+    [datum.deadline], and the residual reads the DEADLINE from the locked
+    output's datum ([Constr 0 [B beneficiary; I amount; I deadline]]) the
+    same way -- it is never baked from the CLI.  The output rows and
+    validity lower bound are decoded from the supplied ScriptContext Data by
+    the residual artifact at evaluation time.  The paid leg's beneficiary and
+    minimum remain compile-time constants (no bound-variable paid fragment
+    exists in the shared backend yet); that baking is stated by a KARD-W
+    warning at compile time and guarded by
+    {!cross_validate_specialization}, which probes the compiled artifact
+    against a context built from the stated specialization and refuses
+    (KARD-E2429) when the artifact would reject it. *)
 
 type specialization = {
   beneficiary : Cabol_kernel.Types.Pub_key_hash.t;
@@ -31,5 +40,20 @@ val cps_program : compiled -> Cabol_cps.Cps_ast.program
 val input : compiled -> Cabol_backend.Backend_input.t
 val artifact : compiled -> Cabol_backend.Backend_artifacts.t
 val evaluate : compiled -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Eval_reference.t
+
+(** The teaching Spending context the compiled artifact is probed against:
+    the stated specialization as the locked datum, one output paying the
+    stated beneficiary exactly the stated minimum, and the validity lower
+    bound at the stated deadline. Exposed so the guard itself is testable
+    against deliberately mismatched specializations. *)
+val probe_context : plan -> Cabol_uplc.Uplc_ast.data
+
+(** Refuse (located KARD-E2429) an artifact that does not accept the probe
+    context built from [plan]'s specialization: the compile-time values and
+    the program disagree, and shipping that artifact would bake a
+    confidently wrong check. Every successful {!compile} runs this check;
+    exporting it lets tests exercise the refusal path directly. *)
+val cross_validate_specialization :
+  plan -> Cabol_backend.Backend_artifacts.t -> (unit, Typed.error) result
 
 val string_of_error : Typed.error -> string

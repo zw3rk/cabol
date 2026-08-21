@@ -5290,13 +5290,25 @@ let test_vector_trailing_comments _ =
             assert_bool "vector trailing comments: residual carries sum fold"
               (contains_sub ~sub:"addinteger"
                  (String.lowercase_ascii a.uplc_text))));
-  (* A quoted value containing [%] is content: the digest-style message must
-     survive intact into the redeemer leg, not be cut at the marker. *)
+  (* A quoted value containing [%] is content: the message must survive
+     BYTE-INTACT into the redeemer leg's baked bytestring constant, not be
+     cut at the marker. The pretty UPLC spells bytestrings as #hex, so the
+     exact bytes of "50% off" must appear in the emitted artifact. *)
   (match
      compile_message "REDEEMER-IS \"50% off\"\nASSERT \"ben\" IN SIGNERS\n"
    with
    | Error msg -> assert_failure ("quoted % must be content: " ^ msg)
-   | Ok out -> assert_bool "quoted %: artifacts present" (out.artifacts <> None))
+   | Ok out ->
+       assert_bool "quoted %: artifacts present" (out.artifacts <> None);
+       (match out.artifacts with
+        | None -> assert_failure "quoted %: expected artifacts"
+        | Some a ->
+            let needle =
+              "#" ^ Cabol_uplc.Uplc_pp.hex_of_bytes (Bytes.of_string "50% off")
+            in
+            assert_bool
+              ("quoted %: message bytes survive intact in the UPLC, expected                 " ^ needle)
+              (contains_sub ~sub:needle a.uplc_text)))
 
 (** {1 S4 fix — artifact honesty stamp by explicit directive, never by
     comment text} *)

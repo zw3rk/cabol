@@ -406,17 +406,66 @@ let test_live_deadline_comes_from_the_datum _ctx =
   assert_bool "no-datum context fails closed"
     (not (accepted (Live.evaluate canonical_compiled no_datum_context)))
 
-(** The compile-time cross-validation: an artifact that rejects its own
-    stated specialization (the probe context that pays the stated
-    beneficiary the stated minimum at the stated deadline) is refused with a
-    located KARD-E2429 instead of shipping. The negative space is exercised
-    by construction -- every successful compile in this suite passed the
-    probe -- so this pins the error code path by checking that the canonical
-    compile's probe outcome is a success. *)
+(** The compile-time cross-validation in the positive direction: the
+    canonical specialization satisfies its own compiled artifact. *)
 let test_live_specialization_probe _ctx =
   assert_bool "canonical specialization satisfies its compiled artifact"
     (accepted (Live.evaluate canonical_compiled
                  (data_context [ (target_name, 5) ] 10)))
+
+(** The cross-validation guard itself, exercised for real: the artifact
+    compiled from the canonical specialization is validated against plans
+    whose stated specialization differs in exactly one BAKED value, and each
+    mismatch must be the located KARD-E2429 refusal. A deadline-only
+    difference must NOT refuse: the deadline is read from the datum, not
+    baked, so the probe follows it. This is the negative path review asked
+    for -- without it the guard was a self-consistency tautology that no
+    test ever saw fire. *)
+let test_live_specialization_probe_refusal _ctx =
+  let artifact = Live.artifact canonical_compiled in
+  let validate mutated =
+    match
+      Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 8)
+        ~specialization:mutated source
+    with
+    | Error error -> Error (Live.string_of_error error)
+    | Ok plan -> (
+        match Live.cross_validate_specialization plan artifact with
+        | Error error -> Error (Live.string_of_error error)
+        | Ok () -> Ok ())
+  in
+  let stranger = Types.Pub_key_hash.of_string "fc01-live-stranger" in
+  (* Different beneficiary: the probe pays a stranger the artifact's baked
+     paid leg does not collect for. *)
+  (match validate { specialization with Live.beneficiary = stranger } with
+   | Error message ->
+       assert_bool ("beneficiary mismatch refused: " ^ message)
+         (contains ~needle:"KARD-E2429" message
+          && contains ~needle:"line " message
+          && contains ~needle:"probe" message)
+   | Ok () -> assert_failure "beneficiary mismatch must be refused");
+  (* Lower minimum: the probe pays less than the baked threshold. *)
+  (match validate { specialization with Live.minimum = Z.of_int 4 } with
+   | Error message ->
+       assert_bool ("minimum mismatch refused: " ^ message)
+         (contains ~needle:"KARD-E2429" message)
+   | Ok () -> assert_failure "minimum mismatch must be refused");
+  (* Higher minimum would still satisfy the baked >= 5, so it is accepted:
+    the guard refuses contradictions, not every difference. *)
+  (match validate { specialization with Live.minimum = Z.of_int 6 } with
+   | Ok () -> ()
+   | Error message ->
+       assert_failure ("higher minimum is still satisfied: " ^ message));
+  (* Deadline-only difference: datum-read, so no refusal. *)
+  (match validate { specialization with Live.deadline = Z.of_int 11 } with
+   | Ok () -> ()
+   | Error message ->
+       assert_failure ("deadline is datum-read, must not refuse: " ^ message));
+  (* The matching specialization validates. *)
+  (match validate specialization with
+   | Ok () -> ()
+   | Error message ->
+       assert_failure ("matching specialization validates: " ^ message))
 
 let test_artifact_metadata_and_structure _ctx =
   let plan = canonical_plan in
@@ -665,6 +714,8 @@ let suite =
       test_live_deadline_comes_from_the_datum;
     "specialization probe accepts the compiled artifact" >::
       test_live_specialization_probe;
+    "specialization probe refuses mismatched baked values (KARD-E2429)" >::
+      test_live_specialization_probe_refusal;
     "wrong validity tag rejects" >:: test_live_rejects_wrong_validity_tag;
     "artifact metadata and structure" >:: test_artifact_metadata_and_structure;
     "invalid inputs and forged plan" >:: test_invalid_inputs_and_forged_plan;
