@@ -461,6 +461,13 @@ let execute cardano =
               aggregates = if has_aggregates then Supported else Deferred;
               script_context_decoding = Deferred;
               residual_uplc_lowering = Deferred;
+              (* Mirrored from the Cardano relations analysis so the
+                 divergence travels with every reference view (CLI plan
+                 JSON included), not only Cardano_relations.explain. *)
+              tx_output_residual_sum_multiplicity =
+                (match cardano.limitations.tx_output_residual_sum_multiplicity with
+                 | Cardano_relations.Supported -> Supported
+                 | Cardano_relations.Deferred -> Deferred);
             };
         }
 

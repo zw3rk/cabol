@@ -210,18 +210,39 @@ let is_valid_ident s =
 
 (** Parse a decimal integer literal of the form [-?[0-9]+].
 
-    Returns [None] (does NOT raise) on non-decimal input, so callers can
-    turn it into a located parse error. Rejects hex ([0x10]) and other
+    Returns [Error `Not_integer] on non-decimal input and [Error `Overflow]
+    when the literal is integer-shaped but does not fit an OCaml machine
+    int — [int_of_string] RAISED [Failure] on overflow, which crashed
+    [compile]/[compile_with_context]/[explain] with a raw Fatal error
+    instead of a located diagnostic. Rejects hex ([0x10]) and other
     [int_of_string] extensions that would surprise a surface reader. *)
-let parse_int_literal (s : string) : int option =
+let parse_int_literal (s : string) : (int, [ `Not_integer | `Overflow ]) result
+    =
   let n = String.length s in
-  if n = 0 then None
+  if n = 0 then Error `Not_integer
   else
     let start = if s.[0] = '-' then 1 else 0 in
-    if start = n then None  (* just "-" *)
-    else if not (String.for_all is_digit (String.sub s start (n - start))) then
-      None
-    else Some (int_of_string s)
+    if start = n then Error `Not_integer (* just "-" *)
+    else if not (String.for_all is_digit (String.sub s start (n - start)))
+    then Error `Not_integer
+    else
+      match int_of_string_opt s with
+      | Some v -> Ok v
+      | None -> Error `Overflow
+
+(** Human explanation of a [parse_int_literal] failure, phrased for the
+    [raw] line it occurred on. [what] names the construct ("argument",
+    "THRESHOLD", ...). *)
+let int_literal_error ~what (bad : [ `Not_integer | `Overflow ]) (s : string) :
+    string =
+  match bad with
+  | `Not_integer ->
+    Printf.sprintf "%s: expected integer, found %S" what s
+  | `Overflow ->
+    Printf.sprintf
+      "%s: integer literal %S is too large for this surface (does not fit a \
+       machine integer)"
+      what s
 
 (** {1 Statement parsers} *)
 
@@ -236,10 +257,10 @@ let rec parse_int_args ~line ~raw ~pred acc = function
   | p :: rest ->
     let p = String.trim p in
     match parse_int_literal p with
-    | Some n -> parse_int_args ~line ~raw ~pred (n :: acc) rest
-    | None ->
+    | Ok n -> parse_int_args ~line ~raw ~pred (n :: acc) rest
+    | Error bad ->
       err ~line ~raw
-        (Printf.sprintf "FACT %s: expected integer argument, found %S" pred p)
+        (Printf.sprintf "FACT %s: %s" pred (int_literal_error ~what:"argument" bad p))
 
 (** Parse [pred(args)] (the text after the [FACT] keyword).
 
@@ -277,10 +298,8 @@ let parse_fact ~line ~raw (after : string) : (stmt, parse_error) result =
 let parse_threshold ~line ~raw (after : string) : (stmt, parse_error) result =
   let s = String.trim after in
   match parse_int_literal s with
-  | Some n -> Ok (Threshold { value = n; line })
-  | None ->
-    err ~line ~raw
-      (Printf.sprintf "THRESHOLD: expected integer, found %S" s)
+  | Ok n -> Ok (Threshold { value = n; line })
+  | Error bad -> err ~line ~raw (int_literal_error ~what:"THRESHOLD" bad s)
 
 let parse_predicate ~line ~raw (after : string) : (stmt, parse_error) result =
   let s = String.trim after in
@@ -291,12 +310,12 @@ let parse_predicate ~line ~raw (after : string) : (stmt, parse_error) result =
 let parse_column ~line ~raw (after : string) : (stmt, parse_error) result =
   let s = String.trim after in
   match parse_int_literal s with
-  | Some n ->
+  | Ok n ->
     if n < 0 then
       err ~line ~raw
         (Printf.sprintf "COLUMN: index must be non-negative, found %d" n)
     else Ok (Column { index = n; line })
-  | None -> err ~line ~raw (Printf.sprintf "COLUMN: expected integer, found %S" s)
+  | Error bad -> err ~line ~raw (int_literal_error ~what:"COLUMN" bad s)
 
 (** Parse [FORBID <name>] — the forbidden predicate for the residual NAF
     stand-in (see [Relcore.compile_residual_naf_stand_in]). The forbid
@@ -582,7 +601,16 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "authority_spent" -> (
         match policy_args () with
         | Some [ tx; i ] when tx <> "" && int_of_string_opt i <> None ->
-            cardano (Clog_authority (unquote tx, int_of_string i))
+            let index = int_of_string i in
+            if index < 0 then
+              (* The residual scanner rejects a negative output index
+                 ("expects (<tx-id>, <non-negative index>)"); the canonical
+                 parser used to ACCEPT it and bake (con integer -1) into
+                 the UPLC — the two views disagreed. Refuse here too, at
+                 the authority line. *)
+              err ~line ~raw
+                "authority_spent: output index must be non-negative"
+            else cardano (Clog_authority (unquote tx, index))
         | _ -> err ~line ~raw "authority_spent expects (tx-id, index)")
     | _ when String.trim body = ":- residual_sc" ->
         cardano Clog_residual_sc_goal
@@ -667,9 +695,9 @@ let parse (src : string) : (program, parse_error) result =
     the line grammar with "expected ':-' neck"), which points the user at
     the wrong language. When the line grammar rejects a source, these
     helpers consult the typed Datalog grammar and report the error from the
-    grammar the source actually belongs to: a typed declaration
-    ([pred name(...) is det.]) is a strong shape indicator, and otherwise
-    the grammar whose error reached the furthest line wins. *)
+    grammar the source actually belongs to: a typed shape (a [pred … is …]
+    declaration or a [?- …] query — lines the line grammar cannot parse)
+    is the deciding indicator. *)
 
 (** The 1-based line of the first typed Datalog declaration in [src] — a
     line of the shape [pred name(args) is det[ bag].] (case-insensitive,
@@ -693,6 +721,19 @@ let typed_declaration_line (src : string) : int option =
     | raw :: rest ->
         let t = String.lowercase_ascii (String.trim raw) in
         if looks_typed t then Some n else go (n + 1) rest
+  in
+  go 1 (String.split_on_char '\n' src)
+
+(** The 1-based line of the first typed Datalog query ([?- goals.]) — the
+    other line shape the line grammar cannot parse, so it is a typed-shape
+    indicator like a [pred] declaration. *)
+let typed_query_line (src : string) : int option =
+  let rec go n = function
+    | [] -> None
+    | raw :: rest ->
+        let t = String.lowercase_ascii (String.trim raw) in
+        if String.length t >= 2 && String.sub t 0 2 = "?-" then Some n
+        else go (n + 1) rest
   in
   go 1 (String.split_on_char '\n' src)
 
@@ -721,11 +762,16 @@ let typed_no_route_message : string =
       - the typed grammar ACCEPTS the source → the source is a valid typed
         program with no general route; report that boundary, located at the
         first typed declaration;
-      - the typed grammar also fails → prefer the typed error when the
-        source carries a typed declaration (shape indicator) or the typed
-        error reached a further line; the other grammar's complaint is kept
-        in the message so nothing is hidden;
-      - otherwise keep the line-grammar error unchanged. *)
+      - the typed grammar also fails → prefer the typed error only when the
+        source CARRIES a typed shape (a [pred … is …] declaration or a
+        [?- …] query — lines the line grammar cannot parse); the line
+        grammar's complaint is kept in the message so nothing is hidden;
+      - otherwise keep the line-grammar error unchanged. Typed-vs-line
+        "furthest error line" comparison alone is NOT a signal: a typed
+        parse of a non-typed source routinely fails one line further on
+        text that is simply not a typed token (e.g. a canonical
+        [mints_exactly_one.] leg after a real line-grammar error), which
+        would mis-attribute the diagnostic to the wrong grammar. *)
 let diagnose_parse_error (src : string) (line_error : parse_error) :
     parse_error =
   match Syntax.parse ~filename:"<cardalog>" src with
@@ -739,9 +785,7 @@ let diagnose_parse_error (src : string) (line_error : parse_error) :
   | Error typed_error ->
       let typed_line = typed_error.Syntax.span.Syntax.start_pos.Syntax.line in
       let prefer_typed =
-        match typed_declaration_line src with
-        | Some _ -> true
-        | None -> typed_line > line_error.line
+        typed_declaration_line src <> None || typed_query_line src <> None
       in
       if prefer_typed then
         {

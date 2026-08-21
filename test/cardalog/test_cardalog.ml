@@ -3947,6 +3947,57 @@ let test_surface_typed_datalog_routing_diagnostics _ =
      assert_bool "explain names the typed boundary"
        (contains_substr msg "no general typed Datalog compile route"))
 
+(** {1 NEW-1 regression — oversized integer literals are located errors}
+
+    [parse_int_literal] used [int_of_string], which RAISES Failure on
+    overflow, so an oversized FACT/THRESHOLD/COLUMN/goal literal crashed
+    compile/compile_with_context/explain with a raw Fatal error. The
+    parser now reports a located "too large" diagnostic. *)
+let test_surface_integer_overflow_is_located _ =
+  List.iter
+    (fun (label, src, line) ->
+      (try
+         ignore (Surface.compile src);
+         assert_failure (label ^ ": expected rejection")
+       with
+       | Invalid_argument msg ->
+           assert_bool (label ^ ": oversized literal is named")
+             (contains_substr msg "too large");
+           assert_bool (label ^ ": diagnostic is located")
+             (contains_substr msg ("cardalog surface line " ^ string_of_int line))
+       | Failure m ->
+           assert_failure
+             (label ^ ": raw Failure escaped: " ^ m));
+      (try
+         ignore (Surface.compile_with_context ~context:[] src);
+         assert_failure (label ^ ": context route expected rejection")
+       with
+       | Invalid_argument msg ->
+           assert_bool (label ^ ": context route rejects located")
+             (contains_substr msg "too large")
+       | Failure m ->
+           assert_failure (label ^ ": context route raw Failure: " ^ m)))
+    [
+      ("oversized FACT",
+       "FACT payment(999999999999999999999999999999).\nTHRESHOLD 50.\n", 1);
+      ("oversized THRESHOLD",
+       "FACT payment(10).\nTHRESHOLD 999999999999999999999999999999.\n", 2);
+      ("oversized COLUMN",
+       "FACT payment(10).\nCOLUMN 999999999999999999999999999999.\n\
+        THRESHOLD 5.\n",
+       2);
+      ("oversized goal threshold",
+       "FACT payment(10).\n:- threshold(999999999999999999999999999999).\n", 2);
+    ];
+  (* Sanity: the same sources reject through the CLI entry without a
+     Fatal error (compile_with_context covered above; explain shares
+     the parse). A normal negative literal still parses (COLUMN guards
+     it separately; THRESHOLD accepts negatives by design). *)
+  (try ignore (Surface.compile "THRESHOLD -5.\nFACT payment(10).\n")
+     with Invalid_argument msg ->
+     assert_failure ("negative THRESHOLD must still parse: " ^ msg))
+
+
 (** {1 W9 — surface residual NAF stand-in (FORBID directive)} *)
 
 (** W9 example: allow sum 10+20=30 ≥ 25 AND forbid bag empty → accept. *)
@@ -6403,6 +6454,49 @@ let test_scanner_mint_mix_is_order_independent _ =
        (Eval_reference.evaluate_validator_with_data mint_only
           (mint_ctx [ ("pol", [ ("nft", 2) ]) ])))
 
+(** {1 NEW-3 regression — canonical authority_spent rejects negative index}
+
+    The canonical policy parser accepted [authority_spent("aa", -1)] and
+    baked [(con integer -1)] into the UPLC while the residual scanner
+    rejected it ("expects (<tx-id>, <non-negative index>)") — the views
+    disagreed. Both now refuse; the canonical route reports at the
+    authority line, and the composed mint+authority program still
+    compiles with a non-negative index. *)
+let test_canonical_authority_negative_index_rejected _ =
+  (* Canonical view (no residual_sc sugar): located Invalid_argument. *)
+  (try
+     ignore
+       (Surface.compile "authority_spent(\"auth\", -1).\nmints_exactly_one.\n");
+     assert_failure "canonical negative authority index should reject"
+   with Invalid_argument msg ->
+     assert_bool "canonical rejection is located at the authority line"
+       (contains_substr msg "cardalog surface line 1");
+     assert_bool "canonical rejection names the rule"
+       (contains_substr msg "authority_spent: output index must be non-negative"));
+  (* Scanner view (:- residual_sc sugar): its own located rejection — the
+     two views agree on refusing. *)
+  assert_c7_located_error ~label:"scanner negative authority index"
+    "authority_spent(\"auth\", -1).\nmints_exactly_one.\n:- residual_sc.\n"
+    ~line:1 "non-negative";
+  (* A non-negative index still composes mint + authority. *)
+  let arts =
+    assert_surface_residual_artifacts ~label:"authority zero index"
+      (Surface.compile "authority_spent(\"auth\", 0).\nmints_exactly_one.\n")
+  in
+  let refs =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~input_refs:[ ("auth", 0) ]
+      ~mint:(Cabol_kernel.Sc_fixture.data_mint_value [ ("pol", [ ("nft", 1) ]) ])
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  assert_bool "authority(0) + mint-one still accepts the referenced mint"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts refs));
+  assert_bool "no negative index constant is baked into the UPLC"
+    (not (contains_substr arts.Backend_artifacts.uplc_text "(con integer -1)"))
+
 (** The WO boundary: the previous round's [datum(...)] syntax keeps compiling
     unchanged — the record view is a parallel surface, not a replacement. *)
 let test_record_view_leaves_c7_sources_compiling _ =
@@ -8012,6 +8106,10 @@ let suite =
          >:: test_surface_mode_host_fold_directive;
          "S3 typed Datalog sources get typed-grammar diagnostics"
          >:: test_surface_typed_datalog_routing_diagnostics;
+         "NEW-1 oversized integer literals are located errors"
+         >:: test_surface_integer_overflow_is_located;
+         "NEW-3 canonical authority_spent rejects negative index"
+         >:: test_canonical_authority_negative_index_rejected;
          (* W11 — minimal EXPLAIN planner surface (host explain + residual note) *)
          "W11 surface EXPLAIN parse (pred + line)"
          >:: test_surface_explain_parse;

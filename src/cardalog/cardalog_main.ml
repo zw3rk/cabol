@@ -51,15 +51,22 @@ let usage () =
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
-let read_file (path : string) : string =
-  let ic = open_in path in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr ic)
-    (fun () ->
-      let len = in_channel_length ic in
-      let buf = Bytes.create len in
-      really_input ic buf 0 len;
-      Bytes.sub_string buf 0 len)
+(** Read the input file. A missing/unreadable file is a clean
+    [(string, string)] result (message + exit 1), matching the
+    flagship/native routes' [Cardalog_tooling.read_file] handling — the
+    legacy routes used to let [open_in]'s raw [Sys_error] escape as a
+    Fatal error. *)
+let read_file (path : string) : (string, string) result =
+  try
+    let ic = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () ->
+        let len = in_channel_length ic in
+        let buf = Bytes.create len in
+        really_input ic buf 0 len;
+        Ok (Bytes.sub_string buf 0 len))
+  with Sys_error message -> Error (Printf.sprintf "cannot read %S: %s" path message)
 
 (** Default [.uplc] path next to the input source (mirrors the pascard CLI). *)
 let default_uplc_path (src : string) : string =
@@ -103,7 +110,11 @@ let cmd_version () =
     and exits non-zero (consistent with [Surface.explain] raising
     [Invalid_argument] on a malformed program). *)
 let cmd_explain (path : string) : int =
-  let src = read_file path in
+  match read_file path with
+  | Error message ->
+      prerr_endline (Printf.sprintf "cardalog explain: %s" message);
+      1
+  | Ok src ->
   try
     let tree = Surface.explain src in
     print_endline tree;
@@ -121,7 +132,11 @@ let cmd_explain (path : string) : int =
     [Invalid_argument] ([Surface.compile] convention) → non-zero exit. *)
 let cmd_compile_legacy (path : string) (out_opt : string option)
     ~(source_map : bool) : int =
-  let src = read_file path in
+  match read_file path with
+  | Error message ->
+      prerr_endline (Printf.sprintf "cardalog compile: %s" message);
+      1
+  | Ok src ->
   let outcome =
     try Some (Surface.compile src)
     with Invalid_argument msg ->
