@@ -66,10 +66,12 @@ val validate_no_fields_term :
     the source-map evidence even though it introduces no CPS binder. *)
 val unit_success : scope:scope -> site:site -> (fragment, error) result
 
-(** Search the complete live signer list for [pkh].  Every element is decoded
-    as bytes before success is selected, and the list is bounded to eight;
-    malformed trailing elements and a ninth element therefore fail closed even
-    when an earlier signer matched. *)
+(** Search the live signer list for [pkh] by first-match membership.
+
+    The walk is: null → reject; head unBData equalsByteString [pkh] → success;
+    else recurse on the tail. There is no remaining-counter and no teaching
+    ceiling. A later matching signer is a member. Malformed elements after a
+    match are not decoded. *)
 val signer_present :
   scope:scope ->
   context_var:string ->
@@ -105,8 +107,12 @@ val minting_policy_is :
     The policy is projected from ScriptInfo, never supplied by the caller, so
     the check concerns this script's own policy. Unrelated policies in the same
     mint Value are allowed and skipped; a second entry for our own policy is
-    rejected rather than merged. Bounded by [max_policies] entries, and
-    exceeding the bound rejects rather than truncating.
+    rejected rather than merged.
+
+    When [max_policies] is omitted the walk continues until the map is null.
+    When it is supplied, exceeding that author-declared bound rejects rather
+    than truncating. [max_policies] must be at least 1; there is no teaching
+    ceiling.
 
     This is the mint half of a one-shot policy: it does not require the
     authority TxOutRef to be consumed, so it does not by itself make a policy
@@ -114,7 +120,7 @@ val minting_policy_is :
 val minting_exactly_one_token :
   scope:scope ->
   context_var:string ->
-  max_policies:int ->
+  ?max_policies:int ->
   site:site ->
   reject:string ->
   success:fragment ->
@@ -126,8 +132,12 @@ val minting_exactly_one_token :
     Composed above {!minting_exactly_one_token} this gives a one-shot policy:
     the authority reference can be consumed only once on chain, so the mint it
     authorises cannot be repeated. A second occurrence rejects rather than
-    counting as present. Bounded by [max_inputs], and exceeding the bound
-    rejects rather than truncating.
+    counting as present.
+
+    When [max_inputs] is omitted the walk continues until the input list is
+    null. When it is supplied, exceeding that author-declared bound rejects
+    rather than truncating. [max_inputs] must be at least 1; there is no
+    teaching ceiling.
 
     Uses the teaching input encoding of DEF-011,
     [Constr 0 [B tx_id; I index; TxOut]], not the ledger's [TxInInfo] wrapping
@@ -137,7 +147,7 @@ val minting_authority_input_spent :
   context_var:string ->
   tx_id:bytes ->
   index:int ->
-  max_inputs:int ->
+  ?max_inputs:int ->
   site:site ->
   reject:string ->
   success:fragment ->
@@ -460,17 +470,23 @@ val dispatch_redeemer_int_in_context :
   (fragment, error) result
 
 (** Count the distinct compile-time [authorized] axis whose members occur in
-    the bounded live [TxInfo.signatories] list, then require the count to be at
-    least [threshold].  Each authorized key contributes at most one even when
-    the runtime list contains duplicates.  The runtime list is validated and
-    bounded before membership evaluation, so an element at M+1 is rejected
-    before it is decoded.  Both ceilings are 8. *)
+    the live [TxInfo.signatories] list, then require the count to be at least
+    [threshold].  Each authorized key contributes at most one even when the
+    runtime list contains duplicates.
+
+    [authorized] is a compile-time list of positive distinct nonempty keys;
+    there is no teaching ceiling on its length. [threshold] is in [0, M].
+
+    When [max_signatories] is omitted the live list is validated until it is
+    null. When it is supplied, exceeding that author-declared bound rejects
+    rather than truncating. [max_signatories] must be non-negative; there is
+    no teaching ceiling. *)
 val bounded_authorized_signer_count_at_least :
   scope:scope ->
   context_var:string ->
   authorized:bytes list ->
   threshold:int ->
-  max_signatories:int ->
+  ?max_signatories:int ->
   loop_site:site ->
   membership_site:site ->
   sum_site:site ->
@@ -485,7 +501,7 @@ val bounded_authorized_signer_count_at_least_in_context :
   context:decoded_context ->
   authorized:bytes list ->
   threshold:int ->
-  max_signatories:int ->
+  ?max_signatories:int ->
   loop_site:site ->
   membership_site:site ->
   sum_site:site ->
@@ -505,14 +521,19 @@ val validity_starts_at_or_after :
   success:fragment ->
   (fragment, error) result
 
-(** [max_outputs] is total for 0..8.  The generated fold performs M+1 null
-    checks and rejects a non-empty remainder before projecting element M+1. *)
+(** Fold [TxInfo.outputs] until the list is null, summing lovelace paid to
+    [beneficiary_credential], then require the sum to be at least [minimum].
+
+    When [max_outputs] is omitted the fold walks until [PNullList]. When it is
+    supplied, a remaining-counter overflow rejects a non-empty remainder
+    before projecting element n+1. [max_outputs] must be non-negative; there
+    is no teaching ceiling. *)
 val bounded_value_paid_to_at_least :
   scope:scope ->
   context_var:string ->
   beneficiary_credential:bytes ->
   minimum:int ->
-  max_outputs:int ->
+  ?max_outputs:int ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->
@@ -528,7 +549,7 @@ val bounded_value_paid_to_at_least_in_context :
   context:decoded_context ->
   beneficiary_credential:bytes ->
   minimum:int ->
-  max_outputs:int ->
+  ?max_outputs:int ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->

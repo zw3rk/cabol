@@ -6,9 +6,21 @@ module A = Cabol_common.Ast
 module P = Cabol_common.Plutus_v3
 module C = Cps_ast
 
-(* Keep the public bound at the established teaching ceiling; the recursive
-   fold keeps generated size independent of that bound. *)
-let max_outputs_ceiling = 8
+(* Historical teaching bound was 8. It is not a language or ledger limit.
+   Author-declared MAX n, when supplied, is a remaining-counter; omitting MAX
+   walks until the list is null (execution units are the real stop). *)
+
+type list_bound =
+  | Walk_unbounded
+  | Walk_at_most of int
+
+type remaining_counter_names = {
+  remaining : string;
+  remaining2 : string;
+  decrement_k : string;
+  bound_k : string;
+  over_bound : string;
+}
 
 type site = {
   stable_name : string;
@@ -86,6 +98,12 @@ let error_code e = e.code
 let error_message e = e.message
 
 let error ~code message = Error { code; message }
+
+let validate_optional_max ~code ~label ~minimum = function
+  | None -> Ok Walk_unbounded
+  | Some n when n < minimum ->
+      error ~code (Printf.sprintf "A4g %s must be at least %d" label minimum)
+  | Some n -> Ok (Walk_at_most n)
 
 let make_scope stable_name =
   if String.trim stable_name = "" then
@@ -392,6 +410,60 @@ let v sp name = Cps_builder.var sp name
 let i sp n = Cps_builder.int sp n
 let bytes sp value = Cps_builder.value sp (C.VByteString (Bytes.copy value))
 
+let lambda name body =
+  C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar name; body ])
+
+let fix_term body = C.TApp (C.TValue (C.VBuiltin "fix"), [ body ])
+
+(** [self xs ?remaining ?found walk] as a Z-combinator. *)
+let fix_list_walk ~self ~xs ?remaining ?found walk =
+  let rec wrap names body =
+    match names with
+    | [] -> body
+    | name :: rest -> lambda name (wrap rest body)
+  in
+  let inner_names =
+    (match remaining with None -> [] | Some remaining -> [ remaining ])
+    @ (match found with None -> [] | Some found -> [ found ])
+  in
+  fix_term (lambda self (lambda xs (wrap inner_names walk)))
+
+let list_walk_advance ~sp ~self ~xs ~tail_k ~tail ~next_args
+    (counter : remaining_counter_names option) =
+  match counter with
+  | None ->
+      Cps_builder.letcont sp tail_k [ tail ]
+        (C.TApp (C.TVar self, v sp tail :: next_args))
+        (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+  | Some r ->
+      Cps_builder.letcont sp tail_k [ tail ]
+        (Cps_builder.letcont sp r.decrement_k [ r.remaining2 ]
+           (C.TApp
+              (C.TVar self, [ v sp tail; v sp r.remaining2 ] @ next_args))
+           (Cps_builder.prim sp C.PSub [ v sp r.remaining; i sp 1 ]
+              r.decrement_k))
+        (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+
+let list_walk_null ~sp ~xs ~null_k ~is_nil ~on_null ~on_element ~reject_term
+    (counter : remaining_counter_names option) =
+  match counter with
+  | None ->
+      Cps_builder.letcont sp null_k [ is_nil ]
+        (Cps_builder.if_ sp (v sp is_nil) on_null on_element)
+        (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+  | Some r ->
+      Cps_builder.letcont sp null_k [ is_nil ]
+        (Cps_builder.if_ sp (v sp is_nil) on_null
+           (Cps_builder.letcont sp r.bound_k [ r.over_bound ]
+              (Cps_builder.if_ sp (v sp r.over_bound) reject_term on_element)
+              (Cps_builder.prim sp C.PLte [ v sp r.remaining; i sp 0 ]
+                 r.bound_k)))
+        (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+
+let start_list_walk ~sp ~loop ~xs_term extra = function
+  | Walk_unbounded -> C.TApp (C.TVar loop, xs_term :: extra)
+  | Walk_at_most n -> C.TApp (C.TVar loop, (xs_term :: i sp n :: extra))
+
 type context_names = {
   sc_uc_k : string;
   sc_pair : string;
@@ -670,18 +742,13 @@ type signer_present_core_names = {
   signer_tail : string;
   signer_self : string;
   signer_xs : string;
-  signer_remaining : string;
-  signer_found : string;
-  signer_bound_k : string;
-  signer_over_bound : string;
-  signer_next_found : string;
-  signer_decrement_k : string;
-  signer_remaining2 : string;
   signer_loop : string;
   signer_list_k : string;
   signer_list : string;
 }
 
+(* First-match membership: null → reject; head equals pkh → success; else
+   self (tail). Same shape as [Residual_sc_pred.signer_member_core]. *)
 let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
     (names : signer_present_core_names) =
   let null_k = names.signer_null_k in
@@ -696,78 +763,31 @@ let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
   let tail = names.signer_tail in
   let self = names.signer_self in
   let xs = names.signer_xs in
-  let remaining = names.signer_remaining in
-  let found = names.signer_found in
-  let bound_k = names.signer_bound_k in
-  let over_bound = names.signer_over_bound in
-  let next_found = names.signer_next_found in
-  let decrement_k = names.signer_decrement_k in
-  let remaining2 = names.signer_remaining2 in
   let loop = names.signer_loop in
   let sig_list_k = names.signer_list_k in
   let sig_list = names.signer_list in
-  let advance =
-    Cps_builder.letcont sp tail_k [ tail ]
-      (Cps_builder.letcont sp decrement_k [ remaining2 ]
-         (C.TApp
-            (C.TVar self,
-             [ v sp tail; v sp remaining2; v sp next_found ]))
-         (Cps_builder.prim sp C.PSub
-            [ v sp remaining; i sp 1 ] decrement_k))
-      (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
-  in
-  let remember_match =
-    C.TLet
-      ( next_found,
-        Cps_builder.if_ sp (v sp equal) (Cps_builder.bool sp true)
-          (v sp found),
-        advance )
-  in
-  let validate_head =
-    Cps_builder.letcont sp head_k [ head ]
-      (Cps_builder.letcont sp bytes_k [ head_bytes ]
-         (Cps_builder.letcont sp eq_k [ equal ] remember_match
-            (Cps_builder.prim sp C.PEqualsByteString
-               [ pkh_term; v sp head_bytes ] eq_k))
-         (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
-      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
-  in
   let walk =
     Cps_builder.letcont sp null_k [ is_nil ]
       (Cps_builder.if_ sp (v sp is_nil)
-         (Cps_builder.if_ sp (v sp found)
-            success.body
-            (Cps_builder.error sp reject))
-         (Cps_builder.letcont sp bound_k [ over_bound ]
-            (Cps_builder.if_ sp (v sp over_bound)
-               (Cps_builder.error sp reject) validate_head)
-            (Cps_builder.prim sp C.PLte
-               [ v sp remaining; i sp 0 ] bound_k)))
+         (Cps_builder.error sp reject)
+         (Cps_builder.letcont sp head_k [ head ]
+            (Cps_builder.letcont sp bytes_k [ head_bytes ]
+               (Cps_builder.letcont sp eq_k [ equal ]
+                  (Cps_builder.if_ sp (v sp equal) success.body
+                     (Cps_builder.letcont sp tail_k [ tail ]
+                        (C.TApp (C.TVar self, [ v sp tail ]))
+                        (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)))
+                  (Cps_builder.prim sp C.PEqualsByteString
+                     [ pkh_term; v sp head_bytes ] eq_k))
+               (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
+            (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)))
       (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
-  in
-  let fix_term =
-    C.TApp
-      (C.TValue (C.VBuiltin "fix"),
-       [ C.TApp
-           (C.TValue (C.VBuiltin "lambda"),
-            [ C.TVar self;
-              C.TApp
-                (C.TValue (C.VBuiltin "lambda"),
-                 [ C.TVar xs;
-                   C.TApp
-                     (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar remaining;
-                        C.TApp
-                          (C.TValue (C.VBuiltin "lambda"),
-                           [ C.TVar found; walk ]) ]) ]) ]) ])
   in
   Cps_builder.letcont sp sig_list_k [ sig_list ]
     (C.TLet
-       (loop, fix_term,
-        C.TApp
-          (C.TVar loop,
-           [ v sp sig_list; i sp max_outputs_ceiling;
-             Cps_builder.bool sp false ])))
+       ( loop,
+         fix_list_walk ~self ~xs walk,
+         C.TApp (C.TVar loop, [ v sp sig_list ]) ))
     (Cps_builder.prim sp C.PUnListData [ v sp signatories_data ] sig_list_k)
 
 let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
@@ -786,13 +806,6 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
   let* tail = fresh b ~role:"signer_tail" ~index:0 site in
   let* self = fresh b ~role:"signer_self" ~index:0 site in
   let* xs = fresh b ~role:"signer_xs" ~index:0 site in
-  let* remaining = fresh b ~role:"signer_remaining" ~index:0 site in
-  let* found = fresh b ~role:"signer_found" ~index:0 site in
-  let* bound_k = fresh b ~role:"signer_bound_k" ~index:0 site in
-  let* over_bound = fresh b ~role:"signer_over_bound" ~index:0 site in
-  let* next_found = fresh b ~role:"signer_next_found" ~index:0 site in
-  let* decrement_k = fresh b ~role:"signer_decrement_k" ~index:0 site in
-  let* remaining2 = fresh b ~role:"signer_remaining2" ~index:0 site in
   let* loop = fresh b ~role:"signer_loop" ~index:0 site in
   let* sig_data_k = fresh b ~role:"signer_data_k" ~index:0 site in
   let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
@@ -812,13 +825,6 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
       signer_tail = tail;
       signer_self = self;
       signer_xs = xs;
-      signer_remaining = remaining;
-      signer_found = found;
-      signer_bound_k = bound_k;
-      signer_over_bound = over_bound;
-      signer_next_found = next_found;
-      signer_decrement_k = decrement_k;
-      signer_remaining2 = remaining2;
       signer_loop = loop;
       signer_list_k = sig_list_k;
       signer_list = sig_list }
@@ -933,13 +939,6 @@ let signer_present_in_context ~context ~pkh ~site ~reject ~success =
   let* tail = fresh b ~role:"signer_tail" ~index:0 site in
   let* self = fresh b ~role:"signer_self" ~index:0 site in
   let* xs = fresh b ~role:"signer_xs" ~index:0 site in
-  let* remaining = fresh b ~role:"signer_remaining" ~index:0 site in
-  let* found = fresh b ~role:"signer_found" ~index:0 site in
-  let* bound_k = fresh b ~role:"signer_bound_k" ~index:0 site in
-  let* over_bound = fresh b ~role:"signer_over_bound" ~index:0 site in
-  let* next_found = fresh b ~role:"signer_next_found" ~index:0 site in
-  let* decrement_k = fresh b ~role:"signer_decrement_k" ~index:0 site in
-  let* remaining2 = fresh b ~role:"signer_remaining2" ~index:0 site in
   let* loop = fresh b ~role:"signer_loop" ~index:0 site in
   let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
   let* sig_list = fresh b ~role:"signer_list" ~index:0 site in
@@ -948,12 +947,8 @@ let signer_present_in_context ~context ~pkh ~site ~reject ~success =
       signer_head = head; signer_bytes_k = bytes_k;
       signer_head_bytes = head_bytes; signer_eq_k = eq_k;
       signer_equal = equal; signer_tail_k = tail_k; signer_tail = tail;
-      signer_self = self; signer_xs = xs; signer_remaining = remaining;
-      signer_found = found; signer_bound_k = bound_k;
-      signer_over_bound = over_bound; signer_next_found = next_found;
-      signer_decrement_k = decrement_k; signer_remaining2 = remaining2;
-      signer_loop = loop; signer_list_k = sig_list_k;
-      signer_list = sig_list }
+      signer_self = self; signer_xs = xs; signer_loop = loop;
+      signer_list_k = sig_list_k; signer_list = sig_list }
   in
   let body =
     signer_present_core ~sp ~pkh_term:(bytes sp pkh) ~reject ~success
@@ -1318,18 +1313,17 @@ let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
     that mints more than one policy. A second entry for our own policy is
     rejected rather than merged.
 
-    Bounded by [max_policies] map entries; exceeding the bound rejects rather
-    than truncating. This is the mint half of a one-shot policy: it does not
-    yet require the authority TxOutRef to be consumed. *)
-let minting_exactly_one_token ~scope ~context_var ~max_policies ~site ~reject
-    ~success =
+    When [max_policies] is omitted the walk continues until the map is null.
+    When it is supplied, exceeding that author-declared bound rejects rather
+    than truncating. There is no teaching ceiling. This is the mint half of a
+    one-shot policy: it does not yet require the authority TxOutRef to be
+    consumed. *)
+let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
+    ~site ~reject ~success =
   let* () = validate_message "reject" reject in
-  let* () =
-    if max_policies >= 1 && max_policies <= max_outputs_ceiling then Ok ()
-    else
-      error ~code:"A4G-E-MINT-BOUND"
-        (Printf.sprintf "A4g minting bound must be within 1..%d"
-           max_outputs_ceiling)
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MINT-BOUND" ~label:"minting bound"
+      ~minimum:1 max_policies
   in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -1364,12 +1358,22 @@ let minting_exactly_one_token ~scope ~context_var ~max_policies ~site ~reject
   let* map_list = n "mint_map" 0 in
   let* self = n "self" 0 in
   let* xs = n "xs" 0 in
-  let* remaining = n "remaining" 0 in
+  let* counter =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* remaining = n "remaining" 0 in
+        let* bound_k = n "bound_k" 0 in
+        let* over_bound = n "over_bound" 0 in
+        let* decrement_k = n "decrement_k" 0 in
+        let* remaining2 = n "remaining2" 0 in
+        Ok
+          (Some
+             { remaining; remaining2; decrement_k; bound_k; over_bound })
+  in
   let* found = n "found" 0 in
   let* null_k = n "null_k" 0 in
   let* is_nil = n "is_nil" 0 in
-  let* bound_k = n "bound_k" 0 in
-  let* over_bound = n "over_bound" 0 in
   let* head_k = n "head_k" 0 in
   let* head_pair = n "head_pair" 0 in
   let* fst_k = n "key_k" 0 in
@@ -1380,8 +1384,6 @@ let minting_exactly_one_token ~scope ~context_var ~max_policies ~site ~reject
   let* matches = n "matches" 0 in
   let* tail_k = n "tail_k" 0 in
   let* tail = n "tail" 0 in
-  let* dec_k = n "decrement_k" 0 in
-  let* remaining2 = n "remaining2" 0 in
   let* next_found = n "next_found" 0 in
   let* loop = n "loop" 0 in
   let* tm_k = n "tokens_data_k" 0 in
@@ -1402,13 +1404,12 @@ let minting_exactly_one_token ~scope ~context_var ~max_policies ~site ~reject
   let* qty_ok = n "quantity_ok" 0 in
   let reject_term = Cps_builder.error sp reject in
   (* Recurse with [next_found] bound to whether our policy has been seen. *)
+  let remaining_name =
+    match counter with None -> None | Some r -> Some r.remaining
+  in
   let advance =
-    Cps_builder.letcont sp tail_k [ tail ]
-      (Cps_builder.letcont sp dec_k [ remaining2 ]
-         (C.TApp
-            (C.TVar self, [ v sp tail; v sp remaining2; v sp next_found ]))
-         (Cps_builder.prim sp C.PSub [ v sp remaining; i sp 1 ] dec_k))
-      (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+    list_walk_advance ~sp ~self ~xs ~tail_k ~tail
+      ~next_args:[ v sp next_found ] counter
   in
   let skip = C.TLet (next_found, v sp found, advance) in
   (* Our policy: exactly one token name, quantity exactly one. *)
@@ -1456,37 +1457,20 @@ let minting_exactly_one_token ~scope ~context_var ~max_policies ~site ~reject
       (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
   in
   let walk =
-    Cps_builder.letcont sp null_k [ is_nil ]
-      (Cps_builder.if_ sp (v sp is_nil)
-         (Cps_builder.if_ sp (v sp found) success.body reject_term)
-         (Cps_builder.letcont sp bound_k [ over_bound ]
-            (Cps_builder.if_ sp (v sp over_bound) reject_term classify_entry)
-            (Cps_builder.prim sp C.PLte [ v sp remaining; i sp 0 ] bound_k)))
-      (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+    list_walk_null ~sp ~xs ~null_k ~is_nil
+      ~on_null:(Cps_builder.if_ sp (v sp found) success.body reject_term)
+      ~on_element:classify_entry ~reject_term counter
   in
-  let fix_term =
-    C.TApp
-      (C.TValue (C.VBuiltin "fix"),
-       [ C.TApp
-           (C.TValue (C.VBuiltin "lambda"),
-            [ C.TVar self;
-              C.TApp
-                (C.TValue (C.VBuiltin "lambda"),
-                 [ C.TVar xs;
-                   C.TApp
-                     (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar remaining;
-                        C.TApp
-                          (C.TValue (C.VBuiltin "lambda"),
-                           [ C.TVar found; walk ]) ]) ]) ]) ])
+  let walk_fix =
+    fix_list_walk ~self ~xs ?remaining:remaining_name ~found walk
   in
   let run_walk =
     Cps_builder.letcont sp map_k [ map_list ]
       (C.TLet
-         (loop, fix_term,
-          C.TApp
-            (C.TVar loop,
-             [ v sp map_list; i sp max_policies; Cps_builder.bool sp false ])))
+         ( loop,
+           walk_fix,
+           start_list_walk ~sp ~loop ~xs_term:(v sp map_list)
+             [ Cps_builder.bool sp false ] bound ))
       (Cps_builder.prim sp C.PUnMapData [ v sp mint_data ] map_k)
   in
   (* TxInfo field 4 is the mint Value. *)
@@ -1550,21 +1534,20 @@ let minting_exactly_one_token ~scope ~context_var ~max_policies ~site ~reject
     the authority reference can be consumed only once on chain, so the mint it
     authorises cannot be repeated.
 
-    Occurring twice rejects rather than counting as present, and the walk is
-    bounded by [max_inputs] with the bound rejecting rather than truncating.
+    Occurring twice rejects rather than counting as present. When
+    [max_inputs] is omitted the walk continues until the list is null. When
+    it is supplied, exceeding that author-declared bound rejects rather than
+    truncating. There is no teaching ceiling.
 
     The input encoding is the teaching [Constr 0 [B tx_id; I index; TxOut]] of
     DEF-011, not the ledger's [TxInInfo] wrapping a [TxOutRef], so this matches
     the rest of the family substrate rather than a real ScriptContext. *)
-let minting_authority_input_spent ~scope ~context_var ~tx_id ~index ~max_inputs
-    ~site ~reject ~success =
+let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
+    ~index ?max_inputs ~site ~reject ~success =
   let* () = validate_message "reject" reject in
-  let* () =
-    if max_inputs >= 1 && max_inputs <= max_outputs_ceiling then Ok ()
-    else
-      error ~code:"A4G-E-AUTHORITY-BOUND"
-        (Printf.sprintf "A4g authority bound must be within 1..%d"
-           max_outputs_ceiling)
+  let* bound =
+    validate_optional_max ~code:"A4G-E-AUTHORITY-BOUND"
+      ~label:"authority bound" ~minimum:1 max_inputs
   in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -1585,12 +1568,22 @@ let minting_authority_input_spent ~scope ~context_var ~tx_id ~index ~max_inputs
   let* in_list = n "inputs_list" 0 in
   let* self = n "self" 0 in
   let* xs = n "xs" 0 in
-  let* remaining = n "remaining" 0 in
+  let* counter =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* remaining = n "remaining" 0 in
+        let* bound_k = n "bound_k" 0 in
+        let* over_bound = n "over_bound" 0 in
+        let* decrement_k = n "decrement_k" 0 in
+        let* remaining2 = n "remaining2" 0 in
+        Ok
+          (Some
+             { remaining; remaining2; decrement_k; bound_k; over_bound })
+  in
   let* found = n "found" 0 in
   let* null_k = n "null_k" 0 in
   let* is_nil = n "is_nil" 0 in
-  let* bound_k = n "bound_k" 0 in
-  let* over_bound = n "over_bound" 0 in
   let* head_k = n "head_k" 0 in
   let* head_in = n "head_input" 0 in
   let* uc_k = n "input_uc_k" 0 in
@@ -1613,18 +1606,15 @@ let minting_authority_input_spent ~scope ~context_var ~tx_id ~index ~max_inputs
   let* ix_eq = n "index_equal" 0 in
   let* tail_k = n "tail_k" 0 in
   let* tail = n "tail" 0 in
-  let* dec_k = n "decrement_k" 0 in
-  let* remaining2 = n "remaining2" 0 in
   let* next_found = n "next_found" 0 in
   let* loop = n "loop" 0 in
   let reject_term = Cps_builder.error sp reject in
+  let remaining_name =
+    match counter with None -> None | Some r -> Some r.remaining
+  in
   let advance =
-    Cps_builder.letcont sp tail_k [ tail ]
-      (Cps_builder.letcont sp dec_k [ remaining2 ]
-         (C.TApp
-            (C.TVar self, [ v sp tail; v sp remaining2; v sp next_found ]))
-         (Cps_builder.prim sp C.PSub [ v sp remaining; i sp 1 ] dec_k))
-      (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+    list_walk_advance ~sp ~self ~xs ~tail_k ~tail
+      ~next_args:[ v sp next_found ] counter
   in
   let skip = C.TLet (next_found, v sp found, advance) in
   (* A second occurrence of the authority reference is rejected: "exactly
@@ -1661,37 +1651,20 @@ let minting_authority_input_spent ~scope ~context_var ~tx_id ~index ~max_inputs
       (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
   in
   let walk =
-    Cps_builder.letcont sp null_k [ is_nil ]
-      (Cps_builder.if_ sp (v sp is_nil)
-         (Cps_builder.if_ sp (v sp found) success.body reject_term)
-         (Cps_builder.letcont sp bound_k [ over_bound ]
-            (Cps_builder.if_ sp (v sp over_bound) reject_term classify_entry)
-            (Cps_builder.prim sp C.PLte [ v sp remaining; i sp 0 ] bound_k)))
-      (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+    list_walk_null ~sp ~xs ~null_k ~is_nil
+      ~on_null:(Cps_builder.if_ sp (v sp found) success.body reject_term)
+      ~on_element:classify_entry ~reject_term counter
   in
-  let fix_term =
-    C.TApp
-      (C.TValue (C.VBuiltin "fix"),
-       [ C.TApp
-           (C.TValue (C.VBuiltin "lambda"),
-            [ C.TVar self;
-              C.TApp
-                (C.TValue (C.VBuiltin "lambda"),
-                 [ C.TVar xs;
-                   C.TApp
-                     (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar remaining;
-                        C.TApp
-                          (C.TValue (C.VBuiltin "lambda"),
-                           [ C.TVar found; walk ]) ]) ]) ]) ])
+  let walk_fix =
+    fix_list_walk ~self ~xs ?remaining:remaining_name ~found walk
   in
   let run_walk =
     Cps_builder.letcont sp list_k [ in_list ]
       (C.TLet
-         (loop, fix_term,
-          C.TApp
-            (C.TVar loop,
-             [ v sp in_list; i sp max_inputs; Cps_builder.bool sp false ])))
+         ( loop,
+           walk_fix,
+           start_list_walk ~sp ~loop ~xs_term:(v sp in_list)
+             [ Cps_builder.bool sp false ] bound ))
       (Cps_builder.prim sp C.PUnListData [ v sp in_data ] list_k)
   in
   let project_inputs =
@@ -2850,10 +2823,6 @@ let validate_authorized authorized =
   if authorized = [] then
     error ~code:"A4G-E-AUTHORIZED"
       "A4g authorized signer axis must not be empty"
-  else if List.length authorized > max_outputs_ceiling then
-    error ~code:"A4G-E-AUTHORIZED"
-      (Printf.sprintf "A4g authorized signer axis must contain at most %d keys"
-         max_outputs_ceiling)
   else loop [] authorized
 
 (* Construct the compile-time authorized axis as [List Data].  Keeping it as a
@@ -2981,11 +2950,8 @@ type bounded_authorized_signer_count_core_names = {
   validate_loop : string;
   validate_self : string;
   validate_xs : string;
-  remaining : string;
   validate_null_k : string;
   validate_nil : string;
-  bound_k : string;
-  over_bound : string;
   validate_head_k : string;
   validate_head : string;
   validate_bytes_k : string;
@@ -2994,8 +2960,7 @@ type bounded_authorized_signer_count_core_names = {
   validate_equal : string;
   validate_tail_k : string;
   validate_tail : string;
-  decrement_k : string;
-  remaining2 : string;
+  validate_counter : remaining_counter_names option;
   sig_list_k : string;
 }
 
@@ -3005,7 +2970,7 @@ type bounded_authorized_signer_count_core_terms = {
 }
 
 let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
-    ~threshold_sp ~overflow_sp ~authorized ~threshold ~max_signatories ~reject
+    ~threshold_sp ~overflow_sp ~authorized ~threshold ~bound ~reject
     ~overflow_reject ~success:(success : fragment) ~signatories_data
     (names : bounded_authorized_signer_count_core_names) :
     (bounded_authorized_signer_count_core_terms, error) result =
@@ -3050,11 +3015,8 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
   let validate_loop = names.validate_loop in
   let validate_self = names.validate_self in
   let validate_xs = names.validate_xs in
-  let remaining = names.remaining in
   let validate_null_k = names.validate_null_k in
   let validate_nil = names.validate_nil in
-  let bound_k = names.bound_k in
-  let over_bound = names.over_bound in
   let validate_head_k = names.validate_head_k in
   let validate_head = names.validate_head in
   let validate_bytes_k = names.validate_bytes_k in
@@ -3063,8 +3025,7 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
   let validate_equal = names.validate_equal in
   let validate_tail_k = names.validate_tail_k in
   let validate_tail = names.validate_tail in
-  let decrement_k = names.decrement_k in
-  let remaining2 = names.remaining2 in
+  let validate_counter = names.validate_counter in
   let sig_list_k = names.sig_list_k in
   (* Final threshold. *)
   let threshold_body =
@@ -3177,19 +3138,17 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
              [ v loop_sp authorized_list; i sum_sp 0 ])))
       authorized_list_term
   in
-  (* Validate the complete live signer list and its bound before evaluating
-     any authorized membership.  Duplicate runtime signers remain valid but
-     cannot increase the authorized-axis count more than once. *)
+  (* Validate the complete live signer list before evaluating any authorized
+     membership. Duplicate runtime signers remain valid but cannot increase
+     the authorized-axis count more than once. When MAX is omitted the walk
+     continues until the list is null. *)
+  let remaining_name =
+    match validate_counter with None -> None | Some r -> Some r.remaining
+  in
   let advance_validated =
-    Cps_builder.letcont loop_sp validate_tail_k [ validate_tail ]
-      (Cps_builder.letcont loop_sp decrement_k [ remaining2 ]
-         (C.TApp
-            (C.TVar validate_self,
-             [ v loop_sp validate_tail; v loop_sp remaining2 ]))
-         (Cps_builder.prim loop_sp C.PSub
-            [ v loop_sp remaining; i loop_sp 1 ] decrement_k))
-      (Cps_builder.prim loop_sp C.PTailList
-         [ v loop_sp validate_xs ] validate_tail_k)
+    list_walk_advance ~sp:loop_sp ~self:validate_self ~xs:validate_xs
+      ~tail_k:validate_tail_k ~tail:validate_tail ~next_args:[]
+      validate_counter
   in
   (* [PUnBData] is an intentional full-list validation, not dead
      projection.  Feed the decoded bytes into a control dependency so the
@@ -3203,63 +3162,49 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
          [ v member_sp validate_bytes; v member_sp validate_bytes ]
          validate_equal_k)
   in
+  let decode_head =
+    Cps_builder.letcont loop_sp validate_head_k [ validate_head ]
+      (Cps_builder.letcont member_sp validate_bytes_k [ validate_bytes ]
+         validate_decoded
+         (Cps_builder.prim member_sp C.PUnBData
+            [ v loop_sp validate_head ] validate_bytes_k))
+      (Cps_builder.prim loop_sp C.PHeadList
+         [ v loop_sp validate_xs ] validate_head_k)
+  in
+  let overflow_term = Cps_builder.error overflow_sp overflow_reject in
   let validate_walk =
-    Cps_builder.letcont loop_sp validate_null_k [ validate_nil ]
-      (Cps_builder.if_ loop_sp (v loop_sp validate_nil) start_authorized
-         (Cps_builder.letcont overflow_sp bound_k [ over_bound ]
-            (Cps_builder.if_ overflow_sp (v overflow_sp over_bound)
-               (Cps_builder.error overflow_sp overflow_reject)
-               (Cps_builder.letcont loop_sp validate_head_k [ validate_head ]
-                  (Cps_builder.letcont member_sp validate_bytes_k
-                     [ validate_bytes ]
-                     validate_decoded
-                     (Cps_builder.prim member_sp C.PUnBData
-                        [ v loop_sp validate_head ] validate_bytes_k))
-                  (Cps_builder.prim loop_sp C.PHeadList
-                     [ v loop_sp validate_xs ] validate_head_k)))
-            (Cps_builder.prim overflow_sp C.PLte
-               [ v loop_sp remaining; i overflow_sp 0 ] bound_k)))
-      (Cps_builder.prim loop_sp C.PNullList
-         [ v loop_sp validate_xs ] validate_null_k)
+    list_walk_null ~sp:loop_sp ~xs:validate_xs ~null_k:validate_null_k
+      ~is_nil:validate_nil ~on_null:start_authorized ~on_element:decode_head
+      ~reject_term:overflow_term validate_counter
   in
   let validate_fix =
-    C.TApp
-      (C.TValue (C.VBuiltin "fix"),
-       [ C.TApp
-           (C.TValue (C.VBuiltin "lambda"),
-            [ C.TVar validate_self;
-              C.TApp
-                (C.TValue (C.VBuiltin "lambda"),
-                 [ C.TVar validate_xs;
-                   C.TApp
-                     (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar remaining; validate_walk ]) ]) ]) ])
+    fix_list_walk ~self:validate_self ~xs:validate_xs ?remaining:remaining_name
+      validate_walk
   in
   Ok
     { validation =
         Cps_builder.letcont loop_sp sig_list_k [ signatories ]
           (Cps_builder.let_ loop_sp validate_loop validate_fix
-             (C.TApp
-                (C.TVar validate_loop,
-                 [ v loop_sp signatories; i loop_sp max_signatories ])))
+             (start_list_walk ~sp:loop_sp ~loop:validate_loop
+                ~xs_term:(v loop_sp signatories) [] bound))
           (Cps_builder.prim loop_sp C.PUnListData
              [ v loop_sp signatories_data ] sig_list_k);
       threshold_body }
 
-let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
-    ~threshold ~max_signatories ~loop_site ~membership_site ~sum_site
-    ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
+    ~authorized ~threshold ?max_signatories ~loop_site ~membership_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
   let* () = validate_authorized authorized in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
+      ~label:"max_signatories" ~minimum:0 max_signatories
+  in
   if threshold < 0 || threshold > List.length authorized then
     error ~code:"A4G-E-THRESHOLD"
       "A4g signer threshold must be between 0 and the authorized cardinality"
-  else if max_signatories < 0 || max_signatories > max_outputs_ceiling then
-    error ~code:"A4G-E-MAX-SIGNATORIES"
-      (Printf.sprintf "A4g max_signatories must be between 0 and %d"
-         max_outputs_ceiling)
   else
     let* b =
       builder ~scope ~context_var ~success
@@ -3384,8 +3329,14 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     let* validate_xs =
       fresh b ~role:"signer_validate_xs" ~index:0 loop_site
     in
-    let* remaining =
-      fresh b ~role:"signer_validate_remaining" ~index:0 loop_site
+    let* remaining_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* remaining =
+            fresh b ~role:"signer_validate_remaining" ~index:0 loop_site
+          in
+          Ok (Some remaining)
     in
     let* validate_null_k =
       fresh b ~role:"signer_validate_null_k" ~index:0 loop_site
@@ -3393,11 +3344,17 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     let* validate_nil =
       fresh b ~role:"signer_validate_is_nil" ~index:0 loop_site
     in
-    let* bound_k =
-      fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
-    in
-    let* over_bound =
-      fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+    let* overflow_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* bound_k =
+            fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
+          in
+          let* over_bound =
+            fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+          in
+          Ok (Some (bound_k, over_bound))
     in
     let* validate_head_k =
       fresh b ~role:"signer_validate_head_k" ~index:0 loop_site
@@ -3423,11 +3380,26 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     let* validate_tail =
       fresh b ~role:"signer_validate_tail" ~index:0 loop_site
     in
-    let* decrement_k =
-      fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site
+    let* decrement_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* decrement_k =
+            fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site
+          in
+          let* remaining2 =
+            fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site
+          in
+          Ok (Some (decrement_k, remaining2))
     in
-    let* remaining2 =
-      fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site
+    let validate_counter =
+      match remaining_opt, overflow_opt, decrement_opt with
+      | None, None, None -> None
+      | ( Some remaining,
+          Some (bound_k, over_bound),
+          Some (decrement_k, remaining2) ) ->
+          Some { remaining; remaining2; decrement_k; bound_k; over_bound }
+      | _ -> None
     in
     let* at8_k = fresh b ~role:"signers_at8_k" ~index:0 loop_site in
     let* at8 = fresh b ~role:"signers_at8" ~index:0 loop_site in
@@ -3450,16 +3422,16 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
         auth_tail; member_loop; member_self; member_xs; member_null_k;
         member_nil; member_head_k; member_head_data; actual_k; actual; equal_k;
         equal; member_tail_k; member_tail; authorized_ready_k; authorized_list;
-        authorized_axis; validate_loop; validate_self; validate_xs; remaining;
-        validate_null_k; validate_nil; bound_k; over_bound; validate_head_k;
+        authorized_axis; validate_loop; validate_self; validate_xs;
+        validate_null_k; validate_nil; validate_head_k;
         validate_head; validate_bytes_k; validate_bytes; validate_equal_k;
-        validate_equal; validate_tail_k; validate_tail; decrement_k; remaining2;
+        validate_equal; validate_tail_k; validate_tail; validate_counter;
         sig_list_k }
     in
     let* core_terms =
       bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp
         ~sum_sp ~threshold_sp ~overflow_sp ~authorized ~threshold
-        ~max_signatories ~reject ~overflow_reject ~success
+        ~bound ~reject ~overflow_reject ~success
         ~signatories_data:sig_data names
     in
     let projected_core =
@@ -3483,19 +3455,19 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
          { guard_context_var = context_var; guard_site = loop_site;
            guard_reject = reject; guard_purpose = Guard_spending })
 
-let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
-    ~threshold ~max_signatories ~loop_site ~membership_site ~sum_site
-    ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
+    ~authorized ~threshold ?max_signatories ~loop_site ~membership_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_authorized authorized in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
+      ~label:"max_signatories" ~minimum:0 max_signatories
+  in
   if threshold < 0 || threshold > List.length authorized then
     error ~code:"A4G-E-THRESHOLD"
       "A4g signer threshold must be between 0 and the authorized cardinality"
-  else if max_signatories < 0 || max_signatories > max_outputs_ceiling then
-    error ~code:"A4G-E-MAX-SIGNATORIES"
-      (Printf.sprintf "A4g max_signatories must be between 0 and %d"
-         max_outputs_ceiling)
   else
     let* b =
       in_context_builder context ~success
@@ -3550,11 +3522,29 @@ let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
     let* validate_loop = fresh b ~role:"signer_validate_loop" ~index:0 loop_site in
     let* validate_self = fresh b ~role:"signer_validate_self" ~index:0 loop_site in
     let* validate_xs = fresh b ~role:"signer_validate_xs" ~index:0 loop_site in
-    let* remaining = fresh b ~role:"signer_validate_remaining" ~index:0 loop_site in
+    let* remaining_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* remaining =
+            fresh b ~role:"signer_validate_remaining" ~index:0 loop_site
+          in
+          Ok (Some remaining)
+    in
     let* validate_null_k = fresh b ~role:"signer_validate_null_k" ~index:0 loop_site in
     let* validate_nil = fresh b ~role:"signer_validate_is_nil" ~index:0 loop_site in
-    let* bound_k = fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site in
-    let* over_bound = fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site in
+    let* overflow_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* bound_k =
+            fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
+          in
+          let* over_bound =
+            fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+          in
+          Ok (Some (bound_k, over_bound))
+    in
     let* validate_head_k = fresh b ~role:"signer_validate_head_k" ~index:0 loop_site in
     let* validate_head = fresh b ~role:"signer_validate_head" ~index:0 loop_site in
     let* validate_bytes_k = fresh b ~role:"signer_validate_unb_k" ~index:0 membership_site in
@@ -3563,8 +3553,27 @@ let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
     let* validate_equal = fresh b ~role:"signer_validate_equals" ~index:0 membership_site in
     let* validate_tail_k = fresh b ~role:"signer_validate_tail_k" ~index:0 loop_site in
     let* validate_tail = fresh b ~role:"signer_validate_tail" ~index:0 loop_site in
-    let* decrement_k = fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site in
-    let* remaining2 = fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site in
+    let* decrement_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* decrement_k =
+            fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site
+          in
+          let* remaining2 =
+            fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site
+          in
+          Ok (Some (decrement_k, remaining2))
+    in
+    let validate_counter =
+      match remaining_opt, overflow_opt, decrement_opt with
+      | None, None, None -> None
+      | ( Some remaining,
+          Some (bound_k, over_bound),
+          Some (decrement_k, remaining2) ) ->
+          Some { remaining; remaining2; decrement_k; bound_k; over_bound }
+      | _ -> None
+    in
     let* sig_list_k = fresh b ~role:"signers_list_k" ~index:0 loop_site in
     let names =
       { signatories; threshold_k; final_count; threshold_result_k;
@@ -3574,16 +3583,16 @@ let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
         auth_tail; member_loop; member_self; member_xs; member_null_k;
         member_nil; member_head_k; member_head_data; actual_k; actual; equal_k;
         equal; member_tail_k; member_tail; authorized_ready_k; authorized_list;
-        authorized_axis; validate_loop; validate_self; validate_xs; remaining;
-        validate_null_k; validate_nil; bound_k; over_bound; validate_head_k;
+        authorized_axis; validate_loop; validate_self; validate_xs;
+        validate_null_k; validate_nil; validate_head_k;
         validate_head; validate_bytes_k; validate_bytes; validate_equal_k;
-        validate_equal; validate_tail_k; validate_tail; decrement_k; remaining2;
+        validate_equal; validate_tail_k; validate_tail; validate_counter;
         sig_list_k }
     in
     let* core_terms =
       bounded_authorized_signer_count_at_least_core
         ~loop_sp ~member_sp ~sum_sp ~threshold_sp ~overflow_sp ~authorized
-        ~threshold ~max_signatories ~reject ~overflow_reject ~success
+        ~threshold ~bound ~reject ~overflow_reject ~success
         ~signatories_data:context.raw_signatories names
     in
     let body =
@@ -3863,13 +3872,9 @@ type bounded_value_paid_to_at_least_core_names = {
   paid_loop_self : string;
   paid_loop_xs : string;
   paid_loop_acc : string;
-  paid_loop_remaining : string;
   paid_loop_null_k : string;
   paid_loop_is_nil : string;
-  paid_overflow_bound_k : string;
-  paid_overflow_bound_result : string;
-  paid_loop_decrement_k : string;
-  paid_loop_remaining2 : string;
+  paid_remaining : remaining_counter_names option;
   paid_sum_next_acc_k : string;
   paid_sum_next_acc : string;
   paid_loop_tail_k : string;
@@ -3903,7 +3908,7 @@ type bounded_value_paid_to_at_least_core_names = {
 }
 
 let bounded_value_paid_to_at_least_core ~sp ~outputs_data
-    ~beneficiary_credential ~minimum ~max_outputs ~reject ~overflow_reject
+    ~beneficiary_credential ~minimum ~bound ~reject ~overflow_reject
     ~success ~wrap_outputs
     (names : bounded_value_paid_to_at_least_core_names) =
   let outputs_k = names.paid_outputs_list_k in
@@ -3917,13 +3922,9 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   let self = names.paid_loop_self in
   let xs = names.paid_loop_xs in
   let acc = names.paid_loop_acc in
-  let remaining = names.paid_loop_remaining in
   let null_k = names.paid_loop_null_k in
   let is_nil = names.paid_loop_is_nil in
-  let bound_k = names.paid_overflow_bound_k in
-  let bound_result = names.paid_overflow_bound_result in
-  let decrement_k = names.paid_loop_decrement_k in
-  let remaining2 = names.paid_loop_remaining2 in
+  let paid_remaining = names.paid_remaining in
   let next_acc_k = names.paid_sum_next_acc_k in
   let next_acc = names.paid_sum_next_acc in
   let tail_k = names.paid_loop_tail_k in
@@ -3962,12 +3963,19 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
       (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
       (Cps_builder.prim sp C.PAdd [ v sp acc; v sp lov ] add_k)
   in
+  let remaining_name =
+    match paid_remaining with None -> None | Some r -> Some r.remaining
+  in
   let advance_branch =
-    Cps_builder.letcont sp decrement_k [ remaining2 ]
-      (C.TApp
-         (C.TVar self, [ v sp tail; v sp next_acc; v sp remaining2 ]))
-      (Cps_builder.prim sp C.PSub
-         [ v sp remaining; i sp 1 ] decrement_k)
+    match paid_remaining with
+    | None ->
+        C.TApp (C.TVar self, [ v sp tail; v sp next_acc ])
+    | Some r ->
+        Cps_builder.letcont sp r.decrement_k [ r.remaining2 ]
+          (C.TApp
+             (C.TVar self, [ v sp tail; v sp next_acc; v sp r.remaining2 ]))
+          (Cps_builder.prim sp C.PSub
+             [ v sp r.remaining; i sp 1 ] r.decrement_k)
   in
   let projection_branch =
     Cps_builder.letcont sp head_k [ head ]
@@ -4008,38 +4016,30 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
     Cps_builder.letcont sp tail_k [ tail ] projection_branch
       (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
   in
+  let overflow_term = Cps_builder.error sp overflow_reject in
   let recursive_loop_body =
-    Cps_builder.letcont sp null_k [ is_nil ]
-      (Cps_builder.if_ sp (v sp is_nil)
-         (Cps_builder.cont_app sp threshold_k [ v sp acc ])
-         (Cps_builder.letcont sp bound_k [ bound_result ]
-            (Cps_builder.if_ sp (v sp bound_result)
-               (Cps_builder.error sp overflow_reject)
-               allowed_branch)
-            (Cps_builder.prim sp C.PLte
-               [ v sp remaining; i sp 0 ] bound_k)))
-      (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+    list_walk_null ~sp ~xs ~null_k ~is_nil
+      ~on_null:(Cps_builder.cont_app sp threshold_k [ v sp acc ])
+      ~on_element:allowed_branch ~reject_term:overflow_term paid_remaining
   in
   let fix_term =
-    C.TApp
-      (C.TValue (C.VBuiltin "fix"),
-       [ C.TApp
-           (C.TValue (C.VBuiltin "lambda"),
-            [ C.TVar self;
-              C.TApp
-                (C.TValue (C.VBuiltin "lambda"),
-                 [ C.TVar xs;
-                   C.TApp
-                     (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar acc;
-                        C.TApp
-                          (C.TValue (C.VBuiltin "lambda"),
-                           [ C.TVar remaining; recursive_loop_body ]) ]) ]) ]) ])
+    match remaining_name with
+    | None ->
+        fix_term
+          (lambda self (lambda xs (lambda acc recursive_loop_body)))
+    | Some remaining ->
+        fix_term
+          (lambda self
+             (lambda xs
+                (lambda acc (lambda remaining recursive_loop_body))))
   in
   let recursive_loop_binding =
     Cps_builder.let_ sp loop fix_term
-      (C.TApp
-         (C.TVar loop, [ v sp outputs; v sp acc0; i sp max_outputs ]))
+      (match bound with
+       | Walk_unbounded ->
+           C.TApp (C.TVar loop, [ v sp outputs; v sp acc0 ])
+       | Walk_at_most n ->
+           C.TApp (C.TVar loop, [ v sp outputs; v sp acc0; i sp n ]))
   in
   let loop_body = recursive_loop_binding in
   let loop_body = Cps_builder.let_ sp acc0 (i sp 0) loop_body in
@@ -4061,18 +4061,18 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
           [ i sp minimum; v sp threshold_acc ] threshold_ok))
     output_core
 
-let bounded_value_paid_to_at_least_in_context ~context
-    ~beneficiary_credential ~minimum ~max_outputs ~loop_site ~projection_site
+let[@warning "-16"] bounded_value_paid_to_at_least_in_context ~context
+    ~beneficiary_credential ~minimum ?max_outputs ~loop_site ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
     ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-OUTPUTS" ~label:"max_outputs"
+      ~minimum:0 max_outputs
+  in
   if minimum < 0 then
     error ~code:"A4G-E-MINIMUM" "A4g minimum must be non-negative"
-  else if max_outputs < 0 || max_outputs > max_outputs_ceiling then
-    error ~code:"A4G-E-MAX-OUTPUTS"
-      (Printf.sprintf "A4g max_outputs must be between 0 and %d"
-         max_outputs_ceiling)
   else
     let* b =
       in_context_builder context ~success
@@ -4090,13 +4090,50 @@ let bounded_value_paid_to_at_least_in_context ~context
     let* self = fresh b ~role:"paid_loop_self" ~index:0 loop_site in
     let* xs = fresh b ~role:"paid_loop_xs" ~index:0 loop_site in
     let* acc = fresh b ~role:"paid_loop_acc" ~index:0 loop_site in
-    let* remaining = fresh b ~role:"paid_loop_remaining" ~index:0 loop_site in
+    let* remaining_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* remaining =
+            fresh b ~role:"paid_loop_remaining" ~index:0 loop_site
+          in
+          Ok (Some remaining)
+    in
     let* null_k = fresh b ~role:"paid_loop_null_k" ~index:0 loop_site in
     let* is_nil = fresh b ~role:"paid_loop_is_nil" ~index:0 loop_site in
-    let* bound_k = fresh b ~role:"paid_overflow_bound_k" ~index:0 overflow_site in
-    let* bound_result = fresh b ~role:"paid_overflow_bound_result" ~index:0 overflow_site in
-    let* decrement_k = fresh b ~role:"paid_loop_decrement_k" ~index:0 loop_site in
-    let* remaining2 = fresh b ~role:"paid_loop_remaining2" ~index:0 loop_site in
+    let* overflow_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* bound_k =
+            fresh b ~role:"paid_overflow_bound_k" ~index:0 overflow_site
+          in
+          let* bound_result =
+            fresh b ~role:"paid_overflow_bound_result" ~index:0 overflow_site
+          in
+          Ok (Some (bound_k, bound_result))
+    in
+    let* decrement_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* decrement_k =
+            fresh b ~role:"paid_loop_decrement_k" ~index:0 loop_site
+          in
+          let* remaining2 =
+            fresh b ~role:"paid_loop_remaining2" ~index:0 loop_site
+          in
+          Ok (Some (decrement_k, remaining2))
+    in
+    let paid_remaining =
+      match remaining_opt, overflow_opt, decrement_opt with
+      | None, None, None -> None
+      | ( Some remaining,
+          Some (bound_k, over_bound),
+          Some (decrement_k, remaining2) ) ->
+          Some { remaining; remaining2; decrement_k; bound_k; over_bound }
+      | _ -> None
+    in
     let* next_acc_k = fresh b ~role:"paid_sum_next_acc_k" ~index:0 sum_site in
     let* next_acc = fresh b ~role:"paid_sum_next_acc" ~index:0 sum_site in
     let* tail_k = fresh b ~role:"paid_loop_tail_k" ~index:0 loop_site in
@@ -4132,10 +4169,9 @@ let bounded_value_paid_to_at_least_in_context ~context
         paid_sum_identity = acc0; paid_threshold_k = threshold_k;
         paid_threshold_acc = threshold_acc; paid_threshold_result = threshold_result;
         paid_threshold_ok = threshold_ok; paid_loop = loop; paid_loop_self = self;
-        paid_loop_xs = xs; paid_loop_acc = acc; paid_loop_remaining = remaining;
+        paid_loop_xs = xs; paid_loop_acc = acc;
         paid_loop_null_k = null_k; paid_loop_is_nil = is_nil;
-        paid_overflow_bound_k = bound_k; paid_overflow_bound_result = bound_result;
-        paid_loop_decrement_k = decrement_k; paid_loop_remaining2 = remaining2;
+        paid_remaining;
         paid_sum_next_acc_k = next_acc_k; paid_sum_next_acc = next_acc;
         paid_loop_tail_k = tail_k; paid_loop_tail = tail;
         paid_projection_head_k = head_k; paid_projection_head = head;
@@ -4155,24 +4191,24 @@ let bounded_value_paid_to_at_least_in_context ~context
     let body =
       bounded_value_paid_to_at_least_core ~sp:(span threshold_site)
         ~outputs_data:context.raw_outputs ~beneficiary_credential ~minimum
-        ~max_outputs ~reject ~overflow_reject ~success
+        ~bound ~reject ~overflow_reject ~success
         ~wrap_outputs:(fun body -> body) names
     in
     Ok (finish ~owner:(Some context.owner) b body)
 
-let bounded_value_paid_to_at_least ~scope ~context_var
-    ~beneficiary_credential ~minimum ~max_outputs ~loop_site ~projection_site
+let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
+    ~beneficiary_credential ~minimum ?max_outputs ~loop_site ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
     ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-OUTPUTS" ~label:"max_outputs"
+      ~minimum:0 max_outputs
+  in
   if minimum < 0 then
     error ~code:"A4G-E-MINIMUM" "A4g minimum must be non-negative"
-  else if max_outputs < 0 || max_outputs > max_outputs_ceiling then
-    error ~code:"A4G-E-MAX-OUTPUTS"
-      (Printf.sprintf "A4g max_outputs must be between 0 and %d"
-         max_outputs_ceiling)
   else
     let* b =
       builder ~scope ~context_var ~success
@@ -4195,13 +4231,50 @@ let bounded_value_paid_to_at_least ~scope ~context_var
     let* self = fresh b ~role:"paid_loop_self" ~index:0 loop_site in
     let* xs = fresh b ~role:"paid_loop_xs" ~index:0 loop_site in
     let* acc = fresh b ~role:"paid_loop_acc" ~index:0 loop_site in
-    let* remaining = fresh b ~role:"paid_loop_remaining" ~index:0 loop_site in
+    let* remaining_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* remaining =
+            fresh b ~role:"paid_loop_remaining" ~index:0 loop_site
+          in
+          Ok (Some remaining)
+    in
     let* null_k = fresh b ~role:"paid_loop_null_k" ~index:0 loop_site in
     let* is_nil = fresh b ~role:"paid_loop_is_nil" ~index:0 loop_site in
-    let* bound_k = fresh b ~role:"paid_overflow_bound_k" ~index:0 overflow_site in
-    let* bound_result = fresh b ~role:"paid_overflow_bound_result" ~index:0 overflow_site in
-    let* decrement_k = fresh b ~role:"paid_loop_decrement_k" ~index:0 loop_site in
-    let* remaining2 = fresh b ~role:"paid_loop_remaining2" ~index:0 loop_site in
+    let* overflow_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* bound_k =
+            fresh b ~role:"paid_overflow_bound_k" ~index:0 overflow_site
+          in
+          let* bound_result =
+            fresh b ~role:"paid_overflow_bound_result" ~index:0 overflow_site
+          in
+          Ok (Some (bound_k, bound_result))
+    in
+    let* decrement_opt =
+      match bound with
+      | Walk_unbounded -> Ok None
+      | Walk_at_most _ ->
+          let* decrement_k =
+            fresh b ~role:"paid_loop_decrement_k" ~index:0 loop_site
+          in
+          let* remaining2 =
+            fresh b ~role:"paid_loop_remaining2" ~index:0 loop_site
+          in
+          Ok (Some (decrement_k, remaining2))
+    in
+    let paid_remaining =
+      match remaining_opt, overflow_opt, decrement_opt with
+      | None, None, None -> None
+      | ( Some remaining,
+          Some (bound_k, over_bound),
+          Some (decrement_k, remaining2) ) ->
+          Some { remaining; remaining2; decrement_k; bound_k; over_bound }
+      | _ -> None
+    in
     let* next_acc_k = fresh b ~role:"paid_sum_next_acc_k" ~index:0 sum_site in
     let* next_acc = fresh b ~role:"paid_sum_next_acc" ~index:0 sum_site in
     let* tail_k = fresh b ~role:"paid_loop_tail_k" ~index:0 loop_site in
@@ -4244,13 +4317,9 @@ let bounded_value_paid_to_at_least ~scope ~context_var
         paid_loop_self = self;
         paid_loop_xs = xs;
         paid_loop_acc = acc;
-        paid_loop_remaining = remaining;
         paid_loop_null_k = null_k;
         paid_loop_is_nil = is_nil;
-        paid_overflow_bound_k = bound_k;
-        paid_overflow_bound_result = bound_result;
-        paid_loop_decrement_k = decrement_k;
-        paid_loop_remaining2 = remaining2;
+        paid_remaining;
         paid_sum_next_acc_k = next_acc_k;
         paid_sum_next_acc = next_acc;
         paid_loop_tail_k = tail_k;
@@ -4293,7 +4362,7 @@ let bounded_value_paid_to_at_least ~scope ~context_var
     in
     let core =
       bounded_value_paid_to_at_least_core ~sp ~outputs_data
-        ~beneficiary_credential ~minimum ~max_outputs ~reject
+        ~beneficiary_credential ~minimum ~bound ~reject
         ~overflow_reject ~success ~wrap_outputs names
     in
     let* body =

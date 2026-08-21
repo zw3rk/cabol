@@ -579,7 +579,35 @@ let test_validation_total _ =
       with
       | Error e -> assert_equal "A4G-E-MAX-OUTPUTS" (F.error_code e)
       | Ok _ -> assert_failure "invalid max_outputs unexpectedly accepted")
-    [ -1; 9; 33 ]
+    [ -1 ];
+  List.iter
+    (fun max_outputs ->
+      match
+        F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+          ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+          ~max_outputs ~loop_site:(site "l" 1) ~projection_site:(site "p" 2)
+          ~filter_site:(site "f" 3) ~sum_site:(site "s" 4)
+          ~threshold_site:(site "t" 5) ~overflow_site:(site "o" 6)
+          ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f
+      with
+      | Ok _ -> ()
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "max_outputs %d should be accepted: %s"
+               max_outputs (F.error_message e)))
+    [ 9; 33 ];
+  (match
+     F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+       ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+       ?max_outputs:None ~loop_site:(site "l" 1) ~projection_site:(site "p" 2)
+       ~filter_site:(site "f" 3) ~sum_site:(site "s" 4)
+       ~threshold_site:(site "t" 5) ~overflow_site:(site "o" 6)
+       ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f
+   with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("omitted max_outputs should be accepted: " ^ F.error_message e))
 
 let test_duplicate_names_total _ =
   let sc = scope () in
@@ -1082,14 +1110,20 @@ let test_composed_evaluation _ =
   in
   assert_failure_eval arts empty;
   assert_success_eval arts split;
-  assert_failure_eval arts
+  (* First-match: ben is HEAD, so a trailing malformed element is not
+     decoded. A ninth matching signer is still a member. *)
+  assert_success_eval arts
     (context_data
        ~outputs:[ output ~address:"ben" ~lovelace:5 ]
        ~signatories:[ data_b "ben"; data_i 7 ] ~lower:100);
-  assert_failure_eval arts
+  assert_success_eval arts
     (context_data
        ~outputs:[ output ~address:"ben" ~lovelace:5 ]
        ~signatories:(List.init 9 (fun _ -> data_b "ben")) ~lower:100);
+  assert_failure_eval arts
+    (context_data
+       ~outputs:[ output ~address:"ben" ~lovelace:5 ]
+       ~signatories:[ data_i 7; data_b "ben" ] ~lower:100);
   assert_failure_eval arts
     (context ~outputs:[ output ~address:"other" ~lovelace:10 ]
        ~signatories:[ "ben" ] ~lower:100);
@@ -1607,10 +1641,15 @@ let test_signer_count_validation _ =
     (call ~authorized:[ Bytes.empty ] ());
   expect "A4G-E-DUPLICATE-AUTHORIZED"
     (call ~authorized:[ Bytes.of_string "alice"; Bytes.of_string "alice" ] ());
-  expect "A4G-E-AUTHORIZED"
-    (call
+  (match
+     call
        ~authorized:(List.init 9 (fun i -> Bytes.of_string (string_of_int i)))
-       ());
+       ()
+   with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("authorized axis of 9 keys should be accepted: " ^ F.error_message e));
   (* Zero is now legal: a 0-of-N threshold is how the canonical Karda route
      states "no condition" while still projecting tx.signatories, which is
      what lets FC00 be written in the array language at all. Over-cardinality
@@ -1621,7 +1660,26 @@ let test_signer_count_validation _ =
       assert_failure ("threshold 0 should be accepted: " ^ F.error_message e));
   expect "A4G-E-THRESHOLD" (call ~threshold:2 ());
   expect "A4G-E-MAX-SIGNATORIES" (call ~max_signatories:(-1) ());
-  expect "A4G-E-MAX-SIGNATORIES" (call ~max_signatories:9 ())
+  (match call ~max_signatories:9 () with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("max_signatories 9 should be accepted: " ^ F.error_message e));
+  (match
+     F.bounded_authorized_signer_count_at_least ~scope:sc ~context_var:"ctx"
+       ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+       ?max_signatories:None
+       ~loop_site:(site "validation-loop" 61)
+       ~membership_site:(site "validation-membership" 62)
+       ~sum_site:(site "validation-sum" 63)
+       ~threshold_site:(site "validation-threshold" 64)
+       ~overflow_site:(site "validation-overflow" 65) ~reject:"reject"
+       ~overflow_reject:"overflow" ~success:done_f
+   with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("omitted max_signatories should be accepted: " ^ F.error_message e))
 
 let test_signer_count_live_semantics _ =
   let fragment = signer_count_fragment () in
@@ -1983,10 +2041,7 @@ let decoded_signer_generated site_name =
       ("signer_equals_k", 0); ("signer_equal", 0);
       ("signer_tail_k", 0); ("signer_tail", 0);
       ("signer_self", 0); ("signer_xs", 0);
-      ("signer_remaining", 0); ("signer_found", 0);
-      ("signer_bound_k", 0); ("signer_over_bound", 0);
-      ("signer_next_found", 0); ("signer_decrement_k", 0);
-      ("signer_remaining2", 0); ("signer_loop", 0);
+      ("signer_loop", 0);
       ("signer_list_k", 0); ("signer_list", 0) ]
 
 let decoded_validity_generated () =
@@ -2338,17 +2393,22 @@ let test_decoded_context_3a _ =
   assert_success_eval arts
     (context_with_redeemer ~redeemer:(data_i 1) ~valid_range:(data_i 77)
        ~outputs:[] ~signatories:[ data_b "cust" ] ~lower:100);
-  assert_failure_eval arts
+  (* First-match: cust is HEAD, so a ninth element and a trailing
+     non-bytes payload are not decoded. *)
+  assert_success_eval arts
     (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
        ~signatories:[ data_b "cust"; data_i 7 ] ~lower:100);
-  assert_failure_eval arts
+  assert_success_eval arts
     (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
        ~signatories:(data_b "cust" :: List.init 7 (fun _ -> data_b "x")
                      @ [ data_i 7 ]) ~lower:100);
-  assert_failure_eval arts
+  assert_success_eval arts
     (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
        ~signatories:(data_b "cust" :: List.init 7 (fun _ -> data_b "x")
                      @ [ data_b "ninth" ]) ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+       ~signatories:[ data_i 7; data_b "cust" ] ~lower:100);
   assert_failure_eval arts
     (context_with_redeemer ~redeemer:(data_i 0) ~valid_range:(data_i 77)
        ~outputs:[] ~signatories:[ data_b "ben" ] ~lower:100);
@@ -2750,12 +2810,12 @@ let test_decoded_context_3b_paid _ =
     (context_with_redeemer ~redeemer:(data_b "malformed")
        ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
        ~outputs:valid_outputs ~signatories:at_position_8 ~lower:100);
-  assert_failure_eval arts
+  assert_success_eval arts
     (context_with_redeemer ~redeemer:(data_b "malformed")
        ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
        ~outputs:valid_outputs
        ~signatories:(at_position_8 @ [ data_b "ben" ]) ~lower:100);
-  assert_failure_eval arts
+  assert_success_eval arts
     (context_with_redeemer ~redeemer:(data_b "malformed")
        ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
        ~outputs:valid_outputs ~signatories:(data_b "ben" :: [ data_i 7 ])
@@ -3139,7 +3199,11 @@ let test_decoded_context_3b_validation _ =
   in
   expect "A4G-E-MINIMUM" (call_paid ~minimum:(-1) ());
   expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:(-1) ());
-  expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:9 ());
+  (match call_paid ~max_outputs:9 () with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("max_outputs 9 should be accepted: " ^ F.error_message e));
   expect "A4G-E-MESSAGE" (call_paid ~reject:"" ());
   expect "A4G-E-MESSAGE" (call_paid ~overflow_reject:"" ());
   expect "A4G-E-MINIMUM" (call_paid ~minimum:(-1) ~success:foreign ());
@@ -3163,18 +3227,26 @@ let test_decoded_context_3b_validation _ =
   expect "A4G-E-AUTHORIZED" (call_count [ Bytes.empty ] 1 8);
   expect "A4G-E-DUPLICATE-AUTHORIZED"
     (call_count [ Bytes.of_string "a"; Bytes.of_string "a" ] 1 8);
-  expect "A4G-E-AUTHORIZED"
-    (call_count
+  (match
+     call_count
        (List.init 9 (fun index -> Bytes.of_string ("k" ^ string_of_int index)))
-       1 8);
+       1 8
+   with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("authorized axis of 9 keys should be accepted: " ^ F.error_message e));
   (* See above: zero is legal, over-cardinality is not. *)
   (match call_count [ Bytes.of_string "a" ] 0 8 with
   | Ok _ -> ()
   | Error e ->
       assert_failure ("count threshold 0 should be accepted: " ^ F.error_message e));
   expect "A4G-E-THRESHOLD" (call_count [ Bytes.of_string "a" ] 2 8);
-  expect "A4G-E-MAX-SIGNATORIES"
-    (call_count [ Bytes.of_string "a" ] 1 9);
+  (match call_count [ Bytes.of_string "a" ] 1 9 with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("max_signatories 9 should be accepted: " ^ F.error_message e));
   expect "A4G-E-MAX-SIGNATORIES"
     (call_count [ Bytes.of_string "a" ] 1 (-1));
   expect "A4G-E-MESSAGE"
@@ -3752,6 +3824,142 @@ let test_bound_to_bound_equality _ =
 (** Equality against a literal closes the other half: "the redeemer must be
     exactly N", which was previously only expressible by abusing the
     branch-shaped [dispatch_redeemer_int]. *)
+let signer_only_fragment () =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "signer-only-done" 10)) in
+  get
+    (F.signer_present ~scope:sc ~context_var:"ctx"
+       ~pkh:(Bytes.of_string "ben") ~site:(site "signer-only" 11)
+       ~reject:"missing signer" ~success:done_f)
+
+let test_signer_present_unbounded_first_match _ =
+  let fragment = signer_only_fragment () in
+  let arts, locs = assert_artifacts fragment "signer-unbounded.uplc" in
+  List.iter
+    (fun name ->
+      assert_bool
+        ("signer remaining-counter name " ^ name ^ " must not be generated")
+        (not
+           (List.exists
+              (fun generated -> contains ~needle:(encoded_name name) generated)
+              locs.use_site_names)))
+    [ "signer_remaining"; "signer_found"; "signer_bound_k";
+      "signer_over_bound"; "signer_next_found"; "signer_decrement_k";
+      "signer_remaining2" ];
+  assert_failure_eval arts (context ~outputs:[] ~signatories:[] ~lower:0);
+  assert_success_eval arts (context ~outputs:[] ~signatories:[ "ben" ] ~lower:0);
+  let eighth_then_ben =
+    List.init 8 (fun _ -> data_b "other") @ [ data_b "ben" ]
+  in
+  assert_success_eval arts
+    (context_data ~outputs:[] ~signatories:eighth_then_ben ~lower:0);
+  assert_failure_eval arts
+    (context_data ~outputs:[]
+       ~signatories:(List.init 9 (fun _ -> data_b "other")) ~lower:0)
+
+let test_paid_unbounded_and_author_max _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "paid-unbounded-done" 10)) in
+  let unpaid_prefix =
+    List.init 8 (fun _ -> output ~address:"other" ~lovelace:1)
+  in
+  let ninth_pays =
+    unpaid_prefix @ [ output ~address:"ben" ~lovelace:5 ]
+  in
+  let unbounded =
+    get
+      (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+         ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:5
+         ?max_outputs:None
+         ~loop_site:(site "paid-unbounded-loop" 20)
+         ~projection_site:(site "paid-unbounded-projection" 21)
+         ~filter_site:(site "paid-unbounded-filter" 22)
+         ~sum_site:(site "paid-unbounded-sum" 23)
+         ~threshold_site:(site "paid-unbounded-threshold" 24)
+         ~overflow_site:(site "paid-unbounded-overflow" 25)
+         ~reject:"paid below minimum" ~overflow_reject:"too many outputs"
+         ~success:done_f)
+  in
+  let unbounded_arts, _ =
+    assert_artifacts unbounded "paid-unbounded.uplc"
+  in
+  assert_success_eval unbounded_arts
+    (context ~outputs:ninth_pays ~signatories:[] ~lower:0);
+  let max9 =
+    get
+      (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+         ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:5
+         ~max_outputs:9 ~loop_site:(site "paid-max9-loop" 30)
+         ~projection_site:(site "paid-max9-projection" 31)
+         ~filter_site:(site "paid-max9-filter" 32)
+         ~sum_site:(site "paid-max9-sum" 33)
+         ~threshold_site:(site "paid-max9-threshold" 34)
+         ~overflow_site:(site "paid-max9-overflow" 35)
+         ~reject:"paid below minimum" ~overflow_reject:"too many outputs"
+         ~success:done_f)
+  in
+  let max9_arts, _ = assert_artifacts max9 "paid-max9.uplc" in
+  assert_success_eval max9_arts
+    (context ~outputs:ninth_pays ~signatories:[] ~lower:0);
+  let max2 =
+    get
+      (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+         ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:5
+         ~max_outputs:2 ~loop_site:(site "paid-max2-loop" 40)
+         ~projection_site:(site "paid-max2-projection" 41)
+         ~filter_site:(site "paid-max2-filter" 42)
+         ~sum_site:(site "paid-max2-sum" 43)
+         ~threshold_site:(site "paid-max2-threshold" 44)
+         ~overflow_site:(site "paid-max2-overflow" 45)
+         ~reject:"paid below minimum" ~overflow_reject:"too many outputs"
+         ~success:done_f)
+  in
+  let max2_arts, _ = assert_artifacts max2 "paid-max2.uplc" in
+  assert_failure_eval max2_arts
+    (context
+       ~outputs:[ output ~address:"ben" ~lovelace:5;
+                  output ~address:"other" ~lovelace:1;
+                  output ~address:"other" ~lovelace:1 ]
+       ~signatories:[] ~lower:0);
+  assert_success_eval max2_arts
+    (context
+       ~outputs:[ output ~address:"ben" ~lovelace:5;
+                  output ~address:"other" ~lovelace:1 ]
+       ~signatories:[] ~lower:0)
+
+let test_minting_optional_bound _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "mint-bound-done" 40)) in
+  let call ?max_policies () =
+    F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ?max_policies
+      ~site:(site "mint-bound" 41) ~reject:"not a one-token mint"
+      ~success:done_f
+  in
+  let expect code result =
+    match result with
+    | Error e -> assert_equal code (F.error_code e)
+    | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
+  in
+  expect "A4G-E-MINT-BOUND" (call ~max_policies:0 ());
+  expect "A4G-E-MINT-BOUND" (call ~max_policies:(-1) ());
+  (match call ~max_policies:9 () with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("max_policies 9 should be accepted: " ^ F.error_message e));
+  (match call () with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("omitted max_policies should be accepted: " ^ F.error_message e));
+  let unbounded = get (call ()) in
+  let arts, _ = assert_artifacts unbounded "mint1-unbounded.uplc" in
+  let ctx entries = minting_context ~policy:"pol" ~entries in
+  let prefix =
+    List.init 8 (fun index -> ("p" ^ string_of_int index, [ ("t", 1) ]))
+  in
+  assert_success_eval arts (ctx (prefix @ [ ("pol", [ ("nft", 1) ]) ]))
+
 let test_bound_int_equals_literal _ =
   let sc = scope () in
   let fragment =
@@ -3840,6 +4048,12 @@ let suite =
          "spending TxOutRef index is bound" >:: test_spending_ref_index_is_bound;
          "minting CurrencySymbol is bound" >:: test_minting_policy_is_bound;
          "bound-to-bound equality" >:: test_bound_to_bound_equality;
-         "bound integer equals a literal" >:: test_bound_int_equals_literal ]
+         "bound integer equals a literal" >:: test_bound_int_equals_literal;
+         "signer_present is unbounded first-match"
+         >:: test_signer_present_unbounded_first_match;
+         "paid-to omitted MAX is unbounded; author MAX still overflows"
+         >:: test_paid_unbounded_and_author_max;
+         "minting optional bound has no teaching ceiling"
+         >:: test_minting_optional_bound ]
 
 let () = run_test_tt_main suite
