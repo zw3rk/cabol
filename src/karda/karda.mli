@@ -19,12 +19,12 @@
     {2 The tabular dialect is retired}
 
     The line-oriented [TABLE] / [ROW] / [SCHEMA] / [THRESHOLD] / [CONSTRAINT]
-    dialect is retired. It is {e unreachable}, not deleted: [src/karda/table.ml]
-    is still tracked in git as dormant migration material, but it is absent
-    from the [(modules ...)] list in [src/karda/dune], so nothing links it and
-    no [Table] artifact is installed. This paragraph previously said the
-    parser and compiler "no longer exist", which overstated it (independent
-    review, 2026-08-18).
+    dialect is retired and gone: [src/karda/table.ml] was deleted (it had
+    been absent from the [(modules ...)] list in [src/karda/dune] since the
+    R5 retirement, so nothing linked it and no [Table] artifact was
+    installed; 2026-08-21 removed the dead file). [Migration] owns the
+    [KARD-E1008] boundary and is the only trace of the dialect left in this
+    package.
 
     Every source-consuming public route rejects the dialect with the located
     [KARD-E1008] owned by [Migration]: [Surface.compile_auto], the library leg

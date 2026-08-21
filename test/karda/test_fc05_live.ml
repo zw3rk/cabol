@@ -902,11 +902,68 @@ let test_claim_deadline_comes_from_the_datum _ctx =
        (Live.evaluate canonical_compiled
           (cancel_context ~datum:(Some (vesting_datum ~deadline:99 ())) ())));;
 
-(** The compile-time cross-validation: the canonical specialization satisfies
-    its own compiled artifact (the probe every successful compile runs). *)
+(** The compile-time cross-validation in the positive direction: the
+    canonical specialization satisfies its own compiled artifact on both the
+    claim and the cancel probe. *)
 let test_specialization_probe_accepts _ctx =
   assert_bool "canonical claim specialization satisfies the compiled artifact"
     (is_accepting (Live.evaluate canonical_compiled (claim_context ())))
+
+(** The cross-validation guard itself, exercised for real: the artifact
+    compiled from the canonical specialization is validated against plans
+    whose stated specialization differs in exactly one BAKED value --
+    beneficiary, custodian (via the cancel probe), or a lower minimum --
+    and each mismatch must be the located KARD-E2459 refusal. A deadline-only
+    difference must NOT refuse: the deadline is read from the datum, not
+    baked. The negative path review asked for; without it the guard was a
+    self-consistency tautology no test ever saw fire. *)
+let test_specialization_probe_refusal _ctx =
+  let artifact = Live.artifact canonical_compiled in
+  let validate mutated =
+    match
+      Live.lower_source ~path ~output_guard_id ~signer_guard_id
+        ~output_maximum:maximum ~signer_maximum:maximum
+        ~specialization:mutated source
+    with
+    | Error error -> Error (Live.string_of_error error)
+    | Ok plan -> (
+        match Live.cross_validate_specialization plan artifact with
+        | Error error -> Error (Live.string_of_error error)
+        | Ok () -> Ok ())
+  in
+  (* Different beneficiary: the claim probe pays and signs a stranger the
+     artifact's baked legs do not collect for. *)
+  (match validate { specialization with Live.beneficiary = stranger } with
+   | Error message ->
+       assert_bool ("beneficiary mismatch refused: " ^ message)
+         (contains ~needle:"KARD-E2459" message
+          && contains ~needle:"line " message
+          && contains ~needle:"claim" message)
+   | Ok () -> assert_failure "beneficiary mismatch must be refused");
+  (* Different custodian: the CANCEL probe signs a stranger, and the baked
+     cancel branch rejects it. *)
+  (match validate { specialization with Live.custodian = stranger } with
+   | Error message ->
+       assert_bool ("custodian mismatch refused: " ^ message)
+         (contains ~needle:"KARD-E2459" message
+          && contains ~needle:"cancel" message)
+   | Ok () -> assert_failure "custodian mismatch must be refused");
+  (* Lower minimum: the claim probe pays less than the baked threshold. *)
+  (match validate { specialization with Live.minimum = Z.of_int 4 } with
+   | Error message ->
+       assert_bool ("minimum mismatch refused: " ^ message)
+         (contains ~needle:"KARD-E2459" message)
+   | Ok () -> assert_failure "minimum mismatch must be refused");
+  (* Deadline-only difference: datum-read, so no refusal. *)
+  (match validate { specialization with Live.deadline = Z.of_int 11 } with
+   | Ok () -> ()
+   | Error message ->
+       assert_failure ("deadline is datum-read, must not refuse: " ^ message));
+  (* The matching specialization validates. *)
+  (match validate specialization with
+   | Ok () -> ()
+   | Error message ->
+       assert_failure ("matching specialization validates: " ^ message))
 
 let suite =
   "fc05 live" >::: [
@@ -922,6 +979,8 @@ let suite =
       test_claim_deadline_comes_from_the_datum;
     "specialization probe accepts the compiled artifact" >::
       test_specialization_probe_accepts;
+    "specialization probe refuses mismatched baked values (KARD-E2459)" >::
+      test_specialization_probe_refusal;
     "author maximum 9" >:: test_author_maximum_nine;
     "pluc cost" >:: test_pluc_cost_when_available;
   ]

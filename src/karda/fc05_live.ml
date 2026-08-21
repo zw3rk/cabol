@@ -583,15 +583,16 @@ let source_map value fragment =
   | Ok locations -> Ok locations
   | Error fragment_error -> fragment_failure value fragment_error
 
-(* A teaching Spending context whose locked output carries exactly the
-   specialization as its datum, whose redeememer selects the CLAIM branch,
-   whose outputs pay the beneficiary exactly the stated minimum, whose
-   signatories include the beneficiary, and whose validity lower bound is the
-   stated deadline: the probe the compiled artifact is cross-validated
-   against. If the artifact rejects its own stated specialization, the
-   compile refuses -- the CLI values and the program disagree, and shipping
-   that artifact would bake a confidently wrong check. *)
-let probe_context (value : plan) : Cabol_uplc.Uplc_ast.data =
+(* Teaching probe contexts built from the plan's stated specialization. The
+   CLAIM probe pays the stated beneficiary exactly the stated minimum at the
+   stated validity with the beneficiary signing; the CANCEL probe selects the
+   cancel branch with the stated custodian signing (the cancel branch's only
+   check). Together they cover every value the residual still bakes. If the
+   artifact rejects either, the compile refuses -- the CLI values and the
+   program disagree, and shipping that artifact would bake a confidently
+   wrong check. *)
+let probe_contexts (value : plan) :
+  string * Cabol_uplc.Uplc_ast.data * Cabol_uplc.Uplc_ast.data =
   let open Cabol_uplc.Uplc_ast in
   let open Cabol_kernel.Sc_fixture in
   let empty = DataList [] in
@@ -607,53 +608,86 @@ let probe_context (value : plan) : Cabol_uplc.Uplc_ast.data =
     | (_, tag) :: _ -> tag
     | [] -> 1
   in
+  let cancel_tag = function
+    | _ :: (_, tag) :: _ -> tag
+    | [ (_, tag) ] -> tag
+    | [] -> 2
+  in
   let datum =
     Constr
       (Z.zero,
        [ B (Bytes.of_string beneficiary); B (Bytes.of_string custodian);
          I (Z.of_int minimum); I (Z.of_int deadline) ])
   in
-  let outputs =
-    DataList [ data_teaching_txout ~address:beneficiary ~lovelace:minimum () ]
+  let context ~action ~outputs ~signers ~validity_lower =
+    let txinfo =
+      Constr
+        (Z.zero,
+         [ empty; empty; DataList outputs; I Z.zero; empty; empty; empty;
+           data_teaching_valid_range ~lower:validity_lower ();
+           DataList signers;
+           empty; empty; empty; empty; empty; empty; empty ])
+    in
+    let script_info =
+      (* Spending with a Just datum, in the teaching shapes
+         [with_datum_field] decodes. *)
+      Constr
+        (Z.one,
+         [ Constr (Z.zero, [ B (Bytes.of_string "karda-fc05-live-probe");
+                             I Z.zero ]);
+           Constr (Z.zero, [ datum ]) ])
+    in
+    Constr (Z.zero, [ txinfo; I (Z.of_int action); script_info ])
   in
-  let txinfo =
-    Constr
-      (Z.zero,
-       [ empty; empty; outputs; I Z.zero; empty; empty; empty;
-         data_teaching_valid_range ~lower:deadline ();
-         DataList [ B (Bytes.of_string beneficiary) ];
-         empty; empty; empty; empty; empty; empty; empty ])
+  let claim =
+    context ~action:(claim_tag value.action_tags)
+      ~outputs:[ data_teaching_txout ~address:beneficiary ~lovelace:minimum () ]
+      ~signers:[ B (Bytes.of_string beneficiary) ]
+      ~validity_lower:deadline
   in
-  let script_info =
-    (* Spending with a Just datum, in the teaching shapes [with_datum_field]
-       decodes. *)
-    Constr
-      (Z.one,
-       [ Constr (Z.zero, [ B (Bytes.of_string "karda-fc05-live-probe");
-                           I Z.zero ]);
-         Constr (Z.zero, [ datum ]) ])
+  let cancel =
+    context ~action:(cancel_tag value.action_tags)
+      ~outputs:[] ~signers:[ B (Bytes.of_string custodian) ]
+      ~validity_lower:0
   in
-  Constr (Z.zero, [ txinfo; I (Z.of_int (claim_tag value.action_tags));
-                    script_info ])
+  ("claim", claim, cancel)
 
-(* Refuse an artifact that does not accept the claim context its own CLI
-   specialization describes. This is the honesty half of the bake-bound
-   signer and paid legs: whatever is baked is at least self-consistent with
-   what the source program expects, or nothing is shipped. *)
+let probe_context (value : plan) : Cabol_uplc.Uplc_ast.data =
+  let (_, claim, _) = probe_contexts value in
+  claim
+
+let cancel_probe_context (value : plan) : Cabol_uplc.Uplc_ast.data =
+  let (_, _, cancel) = probe_contexts value in
+  cancel
+
+(* Refuse an artifact that does not accept the claim AND cancel contexts its
+   own CLI specialization describes. This is the honesty half of the
+   bake-bound signer and paid legs: whatever is baked is at least
+   self-consistent with what the source program expects, or nothing is
+   shipped. *)
 let cross_validate_specialization value artifact =
-  let outcome =
-    Cabol_backend.Eval_reference.evaluate_validator_with_data artifact
-      (probe_context value)
+  let _, claim, cancel = probe_contexts value in
+  let outcome label data =
+    Cabol_backend.Eval_reference.evaluate_validator_with_data artifact data
+    |> fun outcome -> (label, outcome)
   in
-  if Cabol_backend.Eval_reference.is_unit_success outcome then Ok ()
-  else
-    error "KARD-E2459" (program_span value.checked)
-      (Printf.sprintf
-         "the compile-time specialization (beneficiary, custodian, minimum, \
-          deadline) does not satisfy the compiled FC05 program: the probe \
-          claim context built from those values evaluates to %s, so the \
-          artifact would reject every context it was configured for"
-         (Cabol_backend.Eval_reference.string_of_outcome outcome))
+  match List.find_map
+          (fun (label, outcome) ->
+             if Cabol_backend.Eval_reference.is_unit_success outcome then None
+             else Some (label, outcome))
+          [ outcome "claim" claim; outcome "cancel" cancel ]
+  with
+  | None -> Ok ()
+  | Some (branch, outcome) ->
+      error "KARD-E2459" (program_span value.checked)
+        (Printf.sprintf
+           "the compile-time specialization (beneficiary, custodian, minimum, \
+            deadline) does not satisfy the compiled FC05 program: the probe \
+            %s context built from those values evaluates to %s, so the \
+            artifact would reject every context it was configured for"
+           branch
+           (Cabol_backend.Eval_reference.string_of_outcome outcome))
+
 
 
 let compile value =
