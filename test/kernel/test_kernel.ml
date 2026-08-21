@@ -673,9 +673,10 @@ let test_interval_before_after_contains _ctxt =
   let unlock = pt 50 in
   let before = I.before deadline in
   let after = I.after unlock in
-  (* before t = (−∞, t): Plutus [to t] has an EXCLUSIVE upper bound, so
-     the endpoint itself is no longer contained (was inclusive before
-     the KERN-004 Plutus alignment). *)
+  (* before t = (−∞, t): an upper-EXCLUSIVE bound (the Plutus
+     [strictTo t] shape; note Plutus [to t] is upper-closed), so the
+     endpoint itself is not contained (was inclusive before the
+     KERN-004 Plutus alignment). *)
   assert_bool "before contains lower" (I.contains before (pt 99));
   assert_bool "before excludes endpoint (Plutus upper-exclusive)"
     (not (I.contains before deadline));
@@ -765,7 +766,7 @@ let test_interval_edges _ctxt =
     (not (I.contains other_empty (pt 100)) && not (I.contains other_empty (pt 50)));
   assert_bool "distinct empty ≠ never"
     (not (I.equal other_empty I.never));
-  (* before: upper-exclusive at the endpoint (Plutus [to t]). *)
+  (* before: upper-exclusive at the endpoint (strictTo t shape). *)
   let deadline = pt 100 in
   let before = I.before deadline in
   assert_bool "before excludes endpoint (default)"
