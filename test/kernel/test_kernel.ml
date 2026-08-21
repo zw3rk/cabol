@@ -673,75 +673,103 @@ let test_interval_before_after_contains _ctxt =
   let unlock = pt 50 in
   let before = I.before deadline in
   let after = I.after unlock in
-  (* before t = (−∞, t] *)
+  (* before t = (−∞, t): Plutus [to t] has an EXCLUSIVE upper bound, so
+     the endpoint itself is no longer contained (was inclusive before
+     the KERN-004 Plutus alignment). *)
   assert_bool "before contains lower" (I.contains before (pt 99));
-  assert_bool "before contains endpoint" (I.contains before deadline);
+  assert_bool "before excludes endpoint (Plutus upper-exclusive)"
+    (not (I.contains before deadline));
   assert_bool "before excludes after"
     (not (I.contains before (pt 101)));
+  (* A closed upper bound loosens the default back to inclusive. *)
+  let before_closed = I.make ~upper_closed:true
+      ~lower:None ~upper:(Some deadline) () in
+  assert_bool "before with closed upper contains endpoint"
+    (I.contains before_closed deadline);
   (* after t = [t, +∞) *)
   assert_bool "after contains unlock" (I.contains after unlock);
   assert_bool "after contains later" (I.contains after (pt 1000));
   assert_bool "after excludes earlier"
     (not (I.contains after (pt 49)));
-  (* closed point interval [t, t] *)
-  let point = { I.lower = Some deadline; upper = Some deadline } in
-  assert_bool "point contains self" (I.contains point deadline);
+  (* Default-closure point interval is [t, t) — empty, as on chain;
+     only a closed upper bound makes it contain its own point. *)
+  let point = I.make ~lower:(Some deadline) ~upper:(Some deadline) () in
+  assert_bool "default point empty (upper-exclusive)"
+    (not (I.contains point deadline));
   assert_bool "point excludes other"
     (not (I.contains point (pt 99)));
+  let point_closed = I.make ~upper_closed:true
+      ~lower:(Some deadline) ~upper:(Some deadline) () in
+  assert_bool "closed point contains self"
+    (I.contains point_closed deadline);
   (* equal constructors *)
   assert_bool "before equal"
     (I.equal before (I.before deadline));
   assert_bool "after not before"
     (not (I.equal before after));
-  (* both bounds *)
-  let window = { I.lower = Some (pt 10); upper = Some (pt 20) } in
+  (* both bounds: default window is [10, 20) *)
+  let window = I.make ~lower:(Some (pt 10)) ~upper:(Some (pt 20)) () in
   assert_bool "window mid" (I.contains window (pt 15));
   assert_bool "window lo" (I.contains window (pt 10));
-  assert_bool "window hi" (I.contains window (pt 20));
+  assert_bool "window hi excluded (Plutus upper-exclusive)"
+    (not (I.contains window (pt 20)));
   assert_bool "window outside lo" (not (I.contains window (pt 9)));
   assert_bool "window outside hi" (not (I.contains window (pt 21)))
 
 (* Edge cases: open ends (None = ±∞), never at its own boundary,
-   before/after closed-boundary inclusivity, and that a distinct empty
-   shape need not [equal never] (per interval.mli). *)
+   before/after boundary closures (Plutus defaults plus explicit
+   tightening/loosening), and that a distinct empty shape need not
+   [equal never] (per interval.mli). *)
 let test_interval_edges _ctxt =
-  (* Open lower end: None admits arbitrarily far-negative times. *)
-  let open_lower = { I.lower = None; upper = Some (pt 100) } in
+  (* Open lower end: None admits arbitrarily far-negative times; the
+     finite upper end is exclusive by default. *)
+  let open_lower = I.make ~lower:None ~upper:(Some (pt 100)) () in
   assert_bool "open lower admits far-negative"
     (I.contains open_lower (pt (-1_000_000_000_000)));
-  assert_bool "open lower admits upper endpoint"
-    (I.contains open_lower (pt 100));
+  assert_bool "open lower excludes upper endpoint (default)"
+    (not (I.contains open_lower (pt 100)));
+  assert_bool "open lower closed upper admits endpoint"
+    (I.contains (I.make ~upper_closed:true ~lower:None
+                   ~upper:(Some (pt 100)) ())
+         (pt 100));
   assert_bool "open lower rejects just-above upper"
     (not (I.contains open_lower (pt 101)));
   (* Open upper end: None admits arbitrarily large times. *)
-  let open_upper = { I.lower = Some (pt 100); upper = None } in
+  let open_upper = I.make ~lower:(Some (pt 100)) ~upper:None () in
   assert_bool "open upper admits far-large"
     (I.contains open_upper (pt 1_000_000_000_000));
   assert_bool "open upper admits lower endpoint"
     (I.contains open_upper (pt 100));
   assert_bool "open upper rejects just-below lower"
     (not (I.contains open_upper (pt 99)));
+  (* A strict lower bound tightens the default inclusive lower. *)
+  let strict_lower = I.make ~lower_closed:false
+      ~lower:(Some (pt 100)) ~upper:None () in
+  assert_bool "strict lower excludes endpoint"
+    (not (I.contains strict_lower (pt 100)));
+  assert_bool "strict lower admits endpoint+1"
+    (I.contains strict_lower (pt 101));
   (* Both-open is exactly [always]. *)
   assert_bool "both-open = always"
-    (I.equal { I.lower = None; upper = None } I.always);
+    (I.equal (I.make ~lower:None ~upper:None ()) I.always);
   (* [never] contains nothing — including its own canonical endpoint
      bounds (0 and 1). *)
   assert_bool "never excludes 0" (not (I.contains I.never (pt 0)));
   assert_bool "never excludes 1" (not (I.contains I.never (pt 1)));
   (* A distinct empty shape (inverted finite bounds) also contains
      nothing but is not structurally [equal never]. *)
-  let other_empty = { I.lower = Some (pt 100); upper = Some (pt 50) } in
+  let other_empty = I.make ~lower:(Some (pt 100)) ~upper:(Some (pt 50)) () in
   assert_bool "inverted empty at mid"
     (not (I.contains other_empty (pt 75)));
   assert_bool "inverted empty at both endpoints"
     (not (I.contains other_empty (pt 100)) && not (I.contains other_empty (pt 50)));
   assert_bool "distinct empty ≠ never"
     (not (I.equal other_empty I.never));
-  (* before/after boundary is closed (inclusive at the endpoint). *)
+  (* before: upper-exclusive at the endpoint (Plutus [to t]). *)
   let deadline = pt 100 in
   let before = I.before deadline in
-  assert_bool "before closed at endpoint"
-    (I.contains before deadline);
+  assert_bool "before excludes endpoint (default)"
+    (not (I.contains before deadline));
   assert_bool "before excludes endpoint+1"
     (not (I.contains before (pt 101)));
   assert_bool "before open lower admits far-negative"
