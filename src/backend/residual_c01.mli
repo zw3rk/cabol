@@ -21,9 +21,16 @@ val eval_c01 :
   Cabol_kernel.Sc_fixture.t ->
   Compile.compile_outcome * Eval_reference.t
 
-(** Compile residual only (for fingerprints / UPLC inspection). *)
+(** Compile residual only (for fingerprints / UPLC inspection). The residual
+    is gated by [purpose] (default the declared Spending purpose): a
+    ScriptContext whose ScriptInfo is not that purpose's constructor shape
+    is rejected before any axis runs (S-02). *)
 val compile_c01 :
   ?redeemer_need:int ->
   ?need:int ->
+  ?purpose:Cabol_kernel.Script_context.purpose ->
   unit ->
   Compile.compile_outcome
+
+(** The purpose this residual declares and is gated by (S-02). *)
+val declared_purpose : Cabol_kernel.Script_context.purpose

@@ -703,6 +703,24 @@ let test_def018_residual_c01_product_multi_axis _ =
   assert_bool "DEF-018 redeemer reject" (Eval_reference.is_failure ev_r);
   assert_bool "DEF-018 lovelace reject" (Eval_reference.is_failure ev_l)
 
+(** S-02: the C01 residual's ScriptContext reader is gated by the purpose it
+    declares in Backend_input (Spending). A Minting ScriptContext — even one
+    whose redeemer/lovelace would satisfy both axes — must be rejected before
+    any axis runs; a Spending ScriptContext with satisfied axes still accepts. *)
+let test_s02_residual_c01_purpose_gate _ =
+  let fx_mint = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
+  let _, ev_mint = Residual_c01.eval_c01 ~redeemer_need:0 ~need:1 fx_mint in
+  assert_bool
+    (Printf.sprintf "S-02 minting context must fail the Spending gate; got %s"
+       (Eval_reference.string_of_outcome ev_mint))
+    (Eval_reference.is_failure ev_mint);
+  let fx_spend = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let _, ev_spend = Residual_c01.eval_c01 ~redeemer_need:0 ~need:5 fx_spend in
+  assert_bool
+    (Printf.sprintf "S-02 spending context passes the gate; got %s"
+       (Eval_reference.string_of_outcome ev_spend))
+    (Eval_reference.is_unit_success ev_spend)
+
 (** DEF-027: chooseList xs a b — empty → a, non-empty → b (deterministic). *)
 let test_def027_choose_list _ =
   let open Cabol_uplc.Uplc_ast in
@@ -1383,6 +1401,8 @@ let suite =
          >:: test_w6_004_residual_vault_dl;
          "DEF-018: Residual_c01 product multi-axis BE-009"
          >:: test_def018_residual_c01_product_multi_axis;
+         "S-02: Residual_c01 gated by declared Spending purpose"
+         >:: test_s02_residual_c01_purpose_gate;
          "DEF-027: chooseList empty/non-empty deterministic"
          >:: test_def027_choose_list;
          "DEF-012: Residual_c01 no empty source map"
