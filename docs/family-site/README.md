@@ -24,6 +24,7 @@ Then visit http://localhost:8765
 - `index.html` — main landing page (already designed)
 - `matrix.html` — honest feature matrix across the CABOL family
 - `portfolio.html` — interactive FC00–FC07 source comparison with language and variant tabs (regenerate with `make generate-family-site`)
+- `binding.html` — “Binding the Script Arguments”: six languages × six policies, with a k/q `$` note (regenerate with `make generate-family-site`; originally Claude artifact `91e40df0-3888-45a6-b7b3-1b5380dc3502`)
 - `assets/site.css` — dark slate/cyan theme, sticky header, responsive grid
 - `assets/highlight.js` — dialect highlighter (`CabolHighlight`); used by language pages and the generated portfolio
 - `README.md` — this file

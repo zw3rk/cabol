@@ -1,5 +1,11 @@
 # WO Karda — narrowing the one script argument
 
+**Living spelling (2026-08-21):** `$` is a bound cast; lookup is `` ` `` only.
+Write `s: Spending $ ctx`script` then `d: VestingDatum $ s`datum` and
+`d`beneficiary`. `.` is apply-at-depth and special names, not field access.
+A bare `Spending $ ctx`script` is refused (KARD-E2618). See
+`SCRIPT-ARGUMENT-DESIGN.md`.
+
 ## Goal
 
 Implement the m8 design for Karda: one argument, paths from it, and narrowing

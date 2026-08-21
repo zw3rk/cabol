@@ -215,24 +215,26 @@ which is the same move as putting the datum beside the redeemer. Projecting
 `Tx` first costs one goal and keeps the rule that every access is a stated
 path.
 
-### Karda — `$`, the cast in q/k, as a bare statement
+### Karda — `$` is q's cast; `` ` `` is lookup
 
 ```
 plutus: v3
 ctx: ScriptContext
 VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]
 
-Spending $ ctx.script          / ref, datum now in scope
-VestingDatum $ datum           / beneficiary, deadline now in scope
+s: Spending $ ctx`script
+d: VestingDatum $ s`datum
 
-signed:   beneficiary in ctx.tx.signatories
-unlocked: ctx.tx.validity.from >= deadline
+signed:   d`beneficiary in ctx`tx`signatories
+unlocked: ctx`tx`validity`from >= d`deadline
 require["vesting claim failed"] signed & unlocked
 ```
 
-`$` is q's cast operator, so `Spending $ ctx.script` reads natively to anyone
-who knows the language this one is modelled on. As a bare statement rather
-than a binding, it opens scope instead of naming a value.
+`$` is q's cast: bind the result. `` ` `` is k's dict apply (`s`datum` is
+`s` at key `` `datum ``). `.` is **not** lookup — it is apply-at-depth and
+special names (`.z`, `.Q`). A bare `Spending $ ctx`script` does not open
+fields; that is Pascal `with`, which belongs to PasCard. Failed constructor
+rejects (on-chain we cannot yield q's null).
 
 ## One rule the examples must not break
 

@@ -59,8 +59,9 @@ test-family-contract-coverage-self-test: ## Run C32 semantic and structural self
 test-family-contract-coverage: ## Honest completeness RED: all 32 cells remain L0
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --completeness || { code=$$?; test $$code -eq 1; echo "Make maps valid incomplete census to exit 2" >&2; exit 2; }
 
-generate-family-site: ## Rebuild docs/family-site/portfolio.html from tracked family sources
+generate-family-site: ## Rebuild docs/family-site/portfolio.html and binding.html
 	@python3 scripts/generate_family_site_portfolio.py
+	@python3 scripts/generate_family_site_binding.py
 
 generate-family-contract-coverage: ## Generate the C32 report and bounded document blocks
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --generate
