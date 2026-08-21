@@ -18,7 +18,11 @@
     sources plus the exact canonical FC03 route and configured canonical FC01
     and FC05 teaching-specialization routes, and writes the UPLC residual
     (stdout or [-o]). [--map-output] additionally writes the exact source-map
-    artifact and therefore requires [-o]. [eval] and [cost] retain their
+    artifact and therefore requires [-o]. [--mode residual|fixture-residual]
+    selects the vector-route artifact honesty stamp; a vector source may
+    state the same choice with a [MODE RESIDUAL] / [MODE FIXTURE-RESIDUAL]
+    directive line, and a flag/directive disagreement is refused. [eval] and
+    [cost] retain their
     existing dummy-[Unit] invocation semantics; they are not live canonical
     FC01/FC03/FC05 context
     evaluator/cost commands because those routes need teaching [ScriptContext Data]. For
@@ -43,9 +47,13 @@ let usage () =
     \  karda version\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
+    \    [--mode residual|fixture-residual]\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE] --flagship fc05\n\
     \    --beneficiary PKH --custodian PKH --minimum INT --deadline INT\n\
     \  (--map-output requires -o and a distinct output path)\n\
+    \  (--mode selects the vector-route artifact honesty stamp; it must agree\n\
+    \   with the source's own `MODE RESIDUAL|MODE FIXTURE-RESIDUAL` directive\n\
+    \   line and is not accepted with --flagship)\n\
     \  karda eval FILE\n\
     \    (exit 0 = accept, 1 = reject or error, 3 = reference evaluator\n\
     \     cannot evaluate the residual)\n\
@@ -163,12 +171,16 @@ let cmd_version () =
 (** Parse + compile a source file to a [compile_outcome]. A parse error prints
     the located message and returns [None]. *)
 let parse_and_compile ~(path : string)
-    ?fc01_specialization ?fc05_specialization (src : string) :
+    ?fc01_specialization ?fc05_specialization
+    ?residual_mode (src : string) :
     Compile.compile_outcome option =
   (* Canonical Syntax dispatch is owned by [Surface.compile_auto]; legacy
      vector/TABLE/SCHEMA input retains its existing residual behavior. *)
-  try Some (Surface.compile_auto ~path ?fc01_specialization
-              ?fc05_specialization src) with
+  try
+    Some
+      (Surface.compile_auto ~path ?fc01_specialization ?fc05_specialization
+         ?residual_mode src)
+  with
   | Invalid_argument msg ->
       prerr_endline msg;
       None
@@ -180,7 +192,9 @@ let parse_and_compile ~(path : string)
 let cmd_compile (path : string) (out_opt : string option)
     (map_output : string option)
     (fc01_specialization : Fc01_live.specialization option)
-    (fc05_specialization : Fc05_live.specialization option) : int =
+    (fc05_specialization : Fc05_live.specialization option)
+    (residual_mode : Cabol_backend.Backend_artifacts.residual_mode option) : int
+    =
   match read_file path with
   | Error message -> unreadable_file path message
   | Ok src -> (
@@ -220,7 +234,7 @@ let cmd_compile (path : string) (out_opt : string option)
   in
   if not fc05_source_is_structural then 1
   else match parse_and_compile ~path ?fc01_specialization
-                   ?fc05_specialization src with
+                   ?fc05_specialization ?residual_mode src with
   | None -> 1
   | Some out ->
     if Diagnostic.has_error out.diagnostics then begin
@@ -352,10 +366,14 @@ let cmd_cost (path : string) : int =
              | Ok cost -> print_endline (Array_core.string_of_pluc_cost cost); 0)
 
 (** Parse the original no-flag [compile] grammar byte-for-byte, adapting only
-    the successful result with no FC05 specialization. *)
+    the successful result with no FC05 specialization. [--mode] selects the
+    artifact honesty stamp ([residual], the default, or [fixture-residual])
+    for the vector route; it is the CLI counterpart of the source-level
+    [MODE ...] directive and refuses on disagreement with it. *)
 let parse_legacy_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
-     Fc05_live.specialization option, string) result =
+     Fc05_live.specialization option * Cabol_backend.Backend_artifacts.residual_mode
+     option, string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
     | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
@@ -364,7 +382,17 @@ let parse_legacy_compile_args (args : string list) :
   let missing_value flag =
     Error (Printf.sprintf "karda compile: %s requires an argument" flag)
   in
-  let rec loop path out map_output beneficiary minimum deadline = function
+  let parse_mode value =
+    match String.lowercase_ascii value with
+    | "residual" -> Ok (Some Cabol_backend.Backend_artifacts.Residual)
+    | "fixture-residual" -> Ok (Some Cabol_backend.Backend_artifacts.Fixture_residual)
+    | _ ->
+        Error
+          (Printf.sprintf
+             "karda compile: --mode expects residual or fixture-residual, got %S"
+             value)
+  in
+  let rec loop path out map_output beneficiary minimum deadline mode = function
     | [] ->
         (match path with
          | None -> Error "karda compile: missing FILE"
@@ -376,7 +404,7 @@ let parse_legacy_compile_args (args : string list) :
               | Error _ as error -> error
               | Ok () ->
                   (match beneficiary, minimum, deadline with
-                   | None, None, None -> Ok (p, out, map_output, None, None)
+                   | None, None, None -> Ok (p, out, map_output, None, None, mode)
                    | Some beneficiary, Some minimum, Some deadline ->
                        if beneficiary = "" then
                          Error "karda compile: --beneficiary requires a nonempty PKH"
@@ -384,14 +412,14 @@ let parse_legacy_compile_args (args : string list) :
                          Ok (p, out, map_output,
                              Some { Fc01_live.beneficiary =
                                        Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
-                                   minimum; deadline }, None)
+                                   minimum; deadline }, None, mode)
                    | _ ->
                        Error
                          "karda compile: --beneficiary, --minimum, and --deadline \
                           must be supplied together")))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "karda compile: duplicate -o"
-        else loop path (Some out_path) map_output beneficiary minimum deadline rest
+        else loop path (Some out_path) map_output beneficiary minimum deadline mode rest
     | "-o" :: [] -> Error "karda compile: -o requires an argument"
     | "--map-output" :: [] -> missing_value "--map-output"
     | "--map-output" :: value :: rest ->
@@ -400,14 +428,23 @@ let parse_legacy_compile_args (args : string list) :
         else if map_output <> None then
           Error "karda compile: duplicate --map-output"
         else
-          loop path out (Some value) beneficiary minimum deadline rest
+          loop path out (Some value) beneficiary minimum deadline mode rest
+    | "--mode" :: [] -> missing_value "--mode"
+    | "--mode" :: value :: rest ->
+        if String.length value >= 2 && String.sub value 0 2 = "--" then
+          missing_value "--mode"
+        else if mode <> None then Error "karda compile: duplicate --mode"
+        else
+          (match parse_mode value with
+           | Error _ as error -> error
+           | Ok mode -> loop path out map_output beneficiary minimum deadline mode rest)
     | "--beneficiary" :: [] -> missing_value "--beneficiary"
     | "--beneficiary" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
           missing_value "--beneficiary"
         else if beneficiary <> None then
           Error "karda compile: duplicate --beneficiary"
-        else loop path out map_output (Some value) minimum deadline rest
+        else loop path out map_output (Some value) minimum deadline mode rest
     | "--minimum" :: [] -> missing_value "--minimum"
     | "--minimum" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
@@ -416,7 +453,7 @@ let parse_legacy_compile_args (args : string list) :
         else
           (match parse_z "--minimum" value with
            | Error _ as error -> error
-           | Ok value -> loop path out map_output beneficiary (Some value) deadline rest)
+           | Ok value -> loop path out map_output beneficiary (Some value) deadline mode rest)
     | "--deadline" :: [] -> missing_value "--deadline"
     | "--deadline" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
@@ -425,22 +462,24 @@ let parse_legacy_compile_args (args : string list) :
         else
           (match parse_z "--deadline" value with
            | Error _ as error -> error
-           | Ok value -> loop path out map_output beneficiary minimum (Some value) rest)
+           | Ok value -> loop path out map_output beneficiary minimum (Some value) mode rest)
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "karda compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then Error "karda compile: unexpected extra argument"
-        else loop (Some file) out map_output beneficiary minimum deadline rest
+        else loop (Some file) out map_output beneficiary minimum deadline mode rest
   in
-  loop None None None None None None args
+  loop None None None None None None None args
 
 (** Parse the strict FC05 grammar. This parser is called only when the exact
     [--flagship] token is present, and requires the complete FC05 option group.
     Integer values stay arbitrary-precision until [Fc05_live] validates their
-    semantic domain. *)
+    semantic domain. [--mode] is refused here: the FC05 route fixes its own
+    residual stamp, so a mode flag would be silently ignored. *)
 let parse_fc05_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
-     Fc05_live.specialization option, string) result =
+     Fc05_live.specialization option * Cabol_backend.Backend_artifacts.residual_mode
+     option, string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
     | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
@@ -479,7 +518,7 @@ let parse_fc05_compile_args (args : string list) :
                                         Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
                                     custodian =
                                       Cabol_kernel.Types.Pub_key_hash.of_string custodian;
-                                    minimum; deadline })
+                                    minimum; deadline }, None)
                     | _ ->
                         Error
                           "karda compile: --flagship fc05 requires --beneficiary, \
@@ -494,6 +533,10 @@ let parse_fc05_compile_args (args : string list) :
         if is_flag value then missing_value "--map-output"
         else if map_output <> None then Error "karda compile: duplicate --map-output"
         else loop path out (Some value) flagship beneficiary custodian minimum deadline rest
+    | "--mode" :: _ ->
+        Error
+          "karda compile: --mode is not accepted with --flagship fc05; the FC05 \
+           route fixes its own residual stamp"
     | "--flagship" :: [] -> missing_value "--flagship"
     | "--flagship" :: value :: rest ->
         if is_flag value then missing_value "--flagship"
@@ -549,8 +592,10 @@ let has_effective_flagship_option (args : string list) : bool =
   let rec scan = function
     | [] -> false
     | "--flagship" :: _ -> true
-    | ("-o" | "--map-output" | "--beneficiary" | "--minimum" | "--deadline") :: [] -> false
-    | ("-o" | "--map-output" | "--beneficiary" | "--minimum" | "--deadline") :: _ :: rest ->
+    | ( "-o" | "--map-output" | "--beneficiary" | "--minimum" | "--deadline"
+      | "--mode" | "--custodian" ) :: [] -> false
+    | ( "-o" | "--map-output" | "--beneficiary" | "--minimum" | "--deadline"
+      | "--mode" | "--custodian" ) :: _ :: rest ->
         scan rest
     | _ :: rest -> scan rest
   in
@@ -558,7 +603,8 @@ let has_effective_flagship_option (args : string list) : bool =
 
 let parse_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
-     Fc05_live.specialization option, string) result =
+     Fc05_live.specialization option *
+     Cabol_backend.Backend_artifacts.residual_mode option, string) result =
   if has_effective_flagship_option args then
     parse_fc05_compile_args args
   else
@@ -576,8 +622,10 @@ let main () =
       cmd_version ()
   | _ :: "compile" :: rest -> (match parse_compile_args rest with
     | Error msg -> prerr_endline msg; 1
-    | Ok (path, out_opt, map_output, fc01_specialization, fc05_specialization) ->
-        cmd_compile path out_opt map_output fc01_specialization fc05_specialization)
+    | Ok (path, out_opt, map_output, fc01_specialization, fc05_specialization,
+          residual_mode) ->
+        cmd_compile path out_opt map_output fc01_specialization
+          fc05_specialization residual_mode)
   | _ :: "eval" :: path :: [] -> cmd_eval path
   | _ :: "eval" :: _ ->
       prerr_endline "Usage: karda eval FILE";

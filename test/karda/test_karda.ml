@@ -59,6 +59,10 @@ let compile_message (src : string) : (Compile.compile_outcome, string) result =
                  (List.map Diagnostic.to_string out.diagnostics))
       else Ok out
 
+let string_of_mode (mode : Backend_artifacts.residual_mode option) =
+  Option.fold ~none:"none"
+    ~some:Backend_artifacts.string_of_residual_mode mode
+
 let canonical_unsupported_message =
   "canonical lowering through Surface.compile_auto is not yet supported"
 
@@ -5261,6 +5265,126 @@ let test_vector_trailing_comments _ =
    | Error msg -> assert_failure ("quoted % must be content: " ^ msg)
    | Ok out -> assert_bool "quoted %: artifacts present" (out.artifacts <> None))
 
+(** {1 S4 fix — artifact honesty stamp by explicit directive, never by
+    comment text} *)
+
+(** The vector grammar has a real [MODE RESIDUAL] / [MODE FIXTURE-RESIDUAL]
+    directive. A source stating [MODE FIXTURE-RESIDUAL] compiles to a
+    Fixture_residual-stamped artifact; a source stating nothing keeps the
+    general Residual stamp. *)
+let test_vector_mode_directive _ =
+  let legs = "ASSERT \"ben\" IN SIGNERS\n" in
+  (match compile_message (legs ^ "MODE FIXTURE-RESIDUAL\n") with
+   | Error msg ->
+       assert_failure ("MODE FIXTURE-RESIDUAL must compile: " ^ msg)
+   | Ok out ->
+       (match out.artifacts with
+        | None -> assert_failure "MODE FIXTURE-RESIDUAL: expected artifacts"
+        | Some a ->
+            assert_equal ~printer:string_of_mode
+              ~msg:"MODE FIXTURE-RESIDUAL stamps the artifact"
+              (Some Backend_artifacts.Fixture_residual)
+              a.residual_mode));
+  (match compile_message (legs ^ "MODE RESIDUAL\n") with
+   | Error msg -> assert_failure ("MODE RESIDUAL must compile: " ^ msg)
+   | Ok out ->
+       (match out.artifacts with
+        | None -> assert_failure "MODE RESIDUAL: expected artifacts"
+        | Some a ->
+            assert_equal ~printer:string_of_mode
+              ~msg:"MODE RESIDUAL stamps the artifact"
+              (Some Backend_artifacts.Residual) a.residual_mode));
+  (* Default (no directive, no flag): the general route, unchanged. *)
+  (match compile_message legs with
+   | Error msg -> assert_failure ("plain vector source must compile: " ^ msg)
+   | Ok out ->
+       (match out.artifacts with
+        | None -> assert_failure "plain vector source: expected artifacts"
+        | Some a ->
+            assert_equal ~printer:string_of_mode
+              ~msg:"no directive keeps the general Residual stamp"
+              (Some Backend_artifacts.Residual) a.residual_mode))
+
+(** A comment is never again a mode selector: the exact comment text that
+    used to flip the stamp ([% mode: fixture], [fixture-residual] anywhere)
+    now compiles as an ordinary Residual artifact. *)
+let test_comments_no_longer_select_mode _ =
+  let src =
+    "% mode: fixture\n\
+     ASSERT \"ben\" IN SIGNERS\n\
+     % fixture-residual demo of the old sniffing behavior\n"
+  in
+  (match compile_message src with
+   | Error msg -> assert_failure ("commented source must compile: " ^ msg)
+   | Ok out ->
+       (match out.artifacts with
+        | None -> assert_failure "commented source: expected artifacts"
+        | Some a ->
+            assert_equal ~printer:string_of_mode
+              ~msg:"comment text must not select the stamp"
+              (Some Backend_artifacts.Residual) a.residual_mode))
+
+(** Malformed or repeated MODE lines are located refusals. *)
+let test_vector_mode_directive_errors _ =
+  (match compile_message "ASSERT \"ben\" IN SIGNERS\nMODE BANANA\n" with
+   | Error msg ->
+       assert_bool ("unknown MODE word refused: " ^ msg)
+         (contains_sub ~sub:"MODE" msg
+          && contains_sub ~sub:"RESIDUAL" msg)
+   | Ok _ -> assert_failure "unknown MODE word must be refused");
+  (match
+     compile_message "ASSERT \"ben\" IN SIGNERS\nMODE RESIDUAL\nMODE RESIDUAL\n"
+   with
+   | Error msg ->
+       assert_bool ("multiple MODE lines refused: " ^ msg)
+         (contains_sub ~sub:"multiple MODE" msg)
+   | Ok _ -> assert_failure "multiple MODE lines must be refused")
+
+(** [Surface.compile_auto ~residual_mode] is the caller-side selector; a flag
+    that disagrees with the source's directive is a located refusal. *)
+let test_mode_flag_and_directive_agreement _ =
+  let legs = "ASSERT \"ben\" IN SIGNERS\n" in
+  let compile_with (mode : Backend_artifacts.residual_mode) src =
+    match
+      (try
+         Ok
+           (Surface.compile_auto ~residual_mode:mode src)
+       with Invalid_argument m -> Error m)
+    with
+    | Error msg -> Error msg
+    | Ok out -> Ok out
+  in
+  (match compile_with Backend_artifacts.Fixture_residual legs with
+   | Error msg -> assert_failure ("flag alone must compile: " ^ msg)
+   | Ok out ->
+       (match out.artifacts with
+        | None -> assert_failure "flag alone: expected artifacts"
+        | Some a ->
+            assert_equal ~printer:string_of_mode
+              ~msg:"--mode fixture-residual stamps the artifact"
+              (Some Backend_artifacts.Fixture_residual) a.residual_mode));
+  (* Agreement is fine. *)
+  (match
+     compile_with Backend_artifacts.Fixture_residual
+       (legs ^ "MODE FIXTURE-RESIDUAL\n")
+   with
+   | Error msg -> assert_failure ("agreeing flag+directive must compile: " ^ msg)
+   | Ok _ -> ());
+  (* Disagreement is a located refusal naming both modes. *)
+  (match
+     compile_with Backend_artifacts.Residual
+       (legs ^ "MODE FIXTURE-RESIDUAL\n")
+   with
+   | Error msg ->
+       assert_bool ("disagreeing flag+directive refused: " ^ msg)
+         (contains_sub ~sub:"KARD-E2470" msg
+          && contains_sub ~sub:"line 2" msg)
+   | Ok _ -> assert_failure "disagreeing flag+directive must be refused")
+
+(** The CLI [karda compile --mode] flag drives the same selector end to end:
+    stamp=fixture-residual on stdout, and a clear refusal when combined with
+    --flagship fc05. (Defined after [karda_exe]; see below. *)
+
 (** {1 K4 — karda CLI (version / compile / eval / cost)} *)
 
 (** Project root (where [dune-project] lives), found by walking parents of the
@@ -5279,6 +5403,61 @@ let karda_project_root =
 (** Built CLI binary path (avoids nested [dune exec] under the test lock). *)
 let karda_exe =
   Filename.concat karda_project_root "_build/default/src/karda/karda_main.exe"
+
+(** The CLI [karda compile --mode] flag drives the same selector end to end:
+    stamp=fixture-residual on stdout, and a clear refusal when combined with
+    --flagship fc05. *)
+let test_cli_mode_flag _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let src = k5_vector_src () in
+  let tmp = Filename.temp_file "karda_cli_mode" ".karda" in
+  let out_tmp = tmp ^ ".out" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove tmp with _ -> ());
+      (try Sys.remove out_tmp with _ -> ()))
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc src;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s --mode fixture-residual >%s 2>&1"
+             (Filename.quote karda_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp))
+      in
+      let ic = open_in out_tmp in
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      close_in ic;
+      let out = Bytes.sub_string buf 0 len in
+      assert_equal ~printer:string_of_int
+        ~msg:"karda compile --mode fixture-residual exit 0" 0 status;
+      assert_bool ("stamp line expected, got: " ^ out)
+        (contains_sub ~sub:"stamp=[FIXTURE-RESIDUAL]" out));
+  (* --mode is refused under --flagship fc05 with a clear message. *)
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove out_tmp with _ -> ()))
+    (fun () ->
+      let status =
+        Sys.command
+          (Printf.sprintf
+             "%s compile %s --flagship fc05 --beneficiary b --custodian c \
+              --minimum 5 --deadline 10 --mode residual >%s 2>&1"
+             (Filename.quote karda_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp))
+      in
+      let ic = open_in out_tmp in
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      close_in ic;
+      let out = Bytes.sub_string buf 0 len in
+      assert_bool "--mode with --flagship exits non-zero" (status <> 0);
+      assert_bool ("--mode with --flagship explains itself, got: " ^ out)
+        (contains_sub ~sub:"--mode is not accepted with --flagship" out))
 
 (** {1 S6 fixes (2026-08-21 review) — located digest diagnostics, missing
     input file, eval exit codes} *)
@@ -7414,6 +7593,16 @@ let suite =
            >:: test_cli_eval_exit_codes_documented;
          "Karda review: trailing % comments legal in vector legs"
            >:: test_vector_trailing_comments;
+         "S4: MODE directive selects the artifact stamp"
+           >:: test_vector_mode_directive;
+         "S4: comments no longer select the artifact stamp"
+           >:: test_comments_no_longer_select_mode;
+         "S4: malformed MODE lines are located refusals"
+           >:: test_vector_mode_directive_errors;
+         "S4: --mode flag and MODE directive must agree"
+           >:: test_mode_flag_and_directive_agreement;
+         "S4: karda compile --mode drives the stamp end to end"
+           >:: test_cli_mode_flag;
          "K4: karda CLI version (API + binary)"
            >:: test_cli_version;
          "K4: karda CLI compile (API + binary)"

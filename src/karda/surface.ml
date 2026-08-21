@@ -21,6 +21,13 @@
     standalone leg and cannot be combined with the others. All legs compile
     into one residual program.
 
+    One directive is not a leg but changes the artifact's honesty stamp:
+    [MODE RESIDUAL] or [MODE FIXTURE-RESIDUAL] (at most one, anywhere among
+    the legs). It is a real element of the vector grammar, parsed by the
+    scanner -- the stamp is never selected by comment text. A [karda compile
+    --mode …] flag that disagrees with the source's [MODE] line is a located
+    refusal; with neither, the stamp is [Residual].
+
     {2 R5: the tabular dialect is retired}
 
     The old line-oriented [TABLE] / [ROW] / [SCHEMA] / [THRESHOLD] /
@@ -217,6 +224,12 @@ type vector_sc_legs = {
           vacuously true. It is the whole program when present and cannot be
           combined with a guard, since a conjunction that constrains nothing
           and a conjunction that constrains something are different programs. *)
+  mode : (Backend_artifacts.residual_mode * int) option;
+      (** The [MODE RESIDUAL] / [MODE FIXTURE-RESIDUAL] directive, with the
+          line it was stated on. A real parsed directive of the vector
+          grammar -- the artifact honesty stamp is never again selected by
+          sniffing comment substrings. [None] means the source stated no
+          mode and the caller decides. *)
 }
 
 (** Decode a lowercase/uppercase hex digest into bytes; [None] if malformed. *)
@@ -295,18 +308,19 @@ let parse_vector_sc_legs_unguarded (src : string) :
   let operator_token s = List.mem s [ "="; "<>"; "<"; ">"; "<="; ">=" ] in
   if lines = [] then Error "karda vector: empty"
   else
-    let signers = ref [] in
-    let valid = ref None in
-    let paid = ref None in
-    let signer_count = ref None in
-    let vacuous = ref false in
-    let redeemer_message = ref None in
-    let redeemer_sha256 = ref None in
-    let valid_from_datum = ref false in
-    let mint_one = ref None in
-    let authority = ref None in
-    let hit = ref false in
-    let refuse = ref None in
+  let signers = ref [] in
+  let valid = ref None in
+  let paid = ref None in
+  let signer_count = ref None in
+  let vacuous = ref false in
+  let redeemer_message = ref None in
+  let redeemer_sha256 = ref None in
+  let valid_from_datum = ref false in
+  let mint_one = ref None in
+  let authority = ref None in
+  let mode = ref None in
+  let hit = ref false in
+  let refuse = ref None in
     (* Every branch below is guarded by [!refuse = None], so the last line the
        scanner looked at is the line it refused. Recording it lets the
        rejection say where, which the vector route previously could not: it
@@ -360,6 +374,30 @@ let parse_vector_sc_legs_unguarded (src : string) :
                   "karda vector `&/ ()`: the empty reduction constrains \
                    nothing and cannot be combined with a guard leg"
             else vacuous := true
+          end
+          else if (match t with "MODE" :: _ -> true | _ -> false) then begin
+            (* The honesty stamp as a real directive of the vector grammar:
+               [MODE RESIDUAL] or [MODE FIXTURE-RESIDUAL]. Before this
+               existed, the stamp was chosen by sniffing the whole source
+               (comments included) for substrings like "fixture-residual" --
+               a copied comment could flip an artifact's class with no
+               source-level marker. A MODE line is not itself a leg: it
+               changes no policy, only the stamp, so it does not set [hit]
+               and a source of MODE lines alone is not a vector program. *)
+            if !mode <> None then
+              refuse :=
+                Some "karda vector MODE: multiple MODE directives"
+            else
+              match t with
+              | [ _; "RESIDUAL" ] ->
+                  mode := Some (Backend_artifacts.Residual, lineno)
+              | [ _; "FIXTURE-RESIDUAL" ] ->
+                  mode := Some (Backend_artifacts.Fixture_residual, lineno)
+              | _ ->
+                  refuse :=
+                    Some
+                      "karda vector MODE: expected `MODE RESIDUAL` or `MODE \
+                       FIXTURE-RESIDUAL`"
           end
           else if (match t with "REDEEMER-SHA256" :: _ -> true | _ -> false)
           then begin
@@ -669,6 +707,7 @@ let parse_vector_sc_legs_unguarded (src : string) :
               mint_one = !mint_one;
               authority = !authority;
               vacuous = !vacuous;
+              mode = !mode;
             }
 
 (** The retirement gate lives here as well as in {!compile_auto}.
@@ -687,7 +726,7 @@ let parse_vector_sc (src : string) : (vector_sc, string) result =
   match parse_vector_sc_legs src with
   | Error e -> Error e
   | Ok { signers; valid; paid; signer_count; vacuous; mint_one; authority;
-         redeemer_message; redeemer_sha256; valid_from_datum } -> (
+         redeemer_message; redeemer_sha256; valid_from_datum; mode = _ } -> (
       match (signer_count, paid, valid, signers) with
       | _ when vacuous -> Error "karda vector `&/ ()`: no single-leg view"
       | _ when mint_one <> None || authority <> None ->
@@ -1039,16 +1078,6 @@ let compile_vector_sc_legs ?(name = "Karda-vector-sc")
       Residual_sc_pred.compile_residual_sc_legs ~residual_mode
         ~signers:legs.signers ?deadline:legs.valid ?paid:legs.paid ()
 
-let contains_ci hay needle =
-  let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in
-  let nh = String.length h and nn = String.length n in
-  let rec scan i =
-    if i + nn > nh then false
-    else if String.sub h i nn = n then true
-    else scan (i + 1)
-  in
-  nn = 0 || scan 0
-
 let public_fc03_guard_id = "karda-public-fc03"
 let public_fc03_default_path = "karda-surface.karda"
 let public_fc01_guard_id = "karda-public-fc01"
@@ -1098,7 +1127,7 @@ let canonical_route (program : Syntax.program) : canonical_route =
     diagnostic. Fixture residual demos stamp Fixture_residual. *)
 let compile_without_header ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization (src : string) :
+    ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
   match Syntax.parse src with
   | Ok ((_ :: _) as program)
@@ -1259,13 +1288,40 @@ let compile_without_header ?(name = "Karda-surface-residual")
         in
         raise (Invalid_argument (Typed.string_of_error error)))
   | Ok [] | Error _ ->
-      let residual_mode =
-        if contains_ci src "fixture-residual" || contains_ci src "mode: fixture" then
-          Backend_artifacts.Fixture_residual
-        else Backend_artifacts.Residual
-      in
       match parse_vector_sc_legs src with
-      | Ok legs -> compile_vector_sc_legs ~name ~residual_mode ~path legs
+      | Ok legs ->
+          let residual_mode =
+            (* The honesty stamp is selected by explicit directives only: the
+               caller's flag (a CLI [--mode]), the source's own [MODE ...]
+               line, or the general default. The old behavior -- sniffing the
+               whole source, comments included, for "fixture-residual" /
+               "mode: fixture" substrings -- is gone: a copied comment must
+               not flip an artifact's class. A flag and a directive that
+               disagree is a located refusal, never a silent pick. *)
+            match residual_mode, legs.mode with
+            | None, None -> Backend_artifacts.Residual
+            | Some mode, None -> mode
+            | None, Some (mode, _) -> mode
+            | Some mode, Some (declared, _) when mode = declared -> mode
+            | Some mode, Some (declared, line) ->
+                let span =
+                  { Syntax.start_pos = { line; column = 1 };
+                    end_pos = { line; column = 1 } }
+                in
+                let error : Typed.error =
+                  { code = "KARD-E2470";
+                    span;
+                    message =
+                      Printf.sprintf
+                        "the source declares MODE %s (line %d) but the caller \
+                         requested mode %s; remove one of them"
+                        (Backend_artifacts.string_of_residual_mode declared)
+                        line
+                        (Backend_artifacts.string_of_residual_mode mode) }
+                in
+                raise (Invalid_argument (Typed.string_of_error error))
+          in
+          compile_vector_sc_legs ~name ~residual_mode ~path legs
       | Error vec_err ->
           (* R5: fail closed. There is no fallback into the retired table
              parser, so a malformed array program keeps its own located array
@@ -1303,7 +1359,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
     signatures are its `purpose:`/`datum:`/`redeemer:` keywords. *)
 let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization (src : string) :
+    ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
   (* R5: the retired tabular dialect is not Karda. Decide this first, so a
      tabular source is reported at its first significant tabular token rather
@@ -1321,7 +1377,7 @@ let compile_auto ?(name = "Karda-surface-residual")
       | Ok (Some split) -> Script_argument.compile ~path split
       | Ok None ->
           compile_without_header ~name ~path ?fc01_specialization
-            ?fc05_specialization src)
+            ?fc05_specialization ?residual_mode src)
 
 (** {1 The same route, without the exception}
 
@@ -1403,9 +1459,10 @@ let recover_code (message : string) : string =
 
 let compile_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
-    (src : string) : Compile.compile_outcome =
+    ?residual_mode (src : string) : Compile.compile_outcome =
   match
-    compile_auto ~name ~path ?fc01_specialization ?fc05_specialization src
+    compile_auto ~name ~path ?fc01_specialization ?fc05_specialization
+      ?residual_mode src
   with
   | outcome -> outcome
   | exception Invalid_argument message ->
