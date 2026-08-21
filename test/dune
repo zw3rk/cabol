@@ -111,3 +111,14 @@
  (name test_ledger_v3)
  (libraries cabol.common ounit2)
  (modules test_ledger_v3))
+
+; S7: `cabol batch` exit-code honesty — drives the real CLI executable.
+(test
+ (name test_batch_cli)
+ (libraries ounit2 str unix)
+ (modules test_batch_cli)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_BATCH_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
