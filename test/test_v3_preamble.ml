@@ -498,13 +498,13 @@ let test_v3_preamble_runtime _ =
            assert_bool (c.label ^ ": source map names source file")
              (contains map filename);
            let decoded =
-             match Backend.Source_map_v3.decode
-                     ~empty_policy:Backend.Source_map_v3.Require_nonempty map with
+             match Backend.Source_map_v3_reader.decode
+                     ~empty_policy:Backend.Source_map_v3_reader.Require_nonempty map with
              | Ok decoded -> decoded
              | Error error ->
                  assert_failure
                    (Printf.sprintf "%s: source map decode failed: %s" c.label
-                      (Backend.Source_map_v3.error_to_string error))
+                      (Backend.Source_map_v3_reader.error_to_string error))
            in
            assert_bool (c.label ^ ": decoded map names a synthetic guard")
              (List.exists
@@ -512,7 +512,7 @@ let test_v3_preamble_runtime _ =
                 synthetic_names);
            assert_bool (c.label ^ ": decoded guard has real entry mapping")
              (List.exists
-                (fun (mapping : Backend.Source_map_v3.named_mapping) ->
+                (fun (mapping : Backend.Source_map_v3_reader.named_mapping) ->
                    List.mem mapping.name synthetic_names
                    && mapping.source = filename
                    && mapping.original_line = entry_loc.line_start - 1)

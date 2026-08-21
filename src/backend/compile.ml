@@ -208,7 +208,7 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
     in
     let input_file = primary_source_path input in
     let map_json =
-      Cabol_uplc.Source_map_v3.generate ~input_file ~output_file ~mappings
+      Cabol_uplc.Source_map_v3_writer.generate ~input_file ~output_file ~mappings
     in
     (uplc_text, Some compact, Some map_json)
   else

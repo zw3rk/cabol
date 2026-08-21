@@ -16,4 +16,5 @@
   residual_list_rec
   residual_sc_pred
   residual_sc_fragment
+  source_map_v3_reader
   source_map_v3))
