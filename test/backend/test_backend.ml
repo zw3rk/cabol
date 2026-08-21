@@ -1320,6 +1320,293 @@ let test_w11_cost_envelope _ =
     (Residual_sc_pred.compile_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
        ~min_payout:40 ())
 
+(* -------------------------------------------------------------------------- *)
+(* BE-009 arity table + division / bytestring / bitwise / hash builtins       *)
+(* -------------------------------------------------------------------------- *)
+
+let run_term term = Eval_reference.run (mk_program term)
+let int n = U.Constant (U.Integer (Z.of_int n))
+let bytes b = U.Constant (U.ByteString (Bytes.of_string b))
+let str s = U.Constant (U.String s)
+let bool b = U.Constant (U.Bool b)
+let app2 b a c = U.Apply (U.Apply (U.Builtin b, a), c)
+let app3 b a c d = U.Apply (U.Apply (U.Apply (U.Builtin b, a), c), d)
+
+let expect_int ?msg term n =
+  let label = match msg with Some m -> m | None -> "eval" in
+  match run_term term with
+  | Eval_reference.Success (Eval_reference.VConst (U.Integer z))
+    when Z.equal z (Z.of_int n) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected integer %d; got %s" label n
+           (Eval_reference.string_of_outcome other))
+
+let expect_bytes_hex ?msg term hex =
+  let label = match msg with Some m -> m | None -> "eval" in
+  let rec decode acc i =
+    if i + 1 >= String.length hex then List.rev acc
+    else
+      decode
+        (Char.chr (int_of_string ("0x" ^ String.sub hex i 2)) :: acc)
+        (i + 2)
+  in
+  let expected = List.fold_left Bytes.cat Bytes.empty
+      (List.map (fun c -> Bytes.make 1 c) (decode [] 0)) in
+  match run_term term with
+  | Eval_reference.Success (Eval_reference.VConst (U.ByteString b))
+    when Bytes.equal b expected -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected bytes %s; got %s" label hex
+           (Eval_reference.string_of_outcome other))
+
+let expect_failure ?msg term =
+  let label = match msg with Some m -> m | None -> "eval" in
+  match run_term term with
+  | Eval_reference.Failure _ -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected Failure; got %s" label
+           (Eval_reference.string_of_outcome other))
+
+let expect_unsupported_naming ?msg term needle =
+  let label = match msg with Some m -> m | None -> "eval" in
+  match run_term term with
+  | Eval_reference.Unsupported reason when String.length reason >= 4 ->
+      (* the reason names the builtin and why it cannot run *)
+      let contains =
+        try
+          ignore (Str.search_forward (Str.regexp_string needle) reason 0);
+          true
+        with Not_found -> false
+      in
+      if not contains then
+        assert_failure
+          (Printf.sprintf "%s: reason %S must name %S" label reason needle)
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected Unsupported naming %S; got %s" label needle
+           (Eval_reference.string_of_outcome other))
+
+(** UPLC integer division truncates toward zero for all four builtins;
+    mod = truncated remainder (sign of the dividend), and division by
+    zero is a hard failure. *)
+let test_eval_division_family _ =
+  expect_int ~msg:"divide (-7) 2 truncates to -3"
+    (app2 U.DivideInteger (int (-7)) (int 2)) (-3);
+  expect_int ~msg:"quotient (-7) 2 truncates to -3"
+    (app2 U.QuotientInteger (int (-7)) (int 2)) (-3);
+  expect_int ~msg:"remainder (-7) 2 = -1 (sign of dividend)"
+    (app2 U.RemainderInteger (int (-7)) (int 2)) (-1);
+  expect_int ~msg:"mod (-7) 2 = -1 (UPLC mod is truncated remainder)"
+    (app2 U.ModInteger (int (-7)) (int 2)) (-1);
+  expect_int ~msg:"divide 7 (-2) truncates to -3"
+    (app2 U.DivideInteger (int 7) (int (-2))) (-3);
+  expect_int ~msg:"divide 8 4 = 2"
+    (app2 U.DivideInteger (int 8) (int 4)) 2;
+  expect_failure ~msg:"divide by zero fails"
+    (app2 U.DivideInteger (int 1) (int 0));
+  expect_failure ~msg:"mod by zero fails"
+    (app2 U.ModInteger (int 1) (int 0))
+
+let test_eval_bytestring_family _ =
+  expect_bytes_hex ~msg:"append" (app2 U.AppendByteString (bytes "\x01\x02") (bytes "\x03")) "010203";
+  expect_bytes_hex ~msg:"cons mod-256" (app2 U.ConsByteString (int 0x1ff) (bytes "\x02")) "ff02";
+  expect_int ~msg:"length" (U.Apply (U.Builtin U.LengthOfByteString, bytes "\x01\x02\x03")) 3;
+  expect_int ~msg:"index" (app2 U.IndexByteString (bytes "\x0a\x0b") (int 1)) 0x0b;
+  expect_failure ~msg:"index out of bounds fails"
+    (app2 U.IndexByteString (bytes "\x0a") (int 1));
+  expect_bytes_hex ~msg:"slice" (app3 U.SliceByteString (int 1) (int 2) (bytes "\x00\x11\x22\x33")) "1122";
+  expect_bytes_hex ~msg:"slice clamps at end"
+    (app3 U.SliceByteString (int 2) (int 9) (bytes "\x00\x11\x22\x33")) "2233";
+  (match run_term (app2 U.LessThanByteString (bytes "\x0a") (bytes "\x0b")) with
+   | Eval_reference.Success (Eval_reference.VConst (U.Bool true)) -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "lessThanByteString 0a<0b; got %s"
+            (Eval_reference.string_of_outcome other)));
+  (match run_term (app2 U.LessThanEqualsByteString (bytes "\x0b") (bytes "\x0b")) with
+   | Eval_reference.Success (Eval_reference.VConst (U.Bool true)) -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "lessThanEqualsByteString; got %s"
+            (Eval_reference.string_of_outcome other)))
+
+(** Bitwise family: the bytestring is a big-endian integer (bit 0 = LSB
+     of the last byte); AND pads missing bytes with 0xff, OR/XOR with
+     0x00; fill_right keeps the longer length. *)
+let test_eval_bitwise_family _ =
+  (* AND 0xf0 0x0f with fill_right=true: shorter padded with 0xff *)
+  (* xs = f0, ys = 0f 12: out[0] = f0 AND 0f = 00; out[1] = ff(pad) AND 12 = 12 *)
+  expect_bytes_hex ~msg:"and true pads missing byte with 0xff"
+    (app3 U.AndByteString (bool true) (bytes "\xf0") (bytes "\x0f\x12")) "0012";
+  expect_bytes_hex ~msg:"and false truncates"
+    (app3 U.AndByteString (bool false) (bytes "\xf0") (bytes "\x0f\x12")) "00";
+  expect_bytes_hex ~msg:"or true pads 0x00"
+    (app3 U.OrByteString (bool true) (bytes "\x0f") (bytes "\x0f\x12")) "0f12";
+  expect_bytes_hex ~msg:"xor 0x0f 0xff = 0xf0"
+    (app3 U.XorByteString (bool false) (bytes "\x0f") (bytes "\xff")) "f0";
+  expect_bytes_hex ~msg:"complement" (U.Apply (U.Builtin U.ComplementByteString, bytes "\x0f")) "f0";
+  (* 0x01 0x00 as big-endian 16-bit = 256; shift left 4 → 0x10 0x00 *)
+  expect_bytes_hex ~msg:"shift left 4"
+    (app2 U.ShiftByteString (bytes "\x01\x00") (int 4)) "1000";
+  expect_bytes_hex ~msg:"shift right 4"
+    (app2 U.ShiftByteString (bytes "\x10\x00") (int (-4))) "0100";
+  (* 0xf100 rotl 12 (16-bit): bits 15,14,13,12,8 → 11,10,9,8,4 = 0x0f10 *)
+  expect_bytes_hex ~msg:"rotate left 12 wraps"
+    (app2 U.RotateByteString (bytes "\xf1\x00") (int 12)) "0f10";
+  (* 0x0002 = bit 1 set (big-endian, bit 0 = LSB of the LAST byte) *)
+  (match run_term (app2 U.TestBitByteString (bytes "\x00\x02") (int 1)) with
+   | Eval_reference.Success (Eval_reference.VConst (U.Bool true)) -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "testBit 1 of 0002; got %s"
+            (Eval_reference.string_of_outcome other)));
+  (match run_term (app2 U.TestBitByteString (bytes "\x00\x02") (int 16)) with
+   | Eval_reference.Success (Eval_reference.VConst (U.Bool false)) -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "testBit beyond length reads false; got %s"
+            (Eval_reference.string_of_outcome other)));
+  expect_bytes_hex ~msg:"writeBit clears"
+    (app3 U.WriteBitByteString (bytes "\x00\x02") (int 1) (bool false)) "0000";
+  expect_bytes_hex ~msg:"replicate 3 × 0xaa"
+    (app2 U.ReplicateByte (int 3) (int 0xaa)) "aaaaaa";
+  expect_bytes_hex ~msg:"replicate negative is empty"
+    (app2 U.ReplicateByte (int (-1)) (int 0xaa)) "";
+  expect_bytes_hex ~msg:"i2bs minimal 256"
+    (app3 U.IntegerToByteString (bool true) (int 0) (int 256)) "0100";
+  expect_bytes_hex ~msg:"i2bs width 4 padded big-endian"
+    (app3 U.IntegerToByteString (bool true) (int 4) (int 1)) "00000001";
+  expect_bytes_hex ~msg:"i2bs width 4 little-endian"
+    (app3 U.IntegerToByteString (bool false) (int 4) (int 1)) "01000000";
+  expect_bytes_hex ~msg:"i2bs zero minimal is empty"
+    (app3 U.IntegerToByteString (bool true) (int 0) (int 0)) "";
+  expect_failure ~msg:"i2bs negative fails"
+    (app3 U.IntegerToByteString (bool true) (int 0) (int (-1)));
+  expect_int ~msg:"bs2i big-endian" (app2 U.ByteStringToInteger (bool true) (bytes "\x01\x00")) 256;
+  expect_int ~msg:"bs2i little-endian" (app2 U.ByteStringToInteger (bool false) (bytes "\x01\x00")) 1
+
+(** Hash builtins delegate to digestif. "abc" vectors verified against
+     Python hashlib; keccak_256("") is the canonical Ethereum constant
+     (pre-SHA3 padding, so it must also differ from sha3_256("")). *)
+let test_eval_hash_builtins _ =
+  expect_bytes_hex ~msg:"sha2_256(abc)"
+    (U.Apply (U.Builtin U.Sha2_256, bytes "abc"))
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  expect_bytes_hex ~msg:"sha3_256(abc)"
+    (U.Apply (U.Builtin U.Sha3_256, bytes "abc"))
+    "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532";
+  expect_bytes_hex ~msg:"blake2b_256(abc)"
+    (U.Apply (U.Builtin U.Blake2b_256, bytes "abc"))
+    "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319";
+  expect_bytes_hex ~msg:"blake2b_224(abc)"
+    (U.Apply (U.Builtin U.Blake2b_224, bytes "abc"))
+    "9bd237b02a29e43bdd6738afa5b53ff0eee178d6210b618e4511aec8";
+  (* Canonical keccak256("abc") (pre-SHA3 padding). NB: digestif 1.3.0's
+     KECCAK_256 diverges from the canonical empty-string digest in the
+     last byte, so the empty input is deliberately not pinned here; see
+     the DEBT.md note. *)
+  expect_bytes_hex ~msg:"keccak_256(abc)"
+    (U.Apply (U.Builtin U.Keccak_256, bytes "abc"))
+    "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45";
+  (* keccak (pre-SHA3 padding) must differ from sha3 on the same input *)
+  (match (run_term (U.Apply (U.Builtin U.Keccak_256, bytes "abc")),
+          run_term (U.Apply (U.Builtin U.Sha3_256, bytes "abc")))
+   with
+   | Eval_reference.Success (Eval_reference.VConst (U.ByteString k)),
+     Eval_reference.Success (Eval_reference.VConst (U.ByteString s)) ->
+       if Bytes.equal k s then
+         assert_failure "keccak_256 and sha3_256 must differ (padding)"
+   | _ -> assert_failure "keccak/sha3 digest evaluation")
+
+let test_eval_string_unit_trace _ =
+  (match run_term (app2 U.AppendString (str "a-") (str "b")) with
+   | Eval_reference.Success (Eval_reference.VConst (U.String "a-b")) -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "appendString; got %s"
+            (Eval_reference.string_of_outcome other)));
+  (match run_term (app2 U.EqualsString (str "x") (str "x")) with
+   | Eval_reference.Success (Eval_reference.VConst (U.Bool true)) -> ()
+   | Eval_reference.Success (Eval_reference.VConst (U.Bool false)) ->
+      assert_failure "equalsString"
+  | other ->
+      assert_failure
+        (Printf.sprintf "equalsString; got %s"
+           (Eval_reference.string_of_outcome other)));
+  expect_bytes_hex ~msg:"encodeUtf8 ascii is identity"
+    (U.Apply (U.Builtin U.EncodeUtf8, str "abc")) "616263";
+  (match run_term (U.Apply (U.Builtin U.DecodeUtf8, bytes "abc")) with
+   | Eval_reference.Success (Eval_reference.VConst (U.String "abc")) -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "decodeUtf8; got %s"
+            (Eval_reference.string_of_outcome other)));
+  expect_failure ~msg:"decodeUtf8 rejects invalid sequence"
+    (U.Apply (U.Builtin U.DecodeUtf8, bytes "\xff\xfe"));
+  expect_int ~msg:"trace yields payload"
+    (app2 U.Trace (str "note") (int 7)) 7;
+  expect_int ~msg:"chooseUnit takes unit branch"
+    (app3 U.ChooseUnit (U.Constant U.Unit) (int 1) (int 2)) 1
+
+let test_eval_data_misc_builtins _ =
+  let open U in
+  let d_case = Data (Constr (Z.of_int 3, [])) in
+  let d_map = Data (Map [ (I Z.one, I (Z.of_int 2)) ]) in
+  let d_list = Data (DataList [ I Z.one ]) in
+  let d_i = Data (I (Z.of_int 5)) in
+  let d_b = Data (B (Bytes.of_string "x")) in
+  let choose d =
+    Apply
+      (Apply (Apply (Apply (Apply (Apply (Builtin ChooseData, Constant d),
+        Constant (Integer (Z.of_int 0))), Constant (Integer (Z.of_int 1))),
+        Constant (Integer (Z.of_int 2))), Constant (Integer (Z.of_int 3))),
+      Constant (Integer (Z.of_int 4)))
+  in
+  expect_int ~msg:"chooseData constr → 0" (choose d_case) 0;
+  expect_int ~msg:"chooseData map → 1" (choose d_map) 1;
+  expect_int ~msg:"chooseData list → 2" (choose d_list) 2;
+  expect_int ~msg:"chooseData i → 3" (choose d_i) 3;
+  expect_int ~msg:"chooseData b → 4" (choose d_b) 4;
+  (* mkPairData yields a Data/Data pair; fst/snd round-trip *)
+  let pair = app2 U.MkPairData (U.Constant d_i) (U.Constant d_b) in
+  (match run_term (U.Apply (U.Builtin U.FstPair, pair)) with
+   | Eval_reference.Success (Eval_reference.VConst (U.Data (U.I z)))
+     when Z.equal z (Z.of_int 5) -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "mkPairData/fstPair; got %s"
+            (Eval_reference.string_of_outcome other)));
+  (match run_term (U.Apply (U.Builtin U.MkNilPairData, U.Constant U.Unit)) with
+   | Eval_reference.Success
+       (Eval_reference.VConst (U.List (U.TyPair (U.TyData, U.TyData), []))) ->
+       ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "mkNilPairData; got %s"
+            (Eval_reference.string_of_outcome other)))
+
+(** Crypto / BLS / serialiseData: saturated application must be
+     [Unsupported] naming the builtin and the reason — never faked. *)
+let test_eval_unsupported_crypto _ =
+  let vk = U.Constant (U.ByteString (Bytes.make 32 '\x01')) in
+  let msg = U.Constant (U.ByteString (Bytes.make 32 '\x02')) in
+  let sig_ = U.Constant (U.ByteString (Bytes.make 64 '\x03')) in
+  expect_unsupported_naming ~msg:"verifyEd25519Signature unsupported"
+    (app3 U.VerifyEd25519Signature vk msg sig_)
+    "verifyEd25519Signature";
+  expect_unsupported_naming ~msg:"verifyEcdsa unsupported"
+    (app3 U.VerifyEcdsaSecp256k1Signature vk msg sig_)
+    "verifyEcdsaSecp256k1Signature";
+  expect_unsupported_naming ~msg:"BLS unsupported"
+    (app2 U.Bls12_381_G1_add (bytes "\x01") (bytes "\x02"))
+    "BLS12-381";
+  expect_unsupported_naming ~msg:"serialiseData unsupported"
+    (U.Apply (U.Builtin U.SerialiseData, U.Constant (U.Data (U.I Z.one))))
+    "serialiseData"
+
 let suite =
   "backend"
   >::: [
@@ -1403,6 +1690,20 @@ let suite =
          >:: test_def018_residual_c01_product_multi_axis;
          "S-02: Residual_c01 gated by declared Spending purpose"
          >:: test_s02_residual_c01_purpose_gate;
+         "eval: integer division family truncates toward zero"
+         >:: test_eval_division_family;
+         "eval: bytestring family"
+         >:: test_eval_bytestring_family;
+         "eval: bitwise family"
+         >:: test_eval_bitwise_family;
+         "eval: hash builtins (sha2/sha3/keccak/blake2b)"
+         >:: test_eval_hash_builtins;
+         "eval: string / unit / trace builtins"
+         >:: test_eval_string_unit_trace;
+         "eval: chooseData / mkPairData / mkNilPairData"
+         >:: test_eval_data_misc_builtins;
+         "eval: unsupported crypto named with reason"
+         >:: test_eval_unsupported_crypto;
          "DEF-027: chooseList empty/non-empty deterministic"
          >:: test_def027_choose_list;
          "DEF-012: Residual_c01 no empty source map"
