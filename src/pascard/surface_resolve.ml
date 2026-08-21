@@ -619,15 +619,14 @@ let resolve_v2 (program : S.v2_program) =
     List.map
       (fun ((id, decl) : int * S.v2_set_decl) ->
         let capacity_ok =
-          match Z.compare decl.S.capacity Z.one,
-            Z.compare decl.S.capacity (Z.of_int 3) with
-          | cmin, cmax when cmin >= 0 && cmax <= 0 -> Some decl.S.capacity
-          | _ -> None
+          if Z.compare decl.S.capacity Z.one >= 0 && Z.fits_int decl.S.capacity
+          then Some decl.S.capacity
+          else None
         in
         (match capacity_ok with
          | None ->
              add "PASC-P5-E007" decl.S.capacity_span
-               "bounded-set capacity must be between 1 and 3"
+               "bounded-set capacity must be a positive finite integer"
          | Some _ -> ());
         (match decl.S.element with
          | S.Scalar S.PaymentKeyHash -> ()
@@ -915,9 +914,9 @@ let resolve_v2 (program : S.v2_program) =
         if not (Z.fits_int threshold) then
           add "PASC-P5-E009" threshold_span
             "threshold is outside the finite backend integer range";
-        if Z.compare runtime_bound Z.one < 0
-           || Z.compare runtime_bound (Z.of_int 8) > 0 then
-          add "PASC-P5-E010" runtime_bound_span "runtime signatory bound must be between 1 and 8";
+        if Z.compare runtime_bound Z.one < 0 then
+          add "PASC-P5-E010" runtime_bound_span
+            "runtime signatory bound must be a positive finite integer";
         if Z.compare threshold Z.one < 0
            || Z.compare threshold (Z.of_int (List.length set_value.P.elements)) > 0 then
           add "PASC-P5-E009" threshold_span

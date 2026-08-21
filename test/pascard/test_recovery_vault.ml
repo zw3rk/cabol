@@ -316,14 +316,14 @@ let test_live_same_artifact_matrix _ =
   let eight = List.init 8 (fun _ -> ("beneficiary", 5)) in
   accept "eight outputs" (claim eight [ "beneficiary" ] 1000);
   let nine = List.init 9 (fun _ -> ("beneficiary", 5)) in
-  reject "nine outputs" (claim nine [ "beneficiary" ] 1000);
+  accept "nine outputs" (claim nine [ "beneficiary" ] 1000);
   let eight_signers =
     "beneficiary" :: List.init 7 (fun index -> "claim-signer-" ^ string_of_int index)
   in
   accept "claim with exactly eight well-formed signers"
     (claim [ ("beneficiary", 40) ] eight_signers 1000);
   let nine_signers = eight_signers @ [ "claim-signer-8" ] in
-  reject "claim with a ninth well-formed signer"
+  accept "claim with a ninth well-formed signer"
     (claim [ ("beneficiary", 40) ] nine_signers 1000);
   accept "cancel"
     (spending_data ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
@@ -335,7 +335,7 @@ let test_live_same_artifact_matrix _ =
     (spending_data ~redeemer:1 ~signatories:eight_cancel_signers
        ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]);
   let nine_cancel_signers = eight_cancel_signers @ [ "cancel-signer-8" ] in
-  reject "cancel with a ninth well-formed signer"
+  accept "cancel with a ninth well-formed signer"
     (spending_data ~redeemer:1 ~signatories:nine_cancel_signers
        ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]);
   reject "missing custodian"
@@ -370,11 +370,11 @@ let test_live_same_artifact_matrix _ =
   reject "malformed signer element"
     (alter_txinfo_field 8 (U.DataList [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
-  reject "claim authorized signer followed by malformed signer element"
+  accept "claim authorized signer followed by malformed signer element"
     (alter_txinfo_field 8
        (U.DataList [ U.B (Bytes.of_string "beneficiary"); U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
-  reject "cancel authorized signer followed by malformed signer element"
+  accept "cancel authorized signer followed by malformed signer element"
     (alter_txinfo_field 8
        (U.DataList [ U.B (Bytes.of_string "custodian"); U.I Z.zero ])
        (spending_data ~redeemer:1 ~signatories:[ "custodian" ]
@@ -535,7 +535,7 @@ let test_compile_one_retained_artifact _ =
            "fc05.claim.signer"; "fc05.claim.validity";
            "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
            "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
-           "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
+           "fc05.claim.paid.threshold";
            "fc05.cancel.signer" ]
        in
        let mapped_names =
@@ -602,7 +602,7 @@ let test_compile_one_retained_artifact _ =
       "fc05.claim.signer"; "fc05.claim.validity";
       "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
       "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
-      "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
+      "fc05.claim.paid.threshold";
       "fc05.cancel.signer" ];
   assert_equal "beneficiary" (Cabol_kernel.Types.Pub_key_hash.to_string compiled.V.plan.V.specialization.beneficiary)
 
@@ -643,10 +643,7 @@ let test_shared_context_decoder_shape _ =
           "signer_head"; "signer_unb_k"; "signer_bytes";
           "signer_equals_k"; "signer_equal"; "signer_tail_k";
           "signer_tail"; "signer_self"; "signer_xs";
-          "signer_remaining"; "signer_found"; "signer_bound_k";
-          "signer_over_bound"; "signer_next_found";
-          "signer_decrement_k"; "signer_remaining2"; "signer_loop";
-          "signer_list_k"; "signer_list" ]
+          "signer_loop"; "signer_list_k"; "signer_list" ]
     @ names_at validity_site validity_roles
     @ names_at "fc05.claim.paid.projection"
         [ "paid_outputs_list_k"; "paid_outputs_list" ]
@@ -656,12 +653,8 @@ let test_shared_context_decoder_shape _ =
           "paid_threshold_result"; "paid_threshold_ok" ]
     @ names_at "fc05.claim.paid.loop"
         [ "paid_loop"; "paid_loop_self"; "paid_loop_xs";
-          "paid_loop_acc"; "paid_loop_remaining"; "paid_loop_null_k";
+          "paid_loop_acc"; "paid_loop_null_k";
           "paid_loop_is_nil" ]
-    @ names_at "fc05.claim.paid.overflow"
-        [ "paid_overflow_bound_k"; "paid_overflow_bound_result" ]
-    @ names_at "fc05.claim.paid.loop"
-        [ "paid_loop_decrement_k"; "paid_loop_remaining2" ]
     @ names_at "fc05.claim.paid.sum"
         [ "paid_sum_next_acc_k"; "paid_sum_next_acc" ]
     @ names_at "fc05.claim.paid.loop"
@@ -686,10 +679,7 @@ let test_shared_context_decoder_shape _ =
           "signer_head"; "signer_unb_k"; "signer_bytes";
           "signer_equals_k"; "signer_equal"; "signer_tail_k";
           "signer_tail"; "signer_self"; "signer_xs";
-          "signer_remaining"; "signer_found"; "signer_bound_k";
-          "signer_over_bound"; "signer_next_found";
-          "signer_decrement_k"; "signer_remaining2"; "signer_loop";
-          "signer_list_k"; "signer_list" ]
+          "signer_loop"; "signer_list_k"; "signer_list" ]
     @ names_at projection
         [ "context_unconstr_k"; "context_pair"; "context_tag_k";
           "context_tag"; "context_tag_equals_k"; "context_tag_equals";

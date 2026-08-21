@@ -270,16 +270,18 @@ let test_v2_fc05_retained_artifact_evidence _ =
        carries a purpose gate and its artifact identity moved. Measured
        before -> after: fingerprint 8f0b4c7d7a8e8d40523e4cace335d205 ->
        ebcd272c4598be690a8843f89c2f4676, pretty 60,437 -> 67,527, compact
-       38,953 -> 39,647, map 22,807 -> 23,699. Re-pinned, not relaxed: this
-       record is still an exact identity, on the gated program. *)
-    { fingerprint = "ebcd272c4598be690a8843f89c2f4676";
+       38,953 -> 39,647, map 22,807 -> 23,699. Unbounded paid walk (no teaching
+       MAX 8) re-pinned fingerprint 19db8ec093ffafb29419f53c7f635094. Re-pinned,
+       not relaxed: this record is still an exact identity, on the gated program. *)
+    { fingerprint = "19db8ec093ffafb29419f53c7f635094";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 67527;
-      compact_chars = 39647;
-      map_chars = 23699 }
+      pretty_chars = 57940;
+      compact_chars = 33856;
+      map_chars = 20733 }
   in
   let assert_retained label =
-    assert_equal ~msg:(label ^ ": build fingerprint") evidence.fingerprint
+    assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
+      evidence.fingerprint
       artifact.build_fingerprint;
     assert_equal ~msg:(label ^ ": residual mode") evidence.residual_mode
       artifact.residual_mode;
@@ -287,13 +289,16 @@ let test_v2_fc05_retained_artifact_evidence _ =
       artifact.structural_report.pre_opt_ok;
     assert_bool (label ^ ": structural post-check")
       artifact.structural_report.post_opt_ok;
-    assert_equal ~msg:(label ^ ": pretty_chars") evidence.pretty_chars
+    assert_equal ~msg:(label ^ ": pretty_chars") ~printer:string_of_int
+      evidence.pretty_chars
       (String.length artifact.uplc_text);
-    assert_equal ~msg:(label ^ ": compact_chars") evidence.compact_chars
+    assert_equal ~msg:(label ^ ": compact_chars") ~printer:string_of_int
+      evidence.compact_chars
       (match artifact.uplc_compact_text with
       | Some text -> String.length text
       | None -> assert_failure (label ^ ": compact UPLC is missing"));
-    assert_equal ~msg:(label ^ ": map_chars") evidence.map_chars
+    assert_equal ~msg:(label ^ ": map_chars") ~printer:string_of_int
+      evidence.map_chars
       (match artifact.source_map_v3 with
       | Some text -> String.length text
       | None -> assert_failure (label ^ ": source map is missing"))
@@ -372,7 +377,6 @@ let test_v2_fc05_retained_artifact_evidence _ =
       ("fc05.claim.paid.filter", 8, 5);
       ("fc05.claim.paid.sum", 8, 5);
       ("fc05.claim.paid.threshold", 8, 5);
-      ("fc05.claim.paid.overflow", 8, 5);
       ("fc05.cancel.signer", 12, 5) ]
   in
   List.iter
@@ -424,9 +428,11 @@ let test_v2_fc05_retained_artifact_evidence _ =
     Measurement.Unavailable_bytes
       ("validated Flat unavailable: " ^ validated_flat_reason)
   in
-  (* S-02 gate: flat candidate 761 -> 835 bytes on this route. *)
-  assert_equal 835 (Bytes.length unvalidated_flat_candidate_bytes);
-  assert_equal "4c444cd1e22c2cbd774f65629f0496e3b1398c37dd4c9d63703a790a17143ea1"
+  (* Unbounded paid walk: flat candidate 835 -> 718 bytes on this route. *)
+  assert_equal ~printer:string_of_int 718
+    (Bytes.length unvalidated_flat_candidate_bytes);
+  assert_equal ~printer:(fun s -> s)
+    "ea8170c0b14149a5c980d2e798da7cd2fac2ee2227d8116179768648b5e566d6"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -470,16 +476,16 @@ let test_v2_fc05_retained_artifact_evidence _ =
   assert_equal ~msg:"v2 FC05 exact pretty_chars" evidence.pretty_chars pretty_chars;
   assert_equal ~msg:"v2 FC05 exact compact_chars" evidence.compact_chars compact_chars;
   assert_equal ~msg:"v2 FC05 exact map_chars" evidence.map_chars map_chars;
-  (* S-02 gate, measured before -> after on this route:
-       Claim  CPU 18,316,994 -> 20,952,715, memory 73,318 -> 82,873
-       Cancel CPU 11,166,251 -> 13,801,972, memory 44,067 -> 53,622
-     The gate costs ~2.6M CPU and ~9.5k memory per execution, the same as it
-     costs on the PasCard v2 threshold routes, because it is the same fixed
-     prefix rather than anything proportional to the validator. *)
-  assert_equal ~msg:"v2 FC05 exact Claim CPU" 20952715 claim_cpu;
-  assert_equal ~msg:"v2 FC05 exact Claim memory" 82873 claim_memory;
-  assert_equal ~msg:"v2 FC05 exact Cancel CPU" 13801972 cancel_cpu;
-  assert_equal ~msg:"v2 FC05 exact Cancel memory" 53622 cancel_memory;
+  (* Unbounded paid/signer walks (no remaining-counter): measured Claim
+     CPU 18,458,333 memory 71,899; Cancel CPU 11,992,684 memory 45,552. *)
+  assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
+    18458333 claim_cpu;
+  assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
+    71899 claim_memory;
+  assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
+    11992684 cancel_cpu;
+  assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
+    45552 cancel_memory;
   assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 71000);
   assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 41600);
   assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 24900);
@@ -568,7 +574,7 @@ let test_backend_artifact_map_and_public_parity _ =
            "fc05.claim.signer"; "fc05.claim.validity";
            "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
            "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
-           "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
+           "fc05.claim.paid.threshold";
            "fc05.cancel.signer" ]
        in
        let assert_mapping_at stable_name (span : S.span) =
@@ -652,7 +658,7 @@ let test_backend_live_evaluation_matrix _ =
   reject "early validity" (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 999);
   reject "underpayment" (claim [ ("beneficiary", 39) ] [ "beneficiary" ] 1000);
   reject "wrong address" (claim [ ("custodian", 40) ] [ "beneficiary" ] 1000);
-  reject "ninth output"
+  accept "ninth output"
     (claim (List.init 9 (fun _ -> ("beneficiary", 5))) [ "beneficiary" ] 1000);
   reject "malformed Claim-only schema"
     (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])

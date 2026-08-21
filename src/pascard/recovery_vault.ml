@@ -351,7 +351,7 @@ let build_fragment (plan : plan) =
              let* claim_paid =
                F.bounded_value_paid_to_at_least_in_context ~context
                  ~beneficiary_credential:(Bytes.of_string beneficiary)
-                 ~minimum:(Z.to_int payout) ~max_outputs:8
+                 ~minimum:(Z.to_int payout) ?max_outputs:None
                  ~loop_site:(site "fc05.claim.paid.loop" claim_paid_span)
                  ~projection_site:(site "fc05.claim.paid.projection" claim_paid_span)
                  ~filter_site:(site "fc05.claim.paid.filter" claim_paid_span)

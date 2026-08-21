@@ -485,7 +485,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
          let* claim_paid =
            F.bounded_value_paid_to_at_least_in_context ~context
              ~beneficiary_credential:(Bytes.of_string plan.beneficiary)
-             ~minimum:plan.minimum_payout ~max_outputs:8
+             ~minimum:plan.minimum_payout ?max_outputs:None
              ~loop_site:(site "fc05.claim.paid.loop" plan.claim_paid_span)
              ~projection_site:(site "fc05.claim.paid.projection" plan.claim_paid_span)
              ~filter_site:(site "fc05.claim.paid.filter" plan.claim_paid_span)
@@ -709,7 +709,7 @@ let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source 
                      let* paid_fragment =
                        F.bounded_value_paid_to_at_least_in_context ~context
                          ~beneficiary_credential:(Bytes.of_string paid.beneficiary)
-                         ~minimum ~max_outputs:8
+                         ~minimum ?max_outputs:None
                          ~loop_site:(site "pascard.v2.fc01.paid.loop" paid.span)
                          ~projection_site:(site "pascard.v2.fc01.paid.projection" paid.span)
                          ~filter_site:(site "pascard.v2.fc01.paid.filter" paid.span)

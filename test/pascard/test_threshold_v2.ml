@@ -546,7 +546,7 @@ let test_fc01_runtime_differentials _ =
   let eight_outputs = List.init 8 (fun _ -> ("ben", 5)) in
   assert_eval "FC01 eight outputs at traversal boundary" "accept" arts
     (data ~outputs:eight_outputs ["ben"]);
-  assert_eval "FC01 ninth output over traversal boundary" "reject" arts
+  assert_eval "FC01 ninth output walks until null" "accept" arts
     (data ~outputs:(eight_outputs @ [("ben", 5)]) ["ben"]);
   let malformed_signatories = malformed_fc01_field 8 (U.DataList [U.I Z.zero]) in
   assert_eval "FC01 malformed signatory projection" "reject" arts malformed_signatories;
@@ -591,8 +591,7 @@ let test_fc01_source_map _ =
               ("pascard.v2.fc01.paid.projection", paid.span);
               ("pascard.v2.fc01.paid.filter", paid.span);
               ("pascard.v2.fc01.paid.sum", paid.span);
-              ("pascard.v2.fc01.paid.threshold", paid.span);
-              ("pascard.v2.fc01.paid.overflow", paid.span) ]
+              ("pascard.v2.fc01.paid.threshold", paid.span) ]
         | _ -> assert_failure "FC01 source map: wrong surface shape"
       in
       List.iter
@@ -661,8 +660,7 @@ let test_negative_diagnostics _ =
        source_with ~needle:"max 3" ~replacement:"max 0" fc03_source);
       ("capacity negative", ["PASC-P5-E007"],
        source_with ~needle:"max 3" ~replacement:"max -1" fc03_source);
-      ("capacity four", ["PASC-P5-E007"],
-       source_with ~needle:"max 3" ~replacement:"max 4" fc03_source);
+      (* Author-declared set capacity 4 is language; 0 / negative still error. *)
       ("raw initializer over capacity", ["PASC-P5-E008"],
        source_with ~needle:"max 3" ~replacement:"max 2" fc03_source);
       ("wrong bounded-set element type", ["PASC-P5-E005"],
@@ -683,8 +681,7 @@ let test_negative_diagnostics _ =
        source_with ~needle:"bounded 8" ~replacement:"bounded 0" fc03_source);
       ("runtime bound negative", ["PASC-P5-E010"],
        source_with ~needle:"bounded 8" ~replacement:"bounded -1" fc03_source);
-      ("runtime bound nine", ["PASC-P5-E010"],
-       source_with ~needle:"bounded 8" ~replacement:"bounded 9" fc03_source);
+      (* Author-declared `bounded 9` is language; 0 / negative still error. *)
       ("malformed requirement", ["PASC-P5-E010"],
        source_with ~needle:") >= 2" ~replacement:">= 2" fc03_source);
       ("trailing syntax", ["PASC-P5-E010"], fc03_source ^ " trailing");
@@ -695,7 +692,18 @@ let test_negative_diagnostics _ =
     (fun (label, codes, source) ->
       expect_parse_diag ~label ~filename ~codes source;
       expect_compile_diag ~label ~filename ~codes source)
-    cases
+    cases;
+  let author_bound_ok ~label ~needle ~replacement =
+    let source = source_with ~needle ~replacement fc03_source in
+    ignore (parsed ~filename:(label ^ ".pascard") source);
+    ignore
+      (artifact label
+         (V2.compile_source ~filename:(label ^ ".pascard") source))
+  in
+  author_bound_ok ~label:"capacity-four-is-language" ~needle:"max 3"
+    ~replacement:"max 4";
+  author_bound_ok ~label:"runtime-bound-nine-is-language" ~needle:"bounded 8"
+    ~replacement:"bounded 9"
 
 let test_huge_integer_diagnostics _ =
   let huge = "999999999999999999999999999999999999999999999999999999999999" in
