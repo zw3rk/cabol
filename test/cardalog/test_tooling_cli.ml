@@ -462,6 +462,54 @@ let test_canonical_mismatch_is_located_and_explanatory _ =
     assert_bool "refusal quotes the differing source line"
       (contains err "\"pred vested(integer::out) is semidet.\""))
 
+(** The tx_output Set-multiplicity deferral (model deduplicates duplicate
+    identical outputs; the shared residual paid-value walk sums every
+    occurrence) is surfaced to CLI consumers: the plan JSON's reference
+    limitations carry the status plus the reason, not just the internal
+    Cardano_relations.explain text. *)
+let test_plan_json_carries_tx_output_residual_limitation _ =
+  with_file ".clog" fc01 (fun path ->
+    let json = json_root (run [ "plan"; path; "--flagship"; "fc01" ]) in
+    let associations = json_list "reference_associations" json in
+    assert_bool "fc01 plan has reference associations"
+      (List.length associations > 0);
+    List.iter
+      (fun association ->
+        let limitations =
+          json_assoc "limitations" (json_assoc "reference" association)
+        in
+        assert_equal "deferred"
+          (json_string "tx_output_residual_sum_multiplicity" limitations);
+        let reason =
+          json_string "tx_output_residual_sum_multiplicity_reason" limitations
+        in
+        assert_bool "reason names the Set model side"
+          (contains reason "Set");
+        assert_bool "reason names the residual walk side"
+          (contains reason "sums every output"))
+      associations)
+
+(** Legacy compile/explain on a missing file refuse cleanly (message +
+    exit 1) like the flagship/native routes — no raw Sys_error Fatal
+    error. *)
+let test_legacy_missing_file_is_clean _ =
+  let missing = Filename.concat (Filename.get_temp_dir_name ()) "cardalog-definitely-missing.clog" in
+  assert_bool "test precondition: file must be absent" (not (Sys.file_exists missing));
+  let compile_result = run [ "compile"; missing ] in
+  assert_bool "legacy compile on missing file exits 1"
+    (compile_result.status = 1);
+  assert_bool "legacy compile refusal names the file"
+    (contains compile_result.stderr ("cannot read \"" ^ missing ^ "\""));
+  assert_bool "legacy compile refusal is not a raw crash"
+    (not (contains compile_result.stderr "Fatal error"));
+  let explain_result = run [ "explain"; missing ] in
+  assert_bool "legacy explain on missing file exits 1"
+    (explain_result.status = 1);
+  assert_bool "legacy explain refusal names the file"
+    (contains explain_result.stderr ("cannot read \"" ^ missing ^ "\""));
+  assert_bool "legacy explain refusal is not a raw crash"
+    (not (contains explain_result.stderr "Fatal error"))
+
 let test_source_map_decoder _ =  let map ?(source = "canonical.clog") names mappings =
     Printf.sprintf "{\"version\":3,\"sources\":[%S],\"names\":[%s],\"mappings\":\"%s\"}"
       source names mappings
@@ -1732,6 +1780,8 @@ let suite =
     "location-free semantic projection" >:: test_semantic_projection_is_location_free;
     "injection and cross-route rejection" >:: test_rejected_injection_and_cross_route;
     "canonical mismatch is located and explanatory" >:: test_canonical_mismatch_is_located_and_explanatory;
+    "plan JSON carries tx_output residual sum limitation" >:: test_plan_json_carries_tx_output_residual_limitation;
+    "legacy missing file refusal is clean" >:: test_legacy_missing_file_is_clean;
     "located input errors" >:: test_located_input_errors;
     "identical invocations" >:: test_identical_invocations;
     "legacy parity and exact bytes" >:: test_legacy_parity_and_bytes;

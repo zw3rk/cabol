@@ -98,6 +98,13 @@ type limitations = {
   aggregates : semantic_status;
   script_context_decoding : semantic_status;
   residual_uplc_lowering : semantic_status;
+  (* Mirrored from Cardano_relations.limitations: the reference model
+     materializes tx_output with SET semantics while the shared on-chain
+     residual paid-value walk sums every output occurrence, so duplicate
+     identical outputs diverge until the backend fragment gains a
+     distinct-pair sum walk. Carried here so the CLI plan JSON (the only
+     consumer-facing view of the reference model) reports it. *)
+  tx_output_residual_sum_multiplicity : semantic_status;
 }
 
 type call_check = {

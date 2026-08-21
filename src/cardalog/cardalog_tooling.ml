@@ -383,7 +383,15 @@ let reference_json (reference : Reference_executor.t) =
           field "recursion" (status limitations.recursion);
           field "aggregates" (status limitations.aggregates);
           field "script_context_decoding" (status limitations.script_context_decoding);
-          field "residual_uplc_lowering" (status limitations.residual_uplc_lowering) ]) ]
+          field "residual_uplc_lowering" (status limitations.residual_uplc_lowering);
+          field "tx_output_residual_sum_multiplicity"
+            (status limitations.tx_output_residual_sum_multiplicity);
+          field "tx_output_residual_sum_multiplicity_reason" (str
+            "the reference model materializes tx_output with Set semantics \
+             (duplicate identical outputs collapse to one row) while the \
+             shared on-chain residual paid-value walk sums every output \
+             occurrence; duplicate identical outputs diverge (model < chain) \
+             until the residual fragment sums distinct pairs") ]) ]
 
 let typed_row_json (row : Cardano_relations.typed_external_row) =
   obj [ field "id" (str row.id); field "values" (str (Fact_catalog.string_of_tuple row.values));
