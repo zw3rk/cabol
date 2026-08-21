@@ -229,9 +229,10 @@ let as_index = function
   | _ -> None
 
 (** Bit [i] of a ByteString seen as a big-endian unsigned integer: bit 0 is
-    the LSB of the {e last} byte; indices at or beyond [8 × length] read as
-    [false] (the implied high bytes are zero). Negative indices are the
-    caller's error. *)
+    the LSB of the {e last} byte. INTERNAL helper for shift/rotate, whose
+    own indices never leave the bytestring; the [testBitByteString] builtin
+    itself must FAIL on out-of-range indices (Plutus readBit semantics), so
+    callers that face user indices range-check before calling. *)
 let bs_test_bit bs i =
   let len = Bytes.length bs in
   let byte_idx = len - 1 - (i / 8) in
@@ -252,10 +253,12 @@ let bs_set_bit bs i set =
        Char.chr (if set then cur lor mask else cur land (lnot mask land 0xff)));
     Ok (VConst (Uplc_ast.ByteString bs)))
 
-(** Big-endian minimal encoding of a non-negative integer (empty for 0),
-    or [width]-padded when [width > 0] (zeros at the big end when
-    [big_endian], at the little end otherwise). Fails when the value does
-    not fit [width] or the value is negative. *)
+(** Minimal (or [width]-padded) encoding of a non-negative integer,
+    endianness-aware in BOTH branches (Plutus goSmallBE / goSmallLE):
+    minimal bytes are MSB-first for big-endian and LSB-first for
+    little-endian; padding zeros go at the big end when [big_endian],
+    at the little end otherwise. Empty for value 0 at width 0. Fails
+    when the value does not fit [width] or the value is negative. *)
 let integer_to_bytestring ~big_endian ~width z =
   if Z.sign z < 0 then
     Error (Step_fail "integerToByteString: negative value (no two's complement)")
@@ -268,7 +271,12 @@ let integer_to_bytestring ~big_endian ~width z =
         minimal (byte_of_zint (Z.rem z (Z.of_int 256)) :: acc)
           (Z.div z (Z.of_int 256))
     in
-    let min_bytes = Array.of_list (minimal [] z) in
+    (* [minimal] accumulates MSB-first (big-endian order). *)
+    let min_be = Array.of_list (minimal [] z) in
+    let min_bytes =
+      if big_endian then min_be
+      else Array.init (Array.length min_be) (fun i -> min_be.(Array.length min_be - 1 - i))
+    in
     if width > 0 && Array.length min_bytes > width then
       Error (Step_fail "integerToByteString: value does not fit in width")
     else if width = 0 then
@@ -680,7 +688,11 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.TestBitByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
       | Some xs, Some i when Z.sign i >= 0 ->
-          Ok (VConst (Uplc_ast.Bool (bs_test_bit xs (Z.to_int i))))
+          (* Plutus readBit FAILS on out-of-range indices (negative or
+             beyond 8 × length) — it does not read absent bits as 0. *)
+          if Z.to_int i >= 8 * Bytes.length xs then
+            Error (Step_fail "testBitByteString: index out of range")
+          else Ok (VConst (Uplc_ast.Bool (bs_test_bit xs (Z.to_int i))))
       | Some _, Some _ ->
           Error (Step_fail "testBitByteString: negative bit index")
       | _ ->

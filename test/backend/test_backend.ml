@@ -1463,12 +1463,11 @@ let test_eval_bitwise_family _ =
        assert_failure
          (Printf.sprintf "testBit 1 of 0002; got %s"
             (Eval_reference.string_of_outcome other)));
-  (match run_term (app2 U.TestBitByteString (bytes "\x00\x02") (int 16)) with
-   | Eval_reference.Success (Eval_reference.VConst (U.Bool false)) -> ()
-   | other ->
-       assert_failure
-         (Printf.sprintf "testBit beyond length reads false; got %s"
-            (Eval_reference.string_of_outcome other)));
+  (* Plutus readBit FAILS out of range — it does not read absent bits as 0 *)
+  expect_failure ~msg:"testBit beyond length fails"
+    (app2 U.TestBitByteString (bytes "\x00\x02") (int 16));
+  expect_failure ~msg:"testBit negative fails"
+    (app2 U.TestBitByteString (bytes "\x00\x02") (int (-1)));
   expect_bytes_hex ~msg:"writeBit clears"
     (app3 U.WriteBitByteString (bytes "\x00\x02") (int 1) (bool false)) "0000";
   expect_bytes_hex ~msg:"replicate 3 × 0xaa"
@@ -1483,6 +1482,20 @@ let test_eval_bitwise_family _ =
     (app3 U.IntegerToByteString (bool false) (int 4) (int 1)) "01000000";
   expect_bytes_hex ~msg:"i2bs zero minimal is empty"
     (app3 U.IntegerToByteString (bool true) (int 0) (int 0)) "";
+  (* width 0 honors endianness in the MINIMAL bytes too (Plutus
+     goSmallBE / goSmallLE): 258 = 0x0102. *)
+  expect_bytes_hex ~msg:"i2bs width0 big-endian minimal"
+    (app3 U.IntegerToByteString (bool true) (int 0) (int 258)) "0102";
+  expect_bytes_hex ~msg:"i2bs width0 little-endian minimal"
+    (app3 U.IntegerToByteString (bool false) (int 0) (int 258)) "0201";
+  expect_int ~msg:"i2bs/bs2i roundtrip BE width0"
+    (app2 U.ByteStringToInteger (bool true)
+       (app3 U.IntegerToByteString (bool true) (int 0) (int 258)))
+    258;
+  expect_int ~msg:"i2bs/bs2i roundtrip LE width0"
+    (app2 U.ByteStringToInteger (bool false)
+       (app3 U.IntegerToByteString (bool false) (int 0) (int 258)))
+    258;
   expect_failure ~msg:"i2bs negative fails"
     (app3 U.IntegerToByteString (bool true) (int 0) (int (-1)));
   expect_int ~msg:"bs2i big-endian" (app2 U.ByteStringToInteger (bool true) (bytes "\x01\x00")) 256;
@@ -1504,10 +1517,11 @@ let test_eval_hash_builtins _ =
   expect_bytes_hex ~msg:"blake2b_224(abc)"
     (U.Apply (U.Builtin U.Blake2b_224, bytes "abc"))
     "9bd237b02a29e43bdd6738afa5b53ff0eee178d6210b618e4511aec8";
-  (* Canonical keccak256("abc") (pre-SHA3 padding). NB: digestif 1.3.0's
-     KECCAK_256 diverges from the canonical empty-string digest in the
-     last byte, so the empty input is deliberately not pinned here; see
-     the DEBT.md note. *)
+  (* Canonical keccak256 vectors (pre-SHA3 padding): the famous
+     empty-string digest and "abc". *)
+  expect_bytes_hex ~msg:"keccak_256(empty)"
+    (U.Apply (U.Builtin U.Keccak_256, bytes ""))
+    "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470";
   expect_bytes_hex ~msg:"keccak_256(abc)"
     (U.Apply (U.Builtin U.Keccak_256, bytes "abc"))
     "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45";
