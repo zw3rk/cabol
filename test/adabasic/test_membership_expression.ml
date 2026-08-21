@@ -209,6 +209,44 @@ let test_structured_has_signer_let_if _ =
        | _ -> assert_failure "expected LET binding of HAS_SIGNER")
   | _ -> assert_failure "expected one validator"
 
+let structured_let_if_else_reject =
+  "CONTRACT Gate\n\
+   TARGET Cardano.PlutusV3\n\
+   TYPE Signers AS LIST OF PaymentKeyHash MAX 16\n\
+   VALIDATOR Authorize SPENDING\n\
+   PARAMETER TxSigners AS Signers\n\
+   PARAMETER RequiredSigner AS PaymentKeyHash\n\
+   LET ok = RequiredSigner IN TxSigners\n\
+   IF NOT ok THEN\n\
+   REJECT \"missing signer\"\n\
+   ELSE\n\
+   REJECT \"always\"\n\
+   END IF\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let test_structured_let_if_else_reject _ =
+  let arguments =
+    [ A.Basic_eval.List
+        { type_name = "Signers";
+          elements =
+            [ A.Basic_eval.PaymentKeyHash "a";
+              A.Basic_eval.PaymentKeyHash "beneficiary" ];
+          max_size = Z.of_int 16 };
+      A.Basic_eval.PaymentKeyHash "beneficiary" ]
+  in
+  match
+    A.Basic_signer_residual.compile_and_evaluate ~filename:"let-if-else.abas"
+      ~source:structured_let_if_else_reject arguments
+  with
+  | Error error ->
+      assert_failure (A.Basic_signer_residual.error_to_string error)
+  | Ok (_, Cabol_backend.Eval_reference.Failure _) -> ()
+  | Ok (_, outcome) ->
+      assert_failure
+        ("explicit ELSE REJECT must not become REQUIRE; got "
+         ^ Cabol_backend.Eval_reference.string_of_outcome outcome)
+
 let test_structured_eval_in _ =
   let contract = check_source ~filename:"eval-in.abas" structured_max9 in
   let signers elements =
@@ -274,6 +312,8 @@ let suite =
          "structured LET/IF IN" >:: test_structured_let_if_in;
          "structured LET/IF IN residual compiles"
          >:: test_structured_let_if_compiles;
+         "structured LET/IF ELSE REJECT stays always-reject"
+         >:: test_structured_let_if_else_reject;
          "structured HAS_SIGNER LET" >:: test_structured_has_signer_let_if;
          "structured IN evaluates" >:: test_structured_eval_in;
          "FC01 MAX 8 still compiles" >:: test_fc01_max8_still_compiles ]

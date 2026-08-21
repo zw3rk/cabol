@@ -221,22 +221,26 @@ let rec desugar_membership env (statements : Core.statement list) =
       (match statement.Core.node with
        | Core.Bind (name, expression) ->
            let expression = subst_core env expression in
+           let env =
+             List.filter
+               (fun (bound, _) -> bound <> key name.Core.declared_name)
+               env
+           in
            if is_membership_bool expression then
              desugar_membership
                ((key name.Core.declared_name, expression) :: env)
                rest
            else
              { statement with Core.node = Core.Bind (name, expression) }
-             :: desugar_membership
-                  (List.remove_assoc (key name.Core.declared_name) env)
-                  rest
+             :: desugar_membership env rest
        | Core.If (test, then_body, else_body) ->
            let test = subst_core env test in
            let then_body = desugar_membership env then_body in
            let else_body = desugar_membership env else_body in
-           (match test.Core.node, then_body with
+           (match test.Core.node, then_body, else_body with
             | Core.Unary (Core.Not, inner),
-              [ { Core.node = Core.Reject _; _ } ]
+              [ { Core.node = Core.Reject _; _ } ],
+              []
               when is_membership_bool inner ->
                 { statement with Core.node = Core.Require inner }
                 :: desugar_membership env rest
