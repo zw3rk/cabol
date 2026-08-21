@@ -1497,7 +1497,16 @@ let parse_legs (src : string) : parse_result =
                 let i = String.index line_s '(' in
                 let j = String.rindex line_s ')' in
                 let n = String.trim (String.sub line_s (i + 1) (j - i - 1)) in
-                if quote_count n = 0 && is_datum_var_token n then (
+                (* A deadline leg after a mint fact used to be accepted and
+                   then SILENTLY DROPPED by the final mint classification
+                   (Residual_mint carries no legs) — order-dependently: the
+                   same legs in the other order were rejected by the mint
+                   arm's [legs <> []] check. Reject here, at the deadline
+                   line, so both orders refuse identically (adversarial
+                   review: minting/deadline accepted by one view, rejected
+                   by its equivalent). *)
+                if !mint_seen then err := Some (mint_mix ())
+                else if quote_count n = 0 && is_datum_var_token n then (
                   hit := true;
                   if !has_validity then
                     err :=
@@ -1535,6 +1544,11 @@ let parse_legs (src : string) : parse_result =
                 let i = String.index line_s '(' in
                 let j = String.rindex line_s ')' in
                 let inner = String.sub line_s (i + 1) (j - i - 1) in
+                (* Same order-independence fix as tx_lower_bound: a paid leg
+                   after a mint fact must be refused at its line, never
+                   silently dropped by the mint classification. *)
+                if !mint_seen then err := Some (mint_mix ())
+                else
                 match String.split_on_char ',' inner with
                 | [ a; n ] -> (
                     match int_of_string_opt (String.trim n) with

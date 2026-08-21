@@ -6348,6 +6348,61 @@ let test_record_view_mint_facts _ =
           (record_vesting_context ~beneficiary:"ben" ~deadline:0
              ~signatories:[ "ben" ] ~validity_lower:2000)))
 
+(** {1 S3 regression — mint facts mix with deadline/paid legs in NO order}
+
+    The plain scanner used to accept [mints_exactly_one.] FOLLOWED by a
+    [tx_lower_bound(N).] / [tx_paid_to(...)] leg and silently DROP the leg
+    (the mint classification carries no legs), while the reversed order,
+    the record view ("a minting program cannot state tx_lower_bound"), and
+    the canonical policy route all rejected the same policy — the
+    minting/deadline policy accepted by one residual view, rejected by its
+    equivalent. Every order now refuses identically, located at the
+    offending line: the refusing views are the right ones, because the
+    mint fragments claim the Minting purpose and the deadline leg gates
+    Spending, so the mix has no honest lowering. *)
+let test_scanner_mint_mix_is_order_independent _ =
+  List.iter
+    (fun (label, src, line) ->
+      assert_c7_located_error ~label src ~line
+        "claim the Minting purpose and cannot be mixed")
+    [
+      ("mint then deadline",
+       "mints_exactly_one.\ntx_lower_bound(1000).\n:- residual_sc.\n", 2);
+      ("deadline then mint",
+       "tx_lower_bound(1000).\nmints_exactly_one.\n:- residual_sc.\n", 2);
+      ("mint then paid",
+       "mints_exactly_one.\ntx_paid_to(ben, 5).\n:- residual_sc.\n", 2);
+      ("paid then mint",
+       "tx_paid_to(ben, 5).\nmints_exactly_one.\n:- residual_sc.\n", 2);
+      ("authority then deadline",
+       "authority_spent(\"auth\", 0).\ntx_lower_bound(1000).\n\
+        :- residual_sc.\n",
+       2);
+      ("mint then signer",
+       "mints_exactly_one.\ntx_signed_by(ben).\n:- residual_sc.\n", 2);
+    ];
+  (* The mint facts alone keep compiling: the refusal is about the MIX,
+     not the mint route. *)
+  let mint_only =
+    assert_surface_residual_artifacts ~label:"scanner mint only"
+      (Surface.compile "mints_exactly_one.\n:- residual_sc.\n")
+  in
+  let mint_ctx entries =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries)
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  assert_bool "mint-only still accepts exactly one token"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data mint_only
+          (mint_ctx [ ("pol", [ ("nft", 1) ]) ])));
+  assert_bool "mint-only still rejects quantity two"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data mint_only
+          (mint_ctx [ ("pol", [ ("nft", 2) ]) ])))
+
 (** The WO boundary: the previous round's [datum(...)] syntax keeps compiling
     unchanged — the record view is a parallel surface, not a replacement. *)
 let test_record_view_leaves_c7_sources_compiling _ =
@@ -7671,6 +7726,8 @@ let suite =
          >:: test_record_view_minting_policy_requires_signature;
          "record view: mint facts under the declared purpose"
          >:: test_record_view_mint_facts;
+         "S3 scanner: mint mixes refuse in every order (no silent drop)"
+         >:: test_scanner_mint_mix_is_order_independent;
          "record view: C7 datum(...) sources still compile"
          >:: test_record_view_leaves_c7_sources_compiling;
 
