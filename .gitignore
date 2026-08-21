@@ -44,6 +44,13 @@ test/contracts/*.uplc.map
 comparison/aiken-project/build/
 comparison/aiken-project/plutus.json
 comparison/aiken-project/aiken.lock
+# Local compiler trees from the comparison fold (never commit these)
+comparison/compilers/
+comparison/output/scalus-build/
+comparison/output/uplc/**/build/
+comparison/output/uplc/**/_build_*/
+comparison/output/uplc/*.log
+comparison/examples/plutarch/dist-newstyle/
 # Local Blaster Lean dependency build caches (never commit; ~2GB of oleans)
 .blaster-lake-cache/
 

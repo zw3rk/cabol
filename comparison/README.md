@@ -24,8 +24,22 @@ This directory contains example smart contracts from various Cardano smart contr
 
 ## Structure
 
-- `examples/<language>/` - Original implementations in each language
-- `CONTRACT_SOURCES.md` - Documentation of where each example was sourced from
+- `examples/<language>/` — original implementations in each language
+- `scripts/` — compile helpers that emit UPLC when a compiler is available locally
+- `output/uplc/` — historical UPLC artifacts from the 2025 compiler comparison
+- `aiken-project/` and `compiled/` — later Aiken project + checked-in UPLC
+- `CONTRACT_SOURCES.md` — where each example was sourced from
+- `USAGE.md`, `COMPILATION_STATUS.md`, `COMPILER_BUILD_GUIDE.md` — how the
+  comparison was run
+
+Compiler source trees (`comparison/compilers/`), Cabal stores, and the
+experimental flake from `cabol-comparison-compilation` were **not** folded
+into master. The compile scripts look for binaries under
+`comparison/compilers/<lang>/`. Rebuild those locally; do not commit them.
+
+Existing example files that already lived on master were kept as-is. Extra
+examples, scripts, docs, and UPLC artifacts from that branch were added
+beside them.
 
 ## Purpose
 

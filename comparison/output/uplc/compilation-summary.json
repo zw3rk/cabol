@@ -1,0 +1,7 @@
+{
+  "timestamp": "2025-07-10T08:52:51Z",
+  "total_compilers": 6,
+  "successful": 4,
+  "failed": 2,
+  "output_directory": "comparison/output/uplc"
+}
