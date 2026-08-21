@@ -685,9 +685,84 @@ let test_dot_is_not_lookup _ =
       assert_bool ("body `.` must be refused: " ^ msg)
         (contains "apply-at-depth" msg || contains "not lookup" msg)
 
+(** The validity leg reads the interval's LOWER bound, and "lower" is decided
+    by the Ledger_v3 field INDEX the backend walk uses -- not by the order the
+    fields happen to be declared in the record description. If selection ever
+    falls back to declaration order, a reorder of the Interval record would
+    silently compare deadlines against the upper bound; this test derives the
+    expected field from Ledger_v3 directly, so it fails on any such reorder.
+
+    2026-08-21 review: from_field's comment claimed it read Ledger_v3 indices
+    while the code took the first candidate in declaration order. *)
+let test_validity_bound_is_least_index_field _ctx =
+  let module L = Cabol_common.Ledger_v3 in
+  let interval =
+    match L.record "Interval" with
+    | Some definition -> definition
+    | None -> assert_failure "Ledger_v3 has no Interval record"
+  in
+  let posix_fields =
+    List.filter
+      (fun (field : L.field) ->
+         match field.L.ty with
+         | Element L.PosixTime -> true
+         | _ -> false)
+      interval.L.fields
+  in
+  (match posix_fields with
+   | [] -> assert_failure "Interval record has no PosixTime field"
+   | first :: rest ->
+       let least =
+         List.fold_left
+           (fun (acc : L.field) (candidate : L.field) ->
+              if candidate.L.index < acc.L.index then candidate else acc)
+           first rest
+       in
+       (* Today the least-index bound is the ledger's own [from]. *)
+       assert_equal ~printer:(fun f -> f) "from" least.L.name);
+  (* The accepted canonical path is exactly that field... *)
+  (match M.compile_located ~path design_source with
+   | { Cabol_backend.Compile.artifacts = Some _; _ } -> ()
+   | outcome ->
+       assert_failure
+         ("design source (validity.from) must compile: "
+          ^ String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 outcome.Cabol_backend.Compile.diagnostics)));
+  (* ...and the other PosixTime bound is refused by name, whatever the
+     declaration order is. Substituting `to` for `from` in the design
+     example must produce the located "different path" refusal. *)
+  let other_bound_source =
+    String.concat "\n"
+      [ "plutus: v3";
+        "ctx: ScriptContext";
+        "VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]";
+        "";
+        "s: Spending $ ctx`script";
+        "d: VestingDatum $ s`datum";
+        "";
+        "signed:   d`beneficiary in ctx`tx`signatories";
+        "unlocked: ctx`tx`validity`to >= d`deadline";
+        "require[\"vesting claim failed\"] signed & unlocked" ]
+  in
+  (match M.compile_located ~path other_bound_source with
+   | { Cabol_backend.Compile.artifacts = Some _; _ } ->
+       assert_failure "the interval's other bound must not compile"
+   | outcome ->
+       let msg =
+         String.concat "; "
+           (List.map Cabol_backend.Diagnostic.to_string
+              outcome.Cabol_backend.Compile.diagnostics)
+       in
+       assert_bool ("other bound refused by name: " ^ msg)
+         (contains "is a different path" msg
+          && contains "validity`from" msg))
+
 let suite =
   "narrowing" >::: [
     "design example compiles" >:: test_design_example_compiles;
+    "validity bound is the least-index Ledger_v3 field" >::
+      test_validity_bound_is_least_index_field;
     "no leg hides a path" >:: test_no_leg_hides_a_path;
     "removed declarations" >:: test_removed_declarations;
     "v1 and v2 surface the backend refusal" >::

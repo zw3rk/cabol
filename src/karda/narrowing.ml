@@ -209,9 +209,12 @@ let interval_def =
       | None -> invalid_arg "karda narrowing: no Interval record")
   | _ -> invalid_arg "karda narrowing: TxInfo carries no validity record"
 
-(* The lower bound is the PosixTime field with the lesser index -- the
-   layout fact the backend's walk uses, read off the indices Ledger_v3
-   carries rather than the field's spelling. *)
+(* The lower bound is the PosixTime field with the least Ledger_v3 index --
+   the layout fact the backend's walk uses. Selection reads the indices
+   [Ledger_v3] carries on every field, never the fields' declaration order:
+   reordering the record's field list must not silently change which bound
+   the route reads (a deadline compared against the interval's upper bound
+   would accept claims that should fail). *)
 let from_field =
   let candidates =
     List.filter
@@ -223,7 +226,11 @@ let from_field =
   in
   match candidates with
   | [] -> invalid_arg "karda narrowing: the validity record has no bound"
-  | first :: _ -> first
+  | first :: rest ->
+      List.fold_left
+        (fun least (candidate : L.field) ->
+          if candidate.L.index < least.L.index then candidate else least)
+        first rest
 
 (* {1 Types} *)
 
