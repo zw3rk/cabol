@@ -453,12 +453,8 @@ let parse_args operation args =
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--tx-signer-hex requires a value"
     | "--tx-signer-hex" :: value :: rest ->
         let* signer = live_hash ~name:"--tx-signer-hex" value in
-        if List.length tx_signers >= 8 then
-          cli_error "ABAS-CLI-CONTRACT-LIVE-LIST"
-            "--tx-signer-hex accepts at most 8 values"
-        else
-          loop source validator beneficiary deadline minimum custodian signer_a signer_b
-            signer_c output emit_flat (tx_signers @ [signer]) tx_validity_lower tx_outputs rest
+        loop source validator beneficiary deadline minimum custodian signer_a signer_b
+          signer_c output emit_flat (tx_signers @ [signer]) tx_validity_lower tx_outputs rest
     | "--tx-validity-lower" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--tx-validity-lower requires a value"
     | "--tx-validity-lower" :: value :: rest ->
@@ -472,11 +468,7 @@ let parse_args operation args =
     | "--tx-output" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--tx-output requires HEX:LOVELACE"
     | "--tx-output" :: value :: rest ->
-        if List.length tx_outputs >= 8 then
-          cli_error "ABAS-CLI-CONTRACT-LIVE-LIST"
-            "--tx-output accepts at most 8 values"
-        else
-          (match String.index_opt value ':' with
+        (match String.index_opt value ':' with
            | None ->
                cli_error "ABAS-CLI-CONTRACT-LIVE-OUTPUT"
                  "--tx-output must have the form HEX:LOVELACE"

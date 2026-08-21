@@ -243,8 +243,8 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
         if typ_equal expression.typ Basic_core.Boolean then Ok ()
         else bad expression.span "boolean expression type is inconsistent"
     | Basic_core.Transaction_outputs { max_outputs; bound_span } ->
-        if Z.sign max_outputs <= 0 || Z.gt max_outputs (Z.of_int 8) then
-          bad bound_span "transaction output bound is outside 1..8"
+        if Z.sign max_outputs <= 0 || not (Z.fits_int max_outputs) then
+          bad bound_span "transaction output bound must be a positive supported integer"
         else
           (match expression.typ with
            | Basic_core.List (_, Basic_core.TxOutput, bound)
@@ -270,12 +270,19 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
         | Ok () when typ_equal expression.typ inner.typ -> Ok ()
         | Ok () -> bad expression.span "parenthesized type is inconsistent"
         | Error error -> Error error)
-    | Basic_core.Unary (_, inner) ->
+    | Basic_core.Unary (operator, inner) ->
         (match check inner with
-        | Ok () when typ_equal inner.typ Basic_core.Integer
-                    && typ_equal expression.typ Basic_core.Integer -> Ok ()
-        | Ok () -> bad expression.span "unary type is inconsistent"
-        | Error error -> Error error)
+        | Error error -> Error error
+        | Ok () ->
+            (match operator with
+             | Basic_core.Not ->
+                 if typ_equal inner.typ Basic_core.Boolean
+                    && typ_equal expression.typ Basic_core.Boolean then Ok ()
+                 else bad expression.span "unary NOT type is inconsistent"
+             | Basic_core.Negate | Basic_core.Positive ->
+                 if typ_equal inner.typ Basic_core.Integer
+                    && typ_equal expression.typ Basic_core.Integer then Ok ()
+                 else bad expression.span "unary type is inconsistent"))
     | Basic_core.Binary (operator, left, right) ->
         (match check left, check right with
         | Error error, _ | _, Error error -> Error error
@@ -508,8 +515,8 @@ let preflight_live_reduction declarations functions environment
   else if accumulator.kind <> Basic_core.Dim
           || accumulator.typ <> Basic_core.Lovelace then
     bad sum_span "live reduction accumulator is not an unassigned Lovelace DIM"
-  else if Z.sign max_outputs <= 0 || Z.gt max_outputs (Z.of_int 8) then
-    bad bound_span "live reduction bound is outside 1..8"
+  else if Z.sign max_outputs <= 0 || not (Z.fits_int max_outputs) then
+    bad bound_span "live reduction bound must be a positive supported integer"
   else
     match String_map.find_opt (key accumulator.declared_name) environment with
     | None -> bad sum_span "live reduction accumulator is not visible"

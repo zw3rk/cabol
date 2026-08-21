@@ -62,6 +62,7 @@ type keyword =
   | False
   | And
   | Or
+  | Not
 
 type punctuation =
   | LParen

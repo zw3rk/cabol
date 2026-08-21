@@ -261,25 +261,37 @@ let test_integer_boundaries _ =
   assert_equal ~msg:stderr 0 status;
   assert_equal "Accept" (field "runtime" stdout)
 
-let test_ninth_tx_signer_rejected _ =
+let test_ninth_tx_signer_admitted _ =
   let nine_signers =
     List.concat_map (fun _ -> ["--tx-signer-hex"; one]) (List.init 9 Fun.id)
   in
-  assert_cli_error ~label:"ninth tx signer"
-    ~code:"ABAS-CLI-CONTRACT-LIVE-LIST"
-    ~message:"--tx-signer-hex accepts at most 8 values"
-    (eval_args recovery_source "Cancel" ["--custodian-hex"; ff] nine_signers)
+  let status, stdout, stderr =
+    run
+      (eval_args recovery_source "Cancel" ["--custodian-hex"; ff] nine_signers)
+  in
+  assert_bool ("ninth tx signer must not die with the teaching cap: " ^ stderr)
+    (not (contains stderr "at most 8"));
+  assert_bool ("ninth tx signer must not be a CLI list error: " ^ stderr)
+    (not (contains stderr "ABAS-CLI-CONTRACT-LIVE-LIST"));
+  assert_bool ("ninth tx signer must reach runtime: " ^ stderr ^ stdout)
+    (status <> 1 && (stdout <> "" || status = 0 || status = 2))
 
-let test_ninth_tx_output_rejected _ =
+let test_ninth_tx_output_admitted _ =
   let nine_outputs =
     List.concat_map (fun _ -> ["--tx-output"; one ^ ":10"]) (List.init 9 Fun.id)
   in
-  assert_cli_error ~label:"ninth tx output"
-    ~code:"ABAS-CLI-CONTRACT-LIVE-LIST"
-    ~message:"--tx-output accepts at most 8 values"
-    (eval_args recovery_source "Claim"
-       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
-       (["--tx-signer-hex"; one; "--tx-validity-lower"; "100"] @ nine_outputs))
+  let status, stdout, stderr =
+    run
+      (eval_args recovery_source "Claim"
+         ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+         (["--tx-signer-hex"; one; "--tx-validity-lower"; "100"] @ nine_outputs))
+  in
+  assert_bool ("ninth tx output must not die with the teaching cap: " ^ stderr)
+    (not (contains stderr "at most 8"));
+  assert_bool ("ninth tx output must not be a CLI list error: " ^ stderr)
+    (not (contains stderr "ABAS-CLI-CONTRACT-LIVE-LIST"));
+  assert_bool ("ninth tx output must reach runtime: " ^ stderr ^ stdout)
+    (status <> 1 && (stdout <> "" || status = 0 || status = 2))
 
 let test_wrong_length_tx_signer_rejected _ =
   assert_cli_error ~label:"wrong-length tx signer"
@@ -628,8 +640,8 @@ let suite =
     "eval-accept-and-reject" >:: test_eval_accept_and_reject;
     "isolated-runtime-negatives" >:: test_isolated_runtime_negatives;
     "integer-boundaries" >:: test_integer_boundaries;
-    "ninth-tx-signer-rejected" >:: test_ninth_tx_signer_rejected;
-    "ninth-tx-output-rejected" >:: test_ninth_tx_output_rejected;
+    "ninth-tx-signer-admitted" >:: test_ninth_tx_signer_admitted;
+    "ninth-tx-output-admitted" >:: test_ninth_tx_output_admitted;
     "wrong-length-tx-signer-rejected" >:: test_wrong_length_tx_signer_rejected;
     "wrong-length-tx-output-address-rejected"
       >:: test_wrong_length_tx_output_address_rejected;

@@ -37,6 +37,7 @@ type plan = {
   contract : Core.contract;
   validator : Core.validator;
   list_type_name : string;
+  max_signatories : int;
   policy : policy;
   sites : checked_sites;
   filename : string;
@@ -167,7 +168,15 @@ let parameter_at validator index name typ =
       error_at validator.Core.span parameter_error
         "FC01 validator requires exactly four parameters in canonical order"
 
-let exact_parameters validator =
+let author_max_int span max_size =
+  if Z.sign max_size < 0 then
+    error_at span bound_error "FC01 Signers list bound must be non-negative"
+  else if not (Z.fits_int max_size) then
+    error_at span bound_error
+      "FC01 Signers list bound is outside the supported integer range"
+  else Ok (Z.to_int max_size)
+
+let exact_parameters validator max_signatories =
   if List.length validator.Core.parameters <> 4 then
     error_at validator.Core.span parameter_error
       "FC01 validator requires exactly four parameters in canonical order"
@@ -175,7 +184,7 @@ let exact_parameters validator =
     let* signers =
       parameter_at validator 0 "TxSigners"
         (Core.List ({ Core.name = "Signers"; span = validator.Core.span },
-                    Core.PaymentKeyHash, Z.of_int 8))
+                    Core.PaymentKeyHash, Z.of_int max_signatories))
     in
     let* beneficiary = parameter_at validator 1 "Beneficiary" Core.PaymentKeyHash in
     let* lower = parameter_at validator 2 "TxValidityLower" Core.PosixTime in
@@ -186,17 +195,14 @@ let exact_type_declaration (contract : Core.contract) =
   match contract.Core.type_declarations with
   | [Core.List_declaration declaration]
     when String.equal (key declaration.Core.list_name) "signers"
-         && declaration.Core.element_type = Core.PaymentKeyHash
-         && Z.equal declaration.Core.max_size (Z.of_int 8) ->
-      Ok declaration.Core.list_name
-  | [Core.List_declaration declaration] when
-      Z.sign declaration.Core.max_size < 0
-      || Z.gt declaration.Core.max_size (Z.of_int 8) ->
-      error_at declaration.Core.span bound_error
-        "FC01 Signers list bound must be exactly 8"
+         && declaration.Core.element_type = Core.PaymentKeyHash ->
+      let* max_signatories =
+        author_max_int declaration.Core.span declaration.Core.max_size
+      in
+      Ok (declaration.Core.list_name, max_signatories)
   | [Core.List_declaration declaration] ->
       error_at declaration.Core.span canonical_envelope
-        "FC01 admits only TYPE Signers AS LIST OF PaymentKeyHash MAX 8"
+        "FC01 admits only TYPE Signers AS LIST OF PaymentKeyHash MAX n"
   | _ ->
       error_at contract.Core.span canonical_envelope
         "FC01 admits exactly one canonical Signers list type"
@@ -209,13 +215,13 @@ let exact_envelope (contract : Core.contract) =
     error_at (List.hd contract.Core.functions).Core.span canonical_envelope
       "FC01 canonical envelope admits no FUNCTION declarations"
   else
-    let* list_type_name = exact_type_declaration contract in
+    let* list_type_name, max_signatories = exact_type_declaration contract in
     match contract.Core.validators with
     | [validator] when String.equal (key validator.Core.name) "claim" ->
         if validator.Core.purpose <> Core.Spending then
           error_at validator.Core.span unsupported_validator
             "FC01 Claim validator must have SPENDING purpose"
-        else Ok (list_type_name, validator)
+        else Ok (list_type_name, max_signatories, validator)
     | [validator] ->
         error_at validator.Core.span canonical_envelope
           "FC01 validator must be exactly Claim"
@@ -264,11 +270,12 @@ let configured_policy span policy =
   else Ok ()
 
 let checked_plan ~filename ~source contract policy =
-  let* list_type_name, validator = exact_envelope contract in
-  let* parameters = exact_parameters validator in
+  let* list_type_name, max_signatories, validator = exact_envelope contract in
+  let* parameters = exact_parameters validator max_signatories in
   let* sites = exact_body contract validator parameters in
   let* () = configured_policy validator.Core.span policy in
-  Ok { contract; validator; list_type_name; policy; sites; filename; source }
+  Ok { contract; validator; list_type_name; max_signatories; policy; sites;
+       filename; source }
 
 let fragment_site name span : Fragment.site =
   { stable_name = name; loc = Runtime.backend_loc span }
@@ -363,7 +370,8 @@ let policy_identity plan =
        (String.concat "|"
           [ "a4h-fc01-live"; plan.filename; plan.source; plan.contract.Core.name;
             plan.validator.Core.name; Core.purpose_name plan.validator.Core.purpose;
-            plan.list_type_name; "max-signatories=8";
+            plan.list_type_name;
+            "max-signatories=" ^ string_of_int plan.max_signatories;
             "decoder=" ^ span_key plan.sites.decoder;
             "signer=" ^ span_key plan.sites.signer;
             "validity=" ^ span_key plan.sites.validity;
@@ -397,7 +405,8 @@ let artifact_evidence compiled =
   { validator_name = compiled.plan.validator.Core.name; purpose = "Spending";
     residual_mode = "Residual"; runtime_parameters = ["ctx"];
     configured_parameters = ["Beneficiary"; "Deadline"];
-    list_type_name = compiled.plan.list_type_name; max_signatories = 8;
+    list_type_name = compiled.plan.list_type_name;
+    max_signatories = compiled.plan.max_signatories;
     semantic_sites; unemitted_sites = []; generated_names; generated_locations;
     generated_use_names; generated_use_locations;
     policy_identity = policy_identity compiled.plan;

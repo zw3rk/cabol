@@ -53,6 +53,7 @@ type keyword =
   | False
   | And
   | Or
+  | Not
 
 type punctuation =
   | LParen
@@ -146,6 +147,7 @@ let keyword_name = function
   | False -> "FALSE"
   | And -> "AND"
   | Or -> "OR"
+  | Not -> "NOT"
 
 let keyword_of_word word =
   match String.uppercase_ascii word with
@@ -191,6 +193,7 @@ let keyword_of_word word =
   | "FALSE" -> Some False
   | "AND" -> Some And
   | "OR" -> Some Or
+  | "NOT" -> Some Not
   | _ -> None
 
 let position filename line column = { filename; line; column }

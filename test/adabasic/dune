@@ -264,3 +264,11 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_membership_expression)
+ (modules test_membership_expression)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

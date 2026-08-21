@@ -294,7 +294,7 @@ let lower plan =
   let* fragment = fragment_result plan.sites.require
     (Fragment.bounded_authorized_signer_count_at_least ~scope ~context_var:"ctx"
        ~authorized:[plan.policy.signer_a; plan.policy.signer_b; plan.policy.signer_c]
-       ~threshold:2 ~max_signatories:8
+       ~threshold:2 ?max_signatories:None
        ~loop_site:(fragment_site "fc03-loop" plan.sites.require)
        ~membership_site:(fragment_site "fc03-membership" plan.sites.require)
        ~sum_site:(fragment_site "fc03-sum" plan.sites.require)
@@ -406,7 +406,7 @@ let artifact_evidence compiled =
   { validator_name = compiled.plan.validator.name; purpose = "Spending";
     residual_mode = "Residual"; runtime_parameters = ["ctx"];
     configured_parameters = ["SignerA"; "SignerB"; "SignerC"];
-    threshold = 2; max_signatories = 8; semantic_sites; unemitted_sites = [];
+    threshold = 2; max_signatories = 0; semantic_sites; unemitted_sites = [];
     generated_names; generated_locations; policy_identity = policy_identity compiled.plan;
     source_filename = compiled.plan.filename; source_content = compiled.plan.source;
     fingerprint = artifacts.build_fingerprint; cps_text = compiled.cps_text;

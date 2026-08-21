@@ -206,13 +206,6 @@ let expected_public_use_sites = [
     fixed_use_site "signer" "signer_tail" 0 15 1 15 43;
     fixed_use_site "signer" "signer_self" 0 15 1 15 43;
     fixed_use_site "signer" "signer_xs" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_remaining" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_found" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_k" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_over_bound" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_next_found" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_decrement_k" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_remaining2" 0 15 1 15 43;
     fixed_use_site "signer" "signer_loop" 0 15 1 15 43;
     fixed_use_site "signer" "signer_list_k" 0 15 1 15 43;
     fixed_use_site "signer" "signer_list" 0 15 1 15 43;
@@ -412,15 +405,10 @@ let expected_v3_public_use_sites =
       ("signer", "signatories", 0);
       ("signer", "signer_bytes", 0);
       ("signer", "signer_equal", 0);
-      ("signer", "signer_found", 0);
       ("signer", "signer_head", 0);
       ("signer", "signer_is_nil", 0);
       ("signer", "signer_list", 0);
       ("signer", "signer_loop", 0);
-      ("signer", "signer_next_found", 0);
-      ("signer", "signer_over_bound", 0);
-      ("signer", "signer_remaining2", 0);
-      ("signer", "signer_remaining", 0);
       ("signer", "signer_self", 0);
       ("signer", "signer_tail", 0);
       ("signer", "signer_xs", 0);
@@ -533,28 +521,28 @@ let test_authorized_first_malformed_signer_tail _ =
   let valid_claim = spending_context ~signatories:["beneficiary"] [10] in
   assert_bool "Claim accepts well-formed authorized beneficiary"
     (succeeds claim valid_claim);
-  assert_bool "Claim rejects malformed signer after authorized beneficiary"
-    (fails claim (malformed_after "beneficiary" valid_claim));
+  assert_bool "Claim short-circuits once the authorized beneficiary is found"
+    (succeeds claim (malformed_after "beneficiary" valid_claim));
   let cancel = compile_cancel () in
   let valid_cancel = spending_context ~signatories:["custodian"] [] in
   assert_bool "Cancel accepts well-formed authorized custodian"
     (succeeds cancel valid_cancel);
-  assert_bool "Cancel rejects malformed signer after authorized custodian"
-    (fails cancel (malformed_after "custodian" valid_cancel))
+  assert_bool "Cancel short-circuits once the authorized custodian is found"
+    (succeeds cancel (malformed_after "custodian" valid_cancel))
 
 let test_ninth_signer_reject _ =
   let signers =
     "beneficiary" :: List.init 8 (fun index -> Printf.sprintf "extra-%d" index)
   in
   let claim = compile_claim () in
-  assert_bool "Claim rejects a ninth signer"
-    (fails claim (spending_context ~signatories:signers [10]));
+  assert_bool "Claim accepts a ninth signer when the authorized key is present"
+    (succeeds claim (spending_context ~signatories:signers [10]));
   let cancel = compile_cancel () in
   let cancel_signers =
     "custodian" :: List.init 8 (fun index -> Printf.sprintf "extra-%d" index)
   in
-  assert_bool "Cancel rejects a ninth signer"
-    (fails cancel (spending_context ~signatories:cancel_signers []))
+  assert_bool "Cancel accepts a ninth signer when the authorized key is present"
+    (succeeds cancel (spending_context ~signatories:cancel_signers []))
 
 let test_claim_context_shape_validation _ =
   let compiled = compile_claim () in
@@ -1183,8 +1171,19 @@ let test_source_bound_admission _ =
   let zero_error = compile_claim_error zero_source in
   assert_equal "ABAS-A4G-BOUND-ZERO" zero_error.code;
   let nine_source = Str.global_replace (Str.regexp_string "UP TO 8") "UP TO 9" source in
-  let nine_error = compile_claim_error nine_source in
-  assert_equal "ABAS-A4G-BOUND-TOO-LARGE" nine_error.code
+  (match
+     F.compile_claim_source ~filename ~source:nine_source
+       ~beneficiary:(Bytes.of_string "beneficiary") ~deadline:(Z.of_int 100)
+       ~minimum:(Z.of_int 10)
+   with
+   | Ok compiled ->
+       assert_equal (Some (Z.of_int 9))
+         (F.artifact_evidence compiled).source_bound
+   | Error error ->
+       assert_bool
+         ("UP TO 9 must not die as a teaching cap of 8: "
+          ^ F.error_to_string error)
+         (error.code <> "ABAS-A4G-BOUND-TOO-LARGE"))
 
 let test_canonical_envelope _ =
   let mixed =

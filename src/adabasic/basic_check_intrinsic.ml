@@ -8,6 +8,7 @@ type error = Syntax.error
 let key name = String.lowercase_ascii name
 
 let signer_present_name = "signer_present"
+let has_signer_name = "has_signer"
 let validity_starts_at_or_after_name = "validity_starts_at_or_after"
 let output_paid_to_name = "output_paid_to"
 let transaction_signed_by_name = "transaction_signed_by"
@@ -40,6 +41,9 @@ let error_at span code message = Error { code; message; span }
 let is_signer_present (callee : identifier) =
   String.equal (key callee.spelling) signer_present_name
 
+let is_has_signer (callee : identifier) =
+  String.equal (key callee.spelling) has_signer_name
+
 let is_validity_starts_at_or_after (callee : identifier) =
   String.equal (key callee.spelling) validity_starts_at_or_after_name
 
@@ -53,7 +57,8 @@ let is_transaction_validity_starts_at_or_after (callee : identifier) =
   String.equal (key callee.spelling) transaction_validity_starts_at_or_after_name
 
 let is_intrinsic callee =
-  is_signer_present callee || is_validity_starts_at_or_after callee
+  is_signer_present callee || is_has_signer callee
+  || is_validity_starts_at_or_after callee
   || is_output_paid_to callee || is_transaction_signed_by callee
   || is_transaction_validity_starts_at_or_after callee
 
@@ -63,6 +68,12 @@ let reserved_function_collision (name : identifier) =
       (signer_present_function_collision,
        Printf.sprintf
          "FUNCTION name %S is reserved for the SIGNER_PRESENT intrinsic"
+         name.spelling)
+  else if is_has_signer name then
+    Some
+      (transaction_signed_by_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for the HAS_SIGNER intrinsic"
          name.spelling)
   else if is_validity_starts_at_or_after name then
     Some
@@ -149,6 +160,23 @@ let check_validity_starts_at_or_after (check : check_expr)
 let check_call (check : check_expr) (source : Syntax_ast.expr)
     (callee : Syntax_ast.identifier) (arguments : Syntax_ast.expr list) =
   if is_signer_present callee then check_signer_present check source arguments
+  else if is_has_signer callee then
+    (* HAS_SIGNER(pkh) is the ScriptContext membership expression; REQUIRE
+       HAS_SIGNER name remains scanner sugar for the same walk. *)
+    match arguments with
+    | [ signer_source ] ->
+        (match check signer_source with
+         | Error error -> Error error
+         | Ok signer when signer.Core.typ <> Core.PaymentKeyHash ->
+             error_at signer_source.span transaction_signed_by_type
+               "HAS_SIGNER expects a PaymentKeyHash"
+         | Ok signer ->
+             Ok
+               ({ Core.node = Core.Transaction_signed_by { signer };
+                  typ = Core.Boolean; span = source.span } : Core.expr))
+    | _ ->
+        error_at source.span transaction_signed_by_arity
+          "HAS_SIGNER expects exactly 1 argument"
   else if is_validity_starts_at_or_after callee then
     check_validity_starts_at_or_after check source arguments
   else if is_output_paid_to callee then

@@ -13,6 +13,7 @@ type type_name = {
 type unary_operator =
   | Negate
   | Positive
+  | Not
 
 type binary_operator =
   | Multiply
@@ -44,6 +45,8 @@ and expr_node =
   | Parenthesized of expr
   | Unary of unary_operator * expr
   | Binary of binary_operator * expr * expr
+  | Membership of expr * expr
+      (** [pkh IN signers] — Boolean membership, lowered to SIGNER_PRESENT. *)
 
 type literal =
   | Integer_literal of Z.t
@@ -184,5 +187,5 @@ let literal_of_expr (expr : expr) =
   | Boolean value -> Some (Boolean_literal value)
   | String value -> Some (String_literal value)
   | Identifier _ | Call _ | Transaction_outputs _ | Field_projection _ | Parenthesized _ | Unary _
-  | Binary _ ->
+  | Binary _ | Membership _ ->
      None

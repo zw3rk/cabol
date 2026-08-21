@@ -127,7 +127,7 @@ and validate_expr declared expression =
       validate_arguments arguments
   | Parenthesized expression | Unary (_, expression) ->
       validate_expr declared expression
-  | Binary (_, left, right) ->
+  | Binary (_, left, right) | Membership (left, right) ->
       (match validate_expr declared left with
        | Error error -> Error error
        | Ok () -> validate_expr declared right)

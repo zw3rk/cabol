@@ -166,7 +166,7 @@ let test_live_matrix _ =
       ([], false); (["A"], false); (["B"], false); (["C"], false);
       (["alien"], false); (["A"; "A"], false); (["A"; "A"; "B"], true);
       (List.init 6 (fun i -> string_of_int i) @ ["A"; "B"], true);
-      (List.init 7 (fun i -> string_of_int i) @ ["A"; "B"], false) ]
+      (List.init 7 (fun i -> string_of_int i) @ ["A"; "B"], true) ]
 
 let test_bounded_malformed_context_matrix _ =
   let compiled = compile () in
@@ -176,8 +176,8 @@ let test_bounded_malformed_context_matrix _ =
     (malformed_contexts ());
   assert_bool "eight entries with two distinct authorized identities accepts"
     (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"]);
-  assert_bool "nine well-formed entries rejects"
-    (not (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"; "6"]));
+  assert_bool "nine well-formed entries still finds two authorized identities"
+    (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"; "6"]);
   assert_bool "duplicate-only list rejects"
     (not (accepted compiled ["A"; "A"]));
   assert_bool "malformed later element is fully validated"
@@ -203,7 +203,8 @@ let test_configuration_and_determinism _ =
   assert_equal ["ctx"] one.runtime_parameters;
   assert_equal ["SignerA"; "SignerB"; "SignerC"] one.configured_parameters;
   assert_equal 2 one.threshold;
-  assert_equal 8 one.max_signatories;
+  (* 0 = no author MAX; the live signatories walk is unbounded. *)
+  assert_equal 0 one.max_signatories;
   assert_equal "Residual" one.residual_mode;
   assert_bool "pretty UPLC is nonempty" (one.uplc_text <> "");
   assert_bool "compact UPLC is nonempty" (one.compact_uplc_text <> "");
@@ -714,16 +715,14 @@ let test_measurement_same_artifact _ =
   in
   let cost = function
     | F.Measured { cpu; memory } ->
-        (* S-02 re-pin (2026-08-17). Closing the ScriptInfo fail-open added a
-           purpose gate to every finalized Spending route, so FC03 pays 13 more
-           builtin calls per invocation: CPU 27,172,012 -> 29,807,733 (+9.7%).
-           This is the measured price of purpose separation, not drift. *)
+        (* Unbounded signatories walk (no remaining-counter of 8): CPU
+           29,807,733 -> 28,485,545; memory 124,757 -> 119,249. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 29807733"
-          29_807_733 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 28485545"
+          28_485_545 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 124757"
-          124_757 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 119249"
+          119_249 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

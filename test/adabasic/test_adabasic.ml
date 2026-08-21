@@ -6084,6 +6084,10 @@ let rec a2a_expr_shape (expression : Syntax_ast.expr) =
       "U(-," ^ a2a_expr_shape inner ^ ")"
   | Syntax_ast.Unary (Syntax_ast.Positive, inner) ->
       "U(+," ^ a2a_expr_shape inner ^ ")"
+  | Syntax_ast.Unary (Syntax_ast.Not, inner) ->
+      "U(NOT," ^ a2a_expr_shape inner ^ ")"
+  | Syntax_ast.Membership (element, collection) ->
+      "IN(" ^ a2a_expr_shape element ^ "," ^ a2a_expr_shape collection ^ ")"
   | Syntax_ast.Binary (operator, left, right) ->
       let op =
          match operator with
@@ -6822,6 +6826,7 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
         match operator with
         | Basic_core.Negate -> "-"
         | Basic_core.Positive -> "+"
+        | Basic_core.Not -> "NOT"
       in
       "U(" ^ symbol ^ "," ^ a3a_core_expr_shape inner ^ ")"
   | Basic_core.Binary (operator, left, right) ->
@@ -7890,6 +7895,7 @@ let a3c_binary_shape = function
 let a3c_unary_shape = function
   | Syntax_ast.Negate -> "-"
   | Syntax_ast.Positive -> "+"
+  | Syntax_ast.Not -> "NOT"
 
 let rec a3c_expression_shape (expression : Syntax_ast.expr) =
   match expression.node with
@@ -7913,6 +7919,9 @@ let rec a3c_expression_shape (expression : Syntax_ast.expr) =
   | Syntax_ast.Binary (operator, left, right) ->
       "BINARY(" ^ a3c_binary_shape operator ^ ","
       ^ a3c_expression_shape left ^ "," ^ a3c_expression_shape right ^ ")"
+  | Syntax_ast.Membership (element, collection) ->
+      "MEMBERSHIP(" ^ a3c_expression_shape element ^ ","
+      ^ a3c_expression_shape collection ^ ")"
 
 let a3c_literal_shape = function
   | Syntax_ast.Integer_literal value -> "INTEGER(" ^ Z.to_string value ^ ")"

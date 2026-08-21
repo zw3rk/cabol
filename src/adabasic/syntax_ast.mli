@@ -15,6 +15,7 @@ type type_name = {
 type unary_operator =
   | Negate
   | Positive
+  | Not
 
 type binary_operator =
   | Multiply
@@ -46,6 +47,8 @@ and expr_node =
   | Parenthesized of expr
   | Unary of unary_operator * expr
   | Binary of binary_operator * expr * expr
+  | Membership of expr * expr
+      (** [pkh IN signers] — Boolean membership. *)
 
 type literal =
   | Integer_literal of Z.t

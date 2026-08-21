@@ -130,12 +130,19 @@ let test_bound_and_nominal_errors _ =
         String.mapi (fun current value -> if current = index then '9' else value)
           source
   in
-  assert_error ~code:A4c.residual_bound_exceeded ~line:7 ~column:24
-    (fun () -> A4c.prepare_source ~filename ~source:declared_nine
+  (match
+     A4c.prepare_source ~filename ~source:declared_nine
        [ Eval.List
            { type_name = "Signers"; elements = [ signer "x" ];
              max_size = Z.of_int 9 };
-         signer "x" ]);
+         signer "x" ]
+   with
+   | Error error ->
+       assert_failure
+         ("MAX 9 must not die as a teaching cap of 8: "
+          ^ A4c.error_to_string error)
+   | Ok prepared ->
+       assert_equal (Z.of_int 9) prepared.A4c.declared_max);
   assert_error ~code:A4c.fixture_nominal_mismatch ~line:7 ~column:24
     (fun () -> A4c.prepare_source ~filename ~source
        [ Eval.List

@@ -155,6 +155,12 @@ let rec validate_expression (expression : Core.expr) :
         error_at expression.Core.span malformed_core
           "Parenthesized Core expression changed its type"
       else validate_expression inner
+  | Core.Unary (Core.Not, inner) ->
+      if not (same_type expression.Core.typ Core.Boolean)
+         || not (same_type inner.Core.typ Core.Boolean) then
+        error_at expression.Core.span malformed_core
+          "NOT operand and result must be Boolean"
+      else validate_expression inner
   | Core.Binary (Core.And, left, right)
   | Core.Binary (Core.Or, left, right) ->
       if not (same_type expression.Core.typ Core.Boolean)
@@ -291,9 +297,9 @@ let validate_type_and_bound contract signers_expression =
            then
              error_at signers_expression.Core.span fixture_nominal_mismatch
                "SIGNER_PRESENT list declaration metadata is inconsistent"
-           else if Z.sign max_size < 0 || Z.gt max_size (Z.of_int 8) then
+           else if Z.sign max_size < 0 then
              error_at signers_expression.Core.span residual_bound_exceeded
-               "A4c residual list bound is limited to 8"
+               "A4c residual list bound must be non-negative"
            else Ok (declaration.Core.list_name, max_size))
   | Core.List _ ->
       error_at signers_expression.Core.span fixture_nominal_mismatch
@@ -475,10 +481,6 @@ let prepare_core ?validator ~filename ~source (contract : Core.contract)
                                              error_at list_span
                                                fixture_nominal_mismatch
                                                "injected list has the wrong maximum bound metadata"
-                                           else if Z.gt declared_max (Z.of_int 8) then
-                                             error_at list_span
-                                               residual_bound_exceeded
-                                               "A4c residual list bound is limited to 8"
                                            else if
                                              Z.gt (Z.of_int (List.length elements))
                                                declared_max
@@ -600,6 +602,34 @@ let rec lower_expression prepared state ~membership_var (expression : Core.expr)
          state)
   | Core.Parenthesized inner ->
       lower_expression prepared state ~membership_var inner continuation
+  | Core.Unary (Core.Not, inner)
+    when same_type expression.Core.typ Core.Boolean
+         && same_type inner.Core.typ Core.Boolean ->
+      let inner_continuation, state =
+        fresh state "not_k" expression.Core.span
+      in
+      let inner_result, state =
+        fresh state "not_arg" expression.Core.span
+      in
+      let result_span = builder_span expression.Core.span in
+      let body =
+        Builder.if_ result_span
+          (Builder.var result_span inner_result)
+          (Builder.cont_app result_span continuation
+             [ Builder.bool result_span false ])
+          (Builder.cont_app result_span continuation
+             [ Builder.bool result_span true ])
+      in
+      (match
+         lower_expression prepared state ~membership_var inner
+           inner_continuation
+       with
+       | Error error -> Error error
+       | Ok (inner_term, state) ->
+           Ok
+             (Builder.letcont result_span inner_continuation [ inner_result ]
+                body inner_term,
+              state))
   | Core.Signer_present { signers = _; signer } ->
       (match required_bytes_for prepared signer with
        | Error error -> Error error

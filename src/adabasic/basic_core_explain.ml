@@ -45,6 +45,7 @@ let binary_operator = function
 let unary_operator = function
   | Basic_core.Negate -> "-"
   | Positive -> "+"
+  | Not -> "NOT "
 
 let precedence (node : Basic_core.expr_node) =
   match node with

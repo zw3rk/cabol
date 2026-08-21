@@ -16,6 +16,16 @@ let token_is_operator operator (token : Syntax.token) =
   | Operator actual -> actual = operator
   | _ -> false
 
+let token_is_in (token : Syntax.token) =
+  match token.kind with
+  | Keyword In -> true
+  | _ -> false
+
+let token_is_not (token : Syntax.token) =
+  match token.kind with
+  | Keyword Not -> true
+  | _ -> false
+
 let z_of_integer (token : Syntax.token) text =
   try Ok (Z.of_string text) with
   | Z.Overflow ->
@@ -75,7 +85,7 @@ and parse_and ~fallback tokens =
     | token :: tail ->
         (match logical_operator_of_token token with
          | Some And ->
-             (match parse_comparison ~fallback:(point_at_stop token.span) tail with
+             (match parse_membership ~fallback:(point_at_stop token.span) tail with
               | Error error -> Error error
               | Ok (right, after) ->
                   let expression =
@@ -86,9 +96,29 @@ and parse_and ~fallback tokens =
          | _ -> Ok (left, rest))
     | [] -> Ok (left, rest)
   in
-  match parse_comparison ~fallback tokens with
+  match parse_membership ~fallback tokens with
   | Error error -> Error error
   | Ok (left, rest) -> loop left rest
+
+and parse_membership ~fallback tokens =
+  match parse_comparison ~fallback tokens with
+  | Error error -> Error error
+  | Ok (left, rest) ->
+      (match rest with
+       | token :: tail when token_is_in token ->
+           (match parse_comparison ~fallback:(point_at_stop token.span) tail with
+            | Error error -> Error error
+            | Ok (right, after) ->
+                (match after with
+                 | next :: _ when token_is_in next ->
+                     error_at next.span malformed
+                       "an expression may contain only one IN membership"
+                 | _ ->
+                     Ok
+                       (make_expr (Membership (left, right))
+                          { start = left.span.start; stop = right.span.stop },
+                        after)))
+       | _ -> Ok (left, rest))
 
 and parse_comparison ~fallback tokens =
   match parse_additive ~fallback tokens with
@@ -183,6 +213,14 @@ and parse_unary ~fallback tokens =
        | Ok (expression, rest) ->
            Ok
              (make_expr (Unary (Positive, expression))
+                { start = token.span.start; stop = expression.span.stop },
+              rest))
+  | token :: tail when token_is_not token ->
+      (match parse_unary ~fallback:(point_at_stop token.span) tail with
+       | Error error -> Error error
+       | Ok (expression, rest) ->
+           Ok
+             (make_expr (Unary (Not, expression))
                 { start = token.span.start; stop = expression.span.stop },
               rest))
   | _ -> parse_primary ~fallback tokens

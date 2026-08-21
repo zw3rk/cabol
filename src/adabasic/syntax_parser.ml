@@ -188,8 +188,40 @@ let parse_sum (tokens : Syntax.token list) =
                   "SUM INTO requires exactly one accumulator identifier"))
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
+let is_has_signer_token (token : Syntax.token) =
+  match token.kind with
+  | Identifier spelling ->
+      String.equal (String.lowercase_ascii spelling) "has_signer"
+  | _ -> false
+
 let parse_require (tokens : Syntax.token list) =
   match tokens with
+  | require :: callee :: operand :: []
+    when is_keyword Syntax.Require require
+         && is_has_signer_token callee
+         && (match operand.kind with
+             | Punctuation Syntax.LParen -> false
+             | _ -> true) ->
+      (* REQUIRE HAS_SIGNER name is sugar for REQUIRE HAS_SIGNER(name). *)
+      (match identifier_of_token operand with
+       | Error error -> Error error
+       | Ok name ->
+           let argument : Syntax_ast.expr =
+             { node = Identifier name; span = name.span }
+           in
+           let callee_id : Syntax_ast.identifier =
+             match callee.kind with
+             | Identifier spelling -> { spelling; span = callee.span }
+             | _ -> { spelling = "HAS_SIGNER"; span = callee.span }
+           in
+           let value : Syntax_ast.expr =
+             { node = Call (callee_id, [ argument ]);
+               span = { start = callee.span.start; stop = name.span.stop } }
+           in
+           Ok
+             (Statement
+                { node = Require value;
+                  span = span_of_expr require value }))
   | require :: expression when is_keyword Syntax.Require require ->
       (match Expression_parser.parse_full_expression
                ~fallback:(point_at_stop require.span) expression with
@@ -209,6 +241,11 @@ let parse_reject (tokens : Syntax.token list) =
         (Statement
            { node = Reject message;
              span = { start = reject.span.start; stop = span.stop } })
+  | [ reject ] when is_keyword Syntax.Reject reject ->
+      Ok
+        (Statement
+           { node = Reject "reject";
+             span = reject.span })
   | reject :: _ when is_keyword Syntax.Reject reject ->
       error_at reject.span malformed "REJECT requires one string message"
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
@@ -219,21 +256,42 @@ let parse_accept (tokens : Syntax.token list) =
       Ok (Statement { node = Accept; span = accept.span })
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
+let parse_if_then_statement (tokens : Syntax.token list) =
+  match parse_accept tokens with
+  | Ok (Statement statement) -> Ok statement
+  | Ok _ -> error_at (first_token_span tokens) malformed "expected a statement after THEN"
+  | Error error when error.code <> "" -> Error error
+  | Error _ ->
+      (match parse_reject tokens with
+       | Ok (Statement statement) -> Ok statement
+       | Ok _ ->
+           error_at (first_token_span tokens) malformed
+             "expected a statement after THEN"
+       | Error error when error.code <> "" -> Error error
+       | Error _ ->
+           (match parse_require tokens with
+            | Ok (Statement statement) -> Ok statement
+            | Ok _ ->
+                error_at (first_token_span tokens) malformed
+                  "expected a statement after THEN"
+            | Error error when error.code <> "" -> Error error
+            | Error _ ->
+                error_at (first_token_span tokens) malformed
+                  "single-line IF THEN expects ACCEPT, REJECT, or REQUIRE"))
+
 let parse_if_head ~fallback (tokens : Syntax.token list) =
   match tokens with
   | if_token :: rest when is_keyword Syntax.If if_token ->
       (match split_at_keyword Then rest with
        | None -> error_at if_token.span malformed "IF requires THEN"
-       | Some (condition_tokens, then_token, []) ->
+       | Some (condition_tokens, then_token, trailing) ->
            (match
               Expression_parser.parse_full_expression
                 ~fallback:(point_at_stop then_token.span)
                 condition_tokens with
             | Error error -> Error error
-            | Ok condition -> Ok (if_token, condition, then_token))
-       | Some (_, token, _) ->
-           error_at token.span malformed
-             "IF THEN must be the final part of the opening line")
+            | Ok condition -> Ok (if_token, condition, then_token, trailing))
+      )
   | token :: _ -> error_at token.span malformed "expected IF"
   | [] -> error_at fallback malformed "expected IF"
 
@@ -445,7 +503,24 @@ and parse_if lines index : (statement * int, error) result =
         (eof_span (filename_of_lines (Array.to_list lines)) [line])
       (line_tokens line) with
   | Error error -> Error error
-  | Ok (if_token, condition, _) ->
+  | Ok (if_token, condition, _, trailing) when trailing <> [] ->
+      (match parse_if_then_statement trailing with
+       | Error error -> Error error
+       | Ok then_statement ->
+           let then_block =
+             { items = [ Statement then_statement ];
+               span = then_statement.span }
+           in
+           let else_block =
+             { items = []; span = then_statement.span }
+           in
+           Ok
+             (({ node = If (condition, then_block, else_block);
+                 span =
+                   { start = if_token.span.start;
+                     stop = then_statement.span.stop } } : statement),
+              index + 1))
+  | Ok (if_token, condition, _, _) ->
       (match parse_block lines (index + 1) Stop_else with
        | Error error -> Error error
        | Ok (then_items, else_index) ->

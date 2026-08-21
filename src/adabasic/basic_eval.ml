@@ -380,14 +380,18 @@ let execute ?context declarations function_index (validator : Basic_core.validat
             (match expression depth environment trace inner with
             | Error error -> Error error
             | Ok (Integer n, trace) ->
-                finish
-                  (Integer
-                     (match operator with
-                     | Basic_core.Negate -> Z.neg n
-                     | Basic_core.Positive -> n))
-                  trace
+                (match operator with
+                 | Basic_core.Negate -> finish (Integer (Z.neg n)) trace
+                 | Basic_core.Positive -> finish (Integer n) trace
+                 | Basic_core.Not ->
+                     fail trace e.span malformed_core "unary NOT operand was not Boolean")
+            | Ok (Boolean b, trace) ->
+                (match operator with
+                 | Basic_core.Not -> finish (Boolean (not b)) trace
+                 | Basic_core.Negate | Basic_core.Positive ->
+                     fail trace e.span malformed_core "unary operand was not Integer")
             | Ok (_, trace) ->
-                fail trace e.span malformed_core "unary operand was not Integer")
+                fail trace e.span malformed_core "unary operand type is inconsistent")
         | Basic_core.Binary (Basic_core.And, left, right) ->
             (match expression depth environment trace left with
             | Error error -> Error error

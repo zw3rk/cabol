@@ -274,26 +274,55 @@ let rec check_expr resolver
       (match check_expr resolver ~functions environment assigned inner with
        | Error error -> Error error
        | Ok checked ->
-           if checked.typ <> Basic_core.Integer then
-             error_at source.span invalid_operator
-               (Printf.sprintf "unary %s requires Integer"
-                  (match operator with Negate -> "-" | Positive -> "+"))
-           else
-             let core_operator =
-               match operator with
-               | Negate -> Basic_core.Negate
-               | Positive -> Basic_core.Positive
-             in
-             Ok
-               (expr source.span Basic_core.Integer
-                  (Basic_core.Unary (core_operator, checked))))
+           (match operator with
+            | Not ->
+                if checked.typ <> Basic_core.Boolean then
+                  error_at source.span invalid_operator
+                    "unary NOT requires Boolean"
+                else
+                  Ok
+                    (expr source.span Basic_core.Boolean
+                       (Basic_core.Unary (Basic_core.Not, checked)))
+            | Negate | Positive ->
+                if checked.typ <> Basic_core.Integer then
+                  error_at source.span invalid_operator
+                    (Printf.sprintf "unary %s requires Integer"
+                       (match operator with Negate -> "-" | Positive -> "+"
+                        | Not -> "NOT"))
+                else
+                  let core_operator =
+                    match operator with
+                    | Negate -> Basic_core.Negate
+                    | Positive -> Basic_core.Positive
+                    | Not -> Basic_core.Not
+                  in
+                  Ok
+                    (expr source.span Basic_core.Integer
+                       (Basic_core.Unary (core_operator, checked)))))
+  | Membership (element_source, collection_source) ->
+      (match
+         check_expr resolver ~functions environment assigned element_source,
+         check_expr resolver ~functions environment assigned collection_source
+       with
+       | Error error, _ | _, Error error -> Error error
+       | Ok element, Ok collection ->
+           (match collection.typ with
+            | Basic_core.List (_, Basic_core.PaymentKeyHash, _)
+              when element.typ = Basic_core.PaymentKeyHash ->
+                Ok
+                  (expr source.span Basic_core.Boolean
+                     (Basic_core.Signer_present
+                        { signers = collection; signer = element }))
+            | _ ->
+                error_at source.span invalid_operator
+                  "IN membership requires PaymentKeyHash IN LIST OF PaymentKeyHash"))
   | Binary (operator, left, right) ->
       let rec constructor_shaped (expression : Syntax_ast.expr) =
         match expression.node with
         | Identifier _ -> true
         | Parenthesized inner -> constructor_shaped inner
         | Integer _ | Boolean _ | String _ | Call _ | Transaction_outputs _
-        | Field_projection _ | Unary _ | Binary _ -> false
+        | Field_projection _ | Unary _ | Binary _ | Membership _ -> false
       in
       let check_equality_operands () =
         let check_other ~expected source =

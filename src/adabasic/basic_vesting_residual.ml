@@ -162,11 +162,13 @@ let exact_parameters validator =
     error_at validator.Core.span fixture_arity
       "FC01 requires exactly four parameters in canonical order"
   else
+    let signers_typ =
+      match List.nth validator.Core.parameters 0 with
+      | { Core.typ = Core.List (_, Core.PaymentKeyHash, _) as typ; _ } -> typ
+      | parameter -> parameter.Core.typ
+    in
     match
-      parameter_at validator 0 "TxSigners"
-        (Core.List
-           ({ Core.name = "Signers"; span = validator.Core.span },
-            Core.PaymentKeyHash, Z.of_int 8)),
+      parameter_at validator 0 "TxSigners" signers_typ,
       parameter_at validator 1 "Beneficiary" Core.PaymentKeyHash,
       parameter_at validator 2 "TxValidityLower" Core.PosixTime,
       parameter_at validator 3 "Deadline" Core.PosixTime
@@ -188,9 +190,9 @@ let validate_list_type contract expression =
            || not (Z.equal declaration.Core.max_size max_size) ->
            error_at expression.Core.span fixture_nominal_mismatch
              "FC01 signer list declaration metadata is inconsistent"
-       | Some _ when Z.sign max_size < 0 || Z.gt max_size (Z.of_int 8) ->
+       | Some _ when Z.sign max_size < 0 ->
            error_at expression.Core.span residual_bound_exceeded
-             "A4f residual list bound is limited to 8"
+             "A4f residual list bound must be non-negative"
        | Some declaration -> Ok (declaration.Core.list_name, max_size))
   | Core.List _ ->
       error_at expression.Core.span fixture_nominal_mismatch
@@ -294,9 +296,6 @@ let prepare_core ?validator ~filename ~source (contract : Core.contract)
                                    error_at validator.Core.span
                                      fixture_nominal_mismatch
                                      "injected list has the wrong maximum bound metadata"
-                                 else if Z.gt declared_max (Z.of_int 8) then
-                                   error_at validator.Core.span residual_bound_exceeded
-                                     "A4f residual list bound is limited to 8"
                                  else if
                                    Z.gt (Z.of_int (List.length elements)) declared_max
                                  then

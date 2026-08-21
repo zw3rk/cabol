@@ -191,7 +191,16 @@ let test_exact_live_diagnostics _ =
   assert_parse_code "TRANSACTION OUTPUTS UP TO" "ABAS-A4G-MISSING-BOUND";
   assert_parse_code "TRANSACTION OUTPUTS UP TO 0" "ABAS-A4G-BOUND-ZERO";
   assert_parse_code "TRANSACTION OUTPUTS UP TO -1" "ABAS-A4G-BOUND-NEGATIVE";
-  assert_parse_code "TRANSACTION OUTPUTS UP TO 9" "ABAS-A4G-BOUND-TOO-LARGE";
+  (match
+     A.Syntax_parser.parse ~filename:"negative.abas"
+       ("PROGRAM P\nFOR EACH Output IN TRANSACTION OUTPUTS UP TO 9\n\
+         REQUIRE TRUE\nNEXT Output\nACCEPT\n")
+   with
+   | Error error ->
+       assert_failure
+         ("UP TO 9 must not be a teaching cap of 8: "
+          ^ A.Syntax.error_to_string error)
+   | Ok _ -> ());
   assert_parse_code "TRANSACTION OUTPUTS UP TO Nope" "ABAS-A4G-BOUND-INTEGER";
   assert_parse_code "TRANSACTION OUTPUTS UP TO 8 EXTRA"
     "ABAS-A4G-EXTRA-ITERABLE";

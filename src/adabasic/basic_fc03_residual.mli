@@ -25,6 +25,7 @@ type evidence = private {
   configured_parameters : string list;
   threshold : int;
   max_signatories : int;
+      (** Author-declared live-list MAX, or 0 when the walk is unbounded. *)
   semantic_sites : site list;
   unemitted_sites : site list;
   generated_names : string list;

@@ -146,11 +146,86 @@ let line_tokens line =
   line |> String.split_on_char ' ' |> List.map String.trim
   |> List.filter (( <> ) "")
 
+(* Split attached parentheses so HAS_SIGNER(alice) and (x IN ys) are
+   ordinary token sequences. The scanner stays sugar: REQUIRE HAS_SIGNER
+   name is the same membership expression as HAS_SIGNER(name). *)
+let explode_token token =
+  if String.length token >= 2 && token.[0] = '"' then [ token ]
+  else
+    let buffer = Buffer.create (String.length token) in
+    let acc = ref [] in
+    let flush () =
+      let piece = Buffer.contents buffer in
+      Buffer.clear buffer;
+      if piece <> "" then acc := piece :: !acc
+    in
+    String.iter
+      (function
+        | '(' ->
+            flush ();
+            acc := "(" :: !acc
+        | ')' ->
+            flush ();
+            acc := ")" :: !acc
+        | c -> Buffer.add_char buffer c)
+      token;
+    flush ();
+    List.rev !acc
+
+let explode_tokens tokens = List.concat_map explode_token tokens
+
+let token_is_has_signer token =
+  let u = String.uppercase_ascii token in
+  String.equal u "HAS_SIGNER"
+  || String.starts_with ~prefix:"HAS_SIGNER(" u
+
+let tokens_have_has_signer tokens =
+  List.exists token_is_has_signer tokens
+
+let tokens_have_in tokens =
+  List.exists (fun token -> String.uppercase_ascii token = "IN") tokens
+
 let is_residual_candidate line =
-  match line_tokens line |> List.map String.uppercase_ascii with
+  let toks = explode_tokens (line_tokens line) in
+  let ut = List.map String.uppercase_ascii toks in
+  match ut with
   | "REQUIRE" :: keyword :: _ ->
       List.mem keyword
         [ "HAS_SIGNER"; "TX_LOWER_BOUND"; "VALUE_PAID_TO"; "SIGNER_COUNT" ]
+      || tokens_have_in ut
+  | "LET" :: _ -> tokens_have_has_signer toks || tokens_have_in ut
+  | "IF" :: "NOT" :: _ -> tokens_have_has_signer toks || tokens_have_in ut
+  | _ -> false
+
+let parse_has_signer_call (tokens : string list) :
+    (string * string list) option =
+  match List.map String.uppercase_ascii tokens, tokens with
+  | "HAS_SIGNER" :: "(" :: _ :: ")" :: _,
+    _ :: _ :: name :: _ :: rest ->
+      Some (strip_q name, rest)
+  | "HAS_SIGNER" :: _ :: _, _ :: name :: rest
+    when name <> "(" && name <> ")" ->
+      Some (strip_q name, rest)
+  | _ -> None
+
+let parse_in_membership (tokens : string list) :
+    (string * string list) option =
+  match List.map String.uppercase_ascii tokens, tokens with
+  | "(" :: _ :: "IN" :: _ :: ")" :: _,
+    _ :: name :: _ :: _list :: _ :: rest ->
+      Some (strip_q name, rest)
+  | _ :: "IN" :: _ :: _, name :: _ :: _list :: rest ->
+      Some (strip_q name, rest)
+  | _ -> None
+
+let parse_membership_expr tokens =
+  match parse_has_signer_call tokens with
+  | Some _ as result -> result
+  | None -> parse_in_membership tokens
+
+let then_reject_rest rest =
+  match List.map String.uppercase_ascii rest with
+  | "THEN" :: "REJECT" :: _ -> true
   | _ -> false
 
 let parse_legs (src : string) : parse_result =
@@ -210,12 +285,66 @@ let parse_legs (src : string) : parse_result =
      loop stops doing work. That makes the last line it looked at the line
      that failed, which is exactly the one to blame. *)
   let err_line = ref None in
+  (* LET name = HAS_SIGNER(pkh) binds a Boolean that REQUIRE name / IF NOT
+     name THEN REJECT later consume. REQUIRE itself is IF NOT x THEN REJECT. *)
+  let membership_lets : (string * string) list ref = ref [] in
+  let lookup_membership name =
+    let key = String.uppercase_ascii name in
+    List.find_opt
+      (fun (bound, _) -> String.uppercase_ascii bound = key)
+      !membership_lets
+  in
+  let add_literal_signer pkh =
+    hit := true;
+    residual_seen := true;
+    if !count_seen <> None then
+      err :=
+        Some
+          "residual SC surface: SIGNER_COUNT cannot be mixed with \
+           legacy residual clauses"
+    else if !mint_seen then err := Some (mint_mix ())
+    else if String.uppercase_ascii pkh = "DATUM" then
+      err :=
+        Some
+          "residual SC surface: HAS_SIGNER DATUM needs a field name \
+           (write HAS_SIGNER DATUM.<field>)"
+    else if
+      String.starts_with ~prefix:"DATUM." (String.uppercase_ascii pkh)
+    then (
+      legacy_seen := true;
+      let field = String.sub pkh 6 (String.length pkh - 6) in
+      if field = "" then
+        err :=
+          Some "residual SC surface: HAS_SIGNER DATUM. needs a field name"
+      else
+        match find_datum_field field with
+        | None ->
+            err :=
+              Some
+                (Printf.sprintf
+                   "residual SC surface: unknown datum field %S; \
+                    declare it with DATUM %s AS KEYHASH"
+                   field field)
+        | Some `Time ->
+            err :=
+              Some
+                (Printf.sprintf
+                   "residual SC surface: datum field %S is TIME; \
+                    HAS_SIGNER needs a KEYHASH field"
+                   field)
+        | Some `Keyhash ->
+            legs := Signer_from_datum (field, Option.value !err_line ~default:1)
+                    :: !legs)
+    else (
+      legacy_seen := true;
+      legs := Signer (strip_q pkh) :: !legs)
+  in
   List.iter
     (fun (lineno, line) ->
       if !err = None then err_line := Some lineno;
       if !err = None then
         let u = String.uppercase_ascii line in
-        let toks = line_tokens line in
+        let toks = explode_tokens (line_tokens line) in
         let ut = List.map String.uppercase_ascii toks in
         if !saw_accept then (
           hit := true;
@@ -507,51 +636,97 @@ let parse_legs (src : string) : parse_result =
                       (Printf.sprintf
                          "residual SC surface: invalid AUTHORITY %S %S" tx_id
                          index))
-        | [ "REQUIRE"; "HAS_SIGNER"; _ ], [ _; _; pkh ] -> (
-            hit := true;
-            residual_seen := true;
-            if !count_seen <> None then
-              err :=
-                Some
-                  "residual SC surface: SIGNER_COUNT cannot be mixed with \
-                   legacy residual clauses"
-            else if !mint_seen then err := Some (mint_mix ())
-            else if String.uppercase_ascii pkh = "DATUM" then
-              err :=
-                Some
-                  "residual SC surface: HAS_SIGNER DATUM needs a field name \
-                   (write HAS_SIGNER DATUM.<field>)"
-            else if
-              String.starts_with ~prefix:"DATUM."
-                (String.uppercase_ascii pkh)
-            then (
-              legacy_seen := true;
-              let field = String.sub pkh 6 (String.length pkh - 6) in
-              if field = "" then
+        | [ "REQUIRE"; "HAS_SIGNER"; _ ], [ _; _; pkh ] ->
+            add_literal_signer pkh
+        | "REQUIRE" :: "HAS_SIGNER" :: "(" :: _ :: ")" :: [],
+          _ :: _ :: _ :: pkh :: _ :: [] ->
+            add_literal_signer pkh
+        | "LET" :: _ :: "=" :: _, _ :: name :: _ :: rhs -> (
+            match parse_membership_expr rhs with
+            | Some (pkh, []) ->
+                hit := true;
+                if List.exists
+                     (fun (bound, _) -> ci_equal bound name)
+                     !membership_lets then
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: duplicate LET membership \
+                          binding %S"
+                         name)
+                else membership_lets := (name, pkh) :: !membership_lets
+            | Some (_, leftover) ->
+                hit := true;
                 err :=
                   Some
-                    "residual SC surface: HAS_SIGNER DATUM. needs a field name"
-              else
-                match find_datum_field field with
-                | None ->
-                    err :=
-                      Some
-                        (Printf.sprintf
-                           "residual SC surface: unknown datum field %S; \
-                            declare it with DATUM %s AS KEYHASH"
-                           field field)
-                | Some `Time ->
-                    err :=
-                      Some
-                        (Printf.sprintf
-                           "residual SC surface: datum field %S is TIME; \
-                            HAS_SIGNER needs a KEYHASH field"
-                           field)
-                | Some `Keyhash ->
-                    legs := Signer_from_datum (field, lineno) :: !legs)
-            else (
-              legacy_seen := true;
-              legs := Signer (strip_q pkh) :: !legs))
+                    (Printf.sprintf
+                       "residual SC surface: trailing tokens after LET \
+                        membership %S"
+                       (String.concat " " leftover))
+            | None ->
+                if residual_candidate then
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: LET membership expected \
+                          HAS_SIGNER(...) or x IN ys, got %S"
+                         line)
+                else ())
+        | "IF" :: "NOT" :: _, _ :: _ :: rest -> (
+            let consume pkh leftover =
+              if not (then_reject_rest leftover) then
+                err :=
+                  Some
+                    (Printf.sprintf
+                       "residual SC surface: IF NOT membership must be \
+                        IF NOT ... THEN REJECT, got %S"
+                       line)
+              else add_literal_signer pkh
+            in
+            match parse_membership_expr rest with
+            | Some (pkh, leftover) ->
+                hit := true;
+                consume pkh leftover
+            | None ->
+                (match rest with
+                 | name :: leftover when then_reject_rest leftover ->
+                     (match lookup_membership name with
+                      | Some (_, pkh) ->
+                          hit := true;
+                          consume pkh leftover
+                      | None ->
+                          if residual_candidate then
+                            err :=
+                              Some
+                                (Printf.sprintf
+                                   "residual SC surface: IF NOT %S is not a \
+                                    HAS_SIGNER / IN binding"
+                                   name)
+                          else ())
+                 | _ ->
+                     if residual_candidate then
+                       err :=
+                         Some
+                           (Printf.sprintf
+                              "residual SC surface: unknown line (not \
+                               allowed) %S"
+                              line)
+                     else ()))
+        | "REQUIRE" :: _, _ :: rest
+          when
+            (match parse_membership_expr rest with
+             | Some (_, []) -> true
+             | _ -> false) -> (
+            match parse_membership_expr rest with
+            | Some (pkh, []) -> add_literal_signer pkh
+            | _ -> ())
+        | [ "REQUIRE"; name ], [ _; bound_name ]
+          when lookup_membership bound_name <> None -> (
+            match lookup_membership bound_name with
+            | Some (_, pkh) -> add_literal_signer pkh
+            | None ->
+                ignore name;
+                ())
         | [ "REQUIRE"; "TX_LOWER_BOUND"; ">="; "DATUM_DEADLINE" ], _ ->
             hit := true;
             residual_seen := true;

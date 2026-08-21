@@ -1,0 +1,226 @@
+open OUnit2
+
+module A = Cabol_adabasic
+module Arts = Cabol_backend.Backend_artifacts
+
+let compile src =
+  A.Surface.parse_and_compile src
+
+let artifacts src =
+  match (compile src).Cabol_backend.Compile.artifacts with
+  | Some arts -> arts
+  | None ->
+      let diags =
+        String.concat "; "
+          (List.map Cabol_backend.Diagnostic.to_string
+             (compile src).diagnostics)
+      in
+      assert_failure ("expected residual artifacts; diags=[" ^ diags ^ "]")
+
+let assert_compiles label src =
+  let arts = artifacts src in
+  assert_bool (label ^ ": non-empty UPLC") (String.length arts.uplc_text > 0);
+  arts
+
+let require_src =
+  "PROGRAM MembershipRequire\n\
+   REQUIRE HAS_SIGNER beneficiary\n\
+   ACCEPT\n"
+
+let let_if_src =
+  "PROGRAM MembershipLet\n\
+   LET ok = HAS_SIGNER(beneficiary)\n\
+   IF NOT ok THEN REJECT\n\
+   ACCEPT\n"
+
+let if_src =
+  "PROGRAM MembershipIf\n\
+   IF NOT HAS_SIGNER(beneficiary) THEN REJECT\n\
+   ACCEPT\n"
+
+let in_src =
+  "PROGRAM MembershipIn\n\
+   IF NOT (beneficiary IN signers) THEN REJECT\n\
+   ACCEPT\n"
+
+let require_paren_src =
+  "PROGRAM MembershipRequireCall\n\
+   REQUIRE HAS_SIGNER(beneficiary)\n\
+   ACCEPT\n"
+
+let test_require_has_signer_still_compiles _ =
+  ignore (assert_compiles "REQUIRE HAS_SIGNER" require_src)
+
+let test_let_if_has_signer_compiles _ =
+  ignore (assert_compiles "LET + IF NOT HAS_SIGNER" let_if_src)
+
+let test_if_not_has_signer_compiles _ =
+  ignore (assert_compiles "IF NOT HAS_SIGNER" if_src)
+
+let test_if_not_in_compiles _ =
+  ignore (assert_compiles "IF NOT (x IN ys)" in_src)
+
+let test_require_has_signer_call_compiles _ =
+  ignore (assert_compiles "REQUIRE HAS_SIGNER(...)" require_paren_src)
+
+let same_residual left right =
+  assert_equal ~printer:(fun value -> value) left.Arts.uplc_text
+    right.Arts.uplc_text;
+  (match left.residual_mode, right.residual_mode with
+   | Some Arts.Residual, Some Arts.Residual -> ()
+   | left_mode, right_mode ->
+       assert_equal left_mode right_mode)
+
+let test_let_if_matches_require_plan _ =
+  let require = artifacts require_src in
+  let let_if = artifacts let_if_src in
+  let direct_if = artifacts if_src in
+  let paren = artifacts require_paren_src in
+  same_residual require let_if;
+  same_residual require direct_if;
+  same_residual require paren
+
+let test_in_matches_require_plan _ =
+  same_residual (artifacts require_src) (artifacts in_src)
+
+let structured_max9 =
+  "CONTRACT Gate\n\
+   TARGET Cardano.PlutusV3\n\
+   TYPE Signers AS LIST OF PaymentKeyHash MAX 9\n\
+   VALIDATOR Authorize SPENDING\n\
+   PARAMETER TxSigners AS Signers\n\
+   PARAMETER RequiredSigner AS PaymentKeyHash\n\
+   REQUIRE RequiredSigner IN TxSigners\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let structured_let_if =
+  "CONTRACT Gate\n\
+   TARGET Cardano.PlutusV3\n\
+   TYPE Signers AS LIST OF PaymentKeyHash MAX 16\n\
+   VALIDATOR Authorize SPENDING\n\
+   PARAMETER TxSigners AS Signers\n\
+   PARAMETER RequiredSigner AS PaymentKeyHash\n\
+   LET ok = RequiredSigner IN TxSigners\n\
+   IF NOT ok THEN REJECT \"missing signer\"\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let structured_has_signer =
+  "CONTRACT Gate\n\
+   TARGET Cardano.PlutusV3\n\
+   VALIDATOR Authorize SPENDING\n\
+   PARAMETER Beneficiary AS PaymentKeyHash\n\
+   LET ok = HAS_SIGNER(Beneficiary)\n\
+   IF NOT ok THEN REJECT\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let check_source ~filename source =
+  match A.Basic_check.check_source ~filename source with
+  | Ok contract -> contract
+  | Error error -> assert_failure (A.Basic_check.error_to_string error)
+
+let test_max9_structured_does_not_die _ =
+  let contract = check_source ~filename:"max9.abas" structured_max9 in
+  match contract.A.Basic_core.type_declarations with
+  | [ A.Basic_core.List_declaration declaration ] ->
+      assert_equal (Z.of_int 9) declaration.max_size
+  | _ -> assert_failure "expected one Signers list declaration"
+
+let test_structured_let_if_in _ =
+  let contract = check_source ~filename:"let-if.abas" structured_let_if in
+  match contract.A.Basic_core.validators with
+  | [ validator ] ->
+      (match validator.body with
+       | { node = A.Basic_core.Bind _; _ }
+         :: { node = A.Basic_core.If _; _ }
+         :: { node = A.Basic_core.Accept; _ } :: _ -> ()
+       | _ -> assert_failure "expected LET, IF NOT, ACCEPT")
+  | _ -> assert_failure "expected one validator"
+
+let test_structured_has_signer_let_if _ =
+  let contract =
+    check_source ~filename:"has-signer-let.abas" structured_has_signer
+  in
+  match contract.A.Basic_core.validators with
+  | [ validator ] ->
+      (match validator.body with
+       | { node = A.Basic_core.Bind (_, expr); _ } :: _ ->
+           (match expr.node with
+            | A.Basic_core.Transaction_signed_by _ -> ()
+            | _ ->
+                assert_failure
+                  "HAS_SIGNER must lower to Transaction_signed_by")
+       | _ -> assert_failure "expected LET binding of HAS_SIGNER")
+  | _ -> assert_failure "expected one validator"
+
+let test_structured_eval_in _ =
+  let contract = check_source ~filename:"eval-in.abas" structured_max9 in
+  let signers elements =
+    A.Basic_eval.List
+      { type_name = "Signers";
+        elements = List.map (fun value -> A.Basic_eval.PaymentKeyHash value)
+          elements;
+        max_size = Z.of_int 9 }
+  in
+  match
+    A.Basic_eval.evaluate_validator contract ~validator:"authorize"
+      [ signers [ "a"; "b"; "beneficiary" ];
+        A.Basic_eval.PaymentKeyHash "beneficiary" ]
+  with
+  | Ok { decision = A.Basic_eval.Accepted; _ } -> ()
+  | Ok { decision = A.Basic_eval.Rejected message; _ } ->
+      assert_failure ("expected acceptance, got " ^ message)
+  | Error error -> assert_failure (A.Basic_eval.error_to_string error)
+
+let test_fc01_max8_still_compiles _ =
+  let source =
+    "CONTRACT Fc01Vesting\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE Signers AS LIST OF PaymentKeyHash MAX 8\n\
+     VALIDATOR Claim SPENDING\n\
+     PARAMETER TxSigners AS Signers\n\
+     PARAMETER Beneficiary AS PaymentKeyHash\n\
+     PARAMETER TxValidityLower AS PosixTime\n\
+     PARAMETER Deadline AS PosixTime\n\
+     REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\n\
+     REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  match
+    A.Basic_fc01_residual.compile_source ~filename:"fc01-max8.abas"
+      ~source ~beneficiary:(Bytes.of_string "beneficiary")
+      ~deadline:(Z.of_int 100)
+  with
+  | Error error ->
+      assert_failure (A.Basic_fc01_residual.error_to_string error)
+  | Ok compiled ->
+      assert_equal 8
+        (A.Basic_fc01_residual.artifact_evidence compiled).max_signatories
+
+let suite =
+  "membership_expression"
+  >::: [ "REQUIRE HAS_SIGNER still compiles"
+         >:: test_require_has_signer_still_compiles;
+         "LET + IF NOT HAS_SIGNER compiles" >:: test_let_if_has_signer_compiles;
+         "IF NOT HAS_SIGNER compiles" >:: test_if_not_has_signer_compiles;
+         "IF NOT (x IN ys) compiles" >:: test_if_not_in_compiles;
+         "REQUIRE HAS_SIGNER(...) compiles"
+         >:: test_require_has_signer_call_compiles;
+         "LET/IF residual plan matches REQUIRE HAS_SIGNER"
+         >:: test_let_if_matches_require_plan;
+         "IN residual plan matches REQUIRE HAS_SIGNER"
+         >:: test_in_matches_require_plan;
+         "MAX 9 structured list is admitted" >:: test_max9_structured_does_not_die;
+         "structured LET/IF IN" >:: test_structured_let_if_in;
+         "structured HAS_SIGNER LET" >:: test_structured_has_signer_let_if;
+         "structured IN evaluates" >:: test_structured_eval_in;
+         "FC01 MAX 8 still compiles" >:: test_fc01_max8_still_compiles ]
+
+let () = run_test_tt_main suite

@@ -68,9 +68,9 @@ let parse_live_iterable ~for_token rest =
           else
             error_at bound.span "ABAS-A4G-BOUND-NEGATIVE"
               "transaction output bound must be positive"
-        else if Z.gt value (Z.of_int 8) then
+        else if not (Z.fits_int value) then
           error_at bound.span "ABAS-A4G-BOUND-TOO-LARGE"
-            "transaction output bound must not exceed 8"
+            "transaction output bound is outside the supported integer range"
         else
           Ok
             ({ node = Transaction_outputs (value, bound.span);

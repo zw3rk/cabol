@@ -6,7 +6,7 @@ let precedence (node : expr_node) =
   | Transaction_outputs _
   | Field_projection _ | Parenthesized _ ->
       6
-  | Unary _ -> 5
+  | Unary _ | Membership _ -> 5
   | Binary ((Multiply | Divide), _, _) -> 4
   | Binary ((Add | Subtract), _, _) -> 3
   | Binary ((Equal | Not_equal | Less | Less_equal | Greater | Greater_equal), _, _) ->
@@ -31,6 +31,7 @@ let binary_operator = function
 let unary_operator = function
   | Negate -> "-"
   | Positive -> "+"
+  | Not -> "NOT "
 
 let quote_string value =
   "\"" ^ String.concat "\"\"" (String.split_on_char '"' value) ^ "\""
@@ -62,6 +63,14 @@ let rec expression ?(parent_precedence = 0) (value : expr) =
           else expression inner
         in
         unary_operator operator ^ inner_text
+    | Membership (element, collection) ->
+        let left_text = expression ~parent_precedence:own_precedence element in
+        let right_needs_parens = precedence collection.node <= own_precedence in
+        let right_text =
+          if right_needs_parens then "(" ^ expression collection ^ ")"
+          else expression collection
+        in
+        left_text ^ " IN " ^ right_text
     | Binary (operator, left, right) ->
         let left_text =
           expression ~parent_precedence:own_precedence left
@@ -147,11 +156,29 @@ and statement_lines level (statement : statement) =
   | Sum_into (value, name) ->
       [ indent level ("SUM " ^ expression value ^ " INTO " ^ name.spelling) ]
   | If (condition, then_block, else_block) ->
-      indent level ("IF " ^ expression condition ^ " THEN")
-      :: block_lines (level + 1) then_block
-      @ [ indent level "ELSE" ]
-      @ block_lines (level + 1) else_block
-      @ [ indent level "END IF" ]
+      (match then_block.items, else_block.items with
+       | [ Statement then_statement ], [] ->
+           (match then_statement.node with
+            | Accept | Reject _ | Require _ ->
+                [ indent level
+                    ("IF " ^ expression condition ^ " THEN "
+                     ^ String.concat " "
+                         (statement_lines 0 then_statement
+                          |> List.map String.trim)) ]
+            | _ ->
+                indent level ("IF " ^ expression condition ^ " THEN")
+                :: block_lines (level + 1) then_block
+                @ [ indent level "END IF" ])
+       | _, [] ->
+           indent level ("IF " ^ expression condition ^ " THEN")
+           :: block_lines (level + 1) then_block
+           @ [ indent level "END IF" ]
+       | _ ->
+           indent level ("IF " ^ expression condition ^ " THEN")
+           :: block_lines (level + 1) then_block
+           @ [ indent level "ELSE" ]
+           @ block_lines (level + 1) else_block
+           @ [ indent level "END IF" ])
   | Select (scrutinee, cases, otherwise) ->
       indent level ("SELECT CASE " ^ expression scrutinee)
       :: List.concat_map

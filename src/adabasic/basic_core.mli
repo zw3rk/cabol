@@ -102,6 +102,7 @@ type function_signature = {
 type unary_operator =
   | Negate
   | Positive
+  | Not
 
 type binary_operator =
   | Multiply
