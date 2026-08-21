@@ -23,7 +23,7 @@
 % before optimisation, so the route is chosen first and the size recorded.
 
 authorized: ["a1"; "a2"; "a3"]
-signed: authorized in tx.signatories
+signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags
 enough: count >= 2

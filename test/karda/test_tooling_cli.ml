@@ -25,37 +25,37 @@ let karda_exe =
   find (Filename.dirname executable)
 
 let fc01_source =
-  "credentials: credential' tx.outputs.address\n\
-   matches: credentials = datum.beneficiary\n\
-   selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = datum`beneficiary\n\
+   selected: tx`outputs`value where matches\n\
    paid: +/ selected\n\
    paid_lovelace: lovelace' paid\n\
-   paid_enough: paid_lovelace >= datum.amount\n\
-   unlocked: tx.validity.from >= datum.deadline\n\
+   paid_enough: paid_lovelace >= datum`amount\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
    claim_ok: paid_enough & unlocked\n\
    require[\"vesting claim failed\"] claim_ok"
 
 let fc03_source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
-   signed: authorized in tx.signatories\n\
+   signed: authorized in tx`signatories\n\
    votes: int' signed\n\
    count: +/ votes\n\
    enough: count >= 2\n\
    require[\"at least two authorized signers\"] enough"
 
 let fc05_source =
-  "credentials: credential' tx.outputs.address\n\
-matches: credentials = datum.beneficiary\n\
-selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+matches: credentials = datum`beneficiary\n\
+selected: tx`outputs`value where matches\n\
 paid: +/ selected\n\
 paid_lovelace: lovelace' paid\n\
-beneficiary_signed: datum.beneficiary in tx.signatories\n\
-custodian_signed: datum.custodian in tx.signatories\n\
-paid_enough: paid_lovelace >= datum.amount\n\
-unlocked: tx.validity.from >= datum.deadline\n\
+beneficiary_signed: datum`beneficiary in tx`signatories\n\
+custodian_signed: datum`custodian in tx`signatories\n\
+paid_enough: paid_lovelace >= datum`amount\n\
+unlocked: tx`validity`from >= datum`deadline\n\
 claim_ok: beneficiary_signed & unlocked & paid_enough\n\
-claim_action: redeemer.action = \"CLAIM\"\n\
-cancel_action: redeemer.action = \"CANCEL\"\n\
+claim_action: redeemer`action = \"CLAIM\"\n\
+cancel_action: redeemer`action = \"CANCEL\"\n\
 claim_selected: claim_action & claim_ok\n\
 cancel_selected: cancel_action & custodian_signed\n\
 authorized: claim_selected | cancel_selected\n\
@@ -712,7 +712,7 @@ let test_anti_inference_and_located_errors _ctx =
   assert_equal 1 wrong_status;
   assert_contains "wrong flagship module error" "KARD-E" wrong_stderr;
   let malformed_status, _stdout, malformed_stderr =
-    run ~source:{|credentials: credential' tx.outputs.address
+    run ~source:{|credentials: credential' tx`outputs`address
 require[|} "plan"
       [ "bad.karda"; "--flagship"; "fc01"; "--guard-id"; "x"; "--maximum"; "8";
         "--beneficiary"; "b"; "--minimum"; "5"; "--deadline"; "10" ]
@@ -723,7 +723,7 @@ require[|} "plan"
   let shape_status, _stdout, shape_stderr =
     run ~source:(String.concat "\n"
       [ "authorized: [\"alice\"; \"bob\"]";
-        "signed: authorized in tx.signatories"; "votes: int' signed";
+        "signed: authorized in tx`signatories"; "votes: int' signed";
         (* Over-cardinality, not zero: zero is a legal 0-of-N threshold now.
            This case exists to exercise a located KARD-E2212, and 3-of-2 still
            does that. *)

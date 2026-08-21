@@ -19,7 +19,7 @@ let contains ~needle haystack =
 
 let source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
-   signed: authorized in tx.signatories\n\
+   signed: authorized in tx`signatories\n\
    votes: int' signed\n\
    count: +/ votes\n\
    enough: count >= 2\n\
@@ -28,7 +28,7 @@ let source =
 let zero_source =
   String.concat "\n"
     [ "authorized: [\"alice\"; \"bob\"]";
-      "signed: authorized in tx.signatories";
+      "signed: authorized in tx`signatories";
       "votes: int' signed";
       "count: +/ votes";
       "enough: count >= 0";
@@ -377,17 +377,17 @@ let test_source_validation_and_bounds _ =
   assert_lower_error "KARD-E2212"
     (String.concat "\n"
        [ "authorized: [\"alice\"; \"bob\"]";
-         "signed: authorized in tx.signatories"; "votes: int' signed";
+         "signed: authorized in tx`signatories"; "votes: int' signed";
          "count: +/ votes"; "enough: count >= -1"; "require[\"x\"] enough" ]);
   assert_lower_error "KARD-E2212"
     (String.concat "\n"
        [ "authorized: [\"alice\"; \"bob\"]";
-         "signed: authorized in tx.signatories"; "votes: int' signed";
+         "signed: authorized in tx`signatories"; "votes: int' signed";
          "count: +/ votes"; "enough: count >= 3"; "require[\"x\"] enough" ]);
   let many =
     String.concat "\n"
       [ "authorized: [\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"]";
-        "signed: authorized in tx.signatories"; "votes: int' signed";
+        "signed: authorized in tx`signatories"; "votes: int' signed";
         "count: +/ votes"; "enough: count >= 0"; "require[\"x\"] enough" ]
   in
   assert_error "KARD-E2214"
@@ -399,7 +399,7 @@ let test_source_validation_and_bounds _ =
        ~maximum:(Z.of_string "999999999999999999999999999999") ~signers:[] source);
   assert_lower_error "KARD-E2212"
     (String.concat "\n"
-       [ "authorized: [\"alice\"]"; "signed: authorized in tx.signatories";
+       [ "authorized: [\"alice\"]"; "signed: authorized in tx`signatories";
          "votes: int' signed"; "count: +/ votes";
          "enough: count >= 999999999999999999999999999999";
          "require[\"x\"] enough" ])
@@ -431,7 +431,7 @@ let test_strict_guard_extraction _ =
   | Error error -> assert_failure (S.string_of_parse_error error)
   | Ok program ->
       (match T.fc03_schema ~guard_id:"fc03-signers"
-               ~source:"tx.signatories length" ~maximum:(Z.of_int 3) with
+               ~source:"tx.signatories length" ~maximum:(Z.of_int 3) () with
        | Error error -> assert_failure (T.string_of_schema_error error)
        | Ok schema ->
            (match T.validate_plan_program ~schema program with

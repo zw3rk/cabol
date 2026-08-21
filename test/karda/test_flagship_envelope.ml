@@ -20,37 +20,37 @@ type scenario = {
 }
 
 let source_fc01 =
-  "credentials: credential' tx.outputs.address\n\
-   matches: credentials = datum.beneficiary\n\
-   selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = datum`beneficiary\n\
+   selected: tx`outputs`value where matches\n\
    paid: +/ selected\n\
    paid_lovelace: lovelace' paid\n\
-   paid_enough: paid_lovelace >= datum.amount\n\
-   unlocked: tx.validity.from >= datum.deadline\n\
+   paid_enough: paid_lovelace >= datum`amount\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
    claim_ok: paid_enough & unlocked\n\
    require[\"vesting claim failed\"] claim_ok"
 
 let source_fc03 =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
-   signed: authorized in tx.signatories\n\
+   signed: authorized in tx`signatories\n\
    votes: int' signed\n\
    count: +/ votes\n\
    enough: count >= 2\n\
    require[\"at least two authorized signers\"] enough"
 
 let source_fc05 =
-  "credentials: credential' tx.outputs.address\n\
-matches: credentials = datum.beneficiary\n\
-selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+matches: credentials = datum`beneficiary\n\
+selected: tx`outputs`value where matches\n\
 paid: +/ selected\n\
 paid_lovelace: lovelace' paid\n\
-beneficiary_signed: datum.beneficiary in tx.signatories\n\
-custodian_signed: datum.custodian in tx.signatories\n\
-paid_enough: paid_lovelace >= datum.amount\n\
-unlocked: tx.validity.from >= datum.deadline\n\
+beneficiary_signed: datum`beneficiary in tx`signatories\n\
+custodian_signed: datum`custodian in tx`signatories\n\
+paid_enough: paid_lovelace >= datum`amount\n\
+unlocked: tx`validity`from >= datum`deadline\n\
 claim_ok: beneficiary_signed & unlocked & paid_enough\n\
-claim_action: redeemer.action = \"CLAIM\"\n\
-cancel_action: redeemer.action = \"CANCEL\"\n\
+claim_action: redeemer`action = \"CLAIM\"\n\
+cancel_action: redeemer`action = \"CANCEL\"\n\
 claim_selected: claim_action & claim_ok\n\
 cancel_selected: cancel_action & custodian_signed\n\
 authorized: claim_selected | cancel_selected\n\

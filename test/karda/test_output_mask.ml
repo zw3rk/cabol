@@ -17,9 +17,9 @@ let contains ~needle haystack =
   needle_length = 0 || search 0
 
 let source =
-  "credentials: credential' tx.outputs.address\n\
-   matches: credentials = datum.beneficiary\n\
-   selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = datum`beneficiary\n\
+   selected: tx`outputs`value where matches\n\
    paid: +/ selected"
 
 let fixture_bound =
@@ -28,7 +28,7 @@ let fixture_bound =
 
 let schema_with_maximum maximum =
   match T.output_mask_schema ~guard_id:"g" ~source:"fixture"
-          ~maximum:(Z.of_int maximum) with
+          ~maximum:(Z.of_int maximum) () with
   | Ok schema -> schema
   | Error error -> assert_failure (T.string_of_schema_error error)
 
@@ -175,7 +175,7 @@ let test_ir _ =
         [ "PaidTo"; "paid-to"; "FC01"; "SignerCount" ]
 
 let test_negative_bound _ =
-  match T.output_mask_schema ~guard_id:"g" ~source:"fixture" ~maximum:(Z.of_int (-1)) with
+  match T.output_mask_schema ~guard_id:"g" ~source:"fixture" ~maximum:(Z.of_int (-1)) () with
   | Ok _ -> assert_failure "negative output bound must be rejected"
   | Error error -> assert_equal "KARD-E2300" error.code
 
@@ -219,8 +219,8 @@ let equality_schema () =
        [ "other"; "items" ] T.Integer
 
 let test_schema_isolation_and_scalar_projection _ =
-  (match check_expr T.default_schema "datum.beneficiary" with
-  | Ok _ -> assert_failure "default schema leaked datum.beneficiary"
+  (match check_expr T.default_schema "datum`beneficiary" with
+  | Ok _ -> assert_failure "default schema leaked datum`beneficiary"
   | Error error -> assert_equal "KARD-E2001" error.code);
   let schema =
    match T.add_scalar_projection T.default_schema
@@ -237,56 +237,65 @@ let test_schema_isolation_and_scalar_projection _ =
   | Ok _ -> assert_failure "scalar/array conflict accepted"
   | Error error -> assert_equal "KARD-E2004" error.code);
   (match T.output_mask_schema ~guard_id:"g" ~source:"fixture"
-          ~maximum:(Z.of_int 3) with
+          ~maximum:(Z.of_int 3) () with
   | Error error -> assert_failure (T.string_of_schema_error error)
   | Ok schema ->
-      (match check_expr schema "datum.beneficiary" with
+      (match check_expr schema "datum`beneficiary" with
        | Ok { T.typ = T.Scalar T.Payment_key_hash; _ } -> ()
        | Ok _ -> assert_failure "beneficiary is not scalar"
        | Error error -> assert_failure (T.string_of_error error)))
 
 let test_equality_and_mask_adversarial_types _ =
   let schema = equality_schema () in
-  assert_type_error schema "KARD-E2304" "datum.beneficiary = values.items";
-  assert_type_error schema "KARD-E2304" "datum.beneficiary = datum.beneficiary";
-  assert_type_error schema "KARD-E2304" "values.items = values.items";
-  assert_type_error schema "KARD-E2304" "other.items = datum.beneficiary";
-  assert_type_error schema "KARD-E2304" "tx.outputs.value = datum.beneficiary";
+  assert_type_error schema "KARD-E2304" "datum`beneficiary = values`items";
+  assert_type_error schema "KARD-E2304" "datum`beneficiary = datum`beneficiary";
+  assert_type_error schema "KARD-E2304" "values`items = values`items";
+  assert_type_error schema "KARD-E2304" "other`items = datum`beneficiary";
+  assert_type_error schema "KARD-E2304" "tx`outputs`value = datum`beneficiary";
   let add schema path element axis bound =
    match T.add_projection schema ~path ~element ~axis ~bound with
    | Ok schema -> schema
    | Error error -> assert_failure (T.string_of_schema_error error)
   in
-  assert_type_error T.default_schema "KARD-E2301"
-    "credential' tx.outputs.address";
+  (match check_expr T.default_schema "credential' tx`outputs`address" with
+   | Ok
+       { T.typ =
+           T.Option_array
+             (T.Payment_key_hash, { T.axis = T.Output; bound = T.Unbounded });
+         _ } -> ()
+   | Ok checked ->
+       assert_failure
+         ("unbounded credential' has the wrong type: "
+          ^ T.string_of_type checked.typ)
+   | Error error -> assert_failure (T.string_of_error error));
   let signer_addresses =
     add T.default_schema [ "signer"; "addresses" ] T.Address T.Signer
       (dynamic "addresses")
   in
   assert_type_error signer_addresses "KARD-E2302"
-    "credential' signer.addresses";
+    "credential' signer`addresses";
   let output_integers =
     add T.default_schema [ "output"; "integers" ] T.Integer T.Output
       (dynamic "integers")
   in
   assert_type_error output_integers "KARD-E2303"
-    "credential' output.integers";
+    "credential' output`integers";
   let signer_keys =
     add schema [ "signer"; "keys" ] T.Payment_key_hash T.Signer
       (dynamic "eq")
   in
   assert_type_error signer_keys "KARD-E2304"
-    "signer.keys = datum.beneficiary";
+    "signer`keys = datum`beneficiary";
   let mask_schema =
    add (add T.default_schema [ "source"; "items" ] T.Value T.Output (dynamic "mask"))
      [ "mask"; "items" ] T.Boolean T.Output (dynamic "mask")
   in
-  (match check_expr mask_schema "source.items where mask.items" with
+  (match check_expr mask_schema "source`items where mask`items" with
   | Ok { T.typ = T.Shaped_array (T.Value, _); _ } -> ()
   | Ok _ -> assert_failure "valid mask has wrong type"
   | Error error -> assert_failure (T.string_of_error error));
   let reject_mask schema =
-   match check_expr schema "source.items where mask.items" with
+   match check_expr schema "source`items where mask`items" with
    | Ok _ -> assert_failure "invalid mask accepted"
    | Error error -> assert_equal "KARD-E2305" error.code
   in
@@ -300,7 +309,7 @@ let test_equality_and_mask_adversarial_types _ =
      (add (add T.default_schema [ "source"; "items" ] T.Value T.Output
              (T.Static (Z.of_int 3)))
         [ "mask"; "items" ] T.Boolean T.Output (T.Static (Z.of_int 3)))
-     "source.items where mask.items" with
+     "source`items where mask`items" with
    | Ok { T.typ = T.Shaped_array (T.Value, _); _ } -> ()
    | Ok _ -> assert_failure "same Static mask has wrong type"
    | Error error -> assert_failure (T.string_of_error error));
@@ -323,16 +332,16 @@ let test_parser_matrix _ =
            (Printf.sprintf "%s: expected column %d, got %d" text column
               error.span.start_pos.column)
   in
-  reject "x: int ' tx.outputs.value" 1 8;
-  reject "x: credential ' tx.outputs.address" 1 15;
-  reject "x: int' tx.outputs.value =" 1 26;
-  reject "x: = tx.outputs.value" 1 6;
-  reject "x: tx.outputs.value == 1" 1 21;
-  reject "x: tx.outputs.value = = 1" 1 25;
-  reject "x: tx.outputs.value where" 1 25;
-  reject "x: tx.outputs.value where tx.outputs.value where x" 1 44;
-  reject "x: tx.outputs.value +/" 1 21;
-  reject "x: tx.outputs.value trailing" 1 21;
+  reject "x: int ' tx`outputs`value" 1 8;
+  reject "x: credential ' tx`outputs`address" 1 15;
+  reject "x: int' tx`outputs`value =" 1 26;
+  reject "x: = tx`outputs`value" 1 6;
+  reject "x: tx`outputs`value == 1" 1 21;
+  reject "x: tx`outputs`value = = 1" 1 25;
+  reject "x: tx`outputs`value where" 1 25;
+  reject "x: tx`outputs`value where tx`outputs`value where x" 1 44;
+  reject "x: tx`outputs`value +/" 1 21;
+  reject "x: tx`outputs`value trailing" 1 21;
   List.iter
    (fun text ->
       match S.parse text with
@@ -341,10 +350,10 @@ let test_parser_matrix _ =
           assert_equal (S.pretty program) (S.pretty (match S.parse (S.pretty program) with
             | Ok reparsed -> reparsed
             | Error error -> assert_failure (S.string_of_parse_error error))))
-   [ "x: credential' tx.outputs.address";
-     "x: tx.outputs.value = datum.beneficiary";
-     "x: tx.outputs.value where tx.outputs.mask";
-     "x: +/ tx.outputs.value" ]
+   [ "x: credential' tx`outputs`address";
+     "x: tx`outputs`value = datum`beneficiary";
+     "x: tx`outputs`value where tx`outputs`mask";
+     "x: +/ tx`outputs`value" ]
 
 let shifted_span span =
   { S.start_pos =

@@ -4,7 +4,7 @@
 % and still decides on-chain; it simply imposes nothing.
 %
 % Written as a 0-of-1 threshold, which is how this array language says "no
-% condition" while remaining a genuine residual: it projects tx.signatories,
+% condition" while remaining a genuine residual: it projects tx`signatories,
 % tests membership, counts the hits and compares. `count >= 0` is vacuously
 % true, but the comparison is performed on-chain over real context data.
 %
@@ -17,7 +17,7 @@
 % ScriptContext that is not Spending.
 
 authorized: ["ben"]
-signed: authorized in tx.signatories
+signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags
 ok: count >= 0

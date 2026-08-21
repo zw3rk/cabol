@@ -71,7 +71,7 @@ let lower_source ~guard_id ~source_guard ~maximum source =
   | Error parse -> error "KARD-E2000" parse.span parse.message
   | Ok program ->
       let span = first_span program in
-      (match T.output_mask_schema ~guard_id ~source:source_guard ~maximum with
+      (match T.output_mask_schema ~guard_id ~source:source_guard ~maximum () with
        | Error schema ->
            error schema.code span schema.message
        | Ok schema ->

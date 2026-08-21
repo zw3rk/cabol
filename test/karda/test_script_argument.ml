@@ -29,8 +29,8 @@ let vesting_source =
    datum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
    redeemer: _\n\
    \n\
-   signed:   datum.beneficiary in tx.signatories\n\
-   unlocked: tx.validity.from >= datum.deadline\n\
+   signed:   datum`beneficiary in tx`signatories\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
    require[\"vesting claim failed\"] signed & unlocked"
 
 let redeemer_source =
@@ -39,7 +39,7 @@ let redeemer_source =
    datum: _\n\
    redeemer: [claimant: PaymentKeyHash]\n\
    \n\
-   signed: redeemer.claimant in tx.signatories\n\
+   signed: redeemer`claimant in tx`signatories\n\
    require[\"claim\"] signed"
 
 let minting_source =
@@ -47,7 +47,7 @@ let minting_source =
    purpose: minting\n\
    redeemer: [claimant: PaymentKeyHash]\n\
    \n\
-   signed: redeemer.claimant in tx.signatories\n\
+   signed: redeemer`claimant in tx`signatories\n\
    require[\"authorized minter\"] signed"
 
 let artifacts_of (outcome : Cabol_backend.Compile.compile_outcome) =
@@ -152,8 +152,8 @@ let expect_diagnostic src ~code ~line =
     is the compatibility the work order asks to keep proving. *)
 let test_old_sources_still_compile _ =
   let old_source =
-    "signed: datum.beneficiary in tx.signatories\n\
-     unlocked: tx.validity.from >= datum.deadline\n\
+    "signed: datum`beneficiary in tx`signatories\n\
+     unlocked: tx`validity`from >= datum`deadline\n\
      ok: signed & unlocked\n\
      require[\"vesting claim failed\"] ok"
   in
@@ -173,14 +173,14 @@ let test_missing_version_is_located _ =
     "purpose: spending\n\
      datum: _\n\
      redeemer: _\n\
-     signed: \"ben\" in tx.signatories\n\
+     signed: \"ben\" in tx`signatories\n\
      require[\"x\"] signed"
     ~code:"KARD-E2501" ~line:1;
   expect_diagnostic
     "datum: [beneficiary: PaymentKeyHash]\n\
      plutus: v3\n\
      redeemer: _\n\
-     require[\"x\"] datum.beneficiary in tx.signatories"
+     require[\"x\"] datum`beneficiary in tx`signatories"
     ~code:"KARD-E2505" ~line:1
 
 (** The seam is real: a source declaring V1 or V2 reaches the backend with
@@ -196,7 +196,7 @@ let test_v1_v2_surface_backend_refusal _ =
            purpose: spending\n\
            datum: _\n\
            redeemer: _\n\
-           signed: \"ben\" in tx.signatories\n\
+           signed: \"ben\" in tx`signatories\n\
            require[\"x\"] signed"
           version
       in
@@ -219,7 +219,7 @@ let test_v1_v2_surface_backend_refusal _ =
                            purpose: spending\n\
                            datum: _\n\
                            redeemer: _\n\
-                           signed: \"ben\" in tx.signatories\n\
+                           signed: \"ben\" in tx`signatories\n\
                            require[\"x\"] signed"))
 
 (** The purpose narrows ScriptInfo: the datum lives in its Spending variant,
@@ -231,14 +231,14 @@ let test_minting_cannot_name_the_datum _ =
      purpose: minting\n\
      datum: [beneficiary: PaymentKeyHash]\n\
      redeemer: [claimant: PaymentKeyHash]\n\
-     require[\"x\"] redeemer.claimant in tx.signatories"
+     require[\"x\"] redeemer`claimant in tx`signatories"
     ~code:"KARD-E2506" ~line:3;
   expect_diagnostic
     "plutus: v3\n\
      purpose: minting\n\
      redeemer: [claimant: PaymentKeyHash]\n\
-     signed: redeemer.claimant in tx.signatories\n\
-     ok: signed & (datum.beneficiary in tx.signatories)\n\
+     signed: redeemer`claimant in tx`signatories\n\
+     ok: signed & (datum`beneficiary in tx`signatories)\n\
      require[\"x\"] ok"
     ~code:"KARD-E2506" ~line:5
 
@@ -251,7 +251,7 @@ let test_ignore_marker_and_use_check _ =
      purpose: spending\n\
      datum: _\n\
      redeemer: _\n\
-     signed: datum.beneficiary in tx.signatories\n\
+     signed: datum`beneficiary in tx`signatories\n\
      require[\"x\"] signed"
     ~code:"KARD-E2510" ~line:5;
   expect_diagnostic
@@ -259,7 +259,7 @@ let test_ignore_marker_and_use_check _ =
      purpose: spending\n\
      datum: [beneficiary: PaymentKeyHash]\n\
      redeemer: _\n\
-     signed: datum.custodian in tx.signatories\n\
+     signed: datum`custodian in tx`signatories\n\
      require[\"x\"] signed"
     ~code:"KARD-E2510" ~line:5;
   expect_diagnostic
@@ -267,7 +267,7 @@ let test_ignore_marker_and_use_check _ =
      purpose: spending\n\
      datum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
      redeemer: _\n\
-     signed: datum.beneficiary in tx.signatories\n\
+     signed: datum`beneficiary in tx`signatories\n\
      require[\"x\"] signed"
     ~code:"KARD-E2509" ~line:3;
   expect_diagnostic
@@ -275,7 +275,7 @@ let test_ignore_marker_and_use_check _ =
      purpose: spending\n\
      datum: _\n\
      redeemer: [claimant: PaymentKeyHash]\n\
-     require[\"x\"] \"ben\" in tx.signatories"
+     require[\"x\"] \"ben\" in tx`signatories"
     ~code:"KARD-E2509" ~line:4
 
 (** A minting source that ignores the redeemer is refused: nothing else in
@@ -286,7 +286,7 @@ let test_minting_must_read_its_redeemer _ =
     "plutus: v3\n\
      purpose: minting\n\
      redeemer: _\n\
-     require[\"x\"] \"ben\" in tx.signatories"
+     require[\"x\"] \"ben\" in tx`signatories"
     ~code:"KARD-E2512" ~line:3
 
 (** The body of a header source belongs to this route: a leg it cannot
@@ -297,8 +297,8 @@ let test_unrecognised_leg_is_located _ =
      purpose: spending\n\
      datum: _\n\
      redeemer: _\n\
-     early: \"ben\" in tx.signatories\n\
-     late: \"cust\" in tx.signatories\n\
+     early: \"ben\" in tx`signatories\n\
+     late: \"cust\" in tx`signatories\n\
      require[\"x\"] early | late"
     ~code:"KARD-E2511" ~line:7;
   expect_diagnostic
@@ -306,8 +306,8 @@ let test_unrecognised_leg_is_located _ =
      purpose: spending\n\
      datum: _\n\
      redeemer: _\n\
-     require[\"x\"] \"ben\" in tx.signatories\n\
-     require[\"y\"] \"cust\" in tx.signatories"
+     require[\"x\"] \"ben\" in tx`signatories\n\
+     require[\"y\"] \"cust\" in tx`signatories"
     ~code:"KARD-E2511" ~line:5
 
 (** A declaration after the program has started is a mistake on its own
@@ -318,7 +318,7 @@ let test_declaration_after_program_is_located _ =
      purpose: spending\n\
      datum: _\n\
      redeemer: _\n\
-     signed: \"ben\" in tx.signatories\n\
+     signed: \"ben\" in tx`signatories\n\
      purpose: minting\n\
      require[\"x\"] signed"
     ~code:"KARD-E2504" ~line:6
@@ -419,8 +419,8 @@ let test_both_ignored_compile _ =
           purpose: spending\n\
           datum: _\n\
           redeemer: _\n\
-          signed: \"ben\" in tx.signatories\n\
-          unlocked: tx.validity.from >= 1000\n\
+          signed: \"ben\" in tx`signatories\n\
+          unlocked: tx`validity`from >= 1000\n\
           require[\"x\"] signed & unlocked")
   in
   accepts arts

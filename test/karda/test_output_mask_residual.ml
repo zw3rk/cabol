@@ -10,9 +10,9 @@ module Arts = Cabol_backend.Backend_artifacts
 module Cps = Cabol_cps.Cps_ast
 
 let source =
-  "credentials: credential' tx.outputs.address\n\
-   matches: credentials = datum.beneficiary\n\
-   selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = datum`beneficiary\n\
+   selected: tx`outputs`value where matches\n\
    paid: +/ selected"
 
 let path = "examples/karda/k3c-output-mask.karda"

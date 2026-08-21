@@ -175,9 +175,7 @@ let check_bound ?(span = point) bound cardinality =
         (Some maximum, Typed.string_of_bound bound)
   in
   match maximum with
-  | None ->
-      error ~span "KARD-E2108"
-        "guarded operation requires a static or dynamic array bound"
+  | None -> Ok ()
   | Some maximum ->
       if Z.sign maximum < 0 then
         error ~span "KARD-E2113"

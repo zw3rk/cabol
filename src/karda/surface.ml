@@ -689,11 +689,6 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
 
 module Fragment = Cabol_backend.Residual_sc_fragment
 
-(** FC04 bound: the same eight-element ceiling the other bounded Karda walks
-    use, so an over-long mint Value or input list rejects rather than being
-    truncated. *)
-let mint_bound = 8
-
 (** Compile the FC04 minting legs into one residual.
 
     The legs compose through the fragment success continuation, so
@@ -724,7 +719,7 @@ let compile_minting_legs ~path ~residual_mode (legs : vector_sc_legs) :
     | Some (line, _) ->
         get
           (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-             ~max_policies:mint_bound ~site:(site "fc04-mint-one" line)
+             ?max_policies:None ~site:(site "fc04-mint-one" line)
              ~reject:"karda: policy must mint exactly one token"
              ~success:inner)
   in
@@ -734,7 +729,7 @@ let compile_minting_legs ~path ~residual_mode (legs : vector_sc_legs) :
     | Some (line, _, tx_id, index) ->
         get
           (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
              ~site:(site "fc04-authority" line)
              ~reject:"karda: authority reference must be spent exactly once"
              ~success:inner)
@@ -1019,14 +1014,10 @@ let contains_ci hay needle =
   nn = 0 || scan 0
 
 let public_fc03_guard_id = "karda-public-fc03"
-let public_fc03_maximum = Z.of_int 8
 let public_fc03_default_path = "karda-surface.karda"
 let public_fc01_guard_id = "karda-public-fc01"
-let public_fc01_maximum = Z.of_int 8
 let public_fc05_output_guard_id = "karda-public-fc05-outputs"
 let public_fc05_signer_guard_id = "karda-public-fc05-signers"
-let public_fc05_output_maximum = Z.of_int 8
-let public_fc05_signer_maximum = Z.of_int 8
 
 type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Unsupported ]
 
@@ -1038,8 +1029,8 @@ type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Unsupported ]
 let family_policy_of (program : Syntax.program) : Family_policy.legs option =
   match
     Typed.family_policy_schema ~guard_id:"karda-family-policy"
-      ~source:"tx.signatories length" ~maximum:(Z.of_int 8)
-  with
+      ~source:"tx.signatories length"
+  () with
   | Error _ -> None
   | Ok schema -> (
       match Typed.check_program ~schema program with
@@ -1161,7 +1152,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
             | Some specialization ->
                 (match
                    Fc01_live.lower_source ~path ~guard_id:public_fc01_guard_id
-                     ~maximum:public_fc01_maximum ~specialization src
+                     ~specialization src
                  with
                  | Error error ->
                      raise (Invalid_argument (Fc01_live.string_of_error error))
@@ -1174,8 +1165,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                             diagnostics = [] })))
        | `Fc03 ->
         (match
-           Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
-             ~maximum:public_fc03_maximum src
+           Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id src
          with
          | Error error -> raise (Invalid_argument (Fc03_live.string_of_error error))
          | Ok plan ->
@@ -1199,8 +1189,6 @@ let compile_without_header ?(name = "Karda-surface-residual")
                    Fc05_live.lower_source ~path
                      ~output_guard_id:public_fc05_output_guard_id
                      ~signer_guard_id:public_fc05_signer_guard_id
-                     ~output_maximum:public_fc05_output_maximum
-                     ~signer_maximum:public_fc05_signer_maximum
                      ~specialization src
                  with
                  | Error error ->

@@ -344,15 +344,15 @@ let schema route =
   match route with
   | Fc01 ->
       T.fc01_scalar_schema ~guard_id:"karda-semantic-specialization"
-        ~source:"tx.outputs length" ~maximum:(Z.of_int 8)
+        ~source:"tx.outputs length" ()
   | Fc03 ->
       T.fc03_schema ~guard_id:"karda-semantic-specialization"
-        ~source:"tx.signatories length" ~maximum:(Z.of_int 8)
+        ~source:"tx.signatories length" ()
   | Fc05 ->
       T.fc05_schema ~output_guard_id:"karda-semantic-specialization-outputs"
         ~signer_guard_id:"karda-semantic-specialization-signers"
         ~output_source:"tx.outputs length" ~signer_source:"tx.signatories length"
-        ~output_maximum:(Z.of_int 8) ~signer_maximum:(Z.of_int 8)
+        ()
 
 let checked_for route program =
   match schema route with

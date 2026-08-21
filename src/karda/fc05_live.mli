@@ -20,8 +20,8 @@ val lower_source :
   path:string ->
   output_guard_id:string ->
   signer_guard_id:string ->
-  output_maximum:Z.t ->
-  signer_maximum:Z.t ->
+  ?output_maximum:Z.t ->
+  ?signer_maximum:Z.t ->
   specialization:specialization ->
   string ->
   (plan, error) result
@@ -34,8 +34,8 @@ val source : plan -> string
 val path : plan -> string
 val output_guard_id : plan -> string
 val signer_guard_id : plan -> string
-val output_maximum : plan -> Z.t
-val signer_maximum : plan -> Z.t
+val output_maximum : plan -> Z.t option
+val signer_maximum : plan -> Z.t option
 
 val compile : plan -> (compiled, error) result
 val plan : compiled -> plan

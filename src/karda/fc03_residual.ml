@@ -57,9 +57,14 @@ let checked_integer = function
   | _ -> None
 
 let dynamic_signer_type ?guard_id ?guard_source ?maximum operation =
-  match I.typ operation with
+  match I.typ operation, maximum with
+  | T.Array (T.Payment_key_hash, T.Signer), None -> true
   | T.Shaped_array
-      (T.Payment_key_hash, { T.axis = T.Signer; bound = T.Dynamic guard }) ->
+      (T.Payment_key_hash, { T.axis = T.Signer; bound = T.Unbounded }),
+    None -> true
+  | T.Shaped_array
+      (T.Payment_key_hash, { T.axis = T.Signer; bound = T.Dynamic guard }),
+    _ ->
       Option.fold ~none:true ~some:(String.equal guard.guard_id) guard_id
       && Option.fold ~none:true ~some:(String.equal guard.source) guard_source
       && Option.fold ~none:true ~some:(Z.equal guard.maximum) maximum
@@ -378,12 +383,12 @@ let validate_layout (program : S.program) =
           message = "require must be the terminal statement" }
   | [ _ ] -> None
 
-let lower_source ~guard_id ~maximum source =
+let lower_source ~guard_id ?maximum source =
   match S.parse source with
   | Error parse ->
       error "KARD-E2000" parse.span parse.message
   | Ok program ->
-      (match T.fc03_schema ~guard_id ~source:"tx.signatories length" ~maximum with
+      (match T.fc03_schema ~guard_id ~source:"tx.signatories length" ?maximum () with
        | Error schema_error ->
            error schema_error.code
              (match program with first :: _ -> first.span | [] -> point)
@@ -410,7 +415,7 @@ let lower_source ~guard_id ~maximum source =
                            | Error error -> Error error
                            | Ok plan ->
                                extract ~guard_id
-                                 ~guard_source:"tx.signatories length" ~maximum plan)))))
+                                 ~guard_source:"tx.signatories length" ?maximum plan)))))
 
 let default_config () =
   let c = Cabol_backend.Backend_config.default () in
@@ -441,16 +446,24 @@ let full_source_loc ~path span =
     col_start = span.S.start_pos.column - 1;
     col_end = span.S.end_pos.column - 1 }
 
-let compile_extracted ?config ~path ~guard_id:_ ~maximum ~signers ~source extracted =
-  if not (Z.fits_int maximum) then
+let compile_extracted ?config ~path ~guard_id:_ ?maximum ~signers ~source extracted =
+  if
+    match maximum with
+    | Some maximum -> not (Z.fits_int maximum)
+    | None -> false
+  then
     error "KARD-E2214" (source_span extracted)
       "FC03 dynamic signer guard exceeds the host fixture bound"
   else if not (Z.fits_int (threshold extracted)) then
     error "KARD-E2214" (source_span extracted)
       "FC03 threshold exceeds the residual integer bound"
   else
-    let limit = Z.to_int maximum in
-    if List.length signers > limit then
+    let over_guard =
+      match maximum with
+      | None -> false
+      | Some maximum -> List.length signers > Z.to_int maximum
+    in
+    if over_guard then
       error "KARD-E2113" (source_span extracted)
         "runtime signer data exceeds the FC03 dynamic signer guard"
     else if
@@ -498,17 +511,17 @@ let compile_extracted ?config ~path ~guard_id:_ ~maximum ~signers ~source extrac
         Ok (Cabol_backend.Compile.compile_from_cps
               (residual_config config) input)
 
-let compile_source ?config ~path ~guard_id ~maximum ~signers source =
-  match lower_source ~guard_id ~maximum source with
+let compile_source ?config ~path ~guard_id ?maximum ~signers source =
+  match lower_source ~guard_id ?maximum source with
   | Error _ as e -> e
   | Ok extracted ->
-      compile_extracted ?config ~path ~guard_id ~maximum ~signers ~source extracted
+      compile_extracted ?config ~path ~guard_id ?maximum ~signers ~source extracted
 
-let compile_artifact ?config ~path ~guard_id ~maximum ~signers source =
-  match lower_source ~guard_id ~maximum source with
+let compile_artifact ?config ~path ~guard_id ?maximum ~signers source =
+  match lower_source ~guard_id ?maximum source with
   | Error _ as error -> error
   | Ok extracted ->
-      (match compile_extracted ?config ~path ~guard_id ~maximum ~signers ~source
+      (match compile_extracted ?config ~path ~guard_id ?maximum ~signers ~source
                extracted with
        | Error _ as error -> error
        | Ok outcome ->

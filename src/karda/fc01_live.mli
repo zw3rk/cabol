@@ -14,7 +14,7 @@ type plan
 type compiled
 
 val lower_source :
-  path:string -> guard_id:string -> maximum:Z.t ->
+  path:string -> guard_id:string -> ?maximum:Z.t ->
   specialization:specialization -> string -> (plan, Typed.error) result
 
 val array_plan : plan -> Array_ir.plan
@@ -23,7 +23,7 @@ val specialization : plan -> specialization
 val source : plan -> string
 val path : plan -> string
 val guard_id : plan -> string
-val maximum : plan -> Z.t
+val maximum : plan -> Z.t option
 
 val compile : plan -> (compiled, Typed.error) result
 val plan : compiled -> plan

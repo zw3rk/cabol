@@ -47,7 +47,7 @@ let test_top_level_and_nested_aliases _ =
   assert_equal (C.to_compact_json top) (C.to_compact_json nested)
 
 let test_unbounded_projection _ =
-  match C.arrays (C.of_checked_program (checked "values: tx.outputs.value")) with
+  match C.arrays (C.of_checked_program (checked "values: tx`outputs`value")) with
   | [ row ] ->
       assert_equal T.Value row.C.element;
       assert_equal T.Output row.C.axis;
@@ -65,12 +65,12 @@ let test_static_literal_shape _ =
 let test_dynamic_guard _ =
   let schema =
     match
-      T.fc03_schema ~guard_id:"guard-7" ~source:"signer count" ~maximum:(Z.of_int 7)
+      T.fc03_schema ~guard_id:"guard-7" ~source:"signer count" ~maximum:(Z.of_int 7) ()
     with
     | Ok schema -> schema
     | Error error -> assert_failure (T.string_of_schema_error error)
   in
-  match C.guards (C.of_checked_program (checked ~schema "signers: tx.signatories")) with
+  match C.guards (C.of_checked_program (checked ~schema "signers: tx`signatories")) with
   | [ guard ] ->
       assert_equal "guard-7" guard.C.guard_id;
       assert_equal "signer count" guard.C.source;
@@ -81,7 +81,7 @@ let test_dynamic_guard _ =
   | _ -> assert_failure "expected one dynamic guard"
 
 let test_lookup_without_default _ =
-  let object_ = C.of_checked_program (lookup_checked "found: lookup[rows.values; rows.keys]") in
+  let object_ = C.of_checked_program (lookup_checked "found: lookup[rows`values; rows`keys]") in
   match C.lookups object_ with
   | [ row ] ->
       assert_equal C.Reject_duplicates row.C.duplicate_policy;
@@ -100,7 +100,7 @@ let test_lookup_without_default _ =
 let test_lookup_with_default _ =
   let object_ =
     C.of_checked_program
-      (lookup_checked "found: lookup[rows.values; rows.keys; default:7]")
+      (lookup_checked "found: lookup[rows`values; rows`keys; default:7]")
   in
   match C.lookups object_ with
   | [ row ] ->
@@ -119,7 +119,7 @@ let test_lookup_order _ =
   let object_ =
     C.of_checked_program
       (lookup_checked
-         "first: lookup[rows.values; rows.keys]\nsecond: lookup[rows.values; rows.keys; default:7]")
+         "first: lookup[rows`values; rows`keys]\nsecond: lookup[rows`values; rows`keys; default:7]")
   in
   match C.lookups object_ with
   | [ first; second ] ->
@@ -200,12 +200,12 @@ let test_reference_axis_mismatch_adapter _ =
 
 let test_invalid_default_rejected_before_compatibility _ =
   match T.check_program ~schema:(lookup_schema ~value:T.Boolean)
-          (parse "bad: lookup[rows.values; rows.keys; default:7]") with
+          (parse "bad: lookup[rows`values; rows`keys; default:7]") with
   | Ok _ -> assert_failure "invalid lookup default accepted"
   | Error error -> assert_equal "KARD-E2006" error.code
 
 let test_array_ir_lookup_rejection _ =
-  let program = lookup_checked "found: lookup[rows.values; rows.keys]" in
+  let program = lookup_checked "found: lookup[rows`values; rows`keys]" in
   match program with
   | [ T.Checked_binding binding ] ->
       (match I.lower_checked_expr binding.T.value with
@@ -216,7 +216,7 @@ let test_array_ir_lookup_rejection _ =
 let test_renderers_are_stable_and_json _ =
   let object_ =
     C.of_checked_program
-      (lookup_checked "found: lookup[rows.values; rows.keys; default:7]")
+      (lookup_checked "found: lookup[rows`values; rows`keys; default:7]")
   in
   let text = C.to_text object_ in
   let json = C.to_compact_json object_ in
@@ -226,7 +226,7 @@ let test_renderers_are_stable_and_json _ =
 
 let test_interleaved_objects _ =
   let left = C.of_checked_program (checked "left: [1; 2]") in
-  let right = C.of_checked_program (checked "right: tx.outputs.value") in
+  let right = C.of_checked_program (checked "right: tx`outputs`value") in
   let left_text = C.to_text left in
   let right_json = C.to_compact_json right in
   ignore (C.to_text right);
@@ -236,7 +236,7 @@ let test_interleaved_objects _ =
 
 let test_parallel_objects _ =
   let program =
-    lookup_checked "found: lookup[rows.values; rows.keys; default:7]"
+    lookup_checked "found: lookup[rows`values; rows`keys; default:7]"
   in
   let expected =
     let object_ = C.of_checked_program program in

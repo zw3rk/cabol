@@ -473,8 +473,7 @@ let declared_schema (h : header) (sp : split) : (Typed.schema, Typed.error) resu
   in
   let guard_id = "karda-script-argument" in
   map_schema_error
-    (Typed.fc03_schema ~guard_id ~source:"tx.signatories length"
-       ~maximum:(Z.of_int 8))
+    (Typed.fc03_schema ~guard_id ~source:"tx.signatories length" ())
   >>= fun schema ->
   map_schema_error
     (Typed.add_scalar_projection schema ~path:[ "tx"; "validity"; "from" ]

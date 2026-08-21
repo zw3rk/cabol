@@ -422,6 +422,7 @@ let evaluate environment plan =
          | Error _ as error -> error
          | Ok (Reference.Array array, extended) ->
              (match operand.typ with
+              | Typed.Array (Typed.Integer, _)
               | Typed.Shaped_array (Typed.Integer, _) ->
                   let rec sum total = function
                     | [] -> Ok total
@@ -433,6 +434,7 @@ let evaluate environment plan =
                    | Error _ as error -> error
                    | Ok total ->
                        Ok (Reference.Scalar (Reference.Integer total), extended))
+              | Typed.Array (Typed.Value, _)
               | Typed.Shaped_array (Typed.Value, _) ->
                   let rec sum total = function
                     | [] -> Ok total
@@ -537,37 +539,46 @@ let evaluate environment plan =
         (match eval_value local operand with
          | Error _ as error -> error
          | Ok (Reference.Array array, extended) ->
-             (match operand.typ with
-              | Typed.Shaped_array (Typed.Address, shape)
-                when array.element = Typed.Address
-                     && array.axis = Typed.Output
-                     && array.bound = shape.bound
-                     && List.for_all
-                          (fun value ->
-                             match value with Reference.Address _ -> true | _ -> false)
-                          array.payload ->
-                  let rec collect acc = function
-                    | [] -> Ok (List.rev acc)
-                    | Reference.Address address :: rest ->
-                        let credential =
-                          match address.Cabol_kernel.Credential.payment with
-                          | Cabol_kernel.Credential.PubKey hash ->
-                              Some (Reference.Payment_key_hash hash)
-                          | Cabol_kernel.Credential.Script _ -> None
-                        in
-                        collect (credential :: acc) rest
-                    | _ ->
-                        ir_error operand "KARD-E2103"
-                          "credential' runtime payload contains a malformed Address cell"
-                  in
-                  (match collect [] array.payload with
-                   | Error _ as error -> error
-                   | Ok payload ->
-                       Ok (Reference.Option_array
-                            { element = Typed.Payment_key_hash; axis = array.axis;
-                              bound = array.bound; payload }, extended))
-              | _ -> ir_error operand "KARD-E2103"
-                       "credential' runtime payload does not match Address[output]")
+             let address_output =
+               array.element = Typed.Address
+               && array.axis = Typed.Output
+               && List.for_all
+                    (fun value ->
+                       match value with Reference.Address _ -> true | _ -> false)
+                    array.payload
+             in
+             let bound_ok =
+               match operand.typ with
+               | Typed.Array (Typed.Address, Typed.Output) ->
+                   array.bound = Typed.Unbounded
+               | Typed.Shaped_array (Typed.Address, shape) ->
+                   array.bound = shape.bound
+               | _ -> false
+             in
+             if not (address_output && bound_ok) then
+               ir_error operand "KARD-E2103"
+                 "credential' runtime payload does not match Address[output]"
+             else
+               let rec collect acc = function
+                 | [] -> Ok (List.rev acc)
+                 | Reference.Address address :: rest ->
+                     let credential =
+                       match address.Cabol_kernel.Credential.payment with
+                       | Cabol_kernel.Credential.PubKey hash ->
+                           Some (Reference.Payment_key_hash hash)
+                       | Cabol_kernel.Credential.Script _ -> None
+                     in
+                     collect (credential :: acc) rest
+                 | _ ->
+                     ir_error operand "KARD-E2103"
+                       "credential' runtime payload contains a malformed Address cell"
+               in
+               (match collect [] array.payload with
+                | Error _ as error -> error
+                | Ok payload ->
+                    Ok (Reference.Option_array
+                         { element = Typed.Payment_key_hash; axis = array.axis;
+                           bound = array.bound; payload }, extended))
          | Ok (runtime, _) ->
              ir_error operand "KARD-E2301"
                (Printf.sprintf "credential' operand got %s"
@@ -604,22 +615,31 @@ let evaluate environment plan =
          | Error error, _ | _, Error error -> Error error
          | Ok (Reference.Array source_array, _),
            Ok (Reference.Array mask_array, extended) ->
+             let payload_ok expected_element (array : Reference.array) =
+               List.for_all
+                 (fun value ->
+                    match expected_element, value with
+                    | Typed.Value, Reference.Value _
+                    | Typed.Boolean, Reference.Boolean _ -> true
+                    | _ -> false)
+                 array.payload
+             in
              let valid_shape operation expected_element
                  (array : Reference.array) =
                match operation.typ with
+               | Typed.Array (element, Typed.Output) ->
+                   element = expected_element
+                   && array.element = expected_element
+                   && array.axis = Typed.Output
+                   && array.bound = Typed.Unbounded
+                   && payload_ok expected_element array
                | Typed.Shaped_array (element, shape) ->
                    element = expected_element
                    && shape.axis = Typed.Output
                    && array.element = expected_element
                    && array.axis = Typed.Output
                    && array.bound = shape.bound
-                   && List.for_all
-                        (fun value ->
-                           match expected_element, value with
-                           | Typed.Value, Reference.Value _
-                           | Typed.Boolean, Reference.Boolean _ -> true
-                           | _ -> false)
-                        array.payload
+                   && payload_ok expected_element array
                | _ -> false
              in
              let rec filter acc values masks =

@@ -8,17 +8,17 @@
 % Residual_sc_pred leg builder -- the same builder the line scanner uses, so
 % the artifact is byte-identical to the other three languages.
 %
-% `tx.validity.from >= 1000` compares a PosixTime projection against an
+% `tx`validity`from >= 1000` compares a PosixTime projection against an
 % integer literal. That is allowed because Lovelace and PosixTime are units
 % rather than widths: every integer here is arbitrary precision, so a literal
 % carries no unit and may take the other operand's. Two projections of
 % different units still do not compare.
 
 authorized: ["ben"]
-signed: authorized in tx.signatories
+signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags
 signer_ok: count >= 1
-unlocked: tx.validity.from >= 1000
+unlocked: tx`validity`from >= 1000
 ok: signer_ok & unlocked
 require["vesting claim failed"] ok

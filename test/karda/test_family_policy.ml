@@ -12,7 +12,7 @@ let legs_of src = FP.recognise (parse src)
 
 let signer_only =
   "authorized: [\"ben\"]\n\
-   signed: authorized in tx.signatories\n\
+   signed: authorized in tx`signatories\n\
    flags: int' signed\n\
    count: +/ flags\n\
    ok: count >= 1\n\
@@ -20,11 +20,11 @@ let signer_only =
 
 let signer_and_validity =
   "authorized: [\"ben\"]\n\
-   signed: authorized in tx.signatories\n\
+   signed: authorized in tx`signatories\n\
    flags: int' signed\n\
    count: +/ flags\n\
    signer_ok: count >= 1\n\
-   unlocked: tx.validity.from >= 1000\n\
+   unlocked: tx`validity`from >= 1000\n\
    ok: signer_ok & unlocked\n\
    require[\"claim\"] ok\n"
 
@@ -52,11 +52,11 @@ let test_threshold_is_carried _ =
   match
     legs_of
       "authorized: [\"a1\"; \"a2\"; \"a3\"]\n\
-       signed: authorized in tx.signatories\n\
+       signed: authorized in tx`signatories\n\
        flags: int' signed\n\
        count: +/ flags\n\
        signer_ok: count >= 2\n\
-       unlocked: tx.validity.from >= 1000\n\
+       unlocked: tx`validity`from >= 1000\n\
        ok: signer_ok & unlocked\n\
        require[\"x\"] ok\n"
   with
@@ -73,24 +73,24 @@ let test_unrecognised_conjunct_rejects _ =
   assert_equal None
     (legs_of
        "authorized: [\"ben\"]\n\
-        signed: authorized in tx.signatories\n\
+        signed: authorized in tx`signatories\n\
         flags: int' signed\n\
         count: +/ flags\n\
         signer_ok: count >= 1\n\
-        other: tx.validity.to >= 5\n\
+        other: tx`validity`to >= 5\n\
         ok: signer_ok & other\n\
         require[\"x\"] ok\n");
   (* No signer leg at all is also not the family shape. *)
   assert_equal None
-    (legs_of "unlocked: tx.validity.from >= 1000\nrequire[\"x\"] unlocked\n")
+    (legs_of "unlocked: tx`validity`from >= 1000\nrequire[\"x\"] unlocked\n")
 
 (** The datum-bound vesting shape: the beneficiary and the deadline are
     read from the datum instead of written into the source. *)
 let test_datum_bound_legs _ =
   match
     legs_of
-      "signed: datum.beneficiary in tx.signatories\n\
-       unlocked: tx.validity.from >= datum.deadline\n\
+      "signed: datum`beneficiary in tx`signatories\n\
+       unlocked: tx`validity`from >= datum`deadline\n\
        ok: signed & unlocked\n\
        require[\"vesting claim failed\"] ok\n"
   with
@@ -106,8 +106,8 @@ let test_datum_bound_legs _ =
 let test_datum_bound_literal_deadline _ =
   match
     legs_of
-      "signed: datum.beneficiary in tx.signatories\n\
-       unlocked: tx.validity.from >= 1000\n\
+      "signed: datum`beneficiary in tx`signatories\n\
+       unlocked: tx`validity`from >= 1000\n\
        ok: signed & unlocked\n\
        require[\"x\"] ok\n"
   with
@@ -125,15 +125,15 @@ let test_datum_bound_mixing_refused _ =
   assert_equal None
     (legs_of
        "authorized: [\"ben\"]\n\
-        signed: authorized in tx.signatories\n\
-        bound: datum.beneficiary in tx.signatories\n\
+        signed: authorized in tx`signatories\n\
+        bound: datum`beneficiary in tx`signatories\n\
         ok: signed & bound\n\
         require[\"x\"] ok\n");
   assert_equal None
     (legs_of
-       "signed: datum.beneficiary in tx.signatories\n\
-        early: tx.validity.from >= 1000\n\
-        late: tx.validity.from >= datum.deadline\n\
+       "signed: datum`beneficiary in tx`signatories\n\
+        early: tx`validity`from >= 1000\n\
+        late: tx`validity`from >= datum`deadline\n\
         ok: signed & early & late\n\
         require[\"x\"] ok\n")
 

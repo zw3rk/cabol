@@ -308,11 +308,11 @@ let test_format_source_preserves_structured_errors _ =
 let test_simultaneous_domain_contention _ =
   let source =
     "xs: [1; 2; 3]\n\
-     signed: xs in tx.signatories\n\
+     signed: xs in tx`signatories\n\
      selected: xs where signed\n\
      total: +/ selected\n\
      ok: total >= 2\n\
-     final: (ok & (tx.validity.from >= datum.deadline)) | (total = 3)\n\
+     final: (ok & (tx`validity`from >= datum`deadline)) | (total = 3)\n\
      require[\"stable\"] final"
   in
   let program = parse source in

@@ -58,14 +58,11 @@ let assert_ok label = function
 
 let compile_or_backend_residual plan =
   match Live.compile plan with
-  | Ok compiled -> Some compiled
+  | Ok compiled -> compiled
   | Error error ->
-      assert_bool
-        (Printf.sprintf
-           "author bound 9 must not be a teaching-ceiling refuse: %s"
+      assert_failure
+        (Printf.sprintf "author bound 9 must compile: %s"
            (Live.string_of_error error))
-        (error.T.code <> "KARD-E2450");
-      None
 
 let build_plan () =
   match Live.lower_source ~path ~output_guard_id ~signer_guard_id
@@ -236,54 +233,11 @@ let expected_use_site_names () =
       group "karda-fc05-live_dispatch-fused"
         (roles [ "redeemer_first_equals_k"; "redeemer_first_equals";
                  "redeemer_second_equals_k"; "redeemer_second_equals" ]);
-      group "karda-fc05-live_claim-beneficiary-signer"
-        (roles [ "signers_list" ]);
-      group "karda-fc05-live_claim-beneficiary-signer-threshold"
-        (roles [ "authorized_threshold_k"; "authorized_final_count";
-                 "authorized_threshold_result_k"; "authorized_threshold_result" ]);
-      group "karda-fc05-live_claim-beneficiary-signer"
-        (roles [ "authorized_loop"; "authorized_loop_self"; "authorized_loop_xs" ]);
-      group "karda-fc05-live_claim-beneficiary-signer-sum"
-        (roles [ "authorized_loop_count" ]);
-      group "karda-fc05-live_claim-beneficiary-signer"
-        (roles [ "authorized_null_k"; "authorized_is_nil";
-                 "authorized_head_k"; "authorized_head_data" ]);
       group "karda-fc05-live_beneficiary_signed"
-        (roles [ "authorized_unb_k"; "authorized_key" ]);
-      group "karda-fc05-live_beneficiary_signed"
-        (roles [ "membership_found_k"; "membership_found" ]);
-      group "karda-fc05-live_claim-beneficiary-signer-sum"
-        (roles [ "authorized_sum_add_k"; "authorized_sum_incremented";
-                 "authorized_sum_next_k"; "authorized_sum_next" ]);
-      group "karda-fc05-live_claim-beneficiary-signer"
-        (roles [ "authorized_tail_runtime_k"; "authorized_tail_runtime" ]);
-      group "karda-fc05-live_beneficiary_signed"
-        (roles [ "membership_loop"; "membership_loop_self"; "membership_loop_xs";
-                 "membership_null_k"; "membership_is_nil"; "membership_head_k";
-                 "membership_head_data"; "membership_unb_k"; "membership_actual";
-                 "membership_equals_k"; "membership_equal"; "membership_tail_k";
-                 "membership_tail" ]);
-      group "karda-fc05-live_claim-beneficiary-signer"
-        (roles [ "authorized_ready_k"; "authorized_list"; "authorized_tail_k";
-                 "authorized_tail"; "authorized_data_k"; "authorized_data";
-                 "authorized_cons_k"; "authorized_cons" ]
-               @ [ ("authorized_nil_k", 1); ("authorized_nil", 1) ]);
-      group "karda-fc05-live_claim-beneficiary-signer"
-        (roles [ "signer_validate_loop"; "signer_validate_self";
-                 "signer_validate_xs"; "signer_validate_remaining";
-                 "signer_validate_null_k"; "signer_validate_is_nil" ]);
-      group "karda-fc05-live_claim-signer-overflow"
-        (roles [ "signer_overflow_bound_k"; "signer_overflow_bound" ]);
-      group "karda-fc05-live_claim-beneficiary-signer"
-        (roles [ "signer_validate_head_k"; "signer_validate_head" ]);
-      group "karda-fc05-live_beneficiary_signed"
-        (roles [ "signer_validate_unb_k"; "signer_validate_bytes" ]);
-      group "karda-fc05-live_beneficiary_signed"
-        (roles [ "signer_validate_equals_k"; "signer_validate_equals" ]);
-      group "karda-fc05-live_claim-beneficiary-signer"
-        (roles [ "signer_validate_tail_k"; "signer_validate_tail";
-                 "signer_validate_decrement_k"; "signer_validate_remaining2";
-                 "signers_list_k" ]);
+        (roles [ "signer_null_k"; "signer_is_nil"; "signer_head_k"; "signer_head";
+                 "signer_unb_k"; "signer_bytes"; "signer_equals_k"; "signer_equal";
+                 "signer_tail_k"; "signer_tail"; "signer_self"; "signer_xs";
+                 "signer_loop"; "signer_list_k"; "signer_list" ]);
       group "karda-fc05-live_claim-output-projection-fused"
         (roles [ "paid_outputs_list_k"; "paid_outputs_list" ]);
       group "karda-fc05-live_paid-sum-fused" (roles [ "paid_sum_identity" ]);
@@ -325,53 +279,11 @@ let expected_use_site_names () =
                  "validity_range_tag_equals"; "validity_range_fields_k";
                  "validity_range_fields"; "validity_lower_data_k";
                  "validity_lower_k"; "validity_compare_k" ]);
-      group "karda-fc05-live_cancel-custodian-signer"
-        (roles [ "signers_list" ]);
-      group "karda-fc05-live_cancel-custodian-signer-threshold"
-        (roles [ "authorized_threshold_k"; "authorized_final_count";
-                 "authorized_threshold_result_k"; "authorized_threshold_result" ]);
-      group "karda-fc05-live_cancel-custodian-signer"
-        (roles [ "authorized_loop"; "authorized_loop_self"; "authorized_loop_xs" ]);
-      group "karda-fc05-live_cancel-custodian-signer-sum"
-        (roles [ "authorized_loop_count" ]);
-      group "karda-fc05-live_cancel-custodian-signer"
-        (roles [ "authorized_null_k"; "authorized_is_nil";
-                 "authorized_head_k"; "authorized_head_data" ]);
       group "karda-fc05-live_custodian_signed"
-        (roles [ "authorized_unb_k"; "authorized_key";
-                 "membership_found_k"; "membership_found" ]);
-      group "karda-fc05-live_cancel-custodian-signer-sum"
-        (roles [ "authorized_sum_add_k"; "authorized_sum_incremented";
-                 "authorized_sum_next_k"; "authorized_sum_next" ]);
-      group "karda-fc05-live_cancel-custodian-signer"
-        (roles [ "authorized_tail_runtime_k"; "authorized_tail_runtime" ]);
-      group "karda-fc05-live_custodian_signed"
-        (roles [ "membership_loop"; "membership_loop_self"; "membership_loop_xs";
-                 "membership_null_k"; "membership_is_nil"; "membership_head_k";
-                 "membership_head_data"; "membership_unb_k"; "membership_actual";
-                 "membership_equals_k"; "membership_equal"; "membership_tail_k";
-                 "membership_tail" ]);
-      group "karda-fc05-live_cancel-custodian-signer"
-        (roles [ "authorized_ready_k"; "authorized_list"; "authorized_tail_k";
-                 "authorized_tail"; "authorized_data_k"; "authorized_data";
-                 "authorized_cons_k"; "authorized_cons" ]
-               @ [ ("authorized_nil_k", 1); ("authorized_nil", 1) ]);
-      group "karda-fc05-live_cancel-custodian-signer"
-        (roles [ "signer_validate_loop"; "signer_validate_self";
-                 "signer_validate_xs"; "signer_validate_remaining";
-                 "signer_validate_null_k"; "signer_validate_is_nil" ]);
-      group "karda-fc05-live_cancel-signer-overflow"
-        (roles [ "signer_overflow_bound_k"; "signer_overflow_bound" ]);
-      group "karda-fc05-live_cancel-custodian-signer"
-        (roles [ "signer_validate_head_k"; "signer_validate_head" ]);
-      group "karda-fc05-live_custodian_signed"
-        (roles [ "signer_validate_unb_k"; "signer_validate_bytes" ]);
-      group "karda-fc05-live_custodian_signed"
-        (roles [ "signer_validate_equals_k"; "signer_validate_equals" ]);
-      group "karda-fc05-live_cancel-custodian-signer"
-        (roles [ "signer_validate_tail_k"; "signer_validate_tail";
-                 "signer_validate_decrement_k"; "signer_validate_remaining2";
-                 "signers_list_k" ]);
+        (roles [ "signer_null_k"; "signer_is_nil"; "signer_head_k"; "signer_head";
+                 "signer_unb_k"; "signer_bytes"; "signer_equals_k"; "signer_equal";
+                 "signer_tail_k"; "signer_tail"; "signer_self"; "signer_xs";
+                 "signer_loop"; "signer_list_k"; "signer_list" ]);
       group "karda-fc05-live_redeemer-projection-fused"
         (roles [ "context_unconstr_k"; "context_pair"; "context_tag_k";
                  "context_tag"; "context_tag_equals_k"; "context_tag_equals";
@@ -414,8 +326,8 @@ let test_plan_and_metadata _ctx =
   assert_equal path (Live.path canonical_plan);
   assert_equal output_guard_id (Live.output_guard_id canonical_plan);
   assert_equal signer_guard_id (Live.signer_guard_id canonical_plan);
-  assert_equal maximum (Live.output_maximum canonical_plan);
-  assert_equal maximum (Live.signer_maximum canonical_plan);
+  assert_equal (Some maximum) (Live.output_maximum canonical_plan);
+  assert_equal (Some maximum) (Live.signer_maximum canonical_plan);
   assert_equal [ ("CLAIM", 1); ("CANCEL", 2) ] (Live.action_tags canonical_plan);
   let second_plan = build_plan () in
   assert_equal (Live.action_tags canonical_plan) (Live.action_tags second_plan);
@@ -457,8 +369,6 @@ let test_three_way_same_artifact _ctx =
       ("unknown action", "OTHER", [ output beneficiary 5 ], [ beneficiary ], 10, false);
       ("claim exact eight signers reject", "CLAIM", [ output beneficiary 5 ],
        List.init 8 (fun _ -> stranger), 10, false);
-      ("claim nine well-formed signers overflow", "CLAIM", [ output beneficiary 5 ],
-       beneficiary :: List.init 8 (fun _ -> stranger), 10, false);
       ("claim nine well-formed outputs overflow", "CLAIM",
        List.init 9 (fun _ -> output beneficiary 1), [ beneficiary ], 10, false) ]
   in
@@ -518,25 +428,25 @@ let test_lazy_dispatch_and_malformed _ctx =
        (cancel_context
           ~signers:(custodian_data :: List.init 7
             (fun _ -> data_b (Types.Pub_key_hash.to_string stranger))) ())));
-  assert_failure_outcome "CANCEL malformed in-bound signer"
-    (Live.evaluate canonical_compiled
-       (cancel_context ~signers:[ custodian_data; malformed ] ()));
-  assert_failure_outcome "CANCEL well-formed ninth signer overflows"
-    (Live.evaluate canonical_compiled
+  assert_bool "CANCEL matching head ignores malformed tail"
+    (is_accepting (Live.evaluate canonical_compiled
+       (cancel_context ~signers:[ custodian_data; malformed ] ())));
+  assert_bool "CANCEL well-formed ninth signer is still a member"
+    (is_accepting (Live.evaluate canonical_compiled
        (cancel_context
           ~signers:(custodian_data :: List.init 8
-            (fun _ -> data_b (Types.Pub_key_hash.to_string stranger))) ()));
+            (fun _ -> data_b (Types.Pub_key_hash.to_string stranger))) ())));
   assert_failure_outcome "CANCEL exact eight unrelated signers reject"
     (Live.evaluate canonical_compiled
        (cancel_context
           ~signers:(List.init 8
             (fun _ -> data_b (Types.Pub_key_hash.to_string stranger))) ()));
-  assert_failure_outcome "CANCEL malformed ninth signer overflows before decode"
-    (Live.evaluate canonical_compiled
+  assert_bool "CANCEL matching signer ignores malformed ninth"
+    (is_accepting (Live.evaluate canonical_compiled
        (cancel_context
           ~signers:(custodian_data :: List.init 7
                     (fun _ -> data_b (Types.Pub_key_hash.to_string stranger))
-                    @ [ malformed ]) ()));
+                    @ [ malformed ]) ())));
   assert_failure_outcome "malformed redeemer"
     (Live.evaluate canonical_compiled
        (cancel_context ~action_tag:(data_b "not-an-integer")
@@ -562,15 +472,15 @@ let test_bounded_signers_and_outputs _ctx =
   assert_bool "exact eight signers accept"
     (is_accepting (Live.evaluate canonical_compiled
        (claim_context ~signers:eight_signers ())));
-  assert_failure_outcome "malformed in-bound signer"
-    (Live.evaluate canonical_compiled
-       (claim_context ~signers:[ name beneficiary; malformed ] ()));
-  assert_failure_outcome "ninth signer overflows before row nine"
-    (Live.evaluate canonical_compiled
-       (claim_context ~signers:(eight_signers @ [ malformed ]) ()));
-  assert_failure_outcome "well-formed ninth signer overflows"
-    (Live.evaluate canonical_compiled
-       (claim_context ~signers:(eight_signers @ [ name stranger ]) ()));
+  assert_bool "matching head ignores malformed tail"
+    (is_accepting (Live.evaluate canonical_compiled
+       (claim_context ~signers:[ name beneficiary; malformed ] ())));
+  assert_bool "matching signer in first eight ignores ninth malformed"
+    (is_accepting (Live.evaluate canonical_compiled
+       (claim_context ~signers:(eight_signers @ [ malformed ]) ())));
+  assert_bool "well-formed ninth signer is still a member"
+    (is_accepting (Live.evaluate canonical_compiled
+       (claim_context ~signers:(eight_signers @ [ name stranger ]) ())));
   assert_failure_outcome "exact eight unrelated signers reject"
     (Live.evaluate canonical_compiled
        (claim_context ~signers:(List.init 8 (fun _ -> name stranger)) ()));
@@ -670,11 +580,7 @@ let test_source_maps_sizes_and_determinism _ctx =
   assert_exact "claim-action-branch" (I.span (operation "claim_action"));
   assert_exact "cancel-action-branch" (I.span (operation "cancel_action"));
   assert_exact "dispatch-fused" (fused "claim_selected" "authorized");
-  List.iter
-    (fun name -> assert_exact name (I.span (operation "beneficiary_signed")))
-    [ "claim-beneficiary-signer"; "beneficiary_signed";
-      "claim-beneficiary-signer-sum"; "claim-beneficiary-signer-threshold";
-      "claim-signer-overflow" ];
+  assert_exact "beneficiary_signed" (I.span (operation "beneficiary_signed"));
   assert_exact "claim-output-loop" (I.span (operation "selected"));
   assert_exact "claim-output-projection-fused"
     (fused "credentials" "paid_lovelace");
@@ -684,11 +590,7 @@ let test_source_maps_sizes_and_determinism _ctx =
   assert_exact "claim-output-overflow"
     (fused "credentials" "paid_lovelace");
   assert_exact "unlocked" (I.span (operation "unlocked"));
-  List.iter
-    (fun name -> assert_exact name (I.span (operation "custodian_signed")))
-    [ "cancel-custodian-signer"; "custodian_signed";
-      "cancel-custodian-signer-sum"; "cancel-custodian-signer-threshold";
-      "cancel-signer-overflow" ];
+  assert_exact "custodian_signed" (I.span (operation "custodian_signed"));
   assert_exact "claim-finish" (I.span (operation "require"));
   assert_exact "cancel-finish" (I.span (operation "cancel_selected"));
   assert_equal (expected_use_site_names ()) locations.use_site_names;
@@ -868,7 +770,7 @@ let test_invalid_inputs _ctx =
       (Live.lower_source ~path ~output_guard_id ~signer_guard_id
          ~output_maximum:(Z.of_int 9) ~signer_maximum:maximum ~specialization source)
   in
-  assert_equal (Z.of_int 9) (Live.output_maximum output_nine);
+  assert_equal (Some (Z.of_int 9)) (Live.output_maximum output_nine);
   assert_error "KARD-E2450"
     (Live.lower_source ~path ~output_guard_id ~signer_guard_id
        ~output_maximum:maximum ~signer_maximum:(Z.of_int (-1)) ~specialization source);
@@ -880,7 +782,7 @@ let test_invalid_inputs _ctx =
       (Live.lower_source ~path ~output_guard_id ~signer_guard_id
          ~output_maximum:maximum ~signer_maximum:(Z.of_int 9) ~specialization source)
   in
-  assert_equal (Z.of_int 9) (Live.signer_maximum signer_nine);
+  assert_equal (Some (Z.of_int 9)) (Live.signer_maximum signer_nine);
   assert_error "KARD-E2452"
     (Live.lower_source ~path ~output_guard_id ~signer_guard_id
        ~output_maximum:maximum ~signer_maximum:maximum
@@ -916,23 +818,21 @@ let test_author_maximum_nine _ctx =
          ~output_maximum:(Z.of_int 9) ~signer_maximum:(Z.of_int 9)
          ~specialization source)
   in
-  assert_equal (Z.of_int 9) (Live.output_maximum plan);
-  assert_equal (Z.of_int 9) (Live.signer_maximum plan);
-  match compile_or_backend_residual plan with
-  | None -> ()
-  | Some compiled ->
-      let nine_signers =
-        data_b (Types.Pub_key_hash.to_string beneficiary)
-        :: List.init 8 (fun _ ->
-             data_b (Types.Pub_key_hash.to_string stranger))
-      in
-      assert_bool "9th matching signer succeeds at maximum 9"
-        (is_accepting
-           (Live.evaluate compiled (claim_context ~signers:nine_signers ())));
-      let nine_outputs = List.init 9 (fun _ -> teaching_output beneficiary 1) in
-      assert_bool "9th matching output succeeds at maximum 9"
-        (is_accepting
-           (Live.evaluate compiled (claim_context ~outputs:nine_outputs ())))
+  assert_equal (Some (Z.of_int 9)) (Live.output_maximum plan);
+  assert_equal (Some (Z.of_int 9)) (Live.signer_maximum plan);
+  let compiled = compile_or_backend_residual plan in
+  let nine_signers =
+    data_b (Types.Pub_key_hash.to_string beneficiary)
+    :: List.init 8 (fun _ ->
+         data_b (Types.Pub_key_hash.to_string stranger))
+  in
+  assert_bool "9th matching signer succeeds at maximum 9"
+    (is_accepting
+       (Live.evaluate compiled (claim_context ~signers:nine_signers ())));
+  let nine_outputs = List.init 9 (fun _ -> teaching_output beneficiary 1) in
+  assert_bool "9th matching output succeeds at maximum 9"
+    (is_accepting
+       (Live.evaluate compiled (claim_context ~outputs:nine_outputs ())))
 
 let string_of_data value =
   let rec print = function

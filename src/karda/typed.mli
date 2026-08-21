@@ -96,8 +96,9 @@ val fc05_schema :
   signer_guard_id:string ->
   output_source:string ->
   signer_source:string ->
-  output_maximum:Z.t ->
-  signer_maximum:Z.t ->
+  ?output_maximum:Z.t ->
+  ?signer_maximum:Z.t ->
+  unit ->
   (schema, schema_error) result
 
 type checked_expr = {
@@ -166,7 +167,7 @@ val check_program :
 (** Schema for the canonical FC03 signer-vector plan.  The projection keeps a
     visible runtime guard instead of inheriting the legacy unbounded default. *)
 val fc03_schema :
-  guard_id:string -> source:string -> maximum:Z.t ->
+  guard_id:string -> source:string -> ?maximum:Z.t -> unit ->
   (schema, schema_error) result
 
 (** Schema for the shared family policy shape: the FC03 signer bound plus the
@@ -174,20 +175,20 @@ val fc03_schema :
     needs. Without it a family port testing validity fails the checker with
     "unknown projection". *)
 val family_policy_schema :
-  guard_id:string -> source:string -> maximum:Z.t ->
+  guard_id:string -> source:string -> ?maximum:Z.t -> unit ->
   (schema, schema_error) result
 
 (* Schema for the typed output-mask foundation.  Address and value projections
    share one bounded output-axis guard; [datum.beneficiary] is scalar. *)
 val output_mask_schema :
-  guard_id:string -> source:string -> maximum:Z.t ->
+  guard_id:string -> source:string -> ?maximum:Z.t -> unit ->
   (schema, schema_error) result
 
 (** FC01 scalar foundation schema.  Validity endpoints are finite fixture
     scalars; optional/unbounded interval endpoints and live ScriptContext
     decoding are future work. *)
 val fc01_scalar_schema :
-  guard_id:string -> source:string -> maximum:Z.t ->
+  guard_id:string -> source:string -> ?maximum:Z.t -> unit ->
   (schema, schema_error) result
 
 val validate_plan_program :

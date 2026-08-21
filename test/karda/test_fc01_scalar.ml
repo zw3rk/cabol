@@ -15,7 +15,7 @@ let parse source =
 
 let schema () =
   match T.fc01_scalar_schema ~guard_id:"fc01-outputs"
-          ~source:"fixture outputs length" ~maximum:(Z.of_int 4) with
+          ~source:"fixture outputs length" ~maximum:(Z.of_int 4) () with
   | Ok schema -> schema
   | Error error -> assert_failure (T.string_of_schema_error error)
 
@@ -74,8 +74,8 @@ let assert_parse_error source =
 let test_syntax_and_spans _ =
   let source =
     "paid_lovelace: lovelace' paid\n\
-     enough: paid_lovelace >= datum.amount\n\
-     within: datum.deadline >= tx.validity.to"
+     enough: paid_lovelace >= datum`amount\n\
+     within: datum`deadline >= tx`validity`to"
   in
   let program = parse source in
   assert_equal source (S.pretty program);
@@ -110,11 +110,11 @@ let projection_type path =
   | Error error -> assert_failure (T.string_of_error error)
 
 let test_schema_and_types _ =
-  assert_equal (T.Scalar T.Lovelace) (projection_type "datum.amount");
+  assert_equal (T.Scalar T.Lovelace) (projection_type "datum`amount");
   List.iter
     (fun path -> assert_equal (T.Scalar T.Posix_time) (projection_type path))
-    [ "datum.deadline"; "tx.validity.from"; "tx.validity.to" ];
-  (match projection_type "tx.outputs.value" with
+    [ "datum`deadline"; "tx`validity`from"; "tx`validity`to" ];
+  (match projection_type "tx`outputs`value" with
    | T.Shaped_array
        (T.Value,
         { axis = T.Output;
@@ -132,10 +132,10 @@ let test_schema_and_types _ =
     | Error error -> assert_failure (T.string_of_schema_error error)
   in
   assert_equal (T.Scalar T.Lovelace)
-    (checked ~schema:with_value "lovelace' fixture.value").typ
+    (checked ~schema:with_value "lovelace' fixture`value").typ
 
 let test_schema_isolation_and_conflicts _ =
-  (match T.check_expr ~schema:T.default_schema (expression "datum.amount") with
+  (match T.check_expr ~schema:T.default_schema (expression "datum`amount") with
    | Ok _ -> assert_failure "FC01 scalar leaked into default schema"
    | Error error -> assert_equal "KARD-E2001" error.code);
   (match T.add_scalar_projection (schema ()) ~path:[ "datum"; "amount" ]
@@ -143,15 +143,15 @@ let test_schema_isolation_and_conflicts _ =
    | Ok _ -> assert_failure "conflicting nominal scalar projection accepted"
    | Error error -> assert_equal "KARD-E2004" error.code);
   (match T.fc01_scalar_schema ~guard_id:"g" ~source:"fixture"
-           ~maximum:(Z.of_int (-1)) with
+           ~maximum:(Z.of_int (-1)) () with
    | Ok _ -> assert_failure "negative inherited output bound accepted"
    | Error error -> assert_equal "KARD-E2300" error.code)
 
 let plan_source =
-  "paid: +/ tx.outputs.value\n\
+  "paid: +/ tx`outputs`value\n\
    paid_lovelace: lovelace' paid\n\
-   enough: paid_lovelace >= datum.amount\n\
-   within: datum.deadline >= tx.validity.to"
+   enough: paid_lovelace >= datum`amount\n\
+   within: datum`deadline >= tx`validity`to"
 
 let checked_program () =
   match T.check_program ~schema:(schema ()) (parse plan_source) with
@@ -205,14 +205,14 @@ let test_ir_wiring _ =
 let test_type_adversarial _ =
   List.iter
     (fun source -> assert_type_error "KARD-E2015" source)
-    [ "lovelace' datum.amount"; "lovelace' datum.deadline";
-      "lovelace' tx.outputs.value"; "lovelace' 1" ];
+    [ "lovelace' datum`amount"; "lovelace' datum`deadline";
+      "lovelace' tx`outputs`value"; "lovelace' 1" ];
   (* Unit discipline, not width. Lovelace and PosixTime differ so that
      `lovelace >= posixtime` is refused; every integer here is arbitrary
      precision, so a LITERAL carries no unit and may take the other operand's.
-     `datum.amount >= 1` is therefore legal now, while every projection-to-
+     `datum`amount >= 1` is therefore legal now, while every projection-to-
      projection mismatch below is still an error. *)
-  (match T.check_expr ~schema:(schema ()) (expression "datum.amount >= 1") with
+  (match T.check_expr ~schema:(schema ()) (expression "datum`amount >= 1") with
    | Ok { typ = T.Scalar T.Boolean; _ } -> ()
    | Ok checked ->
        assert_failure
@@ -223,16 +223,16 @@ let test_type_adversarial _ =
          ("literal against Lovelace should be accepted: " ^ T.string_of_error error));
   List.iter
     (fun source -> assert_type_error "KARD-E2013" source)
-    [ "datum.deadline >= datum.amount";
-      "tx.outputs.value >= datum.amount";
-      "datum.deadline >= tx.outputs.value" ];
+    [ "datum`deadline >= datum`amount";
+      "tx`outputs`value >= datum`amount";
+      "datum`deadline >= tx`outputs`value" ];
   (match T.check_expr ~schema:(schema ())
-           (expression "credential' tx.outputs.address = datum.beneficiary") with
+           (expression "credential' tx`outputs`address = datum`beneficiary") with
    | Ok { typ = T.Shaped_array (T.Boolean, { axis = T.Output; _ }); _ } -> ()
    | Ok checked -> assert_failure ("unexpected equality type " ^ T.string_of_type checked.typ)
    | Error error -> assert_failure (T.string_of_error error));
   assert_type_error "KARD-E2304"
-    "datum.beneficiary = credential' tx.outputs.address"
+    "datum`beneficiary = credential' tx`outputs`address"
 
 let value_with_asset lovelace =
   let asset =
@@ -250,7 +250,7 @@ let value_schema () =
   | Error error -> assert_failure (T.string_of_schema_error error)
 
 let test_lovelace_reference _ =
-  let checked = checked ~schema:(value_schema ()) "lovelace' fixture.value" in
+  let checked = checked ~schema:(value_schema ()) "lovelace' fixture`value" in
   List.iter
     (fun amount ->
       let value = value_with_asset amount in
@@ -277,12 +277,12 @@ let test_lovelace_reference _ =
 
 let test_nominal_comparison_reference _ =
   let cases =
-    [ ("datum.amount >= required.amount", T.Lovelace,
+    [ ("datum`amount >= required`amount", T.Lovelace,
        [ Z.zero, Z.zero, true; Z.of_int 4, Z.of_int 5, false;
          Z.neg Z.one, Z.neg (Z.of_int 2), true;
          Z.of_string "123456789012345678901234567890",
          Z.of_string "123456789012345678901234567889", true ]);
-      ("datum.deadline >= tx.validity.to", T.Posix_time,
+      ("datum`deadline >= tx`validity`to", T.Posix_time,
        [ Z.of_int 10, Z.of_int 9, true; Z.of_int 10, Z.of_int 10, true;
          Z.of_int 9, Z.of_int 10, false; Z.neg Z.one, Z.neg Z.one, true ]) ]
   in
@@ -338,7 +338,7 @@ let assert_runtime_error code span result =
       assert_equal span (S.string_of_span error.R.span)
 
 let test_runtime_adversarial _ =
-  let value_checked = checked ~schema:(value_schema ()) "lovelace' fixture.value" in
+  let value_checked = checked ~schema:(value_schema ()) "lovelace' fixture`value" in
   assert_runtime_error "KARD-E2101" "line 1, column 14-line 1, column 27"
     (R.eval_checked_expr R.empty_environment value_checked);
   assert_runtime_error "KARD-E2103" "line 1, column 14-line 1, column 27"
@@ -352,7 +352,7 @@ let test_runtime_adversarial _ =
              R.array ~element:T.Value ~axis:T.Output
                [ R.Value Value.zero ]) ])
        value_checked);
-  let time_checked = checked "datum.deadline >= tx.validity.to" in
+  let time_checked = checked "datum`deadline >= tx`validity`to" in
   assert_runtime_error "KARD-E2103" "line 1, column 4-line 1, column 18"
     (R.eval_checked_expr
        (environment

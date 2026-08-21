@@ -5,12 +5,12 @@
 %
 % Stated as a 1-of-1 threshold, which is how this array language says "this
 % key must be among the signatories": build the authorized vector, test
-% membership against tx.signatories, count the hits, require at least one.
+% membership against tx`signatories, count the hits, require at least one.
 % Traverses Syntax.parse, the typed check, Semantic_specialization.classify
 % and the FC03 typed plan rather than a line scanner.
 
 authorized: ["cust"]
-signed: authorized in tx.signatories
+signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags
 enough: count >= 1

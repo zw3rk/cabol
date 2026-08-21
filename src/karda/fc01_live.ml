@@ -28,7 +28,7 @@ type extracted = {
   unlocked : I.operation;
   claim_ok : I.operation;
   terminal : I.operation;
-  maximum : Z.t;
+  maximum : Z.t option;
   guard_id : string;
 }
 
@@ -36,7 +36,7 @@ type plan = {
   path : string;
   source : string;
   guard_id : string;
-  maximum : Z.t;
+  maximum : Z.t option;
   specialization : specialization;
   source_checked : T.checked_program;
   checked : T.checked_program;
@@ -101,16 +101,11 @@ let validate_maximum ~span maximum =
       "output maximum is outside the host integer domain"
   else Ok (Z.to_int maximum)
 
-let dynamic_bound operation =
+let output_bound operation =
   match I.typ operation with
-  | T.Option_array
-      (_, { T.axis = T.Output;
-           bound = T.Dynamic { guard_id; source; maximum } }) ->
-      Some (guard_id, source, maximum)
-  | T.Shaped_array
-      (_, { T.axis = T.Output;
-           bound = T.Dynamic { guard_id; source; maximum } }) ->
-      Some (guard_id, source, maximum)
+  | T.Option_array (_, { T.axis = T.Output; bound })
+  | T.Shaped_array (_, { T.axis = T.Output; bound }) -> Some bound
+  | T.Array (_, T.Output) -> Some T.Unbounded
   | _ -> None
 
 let let_name operation =
@@ -137,21 +132,23 @@ let extract_plan ~guard_id ~maximum (array_plan : I.plan) =
       else
         (match I.node terminal with
          | I.Require _ ->
-             (match dynamic_bound credentials, dynamic_bound selected with
-              | Some (credential_guard, credential_source, credential_maximum),
-                Some (selected_guard, selected_source, selected_maximum)
-                when credential_guard = guard_id
-                     && selected_guard = guard_id
-                     && credential_source = "tx.outputs length"
-                     && selected_source = "tx.outputs length"
-                     && Z.equal credential_maximum maximum
-                     && Z.equal selected_maximum maximum ->
+             (match output_bound credentials, output_bound selected, maximum with
+              | Some (T.Dynamic c), Some (T.Dynamic s), Some requested
+                when c.guard_id = guard_id && s.guard_id = guard_id
+                     && c.source = "tx.outputs length"
+                     && s.source = "tx.outputs length"
+                     && Z.equal c.maximum requested
+                     && Z.equal s.maximum requested ->
                   Ok { credentials; matches; selected; paid; paid_lovelace;
-                       paid_enough; unlocked; claim_ok; terminal; maximum;
-                       guard_id }
+                       paid_enough; unlocked; claim_ok; terminal;
+                       maximum = Some requested; guard_id }
+              | Some T.Unbounded, Some T.Unbounded, None ->
+                  Ok { credentials; matches; selected; paid; paid_lovelace;
+                       paid_enough; unlocked; claim_ok; terminal;
+                       maximum = None; guard_id }
               | _ ->
                   fail (I.span credentials)
-                    "FC01 live output operations do not share the requested dynamic bound")
+                    "FC01 live output operations do not share the requested output bound")
          | _ -> fail (I.span terminal) "FC01 live plan has no terminal require")
   | first :: _ ->
       fail (I.span first) "FC01 live plan must contain exactly nine operations"
@@ -168,14 +165,20 @@ let validate_and_extract ~guard_id ~maximum checked array_plan =
             | Error error -> Error error
             | Ok () -> extract_plan ~guard_id ~maximum array_plan))
 
-let lower_source ~path ~guard_id ~maximum ~specialization source =
+let lower_source ~path ~guard_id ?maximum ~specialization source =
   match S.parse source with
   | Error parse -> make_error "KARD-E2000" parse.span parse.message
   | Ok syntax ->
       let source_span = program_span syntax in
-      (match validate_maximum ~span:source_span maximum with
+      (match
+         (match maximum with
+          | None -> Ok ()
+          | Some requested ->
+              Result.map (fun _ -> ())
+                (validate_maximum ~span:source_span requested))
+       with
        | Error _ as error -> error
-       | Ok _ ->
+       | Ok () ->
            (match validate_nonnegative_int ~span:source_span
                     ~code:"KARD-E2421" ~label:"specialization minimum"
                     specialization.minimum with
@@ -186,7 +189,7 @@ let lower_source ~path ~guard_id ~maximum ~specialization source =
                  | Error _ as error -> error
                  | Ok _ ->
                      (match T.fc01_scalar_schema ~guard_id
-                              ~source:"tx.outputs length" ~maximum with
+                              ~source:"tx.outputs length" ?maximum () with
                       | Error schema ->
                           make_error schema.code source_span schema.message
                       | Ok schema ->
@@ -313,7 +316,7 @@ let build_fragment plan extracted =
                            (Cabol_kernel.Types.Pub_key_hash.to_string
                               plan.specialization.beneficiary))
                       ~minimum:(Z.to_int plan.specialization.minimum)
-                      ~max_outputs:(Z.to_int plan.maximum)
+                      ?max_outputs:(Option.map Z.to_int plan.maximum)
                       ~loop_site:(site ~path "selected"
                                     (I.span extracted.selected))
                       ~projection_site

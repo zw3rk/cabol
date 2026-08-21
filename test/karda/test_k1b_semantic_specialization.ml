@@ -10,37 +10,37 @@ module Types = Cabol_kernel.Types
 module U = Cabol_uplc.Uplc_ast
 
 let fc01_source =
-  "  out_creds : credential' (tx.outputs.address)\n\
-   beneficiary_matches: out_creds = datum.beneficiary\n\
-   matching_values : tx.outputs.value where (beneficiary_matches)\n\
+  "  out_creds : credential' (tx`outputs`address)\n\
+   beneficiary_matches: out_creds = datum`beneficiary\n\
+   matching_values : tx`outputs`value where (beneficiary_matches)\n\
    value_sum: +/ matching_values\n\
    sum_lovelace : lovelace' value_sum\n\
-   amount_reached: sum_lovelace >= datum.amount\n\
-   deadline_reached : tx.validity.from >= datum.deadline\n\
+   amount_reached: sum_lovelace >= datum`amount\n\
+   deadline_reached : tx`validity`from >= datum`deadline\n\
    claim_predicate: amount_reached & deadline_reached\n\
    require[\"renamed claim message\"] claim_predicate"
 
 let fc03_source =
   "  voters : [\"alice\"; \"bob\"; \"carol\"]\n\
-   approved : voters in (tx.signatories)\n\
+   approved : voters in (tx`signatories)\n\
    vote_bits: int' (approved)\n\
    total_votes : +/ vote_bits\n\
    minimum_votes: total_votes >= (2)\n\
    require[\"renamed signer message\"] minimum_votes"
 
 let fc05_source =
-  "  out_creds: credential' (tx.outputs.address)\n\
-   beneficiary_matches: out_creds = datum.beneficiary\n\
-   matching_values: tx.outputs.value where beneficiary_matches\n\
+  "  out_creds: credential' (tx`outputs`address)\n\
+   beneficiary_matches: out_creds = datum`beneficiary\n\
+   matching_values: tx`outputs`value where beneficiary_matches\n\
    value_sum: +/ matching_values\n\
    sum_lovelace: lovelace' value_sum\n\
-   beneficiary_signed: datum.beneficiary in tx.signatories\n\
-   custodian_signed: datum.custodian in (tx.signatories)\n\
-   amount_reached: sum_lovelace >= datum.amount\n\
-   deadline_reached: tx.validity.from >= datum.deadline\n\
+   beneficiary_signed: datum`beneficiary in tx`signatories\n\
+   custodian_signed: datum`custodian in (tx`signatories)\n\
+   amount_reached: sum_lovelace >= datum`amount\n\
+   deadline_reached: tx`validity`from >= datum`deadline\n\
    claim_predicate: beneficiary_signed & deadline_reached & amount_reached\n\
-   claim_action_check: redeemer.action = \"CLAIM\"\n\
-   cancel_action_check: redeemer.action = \"CANCEL\"\n\
+   claim_action_check: redeemer`action = \"CLAIM\"\n\
+   cancel_action_check: redeemer`action = \"CANCEL\"\n\
    claim_branch: claim_action_check & claim_predicate\n\
    cancel_branch: cancel_action_check & custodian_signed\n\
    authorization: claim_branch | cancel_branch\n\
@@ -48,12 +48,12 @@ let fc05_source =
 
 let fc01_reordered_source =
   "claim_predicate: amount_reached & deadline_reached\n\
-   amount_reached: sum_lovelace >= datum.amount\n\
-   out_creds: credential' (tx.outputs.address)\n\
-   deadline_reached : tx.validity.from >= datum.deadline\n\
-   beneficiary_matches: out_creds = datum.beneficiary\n\
+   amount_reached: sum_lovelace >= datum`amount\n\
+   out_creds: credential' (tx`outputs`address)\n\
+   deadline_reached : tx`validity`from >= datum`deadline\n\
+   beneficiary_matches: out_creds = datum`beneficiary\n\
    sum_lovelace : lovelace' value_sum\n\
-   matching_values : tx.outputs.value where (beneficiary_matches)\n\
+   matching_values : tx`outputs`value where (beneficiary_matches)\n\
    value_sum: +/ matching_values\n\
    require[\"renamed claim message\"] claim_predicate"
 
@@ -61,24 +61,24 @@ let fc03_reordered_source =
   "minimum_votes: total_votes >= (2)\n\
    total_votes : +/ vote_bits\n\
    voters : [\"alice\"; \"bob\"; \"carol\"]\n\
-   approved : voters in (tx.signatories)\n\
+   approved : voters in (tx`signatories)\n\
    vote_bits: int' (approved)\n\
    require[\"renamed signer message\"] minimum_votes"
 
 let fc05_reordered_source =
   "authorization: claim_selected | cancel_selected\n\
-   claim_action_check: redeemer.action = \"CLAIM\"\n\
+   claim_action_check: redeemer`action = \"CLAIM\"\n\
    claim_predicate: beneficiary_signed & deadline_reached & amount_reached\n\
-   amount_reached: sum_lovelace >= datum.amount\n\
-   deadline_reached: tx.validity.from >= datum.deadline\n\
-   beneficiary_signed: datum.beneficiary in tx.signatories\n\
-   cancel_action_check: redeemer.action = \"CANCEL\"\n\
-   custodian_signed: datum.custodian in (tx.signatories)\n\
+   amount_reached: sum_lovelace >= datum`amount\n\
+   deadline_reached: tx`validity`from >= datum`deadline\n\
+   beneficiary_signed: datum`beneficiary in tx`signatories\n\
+   cancel_action_check: redeemer`action = \"CANCEL\"\n\
+   custodian_signed: datum`custodian in (tx`signatories)\n\
    sum_lovelace: lovelace' value_sum\n\
    value_sum: +/ matching_values\n\
-   matching_values: tx.outputs.value where beneficiary_matches\n\
-   beneficiary_matches: out_creds = datum.beneficiary\n\
-   out_creds: credential' (tx.outputs.address)\n\
+   matching_values: tx`outputs`value where beneficiary_matches\n\
+   beneficiary_matches: out_creds = datum`beneficiary\n\
+   out_creds: credential' (tx`outputs`address)\n\
    claim_selected: claim_action_check & claim_predicate\n\
    cancel_selected: cancel_action_check & custodian_signed\n\
    require[\"renamed vault message\"] authorization"
@@ -433,23 +433,23 @@ let assert_fail_closed label source route =
 let test_semantic_negatives_fail_closed _ =
   let fc01_wrong_projection =
     String.concat "\n"
-      [ "out_creds: credential' tx.outputs.address";
-        "beneficiary_matches: out_creds = datum.beneficiary";
-        "matching_values: tx.outputs.address where beneficiary_matches";
+      [ "out_creds: credential' tx`outputs`address";
+        "beneficiary_matches: out_creds = datum`beneficiary";
+        "matching_values: tx`outputs`address where beneficiary_matches";
         "value_sum: +/ matching_values"; "sum_lovelace: lovelace' value_sum";
-        "amount_reached: sum_lovelace >= datum.amount";
-        "deadline_reached: tx.validity.from >= datum.deadline";
+        "amount_reached: sum_lovelace >= datum`amount";
+        "deadline_reached: tx`validity`from >= datum`deadline";
         "claim_predicate: amount_reached & deadline_reached";
         "require[\"changed policy\"] claim_predicate" ]
   in
   let fc01_wrong_terminal =
     String.concat "\n"
-      [ "out_creds: credential' tx.outputs.address";
-        "beneficiary_matches: out_creds = datum.beneficiary";
-        "matching_values: tx.outputs.value where beneficiary_matches";
+      [ "out_creds: credential' tx`outputs`address";
+        "beneficiary_matches: out_creds = datum`beneficiary";
+        "matching_values: tx`outputs`value where beneficiary_matches";
         "value_sum: +/ matching_values"; "sum_lovelace: lovelace' value_sum";
-        "amount_reached: sum_lovelace >= datum.amount";
-        "deadline_reached: tx.validity.from >= datum.deadline";
+        "amount_reached: sum_lovelace >= datum`amount";
+        "deadline_reached: tx`validity`from >= datum`deadline";
         "claim_predicate: amount_reached & deadline_reached";
         "require[\"changed policy\"] amount_reached" ]
   in
@@ -458,14 +458,14 @@ let test_semantic_negatives_fail_closed _ =
   let fc03_wrong_projection =
     String.concat "\n"
       [ "voters: [\"alice\"; \"bob\"]";
-        "approved: voters in tx.outputs.address"; "vote_bits: int' approved";
+        "approved: voters in tx`outputs`address"; "vote_bits: int' approved";
         "total_votes: +/ vote_bits"; "minimum_votes: total_votes >= 2";
         "require[\"changed policy\"] minimum_votes" ]
   in
   let fc03_wrong_dependency =
     String.concat "\n"
       [ "voters: [\"alice\"; \"bob\"]";
-        "approved: voters in tx.signatories"; "vote_bits: int' approved";
+        "approved: voters in tx`signatories"; "vote_bits: int' approved";
         "total_votes: +/ approved"; "minimum_votes: total_votes >= 2";
         "require[\"changed policy\"] minimum_votes" ]
   in
@@ -473,17 +473,17 @@ let test_semantic_negatives_fail_closed _ =
   assert_fail_closed "FC03 wrong threshold dependency" fc03_wrong_dependency `Fc03;
   let fc05_swapped_actions =
     String.concat "\n"
-      [ "out_creds: credential' tx.outputs.address";
-        "beneficiary_matches: out_creds = datum.beneficiary";
-        "matching_values: tx.outputs.value where beneficiary_matches";
+      [ "out_creds: credential' tx`outputs`address";
+        "beneficiary_matches: out_creds = datum`beneficiary";
+        "matching_values: tx`outputs`value where beneficiary_matches";
         "value_sum: +/ matching_values"; "sum_lovelace: lovelace' value_sum";
-        "beneficiary_signed: datum.beneficiary in tx.signatories";
-        "custodian_signed: datum.custodian in tx.signatories";
-        "amount_reached: sum_lovelace >= datum.amount";
-        "deadline_reached: tx.validity.from >= datum.deadline";
+        "beneficiary_signed: datum`beneficiary in tx`signatories";
+        "custodian_signed: datum`custodian in tx`signatories";
+        "amount_reached: sum_lovelace >= datum`amount";
+        "deadline_reached: tx`validity`from >= datum`deadline";
         "claim_predicate: beneficiary_signed & deadline_reached & amount_reached";
-        "claim_action_check: redeemer.action = \"CANCEL\"";
-        "cancel_action_check: redeemer.action = \"CLAIM\"";
+        "claim_action_check: redeemer`action = \"CANCEL\"";
+        "cancel_action_check: redeemer`action = \"CLAIM\"";
         "claim_branch: claim_action_check & claim_predicate";
         "cancel_branch: cancel_action_check & custodian_signed";
         "authorization: claim_branch | cancel_branch";
@@ -491,17 +491,17 @@ let test_semantic_negatives_fail_closed _ =
   in
   let fc05_wrong_authorization =
     String.concat "\n"
-      [ "out_creds: credential' tx.outputs.address";
-        "beneficiary_matches: out_creds = datum.beneficiary";
-        "matching_values: tx.outputs.value where beneficiary_matches";
+      [ "out_creds: credential' tx`outputs`address";
+        "beneficiary_matches: out_creds = datum`beneficiary";
+        "matching_values: tx`outputs`value where beneficiary_matches";
         "value_sum: +/ matching_values"; "sum_lovelace: lovelace' value_sum";
-        "beneficiary_signed: datum.beneficiary in tx.signatories";
-        "custodian_signed: datum.custodian in tx.signatories";
-        "amount_reached: sum_lovelace >= datum.amount";
-        "deadline_reached: tx.validity.from >= datum.deadline";
+        "beneficiary_signed: datum`beneficiary in tx`signatories";
+        "custodian_signed: datum`custodian in tx`signatories";
+        "amount_reached: sum_lovelace >= datum`amount";
+        "deadline_reached: tx`validity`from >= datum`deadline";
         "claim_predicate: beneficiary_signed & deadline_reached & amount_reached";
-        "claim_action_check: redeemer.action = \"CLAIM\"";
-        "cancel_action_check: redeemer.action = \"CANCEL\"";
+        "claim_action_check: redeemer`action = \"CLAIM\"";
+        "cancel_action_check: redeemer`action = \"CANCEL\"";
         "claim_branch: claim_action_check & claim_predicate";
         "cancel_branch: cancel_action_check & custodian_signed";
         "authorization: claim_branch & cancel_branch";
@@ -512,30 +512,30 @@ let test_semantic_negatives_fail_closed _ =
 
 let test_canonical_and_ordinary_default_behavior _ =
   let canonical_fc03 =
-    "authorized: [\"alice\"; \"bob\"]\nsigned: authorized in tx.signatories\n\
+    "authorized: [\"alice\"; \"bob\"]\nsigned: authorized in tx`signatories\n\
      votes: int' signed\ncount: +/ votes\nenough: count >= 1\n\
      require[\"canonical\"] enough"
   in
   let canonical_fc01 =
-    "credentials: credential' tx.outputs.address\nmatches: credentials = datum.beneficiary\n\
-     selected: tx.outputs.value where matches\npaid: +/ selected\n\
-     paid_lovelace: lovelace' paid\npaid_enough: paid_lovelace >= datum.amount\n\
-     unlocked: tx.validity.from >= datum.deadline\nclaim_ok: paid_enough & unlocked\n\
+    "credentials: credential' tx`outputs`address\nmatches: credentials = datum`beneficiary\n\
+     selected: tx`outputs`value where matches\npaid: +/ selected\n\
+     paid_lovelace: lovelace' paid\npaid_enough: paid_lovelace >= datum`amount\n\
+     unlocked: tx`validity`from >= datum`deadline\nclaim_ok: paid_enough & unlocked\n\
      require[\"canonical\"] claim_ok"
   in
   let canonical_fc05 =
     String.concat "\n"
-      [ "credentials: credential' tx.outputs.address";
-        "matches: credentials = datum.beneficiary";
-        "selected: tx.outputs.value where matches"; "paid: +/ selected";
+      [ "credentials: credential' tx`outputs`address";
+        "matches: credentials = datum`beneficiary";
+        "selected: tx`outputs`value where matches"; "paid: +/ selected";
         "paid_lovelace: lovelace' paid";
-        "beneficiary_signed: datum.beneficiary in tx.signatories";
-        "custodian_signed: datum.custodian in tx.signatories";
-        "paid_enough: paid_lovelace >= datum.amount";
-        "unlocked: tx.validity.from >= datum.deadline";
+        "beneficiary_signed: datum`beneficiary in tx`signatories";
+        "custodian_signed: datum`custodian in tx`signatories";
+        "paid_enough: paid_lovelace >= datum`amount";
+        "unlocked: tx`validity`from >= datum`deadline";
         "claim_ok: beneficiary_signed & unlocked & paid_enough";
-        "claim_action: redeemer.action = \"CLAIM\"";
-        "cancel_action: redeemer.action = \"CANCEL\"";
+        "claim_action: redeemer`action = \"CLAIM\"";
+        "cancel_action: redeemer`action = \"CANCEL\"";
         "claim_selected: claim_action & claim_ok";
         "cancel_selected: cancel_action & custodian_signed";
         "authorized: claim_selected | cancel_selected";

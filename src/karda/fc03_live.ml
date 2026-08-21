@@ -16,7 +16,7 @@ type plan = {
   path : string;
   source : string;
   guard_id : string;
-  maximum : Z.t;
+  maximum : Z.t option;
   source_checked : T.checked_program;
   extracted : R.extracted;
   array_plan : I.plan;
@@ -135,20 +135,24 @@ let validate_limits plan =
              ~cardinality:(List.length (R.authorized plan.extracted))
              (R.threshold plan.extracted))
 
-let lower_source ~path ~guard_id ~maximum source =
+let lower_source ~path ~guard_id ?maximum source =
   match S.parse source with
   | Error parse -> make_error "KARD-E2000" parse.span parse.message
   | Ok syntax ->
       let source_span = program_span syntax in
-      (match validate_maximum ~span:source_span maximum with
+      (match
+         (match maximum with
+          | None -> Ok ()
+          | Some requested -> validate_maximum ~span:source_span requested)
+       with
        | Error _ as error -> error
        | Ok () ->
-           (match R.lower_source ~guard_id ~maximum source with
+           (match R.lower_source ~guard_id ?maximum source with
             | Error _ as error -> error
             | Ok extracted ->
                 let array_plan = R.plan extracted in
                 (match T.fc03_schema ~guard_id ~source:"tx.signatories length"
-                         ~maximum with
+                         ?maximum () with
                  | Error schema -> make_error schema.code source_span schema.message
                  | Ok schema ->
                      (match T.check_program ~schema syntax with
@@ -218,7 +222,7 @@ let build_fragment plan extracted =
                      ~scope ~context_var:"ctx"
                      ~authorized:(List.map Bytes.of_string (R.authorized extracted))
                      ~threshold:(Z.to_int (R.threshold extracted))
-                     ~max_signatories:(Z.to_int plan.maximum)
+                     ?max_signatories:(Option.map Z.to_int plan.maximum)
                      ~loop_site:(site ~path "signed-live-fused" (I.span signed_op))
                      ~membership_site:(site ~path "signed" (I.span signed_op))
                      ~sum_site:(site ~path "votes-count-fused" votes_count_span)
@@ -236,7 +240,7 @@ let compile plan =
      [Fc03_residual.extract] rebuilds and compares the complete canonical graph. *)
   match
     R.extract ~guard_id:plan.guard_id
-      ~guard_source:"tx.signatories length" ~maximum:plan.maximum
+      ~guard_source:"tx.signatories length" ?maximum:plan.maximum
       plan.array_plan
   with
   | Error error -> Error error

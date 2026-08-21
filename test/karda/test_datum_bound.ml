@@ -16,8 +16,8 @@ module Fixture = Cabol_kernel.Sc_fixture
 let path = "karda-datum-vesting.karda"
 
 let source =
-  "signed: datum.beneficiary in tx.signatories\n\
-   unlocked: tx.validity.from >= datum.deadline\n\
+  "signed: datum`beneficiary in tx`signatories\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
    ok: signed & unlocked\n\
    require[\"vesting claim failed\"] ok"
 
@@ -151,7 +151,7 @@ let expect_diagnostic src ~code ~needle ~line =
     not silently dropped. *)
 let test_unknown_datum_field_is_located _ =
   expect_diagnostic
-    "signed: datum.unknown in tx.signatories\n\
+    "signed: datum`unknown in tx`signatories\n\
      require[\"x\"] signed"
     ~code:"KARD-E2001" ~needle:"datum.unknown" ~line:1;
   (* The same mistake further down reports its own line, not the first. The
@@ -160,7 +160,7 @@ let test_unknown_datum_field_is_located _ =
      on the first datum reference it sees. *)
   expect_diagnostic
     "count: +/ [1; 2]\n\
-     signed: datum.later in tx.signatories\n\
+     signed: datum`later in tx`signatories\n\
      require[\"x\"] signed"
     ~code:"KARD-E2001" ~needle:"datum.later" ~line:2
 
@@ -173,7 +173,7 @@ let test_wrong_type_is_located _ =
   let schema =
     match
       Karda.Typed.family_policy_schema ~guard_id:"datum-bound-test"
-        ~source:"tx.signatories length" ~maximum:(Z.of_int 8)
+        ~source:"tx.signatories length" ~maximum:(Z.of_int 8) ()
     with
     | Ok schema -> schema
     | Error error ->
@@ -189,18 +189,18 @@ let test_wrong_type_is_located _ =
         | Ok _ -> assert_failure "mistyped datum field unexpectedly checked")
   in
   (* The deadline is a time, not a signer. *)
-  let as_time = located_error "signed: datum.deadline in tx.signatories\n" in
+  let as_time = located_error "signed: datum`deadline in tx`signatories\n" in
   assert_equal ~msg:"membership code" "KARD-E2003" as_time.code;
   assert_equal ~msg:"membership line" 1 as_time.span.start_pos.line;
   (* The beneficiary is a key hash, not a time. *)
   let as_key =
-    located_error "unlocked: tx.validity.from >= datum.beneficiary\n"
+    located_error "unlocked: tx`validity`from >= datum`beneficiary\n"
   in
   assert_equal ~msg:"greater-equal code" "KARD-E2013" as_key.code;
   assert_equal ~msg:"greater-equal line" 1 as_key.span.start_pos.line;
   (* And the whole-source route still fails closed on the same mistake. *)
   expect_diagnostic
-    "signed: datum.deadline in tx.signatories\n\
+    "signed: datum`deadline in tx`signatories\n\
      require[\"x\"] signed"
     ~code:"KARD-E2001" ~needle:"datum.deadline" ~line:1
 
@@ -208,8 +208,8 @@ let test_wrong_type_is_located _ =
     route, one bound operand and one constant. *)
 let test_literal_deadline_still_compiles _ =
   let src =
-    "signed: datum.beneficiary in tx.signatories\n\
-     unlocked: tx.validity.from >= 1000\n\
+    "signed: datum`beneficiary in tx`signatories\n\
+     unlocked: tx`validity`from >= 1000\n\
      ok: signed & unlocked\n\
      require[\"vesting claim failed\"] ok"
   in
@@ -227,7 +227,7 @@ let test_literal_forms_unchanged _ =
     artifacts_of
       (M.compile_located ~path
          "authorized: [\"ben\"]\n\
-          signed: authorized in tx.signatories\n\
+          signed: authorized in tx`signatories\n\
           votes: int' signed\n\
           count: +/ votes\n\
           enough: count >= 1\n\

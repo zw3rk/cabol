@@ -76,7 +76,7 @@ let test_integer_sum _ =
             [ R.Integer (Z.of_int 2); R.Integer (Z.of_int 5) ] );
       ]
   in
-  match R.eval_checked_expr env (checked_expr ~schema "+/ rows.amount") with
+  match R.eval_checked_expr env (checked_expr ~schema "+/ rows`amount") with
   | Error error -> assert_failure (R.string_of_error error)
   | Ok value -> assert_integer (Z.of_int 7) value
 
@@ -92,7 +92,7 @@ let test_integer_sum_edge_cases _ =
               (List.map (fun value -> R.Integer value) quantities) );
         ]
     in
-    match R.eval_checked_expr env (checked_expr ~schema "+/ rows.amount") with
+    match R.eval_checked_expr env (checked_expr ~schema "+/ rows`amount") with
     | Ok value -> assert_integer
         (List.fold_left Z.add Z.zero quantities) value
     | Error error -> assert_failure (R.string_of_error error)
@@ -112,7 +112,7 @@ let test_reduction_preserves_checked_axis _ =
       ]
   in
   assert_error "KARD-E2104" "line 1, column 11-line 1, column 22"
-    (R.eval_checked_expr env (checked_expr ~schema "+/ rows.amount"))
+    (R.eval_checked_expr env (checked_expr ~schema "+/ rows`amount"))
 
 let test_value_sum _ =
   let values =
@@ -131,7 +131,7 @@ let test_value_sum _ =
   in
   match
     R.eval_checked_expr env
-      (checked_expr "+/ tx.outputs.value")
+      (checked_expr "+/ tx`outputs`value")
   with
   | Error error -> assert_failure (R.string_of_error error)
   | Ok (R.Scalar (R.Value value)) ->
@@ -147,7 +147,7 @@ let test_value_sum_empty _ =
           R.array ~element:T.Value ~axis:T.Output [] );
       ]
   in
-  match R.eval_checked_expr env (checked_expr "+/ tx.outputs.value") with
+  match R.eval_checked_expr env (checked_expr "+/ tx`outputs`value") with
   | Ok (R.Scalar (R.Value value)) ->
       assert_bool "empty Value sum" (V.equal value V.zero)
   | Ok _ -> assert_failure "expected Value scalar"
@@ -178,7 +178,7 @@ let test_value_sum_with_asset _ =
             (List.map (fun value -> R.Value value) values) );
       ]
   in
-  match R.eval_checked_expr env (checked_expr "+/ tx.outputs.value") with
+  match R.eval_checked_expr env (checked_expr "+/ tx`outputs`value") with
   | Ok (R.Scalar (R.Value value)) ->
       assert_bool "combined Value"
         (V.equal value
@@ -206,7 +206,7 @@ let test_membership _ =
   in
   match
     R.eval_checked_expr env
-      (checked_expr "\"bob\" in tx.signatories")
+      (checked_expr "\"bob\" in tx`signatories")
   with
   | Ok (R.Scalar (R.Boolean true)) -> ()
   | Ok _ -> assert_failure "expected membership true"
@@ -221,7 +221,7 @@ let test_membership_false _ =
             [ R.Payment_key_hash (Types.Pub_key_hash.of_string "alice") ] );
       ]
   in
-  match R.eval_checked_expr env (checked_expr "\"bob\" in tx.signatories") with
+  match R.eval_checked_expr env (checked_expr "\"bob\" in tx`signatories") with
   | Ok (R.Scalar (R.Boolean false)) -> ()
   | Ok _ -> assert_failure "expected membership false"
   | Error error -> assert_failure (R.string_of_error error)
@@ -235,17 +235,17 @@ let test_default_environment _ =
     | Ok env -> env
     | Error error -> assert_failure (R.string_of_error error)
   in
-  match R.eval_checked_expr env (checked_expr "+/ tx.mint.quantity") with
+  match R.eval_checked_expr env (checked_expr "+/ tx`mint`quantity") with
   | Ok value -> assert_integer (Z.of_int 10) value
   | Error error -> assert_failure (R.string_of_error error)
 
 let test_missing_projection _ =
-  let checked = checked_expr "tx.outputs.value" in
+  let checked = checked_expr "tx`outputs`value" in
   assert_error "KARD-E2101" "line 1, column 8-line 1, column 24"
     (R.eval_checked_expr R.empty_environment checked)
 
 let test_runtime_shape_errors _ =
-  let checked = checked_expr "tx.outputs.value" in
+  let checked = checked_expr "tx`outputs`value" in
   assert_error "KARD-E2102" "line 1, column 8-line 1, column 24"
     (R.eval_checked_expr
        (environment
@@ -269,7 +269,7 @@ let test_runtime_shape_errors _ =
        checked)
 
 let test_runtime_tag_errors _ =
-  let checked = checked_expr "tx.outputs.value" in
+  let checked = checked_expr "tx`outputs`value" in
   assert_error "KARD-E2103" "line 1, column 8-line 1, column 24"
     (R.eval_checked_expr
        (environment
@@ -314,7 +314,7 @@ let test_cardinality_and_reset _ =
       ]
   in
   let program =
-    match S.parse "a: tx.outputs.value\nb: tx.outputs.address" with
+    match S.parse "a: tx`outputs`value\nb: tx`outputs`address" with
     | Error error -> assert_failure (S.string_of_parse_error error)
     | Ok source ->
         (match T.check_program ~schema source with
@@ -323,7 +323,7 @@ let test_cardinality_and_reset _ =
   in
   assert_error "KARD-E2105" "line 2, column 4-line 2, column 22"
     (R.eval_checked_program env program);
-  match R.eval_checked_expr env (checked_expr "+/ tx.outputs.value") with
+  match R.eval_checked_expr env (checked_expr "+/ tx`outputs`value") with
   | Ok (R.Scalar (R.Value value)) -> assert_bool "reset value" (V.equal value V.zero)
   | Ok _ -> assert_failure "expected Value scalar after reset"
   | Error error -> assert_failure (R.string_of_error error)
@@ -350,7 +350,7 @@ let test_equal_cardinality_and_binding_order _ =
       ]
   in
   let source =
-    match S.parse "values: tx.outputs.value\naddresses: tx.outputs.address" with
+    match S.parse "values: tx`outputs`value\naddresses: tx`outputs`address" with
     | Ok source -> source
     | Error error -> assert_failure (S.string_of_parse_error error)
   in
@@ -367,7 +367,7 @@ let test_equal_cardinality_and_binding_order _ =
   | Error error -> assert_failure (R.string_of_error error)
 
 let test_repeated_evaluations_do_not_leak _ =
-  let checked = checked_expr "tx.mint.quantity" in
+  let checked = checked_expr "tx`mint`quantity" in
   let evaluate quantities =
     let env =
       environment
@@ -404,7 +404,7 @@ let test_ordered_program _ =
       ]
   in
   let source =
-    match S.parse "first: \"x\" in tx.signatories\nsecond: \"x\" in tx.signatories" with
+    match S.parse "first: \"x\" in tx`signatories\nsecond: \"x\" in tx`signatories" with
     | Ok source -> source
     | Error error -> assert_failure (S.string_of_parse_error error)
   in
@@ -445,7 +445,7 @@ let test_end_to_end _ =
   let source =
     match
       S.parse
-        "literal: \"hello\" in tx.signatories\nmember: \"bob\" in tx.signatories\nsum: +/ tx.mint.quantity"
+        "literal: \"hello\" in tx`signatories\nmember: \"bob\" in tx`signatories\nsum: +/ tx`mint`quantity"
     with
     | Ok source -> source
     | Error error -> assert_failure (S.string_of_parse_error error)
@@ -484,7 +484,7 @@ let test_integer_literal_parser _ =
   | Error error -> assert_failure (S.string_of_parse_error error)
 
 let test_integer_literal_default_location _ =
-  match S.parse "n: lookup[rows.values; rows.keys; default:-7]" with
+  match S.parse "n: lookup[rows`values; rows`keys; default:-7]" with
   | Ok [ { S.node = S.Binding binding; _ } ] ->
      (match binding.value.node with
       | S.Lookup (_, _, Some default) ->
@@ -782,7 +782,7 @@ let test_alignment_is_explicit _ =
 
 let test_checked_lookup_shapes_and_round_trip _ =
   let schema = lookup_schema () in
-  let source = "v: lookup[rows.values; rows.keys]" in
+  let source = "v: lookup[rows`values; rows`keys]" in
   let program =
    match S.parse source with
    | Error error -> assert_failure (S.string_of_parse_error error)
@@ -813,7 +813,7 @@ let test_checked_lookup_shapes_and_round_trip _ =
    | _ -> assert_failure "lookup was not represented structurally");
   let checked_default =
     checked_expr ~schema
-      "lookup[rows.values; rows.keys; default:7]"
+      "lookup[rows`values; rows`keys; default:7]"
   in
   assert_equal
     (T.Shaped_array (T.Integer,
@@ -823,8 +823,8 @@ let test_checked_lookup_shapes_and_round_trip _ =
 let checked_lookup ?default () =
   let source =
    match default with
-   | None -> "lookup[rows.values; rows.keys]"
-   | Some value -> Printf.sprintf "lookup[rows.values; rows.keys; default:%d]" value
+   | None -> "lookup[rows`values; rows`keys]"
+   | Some value -> Printf.sprintf "lookup[rows`values; rows`keys; default:%d]" value
   in
   let expression =
     match S.parse ("v: " ^ source) with
@@ -893,9 +893,9 @@ let test_checked_lookup_errors_are_precise_and_deterministic _ =
        assert_equal (T.string_of_error error)
          (T.string_of_error error)
   in
-  check "lookup[rows.unknown; rows.keys]" "KARD-E2001"
+  check "lookup[rows`unknown; rows`keys]" "KARD-E2001"
    "line 1, column 11-line 1, column 23";
-  check "lookup[rows.values; tx.outputs.value]" "KARD-E2005"
+  check "lookup[rows`values; tx`outputs`value]" "KARD-E2005"
    "line 1, column 24-line 1, column 40";
   let checked = checked_lookup () in
   assert_error "KARD-E2112" "line 1, column 24-line 1, column 33"
@@ -922,7 +922,7 @@ let test_checked_lookup_errors_are_precise_and_deterministic _ =
       (environment [ ([ "rows"; "values" ], R.Keyed malformed_source);
                      ([ "rows"; "keys" ], requested) ])
       checked);
-  match S.parse "v: lookup[rows.values; rows.keys; default:oops]" with
+  match S.parse "v: lookup[rows`values; rows`keys; default:oops]" with
   | Ok _ -> assert_failure "malformed lookup default was accepted"
   | Error error ->
       assert_equal

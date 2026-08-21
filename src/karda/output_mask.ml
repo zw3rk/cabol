@@ -72,6 +72,8 @@ let validate_checked_plan (checked : T.checked_program) =
       let matches_shape =
         match matches.value.typ with
         | T.Shaped_array (T.Boolean, shape) when shape.axis = T.Output -> Some shape
+        | T.Array (T.Boolean, T.Output) ->
+            Some { T.axis = T.Output; bound = T.Unbounded }
         | _ -> None
       in
       let matches_ok =
@@ -102,6 +104,8 @@ let validate_checked_plan (checked : T.checked_program) =
       let selected_shape =
         match selected.value.typ with
         | T.Shaped_array (T.Value, shape) when shape.axis = T.Output -> Some shape
+        | T.Array (T.Value, T.Output) ->
+            Some { T.axis = T.Output; bound = T.Unbounded }
         | _ -> None
       in
       let selected_ok =

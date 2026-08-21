@@ -21,7 +21,7 @@ val compile_artifact :
   ?config:Cabol_backend.Backend_config.t ->
   path:string ->
   guard_id:string ->
-  maximum:Z.t ->
+  ?maximum:Z.t ->
   signers:string list ->
   string ->
   (compiled_artifact, error) result
@@ -41,7 +41,7 @@ val extract :
 (** Parse, validate, lower, and strictly extract one canonical FC03 source. *)
 val lower_source :
   guard_id:string ->
-  maximum:Z.t ->
+  ?maximum:Z.t ->
   string ->
   (extracted, error) result
 
@@ -63,7 +63,7 @@ val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
   path:string ->
   guard_id:string ->
-  maximum:Z.t ->
+  ?maximum:Z.t ->
   signers:string list ->
   string ->
   (Cabol_backend.Compile.compile_outcome, error) result

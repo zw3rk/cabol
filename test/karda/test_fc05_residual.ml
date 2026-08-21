@@ -13,18 +13,18 @@ module Cps = Cabol_cps.Cps_ast
 module Eval = Cabol_backend.Eval_reference
 
 let source =
-  "credentials: credential' tx.outputs.address\n\
-matches: credentials = datum.beneficiary\n\
-selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+matches: credentials = datum`beneficiary\n\
+selected: tx`outputs`value where matches\n\
 paid: +/ selected\n\
 paid_lovelace: lovelace' paid\n\
-beneficiary_signed: datum.beneficiary in tx.signatories\n\
-custodian_signed: datum.custodian in tx.signatories\n\
-paid_enough: paid_lovelace >= datum.amount\n\
-unlocked: tx.validity.from >= datum.deadline\n\
+beneficiary_signed: datum`beneficiary in tx`signatories\n\
+custodian_signed: datum`custodian in tx`signatories\n\
+paid_enough: paid_lovelace >= datum`amount\n\
+unlocked: tx`validity`from >= datum`deadline\n\
 claim_ok: beneficiary_signed & unlocked & paid_enough\n\
-claim_action: redeemer.action = \"CLAIM\"\n\
-cancel_action: redeemer.action = \"CANCEL\"\n\
+claim_action: redeemer`action = \"CLAIM\"\n\
+cancel_action: redeemer`action = \"CANCEL\"\n\
 claim_selected: claim_action & claim_ok\n\
 cancel_selected: cancel_action & custodian_signed\n\
 authorized: claim_selected | cancel_selected\n\
@@ -107,7 +107,7 @@ let test_scalar_operator_types_and_forged_plan _ =
   let schema =
     match T.fc05_schema ~output_guard_id:"o" ~signer_guard_id:"s"
             ~output_source:"outputs" ~signer_source:"signers"
-            ~output_maximum:(Z.of_int 2) ~signer_maximum:(Z.of_int 2) with
+            ~output_maximum:(Z.of_int 2) ~signer_maximum:(Z.of_int 2) () with
     | Ok schema -> schema
     | Error error -> assert_failure (T.string_of_schema_error error)
   in
@@ -123,12 +123,12 @@ let test_scalar_operator_types_and_forged_plan _ =
         | S.Boolean_and _ -> ()
         | _ -> assert_failure "& must bind more tightly than |")
    | _ -> assert_failure "OR precedence parse");
-  (match T.check_expr ~schema (expression "datum.beneficiary in tx.signatories") with
+  (match T.check_expr ~schema (expression "datum`beneficiary in tx`signatories") with
    | Ok { T.typ = T.Scalar T.Boolean; _ } -> ()
    | Ok _ -> assert_failure "nominal membership type"
    | Error error -> assert_failure (T.string_of_error error));
   (match T.check_expr ~schema
-           (expression "datum.beneficiary = datum.custodian") with
+           (expression "datum`beneficiary = datum`custodian") with
    | Ok { T.form = T.Checked_equality _; typ = T.Scalar T.Boolean; _ } -> ()
    | Ok _ -> assert_failure "same-typed nominal scalar equality"
    | Error error -> assert_failure (T.string_of_error error));
@@ -144,7 +144,7 @@ let test_scalar_operator_types_and_forged_plan _ =
       | Error error -> assert_equal code error.T.code)
     [ ("1 | 2", "KARD-E2017");
       ("1 = \"one\"", "KARD-E2304");
-      ("1 in tx.signatories", "KARD-E2003") ];
+      ("1 in tx`signatories", "KARD-E2003") ];
   let plan = F.plan (checked ()) in
   let root = I.root plan in
   let shifted =

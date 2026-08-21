@@ -7,8 +7,8 @@ type checked_plan = {
   checked : T.checked_program;
   plan : I.plan;
   source_span : S.span;
-  output_maximum : Z.t;
-  signer_maximum : Z.t;
+  output_maximum : Z.t option;
+  signer_maximum : Z.t option;
   source : string;
 }
 
@@ -95,6 +95,8 @@ let validate_checked_plan (checked : T.checked_program) =
         let selected_shape =
           match selected.value.typ with
           | T.Shaped_array (T.Value, shape) when shape.axis = T.Output -> Some shape
+          | T.Array (T.Value, T.Output) ->
+              Some { T.axis = T.Output; bound = T.Unbounded }
           | _ -> None
         in
         let boolean = scalar T.Boolean in
@@ -367,13 +369,13 @@ let validate_plan plan =
             | Error error, _ | _, Error error -> Error error))
 
 let lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
-    ~output_maximum ~signer_maximum source =
+    ?output_maximum ?signer_maximum source =
   match S.parse source with
   | Error parse -> error parse.span parse.message
   | Ok program ->
       let source_span = first_span program in
       (match T.fc05_schema ~output_guard_id ~signer_guard_id ~output_source
-               ~signer_source ~output_maximum ~signer_maximum with
+               ~signer_source ?output_maximum ?signer_maximum () with
        | Error schema -> error source_span schema.message
        | Ok schema ->
            (match T.check_program ~schema program with

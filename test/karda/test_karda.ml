@@ -75,7 +75,7 @@ let public_fc01_source =
 
 let public_fc01_path = "test/karda/public-fc01.karda"
 let public_fc01_guard_id = "karda-public-fc01"
-let public_fc01_maximum = Z.of_int 8
+let _public_fc01_maximum = Z.of_int 8
 let public_fc01_specialization =
   { Karda.Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
     minimum = Z.of_int 5;
@@ -102,8 +102,8 @@ let public_fc05_source =
 let public_fc05_path = "test/karda/public-fc05.karda"
 let public_fc05_output_guard_id = "karda-public-fc05-outputs"
 let public_fc05_signer_guard_id = "karda-public-fc05-signers"
-let public_fc05_output_maximum = Z.of_int 8
-let public_fc05_signer_maximum = Z.of_int 8
+let _public_fc05_output_maximum = Z.of_int 8
+let _public_fc05_signer_maximum = Z.of_int 8
 let public_fc05_specialization =
   { Karda.Fc05_live.beneficiary = Types.Pub_key_hash.of_string "fc05-target";
     custodian = Types.Pub_key_hash.of_string "fc05-custodian";
@@ -210,8 +210,6 @@ let public_fc05_plan () =
     Karda.Fc05_live.lower_source ~path:public_fc05_path
       ~output_guard_id:public_fc05_output_guard_id
       ~signer_guard_id:public_fc05_signer_guard_id
-      ~output_maximum:public_fc05_output_maximum
-      ~signer_maximum:public_fc05_signer_maximum
       ~specialization:public_fc05_specialization public_fc05_source
   with
   | Ok plan -> plan
@@ -256,17 +254,9 @@ let public_fc05_stable_sites plan =
        ("paid-sum-fused", public_fc05_fused_span plan "paid" "paid_lovelace");
        ("paid_enough", span "paid_enough");
        ("claim-output-overflow", public_fc05_fused_span plan "credentials" "paid_lovelace");
-       ("claim-beneficiary-signer", span "beneficiary_signed");
        ("beneficiary_signed", span "beneficiary_signed");
-       ("claim-beneficiary-signer-sum", span "beneficiary_signed");
-       ("claim-beneficiary-signer-threshold", span "beneficiary_signed");
-       ("claim-signer-overflow", span "beneficiary_signed");
        ("cancel-finish", span "cancel_selected");
-       ("cancel-custodian-signer", span "custodian_signed");
        ("custodian_signed", span "custodian_signed");
-       ("cancel-custodian-signer-sum", span "custodian_signed");
-       ("cancel-custodian-signer-threshold", span "custodian_signed");
-       ("cancel-signer-overflow", span "custodian_signed");
        ("claim-action-branch", span "claim_action");
        ("cancel-action-branch", span "cancel_action");
        ("dispatch-fused", public_fc05_fused_span plan "claim_selected" "authorized") ])
@@ -511,16 +501,17 @@ let assert_type_error code expected_span source =
 
 let test_typed_default_projections _ =
   assert_inferred_type
-    (KT.Array (KT.Value, KT.Output))
+    (KT.Shaped_array (KT.Value, { KT.axis = KT.Output; bound = KT.Unbounded }))
     "tx`outputs`value";
   assert_inferred_type
-    (KT.Array (KT.Address, KT.Output))
+    (KT.Shaped_array (KT.Address, { KT.axis = KT.Output; bound = KT.Unbounded }))
     "tx`outputs`address";
   assert_inferred_type
-    (KT.Array (KT.Payment_key_hash, KT.Signer))
+    (KT.Shaped_array
+       (KT.Payment_key_hash, { KT.axis = KT.Signer; bound = KT.Unbounded }))
     "tx`signatories";
   assert_inferred_type
-    (KT.Array (KT.Integer, KT.Asset))
+    (KT.Shaped_array (KT.Integer, { KT.axis = KT.Asset; bound = KT.Unbounded }))
     "tx`mint`quantity"
 
 let test_typed_declared_row_projection _ =
@@ -533,7 +524,7 @@ let test_typed_declared_row_projection _ =
       (match KT.check_expr ~schema (typed_expression "payout`amount") with
        | Error error -> assert_failure (KT.string_of_error error)
        | Ok checked ->
-          assert_equal "Integer[Declared_row \"payout\"]"
+          assert_equal "Integer[Declared_row \"payout\"[unbounded]]"
             (KT.string_of_type checked.typ))
 
 let test_typed_reductions _ =
@@ -5845,7 +5836,7 @@ let test_k1c_public_fc03_matches_direct_live _ =
   let direct_plan =
     match
       Karda.Fc03_live.lower_source ~path:public_fc03_path
-        ~guard_id:public_fc03_guard_id ~maximum:public_fc03_maximum
+        ~guard_id:public_fc03_guard_id
         public_fc03_source
     with
     | Ok plan -> plan
@@ -5931,7 +5922,7 @@ let test_k1c_public_fc03_live_context_and_evidence _ =
       ("bob unrelated carol", [ "bob"; "unrelated"; "carol" ], true);
       ("ninth runtime signer",
        [ "alice"; "bob"; "carol"; "other-0"; "other-1"; "other-2";
-         "other-3"; "other-4"; "other-5" ], false) ]
+         "other-3"; "other-4"; "other-5" ], true) ]
   in
   List.iter
     (fun (label, signers, expected_accept) ->
@@ -6032,7 +6023,6 @@ let test_k1c_public_fc03_determinism _ =
 
 let test_k1d_public_fc01_surface _ =
   assert_equal public_fc01_guard_id Surface.public_fc01_guard_id;
-  assert_equal public_fc01_maximum Surface.public_fc01_maximum;
   let artifact =
     public_fc03_artifact ~label:"K1D public FC01"
       (Surface.compile_auto ~path:public_fc01_path
@@ -6088,11 +6078,7 @@ let test_k1d_public_fc01_specialization_diagnostics _ =
     { public_fc01_specialization with deadline = huge }
 
 let public_fc01_host_environment outputs lower =
-  let bound =
-    KT.Dynamic
-      { guard_id = public_fc01_guard_id; source = "tx.outputs length";
-        maximum = public_fc01_maximum }
-  in
+  let bound = KT.Unbounded in
   let addresses =
     List.map
       (fun (name, _) ->
@@ -6161,7 +6147,7 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
   let direct_plan =
     match
       Karda.Fc01_live.lower_source ~path:public_fc01_path
-        ~guard_id:public_fc01_guard_id ~maximum:public_fc01_maximum
+        ~guard_id:public_fc01_guard_id
         ~specialization:public_fc01_specialization public_fc01_source
     with
     | Ok plan -> plan
@@ -6243,7 +6229,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
   let direct_plan =
     match
       Karda.Fc01_live.lower_source ~path:public_fc01_path
-        ~guard_id:public_fc01_guard_id ~maximum:public_fc01_maximum
+        ~guard_id:public_fc01_guard_id
         ~specialization:public_fc01_specialization public_fc01_source
     with
     | Ok plan -> plan
@@ -6257,8 +6243,8 @@ let test_k1d_public_fc01_live_context_matrix _ =
       ("split target outputs", [ ("fc01-target", 2); ("fc01-target", 3) ], 10, true);
       ("exactly eight outputs", ("fc01-target", 5) ::
         List.init 7 (fun _ -> ("wrong", 0)), 10, true);
-      ("ninth output overflows", ("fc01-target", 5) ::
-        List.init 7 (fun _ -> ("wrong", 0)) @ [ ("fc01-target", 1) ], 10, false) ]
+      ("ninth output walks until null", ("fc01-target", 5) ::
+        List.init 7 (fun _ -> ("wrong", 0)) @ [ ("fc01-target", 1) ], 10, true) ]
   in
   let fingerprint = public.build_fingerprint in
   List.iter
@@ -6317,7 +6303,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
         (contains_sub ~sub:primitive public.uplc_text))
     [ "unConstrData"; "unListData"; "unBData"; "unIData"; "headList";
       "tailList"; "nullList"; "equalsByteString"; "addInteger";
-      "subtractInteger"; "lessThanEqualsInteger"; "ifThenElse" ];
+      "lessThanEqualsInteger"; "ifThenElse" ];
   List.iter
     (fun runtime_address ->
       assert_bool ("K1D runtime-only address absent " ^ runtime_address)
@@ -6349,8 +6335,6 @@ let test_k1d_public_fc01_determinism _ =
 let test_k1e_public_fc05_surface_and_plan _ =
   assert_equal public_fc05_output_guard_id Surface.public_fc05_output_guard_id;
   assert_equal public_fc05_signer_guard_id Surface.public_fc05_signer_guard_id;
-  assert_equal public_fc05_output_maximum Surface.public_fc05_output_maximum;
-  assert_equal public_fc05_signer_maximum Surface.public_fc05_signer_maximum;
   let public =
     public_fc05_artifact ~label:"K1E public FC05"
       (Surface.compile_auto ~path:public_fc05_path
@@ -6516,10 +6500,10 @@ let test_k1e_public_fc05_live_context_matrix _ =
       ("CLAIM tag-1 validity reject", false,
        public_fc05_claim_context
          ~validity:(Some (KU.Constr (Z.one, [ KU.I (Z.of_int 10); KU.I (Z.of_int 1000010) ]))) ());
-      ("CLAIM ninth output reject", false,
+      ("CLAIM ninth output accept", true,
        public_fc05_claim_context
          ~outputs:(List.init 9 (fun _ -> output public_fc05_specialization.beneficiary 1)) ());
-      ("CLAIM ninth signer reject", false,
+      ("CLAIM ninth signer accept", true,
        public_fc05_claim_context
          ~signers:(signer public_fc05_specialization.beneficiary
                    :: List.init 8 (fun _ -> signer stranger)) ()) ]

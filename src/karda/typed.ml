@@ -70,9 +70,9 @@ let find_scalar_projection schema path =
     schema.scalar_projections
 
 let shape_of_type = function
-  | Shaped_array (_, shape) -> Some shape
-  | Option_array (_, shape) -> Some shape
-  | _ -> None
+  | Shaped_array (_, shape) | Option_array (_, shape) -> Some shape
+  | Array (_, axis) -> Some { axis; bound = Unbounded }
+  | Scalar _ | Keyed_array _ | Option _ -> None
 
 let rec infer ?(names = []) ?resolve_name schema expression =
   let source = expression in
@@ -152,12 +152,9 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                   {
                     source;
                     typ =
-                      (match projection.bound with
-                       | Unbounded -> Array (projection.element, projection.axis)
-                       | bound ->
-                           Shaped_array
-                             (projection.element,
-                              { axis = projection.axis; bound }));
+                      Shaped_array
+                        (projection.element,
+                         { axis = projection.axis; bound = projection.bound });
                     form = Checked_projection;
                   }
             | None ->
@@ -187,9 +184,16 @@ let rec infer ?(names = []) ?resolve_name schema expression =
            | Shaped_array (Address, shape) when shape.axis = Output ->
                Ok { source; typ = Option_array (Payment_key_hash, shape);
                     form = Checked_credential_each checked }
+           | Array (Address, Output) ->
+               Ok
+                 { source;
+                   typ =
+                     Option_array
+                       (Payment_key_hash, { axis = Output; bound = Unbounded });
+                   form = Checked_credential_each checked }
            | Array (Address, _) ->
                error ~code:"KARD-E2301" expression
-                 "credential' requires a bounded Address[output] array"
+                 "credential' requires an Address[output] array"
            | Shaped_array (Address, _) ->
                error ~code:"KARD-E2302" expression
                  "credential' requires an Address[output] array"
@@ -238,7 +242,8 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                   an asset comparison would need the policy alongside. *)
                when (shape.axis = Output || shape.axis = Input)
                     && (match vector.typ with
-                        | Shaped_array (e, _) | Option_array (e, _) -> e = element
+                        | Shaped_array (e, _) | Option_array (e, _)
+                        | Array (e, _) -> e = element
                         | _ -> false) ->
                  Some (Shaped_array (Boolean, shape))
              | _ -> None
@@ -261,7 +266,7 @@ let rec infer ?(names = []) ?resolve_name schema expression =
              infer ~names ?resolve_name schema mask_expr with
        | Error error, _ | _, Error error -> Error error
        | Ok source, Ok mask ->
-           let same_bounded_output_shape (left : shape) (right : shape) =
+           let same_output_shape (left : shape) (right : shape) =
              left.axis = Output
              && right.axis = Output
              && match left.bound, right.bound with
@@ -270,18 +275,22 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                     left.guard_id = right.guard_id
                     && left.source = right.source
                     && left.maximum = right.maximum
+                | Unbounded, Unbounded -> true
                 | Unbounded, _ | _, Unbounded -> false
                 | _ -> false
            in
            (match source.typ, mask.typ with
             | Shaped_array (Value, source_shape),
               Shaped_array (Boolean, mask_shape)
-              when same_bounded_output_shape source_shape mask_shape ->
+              when same_output_shape source_shape mask_shape ->
                 Ok { source = expression; typ = Shaped_array (Value, source_shape);
+                     form = Checked_mask_where (source, mask) }
+            | Array (Value, Output), Array (Boolean, Output) ->
+                Ok { source = expression; typ = Array (Value, Output);
                      form = Checked_mask_where (source, mask) }
             | _ ->
                 error ~code:"KARD-E2305" expression
-                  "where requires matching bounded Value[output] and Boolean[output] arrays"))
+                  "where requires matching Value[output] and Boolean[output] arrays"))
   | Syntax.Reduction (Syntax.Sum, operand) ->
       (match infer ~names ?resolve_name schema operand with
        | Error _ as error -> error
@@ -355,10 +364,8 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                   { source;
                     typ = Scalar Boolean;
                     form = Checked_membership (literal_type, projection_type) }
-            | (Shaped_array (String, _),
-               Array (Payment_key_hash, Signer)) ->
-                error ~code:"KARD-E2014" expression
-                  "vector membership requires a bounded signer projection"
+            | (Shaped_array (String, needle_shape),
+               Array (Payment_key_hash, Signer))
             | (Shaped_array (String, needle_shape),
                Shaped_array (Payment_key_hash, { axis = Signer; _ })) ->
                 Ok
@@ -737,21 +744,31 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
        | Error error -> Error error
        | Ok checked -> Ok checked)
 
-let fc03_schema ~guard_id ~source ~maximum =
-  if Z.sign maximum < 0 then
-    Error { code = "KARD-E2202"; path = "tx.signatories";
-            message = "FC03 signer guard maximum must be non-negative" }
-  else
-    update_projection_bound default_schema ~path:[ "tx"; "signatories" ]
-      ~element:Payment_key_hash ~axis:Signer
-      ~bound:(Dynamic { guard_id; source; maximum })
+let fc03_schema ~guard_id ~source ?maximum () =
+  match maximum with
+  | Some maximum when Z.sign maximum < 0 ->
+      Error { code = "KARD-E2202"; path = "tx.signatories";
+              message = "FC03 signer guard maximum must be non-negative" }
+  | _ ->
+      let bound =
+        match maximum with
+        | None -> Unbounded
+        | Some maximum -> Dynamic { guard_id; source; maximum }
+      in
+      update_projection_bound default_schema ~path:[ "tx"; "signatories" ]
+        ~element:Payment_key_hash ~axis:Signer ~bound
 
-let output_mask_schema ~guard_id ~source ~maximum =
-  if Z.sign maximum < 0 then
-    Error { code = "KARD-E2300"; path = "tx.outputs";
-            message = "output mask maximum must be non-negative" }
-  else
-    let bound = Dynamic { guard_id; source; maximum } in
+let output_mask_schema ~guard_id ~source ?maximum () =
+  match maximum with
+  | Some maximum when Z.sign maximum < 0 ->
+      Error { code = "KARD-E2300"; path = "tx.outputs";
+              message = "output mask maximum must be non-negative" }
+  | _ ->
+    let bound =
+      match maximum with
+      | None -> Unbounded
+      | Some maximum -> Dynamic { guard_id; source; maximum }
+    in
     match update_projection_bound default_schema
             ~path:[ "tx"; "outputs"; "address" ] ~element:Address
             ~axis:Output ~bound with
@@ -764,13 +781,13 @@ let output_mask_schema ~guard_id ~source ~maximum =
              add_scalar_projection schema ~path:[ "datum"; "beneficiary" ]
                ~element:Payment_key_hash)
 
-let fc01_scalar_schema ~guard_id ~source ~maximum =
+let fc01_scalar_schema ~guard_id ~source ?maximum () =
   List.fold_left
     (fun result (path, element) ->
       match result with
       | Error _ as error -> error
       | Ok schema -> add_scalar_projection schema ~path ~element)
-    (output_mask_schema ~guard_id ~source ~maximum)
+    (output_mask_schema ~guard_id ~source ?maximum ())
     [ ([ "datum"; "amount" ], Lovelace);
       ([ "datum"; "deadline" ], Posix_time);
       ([ "tx"; "validity"; "from" ], Posix_time);
@@ -783,7 +800,7 @@ let fc01_scalar_schema ~guard_id ~source ~maximum =
     tests [tx.validity.from] failed the checker with "unknown projection"
     and could never reach a canonical route. This adds the two scalar
     projections that shape needs, on top of the FC03 signer bound. *)
-let family_policy_schema ~guard_id ~source ~maximum =
+let family_policy_schema ~guard_id ~source ?maximum () =
   (* Scalar equality is off by default and must be enabled for the redeemer
      legs: `redeemer.message = "..."` is a scalar String comparison, which the
      checker otherwise refuses with KARD-E2304. FC05's schema turns it on for
@@ -795,14 +812,22 @@ let family_policy_schema ~guard_id ~source ~maximum =
     match
       update_projection_bound schema ~path:[ "tx"; "inputs"; "txid" ]
         ~element:String ~axis:Input
-        ~bound:(Dynamic { guard_id; source = "tx.inputs length"; maximum })
+        ~bound:
+          (match maximum with
+           | None -> Unbounded
+           | Some maximum ->
+               Dynamic { guard_id; source = "tx.inputs length"; maximum })
     with
     | Error _ -> schema
     | Ok schema -> (
         match
           update_projection_bound schema ~path:[ "tx"; "inputs"; "index" ]
             ~element:Integer ~axis:Input
-            ~bound:(Dynamic { guard_id; source = "tx.inputs length"; maximum })
+            ~bound:
+          (match maximum with
+           | None -> Unbounded
+           | Some maximum ->
+               Dynamic { guard_id; source = "tx.inputs length"; maximum })
         with
         | Error _ -> schema
         | Ok schema -> schema)
@@ -813,7 +838,7 @@ let family_policy_schema ~guard_id ~source ~maximum =
       match result with
       | Error _ as error -> error
       | Ok schema -> add_scalar_projection schema ~path ~element)
-    (fc03_schema ~guard_id ~source ~maximum)
+    (fc03_schema ~guard_id ~source ?maximum ())
     [ ([ "datum"; "deadline" ], Posix_time);
       ([ "tx"; "validity"; "from" ], Posix_time);
       (* The datum-bound vesting leg reads its signer out of the datum, so the
@@ -829,18 +854,25 @@ let family_policy_schema ~guard_id ~source ~maximum =
 
 
 let fc05_schema ~output_guard_id ~signer_guard_id ~output_source
-    ~signer_source ~output_maximum ~signer_maximum =
-  if Z.sign output_maximum < 0 || Z.sign signer_maximum < 0 then
+    ~signer_source ?output_maximum ?signer_maximum () =
+  if
+    (match output_maximum with Some o -> Z.sign o < 0 | None -> false)
+    || (match signer_maximum with Some s -> Z.sign s < 0 | None -> false)
+  then
     Error { code = "KARD-E2401"; path = "tx.outputs/tx.signatories";
             message = "FC05 output and signer guard maxima must be non-negative" }
   else
     let output_bound =
-      Dynamic { guard_id = output_guard_id; source = output_source;
-                maximum = output_maximum }
+      match output_maximum with
+      | None -> Unbounded
+      | Some maximum ->
+          Dynamic { guard_id = output_guard_id; source = output_source; maximum }
     in
     let signer_bound =
-      Dynamic { guard_id = signer_guard_id; source = signer_source;
-                maximum = signer_maximum }
+      match signer_maximum with
+      | None -> Unbounded
+      | Some maximum ->
+          Dynamic { guard_id = signer_guard_id; source = signer_source; maximum }
     in
     match update_projection_bound default_schema
             ~path:[ "tx"; "outputs"; "address" ] ~element:Address

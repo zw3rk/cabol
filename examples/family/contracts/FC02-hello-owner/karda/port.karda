@@ -3,15 +3,15 @@
 % Policy: the redeemer must be exactly "Hello, World!" AND "owner" must have
 % signed.
 %
-% redeemer.message is the redeemer as an opaque payload, deliberately distinct
-% from FC05's redeemer.action dispatch selector: sharing that name would make
-% `redeemer.action = "Hello, World!"` read as a nonsense action.
+% redeemer`message is the redeemer as an opaque payload, deliberately distinct
+% from FC05's redeemer`action dispatch selector: sharing that name would make
+% `redeemer`action = "Hello, World!"` read as a nonsense action.
 
 authorized: ["owner"]
-signed: authorized in tx.signatories
+signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags
 signer_ok: count >= 1
-message_ok: redeemer.message = "Hello, World!"
+message_ok: redeemer`message = "Hello, World!"
 ok: signer_ok & message_ok
 require["hello owner"] ok

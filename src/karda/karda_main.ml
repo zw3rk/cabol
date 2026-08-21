@@ -197,8 +197,6 @@ let cmd_compile (path : string) (out_opt : string option)
            Fc05_live.lower_source ~path
              ~output_guard_id:Surface.public_fc05_output_guard_id
              ~signer_guard_id:Surface.public_fc05_signer_guard_id
-             ~output_maximum:Surface.public_fc05_output_maximum
-             ~signer_maximum:Surface.public_fc05_signer_maximum
              ~specialization src
          with
          | Ok _ -> true

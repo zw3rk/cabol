@@ -9,12 +9,12 @@
 %
 % Stated as a 1-of-1 threshold because that is how this array language says
 % "this key must be among the signatories": build the authorized vector, test
-% membership against tx.signatories, count the hits, require at least one.
+% membership against tx`signatories, count the hits, require at least one.
 % Semantically identical to signer membership, and the shared vectors check
 % exactly that.
 
 authorized: ["ben"]
-signed: authorized in tx.signatories
+signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags
 enough: count >= 1

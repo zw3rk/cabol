@@ -4,7 +4,7 @@
 % reference (auth-tx, 1) is spent — which is what makes the mint one-shot.
 %
 % The authority check is ONE element-wise conjunction reduced with |/, not two
-% separate matches: `tx.inputs.txid = "auth-tx"` and `tx.inputs.index = 1`
+% separate matches: `tx`inputs`txid = "auth-tx"` and `tx`inputs`index = 1`
 % matched independently would be satisfied by two different inputs, which is
 % weaker than the leg this compiles to. A source must not say less than its
 % artifact enforces.
@@ -16,11 +16,11 @@
 % This is a MINTING validator, so it carries the Minting purpose gate rather
 % than the Spending one.
 
-by_txid: tx.inputs.txid = "auth-tx"
-by_index: tx.inputs.index = 1
+by_txid: tx`inputs`txid = "auth-tx"
+by_index: tx`inputs`index = 1
 authority: by_txid & by_index
 spent: |/ authority
-minted: +/ tx.mint.quantity
+minted: +/ tx`mint`quantity
 one: minted = 1
 ok: one & spent
 require["one-shot mint"] ok

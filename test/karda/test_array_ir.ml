@@ -17,7 +17,7 @@ let contains_sub ~sub value =
 
 let source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
-signed: authorized in tx.signatories\n\
+signed: authorized in tx`signatories\n\
 votes: int' signed\n\
 count: +/ votes\n\
 enough: count >= 2\n\
@@ -25,7 +25,7 @@ require[\"at least two authorized signers\"] enough"
 
 let schema () =
   match T.fc03_schema ~guard_id:"fc03-signers" ~source:"tx.signatories length"
-          ~maximum:(Z.of_int 3) with
+          ~maximum:(Z.of_int 3) () with
   | Ok schema -> schema
   | Error error -> assert_failure (T.string_of_schema_error error)
 
@@ -216,7 +216,7 @@ let test_types_and_dynamic_schema _ =
   assert_equal (Some (T.Scalar T.Boolean)) (find "enough");
   let checked_signers =
     match T.check_expr ~schema:(schema ())
-            (match parse "x: tx.signatories" with
+            (match parse "x: tx`signatories" with
              | [ { S.node = S.Binding b; _ } ] -> b.value
              | _ -> assert_failure "projection") with
     | Ok value -> value
@@ -265,7 +265,7 @@ let test_ir_sequence_and_format _ =
 let test_wrong_wiring_rejected _ =
   let wrong =
     "authorized: [\"alice\"; \"bob\"]\n\
-signed: authorized in tx.signatories\n\
+signed: authorized in tx`signatories\n\
 votes: int' signed\n\
 count: +/ votes\n\
 enough: count >= count\n\
@@ -286,22 +286,22 @@ let test_validation_matrix _ =
   in
   assert_rejected "KARD-E2209"
     (String.concat "\n"
-       [ "authorized: [\"alice\"; \"alice\"]"; "signed: authorized in tx.signatories";
+       [ "authorized: [\"alice\"; \"alice\"]"; "signed: authorized in tx`signatories";
          "votes: int' signed"; "count: +/ votes"; "enough: count >= 2";
          "require[\"x\"] enough" ]);
   assert_rejected "KARD-E2212"
     (String.concat "\n"
-       [ "authorized: [\"alice\"; \"bob\"]"; "signed: authorized in tx.signatories";
+       [ "authorized: [\"alice\"; \"bob\"]"; "signed: authorized in tx`signatories";
          "votes: int' signed"; "count: +/ votes"; "enough: count >= 4";
          "require[\"x\"] enough" ]);
   assert_rejected "KARD-E2212"
     (String.concat "\n"
-       [ "authorized: [\"alice\"; \"bob\"]"; "signed: authorized in tx.signatories";
+       [ "authorized: [\"alice\"; \"bob\"]"; "signed: authorized in tx`signatories";
          "votes: int' signed"; "count: +/ votes"; "enough: count >= -1";
          "require[\"x\"] enough" ]);
   assert_rejected "KARD-E2203"
     (String.concat "\n"
-       [ "authorized: [\"alice\"; \"bob\"]"; "signed: authorized in tx.signatories";
+       [ "authorized: [\"alice\"; \"bob\"]"; "signed: authorized in tx`signatories";
          "votes: int' signed"; "count: +/ votes"; "enough: count >= 2" ]);
   assert_rejected "KARD-E2204"
     (source ^ "\nrequire[\"again\"] enough")
@@ -453,7 +453,7 @@ let assert_lower_rejected source =
 
 let test_lower_rejects_each_canonical_link _ =
   let cases =
-    [ "signed: authorized in tx.signatories", "signed: authorized_alt in tx.signatories";
+    [ "signed: authorized in tx`signatories", "signed: authorized_alt in tx`signatories";
       "votes: int' signed", "votes: int' signed_alt";
       "count: +/ votes", "count: other_count";
       "enough: count >= 2", "enough: count >= count";
@@ -469,10 +469,10 @@ let test_lower_rejects_each_canonical_link _ =
         in
         let extras =
           match old with
-          | "signed: authorized in tx.signatories" ->
+          | "signed: authorized in tx`signatories" ->
               [ "authorized_alt: [\"carol\"; \"dave\"]" ]
           | "votes: int' signed" ->
-              [ "signed_alt: authorized in tx.signatories" ]
+              [ "signed_alt: authorized in tx`signatories" ]
           | "count: +/ votes" -> [ "other_count: +/ votes" ]
           | "require[\"at least two authorized signers\"] enough" ->
               [ "enough_alt: count >= 2" ]
@@ -496,7 +496,7 @@ let test_lower_rejects_each_canonical_link _ =
     (source ^ "\nrequire[\"repeated\"] enough");
   assert_lower_rejected
     ("authorized: [\"alice\"; \"bob\"]\n\
-      signed: authorized in tx.signatories\n\
+      signed: authorized in tx`signatories\n\
       votes: int' signed\n\
       count: +/ votes\n\
       enough: count >= 2\n\
@@ -511,7 +511,7 @@ let test_checked_plan_shape_errors _ =
   in
   assert_error "KARD-E2203"
     "authorized: [\"alice\"]\n\
-     signed: authorized in tx.signatories\n\
+     signed: authorized in tx`signatories\n\
      votes: int' signed\n\
      count: +/ votes\n\
      enough: count >= 1";
@@ -523,7 +523,7 @@ let test_checked_plan_shape_errors _ =
        assert_equal "require message must be a nonempty string" error.message);
   assert_error "KARD-E2206"
     "authorized: [\"alice\"]\n\
-     signed: authorized in tx.signatories\n\
+     signed: authorized in tx`signatories\n\
      votes: int' signed\n\
      count: +/ votes\n\
      enough: count >= 1\n\
@@ -563,12 +563,12 @@ let test_cycle_and_unknown_determinism _ =
   assert_error "a: missing\nrequire[\"x\"] a" "KARD-E2001"
 
 let test_unbounded_axis_type_and_each_fail_closed _ =
-  let unbounded =
-    match T.check_program (parse source) with
-    | Ok _ -> assert_failure "unbounded signer vector membership accepted"
-    | Error error -> error
-  in
-  assert_equal "KARD-E2014" unbounded.code;
+  (match T.check_program (parse source) with
+   | Ok _ -> ()
+   | Error error ->
+       assert_failure
+         ("unbounded signer vector membership must type-check: "
+          ^ T.string_of_error error));
   (match S.parse
      "authorized: [\"alice\"]\nsigned: foo' authorized\nrequire[\"x\"] signed"
    with

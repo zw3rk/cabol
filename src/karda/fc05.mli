@@ -8,8 +8,8 @@ val lower_source :
   signer_guard_id:string ->
   output_source:string ->
   signer_source:string ->
-  output_maximum:Z.t ->
-  signer_maximum:Z.t ->
+  ?output_maximum:Z.t ->
+  ?signer_maximum:Z.t ->
   string ->
   (checked_plan, error) result
 

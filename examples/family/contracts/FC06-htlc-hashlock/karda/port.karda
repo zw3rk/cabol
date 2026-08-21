@@ -9,10 +9,10 @@
 % String being the only text element.
 
 authorized: ["buyer"]
-signed: authorized in tx.signatories
+signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags
 signer_ok: count >= 1
-digest_ok: sha256' redeemer.message = "d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7"
+digest_ok: sha256' redeemer`message = "d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7"
 ok: signer_ok & digest_ok
 require["hashlock"] ok

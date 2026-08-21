@@ -32,8 +32,8 @@ type plan = {
   source : string;
   output_guard_id : string;
   signer_guard_id : string;
-  output_maximum : Z.t;
-  signer_maximum : Z.t;
+  output_maximum : Z.t option;
+  signer_maximum : Z.t option;
   action_tags : (string * int) list;
   specialization : specialization;
   checked : Fc05.checked_plan;
@@ -107,15 +107,19 @@ let checked_expr_type name checked =
   | Some value -> Some value.T.value.T.typ
   | None -> None
 
-let bound_matches ~guard_id ~source ~maximum = function
+let bound_matches ~guard_id ~source ?maximum = function
+  | T.Unbounded -> Option.is_none maximum
   | T.Dynamic actual ->
       String.equal actual.guard_id guard_id
       && String.equal actual.source source
-      && Z.equal actual.maximum maximum
-  | T.Unbounded | T.Static _ -> false
+      && (match maximum with
+          | None -> false
+          | Some requested -> Z.equal actual.maximum requested)
+  | T.Static _ -> false
 
 let shape_of_type = function
   | T.Option_array (_, shape) | T.Shaped_array (_, shape) -> Some shape
+  | T.Array (_, axis) -> Some { T.axis; bound = T.Unbounded }
   | _ -> None
 
 let action_binding name checked =
@@ -180,7 +184,7 @@ let validate_guard_shapes (value : plan) =
         credentials_shape = selected_shape
         && credentials_shape.T.axis = T.Output
         && bound_matches ~guard_id:value.output_guard_id ~source:output_source
-             ~maximum:value.output_maximum credentials_shape.T.bound
+             ?maximum:value.output_maximum credentials_shape.T.bound
     | _ -> false
   in
   let signer_shape name =
@@ -195,7 +199,7 @@ let validate_guard_shapes (value : plan) =
     match signer_shape name with
     | Some { T.axis = T.Signer; bound } ->
         bound_matches ~guard_id:value.signer_guard_id ~source:signer_source
-          ~maximum:value.signer_maximum bound
+          ?maximum:value.signer_maximum bound
     | _ -> false
   in
   if not output_ok then
@@ -295,18 +299,23 @@ let validate_plan_shape (value : plan) =
                           error "KARD-E2458" (program_span value.checked)
                             "FC05 retained action-tag association differs from checked source"))))
 
-let lower_source ~path ~output_guard_id ~signer_guard_id ~output_maximum
-    ~signer_maximum ~specialization source =
+let lower_source ~path ~output_guard_id ~signer_guard_id ?output_maximum
+    ?signer_maximum ~specialization source =
   match S.parse source with
   | Error parse -> error "KARD-E2000" parse.span parse.message
   | Ok _ ->
       let span = point in
-      (match validate_bound ~span ~label:"output guard maximum" output_maximum,
-             validate_bound ~span ~label:"signer guard maximum" signer_maximum,
-             validate_specialization ~span specialization with
+      (match
+         (match output_maximum with
+          | None -> Ok ()
+          | Some value -> validate_bound ~span ~label:"output guard maximum" value),
+         (match signer_maximum with
+          | None -> Ok ()
+          | Some value -> validate_bound ~span ~label:"signer guard maximum" value),
+         validate_specialization ~span specialization with
        | Ok (), Ok (), Ok () ->
            (match Fc05.lower_source ~output_guard_id ~signer_guard_id
-                    ~output_source ~signer_source ~output_maximum ~signer_maximum source with
+                    ~output_source ~signer_source ?output_maximum ?signer_maximum source with
             | Error value -> Error value
             | Ok checked ->
                 (match extract_action_tags (normalized checked) with
@@ -471,7 +480,7 @@ let build_fragment value =
                                      (Cabol_kernel.Types.Pub_key_hash.to_string
                                         value.specialization.beneficiary))
                                    ~minimum:(Z.to_int value.specialization.minimum)
-                                   ~max_outputs:(Z.to_int value.output_maximum)
+                                   ?max_outputs:(Option.map Z.to_int value.output_maximum)
                                    ~loop_site:(site ~path "claim-output-loop" (I.span selected))
                                    ~projection_site:(site ~path "claim-output-projection-fused" output_projection)
                                    ~filter_site:(site ~path "matches" (I.span matches))
@@ -483,20 +492,13 @@ let build_fragment value =
                                    ~success:claim_after_validity with
                            | Error fragment_error -> Error fragment_error
                            | Ok claim_after_paid ->
-                               (match F.bounded_authorized_signer_count_at_least_in_context
+                               (match F.signer_present_in_context
                                         ~context
-                                        ~authorized:[Bytes.of_string
+                                        ~pkh:(Bytes.of_string
                                           (Cabol_kernel.Types.Pub_key_hash.to_string
-                                             value.specialization.beneficiary)]
-                                        ~threshold:1
-                                        ~max_signatories:(Z.to_int value.signer_maximum)
-                                        ~loop_site:(site ~path "claim-beneficiary-signer" (I.span beneficiary_signed))
-                                        ~membership_site:(site ~path "beneficiary_signed" (I.span beneficiary_signed))
-                                        ~sum_site:(site ~path "claim-beneficiary-signer-sum" (I.span beneficiary_signed))
-                                        ~threshold_site:(site ~path "claim-beneficiary-signer-threshold" (I.span beneficiary_signed))
-                                        ~overflow_site:(site ~path "claim-signer-overflow" (I.span beneficiary_signed))
+                                             value.specialization.beneficiary))
+                                        ~site:(site ~path "beneficiary_signed" (I.span beneficiary_signed))
                                         ~reject:(require_message value)
-                                        ~overflow_reject:"tx.signatories length exceeds the checked bound"
                                         ~success:claim_after_paid with
                                 | Error fragment_error -> Error fragment_error
                                 | Ok claim_branch ->
@@ -504,20 +506,13 @@ let build_fragment value =
                                              ~site:(success_site "cancel-finish" _cancel_selected) with
                                      | Error fragment_error -> Error fragment_error
                                      | Ok cancel_finish ->
-                                         (match F.bounded_authorized_signer_count_at_least_in_context
+                                         (match F.signer_present_in_context
                                                   ~context
-                                                  ~authorized:[Bytes.of_string
+                                                  ~pkh:(Bytes.of_string
                                                     (Cabol_kernel.Types.Pub_key_hash.to_string
-                                                       value.specialization.custodian)]
-                                                  ~threshold:1
-                                                  ~max_signatories:(Z.to_int value.signer_maximum)
-                                                  ~loop_site:(site ~path "cancel-custodian-signer" (I.span custodian_signed))
-                                                  ~membership_site:(site ~path "custodian_signed" (I.span custodian_signed))
-                                                  ~sum_site:(site ~path "cancel-custodian-signer-sum" (I.span custodian_signed))
-                                                  ~threshold_site:(site ~path "cancel-custodian-signer-threshold" (I.span custodian_signed))
-                                                  ~overflow_site:(site ~path "cancel-signer-overflow" (I.span custodian_signed))
+                                                       value.specialization.custodian))
+                                                  ~site:(site ~path "custodian_signed" (I.span custodian_signed))
                                                   ~reject:(require_message value)
-                                                  ~overflow_reject:"tx.signatories length exceeds the checked bound"
                                                   ~success:cancel_finish with
                                           | Error fragment_error -> Error fragment_error
                                           | Ok cancel_branch ->

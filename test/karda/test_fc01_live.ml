@@ -46,14 +46,11 @@ let assert_ok label = function
 
 let compile_or_backend_residual plan =
   match Live.compile plan with
-  | Ok compiled -> Some compiled
+  | Ok compiled -> compiled
   | Error error ->
-      assert_bool
-        (Printf.sprintf
-           "author bound 9 must not be a teaching-ceiling refuse: %s"
+      assert_failure
+        (Printf.sprintf "author bound 9 must compile: %s"
            (Live.string_of_error error))
-        (error.T.code <> "KARD-E2420");
-      None
 
 let build_plan () =
   match
@@ -230,7 +227,7 @@ let test_plan_is_canonical _ctx =
   assert_equal specialization (Live.specialization plan);
   assert_equal source (Live.source plan);
   assert_equal path (Live.path plan);
-  assert_equal (Z.of_int 8) (Live.maximum plan);
+  assert_equal (Some (Z.of_int 8)) (Live.maximum plan);
   assert_equal (Ok ()) (Karda.Fc01.validate_plan (Live.array_plan plan))
 
 let host_address name =
@@ -497,7 +494,7 @@ let test_invalid_inputs_and_forged_plan _ctx =
       (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9)
          ~specialization source)
   in
-  assert_equal (Z.of_int 9) (Live.maximum maximum_nine);
+  assert_equal (Some (Z.of_int 9)) (Live.maximum maximum_nine);
   assert_error "KARD-E2424"
     (Live.lower_source ~path ~guard_id ~maximum:(Z.shift_left Z.one 1000)
        ~specialization source);
@@ -530,17 +527,15 @@ let test_author_maximum_nine _ctx =
       (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9)
          ~specialization source)
   in
-  assert_equal (Z.of_int 9) (Live.maximum plan);
-  match compile_or_backend_residual plan with
-  | None -> ()
-  | Some compiled ->
-      let nine =
-        (target_name, 2) :: (target_name, 3)
-        :: List.init 6 (fun _ -> (wrong_name, 0))
-        @ [ (target_name, 1) ]
-      in
-      assert_bool "9th matching output succeeds at maximum 9"
-        (accepted (Live.evaluate compiled (data_context nine 10)))
+  assert_equal (Some (Z.of_int 9)) (Live.maximum plan);
+  let compiled = compile_or_backend_residual plan in
+  let nine =
+    (target_name, 2) :: (target_name, 3)
+    :: List.init 6 (fun _ -> (wrong_name, 0))
+    @ [ (target_name, 1) ]
+  in
+  assert_bool "9th matching output succeeds at maximum 9"
+    (accepted (Live.evaluate compiled (data_context nine 10)))
 
 let test_deterministic_artifact _ctx =
   let first_plan = build_plan () in

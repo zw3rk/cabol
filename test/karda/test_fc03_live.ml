@@ -39,14 +39,11 @@ let assert_ok label = function
 
 let compile_or_backend_residual plan =
   match Live.compile plan with
-  | Ok compiled -> Some compiled
+  | Ok compiled -> compiled
   | Error error ->
-      assert_bool
-        (Printf.sprintf
-           "author bound 9 must not be a teaching-ceiling refuse: %s"
+      assert_failure
+        (Printf.sprintf "author bound 9 must compile: %s"
            (Live.string_of_error error))
-        (error.T.code <> "KARD-E2420" && error.T.code <> "KARD-E2433");
-      None
 
 let nine_authorized_source =
   String.concat "\n"
@@ -308,7 +305,7 @@ let test_artifact_metadata_and_structure _ctx =
   assert_equal source (Live.source retained_plan);
   assert_equal path (Live.path retained_plan);
   assert_equal guard_id (Live.guard_id retained_plan);
-  assert_equal maximum (Live.maximum retained_plan);
+  assert_equal (Some maximum) (Live.maximum retained_plan);
   assert_equal authorized (Live.authorized retained_plan);
   assert_equal threshold (Live.threshold retained_plan);
   assert_equal (Live.require_message plan) (Live.require_message retained_plan);
@@ -393,7 +390,7 @@ let test_invalid_inputs_and_forged_plan _ctx =
     assert_ok "author maximum 9"
       (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9) source)
   in
-  assert_equal (Z.of_int 9) (Live.maximum maximum_nine);
+  assert_equal (Some (Z.of_int 9)) (Live.maximum maximum_nine);
   assert_error "KARD-E2424"
     (Live.lower_source ~path ~guard_id
        ~maximum:(Z.shift_left Z.one 1000) source);
@@ -476,30 +473,26 @@ let test_author_maximum_nine _ctx =
     assert_ok "lower maximum 9"
       (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9) source)
   in
-  assert_equal (Z.of_int 9) (Live.maximum plan);
+  assert_equal (Some (Z.of_int 9)) (Live.maximum plan);
   let nine_authorized =
     assert_ok "lower nine authorized at maximum 9"
       (Live.lower_source ~path ~guard_id ~maximum:(Z.of_int 9)
          nine_authorized_source)
   in
   assert_equal 9 (List.length (Live.authorized nine_authorized));
-  (match compile_or_backend_residual plan with
-   | None -> ()
-   | Some compiled ->
-       let rows =
-         [ `Valid "alice"; `Valid "bob"; `Valid "unrelated-1";
-           `Valid "unrelated-2"; `Valid "unrelated-3"; `Valid "unrelated-4";
-           `Valid "unrelated-5"; `Valid "unrelated-6"; `Valid "unrelated-7" ]
-       in
-       assert_bool "9th matching signer succeeds at maximum 9"
-         (Eval.is_unit_success
-            (Live.evaluate compiled (teaching_context rows))));
-  match compile_or_backend_residual nine_authorized with
-  | None -> ()
-  | Some compiled ->
-      assert_bool "ninth authorized key matches"
-        (Eval.is_unit_success
-           (Live.evaluate compiled (teaching_context [ `Valid "i" ])))
+  let compiled = compile_or_backend_residual plan in
+  let rows =
+    [ `Valid "alice"; `Valid "bob"; `Valid "unrelated-1";
+      `Valid "unrelated-2"; `Valid "unrelated-3"; `Valid "unrelated-4";
+      `Valid "unrelated-5"; `Valid "unrelated-6"; `Valid "unrelated-7" ]
+  in
+  assert_bool "9th matching signer succeeds at maximum 9"
+    (Eval.is_unit_success
+       (Live.evaluate compiled (teaching_context rows)));
+  let compiled = compile_or_backend_residual nine_authorized in
+  assert_bool "ninth authorized key matches"
+    (Eval.is_unit_success
+       (Live.evaluate compiled (teaching_context [ `Valid "i" ])))
 
 let assert_input_metadata_equal first second =
   assert_equal first.Cabol_backend.Backend_input.language_id

@@ -12,13 +12,13 @@ module Value = Cabol_kernel.Value
 module Types = Cabol_kernel.Types
 
 let source =
-  "credentials: credential' tx.outputs.address\n\
-   matches: credentials = datum.beneficiary\n\
-   selected: tx.outputs.value where matches\n\
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = datum`beneficiary\n\
+   selected: tx`outputs`value where matches\n\
    paid: +/ selected\n\
    paid_lovelace: lovelace' paid\n\
-   paid_enough: paid_lovelace >= datum.amount\n\
-   unlocked: tx.validity.from >= datum.deadline\n\
+   paid_enough: paid_lovelace >= datum`amount\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
    claim_ok: paid_enough & unlocked\n\
    require[\"vesting claim failed\"] claim_ok"
 
@@ -151,12 +151,12 @@ let test_parse_and_types _ =
   (match S.parse "x: a && b" with
    | Ok _ -> assert_failure "accepted empty conjunction operand"
    | Error _ -> ());
-  (match S.parse "x: datum.amount & datum.deadline" with
+  (match S.parse "x: datum`amount & datum`deadline" with
    | Error error -> assert_failure (S.string_of_parse_error error)
    | Ok program ->
        let schema =
          match T.fc01_scalar_schema ~guard_id:"g" ~source:"fixture"
-                 ~maximum:(Z.of_int 8) with
+                 ~maximum:(Z.of_int 8) () with
          | Ok schema -> schema
          | Error error -> assert_failure (T.string_of_schema_error error)
        in
@@ -389,12 +389,12 @@ let test_rejection_and_determinism _ =
     [ ("claim_ok: paid_enough & unlocked",
        "claim_ok: unlocked & paid_enough");
       ("claim_ok: paid_enough & unlocked", "claim_ok: paid_enough");
-      ("paid_enough: paid_lovelace >= datum.amount",
-       "paid_enough: datum.amount >= paid_lovelace");
-      ("unlocked: tx.validity.from >= datum.deadline",
-       "unlocked: tx.validity.to >= datum.deadline");
-      ("selected: tx.outputs.value where matches",
-       "selected: tx.outputs.value");
+      ("paid_enough: paid_lovelace >= datum`amount",
+       "paid_enough: datum`amount >= paid_lovelace");
+      ("unlocked: tx`validity`from >= datum`deadline",
+       "unlocked: tx`validity`to >= datum`deadline");
+      ("selected: tx`outputs`value where matches",
+       "selected: tx`outputs`value");
       ("paid: +/ selected\n", "");
       ("paid: +/ selected",
        "paid: +/ selected\nextra: paid");
