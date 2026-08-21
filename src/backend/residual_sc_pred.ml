@@ -788,7 +788,7 @@ let residual_signers_and ~(pkhs : string list) (base : Cps_ast.program) :
 let compile_minting_legs ?(residual_mode = Backend_artifacts.Residual)
     ?(scope_name = "residual-minting") ?(accept_site = "minting-accept")
     ?(mint_site = "minting-one") ?(authority_site = "minting-authority")
-    ?(max_policies = 8) ?(mint_one = false)
+    ?max_policies ?(mint_one = false)
     ?(authority : (string * int) option) () : Compile.compile_outcome =
   let module Fragment = Residual_sc_fragment in
   let fail msg =
@@ -819,7 +819,7 @@ let compile_minting_legs ?(residual_mode = Backend_artifacts.Residual)
         if not mint_one then Ok success
         else
           Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-            ~max_policies ~site:(site mint_site 2)
+            ?max_policies ~site:(site mint_site 2)
             ~reject:"residual minting legs: policy must mint exactly one token"
             ~success
       in
@@ -827,7 +827,7 @@ let compile_minting_legs ?(residual_mode = Backend_artifacts.Residual)
       | None -> Ok with_mint
       | Some (tx_id, index) ->
           Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-            ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:max_policies
+            ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:max_policies
             ~site:(site authority_site 3)
             ~reject:
               "residual minting legs: authority reference must be spent \
