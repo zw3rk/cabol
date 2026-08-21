@@ -21,12 +21,12 @@
 
 <main class="container">
   <section class="disclaimer-banner" role="note">
-    <strong>Library + minimal surface.</strong> TABLE/ROW/THRESHOLD surface is real; Constr-row recursive bulk and biloc B+I live primarily as package APIs. No FE LSP. Docs may lag (DEF-014).
+    <strong>Library + array surface.</strong> Canonical Karda binds <code>tx.signatories</code>, <code>tx.validity</code>, and datum fields. The tabular dialect is retired. No FE LSP.
   </section>
 
   <section class="page-hero">
     <h1>Karda <span class="badge lib">Library + surface</span></h1>
-    <p class="tagline">Finite table bulk for Cardano residuals: line-oriented TABLE surface for sum-threshold, plus ArrayCore Constr-row recursive walks and multi-column biloc rows under product-hard bar.</p>
+    <p class="tagline">APL/K-inspired array language over ScriptContext: membership in <code>tx.signatories</code>, validity bounds, and paid-to folds. Each program is a composition of vector legs, not a row loop.</p>
     <nav class="lang-subnav">
       <a href="pascard.html">PasCard</a>
       <a href="adabasic.html">AdaBasic</a>
@@ -51,10 +51,10 @@
   <section class="section">
     <h2>Surface + API highlights</h2>
     <ul class="fact-list">
-      <li>✅ TABLE / ROW id amount / THRESHOLD (K3 surface)</li>
-      <li>✅ residual list-walk sum (outcome on-chain, not host constant)</li>
-      <li>✅ Constr-row recursive bulk N≥9 (DEF-004 API)</li>
-      <li>✅ biloc Constr [BData key; IData lov] multicol (DEF-008)</li>
+      <li>✅ <code>authorized in tx.signatories</code> membership + count</li>
+      <li>✅ <code>tx.validity.from</code> and datum-field projections</li>
+      <li>✅ paid-to fold over <code>tx.outputs</code></li>
+      <li>⬜ retired TABLE/ROW/THRESHOLD dialect — do not teach it</li>
       <li>🟡 fusion source maps on residual paths; package docs lag</li>
       <li>⬜ unbounded recursive multi-column commercial kernels not claimed</li>
       <li>⬜ FE LSP · thin examples/karda/</li>
@@ -65,49 +65,102 @@
     <h2>Example contracts</h2>
     <div class="example-stack">
       <div>
-        <div class="example-caption">K3 WO surface — sum 10+20 ≥ 25 → accept residual</div>
-        <pre><code class="language-karda">TABLE t
-ROW a 10
-ROW b 20
-THRESHOLD 25</code></pre>
+        <div class="example-caption">examples/family/contracts/FC03-multisig-threshold/karda/port.karda</div>
+        <pre><code class="language-karda">% FC03 multisig threshold — canonical Karda array syntax.
+%
+% Policy: at least 2 of the three authorized keys a1, a2, a3 must have signed.
+%
+% This port is written in canonical Karda rather than the vector-leg form
+% `SIGNER-COUNT 2 OF &quot;a1&quot; &quot;a2&quot; &quot;a3&quot;`, and the difference matters for
+% qualification, not for taste. The vector-leg form is recognised by a line
+% scanner; this one goes through the real route -- `Syntax.parse`, the typed
+% check, `Semantic_specialization.classify`, the FC03 typed plan, and the
+% shared backend. That is what L2 asks for (&quot;the exact source bytes pass
+% through the public located parser, checker, typed/domain IR, lowering, and
+% shared backend&quot;), and a line scanner is explicitly not allowed to stand in
+% for it.
+%
+% It also lowers INDEPENDENTLY: the artifact differs from the other three
+% languages, which all share the same residual builder. Cross-language
+% agreement on this contract is therefore a real result rather than one
+% program evaluated four times.
+%
+% The cost is honest and worth stating: 61,848 bytes against 5,722 for the
+% vector-leg form, about 10.8x. The canonical array route is not yet
+% optimised the way the residual leg builder is. The goal puts qualification
+% before optimisation, so the route is chosen first and the size recorded.
+
+authorized: [&quot;a1&quot;; &quot;a2&quot;; &quot;a3&quot;]
+signed: authorized in tx.signatories
+flags: int&#x27; signed
+count: +/ flags
+enough: count &gt;= 2
+require[&quot;at least two of the three authorized signers&quot;] enough</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">Comments + whitespace tolerated by surface parser</div>
-        <pre><code class="language-karda"># treasury table
-TABLE t2
-ROW a 1
-ROW b 2
-THRESHOLD 3</code></pre>
+        <div class="example-caption">examples/karda/array_showcase.karda</div>
+        <pre><code class="language-karda">% Karda array showcase — multi-leg vector composition (R5).
+%
+% Karda is an APL/K/q-inspired on-chain array language. A program is a
+% composition of vector legs over the ScriptContext; each leg is a whole-array
+% question, not a row loop. The three legs below compose into ONE residual
+% UPLC program whose accept/reject outcome is decided on-chain:
+%
+%   ASSERT &lt;value&gt; IN SIGNERS   membership of a value in the signatories vector
+%   VALID-LOWER &gt;= &lt;n&gt;          the validity interval&#x27;s lower bound
+%   PAID-TO &lt;value&gt; &gt;= &lt;n&gt;      the address-filtered fold over output values
+%
+% The paid-to leg is the array-language heart of this example: it filters the
+% outputs vector by address and folds the surviving lovelace amounts with
+% addInteger, then compares once with lessThanEqualsInteger. The host never
+% decides the outcome — it only builds the residual.
+%
+% This is the whole program. There is no table, no row, and no column: the old
+% tabular dialect is retired (KARD-E1008) and a SQL-like CardaSQL is separate
+% future work in its own package.
+%
+%   karda compile examples/karda/array_showcase.karda -o /tmp/showcase.uplc
+%   karda eval    examples/karda/array_showcase.karda
+
+ASSERT &quot;ben&quot; IN SIGNERS
+VALID-LOWER &gt;= 1000
+PAID-TO &quot;ben&quot; &gt;= 40</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">Empty table is well-formed (walk zero rows; threshold decides)</div>
-        <pre><code class="language-karda">TABLE e
-THRESHOLD 1</code></pre>
-      </div>
+        <div class="example-caption">examples/family/contracts/FC00-always-accept/karda/port.karda</div>
+        <pre><code class="language-karda">% FC00 always accept — canonical Karda array syntax.
+%
+% Policy: no condition of its own. The program still reads the ScriptContext
+% and still decides on-chain; it simply imposes nothing.
+%
+% Written as a 0-of-1 threshold, which is how this array language says &quot;no
+% condition&quot; while remaining a genuine residual: it projects tx.signatories,
+% tests membership, counts the hits and compares. `count &gt;= 0` is vacuously
+% true, but the comparison is performed on-chain over real context data.
+%
+% The obvious spellings are unavailable, and that is why this form was chosen:
+% `&amp;/ ()` is not canonical (a statement is `name: expr`, and `()` is not an
+% expression), and `&amp;/ []` is refused because array literals must be nonempty
+% -- a deliberate rule. `&amp;/ ()` survives only as a vector-leg form.
+%
+% It is not unconditional: the shared S-02 purpose gate still refuses any
+% ScriptContext that is not Spending.
 
-      <div>
-        <div class="example-caption">API shape (not surface) — Constr-row recursive residual (DEF-004)</div>
-        <pre><code class="language-karda"># Package API (OCaml), not TABLE surface:
-# Array_core.compile_constr_row_recursive_sum_residual
-#   ~name ~amounts:[1;2;...;9] ~threshold
-# walks Constr 0 [I amount] rows with Z-combinator (N≥9)</code></pre>
-      </div>
-
-      <div>
-        <div class="example-caption">API shape — biloc multicol B+I (DEF-008)</div>
-        <pre><code class="language-karda"># Package API:
-# Array_core.compile_bulk_table_row_biloc_sum_residual
-#   rows = (key_bytes, lovelace) list
-# Constr 0 [BData key; IData lov] unrolled residual project</code></pre>
+authorized: [&quot;ben&quot;]
+signed: authorized in tx.signatories
+flags: int&#x27; signed
+count: +/ flags
+ok: count &gt;= 0
+require[&quot;always accept&quot;] ok</code></pre>
       </div>
     </div>
   </section>
 
   <section class="section">
     <h2>Honesty</h2>
-    <p class="tagline">Do not call flat IData residual “table recursive.” Product-hard K1 is Constr-row recursive; flat fold remains a teaching alias. Surface does not yet express biloc/recursive schemas — those are package APIs.</p>
+    <p class="tagline">The public surface is the array syntax that parses through <code>Syntax.parse</code>. Line-scanner vector legs remain residual ports, not the grammar.</p>
     <p><a class="button" href="matrix.html">Feature matrix →</a></p>
   </section>
 </main>

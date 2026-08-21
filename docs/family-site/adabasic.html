@@ -66,49 +66,63 @@
     <h2>Example contracts</h2>
     <div class="example-stack">
       <div>
-        <div class="example-caption">DEF-006 — FOR EACH sugar over real SC.OUTPUTS (alias of SC_OUTPUTS_SUM)</div>
-        <pre><code class="language-adabasic">PROGRAM Def006ScOut
-FOR EACH RESIDUAL o IN SC.OUTPUTS >= 9
-ACCEPT</code></pre>
+        <div class="example-caption">examples/adabasic/identity/vesting_fc01.abas</div>
+        <pre><code class="language-adabasic">CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER TxValidityLower AS PosixTime
+PARAMETER Deadline AS PosixTime
+REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">A1 — named residual requirement (same residual lower)</div>
-        <pre><code class="language-adabasic">PROGRAM A1ScOut
-REQUIRE SC_OUTPUTS_SUM >= 9
-ACCEPT</code></pre>
+        <div class="example-caption">examples/adabasic/identity/multisig_fc03.abas</div>
+        <pre><code class="language-adabasic">CONTRACT MultisigThreshold
+TARGET Cardano.PlutusV3
+VALIDATOR Authorize SPENDING
+PARAMETER SignerA AS PaymentKeyHash
+PARAMETER SignerB AS PaymentKeyHash
+PARAMETER SignerC AS PaymentKeyHash
+REQUIRE (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerB)) OR (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerC)) OR (TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerC))
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">W14 — MAP residual sum (byte-identical UPLC to MAP_SUM path)</div>
-        <pre><code class="language-adabasic">PROGRAM MapRes
-DIM m AS MAP OF STRING TO INT = { "a" = 1, "b" = 5 }
-REQUIRE MAP_SUM m >= 6
-ACCEPT</code></pre>
-      </div>
-
-      <div>
-        <div class="example-caption">MAP_LOOKUP residual require</div>
-        <pre><code class="language-adabasic">PROGRAM MapLookup
-DIM m AS MAP OF STRING TO INT = { "a" = 1, "b" = 5 }
-REQUIRE MAP_LOOKUP(m, "a") = 1
-ACCEPT</code></pre>
-      </div>
-
-      <div>
-        <div class="example-caption">Teaching gate — host IF surface</div>
-        <pre><code class="language-adabasic">PROGRAM Gate
-DIM x AS INT = 5
-IF x > 0 THEN ACCEPT ELSE REJECT bad
-</code></pre>
-      </div>
-
-      <div>
-        <div class="example-caption">FOR EACH RESIDUAL over TX_OUTPUTS stand-in list</div>
-        <pre><code class="language-adabasic">PROGRAM ForEachOuts
-DIM outs AS TX_OUTPUTS = [ 1, 2, 3 ]
-FOR EACH RESIDUAL o IN outs >= 6
-ACCEPT</code></pre>
+        <div class="example-caption">examples/adabasic/identity/recovery_vault_fc05.abas</div>
+        <pre><code class="language-adabasic">CONTRACT RecoveryVault
+TARGET Cardano.PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER Deadline AS PosixTime
+PARAMETER MinimumPaid AS Lovelace
+DIM Paid AS Lovelace
+FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8
+  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
+    SUM Output.Lovelace INTO Paid
+  ELSE
+    REQUIRE TRUE
+  END IF
+NEXT Output
+REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
+REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
+REQUIRE Paid &gt;= MinimumPaid
+ACCEPT
+END VALIDATOR
+VALIDATOR Cancel SPENDING
+PARAMETER Custodian AS PaymentKeyHash
+REQUIRE TRANSACTION_SIGNED_BY(Custodian)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
       </div>
     </div>
   </section>

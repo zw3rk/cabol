@@ -51,22 +51,15 @@
         <li>✅ Six Plutus purposes parse+compile</li>
         <li>⬜ No FE LSP</li>
       </ul>
-      <div class="example-caption">examples/pascard/c01_case_redeemer.pascard</div>
-      <pre><code class="language-pascard"># C01 case redeemer (standalone host folds for CLI)
-program C01CaseRedeemer
-params ctx
-purpose spending
-redeemer 0
-case redeemer_tag
-when 0
-  require-lt 500 1000
-  lovelace-leq 5 10
+      <div class="example-caption">examples/pascard/canonical_claim_v2.pascard</div>
+      <pre><code class="language-pascard">program CanonicalClaimV2;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(1000);
+  require Context.Tx.ValuePaidToAtLeast(ben, 40);
   accept
-when 1
-  reject refund
-otherwise
-  reject bad-redeemer
-end-case</code></pre>
+end.</code></pre>
     </article>
 
     <article class="language-card" id="adabasic">
@@ -81,10 +74,20 @@ end-case</code></pre>
         <li>✅ FOR EACH RESIDUAL o IN SC.OUTPUTS</li>
         <li>⬜ No LSP</li>
       </ul>
-      <div class="example-caption">DEF-006 surface sugar (test/adabasic)</div>
-      <pre><code class="language-adabasic">PROGRAM Def006ScOut
-FOR EACH RESIDUAL o IN SC.OUTPUTS >= 9
-ACCEPT</code></pre>
+      <div class="example-caption">examples/adabasic/identity/vesting_fc01.abas</div>
+      <pre><code class="language-adabasic">CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER TxValidityLower AS PosixTime
+PARAMETER Deadline AS PosixTime
+REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
     </article>
 
     <article class="language-card" id="karda">
@@ -92,18 +95,44 @@ ACCEPT</code></pre>
         <h2><a href="karda.html">Karda</a></h2>
         <span class="badge lib">Library + surface</span>
       </div>
-      <p class="ext">TABLE / ROW / THRESHOLD — bulk residual tables</p>
+      <p class="ext">Array / vector legs over ScriptContext</p>
       <p>Minimal surface + Constr-row recursive bulk, biloc B+I rows, optional pluc costs.</p>
       <ul class="quick-facts">
         <li>✅ CLI: version / compile / eval / cost</li>
         <li>✅ Constr-row recursive N≥9 (API)</li>
         <li>⬜ No LSP</li>
       </ul>
-      <div class="example-caption">K3 surface (test/karda WO)</div>
-      <pre><code class="language-karda">TABLE t
-ROW a 10
-ROW b 20
-THRESHOLD 25</code></pre>
+      <div class="example-caption">examples/family/contracts/FC03-multisig-threshold/karda/port.karda</div>
+      <pre><code class="language-karda">% FC03 multisig threshold — canonical Karda array syntax.
+%
+% Policy: at least 2 of the three authorized keys a1, a2, a3 must have signed.
+%
+% This port is written in canonical Karda rather than the vector-leg form
+% `SIGNER-COUNT 2 OF &quot;a1&quot; &quot;a2&quot; &quot;a3&quot;`, and the difference matters for
+% qualification, not for taste. The vector-leg form is recognised by a line
+% scanner; this one goes through the real route -- `Syntax.parse`, the typed
+% check, `Semantic_specialization.classify`, the FC03 typed plan, and the
+% shared backend. That is what L2 asks for (&quot;the exact source bytes pass
+% through the public located parser, checker, typed/domain IR, lowering, and
+% shared backend&quot;), and a line scanner is explicitly not allowed to stand in
+% for it.
+%
+% It also lowers INDEPENDENTLY: the artifact differs from the other three
+% languages, which all share the same residual builder. Cross-language
+% agreement on this contract is therefore a real result rather than one
+% program evaluated four times.
+%
+% The cost is honest and worth stating: 61,848 bytes against 5,722 for the
+% vector-leg form, about 10.8x. The canonical array route is not yet
+% optimised the way the residual leg builder is. The goal puts qualification
+% before optimisation, so the route is chosen first and the size recorded.
+
+authorized: [&quot;a1&quot;; &quot;a2&quot;; &quot;a3&quot;]
+signed: authorized in tx.signatories
+flags: int&#x27; signed
+count: +/ flags
+enough: count &gt;= 2
+require[&quot;at least two of the three authorized signers&quot;] enough</code></pre>
     </article>
 
     <article class="language-card" id="cardalog">
@@ -118,11 +147,16 @@ THRESHOLD 25</code></pre>
         <li>✅ N&gt;8 recursive residual fold</li>
         <li>⬜ No LSP · residual maps often None by policy</li>
       </ul>
-      <div class="example-caption">W10 RULE residual (src/cardalog/surface.ml)</div>
-      <pre><code class="language-cardalog">FACT payment(5).
-FACT payment(15).
-RULE ok(X) :- payment(X).
-THRESHOLD 10.</code></pre>
+      <div class="example-caption">src/cardalog/fc03_live_plan.ml</div>
+      <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred authorized_signer(payment_key_hash::in) is semidet.
+pred present(payment_key_hash::out) is nondet.
+pred threshold_met(integer::out) is semidet.
+authorized_signer(alice).
+authorized_signer(bob).
+authorized_signer(carol).
+present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
+threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
     </article>
   </section>
 
@@ -130,25 +164,52 @@ THRESHOLD 10.</code></pre>
     <h2>CABOL Host <span class="badge main">Main + LSP</span></h2>
     <p><code>.cabol</code> — COBOL-for-Cardano substrate parent: full compiler pipeline, <code>cabol-lsp</code>, Blaster proof corpus. Family frontends share the same kernel/backend. CABOL LSP is the <em>only</em> language server in the family today.</p>
     <p class="small">Product residual SC for C01 agreement is <code>Residual_c01</code> (family CPS). Host-IF vesting fixtures (below) are a teaching parallel — not the residual product path.</p>
-    <div class="example-caption">test/family/cabol/c01_vesting_shape.cabol (teaching host-IF)</div>
+    <div class="example-caption">examples/family/contracts/FC01-vesting/cabol/ref.cabol</div>
     <pre><code class="language-cabol">       IDENTIFICATION DIVISION.
-       CONTRACT-ID. FAMILY-C01-VESTING-SHAPE.
+       CONTRACT-ID. AIKEN-VESTING.
+       AUTHOR. &quot;CABOL-EXAMPLES&quot;.
+       DATE-WRITTEN. &quot;2025-01-21&quot;.
        SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of Aiken vesting contract
+      * Time-locked funds for beneficiary
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
        DATA DIVISION.
-       WORKING-STORAGE SECTION.
-       01 DEADLINE-MS        PIC 9(9) VALUE 1000.
-       01 NOW-MS             PIC 9(9) VALUE 500.
-       01 LOVELACE-NEED      PIC 9(9) VALUE 5.
-       01 LOVELACE-HAVE      PIC 9(9) VALUE 10.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 VESTING-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — VALIDATE SIGNATURE / VALIDATE TIME-RANGE
+      * consult txInfo via the V3 preamble.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Vesting parameters
+       10 VESTING-DATUM.
+          15 BENEFICIARY      PIC X(28).
+          15 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Generic data (not used)
        PROCEDURE DIVISION.
-       MAIN-LOGIC.
-           IF NOT NOW-MS &lt; DEADLINE-MS
-              REJECT BECAUSE "before-deadline"
-           END-IF.
-           IF NOT LOVELACE-NEED &lt;= LOVELACE-HAVE
-              REJECT BECAUSE "lovelace-insufficient"
-           END-IF.
-           ACCEPT.</code></pre>
+       VALIDATE-VESTING.
+      *
+      * Must be signed by beneficiary
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+      * Must be after deadline
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+           ACCEPT.
+
+       END CONTRACT AIKEN-VESTING.</code></pre>
   </section>
 
   <section id="residual-bar">

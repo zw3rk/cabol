@@ -64,34 +64,39 @@
     <h2>Example contracts</h2>
     <div class="example-stack">
       <div>
-        <div class="example-caption">W8 sum-threshold residual — 10+20 ≥ 25</div>
-        <pre><code class="language-cardalog">FACT payment(10).
-FACT payment(20).
-THRESHOLD 25.</code></pre>
+        <div class="example-caption">src/cardalog/fc03_live_plan.ml</div>
+        <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred authorized_signer(payment_key_hash::in) is semidet.
+pred present(payment_key_hash::out) is nondet.
+pred threshold_met(integer::out) is semidet.
+authorized_signer(alice).
+authorized_signer(bob).
+authorized_signer(carol).
+present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
+threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">W10 RULE residual — derive ok(X) then sum derived column</div>
-        <pre><code class="language-cardalog">FACT payment(5).
-FACT payment(15).
-RULE ok(X) :- payment(X).
-THRESHOLD 10.</code></pre>
+        <div class="example-caption">src/cardalog/fc01_live_plan.ml</div>
+        <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_validity_lower(integer::out) is semidet.
+pred tx_output(payment_key_hash::out, integer::out) is nondet.
+pred fc01_vested(integer::out, integer::out) is semidet.
+fc01_vested(Paid, Lower) :- sum(tx_output(ben, Amount), Amount, Paid), Paid &gt;= 5, tx_validity_lower(Lower), Lower &gt;= 100.</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">W9 NAF stand-in — FORBID bag must be empty on-chain</div>
-        <pre><code class="language-cardalog">FACT payment(10).
-FACT payment(20).
-THRESHOLD 25.
-FORBID forbidden.</code></pre>
-      </div>
-
-      <div>
-        <div class="example-caption">API residual (not surface file) — SC outputs lovelace SUM (DEF-003)</div>
-        <pre><code class="language-cardalog"># Package API:
-# Relcore.eval_residual_sc_outputs_sum ~name ~threshold
-# UnConstrData → TxInfo outputs → UnListData → recursive lovelace sum
-# multi-blob accept/reject under BE-009 — NOT redeemer-only</code></pre>
+        <div class="example-caption">src/cardalog/fc05_dispatch_plan.ml</div>
+        <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_redeemer_int(integer::out) is semidet.
+pred claim_tag(integer::in) is semidet.
+pred cancel_tag(integer::in) is semidet.
+pred selected_claim(integer::out) is semidet.
+pred selected_cancel(integer::out) is semidet.
+claim_tag(0).
+cancel_tag(1).
+selected_claim(Action) :- tx_redeemer_int(Action), claim_tag(Action).
+selected_cancel(Action) :- tx_redeemer_int(Action), cancel_tag(Action).</code></pre>
       </div>
     </div>
   </section>

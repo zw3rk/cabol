@@ -64,90 +64,49 @@
     <h2>Example contracts</h2>
     <div class="example-stack">
       <div>
-        <div class="example-caption">examples/pascard/c01_case_redeemer.pascard — case + lovelace gate</div>
-        <pre><code class="language-pascard"># C01 case redeemer showcase (standalone host folds for CLI).
-# Fixture-bound residual path: test/pascard/fixtures/c01_live_case.pascard
-program C01CaseRedeemer
-params ctx
-purpose spending
-redeemer 0
-case redeemer_tag
-when 0
-  require-lt 500 1000
-  lovelace-leq 5 10
+        <div class="example-caption">examples/pascard/canonical_claim_v2.pascard</div>
+        <pre><code class="language-pascard">program CanonicalClaimV2;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(1000);
+  require Context.Tx.ValuePaidToAtLeast(ben, 40);
   accept
-when 1
-  reject refund
-otherwise
-  reject bad-redeemer
-end-case</code></pre>
+end.</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">examples/pascard/c01_variant_action.pascard — variant tags as case arms</div>
-        <pre><code class="language-pascard">program C01VariantAction
-params ctx
-purpose spending
-type VestingAction variant Claim Refund
-schema ActionLock 1 action:VestingAction
-redeemer 0
-case redeemer_tag
-when Claim
-  require-lt 500 1000
+        <div class="example-caption">examples/pascard/canonical_threshold_v2.pascard</div>
+        <pre><code class="language-pascard">program CanonicalThresholdV2;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet = set(a1, a2, a3);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) &gt;= 2;
   accept
-when Refund
-  reject refund
-otherwise
-  reject bad-action
-end-case</code></pre>
+end.</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">examples/pascard/c06_mint_sc.pascard — minting purpose + schema</div>
-        <pre><code class="language-pascard">program C06MintSc
-params ctx
-purpose minting
-redeemer 0
-schema PolicyMeta 1 policy:CurrencySymbol amount:TokenAmount
-require-eq redeemer_tag 0
-lovelace-leq 5 10
-accept</code></pre>
-      </div>
-
-      <div>
-        <div class="example-caption">examples/pascard/c04_list_threshold.pascard — bound list (host fold; uncosted teaching)</div>
-        <pre><code class="language-pascard">program C04ListThreshold
-params ctx
+        <div class="example-caption">examples/pascard/canonical_recovery_vault.pascard</div>
+        <pre><code class="language-pascard">program CanonicalRecoveryVault;
+params Context
 purpose spending
-bound signers 8
-list signers 1 1 1 0 1
-threshold 3 of present
-accept</code></pre>
-      </div>
-
-      <div>
-        <div class="example-caption">test/pascard/fixtures/c01_live_sc.pascard — residual SC vars (fixture inject, not bare CLI)</div>
-        <pre><code class="language-pascard"># Live SC: residual checks on with_sc_fixture flat params.
-program C01LiveSc
-params ctx
-purpose spending
-require-eq redeemer_tag 0
-require-lt 500 deadline_ms
-require-le lovelace_need lovelace_have
-accept</code></pre>
-      </div>
-
-      <div>
-        <div class="example-caption">examples/pascard/c01_require_and.pascard — require chain</div>
-        <pre><code class="language-pascard">program C01RequireAnd
-params ctx
-purpose spending
-let redeemer_tag = 0
-let deadline_ms = 1000
-let lovelace_need = 5
-let lovelace_have = 10
-require-eq redeemer_tag 0 and require-lt 500 deadline_ms and require-le lovelace_need lovelace_have
-accept</code></pre>
+type RecoveryAction = (Claim, Cancel);
+begin
+  case Context.Redeemer of
+    Claim: begin
+      require Context.Tx.SignedBy(beneficiary);
+      require Context.Validity.StartsAtOrAfter(1000);
+      require Context.Tx.ValuePaidToAtLeast(beneficiary, 40);
+      accept
+    end;
+    Cancel: begin
+      require Context.Tx.SignedBy(custodian);
+      accept
+    end
+  end
+end.</code></pre>
       </div>
     </div>
   </section>

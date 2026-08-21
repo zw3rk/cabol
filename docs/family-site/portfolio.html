@@ -428,7 +428,7 @@
             <div class="coverage-strip">
         <div class="coverage-stat"><strong>8</strong><span>canonical contract families, FC00 through FC07</span></div>
         <div class="coverage-stat"><strong>8 / 8</strong><span>families with a checked-in CABOL seed and four frontend ports</span></div>
-        <div class="coverage-stat"><strong>52</strong><span>tracked sample files embedded from the repository, byte for byte</span></div>
+        <div class="coverage-stat"><strong>62</strong><span>tracked sample files embedded from the repository, byte for byte</span></div>
         <div class="coverage-stat"><strong>0 / 8</strong><span>partial policy ports; 0 / 8 missing frontend ports</span></div>
       </div>
       <p class="honesty-note"><strong>Coverage is not qualification.</strong> Every FC00–FC07 family now has a CABOL seed and four frontend ports in-tree. This page compares human source. It does not claim that a source has passed the stricter L4 public-example receipt gate.</p>
@@ -460,6 +460,7 @@
     </div>
   </footer>
 
+  <script src="assets/highlight.js"></script>
   <script>
     const contracts = [
   {
@@ -482,7 +483,12 @@
       ],
       "pascard": [
         {
-          "label": "Port",
+          "label": "Native",
+          "path": "examples/pascard/wirth_begin_end.pascard",
+          "code": "# W6-010: real Wirth `program P; begin accept end.` dual-parse.\n# Same accept AST as always_accept; the surface uses the Pascal\n# `program …; begin … end.` delimiter (`;`/`begin`/`end.`) instead of the\n# line-oriented form. Both Menhir and the recursive-descent fallback parse\n# this to Ast Accept.\nprogram WirthBeginEnd;\nbegin\n  accept\nend.\n"
+        },
+        {
+          "label": "Residual port",
           "path": "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
           "code": "# FC00 always accept — a genuine unit residual.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n#\n# require-always-accept states that the program imposes no condition of its\n# own. It lowers to a residual that binds the context, adds no guard of its\n# own, and halts on unit. It is not unconditional: the shared S-02 purpose\n# gate still refuses any ScriptContext that is not Spending.\n#\n# This replaces the bare line-oriented `accept`, which took the host path and\n# never produced a residual ScriptContext program at all (W10-D007).\nprogram FamilyAlwaysAccept\nrequire-always-accept\naccept\n"
         }
@@ -530,34 +536,44 @@
       ],
       "pascard": [
         {
-          "label": "Claim",
+          "label": "Native claim",
+          "path": "examples/pascard/canonical_claim_v2.pascard",
+          "code": "program CanonicalClaimV2;\nparams Context\nbegin\n  require Context.Tx.SignedBy(ben);\n  require Context.Validity.StartsAtOrAfter(1000);\n  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n  accept\nend.\n"
+        },
+        {
+          "label": "Residual claim",
           "path": "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
           "code": "# FC01 vesting claim residual SC\nprogram FamilyVestingClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n"
         },
         {
-          "label": "Refund",
+          "label": "Residual refund",
           "path": "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
           "code": "# FC01 vesting refund residual SC\nprogram FamilyVestingRefund\nrequire-tx-signed-by cust\naccept\n"
         },
         {
-          "label": "Port",
+          "label": "Residual port",
           "path": "examples/family/contracts/FC01-vesting/pascard/port.pascard",
           "code": "# FC01 vesting residual SC — the deadline comes from the datum.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n# W10-D008: replaces the source constant, so the same compiled program\n# enforces whatever deadline the locked output actually carries.\nprogram FamilyVesting\nrequire-tx-signed-by ben\nrequire-tx-lower-bound datum-deadline\naccept\n"
         }
       ],
       "adabasic": [
         {
-          "label": "Claim",
+          "label": "Native",
+          "path": "examples/adabasic/identity/vesting_fc01.abas",
+          "code": "CONTRACT Fc01Vesting\nTARGET Cardano.PlutusV3\nTYPE Signers AS LIST OF PaymentKeyHash MAX 8\nVALIDATOR Claim SPENDING\nPARAMETER TxSigners AS Signers\nPARAMETER Beneficiary AS PaymentKeyHash\nPARAMETER TxValidityLower AS PosixTime\nPARAMETER Deadline AS PosixTime\nREQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\nREQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+        },
+        {
+          "label": "Residual claim",
           "path": "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
           "code": "' FC01 vesting claim residual SC\nPROGRAM FamilyVestingClaim\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
         },
         {
-          "label": "Refund",
+          "label": "Residual refund",
           "path": "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
           "code": "' FC01 vesting refund residual SC\nPROGRAM FamilyVestingRefund\nREQUIRE HAS_SIGNER cust\nACCEPT\n"
         },
         {
-          "label": "Port",
+          "label": "Residual port",
           "path": "examples/family/contracts/FC01-vesting/adabasic/port.abas",
           "code": "' FC01 vesting residual SC — the deadline comes from the datum.\n' W10-D008: replaces the source constant, so the same compiled program\n' enforces whatever deadline the locked output actually carries.\nPROGRAM FamilyVesting\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= DATUM_DEADLINE\nACCEPT\n"
         }
@@ -581,17 +597,22 @@
       ],
       "cardalog": [
         {
-          "label": "Claim",
+          "label": "Grammar (live)",
+          "path": "src/cardalog/fc01_live_plan.ml",
+          "code": "pred tx_signatory(payment_key_hash::out) is nondet.\npred tx_validity_lower(integer::out) is semidet.\npred tx_output(payment_key_hash::out, integer::out) is nondet.\npred fc01_vested(integer::out, integer::out) is semidet.\nfc01_vested(Paid, Lower) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= 5, tx_validity_lower(Lower), Lower >= 100.\n"
+        },
+        {
+          "label": "Residual claim",
           "path": "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
           "code": "% FC01 vesting claim residual SC\ntx_signed_by(ben).\ntx_lower_bound(1000).\n:- residual_sc.\n"
         },
         {
-          "label": "Refund",
+          "label": "Residual refund",
           "path": "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
           "code": "% FC01 vesting refund residual SC\ntx_signed_by(cust).\n:- residual_sc.\n"
         },
         {
-          "label": "Port",
+          "label": "Residual port",
           "path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
           "code": "% FC01 vesting residual SC — the deadline comes from the datum.\n% W10-D008: replaces the source constant, so the same compiled program\n% enforces whatever deadline the locked output actually carries.\ntx_signed_by(ben).\ntx_lower_bound(datum_deadline).\n:- residual_sc.\n"
         }
@@ -666,14 +687,24 @@
       ],
       "pascard": [
         {
-          "label": "Port",
+          "label": "Native",
+          "path": "examples/pascard/canonical_threshold_v2.pascard",
+          "code": "program CanonicalThresholdV2;\nparams Context\ntype AuthorizerSet = set of PaymentKeyHash max 3;\nconst Authorizers: AuthorizerSet = set(a1, a2, a3);\nbegin\n  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;\n  accept\nend.\n"
+        },
+        {
+          "label": "Residual port",
           "path": "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
           "code": "# FC03 multisig threshold residual SC\nprogram FamilyMultisigThreshold\nrequire-tx-signer-count 2 a1 a2 a3\naccept\n"
         }
       ],
       "adabasic": [
         {
-          "label": "Port",
+          "label": "Native",
+          "path": "examples/adabasic/identity/multisig_fc03.abas",
+          "code": "CONTRACT MultisigThreshold\nTARGET Cardano.PlutusV3\nVALIDATOR Authorize SPENDING\nPARAMETER SignerA AS PaymentKeyHash\nPARAMETER SignerB AS PaymentKeyHash\nPARAMETER SignerC AS PaymentKeyHash\nREQUIRE (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerB)) OR (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerC)) OR (TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerC))\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+        },
+        {
+          "label": "Residual port",
           "path": "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
           "code": "' FC03 multisig threshold residual SC\nPROGRAM FamilyMultisigThreshold\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT\n"
         }
@@ -687,7 +718,12 @@
       ],
       "cardalog": [
         {
-          "label": "Port",
+          "label": "Grammar (live)",
+          "path": "src/cardalog/fc03_live_plan.ml",
+          "code": "pred tx_signatory(payment_key_hash::out) is nondet.\npred authorized_signer(payment_key_hash::in) is semidet.\npred present(payment_key_hash::out) is nondet.\npred threshold_met(integer::out) is semidet.\nauthorized_signer(alice).\nauthorized_signer(bob).\nauthorized_signer(carol).\npresent(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\nthreshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
+        },
+        {
+          "label": "Residual port",
           "path": "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
           "code": "% FC03 multisig threshold residual SC\ntx_signer_count(2, a1, a2, a3).\n:- residual_sc.\n"
         }
@@ -762,24 +798,34 @@
       ],
       "pascard": [
         {
-          "label": "Claim",
+          "label": "Native",
+          "path": "examples/pascard/canonical_recovery_vault.pascard",
+          "code": "program CanonicalRecoveryVault;\nparams Context\npurpose spending\ntype RecoveryAction = (Claim, Cancel);\nbegin\n  case Context.Redeemer of\n    Claim: begin\n      require Context.Tx.SignedBy(beneficiary);\n      require Context.Validity.StartsAtOrAfter(1000);\n      require Context.Tx.ValuePaidToAtLeast(beneficiary, 40);\n      accept\n    end;\n    Cancel: begin\n      require Context.Tx.SignedBy(custodian);\n      accept\n    end\n  end\nend.\n"
+        },
+        {
+          "label": "Residual claim",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
           "code": "# W9-002 vault Stage S3 residual SC composite claim (product residual).\n# Multi-leg: signer + validity lower + valuePaidTo → ONE residual UPLC\n# (compile_vault_s3_claim). Stamp: [RESIDUAL-SC]\n\nprogram VaultS3ResidualSc\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\nrequire-tx-value-paid-to ben 40\naccept\n"
         },
         {
-          "label": "Cancel",
+          "label": "Residual cancel",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
           "code": "# W9-003 vault Stage S3 residual SC cancel path.\n# Custodian signature membership; stamp [RESIDUAL-SC]\nprogram VaultS3Cancel\nrequire-tx-signed-by cust\naccept\n"
         }
       ],
       "adabasic": [
         {
-          "label": "Claim",
+          "label": "Native",
+          "path": "examples/adabasic/identity/recovery_vault_fc05.abas",
+          "code": "CONTRACT RecoveryVault\nTARGET Cardano.PlutusV3\nVALIDATOR Claim SPENDING\nPARAMETER Beneficiary AS PaymentKeyHash\nPARAMETER Deadline AS PosixTime\nPARAMETER MinimumPaid AS Lovelace\nDIM Paid AS Lovelace\nFOR EACH Output IN TRANSACTION OUTPUTS UP TO 8\n  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN\n    SUM Output.Lovelace INTO Paid\n  ELSE\n    REQUIRE TRUE\n  END IF\nNEXT Output\nREQUIRE TRANSACTION_SIGNED_BY(Beneficiary)\nREQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)\nREQUIRE Paid >= MinimumPaid\nACCEPT\nEND VALIDATOR\nVALIDATOR Cancel SPENDING\nPARAMETER Custodian AS PaymentKeyHash\nREQUIRE TRANSACTION_SIGNED_BY(Custodian)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+        },
+        {
+          "label": "Residual claim",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
           "code": "' W9-002 vault Stage S3 residual SC composite claim (product residual).\n' Multi-leg: HAS_SIGNER + TX_LOWER_BOUND + VALUE_PAID_TO → ONE residual UPLC.\n' CLI stamp: [RESIDUAL-SC]\n\nPROGRAM VaultS3ResidualSc\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT\n"
         },
         {
-          "label": "Cancel",
+          "label": "Residual cancel",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas",
           "code": "' W9-003 vault Stage S3 residual SC cancel path.\n' Custodian HAS_SIGNER; stamp [RESIDUAL-SC]\nPROGRAM VaultS3Cancel\nREQUIRE HAS_SIGNER cust\nACCEPT\n"
         }
@@ -798,12 +844,17 @@
       ],
       "cardalog": [
         {
-          "label": "Claim",
+          "label": "Grammar (live)",
+          "path": "src/cardalog/fc05_dispatch_plan.ml",
+          "code": "pred tx_signatory(payment_key_hash::out) is nondet.\npred tx_redeemer_int(integer::out) is semidet.\npred claim_tag(integer::in) is semidet.\npred cancel_tag(integer::in) is semidet.\npred selected_claim(integer::out) is semidet.\npred selected_cancel(integer::out) is semidet.\nclaim_tag(0).\ncancel_tag(1).\nselected_claim(Action) :- tx_redeemer_int(Action), claim_tag(Action).\nselected_cancel(Action) :- tx_redeemer_int(Action), cancel_tag(Action).\n"
+        },
+        {
+          "label": "Residual claim",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
           "code": "% W9-002 vault Stage S3 residual SC composite claim (product residual).\n% Multi-leg residual SC facts → ONE residual UPLC (compile_vault_s3_claim).\n% CLI stamp: [RESIDUAL-SC]\n\ntx_signed_by(ben).\ntx_lower_bound(1000).\ntx_paid_to(ben, 40).\n:- residual_sc.\n"
         },
         {
-          "label": "Cancel",
+          "label": "Residual cancel",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
           "code": "% W9-003 vault Stage S3 residual SC cancel path.\n% Custodian tx_signed_by; stamp [RESIDUAL-SC]\ntx_signed_by(cust).\n:- residual_sc.\n"
         }
@@ -972,6 +1023,7 @@
       const code = document.createElement("code");
       code.className = `language-${language}`;
       code.textContent = variant.code;
+      if (window.CabolHighlight) CabolHighlight.highlightBlock(code);
       pre.append(code);
       frame.append(pre);
       const lines = variant.code.endsWith("\n")

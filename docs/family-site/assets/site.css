@@ -401,6 +401,7 @@ pre code {
 
 .syntax-keyword { color: var(--accent); }
 .syntax-number { color: var(--partial); }
+.syntax-string { color: #7dffb3; }
 .syntax-comment { color: var(--text-dim); font-style: italic; }
 
 /* --- Footer --- */

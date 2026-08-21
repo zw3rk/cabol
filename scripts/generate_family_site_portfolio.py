@@ -7,6 +7,7 @@ Do not hand-copy sample text into the HTML.
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 from datetime import date
@@ -31,6 +32,30 @@ VARIANT_ORDER = [
     "port",
     "ref",
 ]
+
+# Grammar-level ScriptContext binding samples. Family residual ports stay
+# as extra variants; these are shown first so the page matches the live
+# Context.Tx / TRANSACTION_* / tx.signatories / pred tx_signatory surfaces.
+NATIVE_SAMPLES = {
+    "FC00-always-accept": {
+        "pascard": [("Native", "examples/pascard/wirth_begin_end.pascard")],
+    },
+    "FC01-vesting": {
+        "pascard": [("Native claim", "examples/pascard/canonical_claim_v2.pascard")],
+        "adabasic": [("Native", "examples/adabasic/identity/vesting_fc01.abas")],
+        "cardalog": [("Grammar (live)", "src/cardalog/fc01_live_plan.ml")],
+    },
+    "FC03-multisig-threshold": {
+        "pascard": [("Native", "examples/pascard/canonical_threshold_v2.pascard")],
+        "adabasic": [("Native", "examples/adabasic/identity/multisig_fc03.abas")],
+        "cardalog": [("Grammar (live)", "src/cardalog/fc03_live_plan.ml")],
+    },
+    "FC05-vault-claim-cancel": {
+        "pascard": [("Native", "examples/pascard/canonical_recovery_vault.pascard")],
+        "adabasic": [("Native", "examples/adabasic/identity/recovery_vault_fc05.abas")],
+        "cardalog": [("Grammar (live)", "src/cardalog/fc05_dispatch_plan.ml")],
+    },
+}
 
 NAMES = {
     "FC00-always-accept": "Always accept",
@@ -112,6 +137,40 @@ def variant_sort_key(stem: str) -> tuple[int, str]:
         return (len(VARIANT_ORDER), stem)
 
 
+def extract_ocaml_concat(path: Path) -> str | None:
+    text = path.read_text(encoding="utf-8")
+    match = re.search(
+        r'let canonical_source =\s*String\.concat "\\n"\s*\[(.*?)\]',
+        text,
+        re.S,
+    )
+    if not match:
+        return None
+    parts = re.findall(r'"((?:\\.|[^"\\])*)"', match.group(1))
+    if not parts:
+        return None
+    lines = [bytes(p, "utf-8").decode("unicode_escape") for p in parts]
+    code = "\n".join(lines)
+    if not code.endswith("\n"):
+        code += "\n"
+    return code
+
+
+def load_sample(label: str, rel: str) -> dict | None:
+    path = ROOT / rel
+    if not path.is_file():
+        return None
+    if path.suffix == ".ml":
+        code = extract_ocaml_concat(path)
+        if code is None:
+            return None
+    else:
+        code = path.read_text(encoding="utf-8")
+        if not code.endswith("\n"):
+            code += "\n"
+    return {"label": label, "path": rel, "code": code}
+
+
 def collect_language_files(contract_dir: Path, folder: str, suffix: str) -> list[dict]:
     lang_dir = contract_dir / folder
     if not lang_dir.is_dir():
@@ -130,6 +189,24 @@ def collect_language_files(contract_dir: Path, folder: str, suffix: str) -> list
             code += "\n"
         out.append({"label": variant_label(path.stem), "path": rel, "code": code})
     return out
+
+
+def collect_with_native(slug: str, folder: str, family: list[dict]) -> list[dict]:
+    native = []
+    for label, rel in NATIVE_SAMPLES.get(slug, {}).get(folder, []):
+        sample = load_sample(label, rel)
+        if sample:
+            native.append(sample)
+    seen = {item["path"] for item in native}
+    rest = []
+    for item in family:
+        if item["path"] in seen:
+            continue
+        if native and item["label"] in {"Port", "Claim", "Cancel", "Refund"}:
+            item = dict(item)
+            item["label"] = "Residual " + item["label"].lower()
+        rest.append(item)
+    return native + rest
 
 
 def classify_status(languages: dict) -> str:
@@ -165,7 +242,9 @@ def load_contracts() -> tuple[list[dict], int]:
         spec = parse_spec(contract_dir / "SPEC.md")
         languages = {}
         for folder, _label, suffix in LANGUAGES:
-            variants = collect_language_files(contract_dir, folder, suffix)
+            variants = collect_with_native(
+                slug, folder, collect_language_files(contract_dir, folder, suffix)
+            )
             languages[folder] = variants
             source_files += len(variants)
         fc_id = slug.split("-", 1)[0]
@@ -261,6 +340,7 @@ SCRIPT_TAIL = r'''
       const code = document.createElement("code");
       code.className = `language-${language}`;
       code.textContent = variant.code;
+      if (window.CabolHighlight) CabolHighlight.highlightBlock(code);
       pre.append(code);
       frame.append(pre);
       const lines = variant.code.endsWith("\n")
@@ -428,6 +508,7 @@ def rewrite_html(html: str, contracts: list[dict], source_files: int, today: str
     language_names = {folder: label for folder, label, _ in LANGUAGES}
     contracts_js = emit_contracts_js(contracts)
     script = (
+        "  <script src=\"assets/highlight.js\"></script>\n"
         "  <script>\n"
         "    const contracts = "
         + contracts_js
@@ -435,16 +516,140 @@ def rewrite_html(html: str, contracts: list[dict], source_files: int, today: str
         + (SCRIPT_TAIL % json.dumps(language_names, ensure_ascii=False))
         + "  </script>\n"
     )
-    script_start = html.find("  <script>")
-    script_end = html.rfind("</script>")
-    if script_start < 0 or script_end < 0:
-        raise SystemExit("portfolio.html is missing the data script block")
-    script_end += len("</script>\n")
-    if not html[:script_end].endswith("</script>\n"):
-        script_end = html.rfind("</script>") + len("</script>")
-        script = script.rstrip("\n")
+    marker = "    const contracts = "
+    idx = html.find(marker)
+    if idx < 0:
+        raise SystemExit("portfolio.html is missing the contracts data script")
+    script_start = html.rfind("<script", 0, idx)
+    prev = html.rfind("<script", 0, script_start)
+    if prev >= 0 and "highlight.js" in html[prev:script_start]:
+        script_start = prev
+    while script_start > 0 and html[script_start - 1] in " \t":
+        script_start -= 1
+    script_end = html.find("</script>", idx)
+    if script_end < 0:
+        raise SystemExit("portfolio.html is missing the closing data script tag")
+    script_end += len("</script>")
+    if script_end < len(html) and html[script_end] == "\n":
+        script_end += 1
     html = html[:script_start] + script + html[script_end:]
     return html
+
+
+def example_block(caption: str, language: str, rel: str) -> str:
+    sample = load_sample(caption, rel)
+    if sample is None:
+        raise SystemExit(f"missing sample {rel}")
+    code = html_lib.escape(sample["code"].rstrip("\n"))
+    return (
+        f'      <div>\n'
+        f'        <div class="example-caption">{html_lib.escape(rel)}</div>\n'
+        f'        <pre><code class="language-{language}">{code}</code></pre>\n'
+        f'      </div>'
+    )
+
+
+def replace_example_stack(page: Path, blocks: list[str]) -> None:
+    html = page.read_text(encoding="utf-8")
+    start = html.find('<div class="example-stack">')
+    if start < 0:
+        raise SystemExit(f"{page} has no example-stack")
+    end = html.find("</div>\n  </section>", start)
+    if end < 0:
+        raise SystemExit(f"{page} example-stack close not found")
+    inner = "\n\n".join(blocks)
+    html = (
+        html[:start]
+        + '<div class="example-stack">\n'
+        + inner
+        + "\n    </div>"
+        + html[end + len("</div>") :]
+    )
+    # Keep karda/index copy honest about the retired table dialect.
+    html = html.replace("TABLE / ROW / THRESHOLD — bulk residual tables",
+                        "Array / vector legs over ScriptContext")
+    html = html.replace("TABLE / ROW / THRESHOLD surface is real; Constr-row recursive bulk and biloc B+I live primarily as package APIs.",
+                        "Canonical array syntax binds tx.signatories, tx.validity, and datum fields. The tabular dialect is retired.")
+    page.write_text(html, encoding="utf-8")
+
+
+def replace_index_sample(html: str, language: str, rel: str) -> str:
+    sample = load_sample(rel, rel)
+    if sample is None:
+        raise SystemExit(f"missing index sample {rel}")
+    caption = f'<div class="example-caption">{html_lib.escape(rel)}</div>'
+    block = (
+        f'{caption}\n'
+        f'      <pre><code class="language-{language}">{html_lib.escape(sample["code"].rstrip(chr(10)))}</code></pre>'
+    )
+    pattern = (
+        rf'(<article class="language-card" id="{language}">.*?)'
+        rf'<div class="example-caption">.*?</div>\s*'
+        rf'<pre><code class="language-{language}">.*?</code></pre>'
+    )
+    updated, n = re.subn(pattern, rf"\1{block}", html, count=1, flags=re.S)
+    if n != 1:
+        raise SystemExit(f"could not patch index sample for {language}")
+    return updated
+
+
+def refresh_static_pages() -> None:
+    site = ROOT / "docs/family-site"
+    replace_example_stack(
+        site / "pascard.html",
+        [
+            example_block("claim", "pascard", "examples/pascard/canonical_claim_v2.pascard"),
+            example_block("threshold", "pascard", "examples/pascard/canonical_threshold_v2.pascard"),
+            example_block("vault", "pascard", "examples/pascard/canonical_recovery_vault.pascard"),
+        ],
+    )
+    replace_example_stack(
+        site / "adabasic.html",
+        [
+            example_block("fc01", "adabasic", "examples/adabasic/identity/vesting_fc01.abas"),
+            example_block("fc03", "adabasic", "examples/adabasic/identity/multisig_fc03.abas"),
+            example_block("fc05", "adabasic", "examples/adabasic/identity/recovery_vault_fc05.abas"),
+        ],
+    )
+    replace_example_stack(
+        site / "karda.html",
+        [
+            example_block("fc03", "karda", "examples/family/contracts/FC03-multisig-threshold/karda/port.karda"),
+            example_block("showcase", "karda", "examples/karda/array_showcase.karda"),
+            example_block("fc00", "karda", "examples/family/contracts/FC00-always-accept/karda/port.karda"),
+        ],
+    )
+    replace_example_stack(
+        site / "cardalog.html",
+        [
+            example_block("fc03", "cardalog", "src/cardalog/fc03_live_plan.ml"),
+            example_block("fc01", "cardalog", "src/cardalog/fc01_live_plan.ml"),
+            example_block("fc05", "cardalog", "src/cardalog/fc05_dispatch_plan.ml"),
+        ],
+    )
+    index = site / "index.html"
+    html = index.read_text(encoding="utf-8")
+    html = replace_index_sample(html, "pascard", "examples/pascard/canonical_claim_v2.pascard")
+    html = replace_index_sample(html, "adabasic", "examples/adabasic/identity/vesting_fc01.abas")
+    html = replace_index_sample(html, "karda", "examples/family/contracts/FC03-multisig-threshold/karda/port.karda")
+    html = replace_index_sample(html, "cardalog", "src/cardalog/fc03_live_plan.ml")
+    html = html.replace("TABLE / ROW / THRESHOLD — bulk residual tables",
+                        "Array / vector legs over ScriptContext")
+    # CABOL host sample: nested SCRIPT-CONTEXT linkage
+    cabol = load_sample("cabol", "examples/family/contracts/FC01-vesting/cabol/ref.cabol")
+    if cabol:
+        html = re.sub(
+            r'(<div class="example-caption">test/family/cabol/c01_vesting_shape.cabol.*?</div>\s*'
+            r'<pre><code class="language-cabol">).*?(</code></pre>)',
+            r'<div class="example-caption">examples/family/contracts/FC01-vesting/cabol/ref.cabol</div>\n    <pre><code class="language-cabol">'
+            + html_lib.escape(cabol["code"].rstrip("\n"))
+            + r"</code></pre>",
+            html,
+            count=1,
+            flags=re.S,
+        )
+    index.write_text(html, encoding="utf-8")
+    print("updated language pages + index from tracked binding samples")
 
 
 def main() -> int:
@@ -459,6 +664,7 @@ def main() -> int:
         f"wrote {DEST.relative_to(ROOT)}: {len(contracts)} contracts, "
         f"{source_files} samples, {ported}/{len(contracts)} five-port families"
     )
+    refresh_static_pages()
     return 0
 
 
