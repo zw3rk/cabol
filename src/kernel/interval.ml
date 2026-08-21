@@ -29,7 +29,8 @@ let never =
 let make ?(lower_closed = true) ?(upper_closed = false) ~lower ~upper () =
   { lower; lower_closed; upper; upper_closed }
 
-(* Plutus [to t]: (−∞, t) — upper bound exclusive, as on chain. *)
+(* Upper-exclusive half-line — the Plutus [strictTo t] shape (Plutus
+   [to t] is upper-CLOSED). *)
 let before t =
   { lower = None; lower_closed = true; upper = Some t; upper_closed = false }
 

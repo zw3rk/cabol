@@ -11,12 +11,15 @@
 
     {2 Bound inclusivity (Plutus V3 alignment)}
 
-    Endpoint inclusivity follows Plutus [Ledger.Interval]: finite
-    {b lower bounds are inclusive} and finite {b upper bounds
-    exclusive} by default — [interval a b], [from a] and [to b] on
-    chain all have this shape. Each endpoint carries an explicit
-    closure flag mirroring the Plutus [Bound] closure boolean, so a
-    decoded bound can tighten or loosen the default:
+    Closure is a per-endpoint property of the Plutus [Bound] boolean,
+    not a property of any one constructor: [to t] is upper-CLOSED
+    ([member t (to t) = True]), as is [interval a b] at both ends;
+    [strictTo t] / [strictFrom t] are the exclusive variants. This
+    host algebra's DEFAULT mirrors the strict variants — finite
+    {b lower bounds inclusive}, finite {b upper bounds exclusive} —
+    and each endpoint carries an explicit closure flag mirroring the
+    Plutus [Bound] closure boolean, so any decoded bound (closed or
+    strict, either end) is representable:
 
     - [lower = Some L, lower_closed = true] admits [t ≥ L];
       [lower_closed = false] (strict lower bound) admits [t > L]
@@ -27,8 +30,9 @@
 
     Consequently:
 
-    - [before t] is the half-line [(−∞, t)] — Plutus [to t], whose
-      upper bound is exclusive
+    - [before t] is the half-line [(−∞, t)] — an upper-EXCLUSIVE
+      bound, i.e. the shape of Plutus [strictTo t] (NOT [to t],
+      which is upper-closed: [member t (to t) = True])
     - [after t] is the half-line [[t, +∞)] — Plutus [from t], whose
       lower bound is inclusive
     - [always] is [(−∞, +∞)] (both ends [None])
@@ -61,11 +65,12 @@ val never : t
 
 (** Build an interval with explicit endpoints.
 
-    Defaults are the Plutus V3 closures: lower inclusive
-    ([lower_closed = true]), upper exclusive ([upper_closed = false]).
-    Pass [~lower_closed:false] for a strict lower bound or
-    [~upper_closed:true] for a closed upper bound, exactly as the
-    on-chain [Bound] closure booleans dictate. *)
+    Defaults are lower inclusive ([lower_closed = true]) and upper
+    exclusive ([upper_closed = false]) — the strictTo/strictFrom-style
+    shape. Pass [~lower_closed:false] for a strict lower bound or
+    [~upper_closed:true] for a closed upper bound (the [to t] /
+    [interval a b] upper ends are closed), exactly as a decoded
+    on-chain [Bound] closure boolean dictates. *)
 val make :
   ?lower_closed:bool ->
   ?upper_closed:bool ->
@@ -78,7 +83,9 @@ val make :
     endpoint closures (lower-inclusive / upper-exclusive by default). *)
 val contains : t -> Types.Posix_time.t -> bool
 
-(** [before t] = [(−∞, t)] (exclusive upper bound, Plutus [to t]). *)
+(** [before t] = [(−∞, t)] (upper-exclusive, the Plutus [strictTo t]
+    shape; Plutus [to t] is upper-closed and is [before t ~upper_closed:
+    true] here). *)
 val before : Types.Posix_time.t -> t
 
 (** [after t] = [[t, +∞)] (inclusive lower bound, Plutus [from t]). *)

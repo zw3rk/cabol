@@ -2089,14 +2089,14 @@ let bounded_sum_input_value_at_script_lookup ctx
     Expose the tx validity range's lower/upper Finite bound as an
     integer, {e honoring the Bound closure boolean}: TX-VALID-FROM
     yields the first POSIX millisecond the range can contain (the
-    finite lower bound, +1 when the bound is strict), TX-VALID-TO the
-    last POSIX millisecond it can contain (the finite upper bound, −1
-    when the bound is strict — the Plutus default, e.g. [to t]). The
-    closure booleans used to be decoded by nothing in the tree; both
-    bounds were treated as their raw finite value, so strict [to]-
-    shaped ranges were reported one millisecond longer than the chain
-    accepts. Yields the integer term so caller can use it in
-    arithmetic (interest accrual, linear vesting, exponential
+    finite lower bound, +1 when the bound is STRICT, unchanged when
+    closed), TX-VALID-TO the last POSIX millisecond it can contain
+    (the finite upper bound, −1 when the bound is STRICT, unchanged
+    when closed). The closure booleans used to be decoded by nothing
+    in the tree; both bounds were treated as their raw finite value,
+    so strict-upper ranges were reported one millisecond longer than
+    the chain accepts. Yields the integer term so caller can use it
+    in arithmetic (interest accrual, linear vesting, exponential
     decay, …).
 
     Both helpers assume the relevant bound is [Finite n]; on a
@@ -2105,16 +2105,28 @@ let bounded_sum_input_value_at_script_lookup ctx
     constructor with 1 field"). Production validators should
     refuse anything other than Finite at the wallet/tx layer. *)
 
-(* Bound closure flag: field 1 of a Bound's field list is Data Bool
-   (Constr 1 [] = True / closed, Constr 0 [] = False / strict).
-   Reduces to 1 when closed, 0 when strict. *)
-let bound_closure_flag ~bound_fields ~prefix inner =
+(* Effective inclusive endpoint of a Bound (Plutus inclusiveLowerBound /
+   inclusiveUpperBound arithmetic), in well-typed CPS. Field 1 of the
+   Bound's field list is Data Bool (Constr 1 [] = True / closed,
+   Constr 0 [] = False / strict); [inner] receives the effective-
+   endpoint variable: the raw value when CLOSED, value ± 1 when STRICT
+   ([dir = 1] for a lower bound, [dir = -1] for an upper one). The
+   strict/closed test is a Bool consumed by TIf — never an arithmetic
+   operand (addInteger on a Bool is ill-typed UPLC). *)
+let bound_effective_endpoint ~bound_fields ~prefix ~value_var ~dir inner =
+  let strict = prefix ^ "_cl_strict" in
+  let eff = prefix ^ "_eff" in
+  let shift = if dir >= 0 then PAdd else PSub in
   bind_primop PTailList [TVar bound_fields] (prefix ^ "_cl_tail") (
     bind_primop PHeadList [TVar (prefix ^ "_cl_tail")] (prefix ^ "_cl_data") (
       bind_primop PUnConstrData [TVar (prefix ^ "_cl_data")] (prefix ^ "_cl_pair") (
         bind_primop PFstPair [TVar (prefix ^ "_cl_pair")] (prefix ^ "_cl_tag") (
-          bind_primop PEq [TVar (prefix ^ "_cl_tag"); mk_value (VInt 1)]
-            (prefix ^ "_closed") (inner (prefix ^ "_closed"))))))
+          bind_primop PEq [TVar (prefix ^ "_cl_tag"); mk_value (VInt 0)]
+            strict
+            (TIf (TVar strict,
+              bind_primop shift [TVar value_var; mk_value (VInt 1)]
+                eff (inner eff),
+              inner value_var))))))
 
 let valid_from_lookup ctx =
   let txinfo = find_txinfo_var ctx in
@@ -2132,12 +2144,10 @@ let valid_from_lookup ctx =
                       bind_primop PSndPair [TVar "vf_ext_pair"] "vf_ext_fields" (
                         bind_primop PHeadList [TVar "vf_ext_fields"] "vf_val_data" (
                           bind_primop PUnIData [TVar "vf_val_data"] "vf_lb_value" (
-                            bound_closure_flag ~bound_fields:"vf_lb_fields" ~prefix:"vf_lb"
-                              (fun lb_closed ->
-                                let result_var = fresh_var "vf_int" in
-                                let k = fresh_cont "vf_k" in
-                                TLetCont (k, [result_var], TVar result_var,
-                                  TPrimApp (PAdd, [TVar "vf_lb_value"; TVar lb_closed], k))))))))))))))))
+                            bound_effective_endpoint
+                              ~bound_fields:"vf_lb_fields" ~prefix:"vf_lb"
+                              ~value_var:"vf_lb_value" ~dir:1
+                              (fun vf_eff -> TVar vf_eff))))))))))))))
 
 let valid_to_lookup ctx =
   let txinfo = find_txinfo_var ctx in
@@ -2156,12 +2166,10 @@ let valid_to_lookup ctx =
                         bind_primop PSndPair [TVar "vt_ext_pair"] "vt_ext_fields" (
                           bind_primop PHeadList [TVar "vt_ext_fields"] "vt_val_data" (
                             bind_primop PUnIData [TVar "vt_val_data"] "vt_ub_value" (
-                              bound_closure_flag ~bound_fields:"vt_ub_fields" ~prefix:"vt_ub"
-                                (fun ub_closed ->
-                                  let result_var = fresh_var "vt_int" in
-                                  let k = fresh_cont "vt_k" in
-                                  TLetCont (k, [result_var], TVar result_var,
-                                    TPrimApp (PSub, [TVar "vt_ub_value"; TVar ub_closed], k)))))))))))))))))
+                              bound_effective_endpoint
+                                ~bound_fields:"vt_ub_fields" ~prefix:"vt_ub"
+                                ~value_var:"vt_ub_value" ~dir:(-1)
+                                (fun vt_eff -> TVar vt_eff)))))))))))))))
 
 (** {2 value-spent-of-asset lookup}
 
