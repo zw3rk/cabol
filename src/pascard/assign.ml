@@ -16,8 +16,9 @@ end
 
 let rec free_vars_expr (e : expr) : S.t =
   match e with
-  | Unit | Bool _ | Int _ | Context_redeemer _ -> S.empty
+  | Unit | Bool _ | Int _ | Context_redeemer _ | Cardano _ -> S.empty
   | Var x -> S.singleton x
+  | Not inner -> free_vars_expr inner
   | Eq (a, b) | Ne (a, b) | Lt (a, b) | Le (a, b) | Add (a, b) ->
       S.union (free_vars_expr a) (free_vars_expr b)
   | Call (_, args) ->

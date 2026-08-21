@@ -3133,6 +3133,106 @@ let test_narrowing_design_example_compiles _ =
            (datum_bound_context ~beneficiary:"ben" ~deadline:1000
               ~signatories:[ "ben" ] ~validity_lower:2000))
 
+(** Wrap a narrowing-surface body so SignedBy expressions resolve against
+    the spending datum's [beneficiary] field — the same program the
+    require-form tests already compile. *)
+let membership_bool_source body_lines =
+  String.concat "\n"
+    ([ "program VestingMembership;";
+       "plutus v3";
+       "type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime";
+       "params ctx: ScriptContext";
+       "begin";
+       "  with ctx.script as Spending do";
+       "    with datum as VestingDatum do";
+       "    begin" ]
+    @ List.map (fun line -> "      " ^ line) body_lines
+    @ [ "    end"; "end."; "" ])
+
+let require_signed_by_source =
+  membership_bool_source
+    [ "require ctx.tx.SignedBy(beneficiary);"; "accept" ]
+
+let let_not_reject_source =
+  membership_bool_source
+    [ "let ok := ctx.tx.SignedBy(beneficiary);"; "if not ok then reject" ]
+
+let if_not_signed_by_source =
+  membership_bool_source
+    [ "if not ctx.tx.SignedBy(beneficiary) then reject" ]
+
+let assert_gated_signer_plan ~label p =
+  match Pascard.Lower.lower_program p with
+  | Ok
+      (Pascard.Lower.Cardano
+         (Pascard.Lower.Script_record
+            { purpose = Cabol_kernel.Script_context.Spending;
+              target = Pascard.Ast.Cardano_uplc_v3;
+              redeemer = Pascard.Ast.Redeemer_ignored;
+              signer = Pascard.Lower.Op_datum ("beneficiary", 0);
+              validity = Pascard.Lower.Op_none;
+              gated = true })) ->
+      ()
+  | other ->
+      assert_failure
+        (label ^ ": expected gated Script_record signer=beneficiary@0; got: "
+        ^
+        match other with
+        | Ok (Pascard.Lower.Cardano plan) -> script_record_plan_label plan
+        | Ok (Pascard.Lower.Cps _) -> "Cps"
+        | Error m -> m)
+
+let parse_membership src =
+  match Pascard.Parse.of_string src with
+  | Ok p -> p
+  | Error m -> assert_failure ("membership bool parse: " ^ m)
+
+(** − used to be illegal (PASC-E2001 / lower "only require predicates").
+    + compiled residual matches [require ctx.tx.SignedBy(beneficiary); accept]. *)
+let test_signed_by_let_if_not_reject _ =
+  let require_p = parse_membership require_signed_by_source in
+  let let_p = parse_membership let_not_reject_source in
+  assert_gated_signer_plan ~label:"require SignedBy" require_p;
+  assert_gated_signer_plan ~label:"let ok := SignedBy; if not ok then reject"
+    let_p;
+  let require_out = Pascard.compile_program require_p in
+  let let_out = Pascard.compile_program let_p in
+  assert_artifacts_ok ~label:"require SignedBy compile" require_out;
+  assert_artifacts_ok ~label:"let/if-not SignedBy compile" let_out;
+  match (require_out.artifacts, let_out.artifacts) with
+  | Some a, Some b ->
+      assert_equal ~msg:"let/if-not SignedBy UPLC matches require form"
+        a.uplc_text b.uplc_text
+  | _ -> assert_failure "let/if-not SignedBy artifacts"
+
+let test_signed_by_if_not_expr_reject _ =
+  let require_p = parse_membership require_signed_by_source in
+  let if_p = parse_membership if_not_signed_by_source in
+  assert_gated_signer_plan ~label:"if not SignedBy then reject" if_p;
+  let require_out = Pascard.compile_program require_p in
+  let if_out = Pascard.compile_program if_p in
+  assert_artifacts_ok ~label:"if not SignedBy compile" if_out;
+  match (require_out.artifacts, if_out.artifacts) with
+  | Some a, Some b ->
+      assert_equal ~msg:"if not SignedBy UPLC matches require form"
+        a.uplc_text b.uplc_text
+  | _ -> assert_failure "if not SignedBy artifacts"
+
+let test_host_not_bool _ =
+  let src =
+    "program HostNot;\n\
+     begin\n\
+     if not false then accept else reject\n\
+     end.\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("host not parses: " ^ m)
+  | Ok p ->
+      assert_bool "if not false then accept else reject host-evals"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"host not compile"
+        (Pascard.compile_program p)
+
 (** The datum property, demonstrated as in the previous rounds: one
     compiled artifact, only the datum and the transaction change, and the
     test values are asserted absent from the emitted UPLC. *)
@@ -5725,7 +5825,7 @@ let test_pc_id_05_empty_nested_compound _ =
 let test_pc_id_05_wirth_diagnostics _ =
   let sources =
     [ pc_id05_source "if true accept else reject(\"missing-then\");";
-      pc_id05_source "if true then accept;";
+      pc_id05_source "if true then;";
       "program PcId05;\nparams ctx\nbegin\nif true then begin accept;\nend.";
       pc_id05_source "const value = 1,;\naccept;" ]
   in
@@ -6441,6 +6541,9 @@ let test_w6_010_wirth_begin_end _ =
       "program P;\nbegin\naccept\nend.\n";
       "program P;\nbegin accept end.\n";
       "program P begin\naccept\nend.\n";
+      (* Product form: ISO heading semicolon, no terminator on the last
+         statement, `end.` closes the program. *)
+      "program AlwaysAccept;\nbegin\n  accept\nend.\n";
     ]
   in
   List.iter
@@ -6448,13 +6551,15 @@ let test_w6_010_wirth_begin_end _ =
       (match Pascard.Parse.menhir_of_string src with
       | Error m -> assert_failure ("w6-010 menhir: " ^ m)
       | Ok p ->
-          assert_equal ~printer:(fun s -> s) "P" p.name;
+          assert_bool "w6-010 menhir names the program"
+            (p.name = "P" || p.name = "AlwaysAccept");
           assert_equal ~msg:"w6-010 menhir body Accept" Pascard.Ast.Accept
             p.body);
       (match Pascard.Parse.of_string src with
       | Error m -> assert_failure ("w6-010 dual: " ^ m)
       | Ok p ->
-          assert_equal ~printer:(fun s -> s) "P" p.name;
+          assert_bool "w6-010 dual names the program"
+            (p.name = "P" || p.name = "AlwaysAccept");
           assert_equal ~msg:"w6-010 dual body Accept" Pascard.Ast.Accept
             p.body;
           assert_artifacts_ok ~label:"w6-010 compile" (Pascard.compile_program p)))
@@ -10688,6 +10793,12 @@ let suite =
          >:: test_script_record_previous_syntax_still_compiles;
          "m8: narrowing design example parses and compiles"
          >:: test_narrowing_design_example_compiles;
+         "membership bool: let ok := SignedBy; if not ok then reject"
+         >:: test_signed_by_let_if_not_reject;
+         "membership bool: if not SignedBy then reject"
+         >:: test_signed_by_if_not_expr_reject;
+         "membership bool: if not false then accept else reject"
+         >:: test_host_not_bool;
          "m8: narrowing one artifact, many datums"
          >:: test_narrowing_one_artifact_many_datums;
          "m8: the Maybe is honest in both directions"

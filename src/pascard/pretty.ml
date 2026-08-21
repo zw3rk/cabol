@@ -10,56 +10,6 @@ open Ast
 (* Annotate matches: [Unit]/[Int]/[Bool] are shared by [expr] and
    [redeemer_tag]; without types OCaml collapses the wrong sum. *)
 
-(** Operand pretty for surface forms that take [int|id|true|false]. *)
-let rec pp_operand (e : expr) : string =
-  match e with
-  | Unit -> "unit"
-  | Bool b -> if b then "true" else "false"
-  | Int n -> string_of_int n
-  | Var x -> x
-  | Context_redeemer { context; projection } -> context ^ "." ^ projection
-  | Eq _ | Ne _ | Lt _ | Le _ | Add _ | Call _ | When_arm _ -> pp_expr e
-
-and pp_expr (e : expr) : string =
-  match e with
-  | Unit -> "unit"
-  | Bool b -> if b then "true" else "false"
-  | Int n -> string_of_int n
-  | Var x -> x
-  | Context_redeemer { context; projection } -> context ^ "." ^ projection
-  | Eq (a, b) -> pp_operand a ^ " = " ^ pp_operand b
-  | Ne (a, b) -> pp_operand a ^ " <> " ^ pp_operand b
-  | Lt (a, b) -> pp_operand a ^ " < " ^ pp_operand b
-  | Le (a, b) -> pp_operand a ^ " <= " ^ pp_operand b
-  | Add (a, b) -> "add " ^ pp_operand a ^ " " ^ pp_operand b
-  | Call (f, args) ->
-      "call " ^ f ^ " " ^ String.concat " " (List.map pp_operand args)
-  | When_arm { pat_tag; pat_binds; pat_label } ->
-      let payload =
-        if pat_binds = [] then ""
-        else
-          "("
-          ^ String.concat ","
-              (List.map (fun (n, i) -> n ^ "@" ^ string_of_int i) pat_binds)
-          ^ ")"
-      in
-      Printf.sprintf "%s%s/*tag %d*/" pat_label payload pat_tag
-
-(** Map [Require] AST back to surface keywords the parser accepts. *)
-let pp_require (e : expr) : string =
-  match e with
-  | Bool true -> "require-true"
-  | Bool false -> "require-false"
-  | Eq (a, b) ->
-      Printf.sprintf "require-eq %s %s" (pp_operand a) (pp_operand b)
-  | Ne (a, b) ->
-      Printf.sprintf "require-ne %s %s" (pp_operand a) (pp_operand b)
-  | Lt (a, b) ->
-      Printf.sprintf "require-lt %s %s" (pp_operand a) (pp_operand b)
-  | Le (a, b) ->
-      Printf.sprintf "require-le %s %s" (pp_operand a) (pp_operand b)
-  | other -> "require " ^ pp_expr other
-
 let pp_cardano_predicate = function
   | Cardano_signed_by signer ->
       "require Context.Tx.SignedBy(" ^ signer ^ ")"
@@ -93,6 +43,67 @@ let pp_cardano_predicate = function
       Printf.sprintf "require ctx.tx.SignedBy(%s)" name
   | Cardano_validity_name (name, _) ->
       Printf.sprintf "require ctx.tx.Validity.StartsAtOrAfter(%s)" name
+
+let pp_cardano_expr (p : cardano_predicate) : string =
+  let s = pp_cardano_predicate p in
+  let prefix = "require " in
+  if String.length s >= 8 && String.sub s 0 8 = prefix then
+    String.sub s 8 (String.length s - 8)
+  else s
+
+(** Operand pretty for surface forms that take [int|id|true|false]. *)
+let rec pp_operand (e : expr) : string =
+  match e with
+  | Unit -> "unit"
+  | Bool b -> if b then "true" else "false"
+  | Int n -> string_of_int n
+  | Var x -> x
+  | Context_redeemer { context; projection } -> context ^ "." ^ projection
+  | Eq _ | Ne _ | Lt _ | Le _ | Add _ | Call _ | Not _ | Cardano _ | When_arm _
+    ->
+      pp_expr e
+
+and pp_expr (e : expr) : string =
+  match e with
+  | Unit -> "unit"
+  | Bool b -> if b then "true" else "false"
+  | Int n -> string_of_int n
+  | Var x -> x
+  | Context_redeemer { context; projection } -> context ^ "." ^ projection
+  | Eq (a, b) -> pp_operand a ^ " = " ^ pp_operand b
+  | Ne (a, b) -> pp_operand a ^ " <> " ^ pp_operand b
+  | Lt (a, b) -> pp_operand a ^ " < " ^ pp_operand b
+  | Le (a, b) -> pp_operand a ^ " <= " ^ pp_operand b
+  | Add (a, b) -> "add " ^ pp_operand a ^ " " ^ pp_operand b
+  | Call (f, args) ->
+      "call " ^ f ^ " " ^ String.concat " " (List.map pp_operand args)
+  | Not e -> "not " ^ pp_operand e
+  | Cardano p -> pp_cardano_expr p
+  | When_arm { pat_tag; pat_binds; pat_label } ->
+      let payload =
+        if pat_binds = [] then ""
+        else
+          "("
+          ^ String.concat ","
+              (List.map (fun (n, i) -> n ^ "@" ^ string_of_int i) pat_binds)
+          ^ ")"
+      in
+      Printf.sprintf "%s%s/*tag %d*/" pat_label payload pat_tag
+
+(** Map [Require] AST back to surface keywords the parser accepts. *)
+let pp_require (e : expr) : string =
+  match e with
+  | Bool true -> "require-true"
+  | Bool false -> "require-false"
+  | Eq (a, b) ->
+      Printf.sprintf "require-eq %s %s" (pp_operand a) (pp_operand b)
+  | Ne (a, b) ->
+      Printf.sprintf "require-ne %s %s" (pp_operand a) (pp_operand b)
+  | Lt (a, b) ->
+      Printf.sprintf "require-lt %s %s" (pp_operand a) (pp_operand b)
+  | Le (a, b) ->
+      Printf.sprintf "require-le %s %s" (pp_operand a) (pp_operand b)
+  | other -> "require " ^ pp_expr other
 
 let rec pp_stmt (s : stmt) : string =
   match s with
@@ -355,8 +366,9 @@ module Wirth = struct
   let expr_precedence = function
     | Add _ -> 2
     | Eq _ | Ne _ | Lt _ | Le _ -> 1
+    | Not _ -> 4
     | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ -> 3
-    | Call _ | When_arm _ -> 3
+    | Call _ | When_arm _ | Cardano _ -> 3
 
   let wrap_expr ~(parent : int) ~(right : bool) ~(precedence : int)
       (text : string) =
@@ -423,6 +435,14 @@ module Wirth = struct
              Ok (wrap_expr ~parent ~right ~precedence
                    (context ^ "." ^ projection))
          | Error e, _ | _, Error e -> Error e)
+    | Not e -> (
+        match expression ~parent:4 ~right:false e with
+        | Ok e ->
+            Ok (wrap_expr ~parent ~right ~precedence ("not " ^ e))
+        | Error e -> Error e)
+    | Cardano p ->
+        Ok
+          (wrap_expr ~parent ~right ~precedence (pp_cardano_expr p))
     | When_arm _ -> error "When_arm expression is unsupported"
 
   let indent (prefix : string) (text : string) =
@@ -709,7 +729,10 @@ module Wirth = struct
         :: List.concat_map calls_in_expr args
     | Eq (a, b) | Ne (a, b) | Lt (a, b) | Le (a, b) | Add (a, b) ->
         calls_in_expr a @ calls_in_expr b
-    | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ | When_arm _ -> []
+    | Not e -> calls_in_expr e
+    | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ | When_arm _
+    | Cardano _ ->
+        []
 
   let validate_functions (functions : fun_decl list) =
     match unique_names "function name" (List.map (fun f -> f.fun_name) functions) with
@@ -867,7 +890,10 @@ module Wirth = struct
               walk_args args)
       | Eq (a, b) | Ne (a, b) | Lt (a, b) | Le (a, b) | Add (a, b) -> (
           match expr a with Error e -> Error e | Ok () -> expr b)
-      | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ | When_arm _ -> Ok ()
+      | Not e -> expr e
+      | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ | When_arm _
+      | Cardano _ ->
+          Ok ()
     in
     let pattern = function
       | When_arm _ -> Ok ()

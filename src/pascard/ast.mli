@@ -36,6 +36,13 @@ type expr =
   (** Integer add; host-fold [Int]; residual → CPS [PAdd]. *)
   | Call of string * expr list
   (** Pure function application; inlined from [fun_decl]s. *)
+  | Not of expr
+  (** Boolean prefix [not e]. Host-folds constant [Bool]; [not] of a Cardano
+      membership expression is rewritten to [Require_cardano] before lower. *)
+  | Cardano of cardano_predicate
+  (** First-class Cardano membership used as a boolean
+      ([ctx.tx.SignedBy(name)]). Does not host-fold; rewrite to
+      [Require_cardano] so the residual signer walk is unchanged. *)
   | When_arm of {
       pat_tag : int;
       (** Constructor tag index from [type … variant …] declaration order. *)
@@ -46,7 +53,7 @@ type expr =
     }
   (** Variant constructor pattern in a [case] arm (W15 / PASC-1/2). *)
 
-type cardano_predicate =
+and cardano_predicate =
   | Cardano_signed_by of string
   | Cardano_signer_count_at_least of int * string list
   | Cardano_validity_starts_at_or_after of int

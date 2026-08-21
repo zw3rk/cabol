@@ -107,9 +107,12 @@ let fresh (prefix : string) : string =
 (** Substitute [Var] names in [e] using [subst] (for function inlining). *)
 let rec subst_expr (subst : (string * Ast.expr) list) (e : Ast.expr) : Ast.expr =
   match e with
-  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Context_redeemer _ -> e
+  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Context_redeemer _ | Ast.Cardano _
+    ->
+      e
   | Ast.Var x -> (
       match List.assoc_opt x subst with Some e' -> e' | None -> Ast.Var x)
+  | Ast.Not inner -> Ast.Not (subst_expr subst inner)
   | Ast.Eq (a, b) -> Ast.Eq (subst_expr subst a, subst_expr subst b)
   | Ast.Ne (a, b) -> Ast.Ne (subst_expr subst a, subst_expr subst b)
   | Ast.Lt (a, b) -> Ast.Lt (subst_expr subst a, subst_expr subst b)
@@ -135,7 +138,24 @@ let as_int_residual (e : Ast.expr) : Ast.expr option =
 let rec fold_expr ~(funs : Ast.fun_decl list) (e : Ast.expr) :
     (Ast.expr, string) result =
   match e with
-  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ | Ast.Context_redeemer _ -> Ok e
+  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ | Ast.Context_redeemer _ ->
+      Ok e
+  | Ast.Cardano _ ->
+      Error
+        "PasCard lower: Cardano membership (SignedBy/…) does not host-fold; \
+         it must rewrite to a residual require (if not … then reject / \
+         require … / let-bound use)"
+  | Ast.Not inner -> (
+      match fold_expr ~funs inner with
+      | Error msg -> Error msg
+      | Ok (Ast.Bool b) -> Ok (Ast.Bool (not b))
+      | Ok (Ast.Int n) -> Ok (Ast.Bool (n = 0))
+      | Ok (Ast.Not e') -> fold_expr ~funs e'
+      | Ok (Ast.Cardano _ as c) -> Ok (Ast.Not c)
+      | Ok _ ->
+          Error
+            "PasCard lower: not requires a Bool/Int (host) or Cardano \
+             membership")
   | Ast.When_arm _ ->
       Error
         "PasCard lower: When_arm is a case-arm pattern, not a value (only \
@@ -294,6 +314,11 @@ let lower_expr ~(funs : Ast.fun_decl list) (env : string list)
   | Ok (Ast.When_arm _) ->
       Error
         "PasCard lower: When_arm is a case-arm pattern, not a value (internal)"
+  | Ok (Ast.Not _) | Ok (Ast.Cardano _) ->
+      Error
+        "PasCard lower: Cardano membership and residual `not` belong to the \
+         require/if rewrite (compile as residual SignedBy), not the scalar \
+         host path"
 
 (** Rewrite [Require] so success continues as [success], failure rejects.
     Folds constant [Eq]/[Ne]/[Lt]/[Le] to Bool; residual comparisons become
@@ -316,7 +341,9 @@ let desugar_require ~(funs : Ast.fun_decl list) (e : Ast.expr) (msg : string)
       Ok (Ast.If (Ast.Eq (a, b), Ast.Reject msg, success))
   | Ok (Ast.Lt _ as lt) -> Ok (Ast.If (lt, success, Ast.Reject msg))
   | Ok (Ast.Le _ as le) -> Ok (Ast.If (le, success, Ast.Reject msg))
-  | Ok (Ast.Add _ | Ast.Call _ | Ast.When_arm _ | Ast.Context_redeemer _) ->
+  | Ok
+      ( Ast.Add _ | Ast.Call _ | Ast.When_arm _ | Ast.Context_redeemer _
+      | Ast.Not _ | Ast.Cardano _ ) ->
       Error
         "PasCard lower: Require condition did not fold to Bool/Int (Add/Call)"
 
@@ -754,22 +781,39 @@ let lower_scalar_program (p : Ast.program) :
         | Ok body ->
             Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ()))
 
+let rec contains_cardano_expr (e : Ast.expr) : bool =
+  match e with
+  | Ast.Cardano _ -> true
+  | Ast.Not inner -> contains_cardano_expr inner
+  | Ast.Eq (a, b)
+  | Ast.Ne (a, b)
+  | Ast.Lt (a, b)
+  | Ast.Le (a, b)
+  | Ast.Add (a, b) ->
+      contains_cardano_expr a || contains_cardano_expr b
+  | Ast.Call (_, args) -> List.exists contains_cardano_expr args
+  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ | Ast.Context_redeemer _
+  | Ast.When_arm _ ->
+      false
+
 let rec contains_cardano_stmt (s : Ast.stmt) : bool =
   match s with
   | Ast.Require_cardano _ -> true
-  | Ast.If (_, t, e) -> contains_cardano_stmt t || contains_cardano_stmt e
+  | Ast.Require (e, _) -> contains_cardano_expr e
+  | Ast.If (c, t, e) ->
+      contains_cardano_expr c || contains_cardano_stmt t
+      || contains_cardano_stmt e
   | Ast.Seq (a, b) -> contains_cardano_stmt a || contains_cardano_stmt b
-  | Ast.Let (_, _, body) -> contains_cardano_stmt body
+  | Ast.Let (_, e, body) ->
+      contains_cardano_expr e || contains_cardano_stmt body
   | Ast.Narrow { nw_body; _ } -> contains_cardano_stmt nw_body
-  | Ast.Case { arms; default; _ } ->
-      List.exists (fun (_, body) -> contains_cardano_stmt body) arms
+  | Ast.Case { scrut; arms; default; _ } ->
+      contains_cardano_expr scrut
+      || List.exists (fun (_, body) -> contains_cardano_stmt body) arms
       || contains_cardano_stmt default
-  | Ast.Accept
-  | Ast.Reject _
-  | Ast.Require _
-  | Ast.RequireLovelaceLeq _
-  | Ast.RequireValueLeq _
-  | Ast.Call_stmt _ ->
+  | Ast.Call_stmt (_, args) -> List.exists contains_cardano_expr args
+  | Ast.Accept | Ast.Reject _ | Ast.RequireLovelaceLeq _ | Ast.RequireValueLeq _
+    ->
       false
 
 let first_duplicate xs =
@@ -1223,6 +1267,7 @@ let validate_no_unreachable_after_terminal (s : Ast.stmt) :
   validate s
 
 let lower_program (p : Ast.program) : (lowered_program, string) result =
+  let p = { p with Ast.body = Parse.desugar_cardano_bools p.body } in
   match validate_no_unreachable_after_terminal p.body with
   | Error _ as error -> error
   | Ok () ->

@@ -15,6 +15,14 @@ type expr =
   (** Integer add: host-fold when both [Int]; residual → CPS [PAdd]. *)
   | Call of string * expr list
   (** Pure function call; inlined at lower / host_eval from [fun_decl]s. *)
+  | Not of expr
+  (** Boolean prefix [not e]. Host-folds constant [Bool]; [not] of a Cardano
+      membership expression is rewritten to [Require_cardano] before lower. *)
+  | Cardano of cardano_predicate
+  (** First-class Cardano membership / interval predicate used as a boolean
+      ([ctx.tx.SignedBy(name)]). Does not host-fold; a rewrite turns
+      [if not … then reject], [require (…)], and let-bound uses into
+      [Require_cardano] so the residual signer walk is unchanged. *)
   | When_arm of {
       pat_tag : int;
       (** Declared constructor tag index ([Claim]=0, [Refund]=1, …) resolved
@@ -30,7 +38,7 @@ type expr =
       [PUnConstrData] → [PFstPair] tag dispatch + field projection without
       host injection. *)
 
-type cardano_predicate =
+and cardano_predicate =
   | Cardano_signed_by of string
   | Cardano_signer_count_at_least of int * string list
   | Cardano_validity_starts_at_or_after of int

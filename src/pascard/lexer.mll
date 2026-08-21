@@ -68,6 +68,7 @@ let keywords =
       ("if-gt", IF_GT);
       ("if-ge", IF_GE);
       ("else", ELSE);
+      ("not", NOT);
       ("end-if", END_IF);
       ("case", CASE);
       ("when", WHEN);
@@ -109,6 +110,12 @@ let ident_or_kw s =
   match Hashtbl.find_opt keywords (String.lowercase_ascii s) with
   | Some tok -> tok
   | None -> IDENT s
+
+let save_lex lexbuf = (lexbuf.lex_curr_pos, lexbuf.lex_curr_p)
+
+let restore_lex lexbuf (pos, p) =
+  lexbuf.lex_curr_pos <- pos;
+  lexbuf.lex_curr_p <- p
 }
 
 let digit = ['0'-'9']
@@ -119,7 +126,27 @@ let ws = [' ' '\t' '\r']
 
 rule token_mode v2 = parse
   | ws+           { token_mode v2 lexbuf }
-  | '\n'          { update_loc lexbuf; NEWLINE }
+  | '\n'
+    {
+      update_loc lexbuf;
+      if v2 then NEWLINE
+      else
+        let save = save_lex lexbuf in
+        if look_else v2 lexbuf then ELSE
+        else (
+          restore_lex lexbuf save;
+          NEWLINE)
+    }
+  | ';'
+    {
+      if v2 then SEMI
+      else
+        let save = save_lex lexbuf in
+        if look_else v2 lexbuf then ELSE
+        else (
+          restore_lex lexbuf save;
+          SEMI)
+    }
   | '#' [^ '\n']* { token_mode v2 lexbuf }
   (* PASC-0: C++/JS-style line comments (alongside [#]). *)
   | "//" [^ '\n']* { token_mode v2 lexbuf }
@@ -168,7 +195,6 @@ rule token_mode v2 = parse
   | '-'           { MINUS }
   | '='           { EQ }
   | ":="          { ASSIGN }
-  | ';'           { SEMI }
   | '.'           { DOT }
   | ':'           { COLON }
   | '('           { LPAREN }
@@ -198,6 +224,32 @@ and block_brace v2 = parse
   | '\n'   { update_loc lexbuf; block_brace v2 lexbuf }
   | eof    { raise (Error ("unterminated { comment (expected })", lexbuf.lex_curr_p)) }
   | _      { block_brace v2 lexbuf }
+
+(* Look ahead over whitespace, extra separators, and comments. True iff the
+   next identifier is [else] (consumed). The caller saves/restores [lexbuf]
+   when this returns false so skipped newlines stay available as [nl]. *)
+and look_else v2 = parse
+  | ws+            { look_else v2 lexbuf }
+  | '\n'           { update_loc lexbuf; look_else v2 lexbuf }
+  | '#' [^ '\n']*  { look_else v2 lexbuf }
+  | "//" [^ '\n']* { look_else v2 lexbuf }
+  | "(*"           { look_else_paren v2 lexbuf }
+  | '{'            { look_else_brace v2 lexbuf }
+  | alpha alnum* as id
+    { String.equal (String.lowercase_ascii id) "else" }
+  | "" { false }
+
+and look_else_paren v2 = parse
+  | "*)"   { look_else v2 lexbuf }
+  | '\n'   { update_loc lexbuf; look_else_paren v2 lexbuf }
+  | eof    { raise (Error ("unterminated (* comment (expected *)", lexbuf.lex_curr_p)) }
+  | _      { look_else_paren v2 lexbuf }
+
+and look_else_brace v2 = parse
+  | '}'    { look_else v2 lexbuf }
+  | '\n'   { update_loc lexbuf; look_else_brace v2 lexbuf }
+  | eof    { raise (Error ("unterminated { comment (expected })", lexbuf.lex_curr_p)) }
+  | _      { look_else_brace v2 lexbuf }
 
 {
 let token lexbuf = token_mode false lexbuf

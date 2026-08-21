@@ -881,23 +881,38 @@ let compile_program ?config ?purpose (prog : Ast.program) :
                 }
               else compile_cardano_plan plan))
 
+let rec has_cardano_expr = function
+  | Ast.Cardano _ -> true
+  | Ast.Not inner -> has_cardano_expr inner
+  | Ast.Eq (a, b)
+  | Ast.Ne (a, b)
+  | Ast.Lt (a, b)
+  | Ast.Le (a, b)
+  | Ast.Add (a, b) ->
+      has_cardano_expr a || has_cardano_expr b
+  | Ast.Call (_, args) -> List.exists has_cardano_expr args
+  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ | Ast.Context_redeemer _
+  | Ast.When_arm _ ->
+      false
+
 let rec has_cardano_predicate = function
   | Ast.Require_cardano _ -> true
-  | Ast.If (_, then_branch, else_branch) ->
-      has_cardano_predicate then_branch || has_cardano_predicate else_branch
+  | Ast.Require (e, _) -> has_cardano_expr e
+  | Ast.If (c, then_branch, else_branch) ->
+      has_cardano_expr c
+      || has_cardano_predicate then_branch
+      || has_cardano_predicate else_branch
   | Ast.Seq (first, rest) ->
       has_cardano_predicate first || has_cardano_predicate rest
-  | Ast.Let (_, _, body) -> has_cardano_predicate body
+  | Ast.Let (_, e, body) -> has_cardano_expr e || has_cardano_predicate body
   | Ast.Narrow { nw_body; _ } -> has_cardano_predicate nw_body
-  | Ast.Case { arms; default; _ } ->
-      List.exists (fun (_, body) -> has_cardano_predicate body) arms
+  | Ast.Case { scrut; arms; default; _ } ->
+      has_cardano_expr scrut
+      || List.exists (fun (_, body) -> has_cardano_predicate body) arms
       || has_cardano_predicate default
-  | Ast.Accept
-  | Ast.Reject _
-  | Ast.Require _
-  | Ast.RequireLovelaceLeq _
-  | Ast.RequireValueLeq _
-  | Ast.Call_stmt _ ->
+  | Ast.Call_stmt (_, args) -> List.exists has_cardano_expr args
+  | Ast.Accept | Ast.Reject _ | Ast.RequireLovelaceLeq _ | Ast.RequireValueLeq _
+    ->
       false
 
 let compile_parsed_source ?config ?purpose (src : string)

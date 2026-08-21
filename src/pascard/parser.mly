@@ -554,6 +554,29 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                         is not in scope"
                        name)))
   in
+  let rec go_expr (env : (string * narrow_binding) list) (e : Ast.expr) :
+      Ast.expr =
+    match e with
+    | Ast.Cardano (Ast.Cardano_signed_by_name (name, line)) ->
+        Ast.Cardano
+          (resolve_operand ~line env ~want:`Bytes
+             ~accepts:"ctx.tx.SignedBy" name)
+    | Ast.Cardano (Ast.Cardano_validity_name (name, line)) ->
+        Ast.Cardano
+          (resolve_operand ~line env ~want:`Int
+             ~accepts:"ctx.tx.Validity.StartsAtOrAfter" name)
+    | Ast.Not inner -> Ast.Not (go_expr env inner)
+    | Ast.Eq (a, b) -> Ast.Eq (go_expr env a, go_expr env b)
+    | Ast.Ne (a, b) -> Ast.Ne (go_expr env a, go_expr env b)
+    | Ast.Lt (a, b) -> Ast.Lt (go_expr env a, go_expr env b)
+    | Ast.Le (a, b) -> Ast.Le (go_expr env a, go_expr env b)
+    | Ast.Add (a, b) -> Ast.Add (go_expr env a, go_expr env b)
+    | Ast.Call (f, args) -> Ast.Call (f, List.map (go_expr env) args)
+    | Ast.Cardano _ as c -> c
+    | ( Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ | Ast.Context_redeemer _
+      | Ast.When_arm _ ) as other ->
+        other
+  in
   let rec go (env : (string * narrow_binding) list) (s : Ast.stmt) : Ast.stmt
       =
     match s with
@@ -580,18 +603,24 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
         let b' = go env b in
         Ast.Seq (a', b')
     | Ast.If (c, t, e) ->
+        let c' = go_expr env c in
         let t' = go env t in
         let e' = go env e in
-        Ast.If (c, t', e')
+        Ast.If (c', t', e')
     | Ast.Let (x, e, b) ->
+        let e' = go_expr env e in
         let b' = go env b in
-        Ast.Let (x, e, b')
+        Ast.Let (x, e', b')
+    | Ast.Require (e, m) -> Ast.Require (go_expr env e, m)
+    | Ast.Call_stmt (f, args) ->
+        Ast.Call_stmt (f, List.map (go_expr env) args)
     | Ast.Case { scrut; arms; default } ->
         let arms' =
           List.map (fun (pat, b) -> (pat, go env b)) arms
         in
         let default' = go env default in
-        Ast.Case { scrut; arms = arms'; default = default' }
+        Ast.Case
+          { scrut = go_expr env scrut; arms = arms'; default = default' }
     | other -> other
   in
   go [ (script_ctx, NB_context) ] body
@@ -972,6 +1001,135 @@ let validate_canonical_component ~(path : string) ~(expected : string)
       (Printf.sprintf
          "PasCard parse: canonical path %s expects component %S, got %S" path
          expected actual)
+
+(** Shared path validation for [require ctx.tx.SignedBy(name)] and the
+    expression form [ctx.tx.SignedBy(name)]. Same diagnostics; the caller
+    wraps the predicate as [Require_cardano] or [Cardano]. *)
+let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
+    ~(method_name : string) ~(operand : string) : cardano_predicate =
+  let canonical =
+    (String.lowercase_ascii owner, String.lowercase_ascii method_name)
+  in
+  match (!current_narrow_surface, !current_script_record, canonical) with
+  | Some ns, _, ("tx", "signedby") ->
+      if not (String.equal context ns.nv_ctx) then
+        script_fail line "PASC-E2308"
+          (Printf.sprintf
+             "%S is not the script argument (bound as %S by the params line)"
+             context ns.nv_ctx)
+      else Cardano_signed_by_name (operand, line)
+  | Some ns, _, ("validity", "startsatorafter") ->
+      script_fail line "PASC-E2308"
+        (Printf.sprintf
+           "write the path to the validity interval: \
+            %s.tx.Validity.StartsAtOrAfter(%s) — Validity lives inside \
+            %s.tx, and a leg must not hide the path to what it reads"
+           ns.nv_ctx operand ns.nv_ctx)
+  | Some ns, _, _ ->
+      script_fail line "PASC-E2308"
+        (Printf.sprintf
+           "unknown require path %s.%s(%s) on the narrowing surface \
+            (forms: %s.tx.SignedBy(<name>) | \
+            %s.tx.Validity.StartsAtOrAfter(<name>), with names opened \
+            by 'with … as … do')"
+           owner method_name operand ns.nv_ctx ns.nv_ctx)
+  | None, _, _ -> (
+      match (!current_script_record, canonical) with
+      | None, ("tx", "signedby") ->
+          validate_canonical_component ~path:"Context.Tx.SignedBy"
+            ~expected:"context" context;
+          validate_canonical_component ~path:"Context.Tx.SignedBy"
+            ~expected:"tx" owner;
+          validate_canonical_component ~path:"Context.Tx.SignedBy"
+            ~expected:"signedby" method_name;
+          Cardano_signed_by operand
+      | None, ("validity", "startsatorafter") ->
+          script_fail line "PASC-E2308"
+            "Context.Validity.StartsAtOrAfter takes an integer literal (the \
+             script-argument record surface can also read a bound redeemer: \
+             'redeemer <name>: int')"
+      | None, _ ->
+          validate_canonical_component ~path:"Context.Tx.SignedBy"
+            ~expected:"context" context;
+          validate_canonical_component ~path:"Context.Tx.SignedBy"
+            ~expected:"tx" owner;
+          validate_canonical_component ~path:"Context.Tx.SignedBy"
+            ~expected:"signedby" method_name;
+          Cardano_signed_by operand
+      | Some sr, ("tx", "signedby") ->
+          if not (String.equal context sr.sr_ctx_name) then
+            script_fail line "PASC-E2308"
+              (Printf.sprintf
+                 "%S is not the context parameter (bound as %S by the params \
+                  line)"
+                 context sr.sr_ctx_name)
+          else (
+            script_ctx_used := true;
+            match sr.sr_redeemer_name with
+            | Some name when String.equal operand name -> (
+                match sr.sr_redeemer_element with
+                | Some Ast.Redelem_bytes ->
+                    script_redeemer_used := true;
+                    Cardano_signed_by_redeemer
+                | _ ->
+                    script_fail line "PASC-E2308"
+                      (Printf.sprintf
+                         "Context.Tx.SignedBy reads a bytes redeemer, but %s \
+                          is bound as int ('redeemer %s: bytes')"
+                         name name))
+            | _ ->
+                script_fail line "PASC-E2308"
+                  (Printf.sprintf
+                     "operand %S is not the redeemer binding%s; literal \
+                      signers are not part of the record surface — read the \
+                      datum (%s.Datum.<field>) or bind the redeemer \
+                      ('redeemer <name>: bytes')"
+                     operand
+                     (match sr.sr_redeemer_name with
+                      | Some name -> Printf.sprintf " %S" name
+                      | None -> " (no redeemer is bound)")
+                     sr.sr_ctx_name))
+      | Some sr, ("validity", "startsatorafter") ->
+          if not (String.equal context sr.sr_ctx_name) then
+            script_fail line "PASC-E2308"
+              (Printf.sprintf
+                 "%S is not the context parameter (bound as %S by the params \
+                  line)"
+                 context sr.sr_ctx_name)
+          else (
+            script_ctx_used := true;
+            match sr.sr_redeemer_name with
+            | Some name when String.equal operand name -> (
+                match sr.sr_redeemer_element with
+                | Some Ast.Redelem_int ->
+                    script_redeemer_used := true;
+                    Cardano_validity_redeemer
+                | _ ->
+                    script_fail line "PASC-E2308"
+                      (Printf.sprintf
+                         "Context.Validity.StartsAtOrAfter reads an int \
+                          redeemer, but %s is bound as bytes ('redeemer %s: \
+                          int')"
+                         name name))
+            | _ ->
+                script_fail line "PASC-E2308"
+                  (Printf.sprintf
+                     "operand %S is not the redeemer binding%s; the validity \
+                      bound is a datum read (%s.Datum.<field>) or an int \
+                      redeemer ('redeemer <name>: int')"
+                     operand
+                     (match sr.sr_redeemer_name with
+                      | Some name -> Printf.sprintf " %S" name
+                      | None -> " (no redeemer is bound)")
+                     sr.sr_ctx_name))
+      | Some _, _ ->
+          script_fail line "PASC-E2308"
+            (Printf.sprintf
+               "unknown require path %s.%s(%s) in the script-argument record \
+                surface (forms: <Name>.Tx.SignedBy(<redeemer> | \
+                <Name>.Datum.<field>) | <Name>.Validity.StartsAtOrAfter(\
+                <redeemer> | <Name>.Datum.<field>))"
+               owner method_name operand))
 
 (** Types from the current program header (set in [program] production).
     Used for Constr-style [when Tag] exhaustiveness on enum/variant. *)
@@ -1407,7 +1565,7 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
 %token PROGRAM PARAMS PLUTUS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
 %token FUNCTION END_FUNCTION CALL ADD
 %token ACCEPT REJECT CONST LET
-%token IF THEN
+%token IF THEN NOT
 %token REQUIRE
 %token REQUIRE_EQ REQUIRE_NE REQUIRE_LT REQUIRE_LE REQUIRE_GT REQUIRE_GE
 %token REQUIRE_BETWEEN
@@ -1434,9 +1592,8 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
 %token NEWLINE
 %token EOF
 
-
 %type <Ast.expr> wirth_expr wirth_comparison wirth_additive
-%type <Ast.expr> wirth_signed_primary wirth_primary
+%type <Ast.expr> wirth_not_expr wirth_signed_primary wirth_primary
 
 %start <Ast.program> main
 %%
@@ -1602,20 +1759,26 @@ wirth_decl:
   ;
 
 (** Explicit Wirth scalar expression precedence. Comparisons have one
-    non-associative layer; addition is left-associative; unary minus only
-    accepts an integer literal so it cannot introduce subtraction. *)
+    non-associative layer; [not] binds tighter than comparisons; addition
+    is left-associative; unary minus only accepts an integer literal so it
+    cannot introduce subtraction. *)
 wirth_expr:
   | e = wirth_comparison { e }
   ;
 
 wirth_comparison:
+  | e = wirth_not_expr { e }
+  | a = wirth_not_expr EQ b = wirth_not_expr { Eq (a, b) }
+  | a = wirth_not_expr NE_OP b = wirth_not_expr { Ne (a, b) }
+  | a = wirth_not_expr LT_OP b = wirth_not_expr { Lt (a, b) }
+  | a = wirth_not_expr LE_OP b = wirth_not_expr { Le (a, b) }
+  | a = wirth_not_expr GT_OP b = wirth_not_expr { Lt (b, a) }
+  | a = wirth_not_expr GE_OP b = wirth_not_expr { Le (b, a) }
+  ;
+
+wirth_not_expr:
+  | NOT e = wirth_not_expr { Not e }
   | e = wirth_additive { e }
-  | a = wirth_additive EQ b = wirth_additive { Eq (a, b) }
-  | a = wirth_additive NE_OP b = wirth_additive { Ne (a, b) }
-  | a = wirth_additive LT_OP b = wirth_additive { Lt (a, b) }
-  | a = wirth_additive LE_OP b = wirth_additive { Le (a, b) }
-  | a = wirth_additive GT_OP b = wirth_additive { Lt (b, a) }
-  | a = wirth_additive GE_OP b = wirth_additive { Le (b, a) }
   ;
 
 wirth_additive:
@@ -1637,6 +1800,46 @@ wirth_primary:
           script_ctx_used := true
       | _ -> ());
       (Ast.Context_redeemer { context; projection = "Redeemer" } : Ast.expr)
+    }
+  | context = IDENT DOT owner = IDENT DOT method_name = IDENT
+    LPAREN operand = narrow_operand RPAREN
+    {
+      let line = $startpos(operand).Lexing.pos_lnum in
+      (Ast.Cardano
+         (ident_operand_cardano ~line ~context ~owner ~method_name ~operand)
+        : Ast.expr)
+    }
+  | context = IDENT DOT tx_seg = IDENT DOT validity = IDENT
+    DOT method_name = IDENT LPAREN operand = narrow_operand RPAREN
+    {
+      let line = $startpos(operand).Lexing.pos_lnum in
+      match !current_narrow_surface with
+      | Some ns ->
+          if not (String.equal context ns.nv_ctx) then
+            script_fail line "PASC-E2308"
+              (Printf.sprintf
+                 "%S is not the script argument (bound as %S by the params \
+                  line)"
+                 context ns.nv_ctx)
+          else if
+            not
+              (String.equal (canon tx_seg) "tx"
+              && String.equal (canon validity) "validity"
+              && String.equal (canon method_name) "startsatorafter")
+          then
+            script_fail line "PASC-E2308"
+              (Printf.sprintf
+                 "unknown path %s.%s.%s(%s) on the narrowing surface \
+                  (forms: %s.tx.SignedBy(<name>) | \
+                  %s.tx.Validity.StartsAtOrAfter(<name>))"
+                 tx_seg validity method_name operand ns.nv_ctx ns.nv_ctx)
+          else
+            (Ast.Cardano (Ast.Cardano_validity_name (operand, line)) : Ast.expr)
+      | None ->
+          script_fail line "PASC-E2308"
+            "ctx.tx.Validity.StartsAtOrAfter(<name>) is the narrowing \
+             surface's validity leg — the legacy and record surfaces spell \
+             it Context.Validity.StartsAtOrAfter(…)"
     }
   | id = IDENT { (Ast.Var id : Ast.expr) }
   | TRUE { (Ast.Bool true : Ast.expr) }
@@ -1888,9 +2091,17 @@ fun_block_item:
 (** Scalar expressions for let RHS and function bodies. *)
 expr:
   | n = INT { Int n }
+  | context = IDENT DOT owner = IDENT DOT method_name = IDENT
+    LPAREN operand = narrow_operand RPAREN
+    {
+      let line = $startpos(operand).Lexing.pos_lnum in
+      Cardano
+        (ident_operand_cardano ~line ~context ~owner ~method_name ~operand)
+    }
   | id = IDENT { Var id }
   | TRUE { Bool true }
   | FALSE { Bool false }
+  | NOT e = expr { Not e }
   | ADD a = operand b = operand { Add (a, b) }
   | CALL f = IDENT args = call_args { Call (f, args) }
   ;
@@ -2112,135 +2323,8 @@ simple_require:
   LPAREN operand = narrow_operand RPAREN
     {
       let line = $startpos(operand).Lexing.pos_lnum in
-      let canonical =
-        (String.lowercase_ascii owner, String.lowercase_ascii method_name)
-      in
-      match (!current_narrow_surface, !current_script_record, canonical) with
-      | Some ns, _, ("tx", "signedby") ->
-          if not (String.equal context ns.nv_ctx) then
-            script_fail line "PASC-E2308"
-              (Printf.sprintf
-                 "%S is not the script argument (bound as %S by the params \
-                  line)"
-                 context ns.nv_ctx)
-          else Require_cardano (Cardano_signed_by_name (operand, line))
-      | Some ns, _, ("validity", "startsatorafter") ->
-          (* Validity lives inside ctx.tx, and the surface writes the path:
-             [ctx.tx.Validity.StartsAtOrAfter(…)]. Accepting the short form
-             here would hide it — the exact error this surface exists to
-             refuse. *)
-          script_fail line "PASC-E2308"
-            (Printf.sprintf
-               "write the path to the validity interval: \
-                %s.tx.Validity.StartsAtOrAfter(%s) — Validity lives inside \
-                %s.tx, and a leg must not hide the path to what it reads"
-               ns.nv_ctx operand ns.nv_ctx)
-      | Some ns, _, _ ->
-          script_fail line "PASC-E2308"
-            (Printf.sprintf
-               "unknown require path %s.%s(%s) on the narrowing surface \
-                (forms: %s.tx.SignedBy(<name>) | \
-                %s.tx.Validity.StartsAtOrAfter(<name>), with names opened \
-                by 'with … as … do')"
-               owner method_name operand ns.nv_ctx ns.nv_ctx)
-      | None, _, _ -> (
-          (* legacy + record surfaces, unchanged *)
-          match (!current_script_record, canonical) with
-          | None, ("tx", "signedby") ->
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
-            ~expected:"context" context;
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
-            ~expected:"tx" owner;
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
-            ~expected:"signedby" method_name;
-          Require_cardano (Cardano_signed_by operand)
-      | None, ("validity", "startsatorafter") ->
-          script_fail line "PASC-E2308"
-            "Context.Validity.StartsAtOrAfter takes an integer literal (the \
-             script-argument record surface can also read a bound redeemer: \
-             'redeemer <name>: int')"
-      | None, _ ->
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
-            ~expected:"context" context;
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
-            ~expected:"tx" owner;
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
-            ~expected:"signedby" method_name;
-          Require_cardano (Cardano_signed_by operand)
-      | Some sr, ("tx", "signedby") ->
-          if not (String.equal context sr.sr_ctx_name) then
-            script_fail line "PASC-E2308"
-              (Printf.sprintf
-                 "%S is not the context parameter (bound as %S by the params \
-                  line)"
-                 context sr.sr_ctx_name)
-          else (
-            script_ctx_used := true;
-            match sr.sr_redeemer_name with
-            | Some name when String.equal operand name -> (
-                match sr.sr_redeemer_element with
-                | Some Ast.Redelem_bytes ->
-                    script_redeemer_used := true;
-                    Require_cardano Cardano_signed_by_redeemer
-                | _ ->
-                    script_fail line "PASC-E2308"
-                      (Printf.sprintf
-                         "Context.Tx.SignedBy reads a bytes redeemer, but %s \
-                          is bound as int ('redeemer %s: bytes')"
-                         name name))
-            | _ ->
-                script_fail line "PASC-E2308"
-                  (Printf.sprintf
-                     "operand %S is not the redeemer binding%s; literal \
-                      signers are not part of the record surface — read the \
-                      datum (%s.Datum.<field>) or bind the redeemer \
-                      ('redeemer <name>: bytes')"
-                     operand
-                     (match sr.sr_redeemer_name with
-                      | Some name -> Printf.sprintf " %S" name
-                      | None -> " (no redeemer is bound)")
-                     sr.sr_ctx_name))
-      | Some sr, ("validity", "startsatorafter") ->
-          if not (String.equal context sr.sr_ctx_name) then
-            script_fail line "PASC-E2308"
-              (Printf.sprintf
-                 "%S is not the context parameter (bound as %S by the params \
-                  line)"
-                 context sr.sr_ctx_name)
-          else (
-            script_ctx_used := true;
-            match sr.sr_redeemer_name with
-            | Some name when String.equal operand name -> (
-                match sr.sr_redeemer_element with
-                | Some Ast.Redelem_int ->
-                    script_redeemer_used := true;
-                    Require_cardano Cardano_validity_redeemer
-                | _ ->
-                    script_fail line "PASC-E2308"
-                      (Printf.sprintf
-                         "Context.Validity.StartsAtOrAfter reads an int \
-                          redeemer, but %s is bound as bytes ('redeemer %s: \
-                          int')"
-                         name name))
-            | _ ->
-                script_fail line "PASC-E2308"
-                  (Printf.sprintf
-                     "operand %S is not the redeemer binding%s; the validity \
-                      bound is a datum read (%s.Datum.<field>) or an int \
-                      redeemer ('redeemer <name>: int')"
-                     operand
-                     (match sr.sr_redeemer_name with
-                      | Some name -> Printf.sprintf " %S" name
-                      | None -> " (no redeemer is bound)")
-                     sr.sr_ctx_name))
-      | Some _, _ ->
-          script_fail line "PASC-E2308"
-            (Printf.sprintf
-               "unknown require path %s.%s(%s) in the script-argument record \
-                surface (forms: <Name>.Tx.SignedBy(<redeemer> | \
-                <Name>.Datum.<field>) | <Name>.Validity.StartsAtOrAfter(\
-                <redeemer> | <Name>.Datum.<field>))"
-               owner method_name operand))
+      Require_cardano
+        (ident_operand_cardano ~line ~context ~owner ~method_name ~operand)
     }
   | REQUIRE context = IDENT DOT validity = IDENT DOT method_name = IDENT
       LPAREN n = INT RPAREN
@@ -2399,8 +2483,10 @@ stmt:
   | CALL f = IDENT args = call_args { Call_stmt (f, args) }
   | REQUIRE LPAREN e = wirth_expr RPAREN { Require (e, "require") }
   | r = require_chain { r }
-  | IF c = wirth_expr THEN opt_sep th = stmt opt_sep ELSE opt_sep el = stmt
+  | IF c = wirth_expr THEN opt_sep th = stmt ELSE opt_sep el = stmt
     { If (c, th, el) }
+  | IF c = wirth_expr THEN opt_sep th = stmt
+    { If (c, th, Accept) }
   | BEGIN_KW opt_sep items = semi_body_items END_KW
     {
       match items with

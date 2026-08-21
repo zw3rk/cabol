@@ -43,6 +43,8 @@ let resolve_tag_patterns (p : program) : program =
     | Le (a, b) -> Le (rw_expr a, rw_expr b)
     | Add (a, b) -> Add (rw_expr a, rw_expr b)
     | Call (f, args) -> Call (f, List.map rw_expr args)
+    | Not e -> Not (rw_expr e)
+    | Cardano _ as e -> e
     | Context_redeemer _ as e -> e
     | other -> other
   in
@@ -114,8 +116,95 @@ let resolve_schema_locks (p : program) : program =
   in
   { p with body = rw_stmt p.body }
 
+(** Peel [not] polarity of a Cardano membership expression.
+    [Some (true, p)] means "p holds"; [Some (false, p)] means "not p". *)
+let rec cardano_polarity (e : expr) : (bool * cardano_predicate) option =
+  match e with
+  | Not inner -> (
+      match cardano_polarity inner with
+      | Some (pos, p) -> Some (not pos, p)
+      | None -> None)
+  | Cardano p -> Some (true, p)
+  | _ -> None
+
+let rec subst_cardano_expr (env : (string * expr) list) (e : expr) : expr =
+  match e with
+  | Unit | Bool _ | Int _ | Context_redeemer _ | When_arm _ | Cardano _ -> e
+  | Var x -> (
+      match List.assoc_opt x env with Some e' -> e' | None -> Var x)
+  | Not inner -> Not (subst_cardano_expr env inner)
+  | Eq (a, b) -> Eq (subst_cardano_expr env a, subst_cardano_expr env b)
+  | Ne (a, b) -> Ne (subst_cardano_expr env a, subst_cardano_expr env b)
+  | Lt (a, b) -> Lt (subst_cardano_expr env a, subst_cardano_expr env b)
+  | Le (a, b) -> Le (subst_cardano_expr env a, subst_cardano_expr env b)
+  | Add (a, b) -> Add (subst_cardano_expr env a, subst_cardano_expr env b)
+  | Call (f, args) -> Call (f, List.map (subst_cardano_expr env) args)
+
+let is_reject = function Reject _ -> true | _ -> false
+let is_accept = function Accept -> true | _ -> false
+
+(** Inline let-bound Cardano bools, then rewrite
+    [if not SignedBy then reject] / [if SignedBy then accept else reject] /
+    [require SignedBy] into [Require_cardano]. A trailing [Accept] is added
+    when the rewritten body ends on a require, so the residual compile
+    route (predicates ending in accept) still fires. *)
+let rec rewrite_cardano_bools (env : (string * expr) list) (s : stmt) : stmt =
+  match s with
+  | Let (x, e, body) ->
+      let e' = subst_cardano_expr env e in
+      (match cardano_polarity e' with
+      | Some _ -> rewrite_cardano_bools ((x, e') :: env) body
+      | None -> Let (x, e', rewrite_cardano_bools env body))
+  | If (c, t, e) -> (
+      let c' = subst_cardano_expr env c in
+      let t' = rewrite_cardano_bools env t in
+      let e' = rewrite_cardano_bools env e in
+      match cardano_polarity c' with
+      | Some (false, p) when is_reject t' ->
+          (* [if not SignedBy then reject else e'] ≡ require SignedBy; e'.
+             When [e'] is the implicit skip [Accept], emit the require
+             alone so a following [accept] (or [ensure_accept]) chains. *)
+          if is_accept e' then Require_cardano p
+          else Seq (Require_cardano p, e')
+      | Some (true, p) when is_accept t' && is_reject e' -> Require_cardano p
+      | _ -> If (c', t', e'))
+  | Require (e, msg) -> (
+      let e' = subst_cardano_expr env e in
+      match cardano_polarity e' with
+      | Some (true, p) -> Require_cardano p
+      | _ -> Require (e', msg))
+  | Seq (a, b) ->
+      Seq (rewrite_cardano_bools env a, rewrite_cardano_bools env b)
+  | Narrow n ->
+      Narrow { n with nw_body = rewrite_cardano_bools env n.nw_body }
+  | Case { scrut; arms; default } ->
+      Case
+        {
+          scrut = subst_cardano_expr env scrut;
+          arms =
+            List.map
+              (fun (pat, body) -> (pat, rewrite_cardano_bools env body))
+              arms;
+          default = rewrite_cardano_bools env default;
+        }
+  | Call_stmt (f, args) ->
+      Call_stmt (f, List.map (subst_cardano_expr env) args)
+  | other -> other
+
+let rec ensure_trailing_accept (s : stmt) : stmt =
+  match s with
+  | Require_cardano p -> Seq (Require_cardano p, Accept)
+  | Seq (a, b) -> Seq (a, ensure_trailing_accept b)
+  | Narrow n -> Narrow { n with nw_body = ensure_trailing_accept n.nw_body }
+  | Let (x, e, b) -> Let (x, e, ensure_trailing_accept b)
+  | other -> other
+
+let desugar_cardano_bools (s : stmt) : stmt =
+  ensure_trailing_accept (rewrite_cardano_bools [] s)
+
 let post_resolve (p : program) : program =
-  p |> resolve_schema_locks |> resolve_tag_patterns
+  let p = p |> resolve_schema_locks |> resolve_tag_patterns in
+  { p with body = desugar_cardano_bools p.body }
 
 let has_line_loc (msg : string) : bool =
   let n = String.length msg in

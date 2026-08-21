@@ -58,3 +58,9 @@ val of_file : string -> (Ast.program, string) result
 
 val menhir_of_string : string -> (Ast.program, string) result
 (** Menhir-only parse (no RD fallback). For parity tests. *)
+
+val desugar_cardano_bools : Ast.stmt -> Ast.stmt
+(** Inline let-bound Cardano membership expressions and rewrite
+    [if not SignedBy then reject] / [require (SignedBy)] to
+    [Require_cardano] followed by [accept], so the residual compile
+    route fires. Idempotent. *)

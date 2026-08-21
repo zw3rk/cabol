@@ -20,9 +20,10 @@ let lookup (env : env) (x : string) : expr option =
 
 let rec subst_expr (subst : (string * expr) list) (e : expr) : expr =
   match e with
-  | Unit | Bool _ | Int _ | Context_redeemer _ -> e
+  | Unit | Bool _ | Int _ | Context_redeemer _ | Cardano _ -> e
   | Var x -> (
       match List.assoc_opt x subst with Some e' -> e' | None -> Var x)
+  | Not inner -> Not (subst_expr subst inner)
   | Eq (a, b) -> Eq (subst_expr subst a, subst_expr subst b)
   | Ne (a, b) -> Ne (subst_expr subst a, subst_expr subst b)
   | Lt (a, b) -> Lt (subst_expr subst a, subst_expr subst b)
@@ -47,6 +48,22 @@ let rec fold_expr ~(funs : fun_decl list) (env : env) (e : expr) :
          Case arms)"
   | Context_redeemer _ ->
       Error "PasCard host_eval: Context.Redeemer requires residual compilation"
+  | Cardano _ ->
+      Error
+        "PasCard host_eval: Cardano membership (SignedBy/…) does not \
+         host-fold; compile the residual plan"
+  | Not inner -> (
+      match fold_expr ~funs env inner with
+      | Error m -> Error m
+      | Ok (Bool b) -> Ok (Bool (not b))
+      | Ok (Int n) -> Ok (Bool (n = 0))
+      | Ok (Not e') -> fold_expr ~funs env e'
+      | Ok (Cardano _) ->
+          Error
+            "PasCard host_eval: Cardano membership (SignedBy/…) does not \
+             host-fold; compile the residual plan"
+      | Ok _ ->
+          Error "PasCard host_eval: not requires a Bool/Int after fold")
   | Eq (a, b) -> (
       match (fold_expr ~funs env a, fold_expr ~funs env b) with
       | Error m, _ | _, Error m -> Error m

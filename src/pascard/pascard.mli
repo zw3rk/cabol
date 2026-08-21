@@ -55,13 +55,17 @@ module Ast : sig
     | Le of expr * expr
     | Add of expr * expr
     | Call of string * expr list
+    | Not of expr
+        (** Boolean prefix [not e]. *)
+    | Cardano of cardano_predicate
+        (** First-class [ctx.tx.SignedBy(name)] (and twins) as a boolean. *)
     | When_arm of {
         pat_tag : int;
         pat_binds : (string * int) list;
         pat_label : string;
       }
 
-  type cardano_predicate =
+  and cardano_predicate =
     | Cardano_signed_by of string
     | Cardano_signer_count_at_least of int * string list
     | Cardano_validity_starts_at_or_after of int
