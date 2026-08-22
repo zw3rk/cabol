@@ -58,10 +58,11 @@ let project_validity_lower (txinfo : U.data) : (int, error) result =
             match t with
             | Error e -> Error e
             | Ok t ->
-                (* closure tag 0 = True (closed) → t; 1 = False (open) → t+1 *)
+                (* Plutus Bool encoding: False = Constr 0, True = Constr 1.
+                   tag 1 = True (closed) → t; 0 = False (strict) → t+1 *)
                 let cl_tag = Z.to_int cl in
-                if cl_tag = 0 then Ok t
-                else if cl_tag = 1 then Ok (t + 1)
+                if cl_tag = 1 then Ok t
+                else if cl_tag = 0 then Ok (t + 1)
                 else Error "Sc_predicates.valid_range: bad closure tag")
         | U.Constr (tag, _), _ when Z.to_int tag = P.Interval.Extended.neg_inf_tag ->
             Error "Sc_predicates.valid_range: NegInf lower bound"

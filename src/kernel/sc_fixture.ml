@@ -230,7 +230,8 @@ let data_teaching_valid_range ~(lower : int) ?(upper : int = lower + 1_000_000)
     () : U.data =
   let finite t = constr P.Interval.Extended.finite_tag [ i t ] in
   let bound extended closed = constr P.Interval.Bound.constr_tag [ extended; closed ] in
-  let closure true_tag = constr (if true_tag then 0 else 1) [] in
+  (* Plutus Bool: False = Constr 0, True = Constr 1. *)
+  let closure true_tag = constr (if true_tag then 1 else 0) [] in
   constr P.Interval.constr_tag
     [ bound (finite lower) (closure true);
       bound (finite upper) (closure false) ]

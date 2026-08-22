@@ -178,9 +178,11 @@ let validity_lower_core sp ~(ti_fields : string) ~(deadline : int)
                k_open_add)))
   in
   let closed_body =
+    (* Plutus Bool encoding: False = Constr 0, True = Constr 1 — tag 1 is
+       the CLOSED bound. *)
     Cps_builder.letcont sp k_closed [ "closed" ] eff_body
       (Cps_builder.prim sp Cps_ast.PEq
-         [ Cps_builder.var sp "cl_tag"; Cps_builder.int sp 0 ] k_closed)
+         [ Cps_builder.var sp "cl_tag"; Cps_builder.int sp 1 ] k_closed)
   in
   let nested items leaf =
     List.fold_right

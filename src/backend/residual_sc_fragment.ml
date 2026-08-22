@@ -3796,8 +3796,10 @@ let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
             (Cps_builder.prim sp C.PAdd [ v sp lower; i sp 1 ] open_add_k)))
   in
   let closed_body =
+    (* Plutus encodes Closure = Bool as False = Constr 0, True = Constr 1
+       (PlutusTx.IsData.Instances) — tag 1 is the CLOSED bound. *)
     Cps_builder.letcont sp closed_k [ closed ] eff_body
-      (Cps_builder.prim sp C.PEq [ v sp closure_tag; i sp 0 ] closed_k)
+      (Cps_builder.prim sp C.PEq [ v sp closure_tag; i sp 1 ] closed_k)
   in
   (* after the Finite check: unwrap the POSIXTime and decode the closure. *)
   let finite_body =

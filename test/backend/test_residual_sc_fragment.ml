@@ -4117,11 +4117,12 @@ let s1_multi_asset_output ~(pkh : string) ~(lovelace : int) ~(asset : int) () =
     [ Cabol_kernel.Sc_fixture.data_ledger_address ~pkh:pkh; value;
       Constr (Z.one, []); Constr (Z.one, []) ])
 
-(** Real Interval with explicit closure flags. *)
+(** Real Interval with explicit closure flags. Plutus Bool: False =
+    Constr 0, True = Constr 1 — a closed bound carries tag 1. *)
 let s1_interval ?(lower_closed = true) ?(upper_closed = false) ~lower ~upper () =
   let open Cabol_uplc.Uplc_ast in
   let finite t = Constr (Z.one, [ I (Z.of_int t) ]) in
-  let closure closed = Constr ((if closed then Z.zero else Z.one), []) in
+  let closure closed = Constr ((if closed then Z.one else Z.zero), []) in
   Constr (Z.zero,
     [ Constr (Z.zero, [ finite lower; closure lower_closed ]);
       Constr (Z.zero, [ finite upper; closure upper_closed ]) ])

@@ -275,13 +275,17 @@ let test_v2_fc05_retained_artifact_evidence _ =
        S1 ABI migration (2026-08-22): the paid walk decodes the real
        Address/Map-Value shapes and dedups byte-identical outputs;
        re-pinned fingerprint 9c486efdbf935569654940073e835c6e with the
-       measured sizes. Re-pinned, not relaxed: this record is still an
-       exact identity, on the gated program. *)
-    { fingerprint = "9c486efdbf935569654940073e835c6e";
+       measured sizes. Closure-polarity correction (2026-08-22, S1
+       validation): fixtures encode Closure = Bool as True = Constr 1
+       per PlutusTx, so the fixture bytes and artifact identity moved
+       again; re-pinned fingerprint 79faa55221dfbc90bcd5ce0fe059afff
+       with the measured sizes. Re-pinned, not relaxed: this record is
+       still an exact identity, on the gated program. *)
+    { fingerprint = "79faa55221dfbc90bcd5ce0fe059afff";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
       pretty_chars = 203671;
       compact_chars = 90649;
-      map_chars = 38280 }
+      map_chars = 38281 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -433,11 +437,13 @@ let test_v2_fc05_retained_artifact_evidence _ =
       ("validated Flat unavailable: " ^ validated_flat_reason)
   in
   (* S1 ABI migration: real-shape paid walk — flat candidate 718 -> 1745
-     bytes on this route (hash re-measured below). *)
+     bytes on this route (hash re-measured below). Closure-polarity
+     correction (2026-08-22): fixture Closure bytes now True = Constr 1,
+     hash re-measured again below. *)
   assert_equal ~printer:string_of_int 1745
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "09d31be0894a47d6bf0ad9458f460c4d2756509b56ecd11495a369abb8e28d11"
+    "0577aceff5c926f982d412bb7f3d0954c6e562a04d4da6d8ca1d2928213491ec"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
