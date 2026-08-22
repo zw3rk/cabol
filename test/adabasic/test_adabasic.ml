@@ -3989,7 +3989,7 @@ let w11_skip_if_no_pluc () =
   if not (Residual.pluc_on_path ()) then begin
     if w11_pluc_required () then
       assert_failure
-        "CABOL_REQUIRE_PLUC=1 is set but pluc is not on PATH — cost evidence          must not self-disable";
+        "CABOL_REQUIRE_PLUC=1 is set but pluc is not on PATH — cost evidence must not self-disable";
     OUnit.skip_if true "pluc not on PATH"
   end
 
