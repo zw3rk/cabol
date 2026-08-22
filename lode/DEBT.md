@@ -656,6 +656,12 @@ Until then, any UPLC artifact that actually applies DivideInteger or
 ModInteger to negative operands observes a truncated/remainder result
 in-tree that the chain would not produce.
 
+**RESOLVED 2026-08-22 (controller, adv0821 fix session):** DivideInteger
+now maps to `Z.fdiv` and ModInteger to a derived floor-mod
+(`rem`-then-adjust-to-divisor-sign); the false block comment is replaced
+and `test_eval_division_family` pins all four builtins with
+negative-operand cases for both signs.
+
 ### DEBT-ABAS-1: signer/vesting/envelope teaching wedges are product-dead but retained (2026-08-22)
 
 Dead-lines inventory (adversarial review item 9). Three AdaBasic modules
