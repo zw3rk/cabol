@@ -27,6 +27,16 @@ type sizes = {
   double_cbor_bytes : availability;
 }
 type policy = { beneficiary : bytes; deadline : Z.t }
+(* 2026-08-22 adversarial review item 4: a source may STATE its
+   specialization — a 56-hex literal at the Beneficiary operand or an
+   integer literal (posix-ms) at the Deadline operand. Stated values must
+   flow into the compiled policy: the CLI specialization has to agree with
+   them exactly, or the compile is a loud located refusal — never a
+   silently-ignored source. *)
+type source_specialization = {
+  beneficiary : (bytes * Syntax.span) option;
+  deadline : (Z.t * Syntax.span) option;
+}
 type checked_sites = {
   decoder : Syntax.span;
   signer : Syntax.span;
@@ -39,6 +49,7 @@ type plan = {
   list_type_name : string;
   max_signatories : int;
   policy : policy;
+  source_specialization : source_specialization;
   sites : checked_sites;
   filename : string;
   source : string;
@@ -144,15 +155,26 @@ let same_binding (left : Core.binding) (right : Core.binding) =
   && same_type left.Core.typ right.Core.typ
   && left.Core.span = right.Core.span
 
+(* 2026-08-22 adversarial review item 5: near-miss refusals name the
+   canonical operand, so a user whose (semantically equivalent) reorder or
+   substitution is refused understands which boundary fired. *)
 let name_operand expected (expression : Core.expr) =
   match expression.Core.node with
   | Core.Name actual when same_binding actual expected -> Ok ()
   | Core.Name _ ->
       error_at expression.Core.span malformed_core
-        "FC01 intrinsic operand is a foreign checked binding"
+        (Printf.sprintf
+           "FC01 intrinsic operand must be the canonical parameter %s in \
+            this position (the FC01 shape is pinned; substitution and \
+            reordering are not supported by this route)"
+           expected.Core.declared_name)
   | _ ->
       error_at expression.Core.span malformed_core
-        "FC01 intrinsic operand must be a visible parameter name"
+        (Printf.sprintf
+           "FC01 intrinsic operand must be the visible parameter %s (the \
+            FC01 shape is pinned; literals other than the stated-value forms \
+            are not supported here)"
+           expected.Core.declared_name)
 
 let parameter_at validator index name typ =
   match List.nth_opt validator.Core.parameters index with
@@ -229,6 +251,36 @@ let exact_envelope (contract : Core.contract) =
         error_at contract.Core.span canonical_envelope
           "FC01 canonical envelope requires exactly one Claim validator"
 
+(* Beneficiary operand: either the canonical Beneficiary parameter name, or
+   a source-stated 56-hex keyhash literal (which then must agree with the
+   CLI specialization). *)
+let beneficiary_operand beneficiary_parameter (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Name _ -> (
+      match name_operand beneficiary_parameter expression with
+      | Ok () -> Ok None
+      | Error error -> Error error)
+  | Core.Keyhash bytes -> Ok (Some (bytes, expression.Core.span))
+  | _ ->
+      error_at expression.Core.span malformed_core
+        "FC01 signer operand must be the Beneficiary parameter or a \
+         56-hex PaymentKeyHash literal"
+
+(* Deadline operand: either the canonical Deadline parameter name, or a
+   source-stated posix-ms integer literal (which then must agree with the
+   CLI specialization). *)
+let deadline_operand deadline_parameter (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Name _ -> (
+      match name_operand deadline_parameter expression with
+      | Ok () -> Ok None
+      | Error error -> Error error)
+  | Core.Time value -> Ok (Some (value, expression.Core.span))
+  | _ ->
+      error_at expression.Core.span malformed_core
+        "FC01 deadline operand must be the Deadline parameter or an integer \
+         literal (posix-ms)"
+
 let exact_body contract validator parameters =
   let signers_parameter, beneficiary_parameter, lower_parameter, deadline_parameter =
     parameters
@@ -237,31 +289,67 @@ let exact_body contract validator parameters =
   | [ { Core.node = Core.Require signer; span = signer_span; _ };
       { Core.node = Core.Require validity; span = validity_span; _ };
       { Core.node = Core.Accept; span = accept; _ } ] ->
-      let* () =
+      let* source_beneficiary =
         match signer.Core.node with
         | Core.Signer_present { signers; signer } ->
             let* () = name_operand signers_parameter signers in
-            name_operand beneficiary_parameter signer
+            beneficiary_operand beneficiary_parameter signer
         | _ ->
             error_at signer.Core.span malformed_core
-              "FC01 first REQUIRE must be SIGNER_PRESENT(TxSigners, Beneficiary)"
+              "FC01 first REQUIRE must be SIGNER_PRESENT(TxSigners, \
+               Beneficiary) — or a 56-hex literal in the beneficiary \
+               position (canonical order; reordering is not supported by \
+               this route)"
       in
-      let* () =
+      let* source_deadline =
         match validity.Core.node with
         | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
             let* () = name_operand lower_parameter validity_lower in
-            name_operand deadline_parameter deadline
+            deadline_operand deadline_parameter deadline
         | _ ->
             error_at validity.Core.span malformed_core
-              "FC01 second REQUIRE must be VALIDITY_STARTS_AT_OR_AFTER"
+              "FC01 second REQUIRE must be \
+               VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline) — or \
+               an integer posix-ms literal in the deadline position \
+               (canonical order; reordering is not supported by this route)"
       in
-      Ok { decoder = contract.Core.span; signer = signer_span;
-           validity = validity_span; accept }
+      Ok
+        ( { decoder = contract.Core.span; signer = signer_span;
+            validity = validity_span; accept },
+          { beneficiary = source_beneficiary; deadline = source_deadline } )
   | _ ->
       error_at validator.Core.span malformed_core
-        "FC01 body must be exactly signer REQUIRE, validity REQUIRE, ACCEPT"
+        "FC01 body must be exactly signer REQUIRE, then validity REQUIRE, \
+         then ACCEPT (canonical order; reordering, adding, or removing \
+         statements is not supported by this route)"
 
-let configured_policy span policy =
+let specialize_error = "ABAS-A4H-FC01-SPECIALIZATION"
+
+(* A source-stated specialization must FLOW into the compiled policy: the
+   CLI flags have to state the same values. A mismatch is a loud located
+   refusal at the source literal — never a silently-ignored source value
+   (review item 4). *)
+let enforce_specialization_agreement (policy : policy)
+    (source_spec : source_specialization) =
+  match source_spec.deadline with
+  | Some (value, span) when not (Z.equal value policy.deadline) ->
+      error_at span specialize_error
+        (Printf.sprintf
+           "FC01 source states deadline %s but the CLI specializes --deadline \
+            %s; a stated source value must flow into the compiled policy — \
+            pass the matching --deadline or remove the literal from the source"
+           (Z.to_string value) (Z.to_string policy.deadline))
+  | _ -> (
+      match source_spec.beneficiary with
+      | Some (bytes, span) when not (Bytes.equal bytes policy.beneficiary) ->
+          error_at span specialize_error
+            "FC01 source states a beneficiary keyhash that differs from the \
+             CLI --beneficiary-hex; a stated source value must flow into the \
+             compiled policy — pass the matching --beneficiary-hex or remove \
+             the literal from the source"
+      | _ -> Ok ())
+
+let configured_policy (span : Syntax.span) (policy : policy) =
   if Bytes.length policy.beneficiary = 0 then
     error_at span parameter_error "FC01 beneficiary policy identity must not be empty"
   else if Z.sign policy.deadline < 0 || not (Z.fits_int policy.deadline) then
@@ -272,10 +360,11 @@ let configured_policy span policy =
 let checked_plan ~filename ~source contract policy =
   let* list_type_name, max_signatories, validator = exact_envelope contract in
   let* parameters = exact_parameters validator max_signatories in
-  let* sites = exact_body contract validator parameters in
+  let* sites, source_spec = exact_body contract validator parameters in
   let* () = configured_policy validator.Core.span policy in
-  Ok { contract; validator; list_type_name; max_signatories; policy; sites;
-       filename; source }
+  let* () = enforce_specialization_agreement policy source_spec in
+  Ok { contract; validator; list_type_name; max_signatories; policy;
+       source_specialization = source_spec; sites; filename; source }
 
 let fragment_site name span : Fragment.site =
   { stable_name = name; loc = Runtime.backend_loc span }

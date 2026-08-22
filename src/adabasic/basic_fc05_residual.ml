@@ -270,13 +270,20 @@ let claim_shape validator parameters =
                        accept = accept_span }
               | _ ->
                   error_at validator.span malformed_core
-                    "FC05 Claim REQUIRE shape is not canonical")
+                    "FC05 Claim REQUIRE shape is not canonical: the three \
+                     REQUIREs must be exactly TRANSACTION_SIGNED_BY(Beneficiary), \
+                     then TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline), \
+                     then Paid >= MinimumPaid, in that order (reordering is \
+                     not supported by this route)")
          | _ ->
              error_at reduction.predicate.span malformed_core
                "FC05 filter is not OUTPUT_PAID_TO(Output, Beneficiary)")
   | _ ->
       error_at validator.span malformed_core
-        "FC05 Claim body must be DIM, reduction, three REQUIREs, ACCEPT"
+        "FC05 Claim body must be exactly DIM Paid, the FOR EACH Output \
+         reduction, three REQUIREs, then ACCEPT (canonical loop shape; \
+         reordering or restructuring the walk is not supported by this \
+         route)"
 
 let cancel_shape validator parameter =
   match validator.Core.body with

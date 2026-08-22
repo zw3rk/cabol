@@ -239,6 +239,12 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
     | Basic_core.Int _ ->
         if typ_equal expression.typ Basic_core.Integer then Ok ()
         else bad expression.span "integer expression type is inconsistent"
+    | Basic_core.Time _ ->
+        if typ_equal expression.typ Basic_core.PosixTime then Ok ()
+        else bad expression.span "time expression type is inconsistent"
+    | Basic_core.Keyhash _ ->
+        if typ_equal expression.typ Basic_core.PaymentKeyHash then Ok ()
+        else bad expression.span "keyhash expression type is inconsistent"
     | Basic_core.Bool _ ->
         if typ_equal expression.typ Basic_core.Boolean then Ok ()
         else bad expression.span "boolean expression type is inconsistent"

@@ -678,10 +678,22 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
                   " (outputs sum %d < threshold %d)" sum threshold
             in
             Ok (Fold_reject msg))
-  | Residual_sc_outputs_foreach { threshold = _; reject_message = _; cont } ->
-      (* Host fold cannot decode SC Data — treat as residual-only: continue
-         to cont for explain (observational CEK is the product path). *)
-      fold_stmt functions tt maps tx_outputs env cont
+  | Residual_sc_outputs_foreach { threshold = _; reject_message = _; cont = _ }
+    ->
+      (* 2026-08-22 (adversarial review, honesty): the SC outputs walk's
+         accept/reject depends on runtime ScriptContext Data this host fold
+         cannot decode. The old behavior treated the node as residual-only
+         and continued into [cont] — so a mixed program folded to whatever
+         [cont] folded to (typically ACCEPT), [to_cps] silently compiled a
+         plain accept, and [fold_reject_message] reported "no reject": a
+         fabricated verdict. A top-level walk never reaches the fold
+         ([compile_program] routes it to the residual compile first); getting
+         here means the walk sits among host statements, which is exactly the
+         program shape that must be refused loudly, not guessed. *)
+      Error
+        "AdaBasic: FOR EACH o IN SC.OUTPUTS is residual-only — it must form \
+         the whole program body (REQUIRE legs then ACCEPT); the host fold \
+         cannot decode ScriptContext outputs to decide its outcome"
 
 
 (** Explain-shaped host lines for a program (A3 / ABAS-1 teaching path).
@@ -981,15 +993,26 @@ let explain (p : program) : (string list, string) result =
           !lines
           @ [ Printf.sprintf "DIM %s AS TX_OUTPUTS [%s]" name amounts_s ];
         walk maps (decl :: tx_outputs) tt env body
-    | Residual_sc_outputs_foreach { threshold; reject_message = _; cont } ->
+    | Residual_sc_outputs_foreach { threshold; reject_message = _; cont = _ }
+      ->
+        (* 2026-08-22 (adversarial review, honesty): explain used to print
+           the threshold note and then keep walking into [cont], ending the
+           listing with a bare ACCEPT as if the host had decided the walk —
+           a fabricated verdict. The SC outputs sum is decided by the
+           on-chain CEK walk over runtime ScriptContext Data; report
+           cannot-determine instead, and do not print [cont]'s ACCEPT. *)
         lines :=
           !lines
           @ [
               Printf.sprintf
-                "RESIDUAL SC_OUTPUTS_SUM FOR EACH (threshold %d) → CEK path"
-                threshold;
+                "RESIDUAL SC_OUTPUTS_SUM FOR EACH (threshold %d)" threshold;
+              "VERDICT: cannot-determine (the SC outputs sum is decided by \
+               the on-chain walk over the runtime ScriptContext; use \
+               `adabasic eval` for the observational verdict)";
             ];
-        walk maps tx_outputs tt env cont
+        (* Structural ACCEPT for nested-FOR bookkeeping only — the printed
+           verdict above is cannot-determine, never a claimed accept. *)
+        Ok Fold_accept
     | Residual_tx_outputs { txo_name; threshold; reject_message = _; cont } -> (
         (* Explain the residual outputs walk: list the amounts, the
            host-computed sum, the threshold, and the outcome. This is the

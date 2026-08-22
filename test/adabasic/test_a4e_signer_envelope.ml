@@ -1,3 +1,11 @@
+(* A4c/A4d artifact + teaching-cost envelopes.
+
+   CABOL_REQUIRE_PLUC=1 (adversarial review S7, 2026-08-22): when set, the
+   pluc evidence axes (flat bytes, double-CBOR, measured cost) are REQUIRED
+   — a missing pluc fails the tests instead of degrading them to
+   unavailable-assertions, so pluc-less CI cannot silently self-disable
+   cost evidence. Default remains availability-guarded. *)
+
 open OUnit2
 
 open Cabol_adabasic
@@ -93,10 +101,26 @@ let a4d_reject () =
     ~arguments:[ signers tx_signers; signer a; signer b; signer c ]
     ~context:(spending_context [ a ]) ()
 
+(* CABOL_REQUIRE_PLUC=1 (adversarial review S7, 2026-08-22): when set, the
+   pluc axes (flat bytes, double-CBOR, measured cost) must be AVAILABLE —
+   an unavailable pluc degrades the cost assertions to failure instead of
+   skipping them, so pluc-less CI cannot silently self-disable cost
+   evidence. Default stays availability-guarded. *)
+let pluc_required () =
+  match Sys.getenv_opt "CABOL_REQUIRE_PLUC" with
+  | Some ("1" | "true" | "yes") -> true
+  | _ -> false
+
 let pluc_available envelope =
   match envelope.Envelope.flat_uplc_bytes, envelope.Envelope.execution_cost with
   | Envelope.Available _, _ -> true
-  | Envelope.Unavailable _, Envelope.Cost_unavailable _ -> false
+  | Envelope.Unavailable reason, Envelope.Cost_unavailable _ ->
+      if pluc_required () then
+        assert_failure
+          (Printf.sprintf
+             "CABOL_REQUIRE_PLUC=1 is set but pluc evidence is unavailable: %s"
+             reason);
+      false
   | Envelope.Unavailable _, Envelope.Measured _ ->
       assert_failure "cost was measured while flat encoding was unavailable"
 

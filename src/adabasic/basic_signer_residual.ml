@@ -177,7 +177,7 @@ let rec validate_expression (expression : Core.expr) :
   | Core.Name _ ->
       error_at expression.Core.span unsupported_core_expression
         "A4c supports names only as SIGNER_PRESENT operands"
-  | Core.Int _ | Core.Enum_constructor _ | Core.Call _
+  | Core.Int _ | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _ | Core.Call _
   | Core.Validity_starts_at_or_after _
   | Core.Output_paid_to _ | Core.Transaction_signed_by _
   | Core.Transaction_validity_starts_at_or_after _ | Core.Transaction_outputs _

@@ -132,6 +132,7 @@ let rec first_signer_present_expression (expression : Core.expr) =
   | Core.Output_paid_to _ | Core.Transaction_signed_by _
   | Core.Transaction_validity_starts_at_or_after _ | Core.Transaction_outputs _ -> None
   | Core.Bool _ | Core.Int _ | Core.Name _ | Core.Enum_constructor _
+  | Core.Time _ | Core.Keyhash _
   | Core.Call _ | Core.Field_projection _ | Core.Unary _ -> None
 
 let rec first_signer_present_statement (statement : Core.statement) =

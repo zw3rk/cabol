@@ -191,6 +191,16 @@ let name_is (expression : Core.expr) (binding : Core.binding) =
       error_at expression.span malformed_core
         "FC03 intrinsic operand must be a visible parameter name"
 
+(* 2026-08-22 adversarial review item 5: near-miss refusals must NAME the
+   canonical shape boundary, so a user whose (semantically equivalent)
+   reordered DNF is refused understands it is the pinned order — not their
+   parameter bindings — that the route does not support. *)
+let dnf_order_message =
+  "FC03 canonical form requires the DNF order \
+   (A AND B) OR (A AND C) OR (B AND C) with A=SignerA B=SignerB C=SignerC \
+   — reordering, regrouping, or swapping AND operands is not supported by \
+   this route"
+
 let leaf (expression : Core.expr) (binding : Core.binding) =
   let rec strip (expression : Core.expr) =
     match expression.Core.node with
@@ -198,7 +208,15 @@ let leaf (expression : Core.expr) (binding : Core.binding) =
     | _ -> expression
   in
   match (strip expression).Core.node with
-  | Core.Transaction_signed_by { signer } -> name_is signer binding
+  | Core.Transaction_signed_by { signer } -> (
+      match name_is signer binding with
+      | Ok () -> Ok ()
+      | Error _ ->
+          error_at expression.span malformed_core
+            (Printf.sprintf
+               "FC03 DNF position mismatch: this leaf must be \
+                TRANSACTION_SIGNED_BY(%s); %s" binding.Core.declared_name
+               dnf_order_message))
   | _ ->
       error_at expression.span malformed_core
         "FC03 DNF leaf must be TRANSACTION_SIGNED_BY(parameter)"
@@ -215,7 +233,11 @@ let pair (expression : Core.expr) left_binding right_binding =
       leaf right right_binding
   | _ ->
       error_at expression.span malformed_core
-        "FC03 DNF pair must be an AND of two signer leaves"
+        (Printf.sprintf
+           "FC03 DNF pair must be an AND of exactly two signer leaves, \
+            (%s AND %s) in that operand order; %s"
+           left_binding.Core.declared_name right_binding.Core.declared_name
+           dnf_order_message)
 
 let exact_dnf (validator : Core.validator) parameters =
   match parameters with
@@ -236,15 +258,15 @@ let exact_dnf (validator : Core.validator) parameters =
                      let* () = pair ac a c in
                      let* () = pair right b c in
                      Ok { require; accept }
-                 | _ ->
-                     error_at expression.span malformed_core
-                       "FC03 DNF must be ordered AB OR AC OR BC")
+                 | _ -> error_at expression.span malformed_core dnf_order_message)
             | _ ->
                 error_at expression.span malformed_core
-                  "FC03 REQUIRE must be the canonical AB OR AC OR BC DNF")
+                  ("FC03 REQUIRE must be the canonical AB OR AC OR BC DNF; "
+                   ^ dnf_order_message))
        | _ ->
            error_at validator.span malformed_core
-             "FC03 body must be exactly REQUIRE followed by ACCEPT")
+             "FC03 body must be exactly one REQUIRE followed by ACCEPT \
+              (canonical shape; anything else is not supported by this route)")
   | _ -> error_at validator.span parameter_error "FC03 parameters are incomplete"
 
 let configured_parameters (parameters : Core.binding list) (policy : policy) =

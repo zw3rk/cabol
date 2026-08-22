@@ -129,6 +129,11 @@ and expr_node =
   | Bool of bool
   | Name of binding
   | Enum_constructor of enum_constructor
+  (* Source-stated policy values (review item 4): a PosixTime literal
+     (posix-ms) and a 56-hex PaymentKeyHash literal, produced by the
+     intrinsic checkers at their operand positions only. *)
+  | Time of Z.t
+  | Keyhash of bytes
   | Signer_present of { signers : expr; signer : expr }
   | Validity_starts_at_or_after of { validity_lower : expr; deadline : expr }
   | Output_paid_to of { output : expr; beneficiary : expr }

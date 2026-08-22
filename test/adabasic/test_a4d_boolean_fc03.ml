@@ -82,6 +82,8 @@ let rec core_shape (expression : Core.expr) =
   | Core.Bool value -> if value then "TRUE" else "FALSE"
   | Core.Int value -> "I(" ^ Z.to_string value ^ ")"
   | Core.Enum_constructor constructor -> "E(" ^ constructor.Core.name ^ ")"
+  | Core.Time value -> "T(" ^ Z.to_string value ^ ")"
+  | Core.Keyhash _ -> "K"
   | Core.Call _ | Core.Field_projection _ | Core.Unary _ -> "UNSUPPORTED"
 
 let rec signer_leaves (expression : Core.expr) =

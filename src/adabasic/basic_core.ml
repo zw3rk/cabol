@@ -124,6 +124,15 @@ and expr_node =
   | Bool of bool
   | Name of binding
   | Enum_constructor of enum_constructor
+  (* 2026-08-22 adversarial review item 4 (FC01 source values): typed
+     literals so a canonical source can STATE its specialization instead of
+     only naming parameters. A PosixTime deadline is an integer literal at a
+     PosixTime operand position; a PaymentKeyHash is a 56-hex string literal
+     at a keyhash operand position. The checkers below produce these only at
+     those positions — they are the source-stated policy values the FC01
+     recognizer compares against the CLI specialization. *)
+  | Time of Z.t
+  | Keyhash of bytes
   | Signer_present of { signers : expr; signer : expr }
   | Validity_starts_at_or_after of { validity_lower : expr; deadline : expr }
   | Output_paid_to of { output : expr; beneficiary : expr }

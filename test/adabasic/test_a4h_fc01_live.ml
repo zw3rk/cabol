@@ -455,8 +455,128 @@ let test_measurement_same_artifact _ =
     (F.Cost_unavailable "accepting cost only; runtime was Failure")
     rejecting_measurement.execution_cost
 
+(* 2026-08-22 adversarial review item 4: FC01 source values must FLOW into
+   the compiled policy. A source may state its specialization with a 56-hex
+   keyhash literal at the Beneficiary operand and a posix-ms integer literal
+   at the Deadline operand; the CLI flags must then state the SAME values
+   (they flow into the artifact bytes), and any mismatch is a loud located
+   refusal — never a silently-ignored source value. *)
+
+let ben_hex = String.make 56 '1'
+let ben_bytes = Bytes.init 28 (fun _ -> Char.chr 0x11)
+let other_hex = String.make 56 '2'
+let other_bytes = Bytes.init 28 (fun _ -> Char.chr 0x22)
+let ben_hex_bs = String.concat "" (List.init 56 (fun _ -> "1"))
+
+let stated_source =
+  {|CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER TxValidityLower AS PosixTime
+PARAMETER Deadline AS PosixTime
+REQUIRE SIGNER_PRESENT(TxSigners, "|} ^ ben_hex_bs ^ {|")
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000)
+ACCEPT
+END VALIDATOR
+END CONTRACT|}
+
+let expect_specialization_error label source beneficiary deadline =
+  match F.compile_source ~filename ~source ~beneficiary ~deadline with
+  | Ok _ -> assert_failure (label ^ ": mismatched specialization compiled")
+  | Error error ->
+      assert_equal ~printer:(fun value -> value) F.specialize_error
+        error.A.Syntax.code
+
+let test_source_specialization_flows _ =
+  ignore ben_hex;
+  (* Matching CLI specialization compiles, and the source-stated values are
+     in the artifact bytes: the deadline as an integer constant, the
+     beneficiary as its decoded 28-byte bytestring. *)
+  let compiled =
+    match
+      F.compile_source ~filename ~source:stated_source
+        ~beneficiary:ben_bytes ~deadline:(Z.of_int 1000)
+    with
+    | Ok value -> value
+    | Error error -> assert_failure (F.error_to_string error)
+  in
+  let uplc = (F.artifact_evidence compiled).uplc_text in
+  assert_bool "stated deadline flows into the artifact"
+    (contains uplc "(con integer 1000)");
+  assert_bool "stated beneficiary flows into the artifact"
+    (contains uplc ("bytestring #" ^ ben_hex_bs));
+  (* The stated policy is live: accepts the matching context, rejects an
+     unsigning one. *)
+  assert_bool "stated policy accepts matching context"
+    (accepted compiled (context ~signers:[ Bytes.to_string ben_bytes ]
+                          ~validity_lower:1000 ()));
+  assert_bool "stated policy rejects unsigned context"
+    (rejected compiled (context ~signers:[ "nobody" ] ~validity_lower:1000 ()))
+
+let test_source_specialization_mismatch_refuses _ =
+  (* deadline mismatch: source states 1000, CLI passes 2000 *)
+  expect_specialization_error "deadline mismatch" stated_source ben_bytes
+    (Z.of_int 2000);
+  (* beneficiary mismatch: source states 0x11..1, CLI passes 0x22..2 *)
+  expect_specialization_error "beneficiary mismatch" stated_source other_bytes
+    (Z.of_int 1000);
+  ignore other_hex;
+  (* A malformed keyhash literal (not 56 hex) is a typed located refusal,
+     not a silently-dropped value. *)
+  let bad_hash_source =
+    String.concat "\n"
+      [ "CONTRACT Fc01Vesting"; "TARGET Cardano.PlutusV3";
+        "TYPE Signers AS LIST OF PaymentKeyHash MAX 8";
+        "VALIDATOR Claim SPENDING"; "PARAMETER TxSigners AS Signers";
+        "PARAMETER Beneficiary AS PaymentKeyHash";
+        "PARAMETER TxValidityLower AS PosixTime";
+        "PARAMETER Deadline AS PosixTime";
+        "REQUIRE SIGNER_PRESENT(TxSigners, \"notahexkeyhash\")";
+        "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)";
+        "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
+  in
+  (match
+     F.compile_source ~filename ~source:bad_hash_source
+       ~beneficiary:ben_bytes ~deadline:(Z.of_int 1000)
+   with
+   | Ok _ -> assert_failure "malformed keyhash literal compiled"
+   | Error error ->
+       assert_bool "malformed keyhash literal is a located type refusal"
+         (contains (F.error_to_string error) "hexadecimal"))
+
+(* 2026-08-22 adversarial review item 5: a reordered FC01 body refuses with
+   a diagnostic that names the canonical statement order. *)
+let test_reordered_body_names_boundary _ =
+  let reordered =
+    Str.global_replace
+      (Str.regexp_string
+         "REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\nREQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)")
+      "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)\nREQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)"
+      source
+  in
+  (match
+     F.compile_source ~filename ~source:reordered ~beneficiary
+       ~deadline:(Z.of_int 100)
+   with
+   | Ok _ -> assert_failure "reordered FC01 body unexpectedly compiled"
+   | Error error ->
+       assert_equal ~msg:"reordered body code" F.malformed_core
+         error.A.Syntax.code;
+       let text = F.error_to_string error in
+       assert_bool "names the canonical first REQUIRE"
+         (contains text "first REQUIRE must be SIGNER_PRESENT(TxSigners,");
+       assert_bool "says reordering is unsupported"
+         (contains text "reordering is not supported by this route"))
+
 let suite =
   "a4h-fc01-live" >::: [
+    "source-specialization-flows" >:: test_source_specialization_flows;
+    "source-specialization-mismatch-refuses"
+    >:: test_source_specialization_mismatch_refuses;
+    "reordered-body-names-boundary" >:: test_reordered_body_names_boundary;
     "live-matrix" >:: test_live_matrix;
     "checked-boundary" >:: test_checked_boundary;
     "artifacts-and-evidence" >:: test_artifacts_and_evidence;

@@ -103,6 +103,37 @@ let is_signer_list_type = function
   | Core.List (_, Core.PaymentKeyHash, _) -> true
   | _ -> false
 
+(* 2026-08-22 adversarial review item 4 (FC01 source values): decode a
+   56-hex string literal into its 28 PaymentKeyHash bytes, so a canonical
+   source can STATE the beneficiary instead of only naming a parameter.
+   Reuses the shared line-DSL decoder (same 56-hex rule as the CLI route). *)
+let keyhash_literal (source : Syntax_ast.expr) =
+  match source.node with
+  | String hex -> (
+      match Cabol_backend.Residual_line_dsl.decode_hex hex with
+      | Some bytes when String.length hex = 56 && Bytes.length bytes = 28 ->
+          Some
+            (Ok
+               { Core.node = Core.Keyhash bytes; typ = Core.PaymentKeyHash;
+                 span = source.span })
+      | _ ->
+          Some
+            (error_at source.span signer_present_signer_type
+               (Printf.sprintf
+                  "a PaymentKeyHash literal is a quoted string of exactly 56 \
+                   hexadecimal characters (28 bytes); %d characters given"
+                  (String.length hex))))
+  | _ -> None
+
+(* A PosixTime deadline stated as an integer literal (posix-ms). *)
+let time_literal (source : Syntax_ast.expr) =
+  match source.node with
+  | Integer ms ->
+      Some
+        (Ok
+           { Core.node = Core.Time ms; typ = Core.PosixTime; span = source.span })
+  | _ -> None
+
 type check_expr = Syntax_ast.expr -> (Core.expr, error) result
 
 let check_signer_present (check : check_expr) (source : Syntax_ast.expr)
@@ -115,15 +146,21 @@ let check_signer_present (check : check_expr) (source : Syntax_ast.expr)
            error_at signers_source.span signer_present_list_type
              "SIGNER_PRESENT first argument must be a declared LIST OF PaymentKeyHash"
        | Ok signers ->
-           (match check signer_source with
-            | Error error -> Error error
-            | Ok (signer : Core.expr) when signer.Core.typ <> Core.PaymentKeyHash ->
-                error_at signer_source.span signer_present_signer_type
-                  "SIGNER_PRESENT second argument must be PaymentKeyHash"
-            | Ok signer ->
-                Ok
-                  ({ Core.node = Core.Signer_present { signers; signer };
-                     typ = Core.Boolean; span = source.span } : Core.expr)))
+           (match keyhash_literal signer_source with
+            | Some (Ok keyhash) -> Ok
+                { Core.node = Core.Signer_present { signers; signer = keyhash };
+                  typ = Core.Boolean; span = source.span }
+            | Some (Error error) -> Error error
+            | None -> (
+                match check signer_source with
+                | Error error -> Error error
+                | Ok (signer : Core.expr) when signer.Core.typ <> Core.PaymentKeyHash ->
+                    error_at signer_source.span signer_present_signer_type
+                      "SIGNER_PRESENT second argument must be PaymentKeyHash"
+                | Ok signer ->
+                    Ok
+                      ({ Core.node = Core.Signer_present { signers; signer };
+                         typ = Core.Boolean; span = source.span } : Core.expr))))
   | _ ->
       error_at source.span signer_present_arity
         (Printf.sprintf "SIGNER_PRESENT expects exactly 2 arguments, got %d"
@@ -138,19 +175,29 @@ let check_validity_starts_at_or_after (check : check_expr)
        | Ok (lower : Core.expr) when lower.Core.typ <> Core.PosixTime ->
            error_at lower_source.span validity_starts_at_or_after_lower_type
              "VALIDITY_STARTS_AT_OR_AFTER first argument must be PosixTime"
-       | Ok lower ->
-           (match check deadline_source with
-            | Error error -> Error error
-            | Ok (deadline : Core.expr) when deadline.Core.typ <> Core.PosixTime ->
-                error_at deadline_source.span
-                  validity_starts_at_or_after_deadline_type
-                  "VALIDITY_STARTS_AT_OR_AFTER second argument must be PosixTime"
-            | Ok deadline ->
-                Ok
-                  ({ Core.node =
-                       Core.Validity_starts_at_or_after
-                         { validity_lower = lower; deadline };
-                     typ = Core.Boolean; span = source.span } : Core.expr)))
+       | Ok lower -> (
+           match time_literal deadline_source with
+           | Some (Ok deadline) ->
+               Ok
+                 { Core.node =
+                     Core.Validity_starts_at_or_after { validity_lower = lower;
+                                                        deadline };
+                   typ = Core.Boolean; span = source.span }
+           | Some (Error error) -> Error error
+           | None -> (
+               match check deadline_source with
+               | Error error -> Error error
+               | Ok (deadline : Core.expr)
+                 when deadline.Core.typ <> Core.PosixTime ->
+                   error_at deadline_source.span
+                     validity_starts_at_or_after_deadline_type
+                     "VALIDITY_STARTS_AT_OR_AFTER second argument must be PosixTime"
+               | Ok deadline ->
+                   Ok
+                     ({ Core.node =
+                          Core.Validity_starts_at_or_after
+                            { validity_lower = lower; deadline };
+                        typ = Core.Boolean; span = source.span } : Core.expr))))
   | _ ->
       error_at source.span validity_starts_at_or_after_arity
         (Printf.sprintf

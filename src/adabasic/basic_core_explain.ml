@@ -49,7 +49,8 @@ let unary_operator = function
 
 let precedence (node : Basic_core.expr_node) =
   match node with
-  | Basic_core.Int _ | Bool _ | Name _ | Enum_constructor _
+  | Basic_core.Int _ | Bool _ | Name _ | Enum_constructor _ | Time _
+  | Keyhash _
   | Signer_present _ | Validity_starts_at_or_after _ | Output_paid_to _
   | Transaction_signed_by _ | Transaction_validity_starts_at_or_after _
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
@@ -75,6 +76,14 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Bool false -> "FALSE"
     | Name binding -> binding.declared_name
     | Enum_constructor constructor -> constructor.name
+    (* Source-stated literals render back in their canonical literal form:
+       a deadline as its posix-ms integer, a keyhash as the 56-hex string. *)
+    | Time number -> Z.to_string number
+    | Keyhash bytes ->
+        Printf.sprintf "\"%s\""
+          (String.concat ""
+             (List.init (Bytes.length bytes) (fun i ->
+                  Printf.sprintf "%02x" (Char.code (Bytes.get bytes i)))))
     | Signer_present { signers; signer } ->
         Printf.sprintf "SIGNER_PRESENT(%s, %s)" (expression signers)
           (expression signer)
