@@ -860,6 +860,17 @@ let test_w6_002_residual_validity _ =
   let canonical =
     Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:2000 fx
   in
+  (* S1 ABI migration: Interval fields are now [LowerBound, UpperBound]
+     with Bound = Constr 0 [Finite (Constr 1 [I t]), Closure].  The arity
+     property under test — exactly two fields — is unchanged; the finite
+     lower bound 2000 with a CLOSED closure must still accept
+     deadline 1000. *)
+  let bound ~t ~closed =
+    U.Constr
+      ( Z.of_int P.Interval.Bound.constr_tag,
+        [ U.Constr (Z.of_int P.Interval.Extended.finite_tag, [ U.I (Z.of_int t) ]);
+          U.Constr ((if closed then Z.zero else Z.one), []) ] )
+  in
   List.iter
     (fun (label, fields, expected_success) ->
       let _, outcome =
@@ -870,33 +881,36 @@ let test_w6_002_residual_validity _ =
         expected_success (Eval_reference.is_unit_success outcome))
     [
       ("empty", [], false);
-      ("one", [ U.I (Z.of_int 2000) ], false);
+      ("one", [ bound ~t:2000 ~closed:true ], false);
       ( "exact-two",
-        [ U.I (Z.of_int 2000); U.I (Z.of_int 1002000) ],
+        [ bound ~t:2000 ~closed:true; bound ~t:1_002_000 ~closed:false ],
         true );
       ( "three",
-        [ U.I (Z.of_int 2000); U.I (Z.of_int 1002000); U.I Z.zero ],
+        [ bound ~t:2000 ~closed:true; bound ~t:1_002_000 ~closed:false;
+          U.I Z.zero ],
         false );
     ]
 
 let test_w6_003_residual_paid _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  (* S1 ABI migration: the paid walk decodes REAL Map-shaped Values, so
+     these contexts are built with ~value_encoding:Map_ada. *)
   let sc_head =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~output_addrs:[ ("ben", 50) ] fx
   in
   (* Non-first matching output + sum — skeptic counterexample *)
   let sc_sum =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~output_addrs:[ ("other", 100); ("ben", 50) ] fx
   in
   (* Multi-output sum to same address *)
   let sc_multi =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~output_addrs:[ ("ben", 20); ("other", 5); ("ben", 25) ] fx
   in
   let sc_bad =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~output_addrs:[ ("other", 100); ("ben", 5) ] fx
   in
   let _, ev_head =
@@ -937,22 +951,23 @@ let test_w6_004_residual_vault_dl _ =
 (** W8 vault S3 multi-blob residual claim composition. *)
 let test_w8_vault_s3_claim_legs _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  (* S1 ABI migration: Map_ada Values for the paid leg's real-Map decode. *)
   let sc_ok =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "cust"; "ben" ]
       ~validity_lower:2000
       ~output_addrs:[ ("other", 10); ("ben", 50) ]
       fx
   in
   let sc_no_sig =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "cust" ]
       ~validity_lower:2000
       ~output_addrs:[ ("ben", 50) ]
       fx
   in
   let sc_low_pay =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "ben" ]
       ~validity_lower:2000
       ~output_addrs:[ ("ben", 5) ]
@@ -1007,29 +1022,30 @@ let test_w11_multi_signer_and _ =
 (** W9-001: single residual UPLC claim — −/+ matrix on one artifact. *)
 let test_w9_001_vault_s3_claim_composite _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  (* S1 ABI migration: Map_ada Values for the paid leg's real-Map decode. *)
   let sc_ok =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "cust"; "ben" ]
       ~validity_lower:2000
       ~output_addrs:[ ("other", 10); ("ben", 50) ]
       fx
   in
   let sc_no_sig =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "cust" ]
       ~validity_lower:2000
       ~output_addrs:[ ("ben", 50) ]
       fx
   in
   let sc_low_pay =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "ben" ]
       ~validity_lower:2000
       ~output_addrs:[ ("ben", 5) ]
       fx
   in
   let sc_early =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "ben" ]
       ~validity_lower:500
       ~output_addrs:[ ("ben", 50) ]
@@ -1289,10 +1305,16 @@ let test_w11_cost_envelope _ =
      So every gated route is now smaller and cheaper than it was before the
      gate existed. Caps below are the O3 measurements plus ~10%. *)
   let cap_signer_member = 3_000 in
-  let cap_vesting_claim = 5_850 in
+  (* Rebased for the S1 ABI migration: the vesting-claim validity leg now
+     decodes the REAL Interval (Bound/Extended/Closure with closure
+     honoring), which roughly doubles the rendered text (measured
+     11,183). New cap = measurement + ~10%. *)
+  let cap_vesting_claim = 12_300 in
   let cap_vesting_refund = 3_000 in
   let cap_signer_count_2_of_3 = 6_300 in
-  let cap_vault_s3_claim = 12_300 in
+  (* S1 rebased with the validity/paid legs' real-shape walks: measured
+     36,678; cap = +10%. *)
+  let cap_vault_s3_claim = 41_000 in
   let measure name cap (out : Compile.compile_outcome) =
     match out.artifacts with
     | None -> assert_failure (name ^ ": expected compile artifacts")

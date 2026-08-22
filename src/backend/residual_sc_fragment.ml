@@ -1927,153 +1927,6 @@ let tails_to sp ~from_var ~count ~k ~var body =
     datum under [Constr 0 [_]]; the vesting datum is
     [Constr 0 [beneficiary; deadline]]; the teaching validity range is
     [Constr 0 [lower; upper]]. *)
-let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
-    ~success =
-  let* () = validate_message "reject" reject in
-  let* b = builder ~scope ~context_var ~success [ site ] in
-  let sp = span site in
-  let n role = fresh b ~role:("datum_deadline_" ^ role) ~index:0 site in
-  let* uc_k = n "ctx_uc_k" in
-  let* pair = n "ctx_pair" in
-  let* snd_k = n "ctx_snd_k" in
-  let* fields = n "ctx_fields" in
-  (* ScriptInfo → Maybe Datum → datum → deadline *)
-  let* s1_k = n "si_tail1_k" in
-  let* s1 = n "si_tail1" in
-  let* s2_k = n "si_tail2_k" in
-  let* s2 = n "si_tail2" in
-  let* si_k = n "si_k" in
-  let* si = n "si" in
-  let* si_uc_k = n "si_uc_k" in
-  let* si_pair = n "si_pair" in
-  let* si_snd_k = n "si_snd_k" in
-  let* si_fields = n "si_fields" in
-  let* mb_tail_k = n "maybe_tail_k" in
-  let* mb_tail = n "maybe_tail" in
-  let* mb_k = n "maybe_k" in
-  let* maybe_datum = n "maybe" in
-  let* mb_uc_k = n "maybe_uc_k" in
-  let* mb_pair = n "maybe_pair" in
-  let* mb_snd_k = n "maybe_snd_k" in
-  let* mb_fields = n "maybe_fields" in
-  let* datum_k = n "datum_k" in
-  let* datum = n "datum" in
-  let* d_uc_k = n "datum_uc_k" in
-  let* d_pair = n "datum_pair" in
-  let* d_snd_k = n "datum_snd_k" in
-  let* d_fields = n "datum_fields" in
-  let* dl_tail_k = n "deadline_tail_k" in
-  let* dl_tail = n "deadline_tail" in
-  let* dl_data_k = n "deadline_data_k" in
-  let* dl_data = n "deadline_data" in
-  let* dl_k = n "deadline_k" in
-  let* deadline = n "deadline" in
-  (* TxInfo → valid range → lower bound *)
-  let* ti_k = n "txinfo_k" in
-  let* ti = n "txinfo" in
-  let* ti_uc_k = n "txinfo_uc_k" in
-  let* ti_pair = n "txinfo_pair" in
-  let* ti_snd_k = n "txinfo_snd_k" in
-  let* ti_fields = n "txinfo_fields" in
-  let* at7_k = n "at7_k" in
-  let* at7 = n "at7" in
-  let* vr_k = n "range_k" in
-  let* vr = n "range" in
-  let* vr_uc_k = n "range_uc_k" in
-  let* vr_pair = n "range_pair" in
-  let* vr_snd_k = n "range_snd_k" in
-  let* vr_fields = n "range_fields" in
-  let* low_data_k = n "lower_data_k" in
-  let* low_data = n "lower_data" in
-  let* low_k = n "lower_k" in
-  let* lower = n "lower" in
-  let* cmp_k = n "compare_k" in
-  let* ok = n "ok" in
-  let decide =
-    Cps_builder.letcont sp cmp_k [ ok ]
-      (Cps_builder.if_ sp (v sp ok) success.body (Cps_builder.error sp reject))
-      (* deadline <= lower *)
-      (Cps_builder.prim sp C.PLte [ v sp deadline; v sp lower ] cmp_k)
-  in
-  let project_lower =
-    Cps_builder.letcont sp ti_k [ ti ]
-      (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
-         (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
-            (tails_to sp ~from_var:ti_fields ~count:7 ~k:at7_k ~var:at7
-               (Cps_builder.letcont sp vr_k [ vr ]
-                  (Cps_builder.letcont sp vr_uc_k [ vr_pair ]
-                     (Cps_builder.letcont sp vr_snd_k [ vr_fields ]
-                        (Cps_builder.letcont sp low_data_k [ low_data ]
-                           (Cps_builder.letcont sp low_k [ lower ] decide
-                              (Cps_builder.prim sp C.PUnIData
-                                 [ v sp low_data ] low_k))
-                           (Cps_builder.prim sp C.PHeadList
-                              [ v sp vr_fields ] low_data_k))
-                        (Cps_builder.prim sp C.PSndPair [ v sp vr_pair ]
-                           vr_snd_k))
-                     (Cps_builder.prim sp C.PUnConstrData [ v sp vr ] vr_uc_k))
-                  (Cps_builder.prim sp C.PHeadList [ v sp at7 ] vr_k)))
-            (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
-         (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
-      (Cps_builder.prim sp C.PHeadList [ v sp fields ] ti_k)
-  in
-  let project_deadline =
-    Cps_builder.letcont sp s1_k [ s1 ]
-      (Cps_builder.letcont sp s2_k [ s2 ]
-         (Cps_builder.letcont sp si_k [ si ]
-            (Cps_builder.letcont sp si_uc_k [ si_pair ]
-               (Cps_builder.letcont sp si_snd_k [ si_fields ]
-                  (Cps_builder.letcont sp mb_tail_k [ mb_tail ]
-                     (Cps_builder.letcont sp mb_k [ maybe_datum ]
-                        (Cps_builder.letcont sp mb_uc_k [ mb_pair ]
-                           (Cps_builder.letcont sp mb_snd_k [ mb_fields ]
-                              (Cps_builder.letcont sp datum_k [ datum ]
-                                 (Cps_builder.letcont sp d_uc_k [ d_pair ]
-                                    (Cps_builder.letcont sp d_snd_k [ d_fields ]
-                                       (Cps_builder.letcont sp dl_tail_k
-                                          [ dl_tail ]
-                                          (Cps_builder.letcont sp dl_data_k
-                                             [ dl_data ]
-                                             (Cps_builder.letcont sp dl_k
-                                                [ deadline ] project_lower
-                                                (Cps_builder.prim sp
-                                                   C.PUnIData
-                                                   [ v sp dl_data ] dl_k))
-                                             (Cps_builder.prim sp C.PHeadList
-                                                [ v sp dl_tail ] dl_data_k))
-                                          (Cps_builder.prim sp C.PTailList
-                                             [ v sp d_fields ] dl_tail_k))
-                                       (Cps_builder.prim sp C.PSndPair
-                                          [ v sp d_pair ] d_snd_k))
-                                    (Cps_builder.prim sp C.PUnConstrData
-                                       [ v sp datum ] d_uc_k))
-                                 (Cps_builder.prim sp C.PHeadList
-                                    [ v sp mb_fields ] datum_k))
-                              (Cps_builder.prim sp C.PSndPair [ v sp mb_pair ]
-                                 mb_snd_k))
-                           (Cps_builder.prim sp C.PUnConstrData
-                              [ v sp maybe_datum ] mb_uc_k))
-                        (Cps_builder.prim sp C.PHeadList [ v sp mb_tail ] mb_k))
-                     (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
-                        mb_tail_k))
-                  (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))
-               (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k))
-            (Cps_builder.prim sp C.PHeadList [ v sp s2 ] si_k))
-         (Cps_builder.prim sp C.PTailList [ v sp s1 ] s2_k))
-      (Cps_builder.prim sp C.PTailList [ v sp fields ] s1_k)
-  in
-  let body =
-    Cps_builder.letcont sp uc_k [ pair ]
-      (Cps_builder.letcont sp snd_k [ fields ] project_deadline
-         (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
-      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k)
-  in
-  Ok
-    (finish b body
-       ~spending_guard:
-         { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
-
 (** {1 Binding a field of the spending datum}
 
     Everything above takes its comparison operand as a constant: a signer is
@@ -4051,6 +3904,158 @@ let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
     (Cps_builder.letcont sp range_tag_k [ range_tag ] tag_body
        (Cps_builder.prim sp C.PFstPair [ v sp range_pair ] range_tag_k))
     (Cps_builder.prim sp C.PUnConstrData [ v sp valid_range_data ] range_uc_k)
+
+let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
+    ~success =
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role = fresh b ~role:("datum_deadline_" ^ role) ~index:0 site in
+  let* uc_k = n "ctx_uc_k" in
+  let* pair = n "ctx_pair" in
+  let* snd_k = n "ctx_snd_k" in
+  let* fields = n "ctx_fields" in
+  (* ScriptInfo → Maybe Datum → datum → deadline *)
+  let* s1_k = n "si_tail1_k" in
+  let* s1 = n "si_tail1" in
+  let* s2_k = n "si_tail2_k" in
+  let* s2 = n "si_tail2" in
+  let* si_k = n "si_k" in
+  let* si = n "si" in
+  let* si_uc_k = n "si_uc_k" in
+  let* si_pair = n "si_pair" in
+  let* si_snd_k = n "si_snd_k" in
+  let* si_fields = n "si_fields" in
+  let* mb_tail_k = n "maybe_tail_k" in
+  let* mb_tail = n "maybe_tail" in
+  let* mb_k = n "maybe_k" in
+  let* maybe_datum = n "maybe" in
+  let* mb_uc_k = n "maybe_uc_k" in
+  let* mb_pair = n "maybe_pair" in
+  let* mb_snd_k = n "maybe_snd_k" in
+  let* mb_fields = n "maybe_fields" in
+  let* datum_k = n "datum_k" in
+  let* datum = n "datum" in
+  let* d_uc_k = n "datum_uc_k" in
+  let* d_pair = n "datum_pair" in
+  let* d_snd_k = n "datum_snd_k" in
+  let* d_fields = n "datum_fields" in
+  let* dl_tail_k = n "deadline_tail_k" in
+  let* dl_tail = n "deadline_tail" in
+  let* dl_data_k = n "deadline_data_k" in
+  let* dl_data = n "deadline_data" in
+  let* dl_k = n "deadline_k" in
+  let* deadline = n "deadline" in
+  (* TxInfo → valid range: the shared real-Interval core (S1) — the same
+     Bound/Extended/Closure decode and closure-honoring effective lower
+     bound as every other validity walk, with the deadline read from the
+     datum above. *)
+  let* ti_k = n "txinfo_k" in
+  let* ti = n "txinfo" in
+  let* ti_uc_k = n "txinfo_uc_k" in
+  let* ti_pair = n "txinfo_pair" in
+  let* ti_snd_k = n "txinfo_snd_k" in
+  let* ti_fields = n "ti_fields" in
+  let* at7_k = n "at7_k" in
+  let* at7 = n "at7" in
+  let* vr_k = n "range_k" in
+  let* vr = n "range" in
+  let* v_range_uc_k = n "validity_range_unconstr_k" in
+  let* v_range_pair = n "validity_range_pair" in
+  let* v_range_tag_k = n "validity_range_tag_k" in
+  let* v_range_tag = n "validity_range_tag" in
+  let* v_range_tag_equal_k = n "validity_range_tag_equals_k" in
+  let* v_range_tag_equal = n "validity_range_tag_equals" in
+  let* v_range_fields_k = n "validity_range_fields_k" in
+  let* v_range_fields = n "validity_range_fields" in
+  let* v_lower_data_k = n "validity_lower_data_k" in
+  let* v_lower_k = n "validity_lower_k" in
+  let* v_compare_k = n "validity_compare_k" in
+  let* v_private = allocate_validity_private_names b in
+  let validity_names =
+    { validity_range_uc_k = v_range_uc_k;
+      validity_range_pair = v_range_pair;
+      validity_range_tag_k = v_range_tag_k;
+      validity_range_tag = v_range_tag;
+      validity_range_tag_equal_k = v_range_tag_equal_k;
+      validity_range_tag_equal = v_range_tag_equal;
+      validity_range_fields_k = v_range_fields_k;
+      validity_range_fields = v_range_fields;
+      validity_lower_data_k = v_lower_data_k;
+      validity_lower_k = v_lower_k;
+      validity_compare_k = v_compare_k;
+      validity_private = v_private }
+  in
+  let project_lower =
+    Cps_builder.letcont sp ti_k [ ti ]
+      (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
+         (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
+            (tails_to sp ~from_var:ti_fields ~count:7 ~k:at7_k ~var:at7
+               (Cps_builder.letcont sp vr_k [ vr ]
+                  (validity_starts_at_or_after_core ~sp
+                     ~deadline_term:(v sp deadline) ~reject ~success
+                     ~valid_range_data:vr validity_names)
+                  (Cps_builder.prim sp C.PHeadList [ v sp at7 ] vr_k)))
+            (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp fields ] ti_k)
+  in
+  let project_deadline =
+    Cps_builder.letcont sp s1_k [ s1 ]
+      (Cps_builder.letcont sp s2_k [ s2 ]
+         (Cps_builder.letcont sp si_k [ si ]
+            (Cps_builder.letcont sp si_uc_k [ si_pair ]
+               (Cps_builder.letcont sp si_snd_k [ si_fields ]
+                  (Cps_builder.letcont sp mb_tail_k [ mb_tail ]
+                     (Cps_builder.letcont sp mb_k [ maybe_datum ]
+                        (Cps_builder.letcont sp mb_uc_k [ mb_pair ]
+                           (Cps_builder.letcont sp mb_snd_k [ mb_fields ]
+                              (Cps_builder.letcont sp datum_k [ datum ]
+                                 (Cps_builder.letcont sp d_uc_k [ d_pair ]
+                                    (Cps_builder.letcont sp d_snd_k [ d_fields ]
+                                       (Cps_builder.letcont sp dl_tail_k
+                                          [ dl_tail ]
+                                          (Cps_builder.letcont sp dl_data_k
+                                             [ dl_data ]
+                                             (Cps_builder.letcont sp dl_k
+                                                [ deadline ] project_lower
+                                                (Cps_builder.prim sp
+                                                   C.PUnIData
+                                                   [ v sp dl_data ] dl_k))
+                                             (Cps_builder.prim sp C.PHeadList
+                                                [ v sp dl_tail ] dl_data_k))
+                                          (Cps_builder.prim sp C.PTailList
+                                             [ v sp d_fields ] dl_tail_k))
+                                       (Cps_builder.prim sp C.PSndPair
+                                          [ v sp d_pair ] d_snd_k))
+                                    (Cps_builder.prim sp C.PUnConstrData
+                                       [ v sp datum ] d_uc_k))
+                                 (Cps_builder.prim sp C.PHeadList
+                                    [ v sp mb_fields ] datum_k))
+                              (Cps_builder.prim sp C.PSndPair [ v sp mb_pair ]
+                                 mb_snd_k))
+                           (Cps_builder.prim sp C.PUnConstrData
+                              [ v sp maybe_datum ] mb_uc_k))
+                        (Cps_builder.prim sp C.PHeadList [ v sp mb_tail ] mb_k))
+                     (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
+                        mb_tail_k))
+                  (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))
+               (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k))
+            (Cps_builder.prim sp C.PHeadList [ v sp s2 ] si_k))
+         (Cps_builder.prim sp C.PTailList [ v sp s1 ] s2_k))
+      (Cps_builder.prim sp C.PTailList [ v sp fields ] s1_k)
+  in
+  let body =
+    Cps_builder.letcont sp uc_k [ pair ]
+      (Cps_builder.letcont sp snd_k [ fields ] project_deadline
+         (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k)
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_spending })
 
 let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
     ~success =
