@@ -133,11 +133,13 @@ let expected_use_site_names () =
       group "karda-fc01-live_selected"
         [ ("paid_loop_tail_k", 0); ("paid_loop_tail", 0) ];
       group "karda-fc01-live_projection-fused"
-        [ ("paid_projection_head_k", 0); ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0); ("paid_projection_txout_pair", 0); ("paid_projection_txout_fields_k", 0); ("paid_projection_txout_fields", 0); ("paid_projection_addr_data_k", 0); ("paid_projection_addr_data", 0); ("paid_projection_after_addr_k", 0); ("paid_projection_after_addr", 0); ("paid_projection_value_data_k", 0); ("paid_projection_value_data", 0) ];
+        [ ("paid_projection_head_k", 0); ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0); ("paid_projection_txout_pair", 0); ("paid_projection_txout_tag_k", 0); ("paid_projection_txout_tag", 0); ("paid_projection_txout_tag_ok_k", 0); ("paid_projection_txout_tag_ok", 0); ("paid_projection_txout_fields_k", 0); ("paid_projection_txout_fields", 0); ("paid_projection_addr_data_k", 0); ("paid_projection_addr_data", 0); ("paid_projection_after_addr_k", 0); ("paid_projection_after_addr", 0); ("paid_projection_value_data_k", 0); ("paid_projection_value_data", 0) ];
+      (* S1 validation: the fail-closed tag checks add the txout/addr tag
+         pairs and the cred_script (Constr 1) test after cred_tag_ok. *)
       group "karda-fc01-live_projection-fused"
-        [ ("paid_projection_addr_pair_k", 0); ("paid_projection_addr_pair", 0); ("paid_projection_addr_fields_k", 0); ("paid_projection_addr_fields", 0); ("paid_projection_cred_data_k", 0); ("paid_projection_cred_data", 0); ("paid_projection_cred_pair_k", 0); ("paid_projection_cred_pair", 0); ("paid_projection_cred_tag_k", 0); ("paid_projection_cred_tag", 0) ];
+        [ ("paid_projection_addr_pair_k", 0); ("paid_projection_addr_pair", 0); ("paid_projection_addr_tag_k", 0); ("paid_projection_addr_tag", 0); ("paid_projection_addr_tag_ok_k", 0); ("paid_projection_addr_tag_ok", 0); ("paid_projection_addr_fields_k", 0); ("paid_projection_addr_fields", 0); ("paid_projection_cred_data_k", 0); ("paid_projection_cred_data", 0); ("paid_projection_cred_pair_k", 0); ("paid_projection_cred_pair", 0); ("paid_projection_cred_tag_k", 0); ("paid_projection_cred_tag", 0) ];
       group "karda-fc01-live_matches"
-        [ ("paid_cred_tag_ok_k", 0); ("paid_cred_tag_ok", 0) ];
+        [ ("paid_cred_tag_ok_k", 0); ("paid_cred_tag_ok", 0); ("paid_cred_script_k", 0); ("paid_cred_script", 0) ];
       group "karda-fc01-live_projection-fused"
         [ ("paid_projection_cred_fields_k", 0); ("paid_projection_cred_fields", 0); ("paid_projection_pkh_data_k", 0); ("paid_projection_pkh_data", 0); ("paid_projection_pkh_k", 0); ("paid_projection_pkh", 0) ];
       group "karda-fc01-live_matches"

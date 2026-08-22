@@ -500,6 +500,12 @@ let expected_claim_use_site_names =
       ("c5_claim_output_projection", "paid_projection_head", 0);
       ("c5_claim_output_projection", "paid_projection_txout_pair_k", 0);
       ("c5_claim_output_projection", "paid_projection_txout_pair", 0);
+      (* S1 validation: the fail-closed tag checks add the txout/addr tag
+         pairs and the cred_script (Constr 1) test after cred_tag_ok. *)
+      ("c5_claim_output_projection", "paid_projection_txout_tag_k", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_tag", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_tag_ok_k", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_tag_ok", 0);
       ("c5_claim_output_projection", "paid_projection_txout_fields_k", 0);
       ("c5_claim_output_projection", "paid_projection_txout_fields", 0);
       ("c5_claim_output_projection", "paid_projection_addr_data_k", 0);
@@ -510,6 +516,10 @@ let expected_claim_use_site_names =
       ("c5_claim_output_projection", "paid_projection_value_data", 0);
       ("c5_claim_output_projection", "paid_projection_addr_pair_k", 0);
       ("c5_claim_output_projection", "paid_projection_addr_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_tag_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_tag", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_tag_ok_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_tag_ok", 0);
       ("c5_claim_output_projection", "paid_projection_addr_fields_k", 0);
       ("c5_claim_output_projection", "paid_projection_addr_fields", 0);
       ("c5_claim_output_projection", "paid_projection_cred_data_k", 0);
@@ -520,6 +530,8 @@ let expected_claim_use_site_names =
       ("c5_claim_output_projection", "paid_projection_cred_tag", 0);
       ("c5_claim_beneficiary_filter", "paid_cred_tag_ok_k", 0);
       ("c5_claim_beneficiary_filter", "paid_cred_tag_ok", 0);
+      ("c5_claim_beneficiary_filter", "paid_cred_script_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_cred_script", 0);
       ("c5_claim_output_projection", "paid_projection_cred_fields_k", 0);
       ("c5_claim_output_projection", "paid_projection_cred_fields", 0);
       ("c5_claim_output_projection", "paid_projection_pkh_data_k", 0);

@@ -4203,7 +4203,13 @@ let validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var ~site
    double the paid total). Deduplication is by [PEqualsData] against a
    seen-list threaded through the fold. Malformed shapes fail closed: a
    non-Constr TxOut/Address/Credential, or a non-Map Value, errors the
-   builtin at UPLC runtime and the validator fails. *)
+   builtin at UPLC runtime and the validator fails; a Constr with the
+   WRONG tag — a TxOut or Address other than Constr 0, or a Credential
+   tag outside 0/1 — is equally rejected: the tag is checked for
+   equality before any field is projected, erroring the ordinary
+   [reject] rather than being decoded permissively. A Script credential
+   (Constr 1) is a well-formed Credential that cannot match a PubKey
+   beneficiary and skips the output without failing. *)
 type bounded_value_paid_to_at_least_core_names = {
   paid_outputs_list_k : string;
   paid_outputs_list : string;
@@ -4230,9 +4236,13 @@ type bounded_value_paid_to_at_least_core_names = {
   paid_loop_tail : string;
   paid_projection_head_k : string;
   paid_projection_head : string;
-  (* TxOut = Constr 0 [Address, Value, ...] *)
+  (* TxOut = Constr 0 [Address, Value, ...]; a wrong tag fails closed *)
   paid_projection_txout_pair_k : string;
   paid_projection_txout_pair : string;
+  paid_projection_txout_tag_k : string;
+  paid_projection_txout_tag : string;
+  paid_projection_txout_tag_ok_k : string;
+  paid_projection_txout_tag_ok : string;
   paid_projection_txout_fields_k : string;
   paid_projection_txout_fields : string;
   paid_projection_addr_data_k : string;
@@ -4241,20 +4251,27 @@ type bounded_value_paid_to_at_least_core_names = {
   paid_projection_after_addr : string;
   paid_projection_value_data_k : string;
   paid_projection_value_data : string;
-  (* Address = Constr 0 [Credential, Maybe Staking] *)
+  (* Address = Constr 0 [Credential, Maybe Staking]; wrong tag fails closed *)
   paid_projection_addr_pair_k : string;
   paid_projection_addr_pair : string;
+  paid_projection_addr_tag_k : string;
+  paid_projection_addr_tag : string;
+  paid_projection_addr_tag_ok_k : string;
+  paid_projection_addr_tag_ok : string;
   paid_projection_addr_fields_k : string;
   paid_projection_addr_fields : string;
   paid_projection_cred_data_k : string;
   paid_projection_cred_data : string;
-  (* Credential = Constr 0 [PubKeyHash] | Constr 1 [ScriptHash] *)
+  (* Credential = Constr 0 [PubKeyHash] | Constr 1 [ScriptHash]; a tag
+     outside 0/1 is not a Credential and fails closed *)
   paid_projection_cred_pair_k : string;
   paid_projection_cred_pair : string;
   paid_projection_cred_tag_k : string;
   paid_projection_cred_tag : string;
   paid_projection_cred_tag_ok_k : string;
   paid_projection_cred_tag_ok : string;
+  paid_filter_cred_script_k : string;
+  paid_filter_cred_script : string;
   paid_projection_cred_fields_k : string;
   paid_projection_cred_fields : string;
   paid_projection_pkh_data_k : string;
@@ -4379,6 +4396,10 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
   let* head = proj "head" in
   let* txout_pair_k = proj "txout_pair_k" in
   let* txout_pair = proj "txout_pair" in
+  let* txout_tag_k = proj "txout_tag_k" in
+  let* txout_tag = proj "txout_tag" in
+  let* txout_tag_ok_k = proj "txout_tag_ok_k" in
+  let* txout_tag_ok = proj "txout_tag_ok" in
   let* txout_fields_k = proj "txout_fields_k" in
   let* txout_fields = proj "txout_fields" in
   let* addr_data_k = proj "addr_data_k" in
@@ -4389,6 +4410,10 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
   let* value_data = proj "value_data" in
   let* addr_pair_k = proj "addr_pair_k" in
   let* addr_pair = proj "addr_pair" in
+  let* addr_tag_k = proj "addr_tag_k" in
+  let* addr_tag = proj "addr_tag" in
+  let* addr_tag_ok_k = proj "addr_tag_ok_k" in
+  let* addr_tag_ok = proj "addr_tag_ok" in
   let* addr_fields_k = proj "addr_fields_k" in
   let* addr_fields = proj "addr_fields" in
   let* cred_data_k = proj "cred_data_k" in
@@ -4399,6 +4424,8 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
   let* cred_tag = proj "cred_tag" in
   let* cred_tag_ok_k = filt "cred_tag_ok_k" in
   let* cred_tag_ok = filt "cred_tag_ok" in
+  let* cred_script_k = filt "cred_script_k" in
+  let* cred_script = filt "cred_script" in
   let* cred_fields_k = proj "cred_fields_k" in
   let* cred_fields = proj "cred_fields" in
   let* pkh_data_k = proj "pkh_data_k" in
@@ -4500,6 +4527,10 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_projection_head = head;
       paid_projection_txout_pair_k = txout_pair_k;
       paid_projection_txout_pair = txout_pair;
+      paid_projection_txout_tag_k = txout_tag_k;
+      paid_projection_txout_tag = txout_tag;
+      paid_projection_txout_tag_ok_k = txout_tag_ok_k;
+      paid_projection_txout_tag_ok = txout_tag_ok;
       paid_projection_txout_fields_k = txout_fields_k;
       paid_projection_txout_fields = txout_fields;
       paid_projection_addr_data_k = addr_data_k;
@@ -4510,6 +4541,10 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_projection_value_data = value_data;
       paid_projection_addr_pair_k = addr_pair_k;
       paid_projection_addr_pair = addr_pair;
+      paid_projection_addr_tag_k = addr_tag_k;
+      paid_projection_addr_tag = addr_tag;
+      paid_projection_addr_tag_ok_k = addr_tag_ok_k;
+      paid_projection_addr_tag_ok = addr_tag_ok;
       paid_projection_addr_fields_k = addr_fields_k;
       paid_projection_addr_fields = addr_fields;
       paid_projection_cred_data_k = cred_data_k;
@@ -4520,6 +4555,8 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_projection_cred_tag = cred_tag;
       paid_projection_cred_tag_ok_k = cred_tag_ok_k;
       paid_projection_cred_tag_ok = cred_tag_ok;
+      paid_filter_cred_script_k = cred_script_k;
+      paid_filter_cred_script = cred_script;
       paid_projection_cred_fields_k = cred_fields_k;
       paid_projection_cred_fields = cred_fields;
       paid_projection_pkh_data_k = pkh_data_k;
@@ -4625,6 +4662,10 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   let head = names.paid_projection_head in
   let txout_pair_k = names.paid_projection_txout_pair_k in
   let txout_pair = names.paid_projection_txout_pair in
+  let txout_tag_k = names.paid_projection_txout_tag_k in
+  let txout_tag = names.paid_projection_txout_tag in
+  let txout_tag_ok_k = names.paid_projection_txout_tag_ok_k in
+  let txout_tag_ok = names.paid_projection_txout_tag_ok in
   let txout_fields_k = names.paid_projection_txout_fields_k in
   let txout_fields = names.paid_projection_txout_fields in
   let addr_data_k = names.paid_projection_addr_data_k in
@@ -4635,6 +4676,10 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   let value_data = names.paid_projection_value_data in
   let addr_pair_k = names.paid_projection_addr_pair_k in
   let addr_pair = names.paid_projection_addr_pair in
+  let addr_tag_k = names.paid_projection_addr_tag_k in
+  let addr_tag = names.paid_projection_addr_tag in
+  let addr_tag_ok_k = names.paid_projection_addr_tag_ok_k in
+  let addr_tag_ok = names.paid_projection_addr_tag_ok in
   let addr_fields_k = names.paid_projection_addr_fields_k in
   let addr_fields = names.paid_projection_addr_fields in
   let cred_data_k = names.paid_projection_cred_data_k in
@@ -4645,6 +4690,8 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   let cred_tag = names.paid_projection_cred_tag in
   let cred_tag_ok_k = names.paid_projection_cred_tag_ok_k in
   let cred_tag_ok = names.paid_projection_cred_tag_ok in
+  let cred_script_k = names.paid_filter_cred_script_k in
+  let cred_script = names.paid_filter_cred_script in
   let cred_fields_k = names.paid_projection_cred_fields_k in
   let cred_fields = names.paid_projection_cred_fields in
   let pkh_data_k = names.paid_projection_pkh_data_k in
@@ -4858,64 +4905,102 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   (* Ledger address decode: Address = Constr 0 [Credential, Maybe Staking];
      a Credential matches the beneficiary iff it is the PubKey variant
      (Constr 0) AND its hash bytes equal [beneficiary_credential].  A script
-     credential (Constr 1) cannot match; both cases simply skip the output. *)
+     credential (Constr 1) cannot match and simply skips the output; a tag
+     outside 0/1 is not a Credential and errors (fail closed), as does a
+     wrong-tag Address or TxOut Constr. *)
   let address_branch =
     Cps_builder.letcont sp addr_pair_k [ addr_pair ]
-      (Cps_builder.letcont sp addr_fields_k [ addr_fields ]
-         (Cps_builder.letcont sp cred_data_k [ cred_data ]
-            (Cps_builder.letcont sp cred_pair_k [ cred_pair ]
-               (Cps_builder.letcont sp cred_tag_k [ cred_tag ]
-                  (Cps_builder.letcont sp cred_tag_ok_k [ cred_tag_ok ]
-                     (Cps_builder.if_ sp (v sp cred_tag_ok)
-                        (Cps_builder.letcont sp cred_fields_k [ cred_fields ]
-                           (Cps_builder.letcont sp pkh_data_k [ pkh_data ]
-                              (Cps_builder.letcont sp pkh_k [ pkh ]
-                                 (Cps_builder.letcont sp eq_k [ matches ]
-                                    (Cps_builder.if_ sp (v sp matches)
-                                       value_walk_start
-                                       (Cps_builder.cont_app sp next_acc_k
-                                          [ v sp acc ]))
-                                    (Cps_builder.prim sp C.PEqualsByteString
-                                       [ bytes sp beneficiary_credential;
-                                         v sp pkh ] eq_k))
-                                 (Cps_builder.prim sp C.PUnBData
-                                    [ v sp pkh_data ] pkh_k))
-                              (Cps_builder.prim sp C.PHeadList
-                                 [ v sp cred_fields ] pkh_data_k))
-                           (Cps_builder.prim sp C.PSndPair
-                              [ v sp cred_pair ] cred_fields_k))
-                        (Cps_builder.cont_app sp next_acc_k [ v sp acc ]))
-                     (Cps_builder.prim sp C.PEq
-                        [ v sp cred_tag; i sp 0 ] cred_tag_ok_k))
-                  (Cps_builder.prim sp C.PFstPair
-                     [ v sp cred_pair ] cred_tag_k))
-               (Cps_builder.prim sp C.PUnConstrData
-                  [ v sp cred_data ] cred_pair_k))
-          (Cps_builder.prim sp C.PHeadList
-             [ v sp addr_fields ] cred_data_k))
-       (Cps_builder.prim sp C.PSndPair
-          [ v sp addr_pair ] addr_fields_k))
-    (Cps_builder.prim sp C.PUnConstrData
-       [ v sp addr_data ] addr_pair_k)
+      (Cps_builder.letcont sp addr_tag_k [ addr_tag ]
+         (Cps_builder.letcont sp addr_tag_ok_k [ addr_tag_ok ]
+            (Cps_builder.if_ sp (v sp addr_tag_ok)
+               (Cps_builder.letcont sp addr_fields_k [ addr_fields ]
+                  (Cps_builder.letcont sp cred_data_k [ cred_data ]
+                     (Cps_builder.letcont sp cred_pair_k [ cred_pair ]
+                        (Cps_builder.letcont sp cred_tag_k [ cred_tag ]
+                           (Cps_builder.letcont sp cred_tag_ok_k [ cred_tag_ok ]
+                              (Cps_builder.if_ sp (v sp cred_tag_ok)
+                                 (Cps_builder.letcont sp cred_fields_k
+                                    [ cred_fields ]
+                                    (Cps_builder.letcont sp pkh_data_k
+                                       [ pkh_data ]
+                                       (Cps_builder.letcont sp pkh_k [ pkh ]
+                                          (Cps_builder.letcont sp eq_k
+                                             [ matches ]
+                                             (Cps_builder.if_ sp
+                                                (v sp matches)
+                                                value_walk_start
+                                                (Cps_builder.cont_app sp
+                                                   next_acc_k
+                                                   [ v sp acc ]))
+                                             (Cps_builder.prim sp
+                                                C.PEqualsByteString
+                                                [
+                                                  bytes sp
+                                                    beneficiary_credential;
+                                                  v sp pkh;
+                                                ]
+                                                eq_k))
+                                          (Cps_builder.prim sp C.PUnBData
+                                             [ v sp pkh_data ] pkh_k))
+                                       (Cps_builder.prim sp C.PHeadList
+                                          [ v sp cred_fields ] pkh_data_k))
+                                 (Cps_builder.prim sp C.PSndPair
+                                    [ v sp cred_pair ] cred_fields_k))
+                              (Cps_builder.letcont sp cred_script_k
+                                 [ cred_script ]
+                                 (Cps_builder.if_ sp (v sp cred_script)
+                                    (* Script credential: no comparable
+                                       hash — skip the output, do not
+                                       fail. *)
+                                    (Cps_builder.cont_app sp next_acc_k
+                                       [ v sp acc ])
+                                    (Cps_builder.error sp reject))
+                                 (Cps_builder.prim sp C.PEq
+                                    [ v sp cred_tag; i sp 1 ] cred_script_k))
+                              )
+                           (Cps_builder.prim sp C.PEq
+                              [ v sp cred_tag; i sp 0 ] cred_tag_ok_k))
+                        (Cps_builder.prim sp C.PFstPair
+                           [ v sp cred_pair ] cred_tag_k))
+                     (Cps_builder.prim sp C.PUnConstrData
+                        [ v sp cred_data ] cred_pair_k))
+                  (Cps_builder.prim sp C.PHeadList
+                     [ v sp addr_fields ] cred_data_k))
+               (Cps_builder.prim sp C.PSndPair
+                  [ v sp addr_pair ] addr_fields_k))
+            (Cps_builder.error sp reject))
+         (Cps_builder.prim sp C.PEq
+            [ v sp addr_tag; i sp 0 ] addr_tag_ok_k))
+      (Cps_builder.prim sp C.PFstPair [ v sp addr_pair ] addr_tag_k))
+      (Cps_builder.prim sp C.PUnConstrData
+         [ v sp addr_data ] addr_pair_k)
   in
-  (* TxOut = Constr 0 [Address, Value, ...]: project fields 0 and 1. *)
+  (* TxOut = Constr 0 [Address, Value, ...]: a wrong-tag TxOut Constr is
+     not a TxOut and errors (fail closed) before any field is projected. *)
   let projection_branch =
     Cps_builder.letcont sp txout_pair_k [ txout_pair ]
-         (Cps_builder.letcont sp txout_fields_k [ txout_fields ]
-            (Cps_builder.letcont sp addr_data_k [ addr_data ]
-               (Cps_builder.letcont sp after_addr_k [ after_addr ]
-                  (Cps_builder.letcont sp value_data_k [ value_data ]
-                     address_branch
+      (Cps_builder.letcont sp txout_tag_k [ txout_tag ]
+         (Cps_builder.letcont sp txout_tag_ok_k [ txout_tag_ok ]
+            (Cps_builder.if_ sp (v sp txout_tag_ok)
+               (Cps_builder.letcont sp txout_fields_k [ txout_fields ]
+                  (Cps_builder.letcont sp addr_data_k [ addr_data ]
+                     (Cps_builder.letcont sp after_addr_k [ after_addr ]
+                        (Cps_builder.letcont sp value_data_k [ value_data ]
+                           address_branch
+                           (Cps_builder.prim sp C.PHeadList
+                              [ v sp after_addr ] value_data_k))
+                        (Cps_builder.prim sp C.PTailList
+                           [ v sp txout_fields ] after_addr_k))
                      (Cps_builder.prim sp C.PHeadList
-                        [ v sp after_addr ] value_data_k))
-                  (Cps_builder.prim sp C.PTailList
-                     [ v sp txout_fields ] after_addr_k))
-               (Cps_builder.prim sp C.PHeadList
-                  [ v sp txout_fields ] addr_data_k))
-            (Cps_builder.prim sp C.PSndPair
-               [ v sp txout_pair ] txout_fields_k))
-         (Cps_builder.prim sp C.PUnConstrData
-            [ v sp head ] txout_pair_k)
+                        [ v sp txout_fields ] addr_data_k))
+                  (Cps_builder.prim sp C.PSndPair
+                     [ v sp txout_pair ] txout_fields_k))
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp C.PEq
+               [ v sp txout_tag; i sp P.TxOut.constr_tag ] txout_tag_ok_k))
+         (Cps_builder.prim sp C.PFstPair [ v sp txout_pair ] txout_tag_k))
+      (Cps_builder.prim sp C.PUnConstrData
+         [ v sp head ] txout_pair_k)
   in
   (* Distinct-output walk (Set semantics): before decoding, check whether
      this exact serialized TxOut Data was already counted.  A duplicate

@@ -250,10 +250,12 @@ let test_native_artifact_and_sizes _ =
          S1 validation re-pin (2026-08-22): the W6-003 paid walk gained
          the byte-identical-output Set dedup (PEqualsData seen-list, fourth
          fold accumulator) for parity with the fragment walk and the kernel
-         reference model; pretty re-measured 36,678 -> 43,001. Same cause
+         reference model; pretty re-measured 36,678 -> 43,001; the fail-closed
+         wrong-tag checks (TxOut/Address Constr 0, Credential tag 0/1) moved
+         it again to 48,115. Same cause
          as the vault-s3-claim cap in test/backend/test_backend.ml. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 43001; ceiling = 30000 } -> ()
+       | E.Ceiling_exceeded { observed = 48115; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -264,7 +266,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 7171; ceiling = 5000 } -> () (* S1 validation re-pin: Set dedup, 6,457 -> 7,171 *)
+       | E.Ceiling_exceeded { observed = 7933; ceiling = 5000 } -> () (* S1 validation re-pin: Set dedup + tag checks, 6,457 -> 7,933 *)
        | other ->
            assert_failure
              (Printf.sprintf
@@ -275,7 +277,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 946; ceiling = 600 } -> () (* S1 validation re-pin: Set dedup, 821 -> 946 *)
+       | E.Ceiling_exceeded { observed = 1035; ceiling = 600 } -> () (* S1 validation re-pin: Set dedup + tag checks, 821 -> 1,035 *)
        | other ->
            assert_failure
              (Printf.sprintf
@@ -286,7 +288,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 952; ceiling = 620 } -> () (* S1 validation re-pin: Set dedup, 827 -> 952 *)
+       | E.Ceiling_exceeded { observed = 1041; ceiling = 620 } -> () (* S1 validation re-pin: Set dedup + tag checks, 827 -> 1,041 *)
        | other ->
            assert_failure
              (Printf.sprintf

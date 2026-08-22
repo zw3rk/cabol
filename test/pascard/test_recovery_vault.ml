@@ -672,18 +672,25 @@ let test_shared_context_decoder_shape _ =
     @ names_at "fc05.claim.paid.projection"
         [ "paid_projection_head_k"; "paid_projection_head";
           "paid_projection_txout_pair_k"; "paid_projection_txout_pair";
+          "paid_projection_txout_tag_k"; "paid_projection_txout_tag";
+          "paid_projection_txout_tag_ok_k"; "paid_projection_txout_tag_ok";
           "paid_projection_txout_fields_k"; "paid_projection_txout_fields";
           "paid_projection_addr_data_k"; "paid_projection_addr_data";
           "paid_projection_after_addr_k"; "paid_projection_after_addr";
           "paid_projection_value_data_k"; "paid_projection_value_data" ]
+    (* S1 validation: the fail-closed tag checks add the txout/addr tag
+       pairs and the cred_script (Constr 1) test after cred_tag_ok. *)
     @ names_at "fc05.claim.paid.projection"
         [ "paid_projection_addr_pair_k"; "paid_projection_addr_pair";
+          "paid_projection_addr_tag_k"; "paid_projection_addr_tag";
+          "paid_projection_addr_tag_ok_k"; "paid_projection_addr_tag_ok";
           "paid_projection_addr_fields_k"; "paid_projection_addr_fields";
           "paid_projection_cred_data_k"; "paid_projection_cred_data";
           "paid_projection_cred_pair_k"; "paid_projection_cred_pair";
           "paid_projection_cred_tag_k"; "paid_projection_cred_tag" ]
     @ names_at "fc05.claim.paid.filter"
-        [ "paid_cred_tag_ok_k"; "paid_cred_tag_ok" ]
+        [ "paid_cred_tag_ok_k"; "paid_cred_tag_ok";
+          "paid_cred_script_k"; "paid_cred_script" ]
     @ names_at "fc05.claim.paid.projection"
         [ "paid_projection_cred_fields_k"; "paid_projection_cred_fields";
           "paid_projection_pkh_data_k"; "paid_projection_pkh_data";

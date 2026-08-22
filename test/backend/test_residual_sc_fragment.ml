@@ -2146,17 +2146,25 @@ let paid_adapter_site_segments =
     ("projection",
      [ "paid_projection_head_k"; "paid_projection_head";
        "paid_projection_txout_pair_k"; "paid_projection_txout_pair";
+       "paid_projection_txout_tag_k"; "paid_projection_txout_tag";
+       "paid_projection_txout_tag_ok_k"; "paid_projection_txout_tag_ok";
        "paid_projection_txout_fields_k"; "paid_projection_txout_fields";
        "paid_projection_addr_data_k"; "paid_projection_addr_data";
        "paid_projection_after_addr_k"; "paid_projection_after_addr";
        "paid_projection_value_data_k"; "paid_projection_value_data" ]);
+    (* S1 validation: the fail-closed tag checks add the txout/addr tag
+       pairs and the cred_script (Constr 1) test after cred_tag_ok. *)
     ("projection",
      [ "paid_projection_addr_pair_k"; "paid_projection_addr_pair";
+       "paid_projection_addr_tag_k"; "paid_projection_addr_tag";
+       "paid_projection_addr_tag_ok_k"; "paid_projection_addr_tag_ok";
        "paid_projection_addr_fields_k"; "paid_projection_addr_fields";
        "paid_projection_cred_data_k"; "paid_projection_cred_data";
        "paid_projection_cred_pair_k"; "paid_projection_cred_pair";
        "paid_projection_cred_tag_k"; "paid_projection_cred_tag" ]);
-    ("filter", [ "paid_cred_tag_ok_k"; "paid_cred_tag_ok" ]);
+    ("filter",
+     [ "paid_cred_tag_ok_k"; "paid_cred_tag_ok";
+       "paid_cred_script_k"; "paid_cred_script" ]);
     ("projection",
      [ "paid_projection_cred_fields_k"; "paid_projection_cred_fields";
        "paid_projection_pkh_data_k"; "paid_projection_pkh_data";
@@ -4169,6 +4177,71 @@ let test_s1_real_shapes_fail_closed _ =
     (s1_context ~outputs:
         [ data_constr P.TxOut.constr_tag
             [ Cabol_kernel.Sc_fixture.data_ledger_address ~pkh:"ben"; data_i 9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* S1 validation: wrong-TAG Constrs are permissively decoded by
+     PUnConstrData alone, so before the tag equality checks these
+     ACCEPTED (a tag-2 credential output with minimum 0 accepted; probes
+     measured TxOut tag 5 and Address tag 9 accepted too). All three
+     must now fail closed, matching the header claim. *)
+  let min0, _ =
+    assert_artifacts (paid_fragment ~minimum:0 ()) "s1-negative-tags.uplc"
+  in
+  (* TxOut = Constr 5 [...]: wrong tag, not a TxOut. *)
+  assert_failure_eval min0
+    (s1_context ~outputs:
+        [ data_constr 5
+            [ Cabol_kernel.Sc_fixture.data_ledger_address ~pkh:"ben";
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* Address = Constr 9 [...]: wrong tag, not an Address. *)
+  assert_failure_eval min0
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ data_constr 9
+                [ data_constr 0 [ data_b "ben" ]; data_constr 1 [] ];
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* Credential tag 2 with minimum 0: an unknown credential variant must
+     ERROR, not silently skip and accept on the empty sum. *)
+  assert_failure_eval min0
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ data_constr 0 [ data_constr 2 [ data_b "ben" ]; data_constr 1 [] ];
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* And the W6-003 walk fails closed on the same wrong-tag shapes
+     (parity with the fragment walk). *)
+  let expect_w6_reject ctx =
+    let _, outcome =
+      Residual_sc_pred.eval_value_paid_to_ge ~addr:"ben" ~need:0 ctx
+    in
+    assert_bool "W6-003 rejects a wrong-tag output"
+      (Eval_reference.is_failure outcome)
+  in
+  expect_w6_reject
+    (s1_context ~outputs:
+        [ data_constr 5
+            [ Cabol_kernel.Sc_fixture.data_ledger_address ~pkh:"ben";
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  expect_w6_reject
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ data_constr 9
+                [ data_constr 0 [ data_b "ben" ]; data_constr 1 [] ];
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  expect_w6_reject
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ data_constr 0 [ data_constr 2 [ data_b "ben" ]; data_constr 1 [] ];
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
               data_constr 1 []; data_constr 1 [] ] ]
        ~lower:100)
 

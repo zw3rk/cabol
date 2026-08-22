@@ -692,9 +692,12 @@ let eval_vesting_refund ~(custodian : string)
     delivers empty bytes, which cannot bytewise-match a real beneficiary
     hash); Value = Map CurrencySymbol (Map TokenName Integer) — the walk
     sums the lovelace entry (empty symbol, empty name) and skips native
-    assets.  Malformed shapes fail the builtin and the validator fails
-    closed. *)
-let with_txout_addr_lov sp ~(out_var : string) ~(k_done : string) :
+    assets.  Fail-closed parity with the fragment walk: a non-Constr
+    shape fails the builtin, and a WRONG TAG — TxOut or Address not
+    Constr 0, a Credential tag outside 0/1 — errors [reject], so the
+    validator fails closed rather than skipping the output. *)
+let with_txout_addr_lov sp ~(out_var : string) ~(reject : string)
+    ~(k_done : string) :
     Cps_ast.term =
   let nested items leaf =
     List.fold_right
@@ -852,43 +855,80 @@ let with_txout_addr_lov sp ~(out_var : string) ~(k_done : string) :
              ( Cps_ast.TVar "w6v_sym_loop",
                [ Cps_builder.var sp "w6v_sym_xs"; Cps_builder.int sp 0 ] ) ))
   in
+  (* Fail-closed tag checks, matching the fragment walk's header claim:
+     TxOut must be Constr 0, Address must be Constr 0, and a Credential
+     tag must be 0 (PubKey) or 1 (Script). A script credential delivers
+     empty bytes + zero lovelace (the caller's bytewise filter skips it);
+     any other tag errors [reject]. *)
   let tag_check =
     Cps_builder.letcont sp "k_ctok" [ "tag_ok" ]
       (Cps_builder.if_ sp (Cps_builder.var sp "tag_ok") value_chain
-         (* script credential: no comparable hash — deliver empty bytes and
-            zero lovelace so the caller's bytewise filter skips this output. *)
-         (Cps_builder.cont_app sp k_done
-            [ Cps_builder.value sp (Cps_ast.VByteString (Bytes.of_string ""));
-              Cps_builder.int sp 0 ]))
+         (Cps_builder.letcont sp "k_cs" [ "cred_script" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "cred_script")
+               (* script credential: no comparable hash *)
+               (Cps_builder.cont_app sp k_done
+                  [
+                    Cps_builder.value sp
+                      (Cps_ast.VByteString (Bytes.of_string ""));
+                    Cps_builder.int sp 0;
+                  ])
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp Cps_ast.PEq
+               [ Cps_builder.var sp "cred_tag"; Cps_builder.int sp 1 ]
+               "k_cs")))
       (Cps_builder.prim sp Cps_ast.PEq
          [ Cps_builder.var sp "cred_tag"; Cps_builder.int sp 0 ] "k_ctok")
   in
-  nested
-    [ ( "k_ouc", [ "op" ],
-        Cps_builder.prim sp Cps_ast.PUnConstrData
-          [ Cps_builder.var sp out_var ] "k_ouc" );
-      ( "k_of", [ "of" ],
-        Cps_builder.prim sp Cps_ast.PSndPair
-          [ Cps_builder.var sp "op" ] "k_of" );
-      ( "k_ad", [ "addr_d" ],
-        Cps_builder.prim sp Cps_ast.PHeadList
-          [ Cps_builder.var sp "of" ] "k_ad" );
-      ( "k_auc", [ "addr_pair" ],
-        Cps_builder.prim sp Cps_ast.PUnConstrData
-          [ Cps_builder.var sp "addr_d" ] "k_auc" );
-      ( "k_afs", [ "addr_fields" ],
-        Cps_builder.prim sp Cps_ast.PSndPair
-          [ Cps_builder.var sp "addr_pair" ] "k_afs" );
-      ( "k_cd", [ "cred_d" ],
-        Cps_builder.prim sp Cps_ast.PHeadList
-          [ Cps_builder.var sp "addr_fields" ] "k_cd" );
-      ( "k_cuc", [ "cred_pair" ],
-        Cps_builder.prim sp Cps_ast.PUnConstrData
-          [ Cps_builder.var sp "cred_d" ] "k_cuc" );
-      ( "k_ct", [ "cred_tag" ],
-        Cps_builder.prim sp Cps_ast.PFstPair
-          [ Cps_builder.var sp "cred_pair" ] "k_ct" ) ]
-    tag_check
+  (* Address = Constr 0 [Credential, Maybe Staking]. *)
+  let addr_check =
+    Cps_builder.letcont sp "k_at" [ "addr_tag" ]
+      (Cps_builder.letcont sp "k_atok" [ "addr_ok" ]
+         (Cps_builder.if_ sp (Cps_builder.var sp "addr_ok")
+            (nested
+               [ ( "k_afs", [ "addr_fields" ],
+                   Cps_builder.prim sp Cps_ast.PSndPair
+                     [ Cps_builder.var sp "addr_pair" ] "k_afs" );
+                 ( "k_cd", [ "cred_d" ],
+                   Cps_builder.prim sp Cps_ast.PHeadList
+                     [ Cps_builder.var sp "addr_fields" ] "k_cd" );
+                 ( "k_cuc", [ "cred_pair" ],
+                   Cps_builder.prim sp Cps_ast.PUnConstrData
+                     [ Cps_builder.var sp "cred_d" ] "k_cuc" );
+                 ( "k_ct", [ "cred_tag" ],
+                   Cps_builder.prim sp Cps_ast.PFstPair
+                     [ Cps_builder.var sp "cred_pair" ] "k_ct" ) ]
+               tag_check)
+            (Cps_builder.error sp reject))
+         (Cps_builder.prim sp Cps_ast.PEq
+            [ Cps_builder.var sp "addr_tag"; Cps_builder.int sp 0 ] "k_atok"))
+      (Cps_builder.prim sp Cps_ast.PFstPair
+         [ Cps_builder.var sp "addr_pair" ] "k_at")
+  in
+  (* TxOut = Constr 0 [Address, Value, ...]. *)
+  Cps_builder.letcont sp "k_ouc" [ "op" ]
+    (Cps_builder.letcont sp "k_ott" [ "txout_tag" ]
+       (Cps_builder.letcont sp "k_otok" [ "txout_ok" ]
+          (Cps_builder.if_ sp (Cps_builder.var sp "txout_ok")
+             (nested
+                [ ( "k_of", [ "of" ],
+                    Cps_builder.prim sp Cps_ast.PSndPair
+                      [ Cps_builder.var sp "op" ] "k_of" );
+                  ( "k_ad", [ "addr_d" ],
+                    Cps_builder.prim sp Cps_ast.PHeadList
+                      [ Cps_builder.var sp "of" ] "k_ad" );
+                  ( "k_auc", [ "addr_pair" ],
+                    Cps_builder.prim sp Cps_ast.PUnConstrData
+                      [ Cps_builder.var sp "addr_d" ] "k_auc" ) ]
+                addr_check)
+             (Cps_builder.error sp reject))
+          (Cps_builder.prim sp Cps_ast.PEq
+             [ Cps_builder.var sp "txout_tag";
+               Cps_builder.int sp P.TxOut.constr_tag ]
+             "k_otok"))
+       (Cps_builder.prim sp Cps_ast.PFstPair
+          [ Cps_builder.var sp "op" ] "k_ott"))
+    (Cps_builder.prim sp Cps_ast.PUnConstrData
+       [ Cps_builder.var sp out_var ] "k_ouc")
 
 (** W6-003 residual: sum lovelace of all DISTINCT outputs whose address
     equals [addr]; accept iff sum ≥ [need]. Z-combinator list fold (not
@@ -959,7 +999,7 @@ let residual_value_paid_to_ge ~(addr : string) ~(need : int)
               Cps_builder.var sp "addr_b";
             ]
             "k_eq"))
-      (with_txout_addr_lov sp ~out_var:"hd" ~k_done:"k_proj")
+      (with_txout_addr_lov sp ~out_var:"hd" ~reject ~k_done:"k_proj")
   in
   (* Dup scan: a self-contained fix over the seen-list; a [PEqualsData]
      hit advances the outer fold with acc/seen unchanged. *)

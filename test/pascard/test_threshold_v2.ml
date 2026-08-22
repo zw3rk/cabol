@@ -901,9 +901,14 @@ let test_v2_size_and_cost_envelopes _ =
   (* S1 ABI migration: the real-shape paid walk (Address/credential
      layers, Map Value decode, byte-identical-output dedup) rebased the
      measured envelope to pretty 197,526 / compact 91,710 / map 36,427 /
-     flat 1,601 / double 1,607; caps = measurement + ~7%. *)
+     flat 1,601 / double 1,607; caps = measurement + ~7%.
+     S1 validation re-pin (2026-08-22): the paid walk's byte-identical
+     dedup + fail-closed wrong-tag checks (TxOut/Address Constr 0,
+     Credential tag 0/1) moved pretty to 211,378 (compact 97,838, map
+     38,476, flat 1,707, double 1,713 — all still inside their caps);
+     new pretty cap = measurement + ~7%. *)
   check Envelope.Fc01 fc01_source "FC01-v2"
-    { pretty = 211_000; compact = 98_000; map = 39_000; flat = 1_720;
+    { pretty = 226_000; compact = 98_000; map = 39_000; flat = 1_720;
       double_cbor = 1_730; cpu = 34_000_000; memory = 135_000 }
     ~accept_data:(data ~outputs:[("ben", 40)] ["ben"])
     ~reject_data:(Fixture.to_script_context_data ~signatories:["ben"]

@@ -279,13 +279,18 @@ let test_v2_fc05_retained_artifact_evidence _ =
        validation): fixtures encode Closure = Bool as True = Constr 1
        per PlutusTx, so the fixture bytes and artifact identity moved
        again; re-pinned fingerprint 79faa55221dfbc90bcd5ce0fe059afff
-       with the measured sizes. Re-pinned, not relaxed: this record is
-       still an exact identity, on the gated program. *)
-    { fingerprint = "79faa55221dfbc90bcd5ce0fe059afff";
+       with the measured sizes. S1 validation fixes (2026-08-22): the
+       paid walk gained the byte-identical-output Set dedup and the
+       fail-closed wrong-tag checks (TxOut/Address Constr 0, Credential
+       tag 0/1), so the artifact identity moved once more; re-pinned
+       fingerprint 8911880734041935ba3fcf9d8a840b03 with the measured
+       sizes. Re-pinned, not relaxed: this record is still an exact
+       identity, on the gated program. *)
+    { fingerprint = "8911880734041935ba3fcf9d8a840b03";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 203671;
-      compact_chars = 90649;
-      map_chars = 38281 }
+      pretty_chars = 217293;
+      compact_chars = 96387;
+      map_chars = 40246 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -439,11 +444,13 @@ let test_v2_fc05_retained_artifact_evidence _ =
   (* S1 ABI migration: real-shape paid walk — flat candidate 718 -> 1745
      bytes on this route (hash re-measured below). Closure-polarity
      correction (2026-08-22): fixture Closure bytes now True = Constr 1,
-     hash re-measured again below. *)
-  assert_equal ~printer:string_of_int 1745
+     hash re-measured again below. S1 validation fixes (2026-08-22):
+     Set dedup + fail-closed tag checks re-measured 1851 bytes, hash
+     re-measured below. *)
+  assert_equal ~printer:string_of_int 1851
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "0577aceff5c926f982d412bb7f3d0954c6e562a04d4da6d8ca1d2928213491ec"
+    "e4633f4b512bb8adc9730487db6f85fb8cfca0efa0fc2239d2ebd9cb2f649f33"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -489,11 +496,13 @@ let test_v2_fc05_retained_artifact_evidence _ =
   assert_equal ~msg:"v2 FC05 exact map_chars" evidence.map_chars map_chars;
   (* Unbounded paid/signer walks (no remaining-counter): S1 ABI migration
      measured Claim CPU 30,246,563 memory 120,140; the Cancel leg carries
-     no paid walk, so Cancel CPU 11,992,684 memory 45,552 is unchanged. *)
+     no paid walk, so Cancel CPU 11,992,684 memory 45,552 is unchanged.
+     S1 validation fixes (2026-08-22): Set dedup + fail-closed tag checks
+     re-measured Claim CPU 31,523,117 memory 124,808; Cancel unchanged. *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    30246563 claim_cpu;
+    31523117 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    120140 claim_memory;
+    124808 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
     11992684 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int

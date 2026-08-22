@@ -364,8 +364,10 @@ let test_representative_evidence _ =
       (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 0; "tx_validity_lower", 1; "tx_output", 8; "fc01_vested", 1 ];
     (* S1 ABI migration: the paid walk's generated-name set grew with the
-       ledger decode layers (bounds/credentials/Map Value/dedup). *)
-    assert_source_map_counts json ~mapped:103 ~retained:103;
+       ledger decode layers (bounds/credentials/Map Value/dedup). S1
+       validation re-pin: the fail-closed tag checks add five more
+       generated names (txout/addr tag pairs, cred_script), 103 -> 108. *)
+    assert_source_map_counts json ~mapped:108 ~retained:108;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -400,8 +402,10 @@ let test_representative_evidence _ =
       assert_bool "FC05 association retains source goals" (List.length (json_list "source_goals" association) > 0)) associations;
     assert_bounds json [ "tx_signatory", 8; "tx_redeemer_int", 1; "claim_tag", 1;
                          "cancel_tag", 1; "selected_claim", 1; "selected_cancel", 1 ];
-    (* S1 ABI migration: fc05 carries the paid leg (see fc01 note). *)
-    assert_source_map_counts json ~mapped:126 ~retained:123;
+    (* S1 ABI migration: fc05 carries the paid leg (see fc01 note). S1
+       validation re-pin: fail-closed tag checks add five generated names
+       (txout/addr tag pairs, cred_script), 126/123 -> 131/128. *)
+    assert_source_map_counts json ~mapped:131 ~retained:128;
     assert_unavailable_reason json
   in
   with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));

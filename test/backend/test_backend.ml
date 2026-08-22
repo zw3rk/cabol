@@ -1317,8 +1317,10 @@ let test_w11_cost_envelope _ =
      S1 validation re-pin (2026-08-22): the W6-003 paid leg now dedups
      byte-identical outputs (Set parity with the fragment walk and the
      kernel reference model — PEqualsData seen-list as a fourth fold
-     accumulator), measured 43,001. New cap = measurement + ~10%. *)
-  let cap_vault_s3_claim = 47_400 in
+     accumulator) and fails closed on wrong-tag TxOut/Address/Credential
+     Constrs (tag equality checks before any field is projected);
+     measured 48,115 across both changes. New cap = measurement + ~10%. *)
+  let cap_vault_s3_claim = 53_000 in
   let measure name cap (out : Compile.compile_outcome) =
     match out.artifacts with
     | None -> assert_failure (name ^ ": expected compile artifacts")
