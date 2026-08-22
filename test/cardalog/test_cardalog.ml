@@ -3882,6 +3882,37 @@ let test_surface_mode_host_fold_directive _ =
   assert_bool "explain honesty names the host-decided outcome"
     (contains_substr tree "HOST folds the sum")
 
+(** {1 S4 routing pin — the old fixture-residual comment marker does not
+    reroute}
+
+    The legacy `% mode: fixture` comment (the marker the scanner once used to
+    detect FIXTURE-RESIDUAL mode) is inert comment text for ROUTING: a source
+    carrying it must take exactly the same route as the same source without
+    it, so both compiles produce identical artifacts. Routing is
+    parsed-state only — a [MODE] pragma is a parsed statement; comment text
+    can never select a lowering (adversarial review S4). This pins the
+    all-Cardano policy shape, the one the old contains-sniff could flip from
+    the canonical policy route to the scanner. *)
+let test_surface_fixture_mode_comment_does_not_reroute _ =
+  let source = "tx_signer_count(2,a1,a2,a3).\n:- residual_sc.\n" in
+  let bare = Surface.compile source in
+  let commented = Surface.compile (source ^ "% mode: fixture\n") in
+  (match bare.artifacts, commented.artifacts with
+   | Some bare_arts, Some commented_arts ->
+       (* Same route → the canonical policy stamp and the exact same artifact
+          (identical UPLC, text, fingerprint, source map). *)
+       assert_equal ~msg:"comment marker must not change the residual mode"
+         bare_arts.residual_mode commented_arts.residual_mode;
+       assert_equal ~msg:"comment marker must not change the artifact"
+         bare_arts commented_arts;
+       assert_equal ~msg:"canonical policy stamp" (Some Backend_artifacts.Residual)
+         bare_arts.residual_mode;
+       assert_equal "[RESIDUAL-SC]"
+         (Backend_artifacts.cli_stamp_of_option bare_arts.residual_mode)
+   | _ ->
+       assert_failure
+         "fixture-mode comment pin: both compiles must produce artifacts")
+
 (** {1 S3/grammar-routing regression — a typed Datalog source gets its own
     error, not the line grammar's}
 
@@ -5418,13 +5449,18 @@ let test_w11_b_surface_signer_count _ =
     (Eval_reference.is_failure ev_one);
   assert_bool "W11-B count ignores unauthorized signer"
     (Eval_reference.is_failure ev_unauthorized);
+  (* The old `% mode: fixture` comment marker must NOT reroute: routing is
+     parsed-directive-only (S4), so the commented source takes the same
+     canonical policy route as the bare source above — the marker is inert
+     comment text (see the routing pin [test_surface_fixture_mode_comment_
+     does_not_reroute]). *)
   let fixture_out = Surface.compile (source ^ "% mode: fixture\n") in
   match fixture_out.artifacts with
-  | None -> assert_failure "W11-B fixture-residual count artifacts"
+  | None -> assert_failure "W11-B comment-marked count artifacts"
   | Some fixture_arts ->
-      assert_equal (Some Backend_artifacts.Fixture_residual)
+      assert_equal (Some Backend_artifacts.Residual)
         fixture_arts.residual_mode;
-      assert_equal "[FIXTURE-RESIDUAL]"
+      assert_equal "[RESIDUAL-SC]"
         (Backend_artifacts.cli_stamp_of_option fixture_arts.residual_mode)
 
 let test_w11_b_surface_signer_count_validation _ =
@@ -8104,6 +8140,8 @@ let suite =
          >:: test_surface_compile_with_context_rule_without_threshold;
          "S4 MODE HOST-FOLD pragma (no comment sniffing)"
          >:: test_surface_mode_host_fold_directive;
+         "S4 routing pin: fixture-residual comment marker does not reroute"
+         >:: test_surface_fixture_mode_comment_does_not_reroute;
          "S3 typed Datalog sources get typed-grammar diagnostics"
          >:: test_surface_typed_datalog_routing_diagnostics;
          "NEW-1 oversized integer literals are located errors"
