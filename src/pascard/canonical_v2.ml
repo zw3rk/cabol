@@ -1,3 +1,13 @@
+(* CONTRACT-SPECIFIC MODULE (adv0821 S3 fence — do not generalize).
+
+   The V2 surface here admits exactly the canonical flagship shapes — the
+   FC01 claim, the FC03 threshold, and the FC05 recovery vault — checked
+   against strict token-walk alignments over those fixed sources. It is a
+   recognizer for those [flagship] shapes plus their typed lowering, not a
+   general PasCard compiler; the general route is the V1 surface
+   ([Smoke.compile_program]). [compile_source]/[compile_file] below are
+   reached only via the explicit [--language-version 2] CLI surface. *)
+
 module S = Surface_ast
 module P = Pascore
 module F = Cabol_backend.Residual_sc_fragment

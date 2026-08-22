@@ -565,10 +565,26 @@ let resolve_impl (program : S.program) =
 
 let resolve program =
   try resolve_impl program with
-  | _ ->
+  | Failure message ->
+      (* adv0821 S6: a [Failure] escaping the resolver carries the real
+         complaint (grammar [failwith]s name their policy and location).
+         Report that message at the program span instead of collapsing every
+         exception into one contentless code. *)
       Error
-        [ diagnostic "PASC-P3-E999" program.S.span
-            "internal P3 resolution failure; no typed program was produced" ]
+        [ diagnostic "PASC-P3-E998" program.S.span
+            (Printf.sprintf "P3 resolution failed: %s" message) ]
+  | exn ->
+      (* Any other exception is an internal error of the resolver, not a
+         defect of the source: it gets the honest internal series
+         [PASC-P3-I999] (distinct from the E-series parse/refusal codes) and
+         carries the exception payload so the report is actionable rather
+         than a contentless E999 that pretends the source was parsed. *)
+      Error
+        [ diagnostic "PASC-P3-I999" program.S.span
+            (Printf.sprintf
+               "internal P3 resolution error (%s); no typed program was \
+                produced — this is a resolver bug, not a source error"
+               (Printexc.to_string exn)) ]
 
 let v2_diagnostic ?related code primary message : S.diagnostic =
   { code; primary; message; related }

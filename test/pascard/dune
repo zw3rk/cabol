@@ -11,6 +11,8 @@
  (deps
   ../../src/pascard/pascard_main.exe
   fake_pluc.sh
+  ../../src/pascard/parser.mly
+  ../../src/pascard/parser.conflicts
   (glob_files fixtures/*.pascard)
   (glob_files ../../examples/pascard/*.pascard))
  (package cabol))

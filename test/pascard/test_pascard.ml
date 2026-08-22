@@ -2,7 +2,12 @@
 
     Asserts the product-track package can produce UPLC artifacts via
     [Pascard.compile_smoke] / [Pascard.compile_program] with no
-    Error-severity diagnostics (except intentional lower failures). *)
+    Error-severity diagnostics (except intentional lower failures).
+
+    pluc-dependent cost/blueprint evidence is availability-guarded: without
+    [pluc] on PATH those assertions skip. Export [CABOL_REQUIRE_PLUC=1] to
+    turn every such skip into a failure (CI lanes that own cost evidence
+    must not lose it silently to a missing binary) — see [pluc_skip]. *)
 
 open OUnit2
 open Cabol_backend
@@ -22,9 +27,22 @@ let contains_substr hay needle =
     via pluc flat-encode) and [pascardStub:false] are only guaranteed when
     this is true — so pluc-dependent test assertions must be skipped (not
     failed) on machines without pluc. Honesty: do not assert pluc-only
-    results without pluc. *)
+    results without pluc.
+
+    CABOL_REQUIRE_PLUC=1 (adv0821 S7): export it and every pluc skip below
+    becomes a FAILURE instead. Default stays availability-guarded so a
+    pluc-less machine keeps a green suite; a CI lane that owns cost evidence
+    sets the variable and cannot silently lose it to a missing binary. *)
 let pluc_on_path () =
   Sys.command "command -v pluc >/dev/null 2>&1" = 0
+
+(** Skip when pluc is absent — or FAIL when [CABOL_REQUIRE_PLUC=1] demands
+    the cost evidence unconditionally. Use for every guarded pluc skip. *)
+let pluc_skip reason =
+  match Sys.getenv_opt "CABOL_REQUIRE_PLUC" with
+  | Some value when value = "1" ->
+      assert_failure ("CABOL_REQUIRE_PLUC=1 but " ^ reason)
+  | _ -> skip_if true reason
 
 let assert_artifacts_ok ~label (out : Compile.compile_outcome) =
   (match out.artifacts with
@@ -6442,7 +6460,7 @@ let test_cost_report_pluc_ledger_costs _ =
   assert_artifacts_ok ~label:"pluc cost stub compile" out;
   let report = Pascard.cost_report_json out in
   if not (pluc_on_path ()) then
-    skip_if true "pluc not on PATH — text-chars honesty covered elsewhere"
+    pluc_skip "pluc not on PATH — text-chars honesty covered elsewhere"
   else begin
     assert_bool "pluc cost report unit pluc-exunits"
       (contains_substr report "\"unit\":\"pluc-exunits\"");
@@ -8235,7 +8253,7 @@ let test_blueprint_real_compiled_code_hex _ =
                  hl)
               (hl > 0)
           else
-            skip_if true
+            pluc_skip
               "pluc not on PATH: compiledCode hex deferred (honest stub)");
       let stub_key = "pascardStub\":true" in
       let sn = String.length stub_key in
@@ -9569,45 +9587,55 @@ let test_w11b_signer_count_token_validation _ =
       "require-tx-value-paid-to";
     ]
   in
+  (* adv0821 S3 dispatch change: an UNQUOTED reserved structural token still
+     fails closed — it does not lex as a PKH, so the grammar rejects it and
+     the residual scanner's "reserved" refusal (via the parse-error branch)
+     is the report. A QUOTED reserved word, however, is an explicit signer
+     literal: the real grammar accepts the STRING token, and the general
+     compiler route (which now owns acceptance) compiles the signer bytes
+     exactly as written. The old fixture-first dispatch let the scanner's
+     line-DSL blacklist veto grammar-accepted sources; that veto is gone. *)
   List.iter
     (fun token ->
-      List.iter
-        (fun rendered ->
-          assert_signer_count_error
-            ~source:
-              (Printf.sprintf
-                 "program M\nrequire-tx-signer-count 1 %s\naccept\n"
-                 rendered)
-            ~message:"reserved")
-        [ token; "\"" ^ token ^ "\"" ])
+      assert_signer_count_error
+        ~source:
+          (Printf.sprintf "program M\nrequire-tx-signer-count 1 %s\naccept\n"
+             token)
+        ~message:"reserved")
     reserved;
   List.iter
     (fun token ->
-      List.iter
-        (fun rendered ->
-          assert_public_residual_error
-            ~source:
-              (Printf.sprintf "program S\nrequire-tx-signed-by %s\naccept\n"
-                 rendered)
-            ~message:"reserved")
-        [ token; "\"" ^ token ^ "\"" ])
+      let out =
+        Pascard.compile_source
+          (Printf.sprintf "program M\nrequire-tx-signer-count 1 \"%s\"\naccept\n"
+             token)
+      in
+      assert_bool
+        (Printf.sprintf "quoted reserved %S compiles as explicit signer bytes"
+           token)
+        (out.artifacts <> None))
+    reserved;
+  List.iter
+    (fun token ->
+      assert_public_residual_error
+        ~source:
+          (Printf.sprintf "program S\nrequire-tx-signed-by %s\naccept\n" token)
+        ~message:"reserved")
     [
       "require-tx-signed-by";
       "require-tx-signer-count";
       "require-tx-lower-bound";
       "require-tx-value-paid-to";
     ];
+  (* Quoted operators likewise: explicit signer bytes via the grammar's
+     STRING token, compiled by the general route. *)
   List.iter
     (fun token ->
-      List.iter
-        (fun rendered ->
-          assert_signer_count_error
-            ~source:
-              (Printf.sprintf
-                 "program M\nrequire-tx-signer-count 1 %s\naccept\n"
-                 rendered)
-            ~message:"operator")
-        [ token; "\"" ^ token ^ "\"" ])
+      assert_signer_count_error
+        ~source:
+          (Printf.sprintf "program M\nrequire-tx-signer-count 1 %s\naccept\n"
+             token)
+        ~message:"operator")
     [
       "=";
       "<>";
@@ -10024,6 +10052,288 @@ let test_pc_id02_canonical_non_spending_fails_closed _ =
          contains_substr (String.lowercase_ascii diagnostic.message) "spending")
        out.diagnostics)
 
+(* ------------------------------------------------------------------ *)
+(* Adversarial review 2026-08-21, wave-2c: hex diagnostics, parse-error *)
+(* priority, host/chain value agreement, general route first refusal.   *)
+(* ------------------------------------------------------------------ *)
+
+(** adv0821 S6: the public [compile_program] must never raise on bad input.
+    A [require-tx-redeemer-sha256] leg with a non-hex or odd-length digest
+    used to escape as raw [Failure "int_of_string"] /
+    [Invalid_argument "…odd length"]; it is now a returned [PC-LOWER]
+    diagnostic naming the digest. *)
+let test_adv0821w2c_hex_digest_diagnostic_not_raise _ =
+  List.iter
+    (fun digest ->
+      let src =
+        Printf.sprintf "program H\nrequire-tx-redeemer-sha256 %s\naccept\n"
+          digest
+      in
+      match Pascard.Parse.of_string src with
+      | Error m -> assert_failure ("hex diagnostic parse: " ^ m)
+      | Ok prog ->
+          (* No exception may escape the public API. *)
+          let out = Pascard.compile_program prog in
+          assert_bool (digest ^ ": no artifacts") (out.artifacts = None);
+          assert_bool
+            (digest ^ ": located lower error names the hex defect")
+            (List.exists
+               (fun (d : Diagnostic.t) ->
+                  d.Diagnostic.code = "PC-LOWER"
+                  && contains_substr
+                       (String.lowercase_ascii d.Diagnostic.message)
+                       "not valid hex")
+               out.diagnostics))
+    [ "zz"; "abc"; "zzzz" ];
+  (* Through the full [compile_source] route the same program reports the
+     general route's diagnostic (the scanner's opinion may ride along as a
+     secondary, never replace it). *)
+  let out =
+    Pascard.compile_source
+      "program H\nparams ctx\nrequire-tx-redeemer-sha256 zz\naccept\n"
+  in
+  assert_bool "hex defect via compile_source: no artifacts"
+    (out.artifacts = None);
+  assert_bool "hex defect via compile_source: names the hex defect"
+    (List.exists
+       (fun (d : Diagnostic.t) ->
+         contains_substr (String.lowercase_ascii d.Diagnostic.message) "hex")
+       out.diagnostics)
+
+(** adv0821 review (parse errors replaced by scanner opinion): a REAL
+    grammar error used to be reported as the line-scanner's complaint about
+    an earlier line the real grammar accepts. The grammar's [PC-PARSE]
+    diagnostic must win when the scanner's complaint line is EARLIER than
+    the grammar's failure line; the scanner's opinion rides along as a
+    note. *)
+let test_adv0821w2c_parse_error_priority _ =
+  let src =
+    String.concat "\n"
+      [ "program ScannerOpinion";
+        "params ctx";
+        "let x = 1";
+        "require-tx-signed-by ben";
+        "garble nonsense";
+        "accept";
+        "" ]
+  in
+  let out = Pascard.compile_source src in
+  assert_bool "scanner opinion: no artifacts" (out.artifacts = None);
+  (match
+     List.find_opt
+       (fun (d : Diagnostic.t) -> d.Diagnostic.code = "PC-PARSE")
+       out.diagnostics
+   with
+   | None ->
+       assert_failure "grammar error must be reported as PC-PARSE, not replaced"
+   | Some d ->
+       assert_bool
+         ("PC-PARSE carries the grammar-route location (not the scanner's \
+          line 3): " ^ d.message)
+         (contains_substr d.message "line");
+       assert_bool "PC-PARSE is the primary diagnostic"
+         (match out.diagnostics with first :: _ -> first == d | [] -> false);
+       assert_bool "scanner opinion attached as a note"
+         (List.exists
+            (fun note -> contains_substr note "line-scanner")
+            d.notes));
+  (* Scanner-shaped failures keep the scanner's verdict: a malformed MODE
+     directive inside an otherwise residual program is the scanner's own
+     language. *)
+  assert_public_residual_error
+    ~source:"program V\nmode nonsense\nrequire-tx-signed-by ben\naccept\n"
+    ~message:"MODE"
+
+(** adv0821 host/chain fork: [Host_eval] compared only the lovelace halves
+    of [require-value-leq], silently accepting multi-asset programs the
+    chain rejects (the lower folds the statement through the kernel's full
+    [Value.leq]). The host now builds and compares the same
+    [Cabol_kernel.Value.t] pair, so it agrees with the chain on the full
+    structure — lovelace AND every asset class. *)
+let test_adv0821w2c_host_value_leq_full_structure _ =
+  (* Multi-asset FAIL (token need 5 > have 2 while lovelace 5 <= 10): the
+     chain rejects; the host must reject too, not fail open. *)
+  (match Pascard.Host_eval.eval_program (Pascard.value_leq_fail ()) with
+   | Ok (Pascard.Host_eval.Reject _) -> ()
+   | Ok Pascard.Host_eval.Accept ->
+       assert_failure "multi-asset value_leq_fail must reject on the host"
+   | Error m -> assert_failure ("host value_leq_fail: " ^ m));
+  (* Multi-asset OK: both halves satisfied. *)
+  (match Pascard.Host_eval.eval_program (Pascard.value_leq_ok ()) with
+   | Ok Pascard.Host_eval.Accept -> ()
+   | Ok (Pascard.Host_eval.Reject _) ->
+       assert_failure "value_leq_ok must accept on the host"
+   | Error m -> assert_failure ("host value_leq_ok: " ^ m));
+  (* Lovelace-only failure unchanged. *)
+  (match
+     Pascard.Host_eval.eval_program (Pascard.lovelace_leq_fail ~message:"m" ())
+   with
+  | Ok (Pascard.Host_eval.Reject _) -> ()
+  | _ -> assert_failure "lovelace-only failure still rejects");
+  (* An asset present in NEED but absent from HAVE must reject (never be
+     silently zero-compared away). *)
+  let missing_asset =
+    program_with_body
+      (Pascard.Ast.Seq
+         ( Pascard.Ast.RequireValueLeq
+             {
+               need_lovelace = 0;
+               have_lovelace = 0;
+               need_assets = [ ("policyA", "tok", 1) ];
+               have_assets = [];
+               message = "missing-asset";
+             },
+           Pascard.Ast.Accept ))
+  in
+  (match Pascard.Host_eval.eval_program missing_asset with
+   | Ok (Pascard.Host_eval.Reject "missing-asset") -> ()
+   | _ -> assert_failure "missing need-asset must reject");
+  (* The chain side is unchanged: the lower folds the same statement through
+     [Value.leq] at lower time, so the reject artifact still compiles. *)
+  assert_artifacts_ok ~label:"value_leq_fail still compiles (reject path)"
+    (Pascard.compile_program (Pascard.value_leq_fail ()))
+
+(** adv0821 S3 (dispatch honesty) + determinism pin: the general compiler
+    route gets FIRST refusal. The legacy FC01 residual shape compiles
+    byte-identically through the general route and through the full source
+    route (the typed fast-path that used to intercept fixture literals is
+    gone) — the fingerprint identity is the determinism pin for the reorder
+    and the parse-once/lower-once happy path. *)
+let test_adv0821w2c_general_route_first_refusal _ =
+  let via_source = Pascard.compile_source pc_id02_fc01_legacy_source in
+  assert_artifacts_ok ~label:"legacy FC01 via source route" via_source;
+  let via_general =
+    match Pascard.Parse.of_string pc_id02_fc01_legacy_source with
+    | Error m -> assert_failure ("general route parse: " ^ m)
+    | Ok p -> Pascard.compile_program p
+  in
+  assert_artifacts_ok ~label:"legacy FC01 via general route" via_general;
+  (match (via_source.artifacts, via_general.artifacts) with
+   | Some a, Some b ->
+       assert_equal ~msg:"source route == general route (uplc_text)"
+         a.uplc_text b.uplc_text;
+       assert_equal ~msg:"source route == general route (fingerprint)"
+         a.build_fingerprint b.build_fingerprint
+   | _ -> assert_failure "expected artifacts on both routes");
+  (* The canonical Wirth FC01/FC03 shapes compile through the general route
+     (previously intercepted by the fixture-value fast-path). *)
+  assert_artifacts_ok ~label:"canonical FC01 via general route"
+    (Pascard.compile_source pc_id02_fc01_source);
+  assert_artifacts_ok ~label:"canonical FC03 via general route"
+    (Pascard.compile_source pc_id02_fc03_source);
+  (* Mixed scalar+cardano program: the general route's refusal is PRIMARY
+     ([PC-LOWER] names the canonical-predicate shape rule); the scanner's
+     opinion is kept as a secondary diagnostic, never swapped in front. *)
+  let out =
+    Pascard.compile_source
+      "program Mixed\nrequire-eq 1 1\nrequire-tx-signed-by alice\naccept\n"
+  in
+  assert_bool "mixed source: no artifacts" (out.artifacts = None);
+  (match out.diagnostics with
+   | first :: _ ->
+       assert_bool "mixed source: general PC-LOWER diagnostic is primary"
+         (first.Diagnostic.code = "PC-LOWER"
+          && contains_substr
+               (String.lowercase_ascii first.Diagnostic.message)
+               "requirements")
+   | [] -> assert_failure "mixed source: expected diagnostics");
+  assert_bool "mixed source: scanner opinion kept as secondary"
+    (List.exists
+       (fun (d : Diagnostic.t) -> d.Diagnostic.code = "PC-RESIDUAL-SC")
+       out.diagnostics);
+  (* The FC05 recovery vault still compiles: a contract-specific route that
+     runs only AFTER the general route has refused. *)
+  let vault_src =
+    In_channel.with_open_text
+      (Filename.concat examples_dir "canonical_recovery_vault.pascard")
+      In_channel.input_all
+  in
+  assert_artifacts_ok ~label:"FC05 vault still compiles (post-refusal route)"
+    (Pascard.compile_source vault_src)
+
+(** adv0821 Menhir hygiene: this menhir (20240715) has NO [%expect]
+    directive — that is a bison/happy feature, and writing it into the
+    grammar is a build error — so the conflict count is pinned the
+    repo-convention way instead: the TRUE per-conflict explanation is
+    committed at [src/pascard/parser.conflicts] (force-added past the
+    [*.conflicts] gitignore; the stale 2-entry copy it replaces claimed a
+    conflict set this grammar no longer has), and this test regenerates
+    the explanation with the same menhir the build uses and FAILS when the
+    grammar's conflict set drifts from the committed state (26/26
+    shift/reduce conflicts resolved, 16 conflict states, zero
+    reduce/reduce). Resolving the conflicts outright remains the open
+    follow-up; until then this pin makes any drift loud. *)
+let test_adv0821w2c_menhir_conflicts_pinned _ =
+  let read_file path =
+    let ic = open_in path in
+    let n = in_channel_length ic in
+    let s = really_input_string ic n in
+    close_in ic;
+    s
+  in
+  let conflict_entries text =
+    String.split_on_char '\n' text
+    |> List.fold_left
+         (fun acc line ->
+           acc
+           +
+           if String.length line >= 11 && String.sub line 0 11 = "** Conflict"
+           then 1 else 0)
+         0
+  in
+  let committed = read_file "../../src/pascard/parser.conflicts" in
+  let committed_entries = conflict_entries committed in
+  assert_bool
+    (Printf.sprintf
+       "committed parser.conflicts documents the 16 known conflict states \
+        (found %d — regenerate with: menhir --table --explain parser.mly)"
+       committed_entries)
+    (committed_entries = 16);
+  (* Regenerate with the build's menhir and compare against the pin. *)
+  let grammar = read_file "../../src/pascard/parser.mly" in
+  let tmp = Filename.temp_file "pascard_conflicts_" ".mly" in
+  let write path text =
+    let oc = open_out path in
+    output_string oc text;
+    close_out oc
+  in
+  write tmp grammar;
+  let conflicts_path = Filename.remove_extension tmp ^ ".conflicts" in
+  let summary_path = tmp ^ ".summary" in
+  let cleanup () =
+    (try Sys.remove tmp with Sys_error _ -> ());
+    (try Sys.remove conflicts_path with Sys_error _ -> ());
+    (try Sys.remove summary_path with Sys_error _ -> ())
+  in
+  Fun.protect ~finally:cleanup (fun () ->
+      let cmd =
+        Printf.sprintf "menhir --table --explain %s > %s 2>&1"
+          (Filename.quote tmp) (Filename.quote summary_path)
+      in
+      match Sys.command cmd with
+      | exit_code when exit_code <> 0 ->
+          assert_failure
+            ("menhir regeneration failed (exit " ^ string_of_int exit_code
+             ^ ") — is the menhir that built this project on PATH?")
+      | _ ->
+          let regenerated = read_file conflicts_path in
+          let regenerated_entries = conflict_entries regenerated in
+          assert_bool
+            (Printf.sprintf
+               "grammar conflict set drifted: committed %d conflict states, \
+                regenerated %d — update src/pascard/parser.conflicts \
+                (menhir --table --explain parser.mly) in the same commit"
+               committed_entries regenerated_entries)
+            (regenerated_entries = committed_entries);
+          let summary = read_file summary_path in
+          assert_bool "26 shift/reduce conflicts are the pinned count"
+            (contains_substr summary
+               "26 shift/reduce conflicts were arbitrarily resolved");
+          assert_bool "no reduce/reduce conflicts are tolerated"
+            (not
+               (contains_substr summary
+                  "reduce/reduce conflicts were arbitrarily resolved")))
+
 let pc_id03_legacy_source =
   "program LegacyAliases\n\
    require-tx-signed-by \"a1\"\n\
@@ -10133,46 +10443,59 @@ let test_pc_id03_legacy_matches_canonical_eval _ =
     canonical_fc03 legacy_fc03 (fc03_data [ "a1" ])
 
 let test_pc_id03_legacy_controls_stay_compatible _ =
-  let assert_legacy_error ~source ~message =
+  (* adv0821 S3 dispatch change: the general compiler route now owns
+     acceptance. Cases the old fixture-first dispatch refused only via the
+     residual scanner's line-DSL scaffold rules — but that the REAL grammar
+     accepts — now compile: a missing trailing [accept] is auto-appended by
+     the documented grammar post-pass, a quoted signer with whitespace or
+     an embedded quote is an explicit STRING literal, and an inline [//]
+     comment is ignored like [#]. The refusals below remain refusals and
+     are reported with the general route's [PC-LOWER] primary (the
+     scanner's opinion, when it has one, rides along as a secondary). *)
+  let assert_refused ~source ~message =
     let out = Pascard.compile_source source in
-    assert_equal None out.artifacts;
+    assert_bool ("legacy control still refused: " ^ message)
+      (out.artifacts = None);
     assert_bool ("legacy control diagnostic: " ^ message)
       (List.exists
          (fun (diagnostic : Diagnostic.t) ->
-           diagnostic.code = "PC-RESIDUAL-SC"
-           && contains_substr
-                (String.lowercase_ascii diagnostic.message)
-                (String.lowercase_ascii message))
+           contains_substr
+             (String.lowercase_ascii diagnostic.message)
+             (String.lowercase_ascii message))
          out.diagnostics)
   in
-  assert_legacy_error
-    ~source:"program MissingAccept\nrequire-tx-signed-by alice\n"
-    ~message:"accept";
-  assert_legacy_error
+  let assert_compiles ~label ~source =
+    assert_artifacts_ok ~label:(label ^ " (general route)") 
+      (Pascard.compile_source source)
+  in
+  (* Still refused (general route primary; scanner secondary where it has
+     an opinion). *)
+  assert_refused
     ~source:"program RejectTerminal\nrequire-tx-signed-by alice\nreject\n"
     ~message:"reject";
-  assert_legacy_error
+  assert_refused
     ~source:
       "program WrongPurpose\npurpose minting\nrequire-tx-signed-by alice\n\
        accept\n"
     ~message:"purpose";
-  assert_legacy_error
+  assert_refused
     ~source:
       "program MixedCompatibility\nrequire-tx-signed-by alice\n\
        require-eq 1 1\naccept\n"
-    ~message:"unknown line";
-  assert_legacy_error
+    ~message:"accept";
+  (* Now compile through the general route (grammar-accepted shapes the
+     scanner's line-DSL rules used to veto). *)
+  assert_compiles ~label:"missing trailing accept auto-appended"
+    ~source:"program MissingAccept\nrequire-tx-signed-by alice\n";
+  assert_compiles ~label:"quoted signer with whitespace"
     ~source:
-      "program QuotedWhitespace\nrequire-tx-signed-by \"alice bob\"\naccept\n"
-    ~message:"malformed residual require";
-  assert_legacy_error
+      "program QuotedWhitespace\nrequire-tx-signed-by \"alice bob\"\naccept\n";
+  assert_compiles ~label:"quoted signer with embedded quote"
     ~source:
-      "program OppositeQuote\nrequire-tx-signed-by \"alice'bob\"\naccept\n"
-    ~message:"malformed quoting";
-  assert_legacy_error
+      "program OppositeQuote\nrequire-tx-signed-by \"alice'bob\"\naccept\n";
+  assert_compiles ~label:"inline // comment ignored"
     ~source:
       "program InlineComment\nrequire-tx-signed-by alice // note\naccept\n"
-    ~message:"malformed residual require"
 
 let test_pc_id03_legacy_comments_and_quoted_delimiters _ =
   let quoted_source =
@@ -10326,15 +10649,13 @@ let test_pc_id01_malformed_scaffolding_fails_closed _ =
       ( "residual before program",
         "require-tx-signed-by alice\nprogram S\naccept\n",
         "program" );
-      ( "bare params",
-        "program S\nparams\nrequire-tx-signed-by alice\naccept\n",
-        "params" );
-      ( "extra params token",
-        "program S\nparams ctx extra\nrequire-tx-signed-by alice\naccept\n",
-        "params" );
-      ( "wrong params name",
-        "program S\nparams other\nrequire-tx-signed-by alice\naccept\n",
-        "params" );
+      (* "bare params" and "wrong params name" moved out of this refusal
+         list: both are grammar-accepted ([params] defaults to ["ctx"]; a
+         single differently-named param is one opaque parameter), so the
+         general compiler route (adv0821 S3: first refusal) now compiles
+         them — pinned below. "extra params token" also moved out: still
+         fails closed, but as a [PC-PARSE] grammar refusal (pinned
+         below). *)
       ( "duplicate params",
         "program S\nparams ctx\nparams ctx\nrequire-tx-signed-by alice\naccept\n",
         "params" );
@@ -10372,9 +10693,9 @@ let test_pc_id01_malformed_scaffolding_fails_closed _ =
       ( "purpose proposing rejected",
         "program S\npurpose proposing\nrequire-tx-signed-by alice\naccept\n",
         "purpose" );
-      ( "missing accept",
-        "program S\nrequire-tx-signed-by alice\n",
-        "accept" );
+      (* "missing accept" moved out: the grammar's documented post-pass
+         appends the trailing [accept] for Cardano predicates, so the
+         general route compiles it (pinned below with the other flips). *)
       ( "extra accept token",
         "program S\nrequire-tx-signed-by alice\naccept extra\n",
         "accept" );
@@ -10395,7 +10716,34 @@ let test_pc_id01_malformed_scaffolding_fails_closed _ =
       with exn ->
         assert_failure
           (Printf.sprintf "%s: %s" label (Printexc.to_string exn)))
-    cases
+    cases;
+  (* A missing trailing [accept] is auto-appended by the grammar's
+     documented post-pass — the general route compiles it. *)
+  assert_artifacts_ok ~label:"missing trailing accept auto-appended"
+    (Pascard.compile_source "program S\nrequire-tx-signed-by alice\n");
+  (* adv0821 S3 pin: bare [params] (grammar default ["ctx"]) plus residual
+     legs now compiles through the general route — the scanner's scaffold
+     rule no longer vetoes a grammar-accepted program. *)
+  assert_artifacts_ok ~label:"bare params defaults ctx via general route"
+    (Pascard.compile_source
+       "program S\nparams\nrequire-tx-signed-by alice\naccept\n");
+  (* A single differently-named parameter is equally grammar-accepted
+     ([params other] = one opaque param named "other") and compiles. *)
+  assert_artifacts_ok ~label:"params other compiles via general route"
+    (Pascard.compile_source
+       "program S\nparams other\nrequire-tx-signed-by alice\naccept\n");
+  (* Two-or-more params flip the grammar into a body context that does not
+     accept residual legs: still fails closed, now reported by the real
+     grammar ([PC-PARSE]) rather than the scanner's scaffold rule. *)
+  let extra =
+    Pascard.compile_source
+      "program S\nparams ctx extra\nrequire-tx-signed-by alice\naccept\n"
+  in
+  assert_bool "extra params still fails closed" (extra.artifacts = None);
+  assert_bool "extra params is a grammar-route refusal"
+    (List.exists
+       (fun (d : Diagnostic.t) -> d.Diagnostic.code = "PC-PARSE")
+       extra.diagnostics)
 
 let test_pc_id01_residual_purpose_override_fails_closed _ =
   let source =
@@ -10496,6 +10844,16 @@ let suite =
          >:: test_adv0821_s6_always_accept_mix_located;
          "adv0821 S4: MODE directive selects the stamp, comments do not"
          >:: test_adv0821_s4_mode_directive_not_comments;
+         "adv0821w2c S6: bad redeemer-sha256 hex is a returned diagnostic"
+         >:: test_adv0821w2c_hex_digest_diagnostic_not_raise;
+         "adv0821w2c: grammar error wins over earlier scanner opinion"
+         >:: test_adv0821w2c_parse_error_priority;
+         "adv0821w2c: host require-value-leq compares the full Value"
+         >:: test_adv0821w2c_host_value_leq_full_structure;
+         "adv0821w2c S3: general route first refusal, identical artifacts"
+         >:: test_adv0821w2c_general_route_first_refusal;
+         "adv0821w2c: menhir conflict set pinned against parser.conflicts"
+         >:: test_adv0821w2c_menhir_conflicts_pinned;
          "W11-B signer-count token validation"
          >:: test_w11b_signer_count_token_validation;
 

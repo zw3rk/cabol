@@ -1,3 +1,15 @@
+(* CONTRACT-SPECIFIC MODULE (adv0821 S3 fence — do not generalize).
+
+   This is NOT a general PasCard compiler route: it recognizes exactly one
+   program, the FC05 canonical recovery vault
+   ([examples/pascard/canonical_recovery_vault.pascard] — beneficiary,
+   custodian, deadline 1000, minimum payout 40, Claim/Cancel redeemer
+   dispatch), re-derives its typed plan, and compiles that one plan through
+   the shared fragment builders. Anything else is refused by admission.
+   It runs in [Smoke.compile_parsed_source] only AFTER the general compiler
+   route has refused, never ahead of it. A general vesting surface would be
+   a language decision, not an edit here. *)
+
 module S = Surface_ast
 module P = Pascore
 module B = Surface_bridge
