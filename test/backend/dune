@@ -11,7 +11,11 @@
 (tests
  (names test_residual_sc_fragment)
  (modules test_residual_sc_fragment)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel ounit2 str)
+ ; cabol.parser is needed by the S1 cross-path parity test, which
+ ; compiles a real CABOL TX-VALID-FROM/TO lookup program to exercise
+ ; src/cps/transform_v3_helpers.ml bound_effective_endpoint.
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            cabol.parser ounit2 str)
  (package cabol))
 
 (tests

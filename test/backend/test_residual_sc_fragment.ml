@@ -4431,6 +4431,181 @@ let test_s1_paid_dedup_parity_across_walks _ =
        ~lower:100)
     ~accepts:true
 
+(** S1 validation item 1: ONE real-Plutus-encoded interval through BOTH
+    interval decoders, asserting they agree on the effective endpoint.
+
+    - the residual fragment walk ({!F.validity_starts_at_or_after}, i.e.
+      [validity_starts_at_or_after_core]): accepts a deadline D iff
+      D ≤ effective lower bound (closed t counts as t, strict as t+1);
+    - the CABOL path ([src/cps/transform_v3_helpers.ml
+      bound_effective_endpoint] behind FUNCTION TX-VALID-FROM / TO):
+      yields the effective endpoints as integers.
+
+    This is the regression test for the closure-polarity inversion
+    (fixed in af933d2c): before it, the two decoders disagreed on which
+    Closure tag was the closed bound, and only a cross-path test can see
+    that — each walk in isolation was self-consistent. The kernel host
+    reference (Sc_predicates.project_validity_lower_from_ctx) is asserted
+    alongside as the third, independent decode of the same bytes. The
+    fragment walk reads only the LOWER bound; the upper bound's
+    effective endpoint is asserted where the CABOL path reads it
+    (TX-VALID-TO: closed u stays u, strict u becomes u−1). *)
+let interval_lookup_source fn expected =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. s1-interval-parity-%s-%d.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-V PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-E PIC S9(18) USAGE COMP-5 VALUE %d.
+77 WS-OK PIC 9(1) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 C.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+   10 D.
+      15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION %s() TO WS-V.
+        COMPUTE WS-OK = FUNCTION EQ-INTEGER(WS-V, WS-E).
+        IF WS-OK = TRUE
+           ACCEPT
+        ELSE
+           REJECT
+        END-IF.
+
+END CONTRACT s1-interval-parity-%s-%d.
+|}
+    fn expected expected fn fn expected
+
+(** Compile the CABOL-path lookup program through the real pipeline
+    (parser → CPS transform → field analysis → backend) and evaluate it
+    against [ctx]; true iff the looked-up endpoint equals [expected]. *)
+let cabol_path_lookup_accepts ~fn ~expected ctx =
+  let code = interval_lookup_source fn expected in
+  let name = Printf.sprintf "s1-interval-parity-%s-%d" fn expected in
+  match Cabol_parser.Parse.parse_string ~filename:(name ^ ".cabol") code with
+  | Error err ->
+      assert_failure ("S1 parity parse: " ^ Cabol_parser.Parse.format_error err)
+  | Ok program ->
+      let cps = Cabol_cps.Transform.transform_program program in
+      let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
+      let input : Backend_input.t =
+        { program = cps;
+          source_files = [ { path = source_file; content = Some code } ];
+          field_strategy = Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None }
+      in
+      let out = Compile.compile_from_cps (config ()) input in
+      (match out.artifacts with
+       | None ->
+           assert_failure
+             (String.concat "\n"
+                (List.map Diagnostic.to_string out.diagnostics))
+       | Some arts ->
+           Eval_reference.is_unit_success
+             (Eval_reference.evaluate_validator_with_data arts ctx))
+
+let test_s1_interval_cross_path_parity _ =
+  let f = 100 and t = 200 in
+  (* ONE real interval per closure combination, embedded in ONE context
+     shape that BOTH decoders consume. The ScriptInfo carries a Just
+     datum: the CABOL linkage preamble decodes it, the fragment walk
+     only checks the Spending tag, so the same bytes serve both. *)
+  let with_range interval =
+    let empty = data_list [] in
+    let txinfo =
+      data_constr P.TxInfo.constr_tag
+        [ empty; empty; empty; data_i 0; empty; empty; empty; interval;
+          empty; empty; empty; empty; empty; empty; empty; empty ]
+    in
+    data_constr P.ScriptContext.constr_tag
+      [ txinfo; data_i 0;
+        data_constr P.ScriptInfo.spending_tag
+          [ data_constr 0 [ data_b "a4g-tx-id"; data_i 0 ];
+            data_constr P.Maybe.just_tag [ data_constr 0 [ data_i 0 ] ] ] ]
+  in
+  (* Fragment walk: fresh residual per deadline (the deadline is a
+     compile-time constant); accept iff deadline ≤ effective lower. *)
+  let fragment_accepts ~deadline interval =
+    let sc = scope () in
+    let done_f =
+      get (F.unit_success ~scope:sc ~site:(site "s1-parity-done" 95))
+    in
+    let validity =
+      get
+        (F.validity_starts_at_or_after ~scope:sc ~context_var:"ctx"
+           ~deadline ~site:(site "s1-parity-validity" 96)
+           ~reject:"S1 parity too early" ~success:done_f)
+    in
+    let arts, _ = assert_artifacts validity "s1-parity.uplc" in
+    Eval_reference.is_unit_success
+      (Eval_reference.evaluate_validator_with_data arts (with_range interval))
+  in
+  List.iter
+    (fun (lower_closed, upper_closed) ->
+      let interval =
+        s1_interval ~lower:f ~upper:t ~lower_closed ~upper_closed ()
+      in
+      let ctx = with_range interval in
+      let label =
+        Printf.sprintf "S1 cross-path parity (lower %s, upper %s)"
+          (if lower_closed then "closed" else "strict")
+          (if upper_closed then "closed" else "strict")
+      in
+      (* Expected effective endpoints (kernel interval.ml arithmetic). *)
+      let expected_from = if lower_closed then f else f + 1 in
+      let expected_to = if upper_closed then t else t - 1 in
+      (* CABOL path reports exactly the expected endpoints: accepting at
+         the value and rejecting at value+1 pins it sharply. *)
+      assert_bool
+        (label ^ ": CABOL TX-VALID-FROM = expected effective lower")
+        (cabol_path_lookup_accepts ~fn:"TX-VALID-FROM" ~expected:expected_from ctx);
+      assert_bool
+        (label ^ ": CABOL TX-VALID-FROM rejects expected+1")
+        (not
+           (cabol_path_lookup_accepts ~fn:"TX-VALID-FROM"
+              ~expected:(expected_from + 1) ctx));
+      assert_bool
+        (label ^ ": CABOL TX-VALID-TO = expected effective upper")
+        (cabol_path_lookup_accepts ~fn:"TX-VALID-TO" ~expected:expected_to ctx);
+      assert_bool
+        (label ^ ": CABOL TX-VALID-TO rejects expected+1")
+        (not
+           (cabol_path_lookup_accepts ~fn:"TX-VALID-TO"
+              ~expected:(expected_to + 1) ctx));
+      (* Parity: the fragment walk accepts D iff D ≤ the CABOL-reported
+         TX-VALID-FROM — same effective lower endpoint, same bytes. *)
+      assert_bool
+        (label ^ ": fragment accepts deadline = CABOL TX-VALID-FROM")
+        (fragment_accepts ~deadline:expected_from interval);
+      assert_bool
+        (label ^ ": fragment rejects deadline = CABOL TX-VALID-FROM + 1")
+        (not (fragment_accepts ~deadline:(expected_from + 1) interval));
+      (* And the kernel host reference decodes the same bytes to the
+         same effective lower bound. *)
+      (match Cabol_kernel.Sc_predicates.project_validity_lower_from_ctx ctx
+       with
+       | Ok n ->
+           assert_equal ~msg:(label ^ ": kernel reference effective lower")
+             ~printer:string_of_int expected_from n
+       | Error e -> assert_failure (label ^ ": kernel reference: " ^ e)))
+    [ (true, false); (false, false); (true, true); (false, true) ]
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -4438,6 +4613,8 @@ let suite =
          "S1 real shapes accept" >:: test_s1_real_shapes_accept;
          "S1 interval closure semantics" >::
          test_s1_interval_closure_semantics;
+         "S1 interval cross-path parity" >::
+         test_s1_interval_cross_path_parity;
          "S1 dedup agrees with reference model" >::
          test_s1_dedup_agrees_with_reference_model;
          "S1 paid dedup parity across walks" >::
