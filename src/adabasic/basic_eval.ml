@@ -432,10 +432,25 @@ let execute ?context declarations function_index (validator : Basic_core.validat
                     | Basic_core.Subtract -> integer Z.sub
                     | Basic_core.Multiply -> integer Z.mul
                     | Basic_core.Divide ->
+                        (* UPLC DivideInteger audit (2026-08-22, adversarial
+                           review item 3): the chain builtin is Haskell [div]
+                           — FLOOR division, rounds toward -∞
+                           (PlutusTx.Builtins.Internal: [divideInteger = coerce
+                           (div @Integer)]), so [divideInteger (-7) 2 = -4].
+                           zarith ≥1.13 redefined [Z.div] to TRUNCATE toward
+                           zero ([Z.div (-7) 2 = -3]; verified against the
+                           pinned zarith 1.14 z.mli, which says "truncated
+                           towards zero" — floor moved to [Z.fdiv]). Using
+                           [Z.div] here made AdaBasic's [/] disagree with the
+                           chain on every negative inexact division, so this
+                           is [Z.fdiv]: [fdiv (-7) 2 = -4], [fdiv 7 (-2) =
+                           -4], [fdiv (-7) (-2) = 3]. The AdaBasic surface
+                           exposes no quotient/rem/mod operators, so this is
+                           the only site in the division family. *)
                         (match left, right with
                         | Integer _, Integer b when Z.equal b Z.zero ->
                             fail trace e.span divide_by_zero "integer division by zero"
-                        | Integer a, Integer b -> finish (Integer (Z.div a b)) trace
+                        | Integer a, Integer b -> finish (Integer (Z.fdiv a b)) trace
                         | _ -> fail trace e.span malformed_core "division operand type")
                     | Basic_core.Equal | Basic_core.Not_equal ->
                         let equal = value_equal left right in

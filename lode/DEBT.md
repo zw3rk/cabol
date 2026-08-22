@@ -618,3 +618,37 @@ implementation file this backend lane must not touch.
 is deliberate and observable. Action for the PasCard lane: re-measure
 and re-pin the four ceilings (or gate the FC01 route on the walk's
 cheaper bounded variant) and restore the within-ceiling assertions.
+
+## Adversarial-review fixes, AdaBasic lane (2026-08-22)
+
+### DEBT-ABAS-SUB1: backend eval_reference integer-division family diverges from the chain
+
+Found during the AdaBasic Z.div audit (review item 3). Authoritative
+semantics (PlutusTx.Builtins.Internal): `divideInteger = div` (floor,
+toward -∞), `quotientInteger = quot` (truncate), `remainderInteger =
+rem` (sign of dividend), `modInteger = mod` (sign of DIVISOR). The
+pinned zarith 1.14 `Z.div` TRUNCATES toward zero (z.mli: "truncated
+towards zero"; verified `Z.div (-7) 2 = -3`; floor lives in `Z.fdiv`,
+verified `Z.fdiv (-7) 2 = -4`), and zarith 1.14 has no floor-mod
+(`(mod)` aliases `rem`). Against that:
+
+- `src/backend/eval_reference.ml:592-599` maps DivideInteger and
+  QuotientInteger BOTH to `Z.div` (truncate). QuotientInteger is
+  correct; **DivideInteger is wrong** — chain gives -4 for (-7)/2, the
+  in-tree evaluator gives -3.
+- `:604-607` maps ModInteger to `Z.rem` (sign of dividend). Chain
+  modInteger = Haskell mod (sign of divisor): `mod (-7) 2 = 1` vs
+  `Z.rem (-7) 2 = -1` — **wrong**.
+- The block comment at :587-591 ("UPLC truncates toward zero for ALL
+  four builtins"; "Z.div/Z.mod_ are floor semantics") is wrong in both
+  directions (wrong about UPLC and about the pinned zarith).
+
+AdaBasic's own surface exposes only `/` (Basic_core.Divide), fixed in
+this lane to `Z.fdiv` (floor = DivideInteger) with both-sign tests. The
+backend evaluator is shared by all FE eval/observation routes and is
+out of the AdaBasic lane's write scope — substrate lane action: switch
+DivideInteger to `Z.fdiv`, ModInteger to `a - b * Z.fdiv a b` (or an
+equivalent floor-mod), fix the comment, and add negative-operand pins.
+Until then, any UPLC artifact that actually applies DivideInteger or
+ModInteger to negative operands observes a truncated/remainder result
+in-tree that the chain would not produce.

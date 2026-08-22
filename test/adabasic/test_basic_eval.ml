@@ -425,12 +425,23 @@ let test_primitives_and_posix_ordering _ =
   let binary op left right =
     expr Basic_core.Integer (Basic_core.Binary (op, integer left, integer right))
   in
+  (* Division must follow UPLC DivideInteger = Haskell div (floor, toward
+     -∞): -7/3 = -3, -7/2 = -4, 7/-2 = -4, -7/-2 = 3. Truncation toward
+     zero (zarith's Z.div, -7/3 = -2) is the drift this pins out — the old
+     table pinned -7/3 = -2, i.e. the divergent behavior itself. *)
   List.iter
     (fun (op, left, right, result) -> check (binary op left right |> fun e ->
       expr Basic_core.Boolean
         (Basic_core.Binary (Basic_core.Equal, e, integer result))) true)
     [ Basic_core.Add, 2, -3, -1; Basic_core.Subtract, -2, 3, -5;
-      Basic_core.Multiply, -2, 3, -6; Basic_core.Divide, -7, 3, -2 ];
+      Basic_core.Multiply, -2, 3, -6;
+      Basic_core.Divide, -7, 3, -3;
+      Basic_core.Divide, -7, 2, -4;
+      Basic_core.Divide, 7, -2, -4;
+      Basic_core.Divide, -7, -2, 3;
+      Basic_core.Divide, 7, 2, 3;
+      Basic_core.Divide, -8, 2, -4;
+      Basic_core.Divide, 8, 2, 4 ];
   let unary op n result =
     check
       (expr Basic_core.Boolean
