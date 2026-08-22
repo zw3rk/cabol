@@ -4062,28 +4062,19 @@ let t12_assert_tx_outputs_compiles ~label ~need fx =
 
 (** T12: Tx.Outputs residual — full CEK accept (anti-theater bar).
 
-    The [c01_accept_fixture] (lovelace_have 10, so its single teaching TxOut
-    carries lovelace 10). The residual walks SC→TxInfo→outputs (incl.
-    [PUnListData]/ BE-009) at UPLC runtime and accepts when need 5 ≤ have 10
-    → unit success. Host projection returns [10] for this fixture (see
-    [test_t12_tx_outputs_host_projection_matches]). *)
+    The [c01_accept_fixture] (lovelace_have 10, so its single TxOut carries a
+    REAL chain-shaped Map Value with the Ada entry 10 — the S1 default). The
+    residual walks SC→TxInfo→outputs (incl. [PUnListData]/BE-009) at UPLC
+    runtime, decodes the head TxOut's [Map CurrencySymbol (Map TokenName
+    Integer)] Value and accepts when need 5 ≤ have 10 → unit success. Host
+    projection returns [10] for this fixture (see
+    [test_t12_tx_outputs_host_projection_matches]). S1 ABI port (2026-08-22):
+    the walk now evaluates the DEFAULT chain-shaped context — no
+    [~value_encoding:Teaching_constr] opt-in anywhere. *)
 let test_t12_tx_outputs_residual_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out = t12_assert_tx_outputs_compiles ~label:"T12 accept" ~need:5 fx in
-  (* S1 ABI migration: eval_tx_outputs_residual builds its context inside
-     the (untouchable) AdaBasic residual module with the now-chain-shaped
-     default, and this Tx.Outputs walk is the FENCED legacy teaching walk
-     (DEBT-S1-LEGACY-WALKS) — so the accept case evaluates the same
-     compiled artifact against a locally built teaching-shaped context,
-     preserving the CEK anti-theater property for the legacy walk. *)
-  let ev =
-    match out.artifacts with
-    | None -> assert_failure "T12 accept: artifacts lost"
-    | Some arts ->
-        Eval_reference.evaluate_validator_with_data arts
-          (Cabol_kernel.Sc_fixture.to_script_context_data
-             ~value_encoding:Teaching_constr fx)
-  in
+  let _ = t12_assert_tx_outputs_compiles ~label:"T12 accept" ~need:5 fx in
+  let _out, ev = Residual.eval_tx_outputs_residual ~need:5 fx in
   assert_bool
     (Printf.sprintf "T12 accept: expected unit success; got %s"
        (Eval_reference.string_of_outcome ev))
@@ -4094,7 +4085,9 @@ let test_t12_tx_outputs_residual_accept _ =
     The [c01_reject_lovelace_fixture] (lovelace_have 3); residual walk is
     identical to accept. need 5 > have 3 → [Failure]. Opposite outcomes on
     differently-funded outputs prove the residual reads SC Data, not a
-    host-folded constant. *)
+    host-folded constant. S1 ABI port: before the port this test passed only
+    accidentally (the walk failed closed on the chain-shaped Value); now the
+    Value DECODES and the reject comes from the threshold (5 > 3). *)
 let test_t12_tx_outputs_residual_reject _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
   let _ = t12_assert_tx_outputs_compiles ~label:"T12 reject" ~need:5 fx in
@@ -4104,12 +4097,133 @@ let test_t12_tx_outputs_residual_reject _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** T12 (S1 port): the walk is HEAD-ONLY — a well-funded second output must
+    not rescue an under-funded head. Outputs [2; 100]: sum 102 ≥ need 5, but
+    the head Ada is 2 < 5 → [Failure]. Pins that this residual is
+    deliberately NOT the FOR EACH sum. *)
+let test_t12_tx_outputs_head_only_semantics _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~output_lovelaces:[ 2; 100 ]
+      fx
+  in
+  let out =
+    Residual.compile_tx_outputs_outcome ~need:5
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  (match out.artifacts with
+   | None -> assert_failure "T12 head-only: artifacts lost"
+   | Some arts ->
+       let ev = Eval_reference.evaluate_validator_with_data arts ctx in
+       assert_bool
+         (Printf.sprintf "T12 head-only: expected Failure; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_failure ev))
+
+(* S1 port helper: rebuild the outputs field of a default (real-shaped)
+   context, replacing each output's Value (TxOut field 1) with [f i] where
+   [i] is the output index. Walks SC → TxInfo(field 2 outputs) → each TxOut
+   and rewraps, leaving every other field untouched. *)
+let s1_map_output_values (f : int -> Cabol_uplc.Uplc_ast.data)
+    (ctx : Cabol_uplc.Uplc_ast.data) : Cabol_uplc.Uplc_ast.data =
+  let module U = Cabol_uplc.Uplc_ast in
+  let swap_txout i (o : U.data) : U.data =
+    match o with
+    | U.Constr (tag, addr :: _ :: rest) ->
+        U.Constr (tag, addr :: f i :: rest)
+    | _ -> assert_failure "s1_map_output_values: TxOut not Constr[addr; …]"
+  in
+  let swap_outputs (field : U.data) : U.data =
+    match field with
+    | U.DataList outs -> U.DataList (List.mapi swap_txout outs)
+    | _ -> assert_failure "s1_map_output_values: outputs not DataList"
+  in
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi
+              (fun i field -> if i = 2 then swap_outputs field else field)
+              fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "s1_map_output_values: TxInfo not Constr")
+  | _ -> assert_failure "s1_map_output_values: SC not Constr"
+
+(** T12 (S1 port): a REAL multi-asset Value whose Ada entry is NOT in head
+    position — a non-Ada policy first, then the empty-symbol Ada entry with
+    both a non-Ada token and the lovelace token. The Map-Value decode must
+    skip the non-Ada symbol/token and find the Ada entry (7), accepting
+    need 5 ≤ 7. *)
+let test_t12_tx_outputs_multi_asset_head_value _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out =
+    Residual.compile_tx_outputs_outcome ~need:5
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  let head_value ada =
+    Cabol_kernel.Sc_fixture.data_mint_value
+      [ ("policyA", [ ("tokenA", 5) ]); ("", [ ("tokenX", 3); ("", ada) ]) ]
+  in
+  let ctx =
+    s1_map_output_values (fun _ -> head_value 7)
+      (Cabol_kernel.Sc_fixture.to_script_context_data fx)
+  in
+  (match out.artifacts with
+   | None -> assert_failure "T12 multi-asset: artifacts lost"
+   | Some arts ->
+       let ev = Eval_reference.evaluate_validator_with_data arts ctx in
+       assert_bool
+         (Printf.sprintf "T12 multi-asset: expected unit success; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_unit_success ev);
+       (* same shape, Ada entry 3 < need 5 → reject: the accept above really
+          read the Ada entry, not a constant. *)
+       let ctx_bad =
+         s1_map_output_values (fun _ -> head_value 3)
+           (Cabol_kernel.Sc_fixture.to_script_context_data fx)
+       in
+       let ev_bad = Eval_reference.evaluate_validator_with_data arts ctx_bad in
+       assert_bool
+         (Printf.sprintf "T12 multi-asset bad: expected Failure; got %s"
+            (Eval_reference.string_of_outcome ev_bad))
+         (Eval_reference.is_failure ev_bad))
+
+(** T12 (S1 port): FAIL CLOSED on a non-Map Value. The legacy teaching Value
+    [Constr 0 [I 10]] (still constructible via the [~value_encoding]
+    fixture opt-in) would have ACCEPTED under the pre-port decode with need
+    5; the Map-Value decode must reject the whole validation — [unMapData]
+    errors on a Constr. *)
+let test_t12_tx_outputs_fail_closed_non_map_value _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~value_encoding:Teaching_constr fx
+  in
+  let out =
+    Residual.compile_tx_outputs_outcome ~need:5
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  (match out.artifacts with
+   | None -> assert_failure "T12 fail-closed: artifacts lost"
+   | Some arts ->
+       let ev = Eval_reference.evaluate_validator_with_data arts ctx in
+       assert_bool
+         (Printf.sprintf
+            "T12 fail-closed non-Map Value: expected Failure; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_failure ev))
+
 (** T12: emitted UPLC carries the SC-Data outputs projection builtins. The
     Tx.Outputs residual must mention unConstrData/sndPair/headList/tailList/
     unListData/unIData/lessThanEqualsInteger/ifThenElse — i.e. the on-chain
-    program really walks the SC Data blob down to the head TxOut Value lovelace.
+    program really walks the SC Data blob down to the head TxOut Value —
+    plus the S1 Map-Value decode builtins (unMapData/fstPair/unBData/
+    equalsByteString, with nullList/addInteger folding the Value entries).
     [unListData] is the A1-specific builtin (BE-009) that unwraps the
-    [Data (List Data …)] outputs field into a walkable raw list. *)
+    [Data (List Data …)] outputs field into a walkable raw list. Identity
+    list re-pinned for the S1 real-shape port (2026-08-22). *)
 let test_t12_tx_outputs_uplc_has_builtins _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let out =
@@ -4130,13 +4244,16 @@ let test_t12_tx_outputs_uplc_has_builtins _ =
              (Printf.sprintf "uplc mentions %s" b)
              (contains ~affix:b arts.uplc_text))
          ["unConstrData"; "sndPair"; "headList"; "tailList"; "unListData";
-          "unIData"; "lessThanEqualsInteger"; "ifThenElse"])
+          "unIData"; "lessThanEqualsInteger"; "ifThenElse"; "unMapData";
+          "fstPair"; "unBData"; "equalsByteString"; "nullList"; "addInteger"])
 
 (** T12: CPS program carries the full outputs-projection primop chain
-    (UnConstrData/SndPair/HeadList/TailList/UnListData/UnIData/PLte). Every
-    projection primop in the W9 fragment must be present, plus [PUnListData]
-    (the A1 builtin that unwraps the [Data (List Data …)] outputs field) — a stub
-    that skipped the outputs walk would lack several. *)
+    (UnConstrData/SndPair/HeadList/TailList/UnListData/UnIData/PLte) — a stub
+    that skipped the outputs walk would lack several. S1 real-shape port
+    (2026-08-22): the traversal now also descends into [TApp]/[TLet]/[TContApp]
+    (the Map-Value decode lives inside fix/lambda applications), and the
+    asserted set is re-pinned to include the Map-Value primops
+    (UnMapData/FstPair/UnBData/EqualsByteString, folded by Add/NullList). *)
 let test_t12_tx_outputs_cps_has_walk _ =
   let prog = Residual.compile_tx_outputs_residual_cps ~need:5 () in
   let open Cabol_cps.Cps_ast in
@@ -4146,8 +4263,10 @@ let test_t12_tx_outputs_cps_has_walk _ =
     | TLetCont (_, _, body, in_) -> has_prim p body || has_prim p in_
     | TLet (_, body, in_) -> has_prim p body || has_prim p in_
     | TIf (c, t, e) -> has_prim p c || has_prim p t || has_prim p e
-    | THalt _ | TError _ | TValue _ | TVar _ | TApp _ | TContApp _
-    | TSelect _ -> false
+    | TApp (f, args) ->
+        has_prim p f || List.exists (has_prim p) args
+    | TContApp (_, args) -> List.exists (has_prim p) args
+    | THalt _ | TError _ | TValue _ | TVar _ | TSelect _ -> false
   in
   assert_bool "cps has PUnConstrData" (has_prim PUnConstrData prog.body);
   assert_bool "cps has PSndPair" (has_prim PSndPair prog.body);
@@ -4155,7 +4274,15 @@ let test_t12_tx_outputs_cps_has_walk _ =
   assert_bool "cps has PTailList" (has_prim PTailList prog.body);
   assert_bool "cps has PUnListData" (has_prim PUnListData prog.body);
   assert_bool "cps has PUnIData" (has_prim PUnIData prog.body);
-  assert_bool "cps has PLte" (has_prim PLte prog.body)
+  assert_bool "cps has PLte" (has_prim PLte prog.body);
+  (* S1 Map-Value decode primops (re-pin for the 2026-08-22 port). *)
+  assert_bool "cps has PUnMapData" (has_prim PUnMapData prog.body);
+  assert_bool "cps has PFstPair" (has_prim PFstPair prog.body);
+  assert_bool "cps has PUnBData" (has_prim PUnBData prog.body);
+  assert_bool "cps has PEqualsByteString"
+    (has_prim PEqualsByteString prog.body);
+  assert_bool "cps has PAdd" (has_prim PAdd prog.body);
+  assert_bool "cps has PNullList" (has_prim PNullList prog.body)
 
 (** T12: host [project_output_lovelaces_from_ctx] matches the SC Data the
     residual walks. The host projection must return [10] for the accept fixture
@@ -5145,26 +5272,22 @@ let test_a5_cli_compile_blueprint _ =
     OUnit.skip_if true "A5 cli blueprint: pluc not on PATH — skip non-stub case"
 
 
-(* S1 ABI migration: the AdaBasic Tx.Outputs / SC.OUTPUTS residual walks
-   are the FENCED legacy teaching walks — they decode only the
-   [Constr 0 [I lov]] Value form (see DEBT-S1-LEGACY-WALKS), so their
-   contexts opt back into [~value_encoding:Teaching_constr]. The shared
-   fragment walks' chain-shaped equivalents live in the backend/kernel
-   suites. *)
-let a1_teaching_ctx lovelaces =
-  Cabol_kernel.Sc_fixture.to_script_context_data
-    ~value_encoding:Teaching_constr ~output_lovelaces:lovelaces
-    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+(* S1 ABI port (2026-08-22): the AdaBasic Tx.Outputs / SC.OUTPUTS residual
+   walks now decode the REAL chain-shaped Value [Map CurrencySymbol (Map
+   TokenName Integer)] (see DEBT-S1-LEGACY-WALKS — AdaBasic lane ported), so
+   these contexts use the fixture DEFAULT encoding. The [Teaching_constr]
+   opt-in survives only as the malformed-Value fail-closed negative test
+   below. *)
+let a1_multi_output_accept_ctx_chain () =
+  Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx ()
 
-let a1_multi_output_accept_ctx_teaching () =
-  a1_teaching_ctx Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
+let a1_multi_output_reject_ctx_chain () =
+  Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx ()
 
-let a1_multi_output_reject_ctx_teaching () =
-  a1_teaching_ctx Cabol_kernel.Sc_fixture.a1_multi_output_reject_lovelaces
-
-(** A1: multi-output FOR EACH sum residual — accept [6;4] sum=10 ≥ need 9. *)
+(** A1: multi-output FOR EACH sum residual — accept [6;4] sum=10 ≥ need 9 on
+    the DEFAULT chain-shaped contexts (each TxOut carries a real Map Value). *)
 let test_a1_sc_outputs_foreach_accept _ =
-  let ctx = a1_multi_output_accept_ctx_teaching () in
+  let ctx = a1_multi_output_accept_ctx_chain () in
   let out, ev = Residual.eval_tx_outputs_foreach_sum ~need:9 ctx in
   (match out.artifacts with
    | None -> assert_failure "A1 foreach compile failed"
@@ -5172,7 +5295,12 @@ let test_a1_sc_outputs_foreach_accept _ =
        assert_bool "A1 UPLC has nullList"
          (contains ~affix:"nullList" arts.uplc_text);
        assert_bool "A1 UPLC has unListData"
-         (contains ~affix:"unListData" arts.uplc_text));
+         (contains ~affix:"unListData" arts.uplc_text);
+       (* S1 Map-Value decode builtins (re-pin for the 2026-08-22 port). *)
+       assert_bool "A1 UPLC has unMapData"
+         (contains ~affix:"unMapData" arts.uplc_text);
+       assert_bool "A1 UPLC has equalsByteString"
+         (contains ~affix:"equalsByteString" arts.uplc_text));
   assert_bool
     (Printf.sprintf "A1 foreach accept unit; got %s"
        (Eval_reference.string_of_outcome ev))
@@ -5187,10 +5315,76 @@ let test_a1_sc_outputs_foreach_reject _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** A1 (S1 port): EVERY output is counted — two IDENTICAL outputs [5;5]
+    sum to 10 and accept need 9. Pins the deliberate difference from the
+    shared backend fragment's paid-to walk, which Set-dedups identical
+    outputs (and would have counted 5). *)
+let test_a1_sc_outputs_foreach_duplicates_counted _ =
+  let ctx =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~output_lovelaces:[ 5; 5 ]
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  let _, ev = Residual.eval_tx_outputs_foreach_sum ~need:9 ctx in
+  assert_bool
+    (Printf.sprintf "A1 duplicates counted: expected unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** A1 (S1 port): FAIL CLOSED on non-Map Values. The legacy teaching
+    encoding ([Constr 0 [I lov]], still constructible via the fixture
+    [~value_encoding] opt-in) would have summed 6+4=10 ≥ 9 under the
+    pre-port decode; the Map-Value decode must reject the validation. *)
+let test_a1_sc_outputs_foreach_fail_closed_non_map_value _ =
+  let ctx =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~value_encoding:Teaching_constr
+      ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  let _, ev = Residual.eval_tx_outputs_foreach_sum ~need:9 ctx in
+  assert_bool
+    (Printf.sprintf "A1 fail-closed non-Map Value: expected Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** A1 (S1 port): multi-asset Values — each output's Value carries a
+    non-Ada policy first plus the Ada entry; the sum counts ONLY the Ada
+    entries (7 + 2 = 9 ≥ need 9 → accept; the "sum every quantity" reading
+    would give 7+5+2+5 = 19, and the Ada-only-head reading 7 would
+    reject). *)
+let test_a1_sc_outputs_foreach_multi_asset_sum _ =
+  let ada_value lovelace =
+    Cabol_kernel.Sc_fixture.data_mint_value
+      [ ("policyA", [ ("tokenA", 5) ]); ("", [ ("", lovelace) ]) ]
+  in
+  let ctx =
+    s1_map_output_values (fun i -> ada_value (if i = 0 then 7 else 2))
+      (Cabol_kernel.Sc_fixture.to_script_context_data
+         ~output_lovelaces:[ 7; 2 ]
+         (Cabol_kernel.Sc_fixture.c01_accept_fixture ()))
+  in
+  let _, ev = Residual.eval_tx_outputs_foreach_sum ~need:9 ctx in
+  assert_bool
+    (Printf.sprintf "A1 multi-asset sum: expected unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev);
+  (* same shape, Ada entries 4 + 2 = 6 < need 9 → reject. *)
+  let ctx_bad =
+    s1_map_output_values (fun i -> ada_value (if i = 0 then 4 else 2))
+      (Cabol_kernel.Sc_fixture.to_script_context_data
+         ~output_lovelaces:[ 4; 2 ]
+         (Cabol_kernel.Sc_fixture.c01_accept_fixture ()))
+  in
+  let _, ev_bad = Residual.eval_tx_outputs_foreach_sum ~need:9 ctx_bad in
+  assert_bool
+    (Printf.sprintf "A1 multi-asset sum bad: expected Failure; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
+
 (** A1: anti-theater — same residual UPLC, different multi-output Data. *)
 let test_a1_sc_outputs_foreach_blob_differs _ =
-  let d_ok = a1_multi_output_accept_ctx_teaching () in
-  let d_bad = a1_multi_output_reject_ctx_teaching () in
+  let d_ok = a1_multi_output_accept_ctx_chain () in
+  let d_bad = a1_multi_output_reject_ctx_chain () in
   assert_bool "multi-output Data must differ" (d_ok <> d_bad);
   match
     ( Cabol_kernel.Sc_fixture.project_output_lovelaces_from_ctx d_ok,
@@ -5236,8 +5430,8 @@ let test_a1_surface_sc_outputs_sum_eval _ =
           in
           assert_failure ("compile SC_OUTPUTS_SUM: " ^ diags)
       | Some arts ->
-          let d_ok = a1_multi_output_accept_ctx_teaching () in
-          let d_bad = a1_multi_output_reject_ctx_teaching () in
+          let d_ok = a1_multi_output_accept_ctx_chain () in
+          let d_bad = a1_multi_output_reject_ctx_chain () in
           let ev_ok =
             Eval_reference.evaluate_validator_with_data arts d_ok
           in
@@ -5297,8 +5491,8 @@ let test_def006_for_each_sc_outputs_eval _ =
           in
           assert_failure ("compile FOR EACH SC.OUTPUTS sugar: " ^ diags)
       | Some arts ->
-          let d_ok = a1_multi_output_accept_ctx_teaching () in
-          let d_bad = a1_multi_output_reject_ctx_teaching () in
+          let d_ok = a1_multi_output_accept_ctx_chain () in
+          let d_bad = a1_multi_output_reject_ctx_chain () in
           let ev_ok =
             Eval_reference.evaluate_validator_with_data arts d_ok
           in
@@ -5488,8 +5682,8 @@ let test_w6_021_for_each_sc_outputs_eval _ =
            in
            assert_failure ("w6-021 eval compile: " ^ diags)
        | Some arts ->
-           let d_ok = a1_multi_output_accept_ctx_teaching () in
-           let d_bad = a1_multi_output_reject_ctx_teaching () in
+           let d_ok = a1_multi_output_accept_ctx_chain () in
+           let d_bad = a1_multi_output_reject_ctx_chain () in
            let ev_ok = Eval_reference.evaluate_validator_with_data arts d_ok in
            let ev_bad = Eval_reference.evaluate_validator_with_data arts d_bad in
            assert_bool
@@ -6591,12 +6785,12 @@ let test_a1a_residual_continuations_eval _ =
     (fun arts ->
       assert_unit "Residual_sc_outputs_foreach Accept"
         (Eval_reference.evaluate_validator_with_data arts
-           (a1_multi_output_accept_ctx_teaching ())));
+           (a1_multi_output_accept_ctx_chain ())));
   sc_eval "Residual_sc_outputs_foreach Reject continuation"
     (sc_outputs ~cont:(Reject "later")) (fun arts ->
       assert_failure "Residual_sc_outputs_foreach Reject continuation"
         (Eval_reference.evaluate_validator_with_data arts
-           (a1_multi_output_accept_ctx_teaching ())));
+           (a1_multi_output_accept_ctx_chain ())));
   sc_eval "Residual_sc_outputs_foreach residual failure before continuation"
     (a1a_empty_program "A1aResidualScOutputsFail"
        (Residual_sc_outputs_foreach
@@ -6604,10 +6798,10 @@ let test_a1a_residual_continuations_eval _ =
     (fun arts ->
       assert_unit "Residual_sc_outputs_foreach accepting context"
         (Eval_reference.evaluate_validator_with_data arts
-           (a1_multi_output_accept_ctx_teaching ()));
+           (a1_multi_output_accept_ctx_chain ()));
       assert_failure "Residual_sc_outputs_foreach rejecting context"
         (Eval_reference.evaluate_validator_with_data arts
-           (a1_multi_output_reject_ctx_teaching ())))
+           (a1_multi_output_reject_ctx_chain ())))
 
 let test_w11_b_no_residual_candidate_fallthrough _ =
   let sources =
@@ -8940,10 +9134,23 @@ let suite =
          >:: test_t12_tx_outputs_cps_has_walk;
          "T12: host project_output_lovelaces_from_ctx matches fixture encoding"
          >:: test_t12_tx_outputs_host_projection_matches;
+         (* S1 ABI port (2026-08-22): real-shape semantics + fail-closed. *)
+         "T12: Tx.Outputs residual is head-only (second output cannot rescue)"
+         >:: test_t12_tx_outputs_head_only_semantics;
+         "T12: Tx.Outputs residual decodes multi-asset Map Value Ada entry"
+         >:: test_t12_tx_outputs_multi_asset_head_value;
+         "T12: Tx.Outputs residual fails closed on non-Map Value"
+         >:: test_t12_tx_outputs_fail_closed_non_map_value;
          "A1: SC outputs FOR EACH multi-output accept"
          >:: test_a1_sc_outputs_foreach_accept;
          "A1: SC outputs FOR EACH multi-output reject"
          >:: test_a1_sc_outputs_foreach_reject;
+         "A1: SC outputs FOR EACH counts duplicate outputs (no Set dedup)"
+         >:: test_a1_sc_outputs_foreach_duplicates_counted;
+         "A1: SC outputs FOR EACH sums only Ada in multi-asset Values"
+         >:: test_a1_sc_outputs_foreach_multi_asset_sum;
+         "A1: SC outputs FOR EACH fails closed on non-Map Value"
+         >:: test_a1_sc_outputs_foreach_fail_closed_non_map_value;
          "A1: multi-output Data blob differs by fixture"
          >:: test_a1_sc_outputs_foreach_blob_differs;
          "A1: surface REQUIRE SC_OUTPUTS_SUM parse"
