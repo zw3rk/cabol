@@ -8465,9 +8465,62 @@ let test_abas_id_06_a3c_recursion_and_pure_body_diagnostics _ =
      ^ "FUNCTION Bad() AS Integer\nRETURN Add(1,)\nEND FUNCTION\n\
         VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n")
 
+(* 2026-08-22 adversarial review (explain honesty): the host fold used to
+   treat a residual SC outputs walk as residual-only and continue into its
+   continuation — explain printed a bare ACCEPT it had not computed, and a
+   mixed program silently compiled to a plain accept. *)
+
+let sc_outputs_src =
+  "PROGRAM SC-Explain\nFOR EACH o IN SC.OUTPUTS >= 9\nNEXT o\nACCEPT\n"
+
+let test_explain_sc_outputs_cannot_determine _ =
+  match Surface.parse_program sc_outputs_src with
+  | Error e -> assert_failure (Printf.sprintf "sc parse: %s" e.message)
+  | Ok p -> (
+      match Basic_ir.explain p with
+      | Error m -> assert_failure ("sc explain must succeed: " ^ m)
+      | Ok lines ->
+          let joined = String.concat "\n" lines in
+          assert_bool "sc explain: names the threshold"
+            (contains ~affix:"RESIDUAL SC_OUTPUTS_SUM FOR EACH (threshold 9)" joined);
+          assert_bool "sc explain: verdict is cannot-determine"
+            (contains ~affix:"VERDICT: cannot-determine" joined);
+          assert_bool "sc explain: no fabricated ACCEPT line"
+            (not (List.exists (fun line -> String.equal line "ACCEPT") lines)))
+
+let test_sc_outputs_top_level_still_compiles _ =
+  let out = Surface.parse_and_compile sc_outputs_src in
+  assert_bool "sc top-level: still compiles"
+    (Option.is_some out.artifacts);
+  assert_bool "sc top-level: no Error diagnostics"
+    (not (Diagnostic.has_error out.diagnostics))
+
+let test_sc_outputs_mixed_program_refused_loudly _ =
+  let src =
+    "PROGRAM SC-Mixed\nDIM x AS INT = 5\nFOR EACH o IN SC.OUTPUTS >= 9\nNEXT o\nACCEPT\n"
+  in
+  let out = Surface.parse_and_compile src in
+  assert_bool "sc mixed: no artifacts (refused, not silently accepted)"
+    (Option.is_none out.artifacts);
+  assert_bool "sc mixed: Error diagnostic present"
+    (Diagnostic.has_error out.diagnostics);
+  let joined =
+    String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+  in
+  assert_bool "sc mixed: names the residual-only boundary"
+    (contains ~affix:"residual-only" joined)
+
 let suite =
   "adabasic"
   >::: [
+         (* 2026-08-22 adversarial review: explain/fold honesty for residual
+            SC outputs walks. *)
+         "honesty: explain reports cannot-determine for SC outputs walk"
+         >:: test_explain_sc_outputs_cannot_determine;
+         "honesty: top-level SC outputs walk still compiles"
+         >:: test_sc_outputs_top_level_still_compiles;
+         "honesty: mixed SC outputs program refused loudly"
+         >:: test_sc_outputs_mixed_program_refused_loudly;
          "A3c: typed function parse, format, and BasicCore shape"
          >:: test_abas_id_06_a3c_parse_format_and_core;
          "A3c: malformed function headers are located"
