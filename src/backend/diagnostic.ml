@@ -60,10 +60,17 @@ let string_of_severity = function
   | Hint -> "hint"
 
 let to_string d =
-  match d.primary with
-  | None ->
-      Printf.sprintf "%s: [%s] %s" (string_of_severity d.severity) d.code
-        d.message
-  | Some loc ->
-      Printf.sprintf "%s:%d:%d: %s: [%s] %s" loc.filename loc.line_start
-        loc.col_start (string_of_severity d.severity) d.code d.message
+  let head =
+    match d.primary with
+    | None ->
+        Printf.sprintf "%s: [%s] %s" (string_of_severity d.severity) d.code
+          d.message
+    | Some loc ->
+        Printf.sprintf "%s:%d:%d: %s: [%s] %s" loc.filename loc.line_start
+          loc.col_start (string_of_severity d.severity) d.code d.message
+  in
+  match d.notes with
+  | [] -> head
+  | notes ->
+      String.concat "\n"
+        (head :: List.map (fun n -> "note: " ^ n) notes)
