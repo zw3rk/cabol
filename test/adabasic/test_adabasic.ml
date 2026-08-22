@@ -3974,10 +3974,24 @@ let test_w11_parse_pluc_cost_garbage _ =
   assert_bool "W11 parse garbage mem: expected None" (c.mem = None)
 
 (** Skip wrapper: pluc-dependent tests skip (not fail) when [pluc] is not on
-    PATH, mirroring the PasCard [pluc_on_path] honesty convention. *)
+    PATH, mirroring the PasCard [pluc_on_path] honesty convention.
+
+    CABOL_REQUIRE_PLUC=1 (adversarial review S7, 2026-08-22): cost evidence
+    must not self-disable — when set, a missing pluc is a test FAILURE, not
+    a skip, so a pluc-less CI cannot stay green while the cost route is
+    broken. Default remains availability-guarded. *)
+let w11_pluc_required () =
+  match Sys.getenv_opt "CABOL_REQUIRE_PLUC" with
+  | Some ("1" | "true" | "yes") -> true
+  | _ -> false
+
 let w11_skip_if_no_pluc () =
-  if not (Residual.pluc_on_path ()) then
+  if not (Residual.pluc_on_path ()) then begin
+    if w11_pluc_required () then
+      assert_failure
+        "CABOL_REQUIRE_PLUC=1 is set but pluc is not on PATH — cost evidence          must not self-disable";
     OUnit.skip_if true "pluc not on PATH"
+  end
 
 (** Helper: assert a cost field is [Some] and return its value. *)
 let w11_assert_some_cost ~label = function
