@@ -254,6 +254,51 @@ let test_cli_compile_eval_agree _ =
     sources
 
 (* ------------------------------------------------------------------ *)
+(* Item 7: --mode=host|residual vs the parsed MODE directive (S4/2a). The
+   filter is validated against the artifact's STAMPED mode, which the
+   residual route derives from the source's MODE directive (directive-less
+   sources route structurally) — never from comment text. Pin the
+   agreement/disagreement matrix. *)
+
+let plain_residual_src =
+  "PROGRAM A1C-Plain\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
+
+let mode_residual_src =
+  "MODE RESIDUAL\nPROGRAM A1C-ModeRes\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
+
+let mode_fixture_src =
+  "MODE FIXTURE-RESIDUAL\nPROGRAM A1C-ModeFix\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
+
+let host_fold_src =
+  "PROGRAM A1C-Host\nDIM x AS INT = 5\nREQUIRE x > 0\nACCEPT\n"
+
+let test_cli_mode_filter_matrix _ =
+  let cases =
+    [ ("directive-less residual + --mode=residual admits",
+       plain_residual_src, [ "compile"; "--mode=residual" ], 0);
+      ("directive-less residual default admits",
+       plain_residual_src, [ "compile" ], 0);
+      ("MODE RESIDUAL + --mode=residual agrees",
+       mode_residual_src, [ "compile"; "--mode=residual" ], 0);
+      ("MODE RESIDUAL + --mode=host disagrees (rejected)",
+       mode_residual_src, [ "compile"; "--mode=host" ], 1);
+      ("MODE FIXTURE-RESIDUAL + --mode=residual rejected (not Residual)",
+       mode_fixture_src, [ "compile"; "--mode=residual" ], 1);
+      ("host fold + --mode=residual rejected",
+       host_fold_src, [ "compile"; "--mode=residual" ], 1);
+      ("host fold + --mode=host admits",
+       host_fold_src, [ "compile"; "--mode=host" ], 0) ]
+  in
+  List.iter
+    (fun (label, source, args, expected_status) ->
+      let status, out, err = Cli.run_on_source args source in
+      assert_bool
+        (Printf.sprintf "mode-filter %s: status=%d out=%S err=%S" label status
+           out err)
+        (status = expected_status))
+    cases
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "eval_route" >::: [
@@ -273,6 +318,7 @@ let suite =
     "cli_eval_signer_absent" >:: test_cli_eval_signer_absent;
     "cli_eval_time" >:: test_cli_eval_time;
     "cli_compile_eval_agree" >:: test_cli_compile_eval_agree;
+    "cli_mode_filter_matrix" >:: test_cli_mode_filter_matrix;
   ]
 
 let () = run_test_tt_main suite
