@@ -3992,7 +3992,10 @@ let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
     Cps_builder.letcont sp ti_k [ ti ]
       (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
          (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
-            (tails_to sp ~from_var:ti_fields ~count:7 ~k:at7_k ~var:at7
+            (* tails count is P.TxInfo.valid_range, not a raw 7: a divergent
+               literal would silently read the wrong TxInfo field. *)
+            (tails_to sp ~from_var:ti_fields ~count:P.TxInfo.valid_range
+               ~k:at7_k ~var:at7
                (Cps_builder.letcont sp vr_k [ vr ]
                   (validity_starts_at_or_after_core ~sp
                      ~deadline_term:(v sp deadline) ~reject ~success

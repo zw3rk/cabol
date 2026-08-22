@@ -986,7 +986,9 @@ let residual_value_paid_to_ge ~(addr : string) ~(need : int)
                   [ Cps_builder.var sp "outs_d" ] "k_outs"))
             (Cps_builder.prim sp Cps_ast.PHeadList
                [ Cps_builder.var sp "at2" ] "k_outs_d"))
-         (tails_n sp ~from_var:"ti_fields" ~n:2 ~k:"k_at2"))
+         (* tails count is P.TxInfo.outputs (the single source of truth for
+            the Conway TxInfo layout), not a raw 2. *)
+         (tails_n sp ~from_var:"ti_fields" ~n:P.TxInfo.outputs ~k:"k_at2"))
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
