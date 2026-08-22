@@ -88,12 +88,10 @@ type limitations = {
   tx_redeemer_int_fixture_row_identity : semantic_status;
   (* The reference model materializes tx_output with SET semantics (declared
      multiplicity is Set; duplicate identical tuples collapse to one row and
-     keep duplicate provenance). The on-chain residual paid-value walk
-     (shared backend fragment) sums EVERY matching output occurrence, so
-     two identical UTxOs to a beneficiary diverge (model sums the distinct
-     tuple, chain sums both). The fix belongs to the shared fragment (a
-     distinct-pair sum walk); until it lands this divergence is recorded,
-     not silent. *)
+     keep duplicate provenance). Since the S1 migration's distinct-pair sum
+     walk landed in the shared backend fragment (2026-08-22), the residual
+     dedups byte-identical outputs the same way — model and chain agree on
+     duplicate UTxOs, and this field reports Supported. *)
   tx_output_residual_sum_multiplicity : semantic_status;
   duplicate_rule_derivation_analysis : semantic_status;
   script_context_data_decoding : semantic_status;

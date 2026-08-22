@@ -612,10 +612,19 @@ Routed through it (FE types and error vocabularies stay FE-side):
 `src/pascard/measurement_tools.ml` 234 → 175 lines, and Karda's envelope
 via DEBT-SURF1. Not routed (out of this entry's scope, recorded here for
 the next wave): `src/karda/karda_tooling.ml`'s serializer runner is a
-fifth pluc subprocess harness but a different I/O architecture (live
+further pluc subprocess harness with a different I/O architecture (live
 non-blocking pipe drain with select during the run, not temp-file
 capture) — unifying it is a behavior-changing redesign, not a
-de-duplication.
+de-duplication. Validation (2026-08-22) additionally surfaced a
+pre-existing family of simple `Sys.command` shell-outs carrying their
+own lenient `parse_pluc_cost` copies (three accept zero-valued cost
+lines, which pluc never emits): `src/adabasic/residual.ml:1064-1145`,
+`src/adabasic/smoke.ml:80-109`, `src/pascard/smoke.ml:3238-3267` +
+`:3384`, `src/karda/array_core.ml:3099-3172`,
+`src/cardalog/relcore.ml:2343-2420`, `src/cardalog/fc03_live_cps.ml:76`,
+`src/cardalog/fc05_dispatch_cps.ml:252`. These predate this entry, have
+no timeout policy, and are recorded here as the DEBT-SURF2 remainder
+rather than silently counted as routed.
 
 ## S1 ABI migration follow-ups (2026-08-22)
 
