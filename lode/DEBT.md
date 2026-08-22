@@ -105,7 +105,7 @@ Recommended split when undertaken as its own change: operand lowering /
 predicate lowering / project-scaffold emission / manifest, behind an
 interface — with a full `make test-blaster` gate.
 
-### AUDIT-M2 (docs) — `lode/STATE.md` had degenerated (3,341 lines) — **RESOLVED**
+### AUDIT-M2 (docs) — `lode/STATE.md` had degenerated (3,341 lines) — **RESOLVED** (relapsed once; re-trimmed 2026-08-22)
 
 It had become an append-only Blaster changelog (~3,100 lines) with the
 status snapshot and feature matrix buried. **Trimmed 2026-06-17** to 218
@@ -113,6 +113,14 @@ lines: the snapshot and the structured Feature Status matrix are kept; the
 per-operand changelog narrative was removed with a pointer to `git log`,
 the `SESSION-*` handoff docs, `ROADMAP.md`, `GAPS.md`, and `DEBT.md` for
 detail/open-items. STATE.md is once again a readable status doc.
+
+**Relapse and re-trim (2026-08-22, adversarial review S8):** the file
+regrew to 10,069 lines of dated Blaster/Midnight narrative before the
+2026-08-21 review. Re-trimmed to a 340-line living snapshot (header
+conventions, current state, Blaster registry pointer, recently shipped
+incl. the 2026-08-21/22 fix wave, condensed Midnight status, feature
+matrix; corpus counts refreshed). The header now states the trim
+conventions explicitly so the next relapse is visible against them.
 
 ### AUDIT-M3 (testing) — aggressive optimizer passes lacked a semantic safety net — **RESOLVED**
 
