@@ -1,4 +1,5 @@
 module Process = Flagship_process
+module Pluc = Cabol_backend.Pluc_process
 
 type pluc_cost =
   | Measured_cost of { cpu : int; memory : int }
@@ -23,7 +24,8 @@ let flat_encode ?(command = "pluc") ?(timeout_seconds = default_timeout_seconds)
                 Out_channel.output_string channel uplc_text);
             let result =
               Process.run ~timeout_seconds ~command
-                [| command; "--echo"; "--output-format"; "flat"; input_path |]
+                (Array.of_list
+                   (command :: Pluc.argv_echo_flat ~input:input_path))
             in
             match result.status with
             | Process.Process_output_limit reason ->
@@ -111,8 +113,8 @@ let flat_encode_validated ?(command = "pluc") ?(timeout_seconds = default_timeou
                     Out_channel.output_bytes channel exact_bytes);
                 let result =
                   Process.run ~timeout_seconds ~command
-                    [| command; "--input-format"; "flat"; "--parse-only";
-                       input_path |]
+                    (Array.of_list
+                       (command :: Pluc.argv_parse_only_flat ~input:input_path))
                 in
                 (match result.status with
                 | Process.Process_exited 0 when not result.timed_out -> Ok exact_bytes
@@ -124,78 +126,16 @@ let flat_encode_validated ?(command = "pluc") ?(timeout_seconds = default_timeou
               Error ("pluc flat validation unavailable: "
                      ^ Printexc.to_string exception_value))
 
-let cost_line line =
-  let length = String.length line in
-  let is_ws = function ' ' | '\t' | '\r' -> true | _ -> false in
-  let rec trim_start index =
-    if index < length && is_ws line.[index] then trim_start (index + 1)
-    else index
-  in
-  let rec trim_end index =
-    if index > 0 && is_ws line.[index - 1] then trim_end (index - 1) else index
-  in
-  let start = trim_start 0 in
-  let finish = trim_end length in
-  let index = ref start in
-  let take literal =
-    let literal_length = String.length literal in
-    if !index + literal_length <= finish
-       && String.sub line !index literal_length = literal
-    then (
-      index := !index + literal_length;
-      true)
-    else false
-  in
-  let skip_ws () =
-    while !index < finish && (line.[!index] = ' ' || line.[!index] = '\t') do
-      index := !index + 1
-    done
-  in
-  let unsigned_int () =
-    let number_start = !index in
-    let value = ref 0 in
-    let overflow = ref false in
-    let rec digits () =
-      if !index < finish then
-        match line.[!index] with
-        | '0' .. '9' as digit ->
-            let digit = Char.code digit - Char.code '0' in
-            if !value > (max_int - digit) / 10 then overflow := true;
-            if not !overflow then value := (!value * 10) + digit;
-            index := !index + 1;
-            digits ()
-        | _ -> ()
-    in
-    digits ();
-    if !index = number_start || !overflow then None else Some !value
-  in
-  if not (take "({cpu:") then None
-  else (
-    skip_ws ();
-    match unsigned_int () with
-    | None -> None
-    | Some cpu ->
-        skip_ws ();
-        if not (take "|") then None
-        else (
-          skip_ws ();
-          if not (take "mem:") then None
-          else (
-            skip_ws ();
-            match unsigned_int () with
-            | None -> None
-            | Some memory ->
-                skip_ws ();
-                if take "})" && !index = finish then Some (cpu, memory)
-                else None)))
-
+(* Cost-line parsing is the shared backend implementation since the
+   DEBT-SURF2 de-duplication: one strict [({cpu: N | mem: N})] grammar
+   (positive N — the AdaBasic-pinned form) and one canonical last-match scan
+   of the captured output. The former PasCard-private grammar additionally
+   accepted zero-valued axes, which pluc never emits and no PasCard pin
+   exercises; the scan-order change (forward → last-match) is observationally
+   identical because pluc emits exactly one cost line. *)
 let cost_from_output text =
-  let rec find = function
-    | [] -> None
-    | line :: rest ->
-        match cost_line line with Some cost -> Some cost | None -> find rest
-  in
-  find (String.split_on_char '\n' text)
+  Option.map (fun (cost : Pluc.cost) -> (cost.cpu, cost.mem))
+    (Pluc.cost_line_of_output text)
 
 let parse_cost_line = cost_from_output
 
@@ -214,7 +154,8 @@ let cost_with_data ?(command = "pluc") ?(timeout_seconds = default_timeout_secon
                 Out_channel.output_string channel uplc_text);
             let result =
               Process.run ~timeout_seconds ~command
-                [| command; "--costs-stdout"; "--arg"; data; input_path |]
+                (Array.of_list
+                   (command :: Pluc.argv_costs_stdout ~arg:data ~input:input_path))
             in
             if result.timed_out then Uncosted "pluc cost evaluation timed out"
             else

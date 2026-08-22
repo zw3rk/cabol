@@ -533,58 +533,72 @@ ABI migration is a later wave that owns those modules. Their
 validity-lower checks remain integer-pair teaching shape with no closure
 booleans until then.
 
-### DEBT-SURF1: flagship_envelope pascard↔karda fully diverged (no shared core)
+### DEBT-SURF1: flagship_envelope pascard↔karda fully diverged (no shared core) — RESOLVED 2026-08-22
 
-`src/pascard/flagship_envelope.ml` (620 lines) and
-`src/karda/flagship_envelope.ml` (703 lines) are forks in name only —
-~1,300 diff lines. They no longer share a type vocabulary (pascard:
-`expectation`/`metric`/`report` over `Flagship_process`; karda:
-`decision`/`exunits`/`evidence` with its own inline waitpid/timeout loop),
-and each embeds its FE's fixture sources and eval plumbing. Their report
-shapes are consumed directly by `test/pascard` and `test/karda`
-respectively.
+**Resolved by the adv0821 S5 lane** (commits `42cdc5a4` karda,
+`1ed75d00` pascard, on top of the DEBT-SURF2 harness `7d08a64a`): the
+shared envelope core both files implemented — temp-file management,
+subprocess-with-timeout, pluc argv construction, cost-line handling, and
+the text/compact/flat/double-CBOR size metrics — now lives once in
+`src/backend/pluc_process.ml` (see DEBT-SURF2, same seam).
 
-Unification is deferred because a behavior-preserving extraction needs
-edits on the karda side (frozen this wave: karda is done) plus a
-parameterization wide enough to carry both report shapes — the churn would
-land in test suites with zero artifact-level payoff. Migration sketch,
-once karda reopens: (1) extract the shared core both already implement —
-temp-file management, subprocess-with-timeout, pluc argv construction,
-cost-line parsing, size metrics (text/compact/flat/double-cbor) — into a
-`src/backend` harness module (see DEBT-SURF2, same seam); (2) reduce each
-FE's envelope to its fixture table + report codec; (3) migrate the karda
-suite's string pins in the same commit, never after.
+- `src/karda/flagship_envelope.ml` 703 → 618 lines: its inline
+  waitpid/timeout poll loop, terminate/reap escalation, temp-file pair
+  management, and flat/cost probing subprocess are deleted; the adapter
+  keeps Karda's merged stdout/stderr capture (cost lines on either stream
+  still parse), its 0.5s terminate grace, and its uncosted taxonomy. The
+  partial "CPU without memory" cost branches were dead under the shared
+  strict parser and are gone.
+- `src/pascard/flagship_envelope.ml` 620 → 621 lines: `metric_with_flat`
+  is now `Pluc.flat_and_double_cbor` behind a nominal-type seam;
+  compact-text sizing and the Data-argument text replacement delegate too.
+  The file's mass is its FE types, fixture table + canonical proofs, and
+  report codecs, which stay FE-side by design.
 
-### DEBT-SURF2: pluc subprocess + cost-parsing harness triplicated with policy drift
+Both FE report vocabularies (`expectation`/`metric`/`report` vs
+`decision`/`exunits`/`evidence`) stay FE-side and unchanged. No karda
+suite re-pins were needed — behavior was preserved byte-identically
+(audit goldens included).
 
-Three harnesses run `pluc` and parse its cost output:
+### DEBT-SURF2: pluc subprocess + cost-parsing harness triplicated with policy drift — RESOLVED 2026-08-22
 
-- `src/adabasic/basic_signer_envelope.ml` (`run_pluc` + `parse_cost_line`,
-  argv `timeout 20s pluc --timeout 15`, byte-capped input,
-  measurement-error taxonomy consumed by its envelope type);
-- `src/adabasic/basic_pluc_measurement.ml` (`run_pluc` + a byte-identical
-  second `parse_cost_line` — the two AdaBasic copies have already drifted
-  only in annotations, but scan costs in reverse line order);
-- `src/pascard/flagship_process.ml` + `measurement_tools.ml`
-  (`cost_from_output`, argv `timeout -k 2s 20s pluc --timeout 15`, and a
-  timeout normalizer that hard-clamped every caller timeout to 5.0s —
-  **resolved 2026-08-22 by the adv0821 clamp wave**: the normalizer now
-  enforces only a 0.01s floor and a 3600s non-finite ceiling, so the
-  20.0s default is respected as configured; pinned by
-  `test_configured_timeout_above_retired_clamp` in
-  `test/pascard/test_flagship_envelope.ml`).
+**Resolved by the adv0821 S5 lane** (commit `7d08a64a`): one shared
+harness `src/backend/pluc_process.{ml,mli}` (module
+`Cabol_backend.Pluc_process`), parameterized over exactly the policy
+knobs the forks disagreed on:
 
-Deferred rather than extracted into `src/backend` now because the
-harnesses differ exactly where policy lives: timeout budget and clamping
-(a later wave owns the pascard clamp value), argv spelling, output caps,
-and the error/cost result types each FE's tests pattern-match. A shared
-module parameterized over all of those would be designed around policy in
-flux. When the clamp wave lands, extract one `Backend_pluc` with: a pure
-`parse_cost_line : string -> (int * int) option` (one canonical scan
-order), an argv builder taking the timeout policy as data, and the
-subprocess loop (karda's `flagship_envelope` inline loop is the fourth
-caller — see DEBT-SURF1); then delete the three private copies in the
-same commit.
+- timeout budget + normalizer policy — 0.01s floor / 3600s ceiling (the
+  adv0821 clamp-wave semantics; `test_configured_timeout_above_retired_clamp`
+  passes unchanged);
+- argv spelling as data — `timeout_wrapper_argv` builds the
+  `timeout -k 2s 20s pluc --timeout 15` wrapper (with the
+  `timeout`→`gtimeout` spawn fallback), `argv_echo_flat` /
+  `argv_costs_stdout` / `argv_parse_only_flat` build the pluc flag
+  spellings;
+- byte caps — 2 MiB input / 4 MiB output channel reads (AdaBasic's
+  capped readers) and the fd-based 1 MiB bounded read (PasCard's);
+- terminal waitpid handling — EINTR-safe blocking/`WNOHANG` waits, the
+  stopped-child SIGKILL terminal reap, and the SIGTERM→grace→SIGKILL
+  `terminate_and_reap` (grace 0.25s PasCard / 0.5s Karda) plus the
+  deadline `poll` loop with optional live output policing;
+- cost-line parsing — ONE strict `({cpu: N | mem: N})` parser (positive
+  N, the AdaBasic-pinned grammar) and ONE canonical last-match output
+  scan. The former PasCard-private grammar additionally accepted
+  zero-valued axes, which pluc never emits and no pin exercised; the
+  forward→last-match scan change is observationally identical because
+  pluc emits exactly one cost line.
+
+Routed through it (FE types and error vocabularies stay FE-side):
+`src/adabasic/basic_pluc_measurement.ml` 378 → 224 lines (adapter;
+`basic_signer_envelope.ml` keeps delegating to it),
+`src/pascard/flagship_process.ml` 268 → 153 lines,
+`src/pascard/measurement_tools.ml` 234 → 175 lines, and Karda's envelope
+via DEBT-SURF1. Not routed (out of this entry's scope, recorded here for
+the next wave): `src/karda/karda_tooling.ml`'s serializer runner is a
+fifth pluc subprocess harness but a different I/O architecture (live
+non-blocking pipe drain with select during the run, not temp-file
+capture) — unifying it is a behavior-changing redesign, not a
+de-duplication.
 
 ## S1 ABI migration follow-ups (2026-08-22)
 

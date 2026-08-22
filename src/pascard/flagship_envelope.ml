@@ -1,4 +1,13 @@
-(** Native PasCard flagship artifact and cost honesty envelopes. *)
+(** Native PasCard flagship artifact and cost honesty envelopes.
+
+    Since the DEBT-SURF1 de-duplication (adversarial review S5) the pluc
+    envelope core — the subprocess runner and cost parsing
+    ([Flagship_process]/[Measurement_tools], themselves adapters over the
+    shared [Cabol_backend.Pluc_process] harness), the pluc Data-argument
+    replacement, and the flat/double-CBOR size metrics — is shared with the
+    other FEs through the backend; this file keeps the PasCard
+    expectation/metric/report vocabulary, its fixture table and canonical
+    source proofs, and the report codecs. *)
 
 module Arts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
@@ -7,6 +16,7 @@ module Eval = Cabol_backend.Eval_reference
 module Source_map = Cabol_backend.Source_map_v3
 module U = Cabol_uplc.Uplc_ast
 module Process = Flagship_process
+module Pluc = Cabol_backend.Pluc_process
 
 type flagship = Fc01 | Fc03 | Fc05
 type expectation = Accept | Reject
@@ -163,30 +173,16 @@ let cost_with_data ?command ?timeout_seconds ~data uplc_text =
   | Measurement_tools.Measured_cost { cpu; memory } -> Measured_cost { cpu; memory }
   | Measurement_tools.Uncosted reason -> Uncosted reason
 
-let replace_all text needle replacement =
-  let needle_length = String.length needle in
-  let buffer = Buffer.create (String.length text) in
-  let rec loop index =
-    if index >= String.length text then ()
-    else if
-      index + needle_length <= String.length text
-      && String.sub text index needle_length = needle
-    then (
-      Buffer.add_string buffer replacement;
-      loop (index + needle_length))
-    else (
-      Buffer.add_char buffer text.[index];
-      loop (index + 1))
-  in
-  loop 0;
-  Buffer.contents buffer
-
+(* pluc's Data-argument spelling. This PasCard renderer (over [pp_data],
+   with the fixture argument ending up verbatim in the report's
+   fixture_script_context_data field) stays FE-side so report bytes cannot
+   drift; the text replacement itself is the shared backend helper. *)
 let pluc_data_argument fixture_data =
   let printed =
     Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data fixture_data
   in
   List.fold_left
-    (fun text (lower, upper) -> replace_all text lower upper)
+    (fun text (lower, upper) -> Pluc.replace_all ~needle:lower ~replacement:upper text)
     printed
     [
       ("(constr ", "(Constr ");
@@ -212,11 +208,20 @@ let pluc_info ?(command = "pluc") () =
       (version lines, if string_contains text "1.1.0" then "1.1.0" else "unavailable")
   | Error _, _ | _, Error _ -> (None, "unavailable")
 
+(* The size-metric core (flat/double-CBOR wrap + parity check, optional
+   text sizing) is the shared backend implementation; PasCard's
+   Measured_bytes/Unavailable_bytes vocabulary is nominal, so map it at
+   the seam. *)
+let metric_of_size (size : Pluc.size) : metric =
+  match size with
+  | Pluc.Available bytes -> Measured_bytes bytes
+  | Pluc.Unavailable reason -> Unavailable_bytes reason
+
 let inspect_artifact (arts : Arts.t) =
   let compact_text_bytes =
-    match arts.uplc_compact_text with
-    | Some text -> Measured_bytes (String.length text)
-    | None -> Unavailable_bytes "artifact has no compact UPLC text"
+    metric_of_size
+      (Pluc.optional_text_size ~missing:"artifact has no compact UPLC text"
+         arts.uplc_compact_text)
   in
   {
     pretty_text_bytes = Measured_bytes (String.length arts.uplc_text);
@@ -229,22 +234,18 @@ let inspect_artifact (arts : Arts.t) =
 let metric_with_flat (artifact : Arts.t) ~command =
   match flat_encode ~command artifact.uplc_text with
   | Error reason ->
+      let flat_size, double_cbor_size = Pluc.flat_and_double_cbor (Error reason) in
       ({
          (inspect_artifact artifact) with
-         flat_bytes = Unavailable_bytes reason;
-         double_cbor_bytes = Unavailable_bytes reason;
+         flat_bytes = metric_of_size flat_size;
+         double_cbor_bytes = metric_of_size double_cbor_size;
        }, None)
   | Ok flat ->
-      let wrapped_hex = Cabol_common.Cip57.double_cbor_wrap_hex flat in
-      let double_cbor_bytes =
-        if String.length wrapped_hex mod 2 = 0 then
-          Measured_bytes (String.length wrapped_hex / 2)
-        else Unavailable_bytes "double-CBOR wrapper returned odd-length hex"
-      in
+      let flat_size, double_cbor_size = Pluc.flat_and_double_cbor (Ok flat) in
       ({
          (inspect_artifact artifact) with
-         flat_bytes = Measured_bytes (Bytes.length flat);
-         double_cbor_bytes;
+         flat_bytes = metric_of_size flat_size;
+         double_cbor_bytes = metric_of_size double_cbor_size;
        }, Some flat)
 
 let ceiling_for : flagship -> ceilings option = function

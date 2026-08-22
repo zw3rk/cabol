@@ -1,14 +1,18 @@
-(** THE AdaBasic pluc subprocess + cost-parsing harness (single copy).
+(** THE AdaBasic pluc subprocess + cost-parsing harness adapter.
 
-    2026-08-22 adversarial review item 5/S5: this module and
-    [Basic_signer_envelope] each carried a private fork of the same
-    pluc-subprocess core — already diverging on the outer-timeout spelling
-    ([timeout -k 2s 20s] vs [timeout 20s]). The core now lives HERE, once:
-    operation-labeled [run_pluc] (2 MiB input cap, 4 MiB output caps,
-    terminal waitpid that reaps stopped children, [gtimeout] fallback,
-    exception wrapping), the ({cpu: N | mem: N}) cost-line parser, the
-    pluc Data-constant spelling, and the flat/cost measurement entry
-    points. [Basic_signer_envelope] keeps its public types and delegates. *)
+    2026-08-22 adversarial review item 5/S5, second wave (DEBT-SURF2): the
+    2026-08-22 first wave already de-duplicated the two AdaBasic-internal
+    forks into this module; this wave moves the machinery itself into the
+    shared backend harness [Cabol_backend.Pluc_process] (one copy for
+    AdaBasic, PasCard, and both flagship envelopes). This module keeps the
+    AdaBasic-facing types and error taxonomy — [Basic_signer_envelope] and
+    the FC01/FC03/FC05 measurement routes pattern-match on them — and
+    delegates: the timeout-wrapper argv spelling and spawn, the
+    EINTR-safe/terminal waitpid handling, the byte-capped reads, the
+    [({cpu: N | mem: N})] cost-line parser and output scan, and the pluc
+    Data-constant spelling all live in the backend now. *)
+
+module Pluc = Cabol_backend.Pluc_process
 
 type measured_cost = { cpu : int; memory : int }
 
@@ -27,50 +31,13 @@ type process_capture = {
   stderr : string;
 }
 
-let max_input_bytes = 2 * 1024 * 1024
-let max_output_bytes = 4 * 1024 * 1024
+let max_input_bytes = Pluc.max_input_bytes
+let max_output_bytes = Pluc.max_output_bytes
 
 (* Outer wall-clock: 20s with a 2s kill grace; inner pluc budget 15s. The
-   unified spelling — the two deleted forks disagreed on whether the kill
-   grace was present. *)
-let timeout_argv_prefix = [ "timeout"; "-k"; "2s"; "20s"; "pluc"; "--timeout"; "15" ]
-
-let read_bytes_bounded ~operation path : (bytes, string) result =
-  let ic = open_in_bin path in
-  Fun.protect
-    ~finally:(fun () -> close_in ic)
-    (fun () ->
-      let length = in_channel_length ic in
-      if length > max_output_bytes then
-        Error
-          (Printf.sprintf "%s: stdout exceeds %d-byte cap" operation
-             max_output_bytes)
-      else
-        let contents = Bytes.create length in
-        really_input ic contents 0 length;
-        Ok contents)
-
-let read_string_bounded ~operation path : (string, string) result =
-  let ic = open_in path in
-  Fun.protect
-    ~finally:(fun () -> close_in ic)
-    (fun () ->
-      let length = in_channel_length ic in
-      if length > max_output_bytes then
-        Error
-          (Printf.sprintf "%s: stderr exceeds %d-byte cap" operation
-             max_output_bytes)
-      else Ok (really_input_string ic length))
-
-let write_string path contents =
-  let oc = open_out_bin path in
-  Fun.protect
-    ~finally:(fun () -> close_out oc)
-    (fun () -> output_string oc contents)
-
-let remove_file path =
-  try Unix.unlink path with
-  | Unix.Unix_error (Unix.ENOENT, _, _) -> ()
+   unified spelling — the two pre-dedup forks disagreed on whether the kill
+   grace was present — now lives in
+   [Pluc_process.default_timeout_policy] / [Pluc.timeout_wrapper_argv]. *)
 
 let process_failure ~operation capture =
   match capture.status with
@@ -96,24 +63,6 @@ let unix_status = function
 
 let close_fd fd = Unix.close fd
 
-let rec waitpid_nointr pid =
-  try Unix.waitpid [] pid with
-  | Unix.Unix_error (Unix.EINTR, _, _) -> waitpid_nointr pid
-
-let rec waitpid_terminal_nointr pid =
-  let waited_pid, status = waitpid_nointr pid in
-  match status with
-  | Unix.WSTOPPED _ ->
-      (* A stopped child is not reaped.  SIGKILL also handles a child stopped
-         by SIGSTOP; unlike SIGTERM it does not need the child to run again
-         before it can reach a reapable disposition. *)
-      Unix.kill pid Sys.sigkill;
-      let terminal_pid, terminal_status = waitpid_nointr pid in
-      (match terminal_status with
-       | Unix.WSTOPPED _ -> waitpid_terminal_nointr pid
-       | _ -> (terminal_pid, terminal_status))
-  | _ -> (waited_pid, status)
-
 let close_fd_ref fd_ref =
   match !fd_ref with
   | None -> ()
@@ -126,18 +75,13 @@ let reap_child child_pid =
   | None -> ()
   | Some pid ->
       (try
-         ignore (waitpid_terminal_nointr pid);
+         ignore (Pluc.waitpid_terminal_nointr pid);
          child_pid := None
        with
        | Unix.Unix_error (Unix.ECHILD, _, _) ->
          (* This PID was created by us; ECHILD here means another wait has
             already consumed its disposition. *)
          child_pid := None)
-
-let create_process_with_timeout argv stdin_fd stdout_fd stderr_fd =
-  try Unix.create_process "timeout" argv stdin_fd stdout_fd stderr_fd
-  with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) ->
-    Unix.create_process "gtimeout" argv stdin_fd stdout_fd stderr_fd
 
 let run_pluc ~operation ~arguments input_contents :
     (process_capture, string) result =
@@ -154,7 +98,7 @@ let run_pluc ~operation ~arguments input_contents :
         (* Attempt every unlink while allowing any non-ENOENT failure to
            escape from the finalizer. *)
         Fun.protect ~finally:(fun () -> cleanup_paths rest)
-          (fun () -> remove_file path)
+          (fun () -> Pluc.remove_file path)
   in
   try
     Fun.protect
@@ -168,7 +112,7 @@ let run_pluc ~operation ~arguments input_contents :
           let input_path = register_path ".uplc" in
           let stdout_path = register_path ".stdout" in
           let stderr_path = register_path ".stderr" in
-          write_string input_path input_contents;
+          Pluc.write_string input_path input_contents;
           let stdin_fd = ref None in
           let stdout_fd = ref None in
           let stderr_fd = ref None in
@@ -201,22 +145,24 @@ let run_pluc ~operation ~arguments input_contents :
               in
               stderr_fd := Some errors;
               let argv =
-                Array.of_list (timeout_argv_prefix @ arguments @ [ input_path ])
+                Array.of_list
+                  (Pluc.timeout_wrapper_argv (arguments @ [ input_path ]))
               in
-              let pid = create_process_with_timeout argv input output errors in
+              let pid = Pluc.create_timeout_process ~argv input output errors in
               child_pid := Some pid;
               close_open_fds ();
-              let _, status = waitpid_terminal_nointr pid in
+              let _, status = Pluc.waitpid_terminal_nointr pid in
               child_pid := None;
               let status = unix_status status in
               match
-                read_bytes_bounded ~operation:(operation ^ " stdout") stdout_path
+                Pluc.read_bytes_capped ~operation:(operation ^ " stdout")
+                  ~cap:max_output_bytes stdout_path
               with
               | Error reason -> Error reason
               | Ok stdout ->
                   (match
-                     read_string_bounded ~operation:(operation ^ " stderr")
-                       stderr_path
+                     Pluc.read_string_capped ~operation:(operation ^ " stderr")
+                       ~cap:max_output_bytes stderr_path
                    with
                    | Error reason -> Error reason
                    | Ok stderr -> Ok { status; stdout; stderr })))
@@ -231,116 +177,16 @@ let run_pluc ~operation ~arguments input_contents :
   | exn -> Error (operation ^ ": direct process failed: " ^ Printexc.to_string exn)
 
 let parse_cost_line line : measured_cost option =
-  let line_length = String.length line in
-  let index = ref 0 in
-  let fail () = raise Exit in
-  let is_horizontal_space = function
-    | ' ' | '\t' | '\r' -> true
-    | _ -> false
-  in
-  let skip_horizontal_space () =
-    while
-      !index < line_length && is_horizontal_space line.[!index]
-    do
-      incr index
-    done
-  in
-  let expect_char expected =
-    skip_horizontal_space ();
-    if !index >= line_length || line.[!index] <> expected then fail ();
-    incr index
-  in
-  let expect_literal expected =
-    skip_horizontal_space ();
-    let expected_length = String.length expected in
-    if
-      !index + expected_length > line_length
-      || String.sub line !index expected_length <> expected
-    then fail ();
-    index := !index + expected_length
-  in
-  let positive_decimal () =
-    skip_horizontal_space ();
-    let value = ref 0 in
-    let saw_digit = ref false in
-    let overflow = ref false in
-    while
-      !index < line_length
-      && line.[!index] >= '0'
-      && line.[!index] <= '9'
-    do
-      saw_digit := true;
-      let digit = Char.code line.[!index] - Char.code '0' in
-      if !value > (max_int - digit) / 10 then overflow := true
-      else if not !overflow then value := (!value * 10) + digit;
-      incr index
-    done;
-    if not !saw_digit || !overflow || !value <= 0 then fail ();
-    !value
-  in
-  try
-    expect_char '(';
-    expect_char '{';
-    expect_literal "cpu";
-    expect_char ':';
-    let cpu = positive_decimal () in
-    expect_char '|';
-    expect_literal "mem";
-    expect_char ':';
-    let memory = positive_decimal () in
-    expect_char '}';
-    expect_char ')';
-    skip_horizontal_space ();
-    if !index <> line_length then fail ();
-    Some { cpu; memory }
-  with Exit -> None
+  Option.map
+    (fun (cost : Pluc.cost) -> { cpu = cost.cpu; memory = cost.mem })
+    (Pluc.parse_cost_line line)
 
 let cost_line output =
-  let rec find = function
-    | [] -> None
-    | line :: rest ->
-        (match parse_cost_line line with
-         | Some cost -> Some cost
-         | None -> find rest)
-  in
-  find (List.rev (String.split_on_char '\n' output))
+  Option.map
+    (fun (cost : Pluc.cost) -> { cpu = cost.cpu; memory = cost.mem })
+    (Pluc.cost_line_of_output output)
 
-let replace_all ~needle ~replacement text =
-  let needle_length = String.length needle in
-  let text_length = String.length text in
-  if needle_length = 0 then text
-  else
-    let buffer = Buffer.create text_length in
-    let rec scan index =
-      if index >= text_length then ()
-      else if index + needle_length <= text_length
-              && String.sub text index needle_length = needle then (
-        Buffer.add_string buffer replacement;
-        scan (index + needle_length))
-      else (
-        Buffer.add_char buffer text.[index];
-        scan (index + 1))
-    in
-    scan 0;
-    Buffer.contents buffer
-
-let data_constant context =
-  (* [Uplc_pp.pp_constant] is the canonical CABOL rendering.  pluc 0.2.0
-     spells the five Data constructors with initial capitals, so normalize
-     only those Data grammar tokens at the subprocess boundary. *)
-  let rendered =
-    Format.asprintf "%a" Cabol_uplc.Uplc_pp.pp_constant
-      (Cabol_uplc.Uplc_ast.Data context)
-  in
-  List.fold_left
-    (fun text (lower, upper) ->
-      replace_all ~needle:lower ~replacement:upper text)
-    rendered
-    [ ("(constr ", "(Constr ");
-      ("(map [", "(Map [");
-      ("(list [", "(List [");
-      ("(i ", "(I ");
-      ("(b #", "(B #") ]
+let data_constant context = Pluc.data_constant context
 
 let flat_encode uplc_text : (bytes, string) result =
   match

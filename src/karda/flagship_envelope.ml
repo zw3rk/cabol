@@ -1,10 +1,18 @@
 (** Deterministic artifact/cost honesty envelope for Karda's flagship
     fixture residuals.  This module does not build fixtures and does not
     infer live ScriptContext values: callers supply an existing artifact and
-    the already-observed in-tree evaluator result. *)
+    the already-observed in-tree evaluator result.
+
+    Since the DEBT-SURF1 de-duplication (adversarial review S5) the pluc
+    envelope core — temp-file management, the subprocess-with-timeout loop,
+    pluc argv construction, cost-line handling, and the
+    text/compact/flat/double-CBOR size metrics — is the shared backend
+    harness [Cabol_backend.Pluc_process]; this file keeps only the Karda
+    report vocabulary, its codecs, ceilings, and evidence validation. *)
 
 module Arts = Cabol_backend.Backend_artifacts
 module Eval = Cabol_backend.Eval_reference
+module Pluc = Cabol_backend.Pluc_process
 
 type flagship = FC01 | FC03 | FC05
 type decision = Accept | Reject
@@ -100,81 +108,10 @@ let string_of_exunits = function
       Printf.sprintf "measured (cpu=%d memory=%d)" cpu memory
   | Uncosted reason -> "uncosted (" ^ reason ^ ")"
 
-let result_map f = function Ok value -> Ok (f value) | Error error -> Error error
-
 let exception_message exception_value =
   match exception_value with
   | Sys_error message -> message
   | _ -> Printexc.to_string exception_value
-
-let remove_temp_file path =
-  try
-    Sys.remove path;
-    Ok ()
-  with Sys_error _message when not (Sys.file_exists path) -> Ok ()
-     | Sys_error message -> Error message
-
-let with_temp_files prefix f =
-  let input = ref None in
-  let output = ref None in
-  let allocation_result =
-    try
-      input := Some (Filename.temp_file prefix ".input");
-      output := Some (Filename.temp_file prefix ".output");
-      Ok ()
-    with exception_value -> Error (exception_message exception_value)
-  in
-  let result =
-    match allocation_result, !input, !output with
-    | Ok (), Some input_path, Some output_path ->
-        (try f input_path output_path with exception_value ->
-           Error (exception_message exception_value))
-    | Error message, _, _ -> Error ("temporary allocation failed: " ^ message)
-    | _ -> Error "temporary allocation failed"
-  in
-  let cleanup_result path =
-    match path with
-    | None -> Ok ()
-    | Some path -> remove_temp_file path
-  in
-  let input_cleanup = cleanup_result !input in
-  let output_cleanup = cleanup_result !output in
-  match input_cleanup, output_cleanup with
-  | Ok (), Ok () -> result
-  | Error input_error, Ok () -> Error ("temporary input cleanup failed: " ^ input_error)
-  | Ok (), Error output_error ->
-      Error ("temporary output cleanup failed: " ^ output_error)
-  | Error input_error, Error output_error ->
-      Error (Printf.sprintf "temporary cleanup failed (input: %s; output: %s)"
-               input_error output_error)
-
-let write_text path text =
-  try
-    let channel = open_out_bin path in
-    try
-      output_string channel text;
-      close_out channel;
-      Ok ()
-    with exception_value ->
-      close_out_noerr channel;
-      Error (exception_message exception_value)
-  with exception_value -> Error (exception_message exception_value)
-
-let read_bytes path =
-  try
-    let channel = open_in_bin path in
-    try
-      let length = in_channel_length channel in
-      let bytes = Bytes.create length in
-      really_input channel bytes 0 length;
-      close_in channel;
-      Ok bytes
-    with exception_value ->
-      close_in_noerr channel;
-      Error (exception_message exception_value)
-  with exception_value -> Error (exception_message exception_value)
-
-let read_text path = result_map Bytes.to_string (read_bytes path)
 
 (* Five seconds is deliberately a process-safety ceiling for these small
    fixture serializations/cost probes.  It is not a performance measurement. *)
@@ -182,58 +119,26 @@ let read_text path = result_map Bytes.to_string (read_bytes path)
    serializer. *)
 let pluc_timeout_seconds = 20.0
 
+(* Terminate grace (seconds) for our own SIGTERM→SIGKILL escalation; Karda's
+   envelope core always used the longer of the FE graces. *)
+let terminate_grace_seconds = 0.5
+
 type process_observation = {
   status : Unix.process_status;
   timed_out : bool;
-  output : bytes;
 }
-
-let rec waitpid_nohang pid =
-  try Unix.waitpid [ Unix.WNOHANG ] pid with
-  | Unix.Unix_error (Unix.EINTR, _, _) -> waitpid_nohang pid
-
-let rec waitpid_blocking pid =
-  try Unix.waitpid [] pid with
-  | Unix.Unix_error (Unix.EINTR, _, _) -> waitpid_blocking pid
-
-let wait_poll_interval seconds =
-  try ignore (Unix.select [] [] [] seconds) with
-  | Unix.Unix_error (Unix.EINTR, _, _) -> ()
-
-let terminate_and_reap pid =
-  (try Unix.kill pid Sys.sigterm with Unix.Unix_error _ -> ());
-  let grace_deadline = Unix.gettimeofday () +. 0.5 in
-  let rec reap () =
-    match waitpid_nohang pid with
-    | 0, _ when Unix.gettimeofday () < grace_deadline ->
-        wait_poll_interval 0.01;
-        reap ()
-    | 0, _ ->
-        (try Unix.kill pid Sys.sigkill with Unix.Unix_error _ -> ());
-        (try snd (waitpid_blocking pid) with Unix.Unix_error _ -> Unix.WEXITED 0)
-    | _, status -> status
-    | exception Unix.Unix_error (Unix.ECHILD, _, _) -> Unix.WEXITED 0
-    | exception Unix.Unix_error _ -> Unix.WEXITED 0
-  in
-  reap ()
-
-let wait_with_timeout pid =
-  let deadline = Unix.gettimeofday () +. pluc_timeout_seconds in
-  let rec wait () =
-    match waitpid_nohang pid with
-    | 0, _ when Unix.gettimeofday () < deadline ->
-        wait_poll_interval 0.01;
-        wait ()
-    | 0, _ -> (terminate_and_reap pid, true)
-    | _, status -> (status, false)
-  in
-  wait ()
 
 let process_status_string = function
   | Unix.WEXITED code -> Printf.sprintf "exit %d" code
   | Unix.WSIGNALED signal -> Printf.sprintf "signal %d" signal
   | Unix.WSTOPPED signal -> Printf.sprintf "stopped by signal %d" signal
 
+(* Subprocess-with-timeout via the shared harness: Karda merges pluc's
+   stdout and stderr into one output file (the cost line may arrive on
+   either stream), inherits stdin, and polls with no live output policing.
+   The former partial "CPU without memory" cost taxonomy is gone with the
+   shared strict cost-line parser — pluc emits complete
+   ({cpu: N | mem: N}) lines only. *)
 let run_process ~pluc_path ~args ~output_path =
   let output_fd = ref None in
   let child_pid = ref None in
@@ -241,25 +146,43 @@ let run_process ~pluc_path ~args ~output_path =
     let fd = Unix.openfile output_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
     output_fd := Some fd;
     let argv = Array.of_list (pluc_path :: args) in
-    let pid = Unix.create_process pluc_path argv Unix.stdin fd fd in
+    let pid = Pluc.create_process ~command:pluc_path ~argv ~stdout:fd ~stderr:fd () in
     child_pid := Some pid;
     Unix.close fd;
     output_fd := None;
-    let status, timed_out = wait_with_timeout pid in
+    let status, timed_out =
+      match
+        Pluc.poll ~grace:terminate_grace_seconds ~policer:(fun () -> None) ~pid
+          ~deadline:
+            (Unix.gettimeofday ()
+            +. Pluc.normalize_timeout_seconds pluc_timeout_seconds)
+      with
+      | Pluc.Poll_reaped status -> (status, false)
+      | Pluc.Poll_timed_out (Some status) -> (status, true)
+      | Pluc.Poll_timed_out None -> (Unix.WEXITED 0, true)
+      | Pluc.Poll_output_limit reason
+      | Pluc.Poll_wait_failed reason ->
+          (* Unreachable (no policer) / wait failure: surface through the
+             exception handler so the fd and child cleanup still runs. *)
+          raise (Sys_error reason)
+    in
     child_pid := None;
-    match read_bytes output_path with
-    | Error message -> Error message
-    | Ok output -> Ok { status; timed_out; output }
+    Ok { status; timed_out }
   with exception_value ->
     (match !output_fd with Some fd -> Unix.close fd | None -> ());
-    (match !child_pid with Some pid -> ignore (terminate_and_reap pid) | None -> ());
+    (match !child_pid with
+     | Some pid -> ignore (Pluc.terminate_and_reap ~grace:terminate_grace_seconds pid)
+     | None -> ());
     Error (exception_message exception_value)
 
 let run_output ~pluc_path args =
-  with_temp_files "karda_envelope_" (fun _input output ->
+  Pluc.with_temp_files ~prefix:"karda_envelope_" (fun _input output ->
       match run_process ~pluc_path ~args ~output_path:output with
       | Error message -> Error message
-      | Ok observation -> Ok (observation, Bytes.to_string observation.output))
+      | Ok observation -> (
+          match Pluc.try_read_bytes output with
+          | Error message -> Error message
+          | Ok output -> Ok (observation, Bytes.to_string output)))
 
 let unavailable_process observation =
   if observation.timed_out then
@@ -275,76 +198,62 @@ let detected_version ~pluc_path =
   | Error message -> "unavailable (version probe: " ^ message ^ ")"
 
 let flat_encode ~pluc_path uplc_text =
-  with_temp_files "karda_envelope_flat_" (fun input output ->
-      match write_text input uplc_text with
+  Pluc.with_temp_files ~prefix:"karda_envelope_flat_" (fun input output ->
+      match Pluc.try_write_text input uplc_text with
       | Error message -> Error message
-      | Ok () ->
-          match run_process ~pluc_path
-                  ~args:[ "--echo"; "--output-format"; "flat"; input ]
-                  ~output_path:output with
+      | Ok () -> (
+          match
+            run_process ~pluc_path ~args:(Pluc.argv_echo_flat ~input)
+              ~output_path:output
+          with
           | Error message -> Error message
-          | Ok observation ->
-              match read_bytes output with
+          | Ok observation -> (
+              match Pluc.try_read_bytes output with
               | Error message -> Error message
-              | Ok bytes when observation.status = Unix.WEXITED 0
-                            && not observation.timed_out
-                            && Bytes.length bytes > 0 -> Ok bytes
+              | Ok bytes
+                when observation.status = Unix.WEXITED 0
+                     && not observation.timed_out
+                     && Bytes.length bytes > 0 -> Ok bytes
               | Ok _ when observation.timed_out ->
                   Error (unavailable_process observation)
               | Ok _ when observation.status = Unix.WEXITED 0 ->
                   Error "pluc flat serialization was empty"
-              | Ok _ -> Error ("pluc flat serialization " ^
-                               process_status_string observation.status))
-
-let parsed_cost text =
-  let lines = List.filter (fun line -> String.trim line <> "")
-      (String.split_on_char '\n' text) in
-  let rec search = function
-    | [] -> None
-    | line :: rest ->
-        (try
-           let cost = Array_core.parse_pluc_cost line in
-           if cost.cpu <> None || cost.mem <> None then Some cost
-           else search rest
-         with Failure _ -> search rest)
-  in
-  search (List.rev lines)
+              | Ok _ ->
+                  Error
+                    ("pluc flat serialization "
+                     ^ process_status_string observation.status))))
 
 let cost_of ~pluc_path uplc_text =
   let result =
-    with_temp_files "karda_envelope_cost_" (fun input output ->
-        match write_text input uplc_text with
+    Pluc.with_temp_files ~prefix:"karda_envelope_cost_" (fun input output ->
+        match Pluc.try_write_text input uplc_text with
         | Error message -> Error message
-        | Ok () ->
-            match run_process ~pluc_path
-                    ~args:[ "--costs-stdout"; "--arg"; "(con unit ())"; input ]
-                    ~output_path:output with
+        | Ok () -> (
+            match
+              run_process ~pluc_path
+                ~args:(Pluc.argv_costs_stdout ~arg:"(con unit ())" ~input)
+                ~output_path:output
+            with
             | Error message -> Error message
-            | Ok observation ->
-                match read_text output with
+            | Ok observation -> (
+                match Pluc.try_read_bytes output with
                 | Error message -> Error message
-                | Ok text -> Ok (observation, text))
+                | Ok output -> Ok (observation, Bytes.to_string output))))
   in
   match result with
   | Error message -> Uncosted ("pluc cost command: " ^ message)
   | Ok (observation, _output) when observation.timed_out ->
       Uncosted (unavailable_process observation)
-  | Ok (observation, output) ->
-      (match parsed_cost output with
-       | Some { cpu = Some cpu; mem = Some memory } -> Measured { cpu; memory }
-       | Some { cpu = Some _; mem = None } ->
-           Uncosted ("pluc " ^ process_status_string observation.status ^
-                     " emitted CPU without memory")
-       | Some { cpu = None; mem = Some _ } ->
-           Uncosted ("pluc " ^ process_status_string observation.status ^
-                     " emitted memory without CPU")
-       | Some { cpu = None; mem = None } | None ->
-           (match observation.status with
-            | Unix.WEXITED 0 -> Uncosted "pluc emitted no parseable cost line"
-            | _ ->
-                Uncosted
-                  ("pluc " ^ process_status_string observation.status ^
-                   " without a parseable cost line (reject may terminate at TError)")))
+  | Ok (observation, output) -> (
+      match Pluc.cost_line_of_output output with
+      | Some { Pluc.cpu; mem } -> Measured { cpu; memory = mem }
+      | None -> (
+          match observation.status with
+          | Unix.WEXITED 0 -> Uncosted "pluc emitted no parseable cost line"
+          | _ ->
+              Uncosted
+                ("pluc " ^ process_status_string observation.status
+               ^ " without a parseable cost line (reject may terminate at TError)")))
 
 let base64_value character =
   if character >= 'A' && character <= 'Z' then Some (Char.code character - Char.code 'A')
@@ -459,6 +368,18 @@ let observed_decision = function
   | Eval.Unsupported reason ->
       Error ("Eval_reference outcome is unsupported: " ^ reason)
 
+(* The size-metric core computes the shared backend [Pluc.size]; Karda's
+   report vocabulary is nominal, so map it at the seam. *)
+let artifact_size_of (size : Pluc.size) : artifact_size =
+  match size with
+  | Pluc.Available n -> Available n
+  | Pluc.Unavailable reason -> Unavailable reason
+
+let flat_and_double_cbor_sizes
+    (flat : (bytes, string) result) : artifact_size * artifact_size =
+  match Pluc.flat_and_double_cbor flat with
+  | flat, double_cbor -> (artifact_size_of flat, artifact_size_of double_cbor)
+
 let make_evidence ?(pluc_path = "pluc") ~flagship ~scenario ~expected
     (artifacts : Arts.t) (evaluation : Eval.t) =
   match artifacts.residual_mode with
@@ -467,14 +388,8 @@ let make_evidence ?(pluc_path = "pluc") ~flagship ~scenario ~expected
        | Error _ as error -> error
        | Ok observed ->
            let (flat_serialized, double_cbor : artifact_size * artifact_size) =
-             match flat_encode ~pluc_path artifacts.uplc_text with
-             | Error reason -> (Unavailable reason, Unavailable reason)
-             | Ok bytes ->
-                 let double_cbor_hex =
-                   Cabol_common.Cip57.double_cbor_wrap_hex bytes
-                 in
-                 (Available (Bytes.length bytes),
-                  Available (String.length double_cbor_hex / 2))
+             flat_and_double_cbor_sizes
+               (flat_encode ~pluc_path artifacts.uplc_text)
            in
            let report =
              { flagship; scenario; honesty_mode = "fixture-residual";
@@ -482,7 +397,7 @@ let make_evidence ?(pluc_path = "pluc") ~flagship ~scenario ~expected
                expected_decision_agrees = equal_decision observed expected;
                uplc_text_bytes = String.length artifacts.uplc_text;
                uplc_compact_text_bytes =
-                (match artifacts.uplc_compact_text with
+                 (match artifacts.uplc_compact_text with
                   | Some text -> Available (String.length text)
                   | None -> Unavailable "compact UPLC was not emitted");
                flat_serialized; double_cbor;
