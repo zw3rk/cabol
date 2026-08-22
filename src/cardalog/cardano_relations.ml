@@ -690,7 +690,10 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
                   tx_validity_lower_fixture_row_identity = Supported;
                   tx_output_fixture_row_identity = Supported;
                   tx_redeemer_int_fixture_row_identity = Supported;
-                  tx_output_residual_sum_multiplicity = Deferred;
+                  (* S1: the shared residual paid-value walk now dedups
+                     byte-identical outputs (PEqualsData seen-list), matching
+                     this model Set semantics. *)
+                  tx_output_residual_sum_multiplicity = Supported;
                   duplicate_rule_derivation_analysis = Deferred;
                   script_context_data_decoding = Deferred;
                   rule_query_execution = Deferred;
@@ -973,7 +976,8 @@ let explain relation =
          (status_name relation.limitations.tx_output_fixture_row_identity);
        Printf.sprintf "limitation tx_output_residual_sum_multiplicity=%s \
                        (model Set-deduplicates duplicate identical outputs; the \
-                       shared residual paid-value walk sums every occurrence)"
+                       shared residual paid-value walk deduplicates \
+                       byte-identical outputs the same way)"
          (status_name relation.limitations.tx_output_residual_sum_multiplicity);
        Printf.sprintf "limitation tx_redeemer_int_fixture_row_identity=%s"
          (status_name relation.limitations.tx_redeemer_int_fixture_row_identity);

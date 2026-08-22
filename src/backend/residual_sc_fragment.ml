@@ -1605,9 +1605,11 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
     it is supplied, exceeding that author-declared bound rejects rather than
     truncating. There is no teaching ceiling.
 
-    The input encoding is the teaching [Constr 0 [B tx_id; I index; TxOut]] of
-    DEF-011, not the ledger's [TxInInfo] wrapping a [TxOutRef], so this matches
-    the rest of the family substrate rather than a real ScriptContext. *)
+    The input encoding is the ledger's [TxInInfo = Constr 0 [TxOutRef,
+    TxOut]] with [TxOutRef = Constr 0 [TxId ByteString, Integer]] (S1 ABI
+    migration; was the DEF-011 teaching [Constr 0 [B; I; TxOut]] flat
+    form).  A non-Constr TxInInfo/TxOutRef fails the [PUnConstrData]
+    builtin and the validator fails closed. *)
 let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
     ~index ?max_inputs ~site ~reject ~success =
   let* () = validate_message "reject" reject in
@@ -1656,6 +1658,13 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
   let* in_pair = n "input_pair" 0 in
   let* snd_k = n "input_snd_k" 0 in
   let* in_fields = n "input_fields" 0 in
+  (* TxOutRef layer: field 0 of TxInInfo is the wrapped reference. *)
+  let* ref_k = n "ref_data_k" 0 in
+  let* ref_data = n "ref_data" 0 in
+  let* ref_uc_k = n "ref_uc_k" 0 in
+  let* ref_pair = n "ref_pair" 0 in
+  let* ref_snd_k = n "ref_snd_k" 0 in
+  let* ref_fields = n "ref_fields" 0 in
   let* id_k = n "tx_id_data_k" 0 in
   let* id_data = n "tx_id_data" 0 in
   let* idb_k = n "tx_id_unb_k" 0 in
@@ -1698,22 +1707,40 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
                (Cps_builder.prim sp C.PEq [ v sp ix; i sp index ] ixeq_k))
             (Cps_builder.prim sp C.PUnIData [ v sp ix_data ] ixi_k))
          (Cps_builder.prim sp C.PHeadList [ v sp rest ] ix_k))
-      (Cps_builder.prim sp C.PTailList [ v sp in_fields ] rest_k)
+      (Cps_builder.prim sp C.PTailList [ v sp ref_fields ] rest_k)
+  in
+  (* TxInInfo = Constr 0 [TxOutRef, TxOut]; TxOutRef = Constr 0 [TxId,
+     Integer]: unwrap the reference, then compare field 0 (TxId bytes) and,
+     on match, field 1 (index).  [classify_entry_body] consumes the bound
+     head; the [on_element] wrapper below reads it off [xs]. *)
+  let classify_entry_body =
+    Cps_builder.letcont sp uc_k [ in_pair ]
+      (Cps_builder.letcont sp snd_k [ in_fields ]
+         (Cps_builder.letcont sp ref_k [ ref_data ]
+            (Cps_builder.letcont sp ref_uc_k [ ref_pair ]
+               (Cps_builder.letcont sp ref_snd_k [ ref_fields ]
+                  (Cps_builder.letcont sp id_k [ id_data ]
+                     (Cps_builder.letcont sp idb_k [ id_bytes ]
+                        (Cps_builder.letcont sp ideq_k [ id_eq ]
+                           (Cps_builder.if_ sp (v sp id_eq) match_index skip)
+                           (Cps_builder.prim sp C.PEqualsByteString
+                              [ v sp id_bytes; bytes sp tx_id ] ideq_k))
+                        (Cps_builder.prim sp C.PUnBData
+                           [ v sp id_data ] idb_k))
+                     (Cps_builder.prim sp C.PHeadList
+                        [ v sp ref_fields ] id_k))
+                  (Cps_builder.prim sp C.PSndPair
+                     [ v sp ref_pair ] ref_snd_k))
+               (Cps_builder.prim sp C.PUnConstrData
+                  [ v sp ref_data ] ref_uc_k))
+            (Cps_builder.prim sp C.PHeadList
+               [ v sp in_fields ] ref_k))
+         (Cps_builder.prim sp C.PSndPair [ v sp in_pair ] snd_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp head_in ] uc_k)
   in
   let classify_entry =
     Cps_builder.letcont sp head_k [ head_in ]
-      (Cps_builder.letcont sp uc_k [ in_pair ]
-         (Cps_builder.letcont sp snd_k [ in_fields ]
-            (Cps_builder.letcont sp id_k [ id_data ]
-               (Cps_builder.letcont sp idb_k [ id_bytes ]
-                  (Cps_builder.letcont sp ideq_k [ id_eq ]
-                     (Cps_builder.if_ sp (v sp id_eq) match_index skip)
-                     (Cps_builder.prim sp C.PEqualsByteString
-                        [ v sp id_bytes; bytes sp tx_id ] ideq_k))
-                  (Cps_builder.prim sp C.PUnBData [ v sp id_data ] idb_k))
-               (Cps_builder.prim sp C.PHeadList [ v sp in_fields ] id_k))
-            (Cps_builder.prim sp C.PSndPair [ v sp in_pair ] snd_k))
-         (Cps_builder.prim sp C.PUnConstrData [ v sp head_in ] uc_k))
+      classify_entry_body
       (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
   in
   let walk =
@@ -3667,6 +3694,53 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
     in
     Ok (finish ~owner:(Some context.owner) b body)
 
+type validity_private_names = {
+  validity_arity_tail1_k : string;
+  validity_arity_tail1 : string;
+  validity_arity_tail2_k : string;
+  validity_arity_tail2 : string;
+  validity_arity_exact_k : string;
+  validity_arity_exact : string;
+  validity_arity_lower_data : string;
+  validity_arity_lower : string;
+  validity_arity_compare : string;
+  (* S1 real-Interval decode layer: Bound/Extended/closure plumbing is
+     structural, so it takes private names (no source-map evidence). *)
+  validity_lb_uc_k : string;
+  validity_lb_pair : string;
+  validity_lb_tag_k : string;
+  validity_lb_tag : string;
+  validity_lb_tag_equal_k : string;
+  validity_lb_tag_equal : string;
+  validity_lb_snd_k : string;
+  validity_lb_fields : string;
+  validity_ext_data_k : string;
+  validity_ext_data : string;
+  validity_ext_uc_k : string;
+  validity_ext_pair : string;
+  validity_ext_tag_k : string;
+  validity_ext_tag : string;
+  validity_ext_finite_k : string;
+  validity_ext_finite : string;
+  validity_ext_snd_k : string;
+  validity_ext_fields : string;
+  validity_finite_val_k : string;
+  validity_finite_val : string;
+  validity_closure_tail_k : string;
+  validity_closure_tail : string;
+  validity_closure_data_k : string;
+  validity_closure_data : string;
+  validity_closure_uc_k : string;
+  validity_closure_pair : string;
+  validity_closure_tag_k : string;
+  validity_closure_tag : string;
+  validity_closed_k : string;
+  validity_closed : string;
+  validity_open_add_k : string;
+  validity_open_lower : string;
+  validity_eff_k : string;
+  validity_eff : string;
+}
 type validity_starts_core_names = {
   validity_range_uc_k : string;
   validity_range_pair : string;
@@ -3679,43 +3753,56 @@ type validity_starts_core_names = {
   validity_lower_data_k : string;
   validity_lower_k : string;
   validity_compare_k : string;
-  validity_arity_tail1_k : string;
-  validity_arity_tail1 : string;
-  validity_arity_tail2_k : string;
-  validity_arity_tail2 : string;
-  validity_arity_exact_k : string;
-  validity_arity_exact : string;
-  validity_arity_lower_data : string;
-  validity_arity_lower : string;
-  validity_arity_compare : string;
+  (* S1: Bound/Extended/closure decode plumbing rides in privately. *)
+  validity_private : validity_private_names;
 }
 
-(** Constructor tag of [Sc_fixture.data_teaching_valid_range].  The fragment
-    consumes that deliberately narrow teaching schema, not arbitrary Data. *)
-let teaching_valid_range_constr_tag = 0
-
-type validity_private_names = {
-  validity_arity_tail1_k : string;
-  validity_arity_tail1 : string;
-  validity_arity_tail2_k : string;
-  validity_arity_tail2 : string;
-  validity_arity_exact_k : string;
-  validity_arity_exact : string;
-  validity_arity_lower_data : string;
-  validity_arity_lower : string;
-  validity_arity_compare : string;
-}
 
 let allocate_validity_private_names b =
-  let* arity_lower_data = fresh_private b ~preferred:"a4g0" in
-  let* arity_tail1_k = fresh_private b ~preferred:"a4g1" in
-  let* arity_tail1 = fresh_private b ~preferred:"a4g2" in
-  let* arity_tail2_k = fresh_private b ~preferred:"a4g3" in
-  let* arity_tail2 = fresh_private b ~preferred:"a4g4" in
-  let* arity_exact_k = fresh_private b ~preferred:"a4g5" in
-  let* arity_exact = fresh_private b ~preferred:"a4g6" in
-  let* arity_lower = fresh_private b ~preferred:"a4g7" in
-  let* arity_compare = fresh_private b ~preferred:"a4g8" in
+  let priv i = fresh_private b ~preferred:("a4g" ^ string_of_int i) in
+  let* arity_lower_data = priv 0 in
+  let* arity_tail1_k = priv 1 in
+  let* arity_tail1 = priv 2 in
+  let* arity_tail2_k = priv 3 in
+  let* arity_tail2 = priv 4 in
+  let* arity_exact_k = priv 5 in
+  let* arity_exact = priv 6 in
+  let* arity_lower = priv 7 in
+  let* arity_compare = priv 8 in
+  let* lb_uc_k = priv 9 in
+  let* lb_pair = priv 10 in
+  let* lb_tag_k = priv 11 in
+  let* lb_tag = priv 12 in
+  let* lb_tag_equal_k = priv 13 in
+  let* lb_tag_equal = priv 14 in
+  let* lb_snd_k = priv 15 in
+  let* lb_fields = priv 16 in
+  let* ext_data_k = priv 17 in
+  let* ext_data = priv 18 in
+  let* ext_uc_k = priv 19 in
+  let* ext_pair = priv 20 in
+  let* ext_tag_k = priv 21 in
+  let* ext_tag = priv 22 in
+  let* ext_finite_k = priv 23 in
+  let* ext_finite = priv 24 in
+  let* ext_snd_k = priv 25 in
+  let* ext_fields = priv 26 in
+  let* finite_val_k = priv 27 in
+  let* finite_val = priv 28 in
+  let* closure_tail_k = priv 29 in
+  let* closure_tail = priv 30 in
+  let* closure_data_k = priv 31 in
+  let* closure_data = priv 32 in
+  let* closure_uc_k = priv 33 in
+  let* closure_pair = priv 34 in
+  let* closure_tag_k = priv 35 in
+  let* closure_tag = priv 36 in
+  let* closed_k = priv 37 in
+  let* closed = priv 38 in
+  let* open_add_k = priv 39 in
+  let* open_lower = priv 40 in
+  let* eff_k = priv 41 in
+  let* eff = priv 42 in
   Ok
     { validity_arity_tail1_k = arity_tail1_k;
       validity_arity_tail1 = arity_tail1;
@@ -3725,7 +3812,41 @@ let allocate_validity_private_names b =
       validity_arity_exact = arity_exact;
       validity_arity_lower_data = arity_lower_data;
       validity_arity_lower = arity_lower;
-      validity_arity_compare = arity_compare }
+      validity_arity_compare = arity_compare;
+      validity_lb_uc_k = lb_uc_k;
+      validity_lb_pair = lb_pair;
+      validity_lb_tag_k = lb_tag_k;
+      validity_lb_tag = lb_tag;
+      validity_lb_tag_equal_k = lb_tag_equal_k;
+      validity_lb_tag_equal = lb_tag_equal;
+      validity_lb_snd_k = lb_snd_k;
+      validity_lb_fields = lb_fields;
+      validity_ext_data_k = ext_data_k;
+      validity_ext_data = ext_data;
+      validity_ext_uc_k = ext_uc_k;
+      validity_ext_pair = ext_pair;
+      validity_ext_tag_k = ext_tag_k;
+      validity_ext_tag = ext_tag;
+      validity_ext_finite_k = ext_finite_k;
+      validity_ext_finite = ext_finite;
+      validity_ext_snd_k = ext_snd_k;
+      validity_ext_fields = ext_fields;
+      validity_finite_val_k = finite_val_k;
+      validity_finite_val = finite_val;
+      validity_closure_tail_k = closure_tail_k;
+      validity_closure_tail = closure_tail;
+      validity_closure_data_k = closure_data_k;
+      validity_closure_data = closure_data;
+      validity_closure_uc_k = closure_uc_k;
+      validity_closure_pair = closure_pair;
+      validity_closure_tag_k = closure_tag_k;
+      validity_closure_tag = closure_tag;
+      validity_closed_k = closed_k;
+      validity_closed = closed;
+      validity_open_add_k = open_add_k;
+      validity_open_lower = open_lower;
+      validity_eff_k = eff_k;
+      validity_eff = eff }
 
 let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
     ~valid_range_data (names : validity_starts_core_names) =
@@ -3738,40 +3859,184 @@ let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
   let range_fields_k = names.validity_range_fields_k in
   let range_fields = names.validity_range_fields in
   let lower_data_k = names.validity_lower_data_k in
-  let lower_k = names.validity_lower_k in
   let compare_k = names.validity_compare_k in
-  let arity_tail1_k = names.validity_arity_tail1_k in
-  let arity_tail1 = names.validity_arity_tail1 in
-  let arity_tail2_k = names.validity_arity_tail2_k in
-  let arity_tail2 = names.validity_arity_tail2 in
-  let arity_exact_k = names.validity_arity_exact_k in
-  let arity_exact = names.validity_arity_exact in
-  let arity_lower_data = names.validity_arity_lower_data in
-  let arity_lower = names.validity_arity_lower in
-  let arity_compare = names.validity_arity_compare in
+  let priv = names.validity_private in
+  let arity_tail1_k = priv.validity_arity_tail1_k in
+  let arity_tail1 = priv.validity_arity_tail1 in
+  let arity_tail2_k = priv.validity_arity_tail2_k in
+  let arity_tail2 = priv.validity_arity_tail2 in
+  let arity_exact_k = priv.validity_arity_exact_k in
+  let arity_exact = priv.validity_arity_exact in
+  let lb_data = priv.validity_arity_lower_data in
+  let lower = priv.validity_arity_lower in
+  let compare = priv.validity_arity_compare in
+  let lb_uc_k = priv.validity_lb_uc_k in
+  let lb_pair = priv.validity_lb_pair in
+  let lb_tag_k = priv.validity_lb_tag_k in
+  let lb_tag = priv.validity_lb_tag in
+  let lb_tag_equal_k = priv.validity_lb_tag_equal_k in
+  let lb_tag_equal = priv.validity_lb_tag_equal in
+  let lb_snd_k = priv.validity_lb_snd_k in
+  let lb_fields = priv.validity_lb_fields in
+  let ext_data_k = priv.validity_ext_data_k in
+  let ext_data = priv.validity_ext_data in
+  let ext_uc_k = priv.validity_ext_uc_k in
+  let ext_pair = priv.validity_ext_pair in
+  let ext_tag_k = priv.validity_ext_tag_k in
+  let ext_tag = priv.validity_ext_tag in
+  let ext_finite_k = priv.validity_ext_finite_k in
+  let ext_finite = priv.validity_ext_finite in
+  let ext_snd_k = priv.validity_ext_snd_k in
+  let ext_fields = priv.validity_ext_fields in
+  let finite_val_k = priv.validity_finite_val_k in
+  let finite_val = priv.validity_finite_val in
+  let closure_tail_k = priv.validity_closure_tail_k in
+  let closure_tail = priv.validity_closure_tail in
+  let closure_data_k = priv.validity_closure_data_k in
+  let closure_data = priv.validity_closure_data in
+  let closure_uc_k = priv.validity_closure_uc_k in
+  let closure_pair = priv.validity_closure_pair in
+  let closure_tag_k = priv.validity_closure_tag_k in
+  let closure_tag = priv.validity_closure_tag in
+  let closed_k = priv.validity_closed_k in
+  let closed = priv.validity_closed in
+  let open_add_k = priv.validity_open_add_k in
+  let open_lower = priv.validity_open_lower in
+  let eff_k = priv.validity_eff_k in
+  let eff = priv.validity_eff in
+  (* S1 ABI migration: the walk decodes the REAL Plutus V3 interval:
+
+       Interval    = Constr 0 [LowerBound, UpperBound]
+       Bound       = Constr 0 [Extended, Closure]
+       Extended    = NegInf (Constr 0 []) | Finite (Constr 1 [POSIXTime])
+                   | PosInf (Constr 2 [])
+       Closure     = True (Constr 0 []) | False (Constr 1 [])
+
+     Only a Finite lower bound is decidable here: NegInf starts before any
+     deadline (reject) and PosInf is a degenerate interval, so both fail
+     closed with the ordinary reject — matching the CABOL path, which
+     errors ±∞ ranges at runtime by design.
+
+     The closure boolean is honored with the kernel interval.ml
+     effective-endpoint semantics: a strict (open) lower bound t means the
+     interval starts at t+1, so the deadline comparison uses t+1; a closed
+     bound uses t (defaults on chain: lower-closed / upper-strict). *)
+  let nested items leaf =
+    List.fold_right
+      (fun (k, xs, producer) body ->
+        Cps_builder.letcont sp k xs body producer)
+      items leaf
+  in
+  (* effective lower bound join: accept iff deadline <= eff *)
+  let compare_body =
+    Cps_builder.letcont sp compare_k [ compare ]
+      (Cps_builder.if_ sp (v sp compare) success.body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PLte [ deadline_term; v sp eff ] compare_k)
+  in
+  let eff_body =
+    Cps_builder.letcont sp eff_k [ eff ] compare_body
+      (Cps_builder.if_ sp (v sp closed)
+         (Cps_builder.cont_app sp eff_k [ v sp lower ])
+         (Cps_builder.letcont sp open_add_k [ open_lower ]
+            (Cps_builder.cont_app sp eff_k [ v sp open_lower ])
+            (Cps_builder.prim sp C.PAdd [ v sp lower; i sp 1 ] open_add_k)))
+  in
+  let closed_body =
+    Cps_builder.letcont sp closed_k [ closed ] eff_body
+      (Cps_builder.prim sp C.PEq [ v sp closure_tag; i sp 0 ] closed_k)
+  in
+  (* after the Finite check: unwrap the POSIXTime and decode the closure. *)
+  let finite_body =
+    nested
+      [ ( ext_snd_k,
+          [ ext_fields ],
+          Cps_builder.prim sp C.PSndPair [ v sp ext_pair ] ext_snd_k );
+        ( finite_val_k,
+          [ finite_val ],
+          Cps_builder.prim sp C.PHeadList [ v sp ext_fields ] finite_val_k );
+        ( names.validity_lower_k,
+          [ lower ],
+          Cps_builder.prim sp C.PUnIData [ v sp finite_val ]
+            names.validity_lower_k );
+        ( closure_tail_k,
+          [ closure_tail ],
+          Cps_builder.prim sp C.PTailList [ v sp lb_fields ] closure_tail_k );
+        ( closure_data_k,
+          [ closure_data ],
+          Cps_builder.prim sp C.PHeadList [ v sp closure_tail ]
+            closure_data_k );
+        ( closure_uc_k,
+          [ closure_pair ],
+          Cps_builder.prim sp C.PUnConstrData [ v sp closure_data ]
+            closure_uc_k );
+        ( closure_tag_k,
+          [ closure_tag ],
+          Cps_builder.prim sp C.PFstPair [ v sp closure_pair ] closure_tag_k )
+        ]
+      closed_body
+  in
+  let ext_check_body =
+    Cps_builder.letcont sp ext_finite_k [ ext_finite ]
+      (Cps_builder.if_ sp (v sp ext_finite) finite_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEq [ v sp ext_tag; i sp 1 ] ext_finite_k)
+  in
+  let bound_check_body =
+    Cps_builder.letcont sp lb_tag_equal_k [ lb_tag_equal ]
+      (Cps_builder.if_ sp (v sp lb_tag_equal)
+         (nested
+            [ ( lb_snd_k,
+                [ lb_fields ],
+                Cps_builder.prim sp C.PSndPair [ v sp lb_pair ] lb_snd_k );
+              ( ext_data_k,
+                [ ext_data ],
+                Cps_builder.prim sp C.PHeadList [ v sp lb_fields ]
+                  ext_data_k );
+              ( ext_uc_k,
+                [ ext_pair ],
+                Cps_builder.prim sp C.PUnConstrData [ v sp ext_data ]
+                  ext_uc_k );
+              ( ext_tag_k,
+                [ ext_tag ],
+                Cps_builder.prim sp C.PFstPair [ v sp ext_pair ] ext_tag_k )
+              ]
+            ext_check_body)
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEq [ v sp lb_tag; i sp 0 ] lb_tag_equal_k)
+  in
   let fields_body =
     Cps_builder.letcont sp range_fields_k [ range_fields ]
-      (Cps_builder.letcont sp lower_data_k [ arity_lower_data ]
-         (Cps_builder.letcont sp arity_tail1_k [ arity_tail1 ]
-            (Cps_builder.letcont sp arity_tail2_k [ arity_tail2 ]
-               (Cps_builder.letcont sp arity_exact_k [ arity_exact ]
-                  (Cps_builder.if_ sp (v sp arity_exact)
-                     (Cps_builder.letcont sp lower_k [ arity_lower ]
-                        (Cps_builder.letcont sp compare_k [ arity_compare ]
-                           (Cps_builder.if_ sp (v sp arity_compare) success.body
-                              (Cps_builder.error sp reject))
-                           (Cps_builder.prim sp C.PLte
-                              [ deadline_term; v sp arity_lower ] compare_k))
-                        (Cps_builder.prim sp C.PUnIData
-                           [ v sp arity_lower_data ] lower_k))
-                     (Cps_builder.error sp reject))
-                  (Cps_builder.prim sp C.PNullList [ v sp arity_tail2 ]
-                     arity_exact_k))
-               (Cps_builder.prim sp C.PTailList [ v sp arity_tail1 ]
-                  arity_tail2_k))
-            (Cps_builder.prim sp C.PTailList [ v sp range_fields ]
-               arity_tail1_k))
-         (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k))
+      (nested
+         [ ( lower_data_k,
+             [ lb_data ],
+             Cps_builder.prim sp C.PHeadList [ v sp range_fields ]
+               lower_data_k );
+           ( arity_tail1_k,
+             [ arity_tail1 ],
+             Cps_builder.prim sp C.PTailList [ v sp range_fields ]
+               arity_tail1_k );
+           ( arity_tail2_k,
+             [ arity_tail2 ],
+             Cps_builder.prim sp C.PTailList [ v sp arity_tail1 ]
+               arity_tail2_k );
+           ( arity_exact_k,
+             [ arity_exact ],
+             Cps_builder.prim sp C.PNullList [ v sp arity_tail2 ]
+               arity_exact_k )
+           ]
+         (Cps_builder.if_ sp (v sp arity_exact)
+            (nested
+               [ ( lb_uc_k,
+                   [ lb_pair ],
+                   Cps_builder.prim sp C.PUnConstrData [ v sp lb_data ]
+                     lb_uc_k );
+                 ( lb_tag_k,
+                   [ lb_tag ],
+                   Cps_builder.prim sp C.PFstPair [ v sp lb_pair ] lb_tag_k )
+                 ]
+               bound_check_body)
+            (Cps_builder.error sp reject)))
       (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k)
   in
   let tag_body =
@@ -3779,7 +4044,7 @@ let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
       (Cps_builder.if_ sp (v sp range_tag_equal) fields_body
          (Cps_builder.error sp reject))
       (Cps_builder.prim sp C.PEq
-         [ v sp range_tag; i sp teaching_valid_range_constr_tag ]
+         [ v sp range_tag; i sp P.Interval.constr_tag ]
          range_tag_equal_k)
   in
   Cps_builder.letcont sp range_uc_k [ range_pair ]
@@ -3827,15 +4092,7 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
       validity_range_fields = range_fields;
       validity_lower_data_k = lower_data_k; validity_lower_k = lower_k;
       validity_compare_k = compare_k;
-      validity_arity_tail1_k = private_names.validity_arity_tail1_k;
-      validity_arity_tail1 = private_names.validity_arity_tail1;
-      validity_arity_tail2_k = private_names.validity_arity_tail2_k;
-      validity_arity_tail2 = private_names.validity_arity_tail2;
-      validity_arity_exact_k = private_names.validity_arity_exact_k;
-      validity_arity_exact = private_names.validity_arity_exact;
-      validity_arity_lower_data = private_names.validity_arity_lower_data;
-      validity_arity_lower = private_names.validity_arity_lower;
-      validity_arity_compare = private_names.validity_arity_compare }
+      validity_private = private_names }
   in
   let body =
     validity_starts_at_or_after_core ~sp ~deadline_term:(i sp deadline)
@@ -3883,15 +4140,7 @@ let validity_starts_at_or_after_gen ~scope ~context_var ~deadline_term ~site
       validity_lower_data_k = lower_data_k;
       validity_lower_k = lower_k;
       validity_compare_k = compare_k;
-      validity_arity_tail1_k = private_names.validity_arity_tail1_k;
-      validity_arity_tail1 = private_names.validity_arity_tail1;
-      validity_arity_tail2_k = private_names.validity_arity_tail2_k;
-      validity_arity_tail2 = private_names.validity_arity_tail2;
-      validity_arity_exact_k = private_names.validity_arity_exact_k;
-      validity_arity_exact = private_names.validity_arity_exact;
-      validity_arity_lower_data = private_names.validity_arity_lower_data;
-      validity_arity_lower = private_names.validity_arity_lower;
-      validity_arity_compare = private_names.validity_arity_compare }
+      validity_private = private_names }
   in
   let core =
     Cps_builder.letcont sp at7_k [ at7 ]
