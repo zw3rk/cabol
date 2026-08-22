@@ -72,8 +72,13 @@ let tx_info =
         f "treasury" P.TxInfo.current_treasury_amount (Maybe_of (Element Lovelace));
         f "donation" P.TxInfo.treasury_donation (Maybe_of (Element Lovelace)) ] }
 
-(* TxOutRef is the DEF-011 teaching encoding, Constr 0 [TxId; Integer], which
-   is what the residual walks decode. It is not the ledger's wrapped form. *)
+(* TxOutRef = Constr 0 [TxId; Integer] — the REAL Plutus V3 ledger TxOutRef
+   shape, which is what the residual walks decode since the S1 ABI
+   migration. (It was previously mislabelled "the DEF-011 teaching
+   encoding ... not the ledger's wrapped form": the DEF-011 teaching form
+   was the flat 3-field TxInInfo [Constr 0 [B; I; TxOut]], not this. See
+   also the TxInInfo record below, which still declares that legacy flat
+   layout.) *)
 let tx_out_ref =
   { record_name = "TxOutRef";
     constr_tag = 0;

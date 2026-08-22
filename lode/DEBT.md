@@ -522,16 +522,33 @@ legs) — lode/ was out of scope for the substrate lane.
 while other lanes own their files. FE code and tests should migrate to
 `Cabol_backend.Source_map_v3_reader`; drop the alias afterwards.
 
-### DEBT-SUB7: residual_sc_fragment teaching ABI (incl. valid_range) unchanged
+### DEBT-SUB7: residual_sc_fragment teaching ABI (incl. valid_range) unchanged — RESOLVED 2026-08-22
 
-Interval closures are honored in `src/cps/transform_validate.ml`,
-`transform_v3_helpers.ml`, and the kernel `Interval` (commit 5ec2deab),
-but `residual_sc_fragment.ml`'s ScriptContext field walks (TxOut
-Address/Value decode, inputs, valid_range) and `residual_sc_pred.ml`'s
-teaching validity checks are deliberately untouched — the ScriptContext
-ABI migration is a later wave that owns those modules. Their
-validity-lower checks remain integer-pair teaching shape with no closure
-booleans until then.
+**Resolved by the S1 ABI migration** (commits `49024595`, `200bac5b`,
+`7edd40d3`, `0f3b6a81`, then the S1 validation fixes `26609983` /
+`e1751e0b` for W6-003 Set-dedup parity and fail-closed wrong-tag checks):
+the ScriptContext field walks in `residual_sc_fragment.ml` and
+`residual_sc_pred.ml` now decode the REAL Plutus V3 ledger shapes —
+Address = Constr 0 [Credential, Maybe Staking], Value = Map
+CurrencySymbol (Map TokenName Integer), TxInInfo = Constr 0 [TxOutRef,
+TxOut] with the wrapped TxOutRef — and the validity walks decode the real
+Interval with the closure booleans honored (kernel interval.ml
+effective-endpoint semantics, Closure Bool = True = Constr 1). The
+original text is kept for history:
+
+> Interval closures are honored in `src/cps/transform_validate.ml`,
+> `transform_v3_helpers.ml`, and the kernel `Interval` (commit 5ec2deab),
+> but `residual_sc_fragment.ml`'s ScriptContext field walks (TxOut
+> Address/Value decode, inputs, valid_range) and `residual_sc_pred.ml`'s
+> teaching validity checks are deliberately untouched — the ScriptContext
+> ABI migration is a later wave that owns those modules. Their
+> validity-lower checks remain integer-pair teaching shape with no closure
+> booleans until then.
+
+Remaining S1 follow-ups live in the "S1 ABI migration follow-ups
+(2026-08-22)" section below: DEBT-S1-LEGACY-WALKS (three fenced FE
+teaching-Value walks) and DEBT-S1-FE-CEILINGS (PasCard FC01 ceiling
+re-pin).
 
 ### DEBT-SURF1: flagship_envelope pascard↔karda fully diverged (no shared core) — RESOLVED 2026-08-22
 

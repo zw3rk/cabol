@@ -2,12 +2,18 @@
 
     This module is deliberately compile-free: it only constructs CPS terms
     and the exact name/location tables that a frontend can put into
-    [Backend_input].  The supported teaching projection is:
+    [Backend_input].  Since the S1 ABI migration the walks decode the REAL
+    Plutus V3 ledger shapes:
 
     - ScriptContext field 0 is TxInfo;
     - TxInfo field 2 is [List Data] outputs;
-    - a TxOut is [Constr [B pubkey_credential; Value; ...]];
-    - Value is [Constr [I lovelace]].
+    - a TxOut is [Constr 0 [Address, Value, ...]] with
+      Address = [Constr 0 [Credential, Maybe Staking]] and
+      Credential = Constr 0 [PubKeyHash] | Constr 1 [ScriptHash];
+    - Value is the chain-shaped Map CurrencySymbol (Map TokenName Integer)
+      (the legacy [Constr 0 [I lovelace]] stand-in survives only as the
+      [Teaching_constr] fixture opt-in for fenced FE walks);
+    - the validity walks decode the real Interval with closure booleans.
 
     Shared ScriptContext/TxInfo projections accept only the canonical Plutus V3
     constructor tags and exact field counts (3 and 16 respectively).  Arity is
@@ -139,9 +145,12 @@ val minting_exactly_one_token :
     rather than truncating. [max_inputs] must be at least 1; there is no
     teaching ceiling.
 
-    Uses the teaching input encoding of DEF-011,
-    [Constr 0 [B tx_id; I index; TxOut]], not the ledger's [TxInInfo] wrapping
-    a [TxOutRef]. *)
+    Uses the ledger's real input encoding (S1 ABI migration):
+    [TxInInfo = Constr 0 [TxOutRef, TxOut]] with
+    [TxOutRef = Constr 0 [TxId ByteString, Integer]] — not the DEF-011
+    teaching flat form [Constr 0 [B; I; TxOut]]. A non-Constr
+    TxInInfo/TxOutRef fails the [PUnConstrData] builtin and the validator
+    fails closed. *)
 val minting_authority_input_spent :
   scope:scope ->
   context_var:string ->
@@ -317,7 +326,9 @@ val spending_ref_binder : scope:scope -> site:site -> index:int -> string
 
 (** Bind a field of the spending TxOutRef: field 0 is the transaction id as
     bytes, field 1 the output index as an integer. [TxOutRef] is
-    [Constr 0 [TxId; Integer]] here, the teaching encoding of DEF-011. *)
+    [Constr 0 [TxId; Integer]] — the real Plutus V3 ledger TxOutRef shape
+    (S1 ABI migration; it was previously mislabelled the DEF-011 teaching
+    encoding, which is the flat [Constr 0 [B; I; TxOut]] TxInInfo form). *)
 val with_spending_ref_field :
   scope:scope ->
   context_var:string ->

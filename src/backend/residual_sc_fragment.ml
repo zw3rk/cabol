@@ -1925,8 +1925,11 @@ let tails_to sp ~from_var ~count ~k ~var body =
 
     Shapes: ScriptInfo Spending is [Constr 1 [TxOutRef; Maybe Datum]] with the
     datum under [Constr 0 [_]]; the vesting datum is
-    [Constr 0 [beneficiary; deadline]]; the teaching validity range is
-    [Constr 0 [lower; upper]]. *)
+    [Constr 0 [beneficiary; deadline]]; the validity range is the REAL
+    Plutus V3 [Interval = Constr 0 [LowerBound, UpperBound]] with
+    [Bound = Constr 0 [Extended, Closure]] and the Closure Bool honored
+    (kernel interval.ml effective-endpoint semantics — S1 ABI migration;
+    was the teaching integer-pair range). *)
 (** {1 Binding a field of the spending datum}
 
     Everything above takes its comparison operand as a constant: a signer is
@@ -2221,8 +2224,10 @@ let spending_ref_binder ~scope ~site ~index =
 (** Bind a field of the spending TxOutRef: field 0 is the transaction id as
     bytes, field 1 the output index as an integer.
 
-    [TxOutRef] is [Constr 0 [TxId; Integer]] here, the teaching encoding of
-    DEF-011 rather than the ledger's wrapped form. Records the Spending gate,
+    [TxOutRef] is [Constr 0 [TxId; Integer]] — the real Plutus V3 ledger
+    TxOutRef shape (S1 ABI migration note: this was previously mislabelled
+    the "teaching encoding of DEF-011"; the DEF-011 teaching form was the
+    flat TxInInfo [Constr 0 [B; I; TxOut]]). Records the Spending gate,
     since only that variant carries a TxOutRef. *)
 let with_spending_ref_field ~scope ~context_var ~index ~element ~site ~reject
     ~body =
