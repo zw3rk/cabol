@@ -1,8 +1,9 @@
 (library
  (name cabol_backend)
  (public_name cabol.backend)
- (libraries cabol.cps cabol.uplc cabol.common cabol.kernel zarith yojson)
+ (libraries cabol.cps cabol.uplc cabol.common cabol.kernel zarith yojson unix)
  (modules
+  pluc_process
   backend_config
   backend_input
   diagnostic
