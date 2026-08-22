@@ -4083,9 +4083,233 @@ let test_bound_int_equals_literal _ =
   assert_failure_eval arts
     (spending_context ~tx_id:"tx" ~out_index:4 ~signatories:[])
 
+
+(* ------------------------------------------------------------------ *)
+(* S1 ABI migration: the walks decode the REAL Plutus V3 ledger shapes.
+   These tests pin the accept/reject boundary of that decode directly:
+   fail-closed on every malformed shape, closure-honoring interval
+   semantics, Ada-only Value sums, and Set-semantics dedup agreeing with
+   the host reference model.                                        *)
+(* ------------------------------------------------------------------ *)
+
+(** Helpers to build ledger-shaped TxOuts straight from the kernel
+    builders (Map Value by default; script-credential twin available). *)
+let s1_output ?(encoding = Cabol_kernel.Sc_fixture.Map_ada) ~pkh ~lovelace () =
+  match encoding with
+  | Cabol_kernel.Sc_fixture.Map_ada ->
+    Cabol_kernel.Sc_fixture.data_teaching_txout ~address:pkh ~lovelace ()
+  | Cabol_kernel.Sc_fixture.Teaching_constr ->
+    Cabol_kernel.Sc_fixture.data_teaching_txout ~address:pkh ~lovelace
+      ~value_encoding:Cabol_kernel.Sc_fixture.Teaching_constr ()
+
+(** A multi-asset Map Value: the Ada entry plus a native-asset policy —
+    the paid walk must count exactly the lovelace entry. *)
+let s1_multi_asset_output ~(pkh : string) ~(lovelace : int) ~(asset : int) () =
+  let open Cabol_uplc.Uplc_ast in
+  let ada_inner = Map [ (B (Bytes.of_string ""), I (Z.of_int lovelace)) ] in
+  let asset_inner = Map [ (B (Bytes.of_string "tok"), I (Z.of_int asset)) ] in
+  let value =
+    Map
+      [ (B (Bytes.of_string ""), ada_inner);
+        (B (Bytes.of_string "policy"), asset_inner) ]
+  in
+  Constr (Z.zero,
+    [ Cabol_kernel.Sc_fixture.data_ledger_address ~pkh:pkh; value;
+      Constr (Z.one, []); Constr (Z.one, []) ])
+
+(** Real Interval with explicit closure flags. *)
+let s1_interval ?(lower_closed = true) ?(upper_closed = false) ~lower ~upper () =
+  let open Cabol_uplc.Uplc_ast in
+  let finite t = Constr (Z.one, [ I (Z.of_int t) ]) in
+  let closure closed = Constr ((if closed then Z.zero else Z.one), []) in
+  Constr (Z.zero,
+    [ Constr (Z.zero, [ finite lower; closure lower_closed ]);
+      Constr (Z.zero, [ finite upper; closure upper_closed ]) ])
+
+let s1_context ~outputs ~lower =
+  context_with_redeemer ~redeemer:(data_i 0)
+    ~valid_range:(s1_interval ~lower ~upper:(lower + 1_000_000) ())
+    ~outputs ~signatories:[] ~lower:0
+
+(** S1 negatives: every malformed ledger shape fails closed. *)
+let test_s1_real_shapes_fail_closed _ =
+  let arts, _ = assert_artifacts (paid_fragment ~minimum:5 ()) "s1-negative.uplc" in
+  (* Map-less (teaching Constr 0 [I]) Value must be rejected. *)
+  assert_failure_eval arts
+    (s1_context ~outputs:
+        [ s1_output ~pkh:"ben" ~lovelace:9
+            ~encoding:Cabol_kernel.Sc_fixture.Teaching_constr () ]
+       ~lower:100);
+  (* Wrong Credential constructor tag (2): fails closed. *)
+  assert_failure_eval arts
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ data_constr 0 [ data_constr 2 [ data_b "ben" ]; data_constr 1 [] ];
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* Garbage Address (raw bytestring, not a Constr): fails closed. *)
+  assert_failure_eval arts
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ data_b "ben";
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* Garbage Address payload (Constr with no credential field). *)
+  assert_failure_eval arts
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ data_constr 0 []; Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* Non-Map Value (integer in the value position). *)
+  assert_failure_eval arts
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ Cabol_kernel.Sc_fixture.data_ledger_address ~pkh:"ben"; data_i 9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100)
+
+(** S1 positives: real-shaped contexts accept; script credentials skip;
+    multi-asset Values contribute only their lovelace. *)
+let test_s1_real_shapes_accept _ =
+  let arts, _ = assert_artifacts (paid_fragment ~minimum:5 ()) "s1-positive.uplc" in
+  (* Plain ledger TxOut (Map Value, PubKey credential). *)
+  assert_success_eval arts
+    (s1_context ~outputs:[ s1_output ~pkh:"ben" ~lovelace:5 () ] ~lower:100);
+  (* Script-credential output never matches a PubKey beneficiary. *)
+  assert_failure_eval arts
+    (s1_context ~outputs:
+        [ data_constr P.TxOut.constr_tag
+            [ Cabol_kernel.Sc_fixture.data_ledger_script_address
+                ~script_hash:"ben";
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:9;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* A script-credential output among real ones does not break the walk. *)
+  assert_success_eval arts
+    (s1_context ~outputs:
+        [ s1_output ~pkh:"ben" ~lovelace:5 ();
+          data_constr P.TxOut.constr_tag
+            [ Cabol_kernel.Sc_fixture.data_ledger_script_address
+                ~script_hash:"other";
+              Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:50;
+              data_constr 1 []; data_constr 1 [] ] ]
+       ~lower:100);
+  (* Multi-asset Value: native assets do not count toward the paid sum. *)
+  assert_success_eval arts
+    (s1_context ~outputs:[ s1_multi_asset_output ~pkh:"ben" ~lovelace:5 ~asset:1000 () ]
+       ~lower:100);
+  assert_failure_eval arts
+    (s1_context ~outputs:[ s1_multi_asset_output ~pkh:"ben" ~lovelace:4 ~asset:1000 () ]
+       ~lower:100)
+
+(** S1: the validity walk honors the Interval closure booleans with the
+    kernel interval.ml effective-endpoint semantics (open lower t counts
+    as t+1). *)
+let test_s1_interval_closure_semantics _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "s1-closure-done" 90)) in
+  let validity =
+    get
+      (F.validity_starts_at_or_after ~scope:sc ~context_var:"ctx"
+         ~deadline:100 ~site:(site "s1-closure-validity" 91)
+         ~reject:"s1 too early" ~success:done_f)
+  in
+  let arts, _ = assert_artifacts validity "s1-closure.uplc" in
+  let with_range interval =
+    context_with_redeemer ~redeemer:(data_i 0) ~valid_range:interval
+      ~outputs:[] ~signatories:[] ~lower:0
+  in
+  (* closed lower 100: effective 100 >= deadline 100 -> accept *)
+  assert_success_eval arts
+    (with_range (s1_interval ~lower:100 ~upper:200 ~lower_closed:true ()));
+  (* open lower 100: effective 101 -> still accepts deadline 100 *)
+  assert_success_eval arts
+    (with_range (s1_interval ~lower:100 ~upper:200 ~lower_closed:false ()));
+  (* open lower 99: effective 100 -> accepts deadline 100 (t+1 honored) *)
+  assert_success_eval arts
+    (with_range (s1_interval ~lower:99 ~upper:200 ~lower_closed:false ()));
+  (* closed lower 99: effective 99 < 100 -> reject *)
+  assert_failure_eval arts
+    (with_range (s1_interval ~lower:99 ~upper:200 ~lower_closed:true ()));
+  (* NegInf / PosInf lower bounds are not decidable finite bounds: fail
+     closed like the CABOL path. *)
+  assert_failure_eval arts
+    (with_range
+       (data_constr P.Interval.constr_tag
+          [ data_constr P.Interval.Bound.constr_tag
+              [ data_constr P.Interval.Extended.neg_inf_tag [];
+                data_constr 0 [] ];
+            data_constr P.Interval.Bound.constr_tag
+              [ data_constr P.Interval.Extended.finite_tag [ data_i 200 ];
+                data_constr 1 [] ] ]));
+  assert_failure_eval arts
+    (with_range
+       (data_constr P.Interval.constr_tag
+          [ data_constr P.Interval.Bound.constr_tag
+              [ data_constr P.Interval.Extended.pos_inf_tag [];
+                data_constr 0 [] ];
+            data_constr P.Interval.Bound.constr_tag
+              [ data_constr P.Interval.Extended.finite_tag [ data_i 200 ];
+                data_constr 1 [] ] ]))
+
+(** S1 + item-5 e2e: byte-identical beneficiary UTxOs dedup (Set
+    semantics) and the residual agrees with the host reference model
+    (Kernel.Sc_predicates.value_paid_to) on the same context. *)
+let test_s1_dedup_agrees_with_reference_model _ =
+  let arts, _ = assert_artifacts (paid_fragment ~minimum:5 ()) "s1-dedup.uplc" in
+  let identical =
+    s1_context
+      ~outputs:
+        [ s1_output ~pkh:"ben" ~lovelace:3 ();
+          s1_output ~pkh:"ben" ~lovelace:3 () ]
+      ~lower:100
+  in
+  (* Two byte-identical UTxOs of 3 must NOT total 6 against a threshold
+     of 5: the Set sum is 3 and the residual rejects. *)
+  assert_failure_eval arts identical;
+  (* The host reference model materializes tx_output as a Set, so it must
+     agree: 3 < 5. *)
+  (match Cabol_kernel.Sc_predicates.value_paid_to ~sc:identical ~address:"ben" with
+   | Ok 3 -> ()
+   | Ok n ->
+       assert_failure
+         (Printf.sprintf "reference model dedup disagrees: expected 3, got %d" n)
+   | Error e -> assert_failure ("reference model: " ^ e));
+  (* Distinct rows (3 to ben + 3 to other) sum only ben's 3 -> reject;
+     distinct rows to ben (3 + 2) sum 5 -> accept. *)
+  assert_failure_eval arts
+    (s1_context
+       ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"other" ~lovelace:3 () ]
+       ~lower:100);
+  assert_success_eval arts
+    (s1_context
+       ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"ben" ~lovelace:2 () ]
+       ~lower:100);
+  (* And the reference model agrees on the accepting context too. *)
+  let accepting =
+    s1_context
+      ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"ben" ~lovelace:2 () ]
+      ~lower:100
+  in
+  (match Cabol_kernel.Sc_predicates.value_paid_to ~sc:accepting ~address:"ben" with
+   | Ok 5 -> ()
+   | Ok n ->
+       assert_failure
+         (Printf.sprintf "reference model sum disagrees: expected 5, got %d" n)
+   | Error e -> assert_failure ("reference model: " ^ e))
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
+         "S1 real shapes fail closed" >:: test_s1_real_shapes_fail_closed;
+         "S1 real shapes accept" >:: test_s1_real_shapes_accept;
+         "S1 interval closure semantics" >::
+         test_s1_interval_closure_semantics;
+         "S1 dedup agrees with reference model" >::
+         test_s1_dedup_agrees_with_reference_model;
          "duplicate names are total" >:: test_duplicate_names_total;
          "composed evaluation" >:: test_composed_evaluation;
          "validity inner arity standalone" >:: test_validity_inner_arity_standalone;

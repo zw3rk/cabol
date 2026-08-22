@@ -120,7 +120,9 @@ let value_paid_to ~(sc : U.data) ~(address : string) : (int, error) result =
           let rec go acc seen = function
             | [] -> Ok acc
             | o :: rest ->
-                if List.memq o seen then go acc seen rest
+                (* structural equality: two byte-identical outputs are the
+                   same Set element even when allocated apart *)
+                if List.mem o seen then go acc seen rest
                 else
                   match project_txout_address_lovelace o with
                   | Error e -> Error e
