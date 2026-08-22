@@ -1,6 +1,9 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-14 (Karda readiness correction; historical measurements preserved)
+**Updated:** 2026-08-22 (adversarial-review fix wave `fix/adv0821`: Karda
+status corrected to landed, residual ScriptContext ABI boundary updated to
+real Plutus V3 shapes, signer+mint per-FE policy recorded; historical
+measurements preserved)
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
@@ -30,21 +33,32 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 Baseline review: 2026-08-08. Goal prompt:
 [`GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md`](./GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md).
 
-**Active Karda status (2026-08-14): blocked.** The public entry point currently
-combines exact FC graph recognition, a privileged directive scanner, and the
-deprecated table dialect. The user approved disabling
-TABLE/ROW/SCHEMA/table THRESHOLD/CONSTRAINT/ASSERT/SUM(column) and reserving
-that design for a separate future CardaSQL language. The removal is not
-implemented at controller HEAD. The latest fresh R4 lane made no product edit.
-Normal ZCode selected and requested `zai/glm-5.2`, but provider response
-metadata reported GLM-5.3 and the final request failed because the subscription
-does not include GLM-5.3. The explicit-settings repair stopped before a model
-call because installed ZCode 0.16.3 advertised but rejected `--settings`.
-Evidence:
-`lode/critical-review/karda-no-table-r4-2026-08-14/README.md`. Earlier rejected
-R2 source remains forensic only. No generic canonical array-language
-parser/checker/Array IR/lowering/backend route is accepted. No Karda canonical
-cell may be promoted to L1, L2, L3, or L4 from the old TABLE-shaped evidence.
+**Karda status (updated 2026-08-22): R5 tabular removal landed — not blocked.**
+The 2026-08-14 "blocked" note described the pre-R5 state and is retained below
+as history only: commit `d184243a` (R5 tabular-dialect removal, 2026-08-16)
+**is an ancestor of controller HEAD** (verified). TABLE/ROW/SCHEMA and the
+table THRESHOLD/CONSTRAINT/ASSERT/SUM(column) dialect are retired (reserved
+for a possible future CardaSQL), the retirement gate is enforced at every
+public route, and `src/karda/table.ml` was deleted outright in the
+2026-08-21/22 fix wave (`95215b69`) — it had been dead since R5. Canonical
+FC01/FC03/FC05 run located parser → typed Array IR → shared backend. The R5
+landing used the recorded user-authorized controller exception (both GLM
+offload routes were dead; evidence:
+[`karda-no-table-r5-controller-2026-08-16`](../critical-review/karda-no-table-r5-controller-2026-08-16/))
+— an exception, not a precedent; the default remains offload-to-worktree.
+The 2026-08-21/22 adversarial-review fix wave additionally: removed
+comment-substring mode sniffing (explicit `MODE` directive / `--mode` flag),
+fixed the reproduced hex-digest and missing-file crashes, derived signatories
+from canonical `Plutus_v3.TxInfo` indices, made live FC01/FC05 residuals read
+the deadline **from the datum** (CLI-baked values cross-validated with loud
+warnings), aligned `narrowing.from_field` with `Ledger_v3` indices, taught the
+reference evaluator `&/`, `|/`, `sha256'`, accepted trailing `%`/`//` comments
+in vector legs, and documented `karda eval` exit 3 on Unsupported.
+Qualification remains **L0 for exactly one reason — no independent source
+review** (see Qualification state above); no cell may be promoted from
+TABLE-shaped evidence. Historical process forensics (R4 GLM transport
+failure, rejected R2 source):
+`lode/critical-review/karda-no-table-r4-2026-08-14/README.md`.
 
 ### Qualification state (2026-08-19)
 
@@ -69,12 +83,71 @@ clause. And the previous L0 claim was never a measurement, so it could not
 have caught a cell declared above its evidence -- it can now, and the gate
 names the cell and both levels when it fails.
 
+### Adversarial-review fix wave (2026-08-21/22, branch `fix/adv0821`)
+
+Six-agent adversarial review (`../critical-review/adversarial-deep-review-2026-08-21.md`,
+baseline `44348396`) findings S1–S8 were fixed on branch `fix/adv0821`.
+Current-truth claim boundaries after the wave:
+
+- **S1 — residual walks decode real Plutus V3 shapes.** The residual
+  ScriptContext fragment walks (outputs/Address/Credential/Value,
+  inputs/TxInInfo/TxOutRef, valid_range with closure booleans) migrated from
+  the teaching ABI to **real ledger shapes**; `src/kernel/sc_fixture.ml`
+  emits ledger-shaped fixtures built from canonical `Plutus_v3` constructor
+  tags; every walk fails closed; signatories are derived via canonical
+  `Plutus_v3.TxInfo` indices everywhere (no raw `~n:8/7/2` tails). Remaining
+  fence: the walks cover the fields the bounded policies use, not every
+  TxInfo field, and a live-chain conformance corpus is still future work.
+- **S2/S3 — no silent requirement drops.** The PasCard fixture/residual
+  route refuses (located error naming both requirements) instead of silently
+  dropping a signer next to `require-mints-one`; the `Invalid_argument`
+  crash on always-accept+signer became a located diagnostic. The PasCard
+  **general compiler now gets first refusal** (fixture-value dispatch
+  deleted, ~270 lines); the vault route runs only after a general refusal.
+  Karda live FC01/FC05 residuals read the deadline from the datum; AdaBasic
+  FC01 sources may state Beneficiary/Deadline literals, which must agree
+  with the CLI (mismatch = located refusal); CardaLog canonical-source
+  refusal is located and explanatory, and **`tx_output` multiplicity is
+  supported**: Set semantics pinned, the residual dedups byte-identical
+  outputs, and the plan JSON reports the limitation as `supported`.
+- **S4 — comments are inert everywhere.** All comment-substring mode
+  sniffing is removed: Karda `MODE` directive + `--mode` flag, CardaLog
+  `MODE HOST-FOLD.` pragma + dispatch by parsed state, AdaBasic/PasCard
+  `MODE` directives via the shared `src/backend/residual_line_dsl.ml`.
+- **S5 — shared line DSL.** The residual line-DSL core is deduplicated into
+  `cabol.backend` (`residual_line_dsl.ml`; the three FE forks are thin
+  wrappers); the AdaBasic pluc harness is deduplicated in-FE (765→584
+  lines). Deferred with migration sketches in `DEBT.md`: flagship-envelope
+  pascard↔karda unification (DEBT-SURF1) and cross-FE pluc harness
+  extraction (DEBT-SURF2).
+- **S6/S7 — no reproduced crashes; exit codes honest.** All review-reproduced
+  crashes fixed (Karda hex/missing-file, PasCard hex/E999, CardaLog
+  `Option.get`/int overflow/missing-file, AdaBasic `invalid_arg` routes).
+  `cabol batch` exits 1 on any failed file; `karda eval` exits 3 on
+  Unsupported; the PasCard 5.0s pluc timeout clamp is retired (20s default
+  flows); `CABOL_REQUIRE_PLUC=1` makes pluc skips FAIL on
+  pascard+adabasic cost tests (CI-enforceable); residual O3 forcing is
+  disclosed (BE-OPT-FORCE + `effective_optimization` stamp).
+- **Fence that remains by design:** the fixture-baked flagship routes are
+  still fixture-bound recognizers (single-contract surfaces with values
+  cross-validated against CLI/datum); the bounded canonical routes remain
+  bounded. This is an approval boundary, not a gate gap.
+
+**Signer+mint composition is a per-FE surface policy (intentional, not a
+bug; found during wave-2a validation).** PasCard refuses signer+mint mixes
+("minting predicates compose with each other only", `lower.ml` / shared
+`residual_line_dsl.ml`), while CardaLog legitimately conjoins a signer leg
+under the minting purpose (FC03: `bounded_authorized_signer_count_at_least`
+residual composed with the mint leg — both legs enforced, nothing dropped;
+mint/deadline and mint/paid mixes are still refused in every view and
+order). The two FEs draw the composability line differently on purpose.
+
 | Language | Historical snapshot status | Historical bounded evidence (preserved; not current active status) |
 |----------|--------|-----------------------------------|
-| **PasCard** | **done** (Gate 2 additive v2 route) | Explicit `--language-version 2` canonical FC01/FC03 traverses a located, case-insensitive Pascal-shaped token/parser route, typed PasCore carrying arbitrary-precision `Z.t` values until checked backend conversion, and shared residual/backend fragments. Default and explicit v1 remain byte-identical. FC03 source owns `set of PaymentKeyHash max 3`, `const ... = set(...)`, normalized configured duplicates, and `CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2`; runtime duplicates count once and the ninth signer fails closed. Public/direct artifacts, retained-artifact +/-, exact real map sites, malformed/overflow diagnostics, mixed-case formatter roundtrips, explicit Spending purpose, CLI option-value behavior, and eight-worker public determinism are pinned. FC03 is **51,436** / **35,206** / map **18,956** / flat **561** / double-CBOR **567**, accept CPU **25,702,708**, memory **109,846**; FC01 is **49,469** / **33,949** / map **19,550** / **562** / **568**, accept CPU **16,906,834**, memory **67,755**. Representative rejecting PluC runs are honestly `Uncosted` because exit 1 emits no complete cost line. FC05 remains the established default-v1 located Menhir -> typed PasCore -> RecoveryVault/shared-backend route, with real maps and retained-artifact Claim/Cancel evidence: **73,991** / **53,731** / map **29,138** / **739** / **745**, Claim CPU **17,571,186**, memory **70,521**, Cancel CPU **11,166,251**, memory **44,067**. Its teaching ScriptContext ABI still represents Claim/Cancel as integer redeemer tags. **Approval boundary, not a gate gap:** v2 is additive, explicitly selected, and Spending-only (`PASC-P5-E013` otherwise); default-v2 migration requires approval and ISO/general-purpose Pascal completeness is not claimed. |
+| **PasCard** | **done** (Gate 2 additive v2 route) | Explicit `--language-version 2` canonical FC01/FC03 traverses a located, case-insensitive Pascal-shaped token/parser route, typed PasCore carrying arbitrary-precision `Z.t` values until checked backend conversion, and shared residual/backend fragments. Default and explicit v1 remain byte-identical. FC03 source owns `set of PaymentKeyHash max 3`, `const ... = set(...)`, normalized configured duplicates, and `CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2`; runtime duplicates count once and the ninth signer fails closed. Public/direct artifacts, retained-artifact +/-, exact real map sites, malformed/overflow diagnostics, mixed-case formatter roundtrips, explicit Spending purpose, CLI option-value behavior, and eight-worker public determinism are pinned. FC03 is **51,436** / **35,206** / map **18,956** / flat **561** / double-CBOR **567**, accept CPU **25,702,708**, memory **109,846**; FC01 is **49,469** / **33,949** / map **19,550** / **562** / **568**, accept CPU **16,906,834**, memory **67,755**. Representative rejecting PluC runs are honestly `Uncosted` because exit 1 emits no complete cost line. FC05 remains the established default-v1 located Menhir -> typed PasCore -> RecoveryVault/shared-backend route, with real maps and retained-artifact Claim/Cancel evidence: **73,991** / **53,731** / map **29,138** / **739** / **745**, Claim CPU **17,571,186**, memory **70,521**, Cancel CPU **11,166,251**, memory **44,067**. *(Claim-boundary update 2026-08-21, S1: the residual walks this route lowers through now decode real Plutus V3 ledger shapes — the old "teaching ScriptContext ABI / integer redeemer tags" fence no longer describes the walks; the vault route itself remains fixture-bound by design, with the general compiler tried first.)* **Approval boundary, not a gate gap:** v2 is additive, explicitly selected, and Spending-only (`PASC-P5-E013` otherwise); default-v2 migration requires approval and ISO/general-purpose Pascal completeness is not claimed. |
 | **AdaBasic** | **done** (bounded canonical route) | Canonical `compile-contract` FC01/FC03/FC05 traverses located case-insensitive structured BASIC, `Basic_check`, typed BasicCore, and the shared backend. Exact CLI/direct artifacts, retained-artifact +/- evaluation, real located maps, formatter/explain evidence, and eight-worker deterministic parallel compilation for all three flagships are pinned. FC01 is **26,063** / **19,255** / map **11,968** / flat **372** / double-CBOR **378**, CPU **11,591,080**, memory **45,431**; FC03 is **53,186** / **33,366** / map **18,880** / **599** / **605**, CPU **27,172,012**, memory **115,202**. FC05 Claim remains **46,645** / **31,125** / map **18,371** / **578** / **584**, CPU **16,906,910**, memory **67,755**; Cancel remains **21,605** / **16,443** / map **10,306** / **312** / **318**, CPU **9,759,293**, memory **38,435**. FC01/FC03 measurement consumes the exact retained artifact plus supplied Data; the host reference classifies runtime only and does not decide cost. Sound terminal flow is enforced and no audited output-loop body is silently discarded. **Approval boundary, not a gate gap:** ordinary `compile/check/eval/cost` remains the characterized legacy `PROGRAM` route; canonical-default migration and mandatory `END IF` require explicit approval. |
 | **CardaLog** | **done** (Gate 4 finite specialization) | Explicit public `cardalog compile --flagship fc01|fc03|fc05` routes traverse located Horn syntax, `Checked`, finite planning/reference association, native FC plans/CPS, and the shared backend. CLI/direct UPLC+map bytes and retained-artifact +/- evaluation are pinned; one 24-domain public wave proves deterministic UPLC, real map bytes/locations, and residual mode across all three flagships. Exact no-flag diagnostics, including `-o --flagship` as a legacy value, are preserved. FC01 is **38,894** / **28,750** / map **16,473**, CPU **21,088,578**, memory **83,270**; Claim is **54,229** / **39,435** / map **21,969**, CPU **20,787,175**, memory **83,380**; FC05 dispatch is **72,328** / **52,794** / map **28,808** / flat **718** / double-CBOR **724**, Claim CPU **21,451,451**, memory **86,146**, Cancel CPU **11,166,213**, memory **44,067**; FC03 is **54,448** / **34,628** / map **19,409** / **609** / **615**, accept CPU **27,172,012**, memory **115,202**. A fresh skeptic audit reports Gate 4 satisfied for these explicit bounded canonical routes. This is an exact finite specialization with ground, completed-lower-stratum NAF—not a general on-chain stratified Datalog engine, which is a non-goal. No-flag default migration remains approval-gated; actual-input map filenames are a follow-on artifact-policy choice, not a Gate 4 gap. |
-| **Karda** | **blocked** (historical Gate 5 exact-specialization snapshot superseded) | **Historical 2026-08-09 evidence only:** Canonical FC01 output projection/mask/reduce, FC03 signer membership/map/reduce, and FC05 action dispatch are rebuilt as typed Array IR and lowered through the shared backend. The public configured API covers all three; CLI preserves legacy/FC01/FC03 behavior and adds strict `--flagship fc05`. Exact option-value compatibility, CLI/direct UPLC bytes, retained-artifact +/- matrices, plans, bounds, and original envelopes are pinned. One 24-domain public wave proves every backend artifact field and decoded named map location deterministic across FC01/FC03/FC05. Opt-in `--map-output FILE` writes exact real map bytes while preserving UPLC bytes; no-map and source/output-alias failures preserve sentinels. FC01 is **35,394** / **25,250** / map **14,969**, CPU **17,421,521**, memory **68,347**; FC03 is **55,279** / **35,459** / map **19,690**, CPU **27,172,012**, memory **115,202**; FC05 is **116,903** / **75,383** / map **38,334**, Claim CPU **25,552,915**, memory **104,907**, Cancel CPU **15,267,525**, memory **62,828**. The historical 2026-08-09 skeptic audit reported Gate 5 satisfied: public `Surface.compile_auto` rebuilds and validates typed Array IR, uses exact FC01/FC03/FC05 specialized shared residual builders without host precomputation, and pins same-artifact +/-, real maps/bounds, measured costs, and 24-domain determinism. A generic K/q/SQL engine is a non-goal. Serializer, truthful live-context CLI eval/cost, compilation-local package naming, package cleanup, and approval-gated legacy-default migration remain follow-ons, not Gate 5 gaps. |
+| **Karda** | **historical "blocked" superseded — current status above: R5 tabular removal landed (`d184243a` ancestor of HEAD)** (historical Gate 5 exact-specialization snapshot) | **Historical 2026-08-09 evidence only:** Canonical FC01 output projection/mask/reduce, FC03 signer membership/map/reduce, and FC05 action dispatch are rebuilt as typed Array IR and lowered through the shared backend. The public configured API covers all three; CLI preserves legacy/FC01/FC03 behavior and adds strict `--flagship fc05`. Exact option-value compatibility, CLI/direct UPLC bytes, retained-artifact +/- matrices, plans, bounds, and original envelopes are pinned. One 24-domain public wave proves every backend artifact field and decoded named map location deterministic across FC01/FC03/FC05. Opt-in `--map-output FILE` writes exact real map bytes while preserving UPLC bytes; no-map and source/output-alias failures preserve sentinels. FC01 is **35,394** / **25,250** / map **14,969**, CPU **17,421,521**, memory **68,347**; FC03 is **55,279** / **35,459** / map **19,690**, CPU **27,172,012**, memory **115,202**; FC05 is **116,903** / **75,383** / map **38,334**, Claim CPU **25,552,915**, memory **104,907**, Cancel CPU **15,267,525**, memory **62,828**. The historical 2026-08-09 skeptic audit reported Gate 5 satisfied: public `Surface.compile_auto` rebuilds and validates typed Array IR, uses exact FC01/FC03/FC05 specialized shared residual builders without host precomputation, and pins same-artifact +/-, real maps/bounds, measured costs, and 24-domain determinism. A generic K/q/SQL engine is a non-goal. Serializer, truthful live-context CLI eval/cost, compilation-local package naming, package cleanup, and approval-gated legacy-default migration remain follow-ons, not Gate 5 gaps. |
 
 ### Historical controller-verified matrix snapshot (2026-08-09; not current completion or programme totals)
 
@@ -101,6 +174,11 @@ attacker-controlled unbounded length walk. Exact inner validity-range arity is
 still open: the straightforward guard raised the compact A4g-S1 artifact from
 **49,860** to **51,111**, beyond the unchanged hard **50,000** ceiling, so that
 prototype was reverted rather than weakening the gate.
+*(Update 2026-08-21, S1: the residual valid_range walk now decodes real
+Plutus V3 `Interval`/`Bound` shapes and honors the closure booleans
+end-to-end — the "teaching-validity-range" tag above describes the
+pre-S1 walk; this historical compact-artifact-size paragraph is retained
+for the record only.)*
 The opaque owner-scoped decoded-context API shares the raw outer decode without
 hoisting typed field decoding across branch boundaries; canonical paid and
 count-dispatch fixtures close the fixed compact gates at **30,326 < 40k** and
@@ -112,9 +190,9 @@ count-dispatch fixtures close the fixed compact gates at **30,326 < 40k** and
 
 | Bar | Status | Evidence | Residual / narrow |
 |-----|--------|----------|-------------------|
-| **S-SC** ScriptContext fixture Data → host views | **done** | `Sc_fixture` materializes Spending (+ Minting) host views from fixture Data; **Just VestingDatum** in ScriptInfo; deadline/beneficiary roundtrip ≡ `Host_codec` product Constr 0; FEs use `No_fields` / no TSelect | **Narrow residual (not S-SC bar):** full V3 ScriptContext **CEK Data decode** of live chain TxInfo (richer fields, multi-input) is **out of MVP** — see §Narrow residuals |
+| **S-SC** ScriptContext fixture Data → host views | **done** | `Sc_fixture` materializes Spending (+ Minting) host views from fixture Data; **Just VestingDatum** in ScriptInfo; deadline/beneficiary roundtrip ≡ `Host_codec` product Constr 0; FEs use `No_fields` / no TSelect. *(Updated 2026-08-21, S1: fixtures are now **ledger-shaped**, built from canonical `Plutus_v3` constructor tags — the teaching-ABI fixture shapes are gone; residual walks decode the same real shapes and fail closed.)* | **Narrow residual (not S-SC bar):** walks/fixtures cover the fields the bounded policies use, not every live-chain TxInfo field (richer fields, multi-input) — a live-chain conformance corpus remains future work |
 | **S-BE009** residual growth | **done** | Claimed showcases call `Eval_reference.evaluate_validator`: PasCard C01/C06 live SC; **AdaBasic** C01 SC + EVALUATE (`Surface.eval_c01_sc_fixture` / `Basic_ir.evaluate_program`); **CardaLog** recovery-vault accept unit + reject Failure; **Karda** library residual accept/reject; CABOL family C01 via `test/family/test_c01_agreement`. Residuals: PEq/PLt/PLte/PAdd, Force/Delay, ifThenElse | **Narrow residual:** public BE-009 suite completeness / unclaimed IR classes still grow outside this goal |
-| **S-036** C01 agreement PasCard↔CABOL | **done** | `test/family/test_c01_agreement.ml` — both sides **Eval_reference** (accept unit + deadline reject Failure); Class A on family fixtures; `m4/scripts/c01-agreement.sh` **pass=5** (executes OUnit, not name-echo); teaching vectors doc | **Narrow residual:** same *binary* ScriptContext Data CEK inputs (NR-SC-DATA-CEK); today shared teaching constants + Sc_fixture flat inject |
+| **S-036** C01 agreement PasCard↔CABOL | **done** | `test/family/test_c01_agreement.ml` — both sides **Eval_reference** (accept unit + deadline reject Failure); Class A on family fixtures; `m4/scripts/c01-agreement.sh` **pass=5** (executes OUnit, not name-echo); teaching vectors doc | **Narrow residual:** same *binary* ScriptContext Data CEK inputs (NR-SC-DATA-CEK); *(updated 2026-08-21, S1: the shared fixtures are ledger-shaped now — the old "teaching constants" fence no longer describes the fixture shapes; flat inject via `with_sc_fixture` remains the host path)* |
 | **S-032** Class A family set | **done** | Dedicated family C00–C06 + `c01_vesting_reject`; Class A harness **8/8** backend≡legacy | Deeper SC-backed policy bodies = future corpus, not Class A identity bar |
 | **S-COST** product labeling | **done** | Product-track examples with missing envelopes labeled **uncosted** / not deployment-ready (`c04_*`, threshold host, readiness notes) | Pinned cost envelopes = later M5; not required for MVP “labeled” bar |
 
@@ -231,6 +309,19 @@ or senior-review law. GLM dispatch helpers remain available at
 
 ## Session log
 
+- 2026-08-22 (adversarial-review fix wave, branch `fix/adv0821`): S1 residual
+  ScriptContext walks migrated to real Plutus V3 ledger shapes with
+  ledger-shaped `Sc_fixture` fixtures and canonical TxInfo signatory indices;
+  S2/S3 silent requirement drops killed (PasCard signer+mint refused loudly,
+  general compiler first, Karda live residuals datum-driven, AdaBasic FC01
+  source values must agree with CLI, CardaLog located refusals + tx_output
+  Set semantics supported); S4 comment sniffing removed (MODE directives,
+  comments inert); S5 line-DSL core deduplicated into `cabol.backend`;
+  S6/S7 all reproduced crashes fixed and exit codes made honest
+  (`cabol batch` exit 1, `karda eval` exit 3 on Unsupported,
+  `CABOL_REQUIRE_PLUC=1`, O3 forcing disclosed). Karda R5 landing status
+  corrected in this file (d184243a is an ancestor of HEAD; `table.ml`
+  deleted). Signer+mint composition recorded as a per-FE surface policy.
 - 2026-08-09 (identity close): four isolated Luna implementation lanes plus fresh skeptic audits closed Gates 1–10 at their explicit bounded canonical routes. Final controller matrix: backend 102; PasCard 430; AdaBasic 408; CardaLog 439; Karda 403; portfolio 13; native identity 4; all four examples targets green. Default migrations remain approval-gated; ISO/general-purpose Pascal completeness, general on-chain Datalog/Prolog, and generic K/q/SQL engines remain explicit non-goals.
 - 2026-08-09: Source-identity Waves 0–5 integrated through isolated Luna lanes: all FC01/FC03/FC05 canonical public routes now traverse their normal located parser, language-owned typed IR, and shared backend; public/direct and retained-artifact anti-theater evidence pinned. Controller totals: PasCard 412 / AdaBasic 404 / CardaLog 438 / Karda 402; backend 102; portfolio 13; native identity 4.
 - 2026-08-09 (Wave 6): fresh lane skeptics corrected CardaLog/Karda option-value compatibility, moved PasCard envelope measurement onto the public route, added AdaBasic all-flagship parallel determinism, and exposed opt-in Karda map output. Remaining identity gaps are now explicit approval or artifact-policy boundaries in the active table, not completion claims.
