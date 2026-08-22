@@ -13,9 +13,14 @@ type process_result = {
 
 let max_output_bytes = 1024 * 1024
 let min_timeout_seconds = 0.01
-(* Hard safety maximum: caller-requested child-process deadlines never exceed
-   5.0s. *)
-let max_timeout_seconds = 5.0
+(* adv0821 S7 (DEBT-SURF2, clamp wave): the old hard 5.0s ceiling silently
+   overrode the caller's budget — [measurement_tools.ml] has defaulted to
+   20.0s since 2026-08-17 and every pluc run was clamped back down to 5.0s.
+   The normalizer now only enforces a small floor (zero/negative/NaN) and a
+   generous finite ceiling for non-finite or absurd budgets so the poll loop
+   can never wait unbounded; every configured timeout in between — including
+   the 20.0s default — is respected as given. *)
+let max_timeout_seconds = 3600.0
 
 let normalize_timeout_seconds timeout_seconds =
   match classify_float timeout_seconds with

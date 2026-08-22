@@ -25,6 +25,13 @@ case "$1" in
       validator-timeout) printf 'validator-timeout' ;;
       validator-flood) printf 'validator-flood' ;;
       validator-flood-stderr) printf 'validator-flood-stderr' ;;
+      sleep-flat)
+        # adv0821 S7: finishes just past the retired 5.0s clamp. A caller
+        # budget above the sleep must be respected now that the normalizer
+        # only enforces a floor; under the old clamp this was killed at 5.0s.
+        sleep 5.5
+        printf 'flat-output'
+        ;;
       flood)
         i=0
         while [ "$i" -lt 1100 ]; do

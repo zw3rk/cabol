@@ -602,6 +602,23 @@ let test_timeout_normalization _ =
   | Error reason -> assert_failure ("huge timeout was not clamped safely: " ^ reason));
   assert_bool "huge timeout test completed promptly" (huge_elapsed < 1.0)
 
+let test_configured_timeout_above_retired_clamp _ =
+  (* adv0821 S7 / DEBT-SURF2 clamp wave: the runner used to hard-clamp every
+     caller timeout to 5.0s while [measurement_tools] has defaulted to 20.0s
+     since 2026-08-17 — every pluc budget was silently cut to 5s. The fake
+     finishes just past the retired ceiling (5.5s); a 10s budget must now be
+     respected and the encode must succeed. Under the old clamp this was
+     killed at 5.0s and reported "timed out". *)
+  match
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:10.0
+      (fake_input "sleep-flat")
+  with
+  | Ok bytes ->
+      assert_equal ~msg:"budget above the retired 5s clamp is respected"
+        "flat-output" (Bytes.to_string bytes)
+  | Error reason ->
+      assert_failure ("configured timeout was clamped away: " ^ reason)
+
 let test_deterministic_rendering _ =
   let report =
     measure E.Fc03 "FC03\\nquote\"" E.Accept E.fc03_source (fc03_accept_data ())
@@ -641,6 +658,8 @@ let suite =
          "pluc runner and parsers" >:: test_pluc_runner_and_parsers;
          "validated Flat runner" >:: test_validated_flat_runner;
          "timeout normalization" >:: test_timeout_normalization;
+         "configured timeout above retired 5s clamp"
+         >:: test_configured_timeout_above_retired_clamp;
          "deterministic rendering" >:: test_deterministic_rendering;
        ]
 
