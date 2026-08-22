@@ -3358,7 +3358,7 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
     in
     let* cn = context_names b loop_site in
     let* after_field =
-      tails b loop_site ~from_var:cn.ti_fields ~n:8 ~k:at8_k
+      tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.signatories ~k:at8_k
     in
     let names =
       { signatories; threshold_k; final_count; threshold_result_k;
@@ -4132,7 +4132,7 @@ let validity_starts_at_or_after_gen ~scope ~context_var ~deadline_term ~site
   let* compare_k = fresh b ~role:"validity_compare_k" ~index:0 site in
   let* private_names = allocate_validity_private_names b in
   let* cn = context_names b site in
-  let* after_field = tails b site ~from_var:cn.ti_fields ~n:7 ~k:at7_k in
+  let* after_field = tails b site ~from_var:cn.ti_fields ~n:P.TxInfo.valid_range ~k:at7_k in
   let names =
     { validity_range_uc_k = range_uc_k;
       validity_range_pair = range_pair;
@@ -5077,7 +5077,7 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     in
 
     let* cn = context_names b loop_site in
-    let* output_tail = tails b loop_site ~from_var:cn.ti_fields ~n:2 ~k:at2_k in
+    let* output_tail = tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.outputs ~k:at2_k in
     let wrap_outputs body =
       Cps_builder.letcont sp at2_k [ at2 ]
         (Cps_builder.letcont sp outputs_data_k [ outputs_data ] body
