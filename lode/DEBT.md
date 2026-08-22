@@ -652,3 +652,42 @@ equivalent floor-mod), fix the comment, and add negative-operand pins.
 Until then, any UPLC artifact that actually applies DivideInteger or
 ModInteger to negative operands observes a truncated/remainder result
 in-tree that the chain would not produce.
+
+### DEBT-ABAS-1: signer/vesting/envelope teaching wedges are product-dead but retained (2026-08-22)
+
+Dead-lines inventory (adversarial review item 9). Three AdaBasic modules
+are unreachable from every product CLI route (`adabasic compile/eval/cost/
+check/parse/explain/format` and the `contract *` routes go through
+surface/basic_ir/residual_sc_surface and the FC01/FC03/FC05 residual
+modules — none of them calls these):
+
+| Wedge | Lines (.ml+.mli) | Direct tests | Indirect test users |
+|---|---|---|---|
+| `basic_signer_residual` (A4c) | 1,121 | `test_a4c_signer_residual` (602) | `test_a4d_boolean_fc03` (compiles boolean FC03 DNF shapes through it), `test_membership_expression` (LET/IF-membership lowering) |
+| `basic_vesting_residual` (A4f) | 651 | `test_a4f_fc01_vesting` (398) | `test_a4h_fc01_live` (`Legacy.backend_config` residual-mode pin) |
+| `basic_signer_envelope` (A4e) | 300 | `test_a4e_signer_envelope` (405) | — (pluc harness now shared via `basic_pluc_measurement`) |
+
+~2,072 product lines plus ~1,405 dedicated test lines — matching the
+review's ~2,100 estimate. `basic_signer_runtime` (208 lines) is NOT dead:
+all three FC residual product modules use it.
+
+Why retained instead of deleted this session:
+
+1. All three are re-exported through `cabol.adabasic`'s PUBLIC library
+   interface (`adabasic.mli`). Removing them is a breaking API change,
+   which per the repo's ground rules needs user review/confirmation, not
+   an agent judgment call.
+2. Removal is not clean: `test_a4d_boolean_fc03` and
+   `test_membership_expression` exercise the canonical checker's boolean/
+   membership lowering THROUGH the signer wedge (semantic coverage that
+   would be lost, not just dead weight), and `test_a4h_fc01_live` pins
+   the vesting route's backend config.
+3. The A4c/A4d/A4e/A4f evidence chains (envelope honesty struct,
+   teaching-cost measurement) are cited by audit docs in
+   `test/adabasic/AUDIT-{PREVIEW,FREEZE}.md`.
+
+Decision (user call, not taken unilaterally): either delete the three
+wedges + their dedicated tests + the two entangled test sites' wedge
+usage (re-homing the boolean/membership lowering coverage onto a live
+route), or keep them as a documented teaching library. Until then they
+are fenced here: product-dead, test-kept, public-API-exported.
