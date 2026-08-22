@@ -258,22 +258,27 @@ val default_tx_outputs_reject_message : string
 (** Build the residual Tx.Outputs CPS program (T12).
 
     Walks the ScriptContext [Data] blob at UPLC runtime to the TxInfo [outputs]
-    field (field 2 — a [List Data] of teaching TxOut), takes the head TxOut,
-    projects its teaching Value [Constr 0 [I lovelace]] and accepts iff
-    [need ≤ projected] ([PLte]). Every primop is reduced at UPLC runtime —
-    nothing is host-folded — so two SC Data blobs with differently-funded
-    outputs yield opposite outcomes (the anti-theater bar for
-    outputs-dependent CEK). This is the A1 residual: unlike the W15
+    field (field 2 — a [List Data] of TxOut), takes the head TxOut, decodes
+    its REAL Plutus V3 Value [Map CurrencySymbol (Map TokenName Integer)] —
+    summing its Ada entry (empty symbol, empty token name; S1 ABI port
+    2026-08-22 replaced the teaching [Constr 0 [I lovelace]] decode) — and
+    accepts iff [need ≤ projected] ([PLte]). Every primop is reduced at UPLC
+    runtime — nothing is host-folded — so two SC Data blobs with
+    differently-funded outputs yield opposite outcomes (the anti-theater bar
+    for outputs-dependent CEK). This is the A1 residual: unlike the W15
     [DIM outs AS TX_OUTPUTS = [..]] host stand-in (which injects the host
     amounts as a literal list), this residual reads the outputs off the SC
     [Data] blob itself.
 
-    Teaching shape (see [Kernel.Sc_fixture.data_teaching_txout] / X2): the head
-    TxOut is [Constr 0 [B address; Value; Nothing; Nothing]] and Value is
-    [Constr 0 [I lovelace]]. Reuses the W9 primop fragment plus [PUnListData]
-    to unwrap TxInfo.outputs [Data (DataList …)] (BE-009 reduces UnListData as
-    of backend T12). Works for Spending and Minting fixtures because the walk
-    only touches TxInfo (SC field 0). [need] is the integer lovelace amount the
+    REAL shape (see [Kernel.Sc_fixture.data_teaching_txout], which emits it
+    by default): the head TxOut is [Constr 0 [Address; Value; Nothing;
+    Nothing]] with Value the Map form. Reuses the W9 primop fragment plus
+    [PUnListData] to unwrap TxInfo.outputs [Data (DataList …)] (BE-009
+    reduces UnListData as of backend T12) and the Map-Value primops
+    ([unMapData]/[fstPair]/[unBData]/[equalsByteString]) to decode the
+    Value; a non-Map Value fails [unMapData] and the validator fails
+    closed. Works for Spending and Minting fixtures because the walk only
+    touches TxInfo (SC field 0). [need] is the integer lovelace amount the
     residual requires. *)
 val compile_tx_outputs_residual_cps :
   ?name:string ->
@@ -286,8 +291,9 @@ val compile_tx_outputs_residual_cps :
     ([No_fields]). Returns the full [Compile.compile_outcome]. On success
     [artifacts = Some _] and the UPLC text contains the projection builtins
     ([unConstrData]/[sndPair]/[headList]/[tailList]/[unListData]/
-    [unIData]/[lessThanEqualsInteger]). The walk only touches TxInfo, so
-    [purpose] may be Spending or Minting. *)
+    [unIData]/[lessThanEqualsInteger], plus the S1 Map-Value builtins
+    [unMapData]/[fstPair]/[unBData]/[equalsByteString]). The walk only
+    touches TxInfo, so [purpose] may be Spending or Minting. *)
 val compile_tx_outputs_outcome :
   ?reject_message:string ->
   need:int ->
@@ -316,8 +322,11 @@ val eval_tx_outputs_residual :
 (** Default reject for multi-output FOR EACH sum residual. *)
 val default_tx_outputs_foreach_reject_message : string
 
-(** Recursive FOR EACH over TxInfo.outputs: sum teaching lovelace; accept iff
-    sum ≥ [need]. Not head-only — walks every TxOut via Z combinator. *)
+(** Recursive FOR EACH over TxInfo.outputs: sum each output's REAL V3 Value
+    Ada ([Map CurrencySymbol (Map TokenName Integer)] decode; S1 ABI port
+    2026-08-22); accept iff sum ≥ [need]. Not head-only — walks every TxOut
+    (duplicates counted; no beneficiary filter or Set-dedup, unlike the
+    shared backend fragment's paid-to walk) via Z combinator. *)
 val compile_tx_outputs_foreach_cps :
   ?name:string ->
   ?reject_message:string ->

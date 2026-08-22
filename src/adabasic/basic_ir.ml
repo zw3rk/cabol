@@ -250,10 +250,12 @@ type stmt =
     }
   (** Tier-12 A1: residual FOR EACH over [real] SC Data TxInfo.outputs list.
 
-      Walks every teaching TxOut in the ScriptContext outputs field at UPLC
-      runtime (Z-combinator recursive sum of lovelace), not the host
-      [TX_OUTPUTS] stand-in and not head-only. Accept iff summed lovelace ≥
-      [threshold]. Observed via [evaluate_validator_with_data]. *)
+      Walks every TxOut in the ScriptContext outputs field at UPLC runtime
+      (Z-combinator recursive sum of each output's REAL V3 Value Ada —
+      [Map CurrencySymbol (Map TokenName Integer)] decode, S1 ABI port
+      2026-08-22), not the host [TX_OUTPUTS] stand-in and not head-only.
+      Accept iff summed Ada ≥ [threshold]. Observed via
+      [evaluate_validator_with_data]. *)
   | Residual_sc_outputs_foreach of {
       threshold : int;
       reject_message : string option;
