@@ -543,7 +543,9 @@ let test_fc01_runtime_differentials _ =
   assert_eval "FC01 payment below threshold" "reject" arts
     (data ~outputs:[("ben", 39)] ["ben"]);
   assert_eval "FC01 malformed context projection" "reject" arts (U.I Z.zero);
-  let eight_outputs = List.init 8 (fun _ -> ("ben", 5)) in
+  (* S1: byte-identical outputs dedup (Set semantics) — distinct rows so
+     the eight in-bounds outputs sum past the threshold. *)
+  let eight_outputs = List.init 8 (fun i -> ("ben", i + 5)) in
   assert_eval "FC01 eight outputs at traversal boundary" "accept" arts
     (data ~outputs:eight_outputs ["ben"]);
   assert_eval "FC01 ninth output walks until null" "accept" arts
@@ -896,9 +898,13 @@ let test_v2_size_and_cost_envelopes _ =
      pluc CPU 17,652,642 -> 20,288,363, memory 70,552 -> 80,107. The gate
      costs ~2.6M CPU units and ~9.5k memory units on both routes, which is
      what pushed this one past its old caps. *)
+  (* S1 ABI migration: the real-shape paid walk (Address/credential
+     layers, Map Value decode, byte-identical-output dedup) rebased the
+     measured envelope to pretty 197,526 / compact 91,710 / map 36,427 /
+     flat 1,601 / double 1,607; caps = measurement + ~7%. *)
   check Envelope.Fc01 fc01_source "FC01-v2"
-    { pretty = 58_900; compact = 38_000; map = 22_000; flat = 691;
-      double_cbor = 698; cpu = 21_300_000; memory = 84_200 }
+    { pretty = 211_000; compact = 98_000; map = 39_000; flat = 1_720;
+      double_cbor = 1_730; cpu = 34_000_000; memory = 135_000 }
     ~accept_data:(data ~outputs:[("ben", 40)] ["ben"])
     ~reject_data:(Fixture.to_script_context_data ~signatories:["ben"]
       ~validity_lower:999 ~output_addrs:[("ben", 40)]
