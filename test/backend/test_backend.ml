@@ -1411,20 +1411,23 @@ let expect_unsupported_naming ?msg term needle =
         (Printf.sprintf "%s: expected Unsupported naming %S; got %s" label needle
            (Eval_reference.string_of_outcome other))
 
-(** UPLC integer division truncates toward zero for all four builtins;
-    mod = truncated remainder (sign of the dividend), and division by
-    zero is a hard failure. *)
+(** UPLC integer division follows Haskell's two pairs: divide/mod are
+    floor and sign-of-divisor (PlutusTx divideInteger = coerce div);
+    quotient/rem truncate toward zero with sign-of-dividend remainders.
+    Division by zero is a hard failure. *)
 let test_eval_division_family _ =
-  expect_int ~msg:"divide (-7) 2 truncates to -3"
-    (app2 U.DivideInteger (int (-7)) (int 2)) (-3);
+  expect_int ~msg:"divide (-7) 2 floors to -4"
+    (app2 U.DivideInteger (int (-7)) (int 2)) (-4);
   expect_int ~msg:"quotient (-7) 2 truncates to -3"
     (app2 U.QuotientInteger (int (-7)) (int 2)) (-3);
   expect_int ~msg:"remainder (-7) 2 = -1 (sign of dividend)"
     (app2 U.RemainderInteger (int (-7)) (int 2)) (-1);
-  expect_int ~msg:"mod (-7) 2 = -1 (UPLC mod is truncated remainder)"
-    (app2 U.ModInteger (int (-7)) (int 2)) (-1);
-  expect_int ~msg:"divide 7 (-2) truncates to -3"
-    (app2 U.DivideInteger (int 7) (int (-2))) (-3);
+  expect_int ~msg:"mod (-7) 2 = 1 (sign of divisor)"
+    (app2 U.ModInteger (int (-7)) (int 2)) 1;
+  expect_int ~msg:"divide 7 (-2) floors to -4"
+    (app2 U.DivideInteger (int 7) (int (-2))) (-4);
+  expect_int ~msg:"mod 7 (-2) = -1 (sign of divisor)"
+    (app2 U.ModInteger (int 7) (int (-2))) (-1);
   expect_int ~msg:"divide 8 4 = 2"
     (app2 U.DivideInteger (int 8) (int 4)) 2;
   expect_failure ~msg:"divide by zero fails"

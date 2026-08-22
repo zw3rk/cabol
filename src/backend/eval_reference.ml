@@ -585,13 +585,15 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.SndPair, [ VConst (Uplc_ast.Pair (_, _, _, b)) ] ->
       Ok (VConst b)
   | Uplc_ast.SndPair, _ -> Error (Step_fail "sndPair: expected pair")
-  (* ---- Integer division family: UPLC truncates toward zero for ALL
-     four builtins — divide = quotient, mod = remainder (sign of the
-     dividend). OCaml's [Z.div]/[Z.mod_] are floor semantics and would
-     diverge from the chain on negative operands. ---- *)
+  (* ---- Integer division family: UPLC follows Haskell's pairs —
+     divide/mod are FLOOR and sign-of-DIVISOR (PlutusTx.Builtins.Internal:
+     divideInteger = coerce (div @Integer), modInteger = coerce (mod)),
+     quotient/rem are truncate-toward-zero and sign-of-DIVIDEND. zarith
+     has fdiv (floor) and div/rem (truncate), but no sign-of-divisor
+     mod — [haskell_mod] derives it from [rem]. ---- *)
   | Uplc_ast.DivideInteger, [ a; c ] -> (
       match (as_integer a, as_integer c) with
-      | Some x, Some y -> uplc_div "divideInteger" Z.div x y
+      | Some x, Some y -> uplc_div "divideInteger" Z.fdiv x y
       | _ -> Error (Step_fail "divideInteger: non-integer args"))
   | Uplc_ast.QuotientInteger, [ a; c ] -> (
       match (as_integer a, as_integer c) with
@@ -603,7 +605,12 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | _ -> Error (Step_fail "remainderInteger: non-integer args"))
   | Uplc_ast.ModInteger, [ a; c ] -> (
       match (as_integer a, as_integer c) with
-      | Some x, Some y -> uplc_div "modInteger" Z.rem x y
+      | Some x, Some y ->
+          uplc_div "modInteger"
+            (fun x y ->
+              let r = Z.rem x y in
+              if Z.sign r = 0 || Z.sign r = Z.sign y then r else Z.add r y)
+            x y
       | _ -> Error (Step_fail "modInteger: non-integer args"))
   (* ---- ByteString structural family ---- *)
   | Uplc_ast.AppendByteString, [ a; c ] -> (
