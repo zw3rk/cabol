@@ -212,13 +212,6 @@ val record_type_fingerprint : Ast.type_decl -> string option
 (** Constructor/tag list for [Enum]/[Variant]; [None] for [Record]. *)
 val type_tags : Ast.type_decl -> string list option
 
-(** {1 Definite assignment (PASC-2)} *)
-
-module Assign : sig
-  (** Check [body] (typically post-inject) against program params/functions. *)
-  val check_program : Ast.program -> Ast.stmt -> (unit, string) result
-end
-
 (** {1 Lowering} *)
 
 module Lower : sig
@@ -271,47 +264,6 @@ module Lower : sig
 
   val lower_program : Ast.program -> (lowered_program, string) result
   val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
-end
-
-(** {1 Script-argument record residual (the script argument as a record)} *)
-
-module Script_record : sig
-  (** Compile the [Lower.Script_record] plan — the V3 script argument bound
-      as a named [ScriptContext] record, its datum reached by projection
-      (m7) or by narrowing (m8), the redeemer bound by declaration or by
-      narrowing [ctx.redeemer], and the declared [plutus …] target
-      threaded into [Backend_config.target] (a V1/V2 declaration surfaces
-      [BE-E011] from [compile_from_cps]) through
-      [Cabol_backend.Residual_sc_fragment]. Composition keeps the outermost
-      declared purpose: on the narrowing surface the [declare_purpose] wrap
-      is outermost, so the narrowed variant is the program's purpose. *)
-
-  val compile :
-    purpose:Cabol_kernel.Script_context.purpose ->
-    target:Ast.target_version ->
-    redeemer:Ast.script_redeemer ->
-    gated:bool ->
-    signer:Lower.bound_operand ->
-    validity:Lower.bound_operand ->
-    unit ->
-    Cabol_backend.Compile.compile_outcome
-end
-
-(** {1 Datum-bound residual (one artifact, many agreements)} *)
-
-module Datum_bound : sig
-  (** Compile the [Lower.Datum_bound] plan — beneficiary PubKeyHash and
-      deadline PosixTime read from the V3 spending datum at run time —
-      through [Cabol_backend.Residual_sc_fragment.with_datum_field] /
-      [signer_present_bound] / [validity_starts_at_or_after_bound]. The
-      route carries the S-02 Spending purpose gate, so a Minting context
-      fails closed. *)
-
-  val compile :
-    beneficiary:(string * int) option ->
-    deadline:(string * int) option ->
-    unit ->
-    Cabol_backend.Compile.compile_outcome
 end
 
 (** {1 Line-oriented surface (C01 step 5+)} *)
@@ -555,13 +507,6 @@ val with_redeemer : Ast.redeemer_tag -> Ast.program -> Ast.program
 (** Read [prog.redeemer] (metadata accessor). *)
 val program_redeemer : Ast.program -> Ast.redeemer_tag option
 
-(** Attach a filled (non-stub) [Spending.make] view for [tx_id] × [index].
-
-    Lower injects [own_ref_index] / [spending_is_stub] lets (C01 post-surface
-    host bridge; no Plutus Data decode). *)
-val with_spending_view_index :
-  tx_id:string -> index:int -> Ast.program -> Ast.program
-
 (** Redeemer [Int tag] + [Require (Eq (Var "redeemer_tag", Int tag))].
     Residual [PEq] after metadata inject. *)
 val require_redeemer_tag_ast :
@@ -579,9 +524,6 @@ val require_own_ref_index_ast :
   index:int ->
   unit ->
   Ast.program
-
-(** Default-ish [Backend_config.t] for PasCard smoke runs. *)
-val default_config : unit -> Cabol_backend.Backend_config.t
 
 (** Compile the C00 smoke program via [Compile.compile_from_cps].
 
@@ -814,13 +756,6 @@ val with_sc_fixture :
     [with_sc_fixture] / [eval_with_sc_fixture*] paths. *)
 val fixture_residual_warning_code : string
 
-(** Human-readable fixture-residual warning message (mentions [with_sc_fixture]
-    and fixture-residual mode). *)
-val fixture_residual_warning_message : string
-
-(** The stable [PASC-FIXTURE-RESIDUAL] Warning diagnostic. *)
-val fixture_residual_warning : Cabol_backend.Diagnostic.t
-
 (** [true] iff [diags] carries the fixture-residual Warning. Queryable after
     [eval_with_sc_fixture] / [eval_with_sc_fixture_data]. *)
 val has_fixture_residual_warning :
@@ -830,12 +765,6 @@ val has_fixture_residual_warning :
     [Data_project] (redeemer; spending own_ref + deadline). *)
 val project_sc_data_int_bindings :
   Cabol_uplc.Uplc_ast.data -> ((string * int) list, string) result
-
-(** Inject Lets from [to_script_context_data] via [Data_project] (PASC-3).
-    Lovelace fields are not in the minimal SC skeleton — use
-    [with_sc_fixture] for those. *)
-val with_sc_data_project :
-  Cabol_kernel.Sc_fixture.t -> Ast.program -> (Ast.program, string) result
 
 (** C01 residual using only SC-Data-projectable fields (redeemer+deadline). *)
 val c01_sc_data_only_ast : ?name:string -> unit -> Ast.program
@@ -869,117 +798,25 @@ val eval_with_sc_data_project :
   * Cabol_backend.Eval_reference.t
   * (Ast.program, string) result
 
-(** Residual CPS that [UnConstrData]s the [ctx] parameter (uses SC Data arg). *)
-val residual_use_sc_data_cps :
-  ?name:string -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_use_sc_data :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
-
 val eval_residual_use_sc_data :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
-
-(** W6 / NR-SC-DATA-CEK: residual that projects the redeemer integer from a
-    ScriptContext Data blob and accepts iff it is [0]. Walks
-    [UnConstrData]→[SndPair]→[TailList]→[HeadList]→[UnIData]→[PEq]→[TIf],
-    using only BE-009 CEK primops. Same residual, two SC Data blobs with
-    different redeemer fields → opposite outcomes (anti-theater for
-    field-dependent CEK). *)
-val residual_project_redeemer_cps :
-  ?name:string -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_project_redeemer :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
 
 val eval_residual_project_redeemer :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** W7 / NR-SC-DATA-CEK: residual that projects the vesting deadline integer
-    from a ScriptContext Data blob (Spending) and accepts iff a teaching
-    lower-bound (default [500]) is strictly less than the deadline. Walks
-    [UnConstrData]→[SndPair]→[TailList]→[HeadList] past redeemer into
-    [scriptInfo], then descends Spending [Constr 1] → Maybe Just →
-    [VestingDatum] to reach the deadline integer, and compares with [PLt]
-    ([lessThanInteger], in the BE-009 CEK fragment). All tags/indices come
-    from [Cabol_kernel.Plutus]/[Sc_fixture]; the deadline field is
-    [VestingDatum]'s second field. Same residual, two SC Data blobs with
-    different deadline fields (accept 1000 / reject 400) → opposite outcomes
-    (anti-theater for field-dependent CEK). *)
-val residual_project_deadline_cps :
-  ?name:string -> ?lower_bound:int -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_project_deadline :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
-
 val eval_residual_project_deadline :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
-
-(** W8 / NR-SC-DATA-CEK: combined residual that projects **both** the
-    redeemer integer and the vesting deadline integer from one
-    ScriptContext Data blob and accepts iff
-    [redeemer == 0] **and** [teaching lower-bound 500 < deadline].
-
-    The redeemer walk gates the deadline descent as a short-circuit
-    conjunction over the BE-009 CEK fragment (the deadline chain re-projects
-    from [ctx] using its own disjoint continuation names). Same compiled
-    residual, three SC Data blobs (accept / reject redeemer / reject
-    deadline) → opposite outcomes is the three-way anti-theater bar for
-    field-dependent CEK. *)
-val residual_project_redeemer_and_deadline_cps :
-  ?name:string -> ?lower_bound:int -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_project_redeemer_and_deadline :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
 
 val eval_residual_project_redeemer_and_deadline :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** W9 / NR-SC-DATA-CEK: residual that projects the **lovelace_have** integer
-    from the TxInfo [fee] field (teaching convention: fee = [I lovelace_have],
-    not a real chain fee) and accepts iff [need ≤ have] via [PLte].
-
-    Walk descends depth-3 into the TxInfo field list to reach the fee field.
-    Same residual, two SC Data blobs (accept have=10 / reject have=3) →
-    opposite outcomes is the anti-theater bar for field-dependent CEK. *)
-val residual_project_lovelace_cps :
-  ?name:string -> ?need:int -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_project_lovelace :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
-
 val eval_residual_project_lovelace :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
-
-(** Tier-12 / W1 / X2: residual that projects the **lovelace of the first TxInfo
-    output** from the outputs list (field 2 of TxInfo), rather than the legacy
-    fee field (field 3) that {!residual_project_lovelace_cps} walks. Consumes
-    the X2 shared [Sc_fixture] materialization (TxInfo field 2 = [DataList] of
-    teaching TxOut carrying [lovelace_have]). Accepts iff [need ≤ have] via
-    [PLte].
-
-    With BE-009 residual CEK reducing [UnListData]/[ListData], evaluating the
-    compiled residual yields full anti-theater: accept (have=10, need=5) → unit;
-    reject lovelace (have=3, need=5) → Failure. The residual also compiles
-    green; the X2 host projector
-    [Sc_fixture.project_output_lovelaces_from_ctx] agrees with fixture lovelace
-    on both blobs as dual evidence. *)
-val residual_project_output_lovelace_cps :
-  ?name:string -> ?need:int -> unit -> Cabol_cps.Cps_ast.program
 
 val compile_residual_project_output_lovelace :
   ?config:Cabol_backend.Backend_config.t ->
@@ -1030,40 +867,10 @@ val eval_c01_residual_sc_data :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** W12 / NR-SC-DATA-CEK (product rung, C06 minting): residual that projects
-    the minting-policy axes the BE-009 CEK fragment can honestly decode — the
-    redeemer integer and the lovelace_have integer (TxInfo fee field) — from a
-    Minting-shaped ScriptContext [Data] blob and accepts iff
-    [redeemer == 0] **and** [lovelace_need ≤ have].
-
-    The minting ScriptContext shares the [Constr 0 [txInfo; redeemer;
-    scriptInfo]] skeleton with Spending; the redeemer and TxInfo-fee axes live
-    in the shared prefix, so the BE-009 CEK primop walks decode them without
-    descending into the purpose-specific [scriptInfo]. The currency-symbol
-    field (a Plutus [ByteString]) is **not** decoded — BE-009 CEK lacks
-    [UnBData] / [equalsByteString] — so this residual gates on the two integer
-    axes only. Stamped [purpose = Some Minting]. Same compiled residual, three
-    SC Data blobs (accept / reject redeemer / reject lovelace) → opposite
-    outcomes is the anti-theater bar for field-dependent CEK on C06. *)
-val residual_project_mint_axes_cps :
-  ?name:string ->
-  ?lovelace_need:int ->
-  unit ->
-  Cabol_cps.Cps_ast.program
-
-val compile_residual_project_mint_axes :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
-
-val eval_residual_project_mint_axes :
-  Cabol_kernel.Sc_fixture.t ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
-
 (** W12 / NR-SC-DATA-CEK (product rung, C06 minting): surface C06 that
     evaluates via the **residual mint-axes** path on a Minting-shaped
     ScriptContext [Data] blob rather than the flat [Host_eval] scalar inject.
-    Compiles the same residual as {!eval_residual_project_mint_axes} (stamped
+    Compiles the same W12 mint-axes residual (stamped
     [purpose = Minting]) and evaluates it against the fixture's SC [Data] blob
     via {!Eval_reference.evaluate_validator_with_data}. The three-way accept /
     reject-redeemer / reject-lovelace anti-theater bar holds. Currency-symbol
@@ -1072,50 +879,9 @@ val eval_c06_residual_sc_data :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** W10 / NR-CONSTR-CEK: residual that takes a bare product [Data] argument
-    shaped [Constr 0 [ B beneficiary; I deadline ]] (e.g.
-    [Sc_fixture.data_vesting_datum]) and projects field 1 (the deadline
-    integer) directly, accepting iff a teaching lower-bound (default [500])
-    is strictly less than the deadline.
-
-    Unlike the W6–W9 residuals the program parameter is the product [Data]
-    itself, not a full ScriptContext blob — the shallowest possible field
-    projection over the BE-009 CEK fragment
-    ([UnConstrData]→[SndPair]→[TailList]→[HeadList]→[UnIData]→[PLt]→[TIf]).
-    Same compiled residual, two product Data blobs with different deadline
-    fields (accept 1000 / reject 400) → opposite outcomes (anti-theater for
-    field-dependent CEK at the Constr-product rung). *)
-val residual_project_constr_field_cps :
-  ?name:string -> ?lower_bound:int -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_project_constr_field :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
-
-(** Apply the W10 Constr-field residual to a bare product [Data] blob
-    ([datum] is the program's sole argument). *)
 val eval_residual_project_constr_field :
   Cabol_uplc.Uplc_ast.data ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
-
-(** W13 / PASC-1: residual [when Claim(amount)]-style Constr field bind.
-
-    The residual counterpart to the host-only [Host_codec.inject_from_constr_fields]
-    path: takes a Claim-payload [Data] blob of shape [Constr 0 [I amount]] and
-    projects field 0 (amount) **in CEK** via BE-009 Data primops, accepting iff
-    [amount ≤ max_amount] (default [100]). Shallowest field projection over
-    [UnConstrData]→[SndPair]→[HeadList]→[UnIData]→[PLte]→[TIf]. Same compiled
-    residual, two payload blobs (amount 50 accept / 200 reject) → opposite
-    outcomes (anti-theater for field-dependent CEK at the variant-payload rung). *)
-val residual_project_claim_amount_cps :
-  ?name:string -> ?max_amount:int -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_project_claim_amount :
-  ?config:Cabol_backend.Backend_config.t ->
-  ?max_amount:int ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
 
 (** Apply the W13 Claim-amount residual to a variant-payload [Data] blob
     ([claim] is the program's sole argument). *)
@@ -1124,13 +890,6 @@ val eval_residual_project_claim_amount :
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 W15 / PASC-1: real surface when-bind residual path} *)
-
-(** W15 / PASC-1: surface source for the [when Claim(amount)] residual shape.
-
-    The [max_amount] is baked into the source so a different max yields a
-    different compiled residual (anti-theater). Parsed + lowered by
-    [compile_surface_claim_when]. *)
-val surface_claim_when_source : ?max_amount:int -> unit -> string
 
 (** W15 / PASC-1: compile the real surface [when Claim(amount)] residual.
 
@@ -1154,24 +913,6 @@ val eval_surface_claim_when :
 
 (** {1 W14 / PASC-2: multi-path residual on projected Constr tag} *)
 
-(** W14 / PASC-2: residual Claim/Refund multipath on Constr tag + field.
-
-    [UnConstrData]s the applied [Data], reads the tag via [PFstPair], and
-    dispatches: tag 0 (Claim) projects field 0 amount via
-    [PSndPair]→[PHeadList]→[PUnIData] and accepts iff [amount ≤ max_amount]
-    (default [100]); any other tag (Refund) rejects. Tag dispatch is a
-    residual [PEq] ([equalsInteger]) under [TIf] — no host branch selection.
-    The same compiled residual applied to different blobs yields different
-    outcomes (anti-theater). *)
-val residual_claim_refund_multipath_cps :
-  ?name:string -> ?max_amount:int -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_claim_refund_multipath :
-  ?config:Cabol_backend.Backend_config.t ->
-  ?max_amount:int ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
-
 (** Apply the W14 Claim/Refund multipath residual to a variant [Data] blob
     ([claim] is the program's sole argument). *)
 val eval_residual_claim_refund_multipath :
@@ -1179,22 +920,6 @@ val eval_residual_claim_refund_multipath :
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 W14 / PASC-4: nullList termination residual} *)
-
-(** W14 / PASC-4: residual [PNullList] termination residual.
-
-    Proves BE-009 reduces [PNullList] and that a residual can branch on
-    list-emptiness on-chain: [xs → PNullList → is_empty → TIf is_empty (halt
-    unit) (error "list-nonempty")]. Same compiled residual applied to an
-    empty ([ListData []]) vs non-empty ([ListData [I 1]]) list yields
-    opposite outcomes (anti-theater). Recursive/nullList-driven unbounded
-    fold remains out of bar — see {!Bound_coll.bounded_collections_full_bar_note}. *)
-val residual_nulllist_termination_cps :
-  ?name:string -> unit -> Cabol_cps.Cps_ast.program
-
-val compile_residual_nulllist_termination :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
 
 (** Apply the W14 nullList-termination residual to a raw list constant
     ([xs] is applied directly as a [List] constant via [run_applied]).
@@ -1252,15 +977,6 @@ val eval_surface_recursive_sum :
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 PASC-5 artifacts (cost report + blueprint)} *)
-
-(** Ledger-era execution units via [pluc --costs-stdout].
-
-    Writes the program UPLC text to a temp file and runs
-    [pluc --costs-stdout --arg '(con unit ())'] on it. Returns
-    [Some (cpu, mem)] when pluc parses a [({cpu: N | mem: M})] cost line, or
-    [None] when pluc is absent / the program fails to evaluate. Callers use
-    [None] to fall back to the honest non-ledger text-size unit. *)
-val pluc_costs : string -> (int * int) option
 
 (** Compact JSON cost report from a compile outcome.
 
