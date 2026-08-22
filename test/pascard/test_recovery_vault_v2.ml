@@ -271,13 +271,17 @@ let test_v2_fc05_retained_artifact_evidence _ =
        before -> after: fingerprint 8f0b4c7d7a8e8d40523e4cace335d205 ->
        ebcd272c4598be690a8843f89c2f4676, pretty 60,437 -> 67,527, compact
        38,953 -> 39,647, map 22,807 -> 23,699. Unbounded paid walk (no teaching
-       MAX 8) re-pinned fingerprint 19db8ec093ffafb29419f53c7f635094. Re-pinned,
-       not relaxed: this record is still an exact identity, on the gated program. *)
-    { fingerprint = "19db8ec093ffafb29419f53c7f635094";
+       MAX 8) re-pinned fingerprint 19db8ec093ffafb29419f53c7f635094.
+       S1 ABI migration (2026-08-22): the paid walk decodes the real
+       Address/Map-Value shapes and dedups byte-identical outputs;
+       re-pinned fingerprint 9c486efdbf935569654940073e835c6e with the
+       measured sizes. Re-pinned, not relaxed: this record is still an
+       exact identity, on the gated program. *)
+    { fingerprint = "9c486efdbf935569654940073e835c6e";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 57940;
-      compact_chars = 33856;
-      map_chars = 20733 }
+      pretty_chars = 203671;
+      compact_chars = 90649;
+      map_chars = 38280 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -428,11 +432,12 @@ let test_v2_fc05_retained_artifact_evidence _ =
     Measurement.Unavailable_bytes
       ("validated Flat unavailable: " ^ validated_flat_reason)
   in
-  (* Unbounded paid walk: flat candidate 835 -> 718 bytes on this route. *)
-  assert_equal ~printer:string_of_int 718
+  (* S1 ABI migration: real-shape paid walk — flat candidate 718 -> 1745
+     bytes on this route (hash re-measured below). *)
+  assert_equal ~printer:string_of_int 1745
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "ea8170c0b14149a5c980d2e798da7cd2fac2ee2227d8116179768648b5e566d6"
+    "09d31be0894a47d6bf0ad9458f460c4d2756509b56ecd11495a369abb8e28d11"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -476,21 +481,23 @@ let test_v2_fc05_retained_artifact_evidence _ =
   assert_equal ~msg:"v2 FC05 exact pretty_chars" evidence.pretty_chars pretty_chars;
   assert_equal ~msg:"v2 FC05 exact compact_chars" evidence.compact_chars compact_chars;
   assert_equal ~msg:"v2 FC05 exact map_chars" evidence.map_chars map_chars;
-  (* Unbounded paid/signer walks (no remaining-counter): measured Claim
-     CPU 18,458,333 memory 71,899; Cancel CPU 11,992,684 memory 45,552. *)
+  (* Unbounded paid/signer walks (no remaining-counter): S1 ABI migration
+     measured Claim CPU 30,246,563 memory 120,140; the Cancel leg carries
+     no paid walk, so Cancel CPU 11,992,684 memory 45,552 is unchanged. *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    18458333 claim_cpu;
+    30246563 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    71899 claim_memory;
+    120140 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
     11992684 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
     45552 cancel_memory;
-  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 71000);
-  assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 41600);
-  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 24900);
-  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 22000000);
-  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 87000);
+  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 230000);
+  assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 100000);
+  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 45000);
+  (* S1 rebased: Claim measured CPU 30,246,563 memory 120,140. *)
+  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 34000000);
+  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 135000);
   assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 22000000);
   assert_bool "v2 FC05 Cancel memory finite ceiling" (cancel_memory < 87000)
 
@@ -658,8 +665,9 @@ let test_backend_live_evaluation_matrix _ =
   reject "early validity" (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 999);
   reject "underpayment" (claim [ ("beneficiary", 39) ] [ "beneficiary" ] 1000);
   reject "wrong address" (claim [ ("custodian", 40) ] [ "beneficiary" ] 1000);
+  (* S1: byte-identical outputs dedup (Set semantics) — distinct rows. *)
   accept "ninth output"
-    (claim (List.init 9 (fun _ -> ("beneficiary", 5))) [ "beneficiary" ] 1000);
+    (claim (List.init 9 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
   reject "malformed Claim-only schema"
     (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));

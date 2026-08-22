@@ -663,7 +663,9 @@ let test_explain_evidence_and_limitations _ =
       assert_contains ("limitation " ^ field) explanation field)
     [
       "tx_signatory_fixture_row_identity=Supported";
-      "tx_output_residual_sum_multiplicity=Deferred";
+      (* S1 ABI migration: the residual walk dedups byte-identical
+         outputs, matching the Set model. *)
+      "tx_output_residual_sum_multiplicity=Supported";
       "duplicate_rule_derivation_analysis=Deferred";
       "script_context_data_decoding=Deferred";
       "rule_query_execution=Deferred";
@@ -699,11 +701,11 @@ let test_explain_evidence_and_limitations _ =
     end-to-end regression runs the canonical FC01 sum policy over
     DUPLICATE IDENTICAL outputs: the Set model must decide the policy —
     [(ben 3); (ben 3)] sums the DISTINCT tuple (3 < 5 → reject) where a
-    bag sum (6 ≥ 5) would accept. The divergence of the on-chain residual
-    paid-value walk (which sums every occurrence — shared backend
-    fragment) is recorded as the
-    [tx_output_residual_sum_multiplicity] limitation instead of being
-    silent. *)
+    bag sum (6 ≥ 5) would accept. Since the S1 ABI migration the on-chain
+    residual paid-value walk dedups byte-identical outputs the same way,
+    so model and residual AGREE; the parity is recorded as
+    [tx_output_residual_sum_multiplicity=Supported] instead of a
+    divergence. *)
 let fc01_sum_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
    pred tx_validity_lower(integer::out) is semidet.\n\
@@ -780,14 +782,16 @@ let test_tx_output_duplicate_set_semantics _ =
             assert_failure ("unexpected vested tuple: " ^ F.string_of_tuple values))
    | [] -> assert_failure "distinct outputs did not sum to the threshold"
    | _ -> assert_failure "distinct outputs produced more than one vested row");
-  (* The residual divergence is recorded, not silent. *)
+  (* S1 ABI migration: the residual walk dedups byte-identical outputs
+     the same way this model materializes them, so the multiplicity status
+     is now Supported and the explain text records parity, not divergence. *)
   let empty_outputs = analyze_fc01 ~outputs:[] in
-  assert_equal "Deferred"
+  assert_equal "Supported"
     (match empty_outputs.R.limitations.tx_output_residual_sum_multiplicity with
      | R.Deferred -> "Deferred" | R.Supported -> "Supported");
   assert_contains "explain names the residual sum multiplicity boundary"
     (R.explain empty_outputs)
-    "tx_output_residual_sum_multiplicity=Deferred"
+    "tx_output_residual_sum_multiplicity=Supported"
 
 let suite =
   "cardano-relations"

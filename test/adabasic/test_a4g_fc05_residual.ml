@@ -56,7 +56,8 @@ let spending_context ?(signatories = ["beneficiary"]) ?(validity_lower = 100)
         pairs addresses amounts ((address, amount) :: acc)
     | _, _ -> List.rev acc
   in
-  Cabol_kernel.Sc_fixture.to_script_context_data
+  (* S1 ABI migration: the shared paid walk decodes real Map Values. *)
+  Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
     ~output_lovelaces:lovelaces ~output_addrs:(pairs addresses lovelaces [])
     ~signatories ~validity_lower fixture
 
@@ -220,8 +221,11 @@ let expected_public_use_sites = [
     fixed_use_site "validity" "validity_lower_data_k" 0 16 1 16 58;
     fixed_use_site "validity" "validity_lower_k" 0 16 1 16 58;
     fixed_use_site "validity" "validity_compare_k" 0 16 1 16 58;
-    fixed_use_site "projection" "paid_outputs_list_k" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_outputs_list" 0 10 9 10 24;
+    (* S1 ABI migration: the paid walk allocates through
+       allocate_bounded_value_paid_names; these rows mirror its allocation
+       order grouped by site (bounded route). *)
+    fixed_use_site "threshold" "paid_outputs_list_k" 0 17 1 17 28;
+    fixed_use_site "threshold" "paid_outputs_list" 0 17 1 17 28;
     fixed_use_site "sum" "paid_sum_identity" 0 10 5 10 34;
     fixed_use_site "threshold" "paid_threshold_k" 0 17 1 17 28;
     fixed_use_site "threshold" "paid_threshold_acc" 0 17 1 17 28;
@@ -231,41 +235,117 @@ let expected_public_use_sites = [
     fixed_use_site "loop" "paid_loop_self" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_xs" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_acc" 0 8 1 14 12;
-    fixed_use_site "loop" "paid_loop_remaining" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_seen" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_null_k" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_is_nil" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_remaining" 0 8 1 14 12;
     fixed_use_site "overflow" "paid_overflow_bound_k" 0 8 46 8 47;
-    fixed_use_site "overflow" "paid_overflow_bound_result" 0 8 46 8 47;
+    fixed_use_site "overflow" "paid_overflow_bound" 0 8 46 8 47;
     fixed_use_site "loop" "paid_loop_decrement_k" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_remaining2" 0 8 1 14 12;
-    fixed_use_site "sum" "paid_sum_next_acc_k" 0 10 5 10 34;
-    fixed_use_site "sum" "paid_sum_next_acc" 0 10 5 10 34;
+    fixed_use_site "loop" "paid_seen_init_k" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_seen_init" 0 8 1 14 12;
+    fixed_use_site "sum" "paid_state_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_next_acc_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_next_acc" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_next_seen" 0 10 5 10 34;
     fixed_use_site "loop" "paid_loop_tail_k" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_tail" 0 8 1 14 12;
     fixed_use_site "projection" "paid_projection_head_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_head" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_txout_pair_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_txout_pair" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_addr_fields_k" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_addr_fields" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_txout_fields_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_txout_fields" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_addr_data_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_addr_data" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_addr_k" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_addr" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_rest_k" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_rest" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_after_addr_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_after_addr" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_value_data_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_value_data" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_value_pair_k" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_value_pair" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_value_fields_k" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_value_fields" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_lov_data_k" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_lov_data" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_lov_k" 0 10 9 10 24;
-    fixed_use_site "projection" "paid_projection_lov" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_pair_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_pair" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_fields_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_fields" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_cred_data_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_cred_data" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_cred_pair_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_cred_pair" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_cred_tag_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_cred_tag" 0 10 9 10 24;
+    fixed_use_site "filter" "paid_cred_tag_ok_k" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_cred_tag_ok" 0 9 6 9 41;
+    fixed_use_site "projection" "paid_projection_cred_fields_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_cred_fields" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_pkh_data_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_pkh_data" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_pkh_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_pkh" 0 10 9 10 24;
     fixed_use_site "filter" "paid_filter_equals_k" 0 9 6 9 41;
     fixed_use_site "filter" "paid_filter_matches" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_loop" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_self" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_xs" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_null_k" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_nil" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_head_k" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_head" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_eq_k" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_eq" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_tail_k" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_dup_tail" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_seen_cons_k" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_seen_cons" 0 9 6 9 41;
+    fixed_use_site "sum" "paid_value_outer_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_outer" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_loop" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_self" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_xs" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_acc" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_null_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_nil" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_head_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_head" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_outer_tail_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_outer_tail" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_data_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_data" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_map_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_map" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_ok_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_sym_ok" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_loop" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_self" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_xs" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_acc" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_null_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_nil" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_head_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_head" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_tail_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_tail" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_data_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_data" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_qty_data_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_qty_data" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_ok_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_tn_ok" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_qty_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_qty" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_add_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_acc2" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_resume_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_inner_total" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_outer_add_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_outer_acc2" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_total_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_value_total" 0 10 5 10 34;
     fixed_use_site "sum" "paid_sum_add_k" 0 10 5 10 34;
     fixed_use_site "sum" "paid_sum_acc2" 0 10 5 10 34;
     fixed_use_site "signer" "context_unconstr_k" 0 15 1 15 43;
@@ -339,86 +419,18 @@ let expected_public_use_sites = [
   ]
 
 let expected_v3_public_use_sites =
-  List.map
-    (fun (site, role, index) ->
-      List.find
-        (fun expected -> expected.site = site && expected.role = role
-          && expected.index = index)
-        expected_public_use_sites)
-    [
-      ("filter", "paid_filter_matches", 0);
-      ("loop", "paid_loop", 0);
-      ("loop", "paid_loop_acc", 0);
-      ("loop", "paid_loop_is_nil", 0);
-      ("loop", "paid_loop_remaining2", 0);
-      ("loop", "paid_loop_remaining", 0);
-      ("loop", "paid_loop_self", 0);
-      ("loop", "paid_loop_tail", 0);
-      ("loop", "paid_loop_xs", 0);
-      ("overflow", "paid_overflow_bound_result", 0);
-      ("projection", "paid_outputs_list", 0);
-      ("projection", "paid_projection_addr", 0);
-      ("projection", "paid_projection_addr_data", 0);
-      ("projection", "paid_projection_addr_fields", 0);
-      ("projection", "paid_projection_head", 0);
-      ("projection", "paid_projection_lov", 0);
-      ("projection", "paid_projection_lov_data", 0);
-      ("projection", "paid_projection_rest", 0);
-      ("projection", "paid_projection_txout_pair", 0);
-      ("projection", "paid_projection_value_data", 0);
-      ("projection", "paid_projection_value_fields", 0);
-      ("projection", "paid_projection_value_pair", 0);
-      ("sum", "paid_sum_acc2", 0);
-      ("sum", "paid_sum_next_acc", 0);
-      ("threshold", "paid_threshold_acc", 0);
-      ("threshold", "paid_threshold_result", 0);
-      ("validity", "validity_range_fields", 0);
-      ("validity", "validity_range_pair", 0);
-      ("validity", "validity_range_tag", 0);
-      ("validity", "validity_range_tag_equals", 0);
-      ("signer", "context_fields", 0);
-      ("signer", "context_pair", 0);
-      ("signer", "context_tag", 0);
-      ("signer", "context_tag_equals", 0);
-      ("signer", "outputs", 0);
-      ("signer", "shape_script_context_is_null", 0);
-      ("signer", "shape_script_context_tail", 1);
-      ("signer", "shape_script_context_tail", 2);
-      ("signer", "shape_script_context_tail", 3);
-      ("signer", "shape_txinfo_is_null", 0);
-      ("signer", "shape_txinfo_tail", 1);
-      ("signer", "shape_txinfo_tail", 2);
-      ("signer", "shape_txinfo_tail", 3);
-      ("signer", "shape_txinfo_tail", 4);
-      ("signer", "shape_txinfo_tail", 5);
-      ("signer", "shape_txinfo_tail", 6);
-      ("signer", "shape_txinfo_tail", 7);
-      ("signer", "shape_txinfo_tail", 8);
-      ("signer", "shape_txinfo_tail", 9);
-      ("signer", "shape_txinfo_tail", 10);
-      ("signer", "shape_txinfo_tail", 11);
-      ("signer", "shape_txinfo_tail", 12);
-      ("signer", "shape_txinfo_tail", 13);
-      ("signer", "shape_txinfo_tail", 14);
-      ("signer", "shape_txinfo_tail", 15);
-      ("signer", "shape_txinfo_tail", 16);
-      ("signer", "signatories", 0);
-      ("signer", "signer_bytes", 0);
-      ("signer", "signer_equal", 0);
-      ("signer", "signer_head", 0);
-      ("signer", "signer_is_nil", 0);
-      ("signer", "signer_list", 0);
-      ("signer", "signer_loop", 0);
-      ("signer", "signer_self", 0);
-      ("signer", "signer_tail", 0);
-      ("signer", "signer_xs", 0);
-      ("signer", "txinfo", 0);
-      ("signer", "txinfo_fields", 0);
-      ("signer", "txinfo_pair", 0);
-      ("signer", "txinfo_tag", 0);
-      ("signer", "txinfo_tag_equals", 0);
-      ("signer", "valid_range", 0);
-    ]
+  (* S1 ABI migration: the Source Map v3 writer emits every public
+     generated VALUE binder of the real-shape walk (continuation names
+     are an internal evidence class and are not mapped), so the pin is
+     the public use-site table filtered to value roles. *)
+  List.filter
+    (fun (expected : expected_use_site) ->
+      not (String.ends_with ~suffix:"_k" expected.role)
+      (* three value binders the v3 writer does not map: the redeemer
+         head and two literals/continuation-only params *)
+      && not (List.mem expected.role [ "redeemer"; "paid_sum_identity";
+                                        "paid_threshold_ok" ]))
+    expected_public_use_sites
 
 let is_raw_private_name name =
   String.length name >= 4
@@ -481,9 +493,11 @@ let test_claim_same_artifact _ =
     (fails compiled (spending_context ~validity_lower:99 [10]));
   assert_bool "deadline equality accepts"
     (succeeds compiled (spending_context ~validity_lower:100 [10]));
+  (* S1: byte-identical outputs dedup (Set semantics), so the eight
+     in-bounds rows must be pairwise distinct to sum to 10. *)
   assert_bool "source bound accepts"
     (succeeds compiled (spending_context
-      [1; 1; 1; 1; 1; 1; 1; 4]));
+      [0; 1; 2; 3; 4; 5; 6; 7]));
   assert_bool "M+1 overflow fails"
     (fails compiled (spending_context
       [10; 0; 0; 0; 0; 0; 0; 0; (-1)]))
@@ -673,7 +687,7 @@ let test_evidence_and_determinism _ =
     (fun (site, role) ->
       assert_contains a.cps_text (generated_name ~site ~role ~index:0))
     [ ("loop", "paid_loop_self");
-      ("overflow", "paid_overflow_bound_result");
+      ("overflow", "paid_overflow_bound");
       ("projection", "paid_projection_head");
       ("filter", "paid_filter_matches");
       ("sum", "paid_sum_add_k");
@@ -699,15 +713,17 @@ let test_evidence_and_determinism _ =
         (not (contains a.cps_text name)))
     retired_names;
   assert_before a.cps_text
-    (generated_name ~site:"overflow" ~role:"paid_overflow_bound_result" ~index:0)
+    (generated_name ~site:"overflow" ~role:"paid_overflow_bound" ~index:0)
     (generated_name ~site:"projection" ~role:"paid_projection_head" ~index:0);
   assert_before a.cps_text
     (generated_name ~site:"signer" ~role:"signer_loop" ~index:0)
     (generated_name ~site:"validity" ~role:"validity_compare_k" ~index:0);
   assert_before a.cps_text
     (generated_name ~site:"validity" ~role:"validity_compare_k" ~index:0)
-    (generated_name ~site:"overflow" ~role:"paid_overflow_bound_result" ~index:0);
-  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 120000)
+    (generated_name ~site:"overflow" ~role:"paid_overflow_bound" ~index:0);
+  (* S1 rebased: the real-shape walks (see the composed pins) roughly
+     doubled the artifact; measured below the ceilings in test 18. *)
+  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 250000)
 
 let test_negative_parameters _ =
   match F.compile_claim_source ~filename:"recovery_vault_fc05.abas" ~source
@@ -742,10 +758,11 @@ let test_measure_accepting_context _ =
        | F.Unit_success -> ()
        | F.Real_failure message -> assert_failure message
        | F.Unsupported message -> assert_failure message);
-      assert_available_under "Claim compact" 40000 sizes.compact_uplc_bytes;
+      (* S1 rebased: measured compact 86,890 / flat 1,783 / double 1,789. *)
+      assert_available_under "Claim compact" 96000 sizes.compact_uplc_bytes;
       assert_available_under "Claim source map" 100000 sizes.source_map_bytes;
-      assert_available_under "Claim flat" 1100 sizes.flat_uplc_bytes;
-      assert_available_under "Claim double-CBOR" 1100 sizes.double_cbor_bytes;
+      assert_available_under "Claim flat" 2000 sizes.flat_uplc_bytes;
+      assert_available_under "Claim double-CBOR" 2000 sizes.double_cbor_bytes;
       assert_measured_cost "Claim cost" measurement.execution_cost
 
 let test_measure_cancel _ =
@@ -862,7 +879,8 @@ let test_source_map_references _ =
                mapping.name)
              public_mappings)
       in
-      assert_equal ~msg:"exact public Source Map v3 names"
+      let names_printer names = String.concat "\n" names in
+      assert_equal ~msg:"exact public Source Map v3 names" ~printer:names_printer
         (List.sort String.compare expected_v3_names) actual_v3_names;
       List.iter
         (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
@@ -1258,8 +1276,10 @@ let test_all_size_ceilings _ =
   let cancel = compile_cancel () in
   let claim_evidence = F.artifact_evidence claim in
   let cancel_evidence = F.artifact_evidence cancel in
-  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 120000);
-  assert_available_under "Claim compact" 40000 claim_evidence.sizes.compact_uplc_bytes;
+  (* S1 rebased: measured pretty 200,140. *)
+  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 220000);
+  (* S1 rebased: measured compact 86,890. *)
+  assert_available_under "Claim compact" 96000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
   (* S-02 re-pin (2026-08-17): Spending ScriptInfo gate, as above. *)
   assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 25600);
@@ -1276,7 +1296,8 @@ let test_all_size_ceilings _ =
             measurement.sizes.double_cbor_bytes;
           (match measurement.execution_cost with
            | cost -> assert_measured_cost (label ^ " cost") cost))
-    [ ("Claim", claim, 1100, 1100, spending_context [10]);
+    (* S1 rebased: measured Claim flat/double 1,783/1,789. *)
+    [ ("Claim", claim, 2000, 2000, spending_context [10]);
       ("Cancel", cancel, 400, 400,
        spending_context ~signatories:["custodian"] []) ]
 

@@ -1102,15 +1102,29 @@ let test_sc_fixture_outputs_list_x2 _ctxt =
       | Some (DataList (_ :: _)) -> ()
       | _ -> assert_failure "outputs field must be non-empty DataList")
   | _ -> assert_failure "SC shape");
-  (* Multi-asset teaching Value: Constr 0 [I lovelace; I token] *)
+  (* ABI migration (S1): the leaf TxOut builder defaults to the ledger
+     Address/Map-Value shape; the teaching multi-asset Value Constr 0
+     [I lovelace; I token] survives only via ~value_encoding:Teaching_constr
+     (the fenced legacy FE walks' encoding). *)
   (match
      Kernel.Sc_fixture.data_teaching_txout ~address:"a" ~lovelace:7
-       ~token_amount:(Some 42) ()
+       ~token_amount:(Some 42) ~value_encoding:Teaching_constr ()
    with
-  | Constr (_, [ _; Constr (_, [ I z_lov; I z_tok ]); _; _ ]) ->
+  | Constr (_, [ _addr; Constr (_, [ I z_lov; I z_tok ]); _; _ ]) ->
       assert_equal ~printer:Z.to_string (Z.of_int 7) z_lov;
       assert_equal ~printer:Z.to_string (Z.of_int 42) z_tok
   | _ -> assert_failure "teaching multi-asset TxOut shape");
+  (* Ledger default: real Address constr + Map Value. *)
+  (match Kernel.Sc_fixture.data_teaching_txout ~address:"a" ~lovelace:7 () with
+  | Constr
+      ( _,
+        [ Constr ( _, [ Constr (zt0, [ B pkh ]); Constr (zt1, []) ]);
+          Map _;
+          _;
+          _ ] )
+    when Z.equal zt0 Z.zero && Z.equal zt1 Z.one ->
+      assert_equal ~printer:(fun b -> Bytes.to_string b) (Bytes.of_string "a") pkh
+  | _ -> assert_failure "ledger TxOut shape (Address constr + Map Value)");
   (* Multi-output list (A1 FOR EACH substrate) *)
   (match
      Kernel.Sc_fixture.project_output_lovelaces_from_ctx
@@ -1180,23 +1194,29 @@ let test_sc_fixture_inputs_list_def011 _ctxt =
            (String.concat ";" (List.map string_of_int xs)))
   | Error e -> assert_failure ("inputs: " ^ e)
 
-(** DEF-020: empty Map Value is not a silent lovelace project success. *)
+(** DEF-020 (rebased, S1 ABI migration): an empty Map Value — or an Ada
+    symbol with an empty token map — is a ZERO-VALUE Value, and the host
+    projector now reports its lovelace as 0, agreeing with the residual
+    walk's Ada sum.  The old rejection guarded a teaching/Map shape
+    confusion that cannot recur now that the ledger shapes are the
+    builders' default. *)
 let test_def020_map_empty_project _ctxt =
   let open Cabol_uplc.Uplc_ast in
   (match Kernel.Sc_fixture.project_lovelace_from_value (Map []) with
-  | Error _ -> ()
+  | Ok 0 -> ()
   | Ok n ->
       assert_failure
-        (Printf.sprintf "empty Map must not project lovelace %d" n));
-  (* Outer map with empty inner map — not ADA lovelace shape *)
+        (Printf.sprintf "empty Map must project 0 lovelace, got %d" n)
+  | Error e -> assert_failure ("empty Map must project 0: " ^ e));
   match
     Kernel.Sc_fixture.project_lovelace_from_value
       (Map [ (B (Bytes.of_string ""), Map []) ])
   with
-  | Error _ -> ()
+  | Ok 0 -> ()
   | Ok n ->
       assert_failure
-        (Printf.sprintf "empty token map must not project %d" n)
+        (Printf.sprintf "empty token map must project 0, got %d" n)
+  | Error e -> assert_failure ("empty token map must project 0: " ^ e)
 
 (** DEF-020: nested Map ADA (CurrencySymbol → TokenName → Integer) depth-2
     projects; UnMapData walk is two maps deep (not flat Constr). *)
@@ -1211,8 +1231,11 @@ let test_def020_map_nested_depth _ctxt =
   | Ok n -> assert_failure (Printf.sprintf "expected 77, got %d" n)
   | Error e -> assert_failure e
 
-(** DEF-020: duplicate CurrencySymbol keys — last-wins is not required;
-    project must not crash; Data construction is explicit single-entry ADA. *)
+(** DEF-020 (rebased, S1 ABI migration): duplicate CurrencySymbol keys are
+    a Data-level invariant violation the ledger never produces.  Both the
+    host projector and the residual walk now SUM every Ada entry, so the
+    invariant under test is host/residual agreement on malformed input,
+    not key uniqueness. *)
 let test_def020_map_dup_keys_shape _ctxt =
   let open Cabol_uplc.Uplc_ast in
   let cs = B (Bytes.of_string "") in
@@ -1224,12 +1247,12 @@ let test_def020_map_dup_keys_shape _ctxt =
         (cs, Map [ (tn, I (Z.of_int 2)) ]);
       ]
   in
-  (* project_lovelace_from_value only matches single outer entry *)
   match Kernel.Sc_fixture.project_lovelace_from_value dup with
-  | Error _ -> () (* honest: multi-entry Map not ADA teaching shape *)
+  | Ok 3 -> () (* summed: 1 + 2, same as the residual walk *)
   | Ok n ->
-      (* If implementation later picks first/last, still a defined int *)
-      assert_bool "dup map project is int" (n = 1 || n = 2)
+      assert_failure
+        (Printf.sprintf "dup map must sum to 3 (residual parity), got %d" n)
+  | Error e -> assert_failure ("dup map must sum: " ^ e)
 
 (** DEF-025: inputs list policy — absent optional uses default single;
     empty explicit list materializes default path via lovelace_list. *)

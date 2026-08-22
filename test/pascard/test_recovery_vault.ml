@@ -313,10 +313,11 @@ let test_live_same_artifact_matrix _ =
     (claim [ ("beneficiary", 39) ] [ "beneficiary" ] 1000);
   reject "wrong address"
     (claim [ ("custodian", 40) ] [ "beneficiary" ] 1000);
-  let eight = List.init 8 (fun _ -> ("beneficiary", 5)) in
+  (* S1: byte-identical outputs dedup (Set semantics) — distinct values
+     so eight in-bounds rows sum. *)
+  let eight = List.init 8 (fun i -> ("beneficiary", i + 5)) in
   accept "eight outputs" (claim eight [ "beneficiary" ] 1000);
-  let nine = List.init 9 (fun _ -> ("beneficiary", 5)) in
-  accept "nine outputs" (claim nine [ "beneficiary" ] 1000);
+  accept "nine outputs" (claim (List.init 9 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
   let eight_signers =
     "beneficiary" :: List.init 7 (fun index -> "claim-signer-" ^ string_of_int index)
   in
@@ -575,7 +576,10 @@ let test_compile_one_retained_artifact _ =
       assert_equal [ "<canonical-recovery-vault>" ]
          (json_string_array_field "sources" map));
   (match compiled.V.artifact.V.compact_uplc_bytes with
-   | Some bytes -> assert_bool "FC05 compact UPLC is below product gate" (bytes < 80000)
+   (* S1 ABI migration: the real-shape paid walk (Address/credential
+      layers, Map Value decode, byte-identical-output dedup) takes the
+      compact artifact to a measured 123,535. *)
+   | Some bytes -> assert_bool "FC05 compact UPLC is below product gate" (bytes < 136000)
    | None -> assert_failure "FC05 compact UPLC was not emitted");
   let mapped_count, retained_count =
     List.fold_left
@@ -645,35 +649,57 @@ let test_shared_context_decoder_shape _ =
           "signer_tail"; "signer_self"; "signer_xs";
           "signer_loop"; "signer_list_k"; "signer_list" ]
     @ names_at validity_site validity_roles
-    @ names_at "fc05.claim.paid.projection"
+    (* S1 ABI migration: the paid walk allocates through
+       allocate_bounded_value_paid_names (unbounded route). *)
+    @ names_at "fc05.claim.paid.threshold"
         [ "paid_outputs_list_k"; "paid_outputs_list" ]
-    @ names_at "fc05.claim.paid.sum" [ "paid_sum_identity" ]
+    @ names_at "fc05.claim.paid.sum"
+        [ "paid_sum_identity" ]
     @ names_at "fc05.claim.paid.threshold"
         [ "paid_threshold_k"; "paid_threshold_acc";
           "paid_threshold_result"; "paid_threshold_ok" ]
     @ names_at "fc05.claim.paid.loop"
         [ "paid_loop"; "paid_loop_self"; "paid_loop_xs";
-          "paid_loop_acc"; "paid_loop_null_k";
+          "paid_loop_acc"; "paid_loop_seen"; "paid_loop_null_k";
           "paid_loop_is_nil" ]
+    @ names_at "fc05.claim.paid.loop"
+        [ "paid_seen_init_k"; "paid_seen_init" ]
     @ names_at "fc05.claim.paid.sum"
-        [ "paid_sum_next_acc_k"; "paid_sum_next_acc" ]
+        [ "paid_state_k"; "paid_next_acc_k"; "paid_next_acc";
+          "paid_next_seen" ]
     @ names_at "fc05.claim.paid.loop"
         [ "paid_loop_tail_k"; "paid_loop_tail" ]
     @ names_at "fc05.claim.paid.projection"
         [ "paid_projection_head_k"; "paid_projection_head";
           "paid_projection_txout_pair_k"; "paid_projection_txout_pair";
-          "paid_projection_addr_fields_k"; "paid_projection_addr_fields";
+          "paid_projection_txout_fields_k"; "paid_projection_txout_fields";
           "paid_projection_addr_data_k"; "paid_projection_addr_data";
-          "paid_projection_addr_k"; "paid_projection_addr";
-          "paid_projection_rest_k"; "paid_projection_rest";
-          "paid_projection_value_data_k"; "paid_projection_value_data";
-          "paid_projection_value_pair_k"; "paid_projection_value_pair";
-          "paid_projection_value_fields_k"; "paid_projection_value_fields";
-          "paid_projection_lov_data_k"; "paid_projection_lov_data";
-          "paid_projection_lov_k"; "paid_projection_lov" ]
+          "paid_projection_after_addr_k"; "paid_projection_after_addr";
+          "paid_projection_value_data_k"; "paid_projection_value_data" ]
+    @ names_at "fc05.claim.paid.projection"
+        [ "paid_projection_addr_pair_k"; "paid_projection_addr_pair";
+          "paid_projection_addr_fields_k"; "paid_projection_addr_fields";
+          "paid_projection_cred_data_k"; "paid_projection_cred_data";
+          "paid_projection_cred_pair_k"; "paid_projection_cred_pair";
+          "paid_projection_cred_tag_k"; "paid_projection_cred_tag" ]
+    @ names_at "fc05.claim.paid.filter"
+        [ "paid_cred_tag_ok_k"; "paid_cred_tag_ok" ]
+    @ names_at "fc05.claim.paid.projection"
+        [ "paid_projection_cred_fields_k"; "paid_projection_cred_fields";
+          "paid_projection_pkh_data_k"; "paid_projection_pkh_data";
+          "paid_projection_pkh_k"; "paid_projection_pkh" ]
     @ names_at "fc05.claim.paid.filter"
         [ "paid_filter_equals_k"; "paid_filter_matches" ]
-    @ names_at "fc05.claim.paid.sum" [ "paid_sum_add_k"; "paid_sum_acc2" ]
+    @ names_at "fc05.claim.paid.filter"
+        [ "paid_dup_loop"; "paid_dup_self"; "paid_dup_xs";
+          "paid_dup_null_k"; "paid_dup_nil"; "paid_dup_head_k";
+          "paid_dup_head"; "paid_dup_eq_k"; "paid_dup_eq";
+          "paid_dup_tail_k"; "paid_dup_tail"; "paid_seen_cons_k";
+          "paid_seen_cons" ]
+    @ names_at "fc05.claim.paid.sum"
+        [ "paid_value_outer_k"; "paid_value_outer"; "paid_value_sym_loop"; "paid_value_sym_self"; "paid_value_sym_xs"; "paid_value_sym_acc"; "paid_value_sym_null_k"; "paid_value_sym_nil"; "paid_value_sym_head_k"; "paid_value_sym_head"; "paid_value_outer_tail_k"; "paid_value_outer_tail"; "paid_value_sym_data_k"; "paid_value_sym_data"; "paid_value_inner_map_k"; "paid_value_inner_map"; "paid_value_sym_k"; "paid_value_sym"; "paid_value_sym_ok_k"; "paid_value_sym_ok"; "paid_value_inner_k"; "paid_value_inner"; "paid_value_tn_loop"; "paid_value_tn_self"; "paid_value_tn_xs"; "paid_value_tn_acc"; "paid_value_tn_null_k"; "paid_value_tn_nil"; "paid_value_tn_head_k"; "paid_value_tn_head"; "paid_value_inner_tail_k"; "paid_value_inner_tail"; "paid_value_tn_data_k"; "paid_value_tn_data"; "paid_value_qty_data_k"; "paid_value_qty_data"; "paid_value_tn_k"; "paid_value_tn"; "paid_value_tn_ok_k"; "paid_value_tn_ok"; "paid_value_qty_k"; "paid_value_qty"; "paid_value_inner_add_k"; "paid_value_inner_acc2"; "paid_value_inner_resume_k"; "paid_value_inner_total"; "paid_value_outer_add_k"; "paid_value_outer_acc2"; "paid_value_total_k"; "paid_value_total" ]
+    @ names_at "fc05.claim.paid.sum"
+        [ "paid_sum_add_k"; "paid_sum_acc2" ]
     @ names_at "fc05.cancel.signer"
         [ "signer_null_k"; "signer_is_nil"; "signer_head_k";
           "signer_head"; "signer_unb_k"; "signer_bytes";

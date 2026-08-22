@@ -3112,7 +3112,27 @@ let test_l2_sc_residual_uplc_no_host_constant _ =
 
 (** {1 DEF-003 — residual SC outputs-list LOVELACE SUM} *)
 
-(** DEF-003: the SC outputs-list SUM residual projects the TxInfo outputs list
+(** DEF-003 contexts: the relcore outputs-sum walk is the FENCED legacy
+    teaching walk (it decodes only the [Constr 0 [I lov]] Value form — see
+    DEBT-S1-LEGACY-WALKS), so these tests build their contexts locally
+    with [~value_encoding:Teaching_constr]. The shared-fragment walks'
+    chain-shaped equivalents live in the S1 backend/kernel tests. *)
+let def003_context ~output_lovelaces =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~value_encoding:Teaching_constr ~output_lovelaces
+    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
+let def003_eval ~name ~threshold ~output_lovelaces =
+  let out = Relcore.compile_residual_sc_outputs_sum ~name ~threshold () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "DEF-003 compile failed"
+    | Some arts ->
+        Eval_reference.evaluate_validator_with_data arts
+          (def003_context ~output_lovelaces)
+  in
+  (out, ev)
+(* DEF-003: the SC outputs-list SUM residual projects the TxInfo outputs list
     (field 2) off the shared SC Data blob AT UPLC RUNTIME, folds every output's
     lovelace with a recursive Z-combinator walk, and accepts iff
     [need ≤ sum_outs]. Accept multi-output [6;4] (sum 10 ≥ need 5); reject [2;1]
@@ -3121,8 +3141,7 @@ let test_l2_sc_residual_uplc_no_host_constant _ =
 let test_def003_sc_outputs_sum_accept _ =
   (* Accept: outputs [6;4] sum 10 ≥ threshold 5 → unit. *)
   let out, ev =
-    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-ok" ~threshold:5
-      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    def003_eval ~name:"CardaLog-DEF003-ok" ~threshold:5
       ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
   in
   (match out.artifacts with
@@ -3150,8 +3169,7 @@ let test_def003_sc_outputs_sum_accept _ =
 let test_def003_sc_outputs_sum_reject _ =
   (* Reject: outputs [2;1] sum 3 < threshold 5 → Failure. *)
   let out, ev =
-    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-bad" ~threshold:5
-      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    def003_eval ~name:"CardaLog-DEF003-bad" ~threshold:5
       ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_reject_lovelaces
   in
   (match out.artifacts with
@@ -3176,9 +3194,7 @@ let test_def003_sc_outputs_sum_reject _ =
 let test_def003_sc_outputs_sum_flip _ =
   (* [6;4] under threshold 10: sum 10 ≥ 10 → accept. *)
   let _out_a, ev_a =
-    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-flipA"
-      ~threshold:10
-      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    def003_eval ~name:"CardaLog-DEF003-flipA" ~threshold:10
       ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
   in
   assert_bool
@@ -3187,9 +3203,7 @@ let test_def003_sc_outputs_sum_flip _ =
     (Eval_reference.is_unit_success ev_a);
   (* [2;1] under the SAME threshold 10: sum 3 < 10 → reject. *)
   let _out_b, ev_b =
-    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-flipB"
-      ~threshold:10
-      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    def003_eval ~name:"CardaLog-DEF003-flipB" ~threshold:10
       ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_reject_lovelaces
   in
   assert_bool
@@ -3203,16 +3217,14 @@ let test_def003_sc_outputs_sum_flip _ =
     distinguishing property between DEF-003 (outputs-list sum) and L2
     (redeemer-only). *)
 let test_def003_not_redeemer_only _ =
-  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  (* The redeemer axis is identical; only output_lovelaces differ. *)
+  (* The redeemer axis is identical (both lists build on the same accept
+     fixture inside def003_eval); only output_lovelaces differ. *)
   let _out_ok, ev_ok =
-    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-nored-ok"
-      ~threshold:5 fx
+    def003_eval ~name:"CardaLog-DEF003-nored-ok" ~threshold:5
       ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
   in
   let _out_bad, ev_bad =
-    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-nored-bad"
-      ~threshold:5 fx
+    def003_eval ~name:"CardaLog-DEF003-nored-bad" ~threshold:5
       ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_reject_lovelaces
   in
   assert_bool "DEF-003 NOT redeemer-only: same redeemer, accept"

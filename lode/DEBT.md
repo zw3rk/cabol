@@ -574,3 +574,47 @@ order), an argv builder taking the timeout policy as data, and the
 subprocess loop (karda's `flagship_envelope` inline loop is the fourth
 caller — see DEBT-SURF1); then delete the three private copies in the
 same commit.
+
+## S1 ABI migration follow-ups (2026-08-22)
+
+### DEBT-S1-LEGACY-WALKS — fenced legacy teaching-Value walks
+
+`residual_sc_fragment.ml`, `residual_sc_pred.ml`, and
+`kernel/sc_predicates.ml` now decode the REAL Plutus V3 ledger shapes
+(Address = Constr 0 [Credential, Maybe], Value = Map CurrencySymbol
+(Map TokenName Integer), Interval = Constr 0 [LowerBound, UpperBound]
+with closure booleans, TxInInfo = Constr 0 [TxOutRef, TxOut]), and
+`kernel/sc_fixture.ml` builds chain-shaped fixtures by default. Two FE
+residual walks still decode only the legacy teaching Value form
+`Constr 0 [I lovelace]` and therefore FAIL CLOSED on chain-shaped data:
+
+- `src/adabasic/residual.ml` — `compile_tx_outputs_residual_cps` /
+  `project_txout_lovelace_into` (the T12 Tx.Outputs and A1
+  SC.OUTPUTS-sum residuals);
+- `src/cardalog/relcore.ml` — `residual_sc_outputs_sum_body` (the
+  CardaLog DEF-003 outputs-sum residual);
+- `src/pascard/smoke.ml` — `residual_project_output_lovelace_cps`
+  (the PasCard T12-W1 outputs walk).
+
+Their CEK tests keep anti-theater coverage by evaluating the same
+compiled artifacts against locally built
+`~value_encoding:Teaching_constr` contexts (the encoding survives as an
+opt-in on `to_script_context_data`). Migrating these three walks needs
+FE-lane edits (out of this backend lane's scope): either port them to
+the shared fragment core (preferred — they duplicate it) or re-encode
+them onto the Map Value walk. Until then they are fenced: they reject
+chain-shaped Values rather than mis-reading them.
+
+### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin
+
+The S1 real-shape paid walk roughly doubles the FC01 flagship artifact
+(measured native pretty 36,678 bytes, compact 6,457, flat 821,
+double-CBOR 827). The product ceilings live in
+`src/pascard/flagship_envelope.ml` (`Fc01 -> { pretty_text = 30000;
+compact_text = 5000; flat = 600; double_cbor = 620 }`), a PasCard FE
+implementation file this backend lane must not touch.
+`test/pascard/test_flagship_envelope.ml` now PINS the expected
+`Ceiling_exceeded` verdicts to those measured observations so the re-pin
+is deliberate and observable. Action for the PasCard lane: re-measure
+and re-pin the four ceilings (or gate the FC01 route on the walk's
+cheaper bounded variant) and restore the within-ceiling assertions.

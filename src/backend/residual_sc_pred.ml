@@ -1,9 +1,13 @@
 (** Wave-6 residual SC predicates — observational BE-009 (W6-001…004).
 
-    Teaching encodings match [Sc_fixture] / [Sc_predicates]. Stamped
-    [residual_mode = Residual]. *)
+    S1 ABI migration: these walks decode the REAL Plutus V3 ledger shapes
+    (Interval with closure booleans, Constr-wrapped Address credentials,
+    Map-shaped Value), matching [Sc_fixture] / the shared
+    [Residual_sc_fragment] walks. Stamped [residual_mode = Residual]. *)
 
 open Cabol_cps
+
+module P = Cabol_common.Plutus_v3
 
 let language_id = "cabol"
 let language_version = "0.0.0"
@@ -70,6 +74,16 @@ let tails_n sp ~(from_var : string) ~(n : int) ~(k : string) : Cps_ast.term =
   in
   go n from_var
 
+(** Walk [ti_fields] down to the canonical Plutus V3 signatories field.
+
+    The index comes from [Plutus_v3.TxInfo.signatories] — the single source
+    of truth for the Conway TxInfo layout — instead of a hard-coded 8. If
+    the canonical layout ever changes, this walk moves with it; a divergent
+    literal here would silently read the wrong field, which is exactly the
+    class of bug the named constant exists to prevent. *)
+let signatories_tail sp ~(ti_fields : string) ~(k : string) : Cps_ast.term =
+  tails_n sp ~from_var:ti_fields ~n:P.TxInfo.signatories ~k
+
 (** TxInfo fields list from SC [ctx]. [body] runs with [ti_fields] bound. *)
 let with_ti_fields sp (body : Cps_ast.term) : Cps_ast.term =
   Cps_builder.letcont sp "k_sc_uc" [ "sc_pair" ]
@@ -94,8 +108,19 @@ let success_term sp (on_success : Cps_ast.term option) : Cps_ast.term =
   | None -> Cps_builder.halt sp (Cps_builder.unit sp)
   | Some t -> t
 
-(** W6-002: accept iff validity lower >= [deadline].
-    [on_success] replaces halt (W9 residual claim sequencing). *)
+(** W6-002: accept iff the validity interval's effective lower bound is at
+    least [deadline].  S1: decodes the REAL Plutus V3 Interval —
+
+      Interval = Constr 0 [LowerBound, UpperBound]
+      Bound    = Constr 0 [Extended, Closure]
+      Extended = Finite (Constr 1 [POSIXTime]) | NegInf | PosInf
+      Closure  = True (Constr 0 []) | False (Constr 1 [])
+
+    Closure is honored with the kernel interval.ml effective-endpoint
+    semantics: an open (strict) lower bound t starts at t+1, so the
+    comparison uses t+1; a closed bound uses t.  Non-finite bounds and any
+    unexpected tag/arity reject (fail closed).  [on_success] replaces halt
+    (W9 residual claim sequencing). *)
 let validity_lower_core sp ~(ti_fields : string) ~(deadline : int)
     ~(reject : string) ?(on_success : Cps_ast.term option = None)
     ~(continuation_prefix : string) () : Cps_ast.term =
@@ -111,47 +136,182 @@ let validity_lower_core sp ~(ti_fields : string) ~(deadline : int)
   let k_tail2 = continuation "tail2" in
   let k_null = continuation "null" in
   let k_head = continuation "lower_d" in
+  let k_lb_uc = continuation "lb_uc" in
+  let k_lb_tag = continuation "lb_tag" in
+  let k_lb_tag_eq = continuation "lb_tag_eq" in
+  let k_lb_snd = continuation "lb_snd" in
+  let k_ext_d = continuation "ext_d" in
+  let k_ext_uc = continuation "ext_uc" in
+  let k_ext_tag = continuation "ext_tag" in
+  let k_ext_fin = continuation "ext_fin" in
+  let k_ext_snd = continuation "ext_snd" in
+  let k_fin_val = continuation "fin_val" in
   let k_lower = continuation "lower" in
+  let k_cl_tail = continuation "cl_tail" in
+  let k_cl_d = continuation "cl_d" in
+  let k_cl_uc = continuation "cl_uc" in
+  let k_cl_tag = continuation "cl_tag" in
+  let k_closed = continuation "closed" in
+  let k_eff = continuation "eff" in
+  let k_open_add = continuation "open_add" in
   let k_ok = continuation "ok" in
   let done_term =
     Cps_builder.if_ sp (Cps_builder.var sp "ok")
       (success_term sp on_success) (Cps_builder.error sp reject)
   in
+  (* accept iff deadline <= eff *)
+  let compare_body =
+    Cps_builder.letcont sp k_ok [ "ok" ] done_term
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp deadline; Cps_builder.var sp "eff" ] k_ok)
+  in
+  (* eff = closed ? t : t+1 (kernel interval.ml strict-lower +1). *)
+  let eff_body =
+    Cps_builder.letcont sp k_eff [ "eff" ] compare_body
+      (Cps_builder.if_ sp (Cps_builder.var sp "closed")
+         (Cps_builder.cont_app sp k_eff [ Cps_builder.var sp "lower" ])
+         (Cps_builder.letcont sp k_open_add [ "open_lower" ]
+            (Cps_builder.cont_app sp k_eff
+               [ Cps_builder.var sp "open_lower" ])
+            (Cps_builder.prim sp Cps_ast.PAdd
+               [ Cps_builder.var sp "lower"; Cps_builder.int sp 1 ]
+               k_open_add)))
+  in
+  let closed_body =
+    Cps_builder.letcont sp k_closed [ "closed" ] eff_body
+      (Cps_builder.prim sp Cps_ast.PEq
+         [ Cps_builder.var sp "cl_tag"; Cps_builder.int sp 0 ] k_closed)
+  in
+  let nested items leaf =
+    List.fold_right
+      (fun (k, xs, producer) body ->
+        Cps_builder.letcont sp k xs body producer)
+      items leaf
+  in
+  (* Extended = Finite [t] and the Bound's closure flag. *)
+  let finite_body =
+    nested
+      [ ( k_ext_snd,
+          [ "ext_fields" ],
+          Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "ext_pair" ] k_ext_snd );
+        ( k_fin_val,
+          [ "fin_val" ],
+          Cps_builder.prim sp Cps_ast.PHeadList
+            [ Cps_builder.var sp "ext_fields" ] k_fin_val );
+        ( k_lower,
+          [ "lower" ],
+          Cps_builder.prim sp Cps_ast.PUnIData
+            [ Cps_builder.var sp "fin_val" ] k_lower );
+        ( k_cl_tail,
+          [ "cl_tail" ],
+          Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp "lb_fields" ] k_cl_tail );
+        ( k_cl_d,
+          [ "cl_d" ],
+          Cps_builder.prim sp Cps_ast.PHeadList
+            [ Cps_builder.var sp "cl_tail" ] k_cl_d );
+        ( k_cl_uc,
+          [ "cl_pair" ],
+          Cps_builder.prim sp Cps_ast.PUnConstrData
+            [ Cps_builder.var sp "cl_d" ] k_cl_uc );
+        ( k_cl_tag,
+          [ "cl_tag" ],
+          Cps_builder.prim sp Cps_ast.PFstPair
+            [ Cps_builder.var sp "cl_pair" ] k_cl_tag ) ]
+      closed_body
+  in
+  let ext_check =
+    Cps_builder.letcont sp k_ext_fin [ "ext_fin" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "ext_fin") finite_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp Cps_ast.PEq
+         [ Cps_builder.var sp "ext_tag";
+           Cps_builder.int sp P.Interval.Extended.finite_tag ]
+         k_ext_fin)
+  in
+  let bound_check =
+    Cps_builder.letcont sp k_lb_tag_eq [ "lb_tag_eq" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "lb_tag_eq")
+         (nested
+            [ ( k_lb_snd,
+                [ "lb_fields" ],
+                Cps_builder.prim sp Cps_ast.PSndPair
+                  [ Cps_builder.var sp "lb_pair" ] k_lb_snd );
+              ( k_ext_d,
+                [ "ext_d" ],
+                Cps_builder.prim sp Cps_ast.PHeadList
+                  [ Cps_builder.var sp "lb_fields" ] k_ext_d );
+              ( k_ext_uc,
+                [ "ext_pair" ],
+                Cps_builder.prim sp Cps_ast.PUnConstrData
+                  [ Cps_builder.var sp "ext_d" ] k_ext_uc );
+              ( k_ext_tag,
+                [ "ext_tag" ],
+                Cps_builder.prim sp Cps_ast.PFstPair
+                  [ Cps_builder.var sp "ext_pair" ] k_ext_tag ) ]
+            ext_check)
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp Cps_ast.PEq
+         [ Cps_builder.var sp "lb_tag";
+           Cps_builder.int sp P.Interval.Bound.constr_tag ]
+         k_lb_tag_eq)
+  in
+  let fields_body =
+    Cps_builder.letcont sp k_vr_snd [ "vr_fields" ]
+      (nested
+         [ ( k_head,
+             [ "lb_d" ],
+             Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "vr_fields" ] k_head );
+           ( k_tail1,
+             [ "after_lower" ],
+             Cps_builder.prim sp Cps_ast.PTailList
+               [ Cps_builder.var sp "vr_fields" ] k_tail1 );
+           ( k_tail2,
+             [ "after_upper" ],
+             Cps_builder.prim sp Cps_ast.PTailList
+               [ Cps_builder.var sp "after_lower" ] k_tail2 );
+           ( k_null,
+             [ "is_exact_two" ],
+             Cps_builder.prim sp Cps_ast.PNullList
+               [ Cps_builder.var sp "after_upper" ] k_null ) ]
+         (Cps_builder.if_ sp (Cps_builder.var sp "is_exact_two")
+            (nested
+               [ ( k_lb_uc,
+                   [ "lb_pair" ],
+                   Cps_builder.prim sp Cps_ast.PUnConstrData
+                     [ Cps_builder.var sp "lb_d" ] k_lb_uc );
+                 ( k_lb_tag,
+                   [ "lb_tag" ],
+                   Cps_builder.prim sp Cps_ast.PFstPair
+                     [ Cps_builder.var sp "lb_pair" ] k_lb_tag ) ]
+               bound_check)
+            (Cps_builder.error sp reject)))
+      (Cps_builder.prim sp Cps_ast.PSndPair
+         [ Cps_builder.var sp "vr_pair" ] k_vr_snd)
+  in
+  let tag_body =
+    Cps_builder.letcont sp (continuation "vr_tag_eq") [ "vr_tag_eq" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "vr_tag_eq") fields_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp Cps_ast.PEq
+         [ Cps_builder.var sp "vr_tag";
+           Cps_builder.int sp P.Interval.constr_tag ]
+         (continuation "vr_tag_eq"))
+  in
   Cps_builder.letcont sp k_at7 [ "at7" ]
     (Cps_builder.letcont sp k_vr [ "vr_data" ]
        (Cps_builder.letcont sp k_vr_uc [ "vr_pair" ]
-          (Cps_builder.letcont sp k_vr_snd [ "vr_fields" ]
-             (* Remove two fields and check that the remainder is empty before
-                projecting the lower bound.  This is an exact-two guard. *)
-             (Cps_builder.letcont sp k_tail1 [ "after_lower" ]
-                (Cps_builder.letcont sp k_tail2 [ "after_upper" ]
-                   (Cps_builder.letcont sp k_null [ "is_exact_two" ]
-                      (Cps_builder.if_ sp
-                         (Cps_builder.var sp "is_exact_two")
-                         (Cps_builder.letcont sp k_head [ "lower_d" ]
-                            (Cps_builder.letcont sp k_lower [ "lower" ]
-                               (Cps_builder.letcont sp k_ok [ "ok" ] done_term
-                                  (Cps_builder.prim sp Cps_ast.PLte
-                                     [ Cps_builder.int sp deadline;
-                                       Cps_builder.var sp "lower" ] k_ok))
-                               (Cps_builder.prim sp Cps_ast.PUnIData
-                                  [ Cps_builder.var sp "lower_d" ] k_lower))
-                            (Cps_builder.prim sp Cps_ast.PHeadList
-                               [ Cps_builder.var sp "vr_fields" ] k_head))
-                         (Cps_builder.error sp reject))
-                      (Cps_builder.prim sp Cps_ast.PNullList
-                         [ Cps_builder.var sp "after_upper" ] k_null))
-                   (Cps_builder.prim sp Cps_ast.PTailList
-                      [ Cps_builder.var sp "after_lower" ] k_tail2))
-                (Cps_builder.prim sp Cps_ast.PTailList
-                   [ Cps_builder.var sp "vr_fields" ] k_tail1))
-             (Cps_builder.prim sp Cps_ast.PSndPair
-                [ Cps_builder.var sp "vr_pair" ] k_vr_snd))
+          (Cps_builder.letcont sp (continuation "vr_tag") [ "vr_tag" ]
+             tag_body
+             (Cps_builder.prim sp Cps_ast.PFstPair
+                [ Cps_builder.var sp "vr_pair" ] (continuation "vr_tag")))
           (Cps_builder.prim sp Cps_ast.PUnConstrData
              [ Cps_builder.var sp "vr_data" ] k_vr_uc))
        (Cps_builder.prim sp Cps_ast.PHeadList
           [ Cps_builder.var sp "at7" ] k_vr))
-    (tails_n sp ~from_var:ti_fields ~n:7 ~k:k_at7)
+    (tails_n sp ~from_var:ti_fields ~n:P.TxInfo.valid_range ~k:k_at7)
 
 let residual_validity_lower_ok ~(deadline : int)
     ?(reject = "W6-002: validity lower before deadline")
@@ -280,7 +440,7 @@ let signer_member_core sp ~(pkh : string) ~(reject : string)
                [ Cps_builder.var sp "sig_data" ] "k_sig_l"))
          (Cps_builder.prim sp Cps_ast.PHeadList
             [ Cps_builder.var sp "at8" ] "k_sig_d"))
-      (tails_n sp ~from_var:"ti_fields" ~n:8 ~k:"k_at8")
+      (signatories_tail sp ~ti_fields:"ti_fields" ~k:"k_at8")
   in
   body
 
@@ -453,7 +613,7 @@ let residual_signer_count_ge ~(authorized : string list) ~(threshold : int)
                   [ Cps_builder.var sp "sig_data" ] "k_sig_l"))
             (Cps_builder.prim sp Cps_ast.PHeadList
                [ Cps_builder.var sp "at8" ] "k_sig_d"))
-         (tails_n sp ~from_var:"ti_fields" ~n:8 ~k:"k_at8"))
+         (signatories_tail sp ~ti_fields:"ti_fields" ~k:"k_at8"))
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
@@ -521,45 +681,212 @@ let eval_vesting_refund ~(custodian : string)
   let out = compile_vesting_refund ~custodian () in
   (out, eval_with_sc out sc)
 
-(** Project teaching TxOut [Constr [B addr; Constr0 [I lov]; …]] into
-    (addr_bytes_var, lov_var) then continue. *)
+(** Project a REAL Plutus V3 TxOut into (pkh, ada) and continue with
+    [k_done addr_b lov].
+
+    S1 shapes: TxOut = Constr 0 [Address, Value, ...]; Address = Constr 0
+    [Credential, Maybe Staking]; Credential = Constr 0 [PubKeyHash] (only a
+    PubKey credential yields a comparable hash — a script credential
+    delivers empty bytes, which cannot bytewise-match a real beneficiary
+    hash); Value = Map CurrencySymbol (Map TokenName Integer) — the walk
+    sums the lovelace entry (empty symbol, empty name) and skips native
+    assets.  Malformed shapes fail the builtin and the validator fails
+    closed. *)
 let with_txout_addr_lov sp ~(out_var : string) ~(k_done : string) :
     Cps_ast.term =
-  Cps_builder.letcont sp "k_ouc" [ "op" ]
-    (Cps_builder.letcont sp "k_of" [ "of" ]
-       (Cps_builder.letcont sp "k_ad" [ "addr_d" ]
-          (Cps_builder.letcont sp "k_ab" [ "addr_b" ]
-             (Cps_builder.letcont sp "k_rest" [ "rest" ]
-                (Cps_builder.letcont sp "k_vd" [ "val_d" ]
-                   (Cps_builder.letcont sp "k_vuc" [ "val_p" ]
-                      (Cps_builder.letcont sp "k_vf" [ "val_f" ]
-                         (Cps_builder.letcont sp "k_ld" [ "lov_d" ]
-                            (Cps_builder.letcont sp "k_lv" [ "lov" ]
-                               (Cps_builder.cont_app sp k_done
-                                  [
-                                    Cps_builder.var sp "addr_b";
-                                    Cps_builder.var sp "lov";
-                                  ])
-                               (Cps_builder.prim sp Cps_ast.PUnIData
-                                  [ Cps_builder.var sp "lov_d" ] "k_lv"))
-                            (Cps_builder.prim sp Cps_ast.PHeadList
-                               [ Cps_builder.var sp "val_f" ] "k_ld"))
-                         (Cps_builder.prim sp Cps_ast.PSndPair
-                            [ Cps_builder.var sp "val_p" ] "k_vf"))
-                      (Cps_builder.prim sp Cps_ast.PUnConstrData
-                         [ Cps_builder.var sp "val_d" ] "k_vuc"))
-                   (Cps_builder.prim sp Cps_ast.PHeadList
-                      [ Cps_builder.var sp "rest" ] "k_vd"))
-                (Cps_builder.prim sp Cps_ast.PTailList
-                   [ Cps_builder.var sp "of" ] "k_rest"))
-             (Cps_builder.prim sp Cps_ast.PUnBData
-                [ Cps_builder.var sp "addr_d" ] "k_ab"))
-          (Cps_builder.prim sp Cps_ast.PHeadList
-             [ Cps_builder.var sp "of" ] "k_ad"))
-       (Cps_builder.prim sp Cps_ast.PSndPair
-          [ Cps_builder.var sp "op" ] "k_of"))
-    (Cps_builder.prim sp Cps_ast.PUnConstrData
-       [ Cps_builder.var sp out_var ] "k_ouc")
+  let nested items leaf =
+    List.fold_right
+      (fun (k, xs, producer) body ->
+        Cps_builder.letcont sp k xs body producer)
+      items leaf
+  in
+  let fix3 self xs acc body =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [ Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [ Cps_ast.TVar self;
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [ Cps_ast.TVar xs;
+                      Cps_ast.TApp
+                        ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                          [ Cps_ast.TVar acc; body ] ) ]) ]) ])
+  in
+  let ada = Cps_builder.value sp (Cps_ast.VByteString (Bytes.of_string "")) in
+  (* token walk: sums entries named "" under the Ada symbol, resumes the
+     symbol walk with the token total (k_w6v_resume is bound inside the
+     symbol walk body below, so [w6v_sym_tail] is the current tail). *)
+  let tn_walk_body =
+    Cps_builder.letcont sp "k_w6v_tn_null" [ "tn_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "tn_nil")
+         (Cps_builder.cont_app sp "k_w6v_resume" [ Cps_builder.var sp "w6v_tn_acc" ])
+         (nested
+            [ ( "k_w6v_tn_hd", [ "tn_h" ],
+                Cps_builder.prim sp Cps_ast.PHeadList
+                  [ Cps_builder.var sp "w6v_tn_xs" ] "k_w6v_tn_hd" );
+              ( "k_w6v_tn_tl", [ "w6v_tn_tail" ],
+                Cps_builder.prim sp Cps_ast.PTailList
+                  [ Cps_builder.var sp "w6v_tn_xs" ] "k_w6v_tn_tl" );
+              ( "k_w6v_tn_fd", [ "tn_d" ],
+                Cps_builder.prim sp Cps_ast.PFstPair
+                  [ Cps_builder.var sp "tn_h" ] "k_w6v_tn_fd" );
+              ( "k_w6v_tn_unb", [ "tn" ],
+                Cps_builder.prim sp Cps_ast.PUnBData
+                  [ Cps_builder.var sp "tn_d" ] "k_w6v_tn_unb" );
+              ( "k_w6v_tn_ok", [ "tn_ok" ],
+                Cps_builder.prim sp Cps_ast.PEqualsByteString
+                  [ ada; Cps_builder.var sp "tn" ] "k_w6v_tn_ok" ) ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "tn_ok")
+               (nested
+                  [ ( "k_w6v_q_d", [ "q_d" ],
+                      Cps_builder.prim sp Cps_ast.PSndPair
+                        [ Cps_builder.var sp "tn_h" ] "k_w6v_q_d" );
+                    ( "k_w6v_q", [ "q" ],
+                      Cps_builder.prim sp Cps_ast.PUnIData
+                        [ Cps_builder.var sp "q_d" ] "k_w6v_q" );
+                    ( "k_w6v_add", [ "tn_acc2" ],
+                      Cps_builder.prim sp Cps_ast.PAdd
+                        [ Cps_builder.var sp "w6v_tn_acc";
+                          Cps_builder.var sp "q" ] "k_w6v_add" ) ]
+                  (Cps_ast.TApp
+                     ( Cps_ast.TVar "w6v_tn_self",
+                       [ Cps_builder.var sp "w6v_tn_tail";
+                         Cps_builder.var sp "tn_acc2" ] )))
+               (Cps_ast.TApp
+                  ( Cps_ast.TVar "w6v_tn_self",
+                    [ Cps_builder.var sp "w6v_tn_tail";
+                      Cps_builder.var sp "w6v_tn_acc" ] )))))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "w6v_tn_xs" ] "k_w6v_tn_null")
+  in
+  let tn_walk = fix3 "w6v_tn_self" "w6v_tn_xs" "w6v_tn_acc" tn_walk_body in
+  (* symbol walk: skips non-Ada symbols; on the Ada symbol, runs the token
+     walk and resumes with the token total added. *)
+  let sym_walk_body =
+    nested
+      [ ( "k_w6v_sym_hd", [ "sym_h" ],
+          Cps_builder.prim sp Cps_ast.PHeadList
+            [ Cps_builder.var sp "w6v_sym_xs" ] "k_w6v_sym_hd" );
+        ( "k_w6v_sym_tl", [ "w6v_sym_tail" ],
+          Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp "w6v_sym_xs" ] "k_w6v_sym_tl" );
+        ( "k_w6v_sym_fd", [ "sym_d" ],
+          Cps_builder.prim sp Cps_ast.PFstPair
+            [ Cps_builder.var sp "sym_h" ] "k_w6v_sym_fd" );
+        ( "k_w6v_sym_unb", [ "sym" ],
+          Cps_builder.prim sp Cps_ast.PUnBData
+            [ Cps_builder.var sp "sym_d" ] "k_w6v_sym_unb" );
+        ( "k_w6v_sym_ok", [ "sym_ok" ],
+          Cps_builder.prim sp Cps_ast.PEqualsByteString
+            [ ada; Cps_builder.var sp "sym" ] "k_w6v_sym_ok" ) ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "sym_ok")
+         (Cps_builder.letcont sp "k_w6v_resume" [ "w6v_inner_total" ]
+            (nested
+               [ ( "k_w6v_sym_add", [ "sym_acc2" ],
+                   Cps_builder.prim sp Cps_ast.PAdd
+                     [ Cps_builder.var sp "w6v_sym_acc";
+                       Cps_builder.var sp "w6v_inner_total" ] "k_w6v_sym_add" ) ]
+               (Cps_ast.TApp
+                  ( Cps_ast.TVar "w6v_sym_self",
+                    [ Cps_builder.var sp "w6v_sym_tail";
+                      Cps_builder.var sp "sym_acc2" ] )))
+            (nested
+               [ ( "k_w6v_inner_d", [ "inner_d" ],
+                   Cps_builder.prim sp Cps_ast.PSndPair
+                     [ Cps_builder.var sp "sym_h" ] "k_w6v_inner_d" );
+                 ( "k_w6v_inner_um", [ "w6v_tn_xs" ],
+                   Cps_builder.prim sp Cps_ast.PUnMapData
+                     [ Cps_builder.var sp "inner_d" ] "k_w6v_inner_um" ) ]
+               (Cps_ast.TLet
+                  ( "w6v_tn_loop", tn_walk,
+                    Cps_ast.TApp
+                      ( Cps_ast.TVar "w6v_tn_loop",
+                        [ Cps_builder.var sp "w6v_tn_xs";
+                          Cps_builder.int sp 0 ] ) ))))
+         (Cps_ast.TApp
+            ( Cps_ast.TVar "w6v_sym_self",
+              [ Cps_builder.var sp "w6v_sym_tail";
+                Cps_builder.var sp "w6v_sym_acc" ] )))
+  in
+  let sym_walk_body =
+    Cps_builder.letcont sp "k_w6v_sym_null" [ "sym_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "sym_nil")
+         (Cps_builder.letcont sp "k_w6v_total" [ "w6v_total" ]
+            (Cps_builder.cont_app sp k_done
+               [ Cps_builder.var sp "addr_b";
+                 Cps_builder.var sp "w6v_total" ])
+            (Cps_builder.cont_app sp "k_w6v_total"
+               [ Cps_builder.var sp "w6v_sym_acc" ]))
+         sym_walk_body)
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "w6v_sym_xs" ] "k_w6v_sym_null")
+  in
+  let sym_walk = fix3 "w6v_sym_self" "w6v_sym_xs" "w6v_sym_acc" sym_walk_body in
+  (* TxOut projection: unwrap Address (PubKey credential only) then Value. *)
+  let value_chain =
+    nested
+      [ ( "k_cfs", [ "cred_fields" ],
+          Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "cred_pair" ] "k_cfs" );
+        ( "k_pd", [ "pkh_d" ],
+          Cps_builder.prim sp Cps_ast.PHeadList
+            [ Cps_builder.var sp "cred_fields" ] "k_pd" );
+        ( "k_ab", [ "addr_b" ],
+          Cps_builder.prim sp Cps_ast.PUnBData
+            [ Cps_builder.var sp "pkh_d" ] "k_ab" );
+        ( "k_r0", [ "rest0" ],
+          Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp "of" ] "k_r0" );
+        ( "k_vd", [ "val_d" ],
+          Cps_builder.prim sp Cps_ast.PHeadList
+            [ Cps_builder.var sp "rest0" ] "k_vd" );
+        ( "k_um", [ "w6v_sym_xs" ],
+          Cps_builder.prim sp Cps_ast.PUnMapData
+            [ Cps_builder.var sp "val_d" ] "k_um" ) ]
+      (Cps_ast.TLet
+         ( "w6v_sym_loop", sym_walk,
+           Cps_ast.TApp
+             ( Cps_ast.TVar "w6v_sym_loop",
+               [ Cps_builder.var sp "w6v_sym_xs"; Cps_builder.int sp 0 ] ) ))
+  in
+  let tag_check =
+    Cps_builder.letcont sp "k_ctok" [ "tag_ok" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "tag_ok") value_chain
+         (* script credential: no comparable hash — deliver empty bytes and
+            zero lovelace so the caller's bytewise filter skips this output. *)
+         (Cps_builder.cont_app sp k_done
+            [ Cps_builder.value sp (Cps_ast.VByteString (Bytes.of_string ""));
+              Cps_builder.int sp 0 ]))
+      (Cps_builder.prim sp Cps_ast.PEq
+         [ Cps_builder.var sp "cred_tag"; Cps_builder.int sp 0 ] "k_ctok")
+  in
+  nested
+    [ ( "k_ouc", [ "op" ],
+        Cps_builder.prim sp Cps_ast.PUnConstrData
+          [ Cps_builder.var sp out_var ] "k_ouc" );
+      ( "k_of", [ "of" ],
+        Cps_builder.prim sp Cps_ast.PSndPair
+          [ Cps_builder.var sp "op" ] "k_of" );
+      ( "k_ad", [ "addr_d" ],
+        Cps_builder.prim sp Cps_ast.PHeadList
+          [ Cps_builder.var sp "of" ] "k_ad" );
+      ( "k_auc", [ "addr_pair" ],
+        Cps_builder.prim sp Cps_ast.PUnConstrData
+          [ Cps_builder.var sp "addr_d" ] "k_auc" );
+      ( "k_afs", [ "addr_fields" ],
+        Cps_builder.prim sp Cps_ast.PSndPair
+          [ Cps_builder.var sp "addr_pair" ] "k_afs" );
+      ( "k_cd", [ "cred_d" ],
+        Cps_builder.prim sp Cps_ast.PHeadList
+          [ Cps_builder.var sp "addr_fields" ] "k_cd" );
+      ( "k_cuc", [ "cred_pair" ],
+        Cps_builder.prim sp Cps_ast.PUnConstrData
+          [ Cps_builder.var sp "cred_d" ] "k_cuc" );
+      ( "k_ct", [ "cred_tag" ],
+        Cps_builder.prim sp Cps_ast.PFstPair
+          [ Cps_builder.var sp "cred_pair" ] "k_ct" ) ]
+    tag_check
 
 (** W6-003 residual: sum lovelace of all outputs whose address equals [addr];
     accept iff sum ≥ [need]. Z-combinator list fold (not first-out only).

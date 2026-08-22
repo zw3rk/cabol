@@ -1605,9 +1605,11 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
     it is supplied, exceeding that author-declared bound rejects rather than
     truncating. There is no teaching ceiling.
 
-    The input encoding is the teaching [Constr 0 [B tx_id; I index; TxOut]] of
-    DEF-011, not the ledger's [TxInInfo] wrapping a [TxOutRef], so this matches
-    the rest of the family substrate rather than a real ScriptContext. *)
+    The input encoding is the ledger's [TxInInfo = Constr 0 [TxOutRef,
+    TxOut]] with [TxOutRef = Constr 0 [TxId ByteString, Integer]] (S1 ABI
+    migration; was the DEF-011 teaching [Constr 0 [B; I; TxOut]] flat
+    form).  A non-Constr TxInInfo/TxOutRef fails the [PUnConstrData]
+    builtin and the validator fails closed. *)
 let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
     ~index ?max_inputs ~site ~reject ~success =
   let* () = validate_message "reject" reject in
@@ -1656,6 +1658,13 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
   let* in_pair = n "input_pair" 0 in
   let* snd_k = n "input_snd_k" 0 in
   let* in_fields = n "input_fields" 0 in
+  (* TxOutRef layer: field 0 of TxInInfo is the wrapped reference. *)
+  let* ref_k = n "ref_data_k" 0 in
+  let* ref_data = n "ref_data" 0 in
+  let* ref_uc_k = n "ref_uc_k" 0 in
+  let* ref_pair = n "ref_pair" 0 in
+  let* ref_snd_k = n "ref_snd_k" 0 in
+  let* ref_fields = n "ref_fields" 0 in
   let* id_k = n "tx_id_data_k" 0 in
   let* id_data = n "tx_id_data" 0 in
   let* idb_k = n "tx_id_unb_k" 0 in
@@ -1698,22 +1707,40 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
                (Cps_builder.prim sp C.PEq [ v sp ix; i sp index ] ixeq_k))
             (Cps_builder.prim sp C.PUnIData [ v sp ix_data ] ixi_k))
          (Cps_builder.prim sp C.PHeadList [ v sp rest ] ix_k))
-      (Cps_builder.prim sp C.PTailList [ v sp in_fields ] rest_k)
+      (Cps_builder.prim sp C.PTailList [ v sp ref_fields ] rest_k)
+  in
+  (* TxInInfo = Constr 0 [TxOutRef, TxOut]; TxOutRef = Constr 0 [TxId,
+     Integer]: unwrap the reference, then compare field 0 (TxId bytes) and,
+     on match, field 1 (index).  [classify_entry_body] consumes the bound
+     head; the [on_element] wrapper below reads it off [xs]. *)
+  let classify_entry_body =
+    Cps_builder.letcont sp uc_k [ in_pair ]
+      (Cps_builder.letcont sp snd_k [ in_fields ]
+         (Cps_builder.letcont sp ref_k [ ref_data ]
+            (Cps_builder.letcont sp ref_uc_k [ ref_pair ]
+               (Cps_builder.letcont sp ref_snd_k [ ref_fields ]
+                  (Cps_builder.letcont sp id_k [ id_data ]
+                     (Cps_builder.letcont sp idb_k [ id_bytes ]
+                        (Cps_builder.letcont sp ideq_k [ id_eq ]
+                           (Cps_builder.if_ sp (v sp id_eq) match_index skip)
+                           (Cps_builder.prim sp C.PEqualsByteString
+                              [ v sp id_bytes; bytes sp tx_id ] ideq_k))
+                        (Cps_builder.prim sp C.PUnBData
+                           [ v sp id_data ] idb_k))
+                     (Cps_builder.prim sp C.PHeadList
+                        [ v sp ref_fields ] id_k))
+                  (Cps_builder.prim sp C.PSndPair
+                     [ v sp ref_pair ] ref_snd_k))
+               (Cps_builder.prim sp C.PUnConstrData
+                  [ v sp ref_data ] ref_uc_k))
+            (Cps_builder.prim sp C.PHeadList
+               [ v sp in_fields ] ref_k))
+         (Cps_builder.prim sp C.PSndPair [ v sp in_pair ] snd_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp head_in ] uc_k)
   in
   let classify_entry =
     Cps_builder.letcont sp head_k [ head_in ]
-      (Cps_builder.letcont sp uc_k [ in_pair ]
-         (Cps_builder.letcont sp snd_k [ in_fields ]
-            (Cps_builder.letcont sp id_k [ id_data ]
-               (Cps_builder.letcont sp idb_k [ id_bytes ]
-                  (Cps_builder.letcont sp ideq_k [ id_eq ]
-                     (Cps_builder.if_ sp (v sp id_eq) match_index skip)
-                     (Cps_builder.prim sp C.PEqualsByteString
-                        [ v sp id_bytes; bytes sp tx_id ] ideq_k))
-                  (Cps_builder.prim sp C.PUnBData [ v sp id_data ] idb_k))
-               (Cps_builder.prim sp C.PHeadList [ v sp in_fields ] id_k))
-            (Cps_builder.prim sp C.PSndPair [ v sp in_pair ] snd_k))
-         (Cps_builder.prim sp C.PUnConstrData [ v sp head_in ] uc_k))
+      classify_entry_body
       (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
   in
   let walk =
@@ -1900,153 +1927,6 @@ let tails_to sp ~from_var ~count ~k ~var body =
     datum under [Constr 0 [_]]; the vesting datum is
     [Constr 0 [beneficiary; deadline]]; the teaching validity range is
     [Constr 0 [lower; upper]]. *)
-let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
-    ~success =
-  let* () = validate_message "reject" reject in
-  let* b = builder ~scope ~context_var ~success [ site ] in
-  let sp = span site in
-  let n role = fresh b ~role:("datum_deadline_" ^ role) ~index:0 site in
-  let* uc_k = n "ctx_uc_k" in
-  let* pair = n "ctx_pair" in
-  let* snd_k = n "ctx_snd_k" in
-  let* fields = n "ctx_fields" in
-  (* ScriptInfo → Maybe Datum → datum → deadline *)
-  let* s1_k = n "si_tail1_k" in
-  let* s1 = n "si_tail1" in
-  let* s2_k = n "si_tail2_k" in
-  let* s2 = n "si_tail2" in
-  let* si_k = n "si_k" in
-  let* si = n "si" in
-  let* si_uc_k = n "si_uc_k" in
-  let* si_pair = n "si_pair" in
-  let* si_snd_k = n "si_snd_k" in
-  let* si_fields = n "si_fields" in
-  let* mb_tail_k = n "maybe_tail_k" in
-  let* mb_tail = n "maybe_tail" in
-  let* mb_k = n "maybe_k" in
-  let* maybe_datum = n "maybe" in
-  let* mb_uc_k = n "maybe_uc_k" in
-  let* mb_pair = n "maybe_pair" in
-  let* mb_snd_k = n "maybe_snd_k" in
-  let* mb_fields = n "maybe_fields" in
-  let* datum_k = n "datum_k" in
-  let* datum = n "datum" in
-  let* d_uc_k = n "datum_uc_k" in
-  let* d_pair = n "datum_pair" in
-  let* d_snd_k = n "datum_snd_k" in
-  let* d_fields = n "datum_fields" in
-  let* dl_tail_k = n "deadline_tail_k" in
-  let* dl_tail = n "deadline_tail" in
-  let* dl_data_k = n "deadline_data_k" in
-  let* dl_data = n "deadline_data" in
-  let* dl_k = n "deadline_k" in
-  let* deadline = n "deadline" in
-  (* TxInfo → valid range → lower bound *)
-  let* ti_k = n "txinfo_k" in
-  let* ti = n "txinfo" in
-  let* ti_uc_k = n "txinfo_uc_k" in
-  let* ti_pair = n "txinfo_pair" in
-  let* ti_snd_k = n "txinfo_snd_k" in
-  let* ti_fields = n "txinfo_fields" in
-  let* at7_k = n "at7_k" in
-  let* at7 = n "at7" in
-  let* vr_k = n "range_k" in
-  let* vr = n "range" in
-  let* vr_uc_k = n "range_uc_k" in
-  let* vr_pair = n "range_pair" in
-  let* vr_snd_k = n "range_snd_k" in
-  let* vr_fields = n "range_fields" in
-  let* low_data_k = n "lower_data_k" in
-  let* low_data = n "lower_data" in
-  let* low_k = n "lower_k" in
-  let* lower = n "lower" in
-  let* cmp_k = n "compare_k" in
-  let* ok = n "ok" in
-  let decide =
-    Cps_builder.letcont sp cmp_k [ ok ]
-      (Cps_builder.if_ sp (v sp ok) success.body (Cps_builder.error sp reject))
-      (* deadline <= lower *)
-      (Cps_builder.prim sp C.PLte [ v sp deadline; v sp lower ] cmp_k)
-  in
-  let project_lower =
-    Cps_builder.letcont sp ti_k [ ti ]
-      (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
-         (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
-            (tails_to sp ~from_var:ti_fields ~count:7 ~k:at7_k ~var:at7
-               (Cps_builder.letcont sp vr_k [ vr ]
-                  (Cps_builder.letcont sp vr_uc_k [ vr_pair ]
-                     (Cps_builder.letcont sp vr_snd_k [ vr_fields ]
-                        (Cps_builder.letcont sp low_data_k [ low_data ]
-                           (Cps_builder.letcont sp low_k [ lower ] decide
-                              (Cps_builder.prim sp C.PUnIData
-                                 [ v sp low_data ] low_k))
-                           (Cps_builder.prim sp C.PHeadList
-                              [ v sp vr_fields ] low_data_k))
-                        (Cps_builder.prim sp C.PSndPair [ v sp vr_pair ]
-                           vr_snd_k))
-                     (Cps_builder.prim sp C.PUnConstrData [ v sp vr ] vr_uc_k))
-                  (Cps_builder.prim sp C.PHeadList [ v sp at7 ] vr_k)))
-            (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
-         (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
-      (Cps_builder.prim sp C.PHeadList [ v sp fields ] ti_k)
-  in
-  let project_deadline =
-    Cps_builder.letcont sp s1_k [ s1 ]
-      (Cps_builder.letcont sp s2_k [ s2 ]
-         (Cps_builder.letcont sp si_k [ si ]
-            (Cps_builder.letcont sp si_uc_k [ si_pair ]
-               (Cps_builder.letcont sp si_snd_k [ si_fields ]
-                  (Cps_builder.letcont sp mb_tail_k [ mb_tail ]
-                     (Cps_builder.letcont sp mb_k [ maybe_datum ]
-                        (Cps_builder.letcont sp mb_uc_k [ mb_pair ]
-                           (Cps_builder.letcont sp mb_snd_k [ mb_fields ]
-                              (Cps_builder.letcont sp datum_k [ datum ]
-                                 (Cps_builder.letcont sp d_uc_k [ d_pair ]
-                                    (Cps_builder.letcont sp d_snd_k [ d_fields ]
-                                       (Cps_builder.letcont sp dl_tail_k
-                                          [ dl_tail ]
-                                          (Cps_builder.letcont sp dl_data_k
-                                             [ dl_data ]
-                                             (Cps_builder.letcont sp dl_k
-                                                [ deadline ] project_lower
-                                                (Cps_builder.prim sp
-                                                   C.PUnIData
-                                                   [ v sp dl_data ] dl_k))
-                                             (Cps_builder.prim sp C.PHeadList
-                                                [ v sp dl_tail ] dl_data_k))
-                                          (Cps_builder.prim sp C.PTailList
-                                             [ v sp d_fields ] dl_tail_k))
-                                       (Cps_builder.prim sp C.PSndPair
-                                          [ v sp d_pair ] d_snd_k))
-                                    (Cps_builder.prim sp C.PUnConstrData
-                                       [ v sp datum ] d_uc_k))
-                                 (Cps_builder.prim sp C.PHeadList
-                                    [ v sp mb_fields ] datum_k))
-                              (Cps_builder.prim sp C.PSndPair [ v sp mb_pair ]
-                                 mb_snd_k))
-                           (Cps_builder.prim sp C.PUnConstrData
-                              [ v sp maybe_datum ] mb_uc_k))
-                        (Cps_builder.prim sp C.PHeadList [ v sp mb_tail ] mb_k))
-                     (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
-                        mb_tail_k))
-                  (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))
-               (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k))
-            (Cps_builder.prim sp C.PHeadList [ v sp s2 ] si_k))
-         (Cps_builder.prim sp C.PTailList [ v sp s1 ] s2_k))
-      (Cps_builder.prim sp C.PTailList [ v sp fields ] s1_k)
-  in
-  let body =
-    Cps_builder.letcont sp uc_k [ pair ]
-      (Cps_builder.letcont sp snd_k [ fields ] project_deadline
-         (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
-      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k)
-  in
-  Ok
-    (finish b body
-       ~spending_guard:
-         { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
-
 (** {1 Binding a field of the spending datum}
 
     Everything above takes its comparison operand as a constant: a signer is
@@ -3667,6 +3547,53 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
     in
     Ok (finish ~owner:(Some context.owner) b body)
 
+type validity_private_names = {
+  validity_arity_tail1_k : string;
+  validity_arity_tail1 : string;
+  validity_arity_tail2_k : string;
+  validity_arity_tail2 : string;
+  validity_arity_exact_k : string;
+  validity_arity_exact : string;
+  validity_arity_lower_data : string;
+  validity_arity_lower : string;
+  validity_arity_compare : string;
+  (* S1 real-Interval decode layer: Bound/Extended/closure plumbing is
+     structural, so it takes private names (no source-map evidence). *)
+  validity_lb_uc_k : string;
+  validity_lb_pair : string;
+  validity_lb_tag_k : string;
+  validity_lb_tag : string;
+  validity_lb_tag_equal_k : string;
+  validity_lb_tag_equal : string;
+  validity_lb_snd_k : string;
+  validity_lb_fields : string;
+  validity_ext_data_k : string;
+  validity_ext_data : string;
+  validity_ext_uc_k : string;
+  validity_ext_pair : string;
+  validity_ext_tag_k : string;
+  validity_ext_tag : string;
+  validity_ext_finite_k : string;
+  validity_ext_finite : string;
+  validity_ext_snd_k : string;
+  validity_ext_fields : string;
+  validity_finite_val_k : string;
+  validity_finite_val : string;
+  validity_closure_tail_k : string;
+  validity_closure_tail : string;
+  validity_closure_data_k : string;
+  validity_closure_data : string;
+  validity_closure_uc_k : string;
+  validity_closure_pair : string;
+  validity_closure_tag_k : string;
+  validity_closure_tag : string;
+  validity_closed_k : string;
+  validity_closed : string;
+  validity_open_add_k : string;
+  validity_open_lower : string;
+  validity_eff_k : string;
+  validity_eff : string;
+}
 type validity_starts_core_names = {
   validity_range_uc_k : string;
   validity_range_pair : string;
@@ -3679,43 +3606,56 @@ type validity_starts_core_names = {
   validity_lower_data_k : string;
   validity_lower_k : string;
   validity_compare_k : string;
-  validity_arity_tail1_k : string;
-  validity_arity_tail1 : string;
-  validity_arity_tail2_k : string;
-  validity_arity_tail2 : string;
-  validity_arity_exact_k : string;
-  validity_arity_exact : string;
-  validity_arity_lower_data : string;
-  validity_arity_lower : string;
-  validity_arity_compare : string;
+  (* S1: Bound/Extended/closure decode plumbing rides in privately. *)
+  validity_private : validity_private_names;
 }
 
-(** Constructor tag of [Sc_fixture.data_teaching_valid_range].  The fragment
-    consumes that deliberately narrow teaching schema, not arbitrary Data. *)
-let teaching_valid_range_constr_tag = 0
-
-type validity_private_names = {
-  validity_arity_tail1_k : string;
-  validity_arity_tail1 : string;
-  validity_arity_tail2_k : string;
-  validity_arity_tail2 : string;
-  validity_arity_exact_k : string;
-  validity_arity_exact : string;
-  validity_arity_lower_data : string;
-  validity_arity_lower : string;
-  validity_arity_compare : string;
-}
 
 let allocate_validity_private_names b =
-  let* arity_lower_data = fresh_private b ~preferred:"a4g0" in
-  let* arity_tail1_k = fresh_private b ~preferred:"a4g1" in
-  let* arity_tail1 = fresh_private b ~preferred:"a4g2" in
-  let* arity_tail2_k = fresh_private b ~preferred:"a4g3" in
-  let* arity_tail2 = fresh_private b ~preferred:"a4g4" in
-  let* arity_exact_k = fresh_private b ~preferred:"a4g5" in
-  let* arity_exact = fresh_private b ~preferred:"a4g6" in
-  let* arity_lower = fresh_private b ~preferred:"a4g7" in
-  let* arity_compare = fresh_private b ~preferred:"a4g8" in
+  let priv i = fresh_private b ~preferred:("a4g" ^ string_of_int i) in
+  let* arity_lower_data = priv 0 in
+  let* arity_tail1_k = priv 1 in
+  let* arity_tail1 = priv 2 in
+  let* arity_tail2_k = priv 3 in
+  let* arity_tail2 = priv 4 in
+  let* arity_exact_k = priv 5 in
+  let* arity_exact = priv 6 in
+  let* arity_lower = priv 7 in
+  let* arity_compare = priv 8 in
+  let* lb_uc_k = priv 9 in
+  let* lb_pair = priv 10 in
+  let* lb_tag_k = priv 11 in
+  let* lb_tag = priv 12 in
+  let* lb_tag_equal_k = priv 13 in
+  let* lb_tag_equal = priv 14 in
+  let* lb_snd_k = priv 15 in
+  let* lb_fields = priv 16 in
+  let* ext_data_k = priv 17 in
+  let* ext_data = priv 18 in
+  let* ext_uc_k = priv 19 in
+  let* ext_pair = priv 20 in
+  let* ext_tag_k = priv 21 in
+  let* ext_tag = priv 22 in
+  let* ext_finite_k = priv 23 in
+  let* ext_finite = priv 24 in
+  let* ext_snd_k = priv 25 in
+  let* ext_fields = priv 26 in
+  let* finite_val_k = priv 27 in
+  let* finite_val = priv 28 in
+  let* closure_tail_k = priv 29 in
+  let* closure_tail = priv 30 in
+  let* closure_data_k = priv 31 in
+  let* closure_data = priv 32 in
+  let* closure_uc_k = priv 33 in
+  let* closure_pair = priv 34 in
+  let* closure_tag_k = priv 35 in
+  let* closure_tag = priv 36 in
+  let* closed_k = priv 37 in
+  let* closed = priv 38 in
+  let* open_add_k = priv 39 in
+  let* open_lower = priv 40 in
+  let* eff_k = priv 41 in
+  let* eff = priv 42 in
   Ok
     { validity_arity_tail1_k = arity_tail1_k;
       validity_arity_tail1 = arity_tail1;
@@ -3725,7 +3665,41 @@ let allocate_validity_private_names b =
       validity_arity_exact = arity_exact;
       validity_arity_lower_data = arity_lower_data;
       validity_arity_lower = arity_lower;
-      validity_arity_compare = arity_compare }
+      validity_arity_compare = arity_compare;
+      validity_lb_uc_k = lb_uc_k;
+      validity_lb_pair = lb_pair;
+      validity_lb_tag_k = lb_tag_k;
+      validity_lb_tag = lb_tag;
+      validity_lb_tag_equal_k = lb_tag_equal_k;
+      validity_lb_tag_equal = lb_tag_equal;
+      validity_lb_snd_k = lb_snd_k;
+      validity_lb_fields = lb_fields;
+      validity_ext_data_k = ext_data_k;
+      validity_ext_data = ext_data;
+      validity_ext_uc_k = ext_uc_k;
+      validity_ext_pair = ext_pair;
+      validity_ext_tag_k = ext_tag_k;
+      validity_ext_tag = ext_tag;
+      validity_ext_finite_k = ext_finite_k;
+      validity_ext_finite = ext_finite;
+      validity_ext_snd_k = ext_snd_k;
+      validity_ext_fields = ext_fields;
+      validity_finite_val_k = finite_val_k;
+      validity_finite_val = finite_val;
+      validity_closure_tail_k = closure_tail_k;
+      validity_closure_tail = closure_tail;
+      validity_closure_data_k = closure_data_k;
+      validity_closure_data = closure_data;
+      validity_closure_uc_k = closure_uc_k;
+      validity_closure_pair = closure_pair;
+      validity_closure_tag_k = closure_tag_k;
+      validity_closure_tag = closure_tag;
+      validity_closed_k = closed_k;
+      validity_closed = closed;
+      validity_open_add_k = open_add_k;
+      validity_open_lower = open_lower;
+      validity_eff_k = eff_k;
+      validity_eff = eff }
 
 let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
     ~valid_range_data (names : validity_starts_core_names) =
@@ -3738,40 +3712,184 @@ let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
   let range_fields_k = names.validity_range_fields_k in
   let range_fields = names.validity_range_fields in
   let lower_data_k = names.validity_lower_data_k in
-  let lower_k = names.validity_lower_k in
   let compare_k = names.validity_compare_k in
-  let arity_tail1_k = names.validity_arity_tail1_k in
-  let arity_tail1 = names.validity_arity_tail1 in
-  let arity_tail2_k = names.validity_arity_tail2_k in
-  let arity_tail2 = names.validity_arity_tail2 in
-  let arity_exact_k = names.validity_arity_exact_k in
-  let arity_exact = names.validity_arity_exact in
-  let arity_lower_data = names.validity_arity_lower_data in
-  let arity_lower = names.validity_arity_lower in
-  let arity_compare = names.validity_arity_compare in
+  let priv = names.validity_private in
+  let arity_tail1_k = priv.validity_arity_tail1_k in
+  let arity_tail1 = priv.validity_arity_tail1 in
+  let arity_tail2_k = priv.validity_arity_tail2_k in
+  let arity_tail2 = priv.validity_arity_tail2 in
+  let arity_exact_k = priv.validity_arity_exact_k in
+  let arity_exact = priv.validity_arity_exact in
+  let lb_data = priv.validity_arity_lower_data in
+  let lower = priv.validity_arity_lower in
+  let compare = priv.validity_arity_compare in
+  let lb_uc_k = priv.validity_lb_uc_k in
+  let lb_pair = priv.validity_lb_pair in
+  let lb_tag_k = priv.validity_lb_tag_k in
+  let lb_tag = priv.validity_lb_tag in
+  let lb_tag_equal_k = priv.validity_lb_tag_equal_k in
+  let lb_tag_equal = priv.validity_lb_tag_equal in
+  let lb_snd_k = priv.validity_lb_snd_k in
+  let lb_fields = priv.validity_lb_fields in
+  let ext_data_k = priv.validity_ext_data_k in
+  let ext_data = priv.validity_ext_data in
+  let ext_uc_k = priv.validity_ext_uc_k in
+  let ext_pair = priv.validity_ext_pair in
+  let ext_tag_k = priv.validity_ext_tag_k in
+  let ext_tag = priv.validity_ext_tag in
+  let ext_finite_k = priv.validity_ext_finite_k in
+  let ext_finite = priv.validity_ext_finite in
+  let ext_snd_k = priv.validity_ext_snd_k in
+  let ext_fields = priv.validity_ext_fields in
+  let finite_val_k = priv.validity_finite_val_k in
+  let finite_val = priv.validity_finite_val in
+  let closure_tail_k = priv.validity_closure_tail_k in
+  let closure_tail = priv.validity_closure_tail in
+  let closure_data_k = priv.validity_closure_data_k in
+  let closure_data = priv.validity_closure_data in
+  let closure_uc_k = priv.validity_closure_uc_k in
+  let closure_pair = priv.validity_closure_pair in
+  let closure_tag_k = priv.validity_closure_tag_k in
+  let closure_tag = priv.validity_closure_tag in
+  let closed_k = priv.validity_closed_k in
+  let closed = priv.validity_closed in
+  let open_add_k = priv.validity_open_add_k in
+  let open_lower = priv.validity_open_lower in
+  let eff_k = priv.validity_eff_k in
+  let eff = priv.validity_eff in
+  (* S1 ABI migration: the walk decodes the REAL Plutus V3 interval:
+
+       Interval    = Constr 0 [LowerBound, UpperBound]
+       Bound       = Constr 0 [Extended, Closure]
+       Extended    = NegInf (Constr 0 []) | Finite (Constr 1 [POSIXTime])
+                   | PosInf (Constr 2 [])
+       Closure     = True (Constr 0 []) | False (Constr 1 [])
+
+     Only a Finite lower bound is decidable here: NegInf starts before any
+     deadline (reject) and PosInf is a degenerate interval, so both fail
+     closed with the ordinary reject — matching the CABOL path, which
+     errors ±∞ ranges at runtime by design.
+
+     The closure boolean is honored with the kernel interval.ml
+     effective-endpoint semantics: a strict (open) lower bound t means the
+     interval starts at t+1, so the deadline comparison uses t+1; a closed
+     bound uses t (defaults on chain: lower-closed / upper-strict). *)
+  let nested items leaf =
+    List.fold_right
+      (fun (k, xs, producer) body ->
+        Cps_builder.letcont sp k xs body producer)
+      items leaf
+  in
+  (* effective lower bound join: accept iff deadline <= eff *)
+  let compare_body =
+    Cps_builder.letcont sp compare_k [ compare ]
+      (Cps_builder.if_ sp (v sp compare) success.body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PLte [ deadline_term; v sp eff ] compare_k)
+  in
+  let eff_body =
+    Cps_builder.letcont sp eff_k [ eff ] compare_body
+      (Cps_builder.if_ sp (v sp closed)
+         (Cps_builder.cont_app sp eff_k [ v sp lower ])
+         (Cps_builder.letcont sp open_add_k [ open_lower ]
+            (Cps_builder.cont_app sp eff_k [ v sp open_lower ])
+            (Cps_builder.prim sp C.PAdd [ v sp lower; i sp 1 ] open_add_k)))
+  in
+  let closed_body =
+    Cps_builder.letcont sp closed_k [ closed ] eff_body
+      (Cps_builder.prim sp C.PEq [ v sp closure_tag; i sp 0 ] closed_k)
+  in
+  (* after the Finite check: unwrap the POSIXTime and decode the closure. *)
+  let finite_body =
+    nested
+      [ ( ext_snd_k,
+          [ ext_fields ],
+          Cps_builder.prim sp C.PSndPair [ v sp ext_pair ] ext_snd_k );
+        ( finite_val_k,
+          [ finite_val ],
+          Cps_builder.prim sp C.PHeadList [ v sp ext_fields ] finite_val_k );
+        ( names.validity_lower_k,
+          [ lower ],
+          Cps_builder.prim sp C.PUnIData [ v sp finite_val ]
+            names.validity_lower_k );
+        ( closure_tail_k,
+          [ closure_tail ],
+          Cps_builder.prim sp C.PTailList [ v sp lb_fields ] closure_tail_k );
+        ( closure_data_k,
+          [ closure_data ],
+          Cps_builder.prim sp C.PHeadList [ v sp closure_tail ]
+            closure_data_k );
+        ( closure_uc_k,
+          [ closure_pair ],
+          Cps_builder.prim sp C.PUnConstrData [ v sp closure_data ]
+            closure_uc_k );
+        ( closure_tag_k,
+          [ closure_tag ],
+          Cps_builder.prim sp C.PFstPair [ v sp closure_pair ] closure_tag_k )
+        ]
+      closed_body
+  in
+  let ext_check_body =
+    Cps_builder.letcont sp ext_finite_k [ ext_finite ]
+      (Cps_builder.if_ sp (v sp ext_finite) finite_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEq [ v sp ext_tag; i sp 1 ] ext_finite_k)
+  in
+  let bound_check_body =
+    Cps_builder.letcont sp lb_tag_equal_k [ lb_tag_equal ]
+      (Cps_builder.if_ sp (v sp lb_tag_equal)
+         (nested
+            [ ( lb_snd_k,
+                [ lb_fields ],
+                Cps_builder.prim sp C.PSndPair [ v sp lb_pair ] lb_snd_k );
+              ( ext_data_k,
+                [ ext_data ],
+                Cps_builder.prim sp C.PHeadList [ v sp lb_fields ]
+                  ext_data_k );
+              ( ext_uc_k,
+                [ ext_pair ],
+                Cps_builder.prim sp C.PUnConstrData [ v sp ext_data ]
+                  ext_uc_k );
+              ( ext_tag_k,
+                [ ext_tag ],
+                Cps_builder.prim sp C.PFstPair [ v sp ext_pair ] ext_tag_k )
+              ]
+            ext_check_body)
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEq [ v sp lb_tag; i sp 0 ] lb_tag_equal_k)
+  in
   let fields_body =
     Cps_builder.letcont sp range_fields_k [ range_fields ]
-      (Cps_builder.letcont sp lower_data_k [ arity_lower_data ]
-         (Cps_builder.letcont sp arity_tail1_k [ arity_tail1 ]
-            (Cps_builder.letcont sp arity_tail2_k [ arity_tail2 ]
-               (Cps_builder.letcont sp arity_exact_k [ arity_exact ]
-                  (Cps_builder.if_ sp (v sp arity_exact)
-                     (Cps_builder.letcont sp lower_k [ arity_lower ]
-                        (Cps_builder.letcont sp compare_k [ arity_compare ]
-                           (Cps_builder.if_ sp (v sp arity_compare) success.body
-                              (Cps_builder.error sp reject))
-                           (Cps_builder.prim sp C.PLte
-                              [ deadline_term; v sp arity_lower ] compare_k))
-                        (Cps_builder.prim sp C.PUnIData
-                           [ v sp arity_lower_data ] lower_k))
-                     (Cps_builder.error sp reject))
-                  (Cps_builder.prim sp C.PNullList [ v sp arity_tail2 ]
-                     arity_exact_k))
-               (Cps_builder.prim sp C.PTailList [ v sp arity_tail1 ]
-                  arity_tail2_k))
-            (Cps_builder.prim sp C.PTailList [ v sp range_fields ]
-               arity_tail1_k))
-         (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k))
+      (nested
+         [ ( lower_data_k,
+             [ lb_data ],
+             Cps_builder.prim sp C.PHeadList [ v sp range_fields ]
+               lower_data_k );
+           ( arity_tail1_k,
+             [ arity_tail1 ],
+             Cps_builder.prim sp C.PTailList [ v sp range_fields ]
+               arity_tail1_k );
+           ( arity_tail2_k,
+             [ arity_tail2 ],
+             Cps_builder.prim sp C.PTailList [ v sp arity_tail1 ]
+               arity_tail2_k );
+           ( arity_exact_k,
+             [ arity_exact ],
+             Cps_builder.prim sp C.PNullList [ v sp arity_tail2 ]
+               arity_exact_k )
+           ]
+         (Cps_builder.if_ sp (v sp arity_exact)
+            (nested
+               [ ( lb_uc_k,
+                   [ lb_pair ],
+                   Cps_builder.prim sp C.PUnConstrData [ v sp lb_data ]
+                     lb_uc_k );
+                 ( lb_tag_k,
+                   [ lb_tag ],
+                   Cps_builder.prim sp C.PFstPair [ v sp lb_pair ] lb_tag_k )
+                 ]
+               bound_check_body)
+            (Cps_builder.error sp reject)))
       (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k)
   in
   let tag_body =
@@ -3779,13 +3897,165 @@ let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
       (Cps_builder.if_ sp (v sp range_tag_equal) fields_body
          (Cps_builder.error sp reject))
       (Cps_builder.prim sp C.PEq
-         [ v sp range_tag; i sp teaching_valid_range_constr_tag ]
+         [ v sp range_tag; i sp P.Interval.constr_tag ]
          range_tag_equal_k)
   in
   Cps_builder.letcont sp range_uc_k [ range_pair ]
     (Cps_builder.letcont sp range_tag_k [ range_tag ] tag_body
        (Cps_builder.prim sp C.PFstPair [ v sp range_pair ] range_tag_k))
     (Cps_builder.prim sp C.PUnConstrData [ v sp valid_range_data ] range_uc_k)
+
+let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
+    ~success =
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role = fresh b ~role:("datum_deadline_" ^ role) ~index:0 site in
+  let* uc_k = n "ctx_uc_k" in
+  let* pair = n "ctx_pair" in
+  let* snd_k = n "ctx_snd_k" in
+  let* fields = n "ctx_fields" in
+  (* ScriptInfo → Maybe Datum → datum → deadline *)
+  let* s1_k = n "si_tail1_k" in
+  let* s1 = n "si_tail1" in
+  let* s2_k = n "si_tail2_k" in
+  let* s2 = n "si_tail2" in
+  let* si_k = n "si_k" in
+  let* si = n "si" in
+  let* si_uc_k = n "si_uc_k" in
+  let* si_pair = n "si_pair" in
+  let* si_snd_k = n "si_snd_k" in
+  let* si_fields = n "si_fields" in
+  let* mb_tail_k = n "maybe_tail_k" in
+  let* mb_tail = n "maybe_tail" in
+  let* mb_k = n "maybe_k" in
+  let* maybe_datum = n "maybe" in
+  let* mb_uc_k = n "maybe_uc_k" in
+  let* mb_pair = n "maybe_pair" in
+  let* mb_snd_k = n "maybe_snd_k" in
+  let* mb_fields = n "maybe_fields" in
+  let* datum_k = n "datum_k" in
+  let* datum = n "datum" in
+  let* d_uc_k = n "datum_uc_k" in
+  let* d_pair = n "datum_pair" in
+  let* d_snd_k = n "datum_snd_k" in
+  let* d_fields = n "datum_fields" in
+  let* dl_tail_k = n "deadline_tail_k" in
+  let* dl_tail = n "deadline_tail" in
+  let* dl_data_k = n "deadline_data_k" in
+  let* dl_data = n "deadline_data" in
+  let* dl_k = n "deadline_k" in
+  let* deadline = n "deadline" in
+  (* TxInfo → valid range: the shared real-Interval core (S1) — the same
+     Bound/Extended/Closure decode and closure-honoring effective lower
+     bound as every other validity walk, with the deadline read from the
+     datum above. *)
+  let* ti_k = n "txinfo_k" in
+  let* ti = n "txinfo" in
+  let* ti_uc_k = n "txinfo_uc_k" in
+  let* ti_pair = n "txinfo_pair" in
+  let* ti_snd_k = n "txinfo_snd_k" in
+  let* ti_fields = n "ti_fields" in
+  let* at7_k = n "at7_k" in
+  let* at7 = n "at7" in
+  let* vr_k = n "range_k" in
+  let* vr = n "range" in
+  let* v_range_uc_k = n "validity_range_unconstr_k" in
+  let* v_range_pair = n "validity_range_pair" in
+  let* v_range_tag_k = n "validity_range_tag_k" in
+  let* v_range_tag = n "validity_range_tag" in
+  let* v_range_tag_equal_k = n "validity_range_tag_equals_k" in
+  let* v_range_tag_equal = n "validity_range_tag_equals" in
+  let* v_range_fields_k = n "validity_range_fields_k" in
+  let* v_range_fields = n "validity_range_fields" in
+  let* v_lower_data_k = n "validity_lower_data_k" in
+  let* v_lower_k = n "validity_lower_k" in
+  let* v_compare_k = n "validity_compare_k" in
+  let* v_private = allocate_validity_private_names b in
+  let validity_names =
+    { validity_range_uc_k = v_range_uc_k;
+      validity_range_pair = v_range_pair;
+      validity_range_tag_k = v_range_tag_k;
+      validity_range_tag = v_range_tag;
+      validity_range_tag_equal_k = v_range_tag_equal_k;
+      validity_range_tag_equal = v_range_tag_equal;
+      validity_range_fields_k = v_range_fields_k;
+      validity_range_fields = v_range_fields;
+      validity_lower_data_k = v_lower_data_k;
+      validity_lower_k = v_lower_k;
+      validity_compare_k = v_compare_k;
+      validity_private = v_private }
+  in
+  let project_lower =
+    Cps_builder.letcont sp ti_k [ ti ]
+      (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
+         (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
+            (tails_to sp ~from_var:ti_fields ~count:7 ~k:at7_k ~var:at7
+               (Cps_builder.letcont sp vr_k [ vr ]
+                  (validity_starts_at_or_after_core ~sp
+                     ~deadline_term:(v sp deadline) ~reject ~success
+                     ~valid_range_data:vr validity_names)
+                  (Cps_builder.prim sp C.PHeadList [ v sp at7 ] vr_k)))
+            (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp fields ] ti_k)
+  in
+  let project_deadline =
+    Cps_builder.letcont sp s1_k [ s1 ]
+      (Cps_builder.letcont sp s2_k [ s2 ]
+         (Cps_builder.letcont sp si_k [ si ]
+            (Cps_builder.letcont sp si_uc_k [ si_pair ]
+               (Cps_builder.letcont sp si_snd_k [ si_fields ]
+                  (Cps_builder.letcont sp mb_tail_k [ mb_tail ]
+                     (Cps_builder.letcont sp mb_k [ maybe_datum ]
+                        (Cps_builder.letcont sp mb_uc_k [ mb_pair ]
+                           (Cps_builder.letcont sp mb_snd_k [ mb_fields ]
+                              (Cps_builder.letcont sp datum_k [ datum ]
+                                 (Cps_builder.letcont sp d_uc_k [ d_pair ]
+                                    (Cps_builder.letcont sp d_snd_k [ d_fields ]
+                                       (Cps_builder.letcont sp dl_tail_k
+                                          [ dl_tail ]
+                                          (Cps_builder.letcont sp dl_data_k
+                                             [ dl_data ]
+                                             (Cps_builder.letcont sp dl_k
+                                                [ deadline ] project_lower
+                                                (Cps_builder.prim sp
+                                                   C.PUnIData
+                                                   [ v sp dl_data ] dl_k))
+                                             (Cps_builder.prim sp C.PHeadList
+                                                [ v sp dl_tail ] dl_data_k))
+                                          (Cps_builder.prim sp C.PTailList
+                                             [ v sp d_fields ] dl_tail_k))
+                                       (Cps_builder.prim sp C.PSndPair
+                                          [ v sp d_pair ] d_snd_k))
+                                    (Cps_builder.prim sp C.PUnConstrData
+                                       [ v sp datum ] d_uc_k))
+                                 (Cps_builder.prim sp C.PHeadList
+                                    [ v sp mb_fields ] datum_k))
+                              (Cps_builder.prim sp C.PSndPair [ v sp mb_pair ]
+                                 mb_snd_k))
+                           (Cps_builder.prim sp C.PUnConstrData
+                              [ v sp maybe_datum ] mb_uc_k))
+                        (Cps_builder.prim sp C.PHeadList [ v sp mb_tail ] mb_k))
+                     (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
+                        mb_tail_k))
+                  (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))
+               (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k))
+            (Cps_builder.prim sp C.PHeadList [ v sp s2 ] si_k))
+         (Cps_builder.prim sp C.PTailList [ v sp s1 ] s2_k))
+      (Cps_builder.prim sp C.PTailList [ v sp fields ] s1_k)
+  in
+  let body =
+    Cps_builder.letcont sp uc_k [ pair ]
+      (Cps_builder.letcont sp snd_k [ fields ] project_deadline
+         (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k)
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_spending })
 
 let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
     ~success =
@@ -3827,15 +4097,7 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
       validity_range_fields = range_fields;
       validity_lower_data_k = lower_data_k; validity_lower_k = lower_k;
       validity_compare_k = compare_k;
-      validity_arity_tail1_k = private_names.validity_arity_tail1_k;
-      validity_arity_tail1 = private_names.validity_arity_tail1;
-      validity_arity_tail2_k = private_names.validity_arity_tail2_k;
-      validity_arity_tail2 = private_names.validity_arity_tail2;
-      validity_arity_exact_k = private_names.validity_arity_exact_k;
-      validity_arity_exact = private_names.validity_arity_exact;
-      validity_arity_lower_data = private_names.validity_arity_lower_data;
-      validity_arity_lower = private_names.validity_arity_lower;
-      validity_arity_compare = private_names.validity_arity_compare }
+      validity_private = private_names }
   in
   let body =
     validity_starts_at_or_after_core ~sp ~deadline_term:(i sp deadline)
@@ -3883,15 +4145,7 @@ let validity_starts_at_or_after_gen ~scope ~context_var ~deadline_term ~site
       validity_lower_data_k = lower_data_k;
       validity_lower_k = lower_k;
       validity_compare_k = compare_k;
-      validity_arity_tail1_k = private_names.validity_arity_tail1_k;
-      validity_arity_tail1 = private_names.validity_arity_tail1;
-      validity_arity_tail2_k = private_names.validity_arity_tail2_k;
-      validity_arity_tail2 = private_names.validity_arity_tail2;
-      validity_arity_exact_k = private_names.validity_arity_exact_k;
-      validity_arity_exact = private_names.validity_arity_exact;
-      validity_arity_lower_data = private_names.validity_arity_lower_data;
-      validity_arity_lower = private_names.validity_arity_lower;
-      validity_arity_compare = private_names.validity_arity_compare }
+      validity_private = private_names }
   in
   let core =
     Cps_builder.letcont sp at7_k [ at7 ]
@@ -3926,6 +4180,25 @@ let validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var ~site
   validity_starts_at_or_after_gen ~scope ~context_var
     ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
 
+(* S1 ABI migration: the outputs walk decodes the REAL Plutus V3 ledger
+   shapes, not the DEF-011 teaching encoding:
+
+   - TxOut      = Constr 0 [Address, Value, OutputDatum, Maybe ScriptRef]
+                  (fields 2/3 exist but are not projected by this walk);
+   - Address    = Constr 0 [Credential, Maybe StakingCredential];
+   - Credential = Constr 0 [PubKeyHash] | Constr 1 [ScriptHash] — only a
+                  PubKey credential (tag 0) can match [beneficiary_credential];
+   - Value      = Map CurrencySymbol (Map TokenName Integer) — Ada is the
+                  entry with the empty currency symbol 0x and empty token
+                  name 0x; every other policy/token entry is skipped.
+
+   The sum is over DISTINCT outputs: identical serialized TxOut Data count
+   once (Set semantics, matching the verified CardaLog reference model of
+   tx_output — two byte-identical UTxO entries to the beneficiary must not
+   double the paid total). Deduplication is by [PEqualsData] against a
+   seen-list threaded through the fold. Malformed shapes fail closed: a
+   non-Constr TxOut/Address/Credential, or a non-Map Value, errors the
+   builtin at UPLC runtime and the validator fails. *)
 type bounded_value_paid_to_at_least_core_names = {
   paid_outputs_list_k : string;
   paid_outputs_list : string;
@@ -3938,40 +4211,383 @@ type bounded_value_paid_to_at_least_core_names = {
   paid_loop_self : string;
   paid_loop_xs : string;
   paid_loop_acc : string;
+  paid_loop_seen : string;
   paid_loop_null_k : string;
   paid_loop_is_nil : string;
   paid_remaining : remaining_counter_names option;
-  paid_sum_next_acc_k : string;
-  paid_sum_next_acc : string;
+  paid_seen_init_k : string;
+  paid_seen_init : string;
+  paid_state_k : string;
+  paid_next_acc_k : string;
+  paid_next_acc : string;
+  paid_next_seen : string;
   paid_loop_tail_k : string;
   paid_loop_tail : string;
   paid_projection_head_k : string;
   paid_projection_head : string;
+  (* TxOut = Constr 0 [Address, Value, ...] *)
   paid_projection_txout_pair_k : string;
   paid_projection_txout_pair : string;
-  paid_projection_addr_fields_k : string;
-  paid_projection_addr_fields : string;
+  paid_projection_txout_fields_k : string;
+  paid_projection_txout_fields : string;
   paid_projection_addr_data_k : string;
   paid_projection_addr_data : string;
-  paid_projection_addr_k : string;
-  paid_projection_addr : string;
-  paid_projection_rest_k : string;
-  paid_projection_rest : string;
+  paid_projection_after_addr_k : string;
+  paid_projection_after_addr : string;
   paid_projection_value_data_k : string;
   paid_projection_value_data : string;
-  paid_projection_value_pair_k : string;
-  paid_projection_value_pair : string;
-  paid_projection_value_fields_k : string;
-  paid_projection_value_fields : string;
-  paid_projection_lov_data_k : string;
-  paid_projection_lov_data : string;
-  paid_projection_lov_k : string;
-  paid_projection_lov : string;
+  (* Address = Constr 0 [Credential, Maybe Staking] *)
+  paid_projection_addr_pair_k : string;
+  paid_projection_addr_pair : string;
+  paid_projection_addr_fields_k : string;
+  paid_projection_addr_fields : string;
+  paid_projection_cred_data_k : string;
+  paid_projection_cred_data : string;
+  (* Credential = Constr 0 [PubKeyHash] | Constr 1 [ScriptHash] *)
+  paid_projection_cred_pair_k : string;
+  paid_projection_cred_pair : string;
+  paid_projection_cred_tag_k : string;
+  paid_projection_cred_tag : string;
+  paid_projection_cred_tag_ok_k : string;
+  paid_projection_cred_tag_ok : string;
+  paid_projection_cred_fields_k : string;
+  paid_projection_cred_fields : string;
+  paid_projection_pkh_data_k : string;
+  paid_projection_pkh_data : string;
+  paid_projection_pkh_k : string;
+  paid_projection_pkh : string;
   paid_filter_equals_k : string;
   paid_filter_matches : string;
+  (* distinct-output dedup walk (Set semantics) *)
+  paid_dup_loop : string;
+  paid_dup_self : string;
+  paid_dup_xs : string;
+  paid_dup_null_k : string;
+  paid_dup_nil : string;
+  paid_dup_head_k : string;
+  paid_dup_head : string;
+  paid_dup_eq_k : string;
+  paid_dup_eq : string;
+  paid_dup_tail_k : string;
+  paid_dup_tail : string;
+  paid_seen_cons_k : string;
+  paid_seen_cons : string;
+  (* Value = Map CS (Map TN Integer): nested distinct-walk sums the Ada entry *)
+  paid_value_outer_k : string;
+  paid_value_outer : string;
+  paid_value_sym_loop : string;
+  paid_value_sym_self : string;
+  paid_value_sym_xs : string;
+  paid_value_sym_acc : string;
+  paid_value_sym_null_k : string;
+  paid_value_sym_nil : string;
+  paid_value_sym_head_k : string;
+  paid_value_sym_head : string;
+  paid_value_outer_tail_k : string;
+  paid_value_outer_tail : string;
+  paid_value_sym_data_k : string;
+  paid_value_sym_data : string;
+  paid_value_inner_map_k : string;
+  paid_value_inner_map : string;
+  paid_value_sym_k : string;
+  paid_value_sym : string;
+  paid_value_sym_ok_k : string;
+  paid_value_sym_ok : string;
+  paid_value_inner_k : string;
+  paid_value_inner : string;
+  paid_value_tn_loop : string;
+  paid_value_tn_self : string;
+  paid_value_tn_xs : string;
+  paid_value_tn_acc : string;
+  paid_value_tn_null_k : string;
+  paid_value_tn_nil : string;
+  paid_value_tn_head_k : string;
+  paid_value_tn_head : string;
+  paid_value_inner_tail_k : string;
+  paid_value_inner_tail : string;
+  paid_value_tn_data_k : string;
+  paid_value_tn_data : string;
+  paid_value_qty_data_k : string;
+  paid_value_qty_data : string;
+  paid_value_tn_k : string;
+  paid_value_tn : string;
+  paid_value_tn_ok_k : string;
+  paid_value_tn_ok : string;
+  paid_value_qty_k : string;
+  paid_value_qty : string;
+  paid_value_inner_add_k : string;
+  paid_value_inner_acc2 : string;
+  paid_value_inner_resume_k : string;
+  paid_value_inner_total : string;
+  paid_value_outer_add_k : string;
+  paid_value_outer_acc2 : string;
+  paid_value_total_k : string;
+  paid_value_total : string;
   paid_sum_add_k : string;
   paid_sum_acc2 : string;
 }
+
+(* One allocator for every name the paid-value core uses, so the
+   in-context and standalone entry points cannot drift apart. *)
+let allocate_bounded_value_paid_names b ~loop_site ~projection_site
+    ~filter_site ~sum_site ~threshold_site ~overflow_site ~bound =
+  let at site role = fresh b ~role ~index:0 site in
+  let loop name = at loop_site ("paid_" ^ name) in
+  let proj name = at projection_site ("paid_projection_" ^ name) in
+  let filt name = at filter_site ("paid_" ^ name) in
+  let sum name = at sum_site ("paid_" ^ name) in
+  let thr name = at threshold_site ("paid_" ^ name) in
+  let* outputs_k = thr "outputs_list_k" in
+  let* outputs = thr "outputs_list" in
+  let* acc0 = sum "sum_identity" in
+  let* threshold_k = thr "threshold_k" in
+  let* threshold_acc = thr "threshold_acc" in
+  let* threshold_result = thr "threshold_result" in
+  let* threshold_ok = thr "threshold_ok" in
+  let* loop_name = loop "loop" in
+  let* self = loop "loop_self" in
+  let* xs = loop "loop_xs" in
+  let* acc = loop "loop_acc" in
+  let* seen = loop "loop_seen" in
+  let* null_k = loop "loop_null_k" in
+  let* is_nil = loop "loop_is_nil" in
+  let* remaining_opt =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* remaining = loop "loop_remaining" in
+        let* bound_k = at overflow_site "paid_overflow_bound_k" in
+        let* over_bound = at overflow_site "paid_overflow_bound" in
+        let* decrement_k = loop "loop_decrement_k" in
+        let* remaining2 = loop "loop_remaining2" in
+        Ok (Some { remaining; remaining2; decrement_k; bound_k; over_bound })
+  in
+  let* seen_init_k = loop "seen_init_k" in
+  let* seen_init = loop "seen_init" in
+  let* state_k = sum "state_k" in
+  let* next_acc_k = sum "next_acc_k" in
+  let* next_acc = sum "next_acc" in
+  let* next_seen = sum "next_seen" in
+  let* tail_k = loop "loop_tail_k" in
+  let* tail = loop "loop_tail" in
+  let* head_k = proj "head_k" in
+  let* head = proj "head" in
+  let* txout_pair_k = proj "txout_pair_k" in
+  let* txout_pair = proj "txout_pair" in
+  let* txout_fields_k = proj "txout_fields_k" in
+  let* txout_fields = proj "txout_fields" in
+  let* addr_data_k = proj "addr_data_k" in
+  let* addr_data = proj "addr_data" in
+  let* after_addr_k = proj "after_addr_k" in
+  let* after_addr = proj "after_addr" in
+  let* value_data_k = proj "value_data_k" in
+  let* value_data = proj "value_data" in
+  let* addr_pair_k = proj "addr_pair_k" in
+  let* addr_pair = proj "addr_pair" in
+  let* addr_fields_k = proj "addr_fields_k" in
+  let* addr_fields = proj "addr_fields" in
+  let* cred_data_k = proj "cred_data_k" in
+  let* cred_data = proj "cred_data" in
+  let* cred_pair_k = proj "cred_pair_k" in
+  let* cred_pair = proj "cred_pair" in
+  let* cred_tag_k = proj "cred_tag_k" in
+  let* cred_tag = proj "cred_tag" in
+  let* cred_tag_ok_k = filt "cred_tag_ok_k" in
+  let* cred_tag_ok = filt "cred_tag_ok" in
+  let* cred_fields_k = proj "cred_fields_k" in
+  let* cred_fields = proj "cred_fields" in
+  let* pkh_data_k = proj "pkh_data_k" in
+  let* pkh_data = proj "pkh_data" in
+  let* pkh_k = proj "pkh_k" in
+  let* pkh = proj "pkh" in
+  let* eq_k = filt "filter_equals_k" in
+  let* matches = filt "filter_matches" in
+  let* dup_loop = filt "dup_loop" in
+  let* dup_self = filt "dup_self" in
+  let* dup_xs = filt "dup_xs" in
+  let* dup_null_k = filt "dup_null_k" in
+  let* dup_nil = filt "dup_nil" in
+  let* dup_head_k = filt "dup_head_k" in
+  let* dup_head = filt "dup_head" in
+  let* dup_eq_k = filt "dup_eq_k" in
+  let* dup_eq = filt "dup_eq" in
+  let* dup_tail_k = filt "dup_tail_k" in
+  let* dup_tail = filt "dup_tail" in
+  let* seen_cons_k = filt "seen_cons_k" in
+  let* seen_cons = filt "seen_cons" in
+  let* value_outer_k = sum "value_outer_k" in
+  let* value_outer = sum "value_outer" in
+  let* value_sym_loop = sum "value_sym_loop" in
+  let* value_sym_self = sum "value_sym_self" in
+  let* value_sym_xs = sum "value_sym_xs" in
+  let* value_sym_acc = sum "value_sym_acc" in
+  let* value_sym_null_k = sum "value_sym_null_k" in
+  let* value_sym_nil = sum "value_sym_nil" in
+  let* value_sym_head_k = sum "value_sym_head_k" in
+  let* value_sym_head = sum "value_sym_head" in
+  let* value_outer_tail_k = sum "value_outer_tail_k" in
+  let* value_outer_tail = sum "value_outer_tail" in
+  let* value_sym_data_k = sum "value_sym_data_k" in
+  let* value_sym_data = sum "value_sym_data" in
+  let* value_inner_map_k = sum "value_inner_map_k" in
+  let* value_inner_map = sum "value_inner_map" in
+  let* value_sym_k = sum "value_sym_k" in
+  let* value_sym = sum "value_sym" in
+  let* value_sym_ok_k = sum "value_sym_ok_k" in
+  let* value_sym_ok = sum "value_sym_ok" in
+  let* value_inner_k = sum "value_inner_k" in
+  let* value_inner = sum "value_inner" in
+  let* value_tn_loop = sum "value_tn_loop" in
+  let* value_tn_self = sum "value_tn_self" in
+  let* value_tn_xs = sum "value_tn_xs" in
+  let* value_tn_acc = sum "value_tn_acc" in
+  let* value_tn_null_k = sum "value_tn_null_k" in
+  let* value_tn_nil = sum "value_tn_nil" in
+  let* value_tn_head_k = sum "value_tn_head_k" in
+  let* value_tn_head = sum "value_tn_head" in
+  let* value_inner_tail_k = sum "value_inner_tail_k" in
+  let* value_inner_tail = sum "value_inner_tail" in
+  let* value_tn_data_k = sum "value_tn_data_k" in
+  let* value_tn_data = sum "value_tn_data" in
+  let* value_qty_data_k = sum "value_qty_data_k" in
+  let* value_qty_data = sum "value_qty_data" in
+  let* value_tn_k = sum "value_tn_k" in
+  let* value_tn = sum "value_tn" in
+  let* value_tn_ok_k = sum "value_tn_ok_k" in
+  let* value_tn_ok = sum "value_tn_ok" in
+  let* value_qty_k = sum "value_qty_k" in
+  let* value_qty = sum "value_qty" in
+  let* value_inner_add_k = sum "value_inner_add_k" in
+  let* value_inner_acc2 = sum "value_inner_acc2" in
+  let* value_inner_resume_k = sum "value_inner_resume_k" in
+  let* value_inner_total = sum "value_inner_total" in
+  let* value_outer_add_k = sum "value_outer_add_k" in
+  let* value_outer_acc2 = sum "value_outer_acc2" in
+  let* value_total_k = sum "value_total_k" in
+  let* value_total = sum "value_total" in
+  let* add_k = sum "sum_add_k" in
+  let* acc2 = sum "sum_acc2" in
+  Ok
+    { paid_outputs_list_k = outputs_k;
+      paid_outputs_list = outputs;
+      paid_sum_identity = acc0;
+      paid_threshold_k = threshold_k;
+      paid_threshold_acc = threshold_acc;
+      paid_threshold_result = threshold_result;
+      paid_threshold_ok = threshold_ok;
+      paid_loop = loop_name;
+      paid_loop_self = self;
+      paid_loop_xs = xs;
+      paid_loop_acc = acc;
+      paid_loop_seen = seen;
+      paid_loop_null_k = null_k;
+      paid_loop_is_nil = is_nil;
+      paid_remaining = remaining_opt;
+      paid_seen_init_k = seen_init_k;
+      paid_seen_init = seen_init;
+      paid_state_k = state_k;
+      paid_next_acc_k = next_acc_k;
+      paid_next_acc = next_acc;
+      paid_next_seen = next_seen;
+      paid_loop_tail_k = tail_k;
+      paid_loop_tail = tail;
+      paid_projection_head_k = head_k;
+      paid_projection_head = head;
+      paid_projection_txout_pair_k = txout_pair_k;
+      paid_projection_txout_pair = txout_pair;
+      paid_projection_txout_fields_k = txout_fields_k;
+      paid_projection_txout_fields = txout_fields;
+      paid_projection_addr_data_k = addr_data_k;
+      paid_projection_addr_data = addr_data;
+      paid_projection_after_addr_k = after_addr_k;
+      paid_projection_after_addr = after_addr;
+      paid_projection_value_data_k = value_data_k;
+      paid_projection_value_data = value_data;
+      paid_projection_addr_pair_k = addr_pair_k;
+      paid_projection_addr_pair = addr_pair;
+      paid_projection_addr_fields_k = addr_fields_k;
+      paid_projection_addr_fields = addr_fields;
+      paid_projection_cred_data_k = cred_data_k;
+      paid_projection_cred_data = cred_data;
+      paid_projection_cred_pair_k = cred_pair_k;
+      paid_projection_cred_pair = cred_pair;
+      paid_projection_cred_tag_k = cred_tag_k;
+      paid_projection_cred_tag = cred_tag;
+      paid_projection_cred_tag_ok_k = cred_tag_ok_k;
+      paid_projection_cred_tag_ok = cred_tag_ok;
+      paid_projection_cred_fields_k = cred_fields_k;
+      paid_projection_cred_fields = cred_fields;
+      paid_projection_pkh_data_k = pkh_data_k;
+      paid_projection_pkh_data = pkh_data;
+      paid_projection_pkh_k = pkh_k;
+      paid_projection_pkh = pkh;
+      paid_filter_equals_k = eq_k;
+      paid_filter_matches = matches;
+      paid_dup_loop = dup_loop;
+      paid_dup_self = dup_self;
+      paid_dup_xs = dup_xs;
+      paid_dup_null_k = dup_null_k;
+      paid_dup_nil = dup_nil;
+      paid_dup_head_k = dup_head_k;
+      paid_dup_head = dup_head;
+      paid_dup_eq_k = dup_eq_k;
+      paid_dup_eq = dup_eq;
+      paid_dup_tail_k = dup_tail_k;
+      paid_dup_tail = dup_tail;
+      paid_seen_cons_k = seen_cons_k;
+      paid_seen_cons = seen_cons;
+      paid_value_outer_k = value_outer_k;
+      paid_value_outer = value_outer;
+      paid_value_sym_loop = value_sym_loop;
+      paid_value_sym_self = value_sym_self;
+      paid_value_sym_xs = value_sym_xs;
+      paid_value_sym_acc = value_sym_acc;
+      paid_value_sym_null_k = value_sym_null_k;
+      paid_value_sym_nil = value_sym_nil;
+      paid_value_sym_head_k = value_sym_head_k;
+      paid_value_sym_head = value_sym_head;
+      paid_value_outer_tail_k = value_outer_tail_k;
+      paid_value_outer_tail = value_outer_tail;
+      paid_value_sym_data_k = value_sym_data_k;
+      paid_value_sym_data = value_sym_data;
+      paid_value_inner_map_k = value_inner_map_k;
+      paid_value_inner_map = value_inner_map;
+      paid_value_sym_k = value_sym_k;
+      paid_value_sym = value_sym;
+      paid_value_sym_ok_k = value_sym_ok_k;
+      paid_value_sym_ok = value_sym_ok;
+      paid_value_inner_k = value_inner_k;
+      paid_value_inner = value_inner;
+      paid_value_tn_loop = value_tn_loop;
+      paid_value_tn_self = value_tn_self;
+      paid_value_tn_xs = value_tn_xs;
+      paid_value_tn_acc = value_tn_acc;
+      paid_value_tn_null_k = value_tn_null_k;
+      paid_value_tn_nil = value_tn_nil;
+      paid_value_tn_head_k = value_tn_head_k;
+      paid_value_tn_head = value_tn_head;
+      paid_value_inner_tail_k = value_inner_tail_k;
+      paid_value_inner_tail = value_inner_tail;
+      paid_value_tn_data_k = value_tn_data_k;
+      paid_value_tn_data = value_tn_data;
+      paid_value_qty_data_k = value_qty_data_k;
+      paid_value_qty_data = value_qty_data;
+      paid_value_tn_k = value_tn_k;
+      paid_value_tn = value_tn;
+      paid_value_tn_ok_k = value_tn_ok_k;
+      paid_value_tn_ok = value_tn_ok;
+      paid_value_qty_k = value_qty_k;
+      paid_value_qty = value_qty;
+      paid_value_inner_add_k = value_inner_add_k;
+      paid_value_inner_acc2 = value_inner_acc2;
+      paid_value_inner_resume_k = value_inner_resume_k;
+      paid_value_inner_total = value_inner_total;
+      paid_value_outer_add_k = value_outer_add_k;
+      paid_value_outer_acc2 = value_outer_acc2;
+      paid_value_total_k = value_total_k;
+      paid_value_total = value_total;
+      paid_sum_add_k = add_k;
+      paid_sum_acc2 = acc2 }
 
 let bounded_value_paid_to_at_least_core ~sp ~outputs_data
     ~beneficiary_credential ~minimum ~bound ~reject ~overflow_reject
@@ -3988,127 +4604,401 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   let self = names.paid_loop_self in
   let xs = names.paid_loop_xs in
   let acc = names.paid_loop_acc in
+  let seen = names.paid_loop_seen in
   let null_k = names.paid_loop_null_k in
   let is_nil = names.paid_loop_is_nil in
   let paid_remaining = names.paid_remaining in
-  let next_acc_k = names.paid_sum_next_acc_k in
-  let next_acc = names.paid_sum_next_acc in
+  let seen_init_k = names.paid_seen_init_k in
+  let seen_init = names.paid_seen_init in
+  let state_k = names.paid_state_k in
+  let next_acc_k = names.paid_next_acc_k in
+  let next_acc = names.paid_next_acc in
+  let next_seen = names.paid_next_seen in
   let tail_k = names.paid_loop_tail_k in
   let tail = names.paid_loop_tail in
   let head_k = names.paid_projection_head_k in
   let head = names.paid_projection_head in
   let txout_pair_k = names.paid_projection_txout_pair_k in
   let txout_pair = names.paid_projection_txout_pair in
-  let addr_fields_k = names.paid_projection_addr_fields_k in
-  let addr_fields = names.paid_projection_addr_fields in
+  let txout_fields_k = names.paid_projection_txout_fields_k in
+  let txout_fields = names.paid_projection_txout_fields in
   let addr_data_k = names.paid_projection_addr_data_k in
   let addr_data = names.paid_projection_addr_data in
-  let addr_k = names.paid_projection_addr_k in
-  let addr = names.paid_projection_addr in
-  let rest_k = names.paid_projection_rest_k in
-  let rest = names.paid_projection_rest in
+  let after_addr_k = names.paid_projection_after_addr_k in
+  let after_addr = names.paid_projection_after_addr in
   let value_data_k = names.paid_projection_value_data_k in
   let value_data = names.paid_projection_value_data in
-  let value_pair_k = names.paid_projection_value_pair_k in
-  let value_pair = names.paid_projection_value_pair in
-  let value_fields_k = names.paid_projection_value_fields_k in
-  let value_fields = names.paid_projection_value_fields in
-  let lov_data_k = names.paid_projection_lov_data_k in
-  let lov_data = names.paid_projection_lov_data in
-  let lov_k = names.paid_projection_lov_k in
-  let lov = names.paid_projection_lov in
+  let addr_pair_k = names.paid_projection_addr_pair_k in
+  let addr_pair = names.paid_projection_addr_pair in
+  let addr_fields_k = names.paid_projection_addr_fields_k in
+  let addr_fields = names.paid_projection_addr_fields in
+  let cred_data_k = names.paid_projection_cred_data_k in
+  let cred_data = names.paid_projection_cred_data in
+  let cred_pair_k = names.paid_projection_cred_pair_k in
+  let cred_pair = names.paid_projection_cred_pair in
+  let cred_tag_k = names.paid_projection_cred_tag_k in
+  let cred_tag = names.paid_projection_cred_tag in
+  let cred_tag_ok_k = names.paid_projection_cred_tag_ok_k in
+  let cred_tag_ok = names.paid_projection_cred_tag_ok in
+  let cred_fields_k = names.paid_projection_cred_fields_k in
+  let cred_fields = names.paid_projection_cred_fields in
+  let pkh_data_k = names.paid_projection_pkh_data_k in
+  let pkh_data = names.paid_projection_pkh_data in
+  let pkh_k = names.paid_projection_pkh_k in
+  let pkh = names.paid_projection_pkh in
   let eq_k = names.paid_filter_equals_k in
   let matches = names.paid_filter_matches in
+  let dup_loop = names.paid_dup_loop in
+  let dup_self = names.paid_dup_self in
+  let dup_xs = names.paid_dup_xs in
+  let dup_null_k = names.paid_dup_null_k in
+  let dup_nil = names.paid_dup_nil in
+  let dup_head_k = names.paid_dup_head_k in
+  let dup_head = names.paid_dup_head in
+  let dup_eq_k = names.paid_dup_eq_k in
+  let dup_eq = names.paid_dup_eq in
+  let dup_tail_k = names.paid_dup_tail_k in
+  let dup_tail = names.paid_dup_tail in
+  let seen_cons_k = names.paid_seen_cons_k in
+  let seen_cons = names.paid_seen_cons in
+  let value_outer_k = names.paid_value_outer_k in
+  let value_outer = names.paid_value_outer in
+  let value_sym_loop = names.paid_value_sym_loop in
+  let value_sym_self = names.paid_value_sym_self in
+  let value_sym_xs = names.paid_value_sym_xs in
+  let value_sym_acc = names.paid_value_sym_acc in
+  let value_sym_null_k = names.paid_value_sym_null_k in
+  let value_sym_nil = names.paid_value_sym_nil in
+  let value_sym_head_k = names.paid_value_sym_head_k in
+  let value_sym_head = names.paid_value_sym_head in
+  let value_outer_tail_k = names.paid_value_outer_tail_k in
+  let value_outer_tail = names.paid_value_outer_tail in
+  let value_sym_data_k = names.paid_value_sym_data_k in
+  let value_sym_data = names.paid_value_sym_data in
+  let value_inner_map_k = names.paid_value_inner_map_k in
+  let value_inner_map = names.paid_value_inner_map in
+  let value_sym_k = names.paid_value_sym_k in
+  let value_sym = names.paid_value_sym in
+  let value_sym_ok_k = names.paid_value_sym_ok_k in
+  let value_sym_ok = names.paid_value_sym_ok in
+  let value_inner_k = names.paid_value_inner_k in
+  let value_inner = names.paid_value_inner in
+  let value_tn_loop = names.paid_value_tn_loop in
+  let value_tn_self = names.paid_value_tn_self in
+  let value_tn_xs = names.paid_value_tn_xs in
+  let value_tn_acc = names.paid_value_tn_acc in
+  let value_tn_null_k = names.paid_value_tn_null_k in
+  let value_tn_nil = names.paid_value_tn_nil in
+  let value_tn_head_k = names.paid_value_tn_head_k in
+  let value_tn_head = names.paid_value_tn_head in
+  let value_inner_tail_k = names.paid_value_inner_tail_k in
+  let value_inner_tail = names.paid_value_inner_tail in
+  let value_tn_data_k = names.paid_value_tn_data_k in
+  let value_tn_data = names.paid_value_tn_data in
+  let value_qty_data_k = names.paid_value_qty_data_k in
+  let value_qty_data = names.paid_value_qty_data in
+  let value_tn_k = names.paid_value_tn_k in
+  let value_tn = names.paid_value_tn in
+  let value_tn_ok_k = names.paid_value_tn_ok_k in
+  let value_tn_ok = names.paid_value_tn_ok in
+  let value_qty_k = names.paid_value_qty_k in
+  let value_qty = names.paid_value_qty in
+  let value_inner_add_k = names.paid_value_inner_add_k in
+  let value_inner_acc2 = names.paid_value_inner_acc2 in
+  let value_inner_resume_k = names.paid_value_inner_resume_k in
+  let value_inner_total = names.paid_value_inner_total in
+  let value_outer_add_k = names.paid_value_outer_add_k in
+  let value_outer_acc2 = names.paid_value_outer_acc2 in
+  let value_total_k = names.paid_value_total_k in
+  let value_total = names.paid_value_total in
   let add_k = names.paid_sum_add_k in
   let acc2 = names.paid_sum_acc2 in
-  let false_branch =
-    Cps_builder.cont_app sp next_acc_k [ v sp acc ]
-  in
-  let true_branch =
-    Cps_builder.letcont sp add_k [ acc2 ]
-      (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
-      (Cps_builder.prim sp C.PAdd [ v sp acc; v sp lov ] add_k)
-  in
-  let remaining_name =
-    match paid_remaining with None -> None | Some r -> Some r.remaining
-  in
+  let ada_symbol = bytes sp (Bytes.of_string "") in
+  (* Advance the outputs fold with [next_acc]/[next_seen].  Parameter order
+     after the list is (acc, seen, remaining?) and the fix below wraps the
+     body in exactly that order. *)
   let advance_branch =
     match paid_remaining with
-    | None ->
-        C.TApp (C.TVar self, [ v sp tail; v sp next_acc ])
+    | None -> C.TApp (C.TVar self, [ v sp tail; v sp next_acc; v sp next_seen ])
     | Some r ->
         Cps_builder.letcont sp r.decrement_k [ r.remaining2 ]
           (C.TApp
-             (C.TVar self, [ v sp tail; v sp next_acc; v sp r.remaining2 ]))
+             (C.TVar self,
+              [ v sp tail; v sp next_acc; v sp next_seen; v sp r.remaining2 ]))
           (Cps_builder.prim sp C.PSub
              [ v sp r.remaining; i sp 1 ] r.decrement_k)
   in
-  let projection_branch =
-    Cps_builder.letcont sp head_k [ head ]
-      (Cps_builder.letcont sp txout_pair_k [ txout_pair ]
-         (Cps_builder.letcont sp addr_fields_k [ addr_fields ]
-            (Cps_builder.letcont sp addr_data_k [ addr_data ]
-               (Cps_builder.letcont sp addr_k [ addr ]
-                  (Cps_builder.letcont sp rest_k [ rest ]
-                     (Cps_builder.letcont sp value_data_k [ value_data ]
-                        (Cps_builder.letcont sp value_pair_k [ value_pair ]
-                           (Cps_builder.letcont sp value_fields_k [ value_fields ]
-                              (Cps_builder.letcont sp lov_data_k [ lov_data ]
-                                 (Cps_builder.letcont sp lov_k [ lov ]
-                                    (Cps_builder.letcont sp next_acc_k [ next_acc ]
-                                       advance_branch
-                                       (Cps_builder.letcont sp eq_k [ matches ]
-                                          (Cps_builder.if_ sp (v sp matches)
-                                             true_branch false_branch)
-                                          (Cps_builder.prim sp C.PEqualsByteString
-                                             [ bytes sp beneficiary_credential; v sp addr ] eq_k)))
-                                    (Cps_builder.prim sp C.PUnIData
-                                       [ v sp lov_data ] lov_k))
-                                 (Cps_builder.prim sp C.PHeadList
-                                    [ v sp value_fields ] lov_data_k))
+  (* Sum the Ada of a ledger Value = Map CurrencySymbol (Map TokenName
+     Integer), delivering the integer to [value_total_k].  Two nested
+     Z-walks: the outer over currency symbols, the inner over the Ada
+     symbol's token map.  Non-Ada symbols and non-Ada token names are
+     skipped, not errors — a real multi-asset Value contributes exactly its
+     lovelace entry (empty symbol, empty name).  A non-Map Value fails the
+     [PUnMapData] builtin and the validator fails closed. *)
+  let inner_walk_body =
+    Cps_builder.letcont sp value_tn_null_k [ value_tn_nil ]
+      (Cps_builder.if_ sp (v sp value_tn_nil)
+         (Cps_builder.cont_app sp value_inner_resume_k [ v sp value_tn_acc ])
+         (Cps_builder.letcont sp value_tn_head_k [ value_tn_head ]
+            (Cps_builder.letcont sp value_inner_tail_k [ value_inner_tail ]
+               (Cps_builder.letcont sp value_tn_data_k [ value_tn_data ]
+                  (Cps_builder.letcont sp value_tn_k [ value_tn ]
+                     (Cps_builder.letcont sp value_tn_ok_k [ value_tn_ok ]
+                        (Cps_builder.if_ sp (v sp value_tn_ok)
+                           (Cps_builder.letcont sp value_qty_data_k
+                              [ value_qty_data ]
+                              (Cps_builder.letcont sp value_qty_k
+                                 [ value_qty ]
+                                 (Cps_builder.letcont sp value_inner_add_k
+                                    [ value_inner_acc2 ]
+                                    (C.TApp
+                                       (C.TVar value_tn_self,
+                                        [ v sp value_inner_tail;
+                                          v sp value_inner_acc2 ]))
+                                    (Cps_builder.prim sp C.PAdd
+                                       [ v sp value_tn_acc; v sp value_qty ]
+                                       value_inner_add_k))
+                                 (Cps_builder.prim sp C.PUnIData
+                                    [ v sp value_qty_data ] value_qty_k))
                               (Cps_builder.prim sp C.PSndPair
-                                 [ v sp value_pair ] value_fields_k))
-                           (Cps_builder.prim sp C.PUnConstrData
-                              [ v sp value_data ] value_pair_k))
-                        (Cps_builder.prim sp C.PHeadList [ v sp rest ] value_data_k))
-                     (Cps_builder.prim sp C.PTailList [ v sp addr_fields ] rest_k))
-                  (Cps_builder.prim sp C.PUnBData [ v sp addr_data ] addr_k))
-               (Cps_builder.prim sp C.PHeadList [ v sp addr_fields ] addr_data_k))
-            (Cps_builder.prim sp C.PSndPair [ v sp txout_pair ] addr_fields_k))
-         (Cps_builder.prim sp C.PUnConstrData [ v sp head ] txout_pair_k))
-      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
+                                 [ v sp value_tn_head ] value_qty_data_k))
+                           (C.TApp
+                              (C.TVar value_tn_self,
+                               [ v sp value_inner_tail; v sp value_tn_acc ])))
+                        (Cps_builder.prim sp C.PEqualsByteString
+                           [ ada_symbol; v sp value_tn ] value_tn_ok_k))
+                     (Cps_builder.prim sp C.PUnBData
+                        [ v sp value_tn_data ] value_tn_k))
+                  (Cps_builder.prim sp C.PFstPair
+                     [ v sp value_tn_head ] value_tn_data_k))
+               (Cps_builder.prim sp C.PTailList
+                  [ v sp value_tn_xs ] value_inner_tail_k))
+            (Cps_builder.prim sp C.PHeadList
+               [ v sp value_tn_xs ] value_tn_head_k)))
+      (Cps_builder.prim sp C.PNullList [ v sp value_tn_xs ] value_tn_null_k)
   in
-  let allowed_branch =
-    Cps_builder.letcont sp tail_k [ tail ] projection_branch
-      (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+  let inner_walk =
+    fix_term
+      (lambda value_tn_self
+         (lambda value_tn_xs (lambda value_tn_acc inner_walk_body)))
+  in
+  let outer_walk_body =
+    Cps_builder.letcont sp value_sym_null_k [ value_sym_nil ]
+      (Cps_builder.if_ sp (v sp value_sym_nil)
+         (Cps_builder.cont_app sp value_total_k [ v sp value_sym_acc ])
+         (Cps_builder.letcont sp value_sym_head_k [ value_sym_head ]
+            (Cps_builder.letcont sp value_outer_tail_k [ value_outer_tail ]
+               (* The inner walk finishes by resuming the outer walk with
+                  the token-map total added to the symbol accumulator, so
+                  [value_inner_resume_k] is in scope inside both walks. *)
+               (Cps_builder.letcont sp value_inner_resume_k
+                  [ value_inner_total ]
+                  (Cps_builder.letcont sp value_outer_add_k
+                     [ value_outer_acc2 ]
+                     (C.TApp
+                        (C.TVar value_sym_self,
+                         [ v sp value_outer_tail; v sp value_outer_acc2 ]))
+                     (Cps_builder.prim sp C.PAdd
+                        [ v sp value_sym_acc; v sp value_inner_total ]
+                        value_outer_add_k))
+                  (Cps_builder.letcont sp value_sym_data_k [ value_sym_data ]
+                  (Cps_builder.letcont sp value_sym_k [ value_sym ]
+                     (Cps_builder.letcont sp value_inner_map_k
+                        [ value_inner_map ]
+                        (Cps_builder.letcont sp value_sym_ok_k
+                           [ value_sym_ok ]
+                           (Cps_builder.if_ sp (v sp value_sym_ok)
+                              (Cps_builder.letcont sp value_inner_k
+                                 [ value_inner ]
+                                 (C.TLet
+                                    ( value_tn_loop,
+                                      inner_walk,
+                                      C.TApp
+                                        (C.TVar value_tn_loop,
+                                         [ v sp value_inner; i sp 0 ]) ))
+                                 (Cps_builder.prim sp C.PUnMapData
+                                    [ v sp value_inner_map ] value_inner_k))
+                              (C.TApp
+                                 (C.TVar value_sym_self,
+                                  [ v sp value_outer_tail;
+                                    v sp value_sym_acc ])))
+                           (Cps_builder.prim sp C.PEqualsByteString
+                              [ ada_symbol; v sp value_sym ] value_sym_ok_k))
+                        (Cps_builder.prim sp C.PSndPair
+                           [ v sp value_sym_head ] value_inner_map_k))
+                     (Cps_builder.prim sp C.PUnBData
+                        [ v sp value_sym_data ] value_sym_k))
+                  (Cps_builder.prim sp C.PFstPair
+                     [ v sp value_sym_head ] value_sym_data_k)))
+               (Cps_builder.prim sp C.PTailList
+                  [ v sp value_sym_xs ] value_outer_tail_k))
+            (Cps_builder.prim sp C.PHeadList
+               [ v sp value_sym_xs ] value_sym_head_k)))
+      (Cps_builder.prim sp C.PNullList [ v sp value_sym_xs ] value_sym_null_k)
+  in
+  let outer_walk =
+    fix_term
+      (lambda value_sym_self
+         (lambda value_sym_xs (lambda value_sym_acc outer_walk_body)))
+  in
+  (* Entry of the value walk: unwrap the outer Map of the output's Value. *)
+  let value_walk_start =
+    Cps_builder.letcont sp value_outer_k [ value_outer ]
+      (C.TLet
+         ( value_sym_loop,
+           outer_walk,
+           C.TApp (C.TVar value_sym_loop, [ v sp value_outer; i sp 0 ]) ))
+      (Cps_builder.prim sp C.PUnMapData [ v sp value_data ] value_outer_k)
+  in
+  (* Ledger address decode: Address = Constr 0 [Credential, Maybe Staking];
+     a Credential matches the beneficiary iff it is the PubKey variant
+     (Constr 0) AND its hash bytes equal [beneficiary_credential].  A script
+     credential (Constr 1) cannot match; both cases simply skip the output. *)
+  let address_branch =
+    Cps_builder.letcont sp addr_pair_k [ addr_pair ]
+      (Cps_builder.letcont sp addr_fields_k [ addr_fields ]
+         (Cps_builder.letcont sp cred_data_k [ cred_data ]
+            (Cps_builder.letcont sp cred_pair_k [ cred_pair ]
+               (Cps_builder.letcont sp cred_tag_k [ cred_tag ]
+                  (Cps_builder.letcont sp cred_tag_ok_k [ cred_tag_ok ]
+                     (Cps_builder.if_ sp (v sp cred_tag_ok)
+                        (Cps_builder.letcont sp cred_fields_k [ cred_fields ]
+                           (Cps_builder.letcont sp pkh_data_k [ pkh_data ]
+                              (Cps_builder.letcont sp pkh_k [ pkh ]
+                                 (Cps_builder.letcont sp eq_k [ matches ]
+                                    (Cps_builder.if_ sp (v sp matches)
+                                       value_walk_start
+                                       (Cps_builder.cont_app sp next_acc_k
+                                          [ v sp acc ]))
+                                    (Cps_builder.prim sp C.PEqualsByteString
+                                       [ bytes sp beneficiary_credential;
+                                         v sp pkh ] eq_k))
+                                 (Cps_builder.prim sp C.PUnBData
+                                    [ v sp pkh_data ] pkh_k))
+                              (Cps_builder.prim sp C.PHeadList
+                                 [ v sp cred_fields ] pkh_data_k))
+                           (Cps_builder.prim sp C.PSndPair
+                              [ v sp cred_pair ] cred_fields_k))
+                        (Cps_builder.cont_app sp next_acc_k [ v sp acc ]))
+                     (Cps_builder.prim sp C.PEq
+                        [ v sp cred_tag; i sp 0 ] cred_tag_ok_k))
+                  (Cps_builder.prim sp C.PFstPair
+                     [ v sp cred_pair ] cred_tag_k))
+               (Cps_builder.prim sp C.PUnConstrData
+                  [ v sp cred_data ] cred_pair_k))
+          (Cps_builder.prim sp C.PHeadList
+             [ v sp addr_fields ] cred_data_k))
+       (Cps_builder.prim sp C.PSndPair
+          [ v sp addr_pair ] addr_fields_k))
+    (Cps_builder.prim sp C.PUnConstrData
+       [ v sp addr_data ] addr_pair_k)
+  in
+  (* TxOut = Constr 0 [Address, Value, ...]: project fields 0 and 1. *)
+  let projection_branch =
+    Cps_builder.letcont sp txout_pair_k [ txout_pair ]
+         (Cps_builder.letcont sp txout_fields_k [ txout_fields ]
+            (Cps_builder.letcont sp addr_data_k [ addr_data ]
+               (Cps_builder.letcont sp after_addr_k [ after_addr ]
+                  (Cps_builder.letcont sp value_data_k [ value_data ]
+                     address_branch
+                     (Cps_builder.prim sp C.PHeadList
+                        [ v sp after_addr ] value_data_k))
+                  (Cps_builder.prim sp C.PTailList
+                     [ v sp txout_fields ] after_addr_k))
+               (Cps_builder.prim sp C.PHeadList
+                  [ v sp txout_fields ] addr_data_k))
+            (Cps_builder.prim sp C.PSndPair
+               [ v sp txout_pair ] txout_fields_k))
+         (Cps_builder.prim sp C.PUnConstrData
+            [ v sp head ] txout_pair_k)
+  in
+  (* Distinct-output walk (Set semantics): before decoding, check whether
+     this exact serialized TxOut Data was already counted.  A duplicate
+     advances the fold with the accumulator and seen-list unchanged.  This
+     is the applied fix-point over the seen-list only; [tail] is bound by
+     the enclosing [tail_k] so [advance_branch] can recurse on it. *)
+  let dup_walk_body =
+    Cps_builder.letcont sp dup_null_k [ dup_nil ]
+      (Cps_builder.if_ sp (v sp dup_nil)
+         projection_branch
+         (Cps_builder.letcont sp dup_head_k [ dup_head ]
+            (Cps_builder.letcont sp dup_eq_k [ dup_eq ]
+               (Cps_builder.if_ sp (v sp dup_eq)
+                  (Cps_builder.cont_app sp state_k [ v sp acc; v sp seen ])
+                  (Cps_builder.letcont sp dup_tail_k [ dup_tail ]
+                     (C.TApp (C.TVar dup_self, [ v sp dup_tail ]))
+                     (Cps_builder.prim sp C.PTailList
+                        [ v sp dup_xs ] dup_tail_k)))
+               (Cps_builder.prim sp C.PEqualsData
+                  [ v sp head; v sp dup_head ] dup_eq_k))
+            (Cps_builder.prim sp C.PHeadList [ v sp dup_xs ] dup_head_k)))
+      (Cps_builder.prim sp C.PNullList [ v sp dup_xs ] dup_null_k)
+  in
+  let dup_walk =
+    C.TLet
+      ( dup_loop,
+        fix_term (lambda dup_self (lambda dup_xs dup_walk_body)),
+        C.TApp (C.TVar dup_loop, [ v sp seen ]) )
+  in
+  (* Per-element composition.  [head] is bound outermost because the
+     seen-list cons and the dedup comparison both consume it; [tail] next,
+     because [advance_branch] recurses on it.  The join points sit inside
+     their bodies: state_k (fold advance with the next accumulator and
+     seen-list), next_acc_k (accumulator chosen, extend the seen-list with
+     the distinct head), value_total_k (this output's Ada total, add it
+     and advance).  Each join point is introduced with the next join
+     point's chain as its producer; the dup walk is the entry. *)
+  let per_element =
+    Cps_builder.letcont sp head_k [ head ]
+      (Cps_builder.letcont sp tail_k [ tail ]
+         (Cps_builder.letcont sp state_k [ next_acc; next_seen ]
+            advance_branch
+            (Cps_builder.letcont sp next_acc_k [ next_acc ]
+               (Cps_builder.letcont sp seen_cons_k [ seen_cons ]
+                  (Cps_builder.cont_app sp state_k
+                     [ v sp next_acc; v sp seen_cons ])
+                  (Cps_builder.prim sp C.PMkCons
+                     [ v sp head; v sp seen ] seen_cons_k))
+               (Cps_builder.letcont sp value_total_k [ value_total ]
+                  (Cps_builder.letcont sp add_k [ acc2 ]
+                     (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
+                     (Cps_builder.prim sp C.PAdd
+                        [ v sp acc; v sp value_total ] add_k))
+                  dup_walk)))
+         (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
   in
   let overflow_term = Cps_builder.error sp overflow_reject in
   let recursive_loop_body =
     list_walk_null ~sp ~xs ~null_k ~is_nil
       ~on_null:(Cps_builder.cont_app sp threshold_k [ v sp acc ])
-      ~on_element:allowed_branch ~reject_term:overflow_term paid_remaining
+      ~on_element:per_element ~reject_term:overflow_term paid_remaining
   in
-  let fix_term =
-    match remaining_name with
+  let fix_body =
+    match paid_remaining with
     | None ->
         fix_term
-          (lambda self (lambda xs (lambda acc recursive_loop_body)))
-    | Some remaining ->
+          (lambda self (lambda xs (lambda acc (lambda seen recursive_loop_body))))
+    | Some { remaining; _ } ->
         fix_term
           (lambda self
              (lambda xs
-                (lambda acc (lambda remaining recursive_loop_body))))
+                (lambda acc
+                   (lambda seen
+                      (lambda remaining recursive_loop_body)))))
+  in
+  let start_args =
+    match bound with
+    | Walk_unbounded -> [ v sp outputs; v sp acc0; v sp seen_init ]
+    | Walk_at_most n -> [ v sp outputs; v sp acc0; v sp seen_init; i sp n ]
   in
   let recursive_loop_binding =
-    Cps_builder.let_ sp loop fix_term
-      (match bound with
-       | Walk_unbounded ->
-           C.TApp (C.TVar loop, [ v sp outputs; v sp acc0 ])
-       | Walk_at_most n ->
-           C.TApp (C.TVar loop, [ v sp outputs; v sp acc0; i sp n ]))
+    Cps_builder.letcont sp seen_init_k [ seen_init ]
+      (Cps_builder.let_ sp loop fix_body
+         (C.TApp (C.TVar loop, start_args)))
+      (Cps_builder.prim sp C.PMkNilData [ Cps_builder.unit sp ] seen_init_k)
   in
-  let loop_body = recursive_loop_binding in
-  let loop_body = Cps_builder.let_ sp acc0 (i sp 0) loop_body in
+  let loop_body = Cps_builder.let_ sp acc0 (i sp 0) recursive_loop_binding in
   let output_core =
     wrap_outputs
       (Cps_builder.letcont sp outputs_k [ outputs ]
@@ -4145,114 +5035,9 @@ let[@warning "-16"] bounded_value_paid_to_at_least_in_context ~context
         [ loop_site; projection_site; filter_site; sum_site; threshold_site;
           overflow_site ]
     in
-    let* outputs_k = fresh b ~role:"paid_outputs_list_k" ~index:0 projection_site in
-    let* outputs = fresh b ~role:"paid_outputs_list" ~index:0 projection_site in
-    let* acc0 = fresh b ~role:"paid_sum_identity" ~index:0 sum_site in
-    let* threshold_k = fresh b ~role:"paid_threshold_k" ~index:0 threshold_site in
-    let* threshold_acc = fresh b ~role:"paid_threshold_acc" ~index:0 threshold_site in
-    let* threshold_result = fresh b ~role:"paid_threshold_result" ~index:0 threshold_site in
-    let* threshold_ok = fresh b ~role:"paid_threshold_ok" ~index:0 threshold_site in
-    let* loop = fresh b ~role:"paid_loop" ~index:0 loop_site in
-    let* self = fresh b ~role:"paid_loop_self" ~index:0 loop_site in
-    let* xs = fresh b ~role:"paid_loop_xs" ~index:0 loop_site in
-    let* acc = fresh b ~role:"paid_loop_acc" ~index:0 loop_site in
-    let* remaining_opt =
-      match bound with
-      | Walk_unbounded -> Ok None
-      | Walk_at_most _ ->
-          let* remaining =
-            fresh b ~role:"paid_loop_remaining" ~index:0 loop_site
-          in
-          Ok (Some remaining)
-    in
-    let* null_k = fresh b ~role:"paid_loop_null_k" ~index:0 loop_site in
-    let* is_nil = fresh b ~role:"paid_loop_is_nil" ~index:0 loop_site in
-    let* overflow_opt =
-      match bound with
-      | Walk_unbounded -> Ok None
-      | Walk_at_most _ ->
-          let* bound_k =
-            fresh b ~role:"paid_overflow_bound_k" ~index:0 overflow_site
-          in
-          let* bound_result =
-            fresh b ~role:"paid_overflow_bound_result" ~index:0 overflow_site
-          in
-          Ok (Some (bound_k, bound_result))
-    in
-    let* decrement_opt =
-      match bound with
-      | Walk_unbounded -> Ok None
-      | Walk_at_most _ ->
-          let* decrement_k =
-            fresh b ~role:"paid_loop_decrement_k" ~index:0 loop_site
-          in
-          let* remaining2 =
-            fresh b ~role:"paid_loop_remaining2" ~index:0 loop_site
-          in
-          Ok (Some (decrement_k, remaining2))
-    in
-    let paid_remaining =
-      match remaining_opt, overflow_opt, decrement_opt with
-      | None, None, None -> None
-      | ( Some remaining,
-          Some (bound_k, over_bound),
-          Some (decrement_k, remaining2) ) ->
-          Some { remaining; remaining2; decrement_k; bound_k; over_bound }
-      | _ -> None
-    in
-    let* next_acc_k = fresh b ~role:"paid_sum_next_acc_k" ~index:0 sum_site in
-    let* next_acc = fresh b ~role:"paid_sum_next_acc" ~index:0 sum_site in
-    let* tail_k = fresh b ~role:"paid_loop_tail_k" ~index:0 loop_site in
-    let* tail = fresh b ~role:"paid_loop_tail" ~index:0 loop_site in
-    let* head_k = fresh b ~role:"paid_projection_head_k" ~index:0 projection_site in
-    let* head = fresh b ~role:"paid_projection_head" ~index:0 projection_site in
-    let* txout_pair_k = fresh b ~role:"paid_projection_txout_pair_k" ~index:0 projection_site in
-    let* txout_pair = fresh b ~role:"paid_projection_txout_pair" ~index:0 projection_site in
-    let* addr_fields_k = fresh b ~role:"paid_projection_addr_fields_k" ~index:0 projection_site in
-    let* addr_fields = fresh b ~role:"paid_projection_addr_fields" ~index:0 projection_site in
-    let* addr_data_k = fresh b ~role:"paid_projection_addr_data_k" ~index:0 projection_site in
-    let* addr_data = fresh b ~role:"paid_projection_addr_data" ~index:0 projection_site in
-    let* addr_k = fresh b ~role:"paid_projection_addr_k" ~index:0 projection_site in
-    let* addr = fresh b ~role:"paid_projection_addr" ~index:0 projection_site in
-    let* rest_k = fresh b ~role:"paid_projection_rest_k" ~index:0 projection_site in
-    let* rest = fresh b ~role:"paid_projection_rest" ~index:0 projection_site in
-    let* value_data_k = fresh b ~role:"paid_projection_value_data_k" ~index:0 projection_site in
-    let* value_data = fresh b ~role:"paid_projection_value_data" ~index:0 projection_site in
-    let* value_pair_k = fresh b ~role:"paid_projection_value_pair_k" ~index:0 projection_site in
-    let* value_pair = fresh b ~role:"paid_projection_value_pair" ~index:0 projection_site in
-    let* value_fields_k = fresh b ~role:"paid_projection_value_fields_k" ~index:0 projection_site in
-    let* value_fields = fresh b ~role:"paid_projection_value_fields" ~index:0 projection_site in
-    let* lov_data_k = fresh b ~role:"paid_projection_lov_data_k" ~index:0 projection_site in
-    let* lov_data = fresh b ~role:"paid_projection_lov_data" ~index:0 projection_site in
-    let* lov_k = fresh b ~role:"paid_projection_lov_k" ~index:0 projection_site in
-    let* lov = fresh b ~role:"paid_projection_lov" ~index:0 projection_site in
-    let* eq_k = fresh b ~role:"paid_filter_equals_k" ~index:0 filter_site in
-    let* matches = fresh b ~role:"paid_filter_matches" ~index:0 filter_site in
-    let* add_k = fresh b ~role:"paid_sum_add_k" ~index:0 sum_site in
-    let* acc2 = fresh b ~role:"paid_sum_acc2" ~index:0 sum_site in
-    let names =
-      { paid_outputs_list_k = outputs_k; paid_outputs_list = outputs;
-        paid_sum_identity = acc0; paid_threshold_k = threshold_k;
-        paid_threshold_acc = threshold_acc; paid_threshold_result = threshold_result;
-        paid_threshold_ok = threshold_ok; paid_loop = loop; paid_loop_self = self;
-        paid_loop_xs = xs; paid_loop_acc = acc;
-        paid_loop_null_k = null_k; paid_loop_is_nil = is_nil;
-        paid_remaining;
-        paid_sum_next_acc_k = next_acc_k; paid_sum_next_acc = next_acc;
-        paid_loop_tail_k = tail_k; paid_loop_tail = tail;
-        paid_projection_head_k = head_k; paid_projection_head = head;
-        paid_projection_txout_pair_k = txout_pair_k; paid_projection_txout_pair = txout_pair;
-        paid_projection_addr_fields_k = addr_fields_k; paid_projection_addr_fields = addr_fields;
-        paid_projection_addr_data_k = addr_data_k; paid_projection_addr_data = addr_data;
-        paid_projection_addr_k = addr_k; paid_projection_addr = addr;
-        paid_projection_rest_k = rest_k; paid_projection_rest = rest;
-        paid_projection_value_data_k = value_data_k; paid_projection_value_data = value_data;
-        paid_projection_value_pair_k = value_pair_k; paid_projection_value_pair = value_pair;
-        paid_projection_value_fields_k = value_fields_k; paid_projection_value_fields = value_fields;
-        paid_projection_lov_data_k = lov_data_k; paid_projection_lov_data = lov_data;
-        paid_projection_lov_k = lov_k; paid_projection_lov = lov;
-        paid_filter_equals_k = eq_k; paid_filter_matches = matches;
-        paid_sum_add_k = add_k; paid_sum_acc2 = acc2 }
+    let* names =
+      allocate_bounded_value_paid_names b ~loop_site ~projection_site
+        ~filter_site ~sum_site ~threshold_site ~overflow_site ~bound
     in
     let body =
       bounded_value_paid_to_at_least_core ~sp:(span threshold_site)
@@ -4286,136 +5071,9 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     let* at2 = fresh b ~role:"paid_outputs_at2" ~index:0 loop_site in
     let* outputs_data_k = fresh b ~role:"paid_outputs_data_k" ~index:0 projection_site in
     let* outputs_data = fresh b ~role:"paid_outputs_data" ~index:0 projection_site in
-    let* outputs_k = fresh b ~role:"paid_outputs_list_k" ~index:0 projection_site in
-    let* outputs = fresh b ~role:"paid_outputs_list" ~index:0 projection_site in
-    let* acc0 = fresh b ~role:"paid_sum_identity" ~index:0 sum_site in
-    let* threshold_k = fresh b ~role:"paid_threshold_k" ~index:0 threshold_site in
-    let* threshold_acc = fresh b ~role:"paid_threshold_acc" ~index:0 threshold_site in
-    let* threshold_result = fresh b ~role:"paid_threshold_result" ~index:0 threshold_site in
-    let* threshold_ok = fresh b ~role:"paid_threshold_ok" ~index:0 threshold_site in
-    let* loop = fresh b ~role:"paid_loop" ~index:0 loop_site in
-    let* self = fresh b ~role:"paid_loop_self" ~index:0 loop_site in
-    let* xs = fresh b ~role:"paid_loop_xs" ~index:0 loop_site in
-    let* acc = fresh b ~role:"paid_loop_acc" ~index:0 loop_site in
-    let* remaining_opt =
-      match bound with
-      | Walk_unbounded -> Ok None
-      | Walk_at_most _ ->
-          let* remaining =
-            fresh b ~role:"paid_loop_remaining" ~index:0 loop_site
-          in
-          Ok (Some remaining)
-    in
-    let* null_k = fresh b ~role:"paid_loop_null_k" ~index:0 loop_site in
-    let* is_nil = fresh b ~role:"paid_loop_is_nil" ~index:0 loop_site in
-    let* overflow_opt =
-      match bound with
-      | Walk_unbounded -> Ok None
-      | Walk_at_most _ ->
-          let* bound_k =
-            fresh b ~role:"paid_overflow_bound_k" ~index:0 overflow_site
-          in
-          let* bound_result =
-            fresh b ~role:"paid_overflow_bound_result" ~index:0 overflow_site
-          in
-          Ok (Some (bound_k, bound_result))
-    in
-    let* decrement_opt =
-      match bound with
-      | Walk_unbounded -> Ok None
-      | Walk_at_most _ ->
-          let* decrement_k =
-            fresh b ~role:"paid_loop_decrement_k" ~index:0 loop_site
-          in
-          let* remaining2 =
-            fresh b ~role:"paid_loop_remaining2" ~index:0 loop_site
-          in
-          Ok (Some (decrement_k, remaining2))
-    in
-    let paid_remaining =
-      match remaining_opt, overflow_opt, decrement_opt with
-      | None, None, None -> None
-      | ( Some remaining,
-          Some (bound_k, over_bound),
-          Some (decrement_k, remaining2) ) ->
-          Some { remaining; remaining2; decrement_k; bound_k; over_bound }
-      | _ -> None
-    in
-    let* next_acc_k = fresh b ~role:"paid_sum_next_acc_k" ~index:0 sum_site in
-    let* next_acc = fresh b ~role:"paid_sum_next_acc" ~index:0 sum_site in
-    let* tail_k = fresh b ~role:"paid_loop_tail_k" ~index:0 loop_site in
-    let* tail = fresh b ~role:"paid_loop_tail" ~index:0 loop_site in
-    let* head_k = fresh b ~role:"paid_projection_head_k" ~index:0 projection_site in
-    let* head = fresh b ~role:"paid_projection_head" ~index:0 projection_site in
-    let* txout_pair_k = fresh b ~role:"paid_projection_txout_pair_k" ~index:0 projection_site in
-    let* txout_pair = fresh b ~role:"paid_projection_txout_pair" ~index:0 projection_site in
-    let* addr_fields_k = fresh b ~role:"paid_projection_addr_fields_k" ~index:0 projection_site in
-    let* addr_fields = fresh b ~role:"paid_projection_addr_fields" ~index:0 projection_site in
-    let* addr_data_k = fresh b ~role:"paid_projection_addr_data_k" ~index:0 projection_site in
-    let* addr_data = fresh b ~role:"paid_projection_addr_data" ~index:0 projection_site in
-    let* addr_k = fresh b ~role:"paid_projection_addr_k" ~index:0 projection_site in
-    let* addr = fresh b ~role:"paid_projection_addr" ~index:0 projection_site in
-    let* rest_k = fresh b ~role:"paid_projection_rest_k" ~index:0 projection_site in
-    let* rest = fresh b ~role:"paid_projection_rest" ~index:0 projection_site in
-    let* value_data_k = fresh b ~role:"paid_projection_value_data_k" ~index:0 projection_site in
-    let* value_data = fresh b ~role:"paid_projection_value_data" ~index:0 projection_site in
-    let* value_pair_k = fresh b ~role:"paid_projection_value_pair_k" ~index:0 projection_site in
-    let* value_pair = fresh b ~role:"paid_projection_value_pair" ~index:0 projection_site in
-    let* value_fields_k = fresh b ~role:"paid_projection_value_fields_k" ~index:0 projection_site in
-    let* value_fields = fresh b ~role:"paid_projection_value_fields" ~index:0 projection_site in
-    let* lov_data_k = fresh b ~role:"paid_projection_lov_data_k" ~index:0 projection_site in
-    let* lov_data = fresh b ~role:"paid_projection_lov_data" ~index:0 projection_site in
-    let* lov_k = fresh b ~role:"paid_projection_lov_k" ~index:0 projection_site in
-    let* lov = fresh b ~role:"paid_projection_lov" ~index:0 projection_site in
-    let* eq_k = fresh b ~role:"paid_filter_equals_k" ~index:0 filter_site in
-    let* matches = fresh b ~role:"paid_filter_matches" ~index:0 filter_site in
-    let* add_k = fresh b ~role:"paid_sum_add_k" ~index:0 sum_site in
-    let* acc2 = fresh b ~role:"paid_sum_acc2" ~index:0 sum_site in
-    let names =
-      { paid_outputs_list_k = outputs_k;
-        paid_outputs_list = outputs;
-        paid_sum_identity = acc0;
-        paid_threshold_k = threshold_k;
-        paid_threshold_acc = threshold_acc;
-        paid_threshold_result = threshold_result;
-        paid_threshold_ok = threshold_ok;
-        paid_loop = loop;
-        paid_loop_self = self;
-        paid_loop_xs = xs;
-        paid_loop_acc = acc;
-        paid_loop_null_k = null_k;
-        paid_loop_is_nil = is_nil;
-        paid_remaining;
-        paid_sum_next_acc_k = next_acc_k;
-        paid_sum_next_acc = next_acc;
-        paid_loop_tail_k = tail_k;
-        paid_loop_tail = tail;
-        paid_projection_head_k = head_k;
-        paid_projection_head = head;
-        paid_projection_txout_pair_k = txout_pair_k;
-        paid_projection_txout_pair = txout_pair;
-        paid_projection_addr_fields_k = addr_fields_k;
-        paid_projection_addr_fields = addr_fields;
-        paid_projection_addr_data_k = addr_data_k;
-        paid_projection_addr_data = addr_data;
-        paid_projection_addr_k = addr_k;
-        paid_projection_addr = addr;
-        paid_projection_rest_k = rest_k;
-        paid_projection_rest = rest;
-        paid_projection_value_data_k = value_data_k;
-        paid_projection_value_data = value_data;
-        paid_projection_value_pair_k = value_pair_k;
-        paid_projection_value_pair = value_pair;
-        paid_projection_value_fields_k = value_fields_k;
-        paid_projection_value_fields = value_fields;
-        paid_projection_lov_data_k = lov_data_k;
-        paid_projection_lov_data = lov_data;
-        paid_projection_lov_k = lov_k;
-        paid_projection_lov = lov;
-        paid_filter_equals_k = eq_k;
-        paid_filter_matches = matches;
-        paid_sum_add_k = add_k;
-        paid_sum_acc2 = acc2 }
+    let* names =
+      allocate_bounded_value_paid_names b ~loop_site ~projection_site
+        ~filter_site ~sum_site ~threshold_site ~overflow_site ~bound
     in
 
     let* cn = context_names b loop_site in

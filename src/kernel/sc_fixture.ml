@@ -106,6 +106,23 @@ let data_map_value_ada ~(lovelace : int) : U.data =
   in
   U.Map [ (U.B (Bytes.of_string ""), tn_map) ]
 
+(** REAL Plutus V3 Address with a PubKey credential, no staking (S1):
+
+    [Constr 0 [ Credential, Nothing ]] with
+    [Credential = Constr 0 [ B pkh ]] (PubKeyHash variant, tag 0).
+
+    The residual walks unwrap the Address constr and compare the PubKey
+    hash bytewise; a script-credential address (see
+    {!data_ledger_script_address}) can never match a beneficiary hash. *)
+let data_ledger_address ~(pkh : string) : U.data =
+  constr 0 [ constr 0 [ b pkh ]; _nothing ]
+
+(** REAL Address with a Script credential (tag 1) — the negative-test twin
+    of {!data_ledger_address}: walks decode it but no PubKey beneficiary
+    comparison can match it. *)
+let data_ledger_script_address ~(script_hash : string) : U.data =
+  constr 0 [ constr 1 [ b script_hash ]; _nothing ]
+
 (** Plutus-shaped mint Value: [Map CurrencySymbol (Map TokenName Integer)].
 
     Unlike {!data_map_value_ada} this names real policies and token names, so a
@@ -125,48 +142,98 @@ let data_mint_value (entries : (string * (string * int) list) list) : U.data =
                 tokens) ))
        entries)
 
-(** Project lovelace from a Value that is either teaching Constr or Map ADA. *)
+(** Project lovelace from a Value that is teaching Constr or REAL Map-shaped.
+
+    The Map arm sums the lovelace entry — the empty currency symbol's empty
+    token-name quantity — across every symbol/token entry, so a multi-asset
+    Value contributes exactly its lovelace (S1: real chain Values are
+    [Map CurrencySymbol (Map TokenName Integer)]). *)
 let project_lovelace_from_value (v : U.data) : (int, string) result =
   match v with
   | U.Constr (_, U.I z :: _) -> Ok (Z.to_int z)
-  | U.Map [ (U.B _, U.Map [ (U.B _, U.I z) ]) ] -> Ok (Z.to_int z)
-  | U.Map [ (_, U.Map [ (_, U.I z) ]) ] -> Ok (Z.to_int z)
+  | U.Map entries ->
+      let ada =
+        List.fold_left
+          (fun acc (sym, inner) ->
+            match (sym, acc) with
+            | U.B bs, Some n when Bytes.length bs = 0 ->
+                let tn_sum =
+                  match inner with
+                  | U.Map ts ->
+                      List.fold_left
+                        (fun a (tn, q) ->
+                          match (tn, a) with
+                          | U.B tbs, Some s when Bytes.length tbs = 0 -> (
+                              match q with
+                              | U.I z -> Some (s + Z.to_int z)
+                              | _ -> None)
+                          | _ -> None)
+                        (Some 0) ts
+                  | _ -> None
+                in
+                (match tn_sum with Some s -> Some (n + s) | None -> None)
+            | _ -> None)
+          (Some 0) entries
+      in
+      (match ada with
+      | Some n -> Ok n
+      | None -> Error "Value: malformed Map Value (non-Ada entries malformed)")
   | _ -> Error "Value: expected teaching Constr [I …] or Map ADA"
 
 type value_encoding = Teaching_constr | Map_ada
 
-(** Teaching TxOut: [Constr 0 [ B address; Value; Nothing; Nothing ]].
+(** TxOut in the REAL Plutus V3 shape (S1 ABI migration; name kept — Karda
+    live routes call it):
 
-    [~value_encoding] selects teaching Constr Value vs Map ADA Value. *)
+    [Constr 0 [ Address, Value, NoOutputDatum, Nothing ]]
+
+    [~address] is the PubKeyHash of a ledger Address (wrapped in
+    Constr 0 [Credential, Nothing] by {!data_ledger_address}).  The Value
+    defaults to the chain-shaped [Map CurrencySymbol (Map TokenName
+    Integer)] ({!data_map_value_ada}); [~value_encoding:Teaching_constr]
+    keeps the legacy [Constr 0 [I lovelace]] stand-in for the fenced
+    legacy FE walks (see DEBT-S1-LEGACY-WALKS). *)
 let data_teaching_txout ~(address : string) ~(lovelace : int)
     ?(token_amount : int option = None)
-    ?(value_encoding : value_encoding = Teaching_constr) () : U.data =
+    ?(value_encoding : value_encoding = Map_ada) () : U.data =
   let value =
     match value_encoding with
     | Teaching_constr -> data_teaching_value ~lovelace ~token_amount ()
     | Map_ada -> data_map_value_ada ~lovelace
   in
-  constr P.TxOut.constr_tag [ b address; value; _nothing; _nothing ]
+  constr P.TxOut.constr_tag
+    [ data_ledger_address ~pkh:address; value; _nothing; _nothing ]
 
-(** Teaching TxIn stand-in: [Constr 0 [ B tx_id; I index; TxOut ]].
+(** TxInInfo in the REAL Plutus V3 shape (S1; name kept):
 
-    Not full Plutus TxIn; enough for residual list walks over inputs (DEF-011). *)
+    [Constr 0 [ TxOutRef, TxOut ]] with [TxOutRef = Constr 0 [TxId, Integer]].
+
+    The resolved TxOut carries a ledger Address and (by default) a
+    Map-shaped Value, so the minting-authority and input-projecting
+    residual walks exercise chain-shaped data end to end. *)
 let data_teaching_txin ~(tx_id : string) ~(index : int) ~(lovelace : int)
-    ?(value_encoding : value_encoding = Teaching_constr) () : U.data =
+    ?(value_encoding : value_encoding = Map_ada) () : U.data =
   constr 0
-    [
-      b tx_id;
-      i index;
+    [ data_tx_out_ref ~tx_id ~index;
       data_teaching_txout ~address:("in_addr_" ^ string_of_int index) ~lovelace
-        ~value_encoding ();
-    ]
+        ~value_encoding () ]
 
-(** Teaching validRange stand-in: [Constr 0 [I lower; I upper]] (W6-002).
+(** validRange in the REAL Plutus V3 shape (S1; name kept):
 
-    Residual/host walk: UnConstr → Snd → Head → UnI for lower bound. *)
+    [Interval = Constr 0 [LowerBound, UpperBound]] with each bound
+    [Constr 0 [Extended, Closure]], [Extended = Finite (Constr 1 [I t])],
+    and chain-default closures: lower CLOSED, upper STRICT — i.e. the
+    interval is [lower, upper).  Residual walks honor the closure flags
+    with kernel interval.ml effective-endpoint semantics (strict lower
+    +1 / strict upper −1). *)
 let data_teaching_valid_range ~(lower : int) ?(upper : int = lower + 1_000_000)
     () : U.data =
-  constr 0 [ i lower; i upper ]
+  let finite t = constr P.Interval.Extended.finite_tag [ i t ] in
+  let bound extended closed = constr P.Interval.Bound.constr_tag [ extended; closed ] in
+  let closure true_tag = constr (if true_tag then 0 else 1) [] in
+  constr P.Interval.constr_tag
+    [ bound (finite lower) (closure true);
+      bound (finite upper) (closure false) ]
 
 (** Teaching signatories: DataList of [B pkh] (W6-001). *)
 let data_teaching_signatories (pkhs : string list) : U.data =
@@ -174,11 +241,21 @@ let data_teaching_signatories (pkhs : string list) : U.data =
 
 (** Minimal TxInfo stub (Conway field layout).
 
-    - [outputs] (2), [fee] (3), [valid_range] (7), [signatories] (8). *)
+    - [outputs] (2), [fee] (3), [valid_range] (7), [signatories] (8).
+
+    S1 ABI migration: inputs/outputs carry REAL TxInInfo/TxOut shapes
+    (ledger Address, wrapped TxOutRef), valid_range is a REAL Interval
+    (closed-lower/strict-upper), and the [Value] inside each TxOut defaults
+    to the chain-shaped Map form — in-tree fixtures are real-chain-shaped
+    Data.  [~value_encoding:Teaching_constr] opts a context back into the
+    legacy [Constr 0 [I lovelace]] stand-in for the fenced legacy FE walks
+    (AdaBasic residual Tx.Outputs, CardaLog relcore outputs-sum), which
+    decode only that form and now fail closed on chain-shaped Values — see
+    DEBT-S1-LEGACY-WALKS. *)
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Teaching_constr) ?mint ?input_refs () :
+    ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs () :
     U.data =
   let empty_list = list [] in
   let mint_field = match mint with None -> empty_list | Some value -> value in
@@ -256,10 +333,11 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
       empty_list;
     ]
 
-(** Project lovelace amounts from TxInfo [outputs] teaching TxOut list.
+(** Project lovelace amounts from a TxInfo [outputs] TxOut list.
 
-    Returns [Error] if shape is not the teaching encoding above. Used by tests
-    and FE host inject helpers without TSelect. *)
+    TxOut = Constr 0 [Address, Value, …] (S1) with either Value encoding.
+    Returns [Error] if the shape is not a TxOut Constr. Used by tests and
+    FE host inject helpers without TSelect. *)
 let project_txout_lovelace (o : U.data) : (int, string) result =
   match o with
   | U.Constr (_, _addr :: value :: _) -> project_lovelace_from_value value
@@ -276,9 +354,11 @@ let project_list_field_lovelaces (txinfo : U.data) ~(field_idx : int) :
             | o :: rest -> (
                 match project_txout_lovelace o with
                 | Error e -> (
-                    (* TxIn: Constr 0 [B; I; TxOut] *)
+                    (* Real TxInInfo: Constr 0 [TxOutRef, TxOut] — the
+                       resolved output is field 1 (S1; the old teaching
+                       TxIn carried it at field 2). *)
                     match o with
-                    | U.Constr (_, [ _; _; txout ]) -> (
+                    | U.Constr (_, [ _txout_ref; txout ]) -> (
                         match project_txout_lovelace txout with
                         | Error e2 -> Error e2
                         | Ok n -> go (n :: acc) rest)
@@ -316,7 +396,7 @@ let project_input_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
     with [lovelace_have]. Fee field remains [I lovelace_have]. *)
 let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Teaching_constr) ?mint ?input_refs
+    ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs
     (fx : t) : U.data =
   match fx with
   | Spending s ->

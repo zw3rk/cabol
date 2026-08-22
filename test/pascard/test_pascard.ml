@@ -7895,14 +7895,25 @@ let test_residual_project_output_lovelace_reject_compile_green _ =
     need=5) → unit success. *)
 let test_residual_project_output_lovelace_accept_cek _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out, ev = Pascard.eval_residual_project_output_lovelace fx in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure ("project-output-lovelace accept compile: " ^ diags)
-  | Some _ -> ());
+  (* S1 ABI migration: this PasCard outputs walk is the FENCED legacy
+     teaching walk (it decodes only the Constr 0 [I lov] Value form — see
+     DEBT-S1-LEGACY-WALKS), and the in-repo eval helper builds its context
+     with the now-chain-shaped default. Compile the same artifact here and
+     evaluate it against a locally built teaching-shaped context so the
+     CEK anti-theater property stays observable. *)
+  let out = Pascard.compile_residual_project_output_lovelace () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        let diags =
+          String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+        in
+        assert_failure ("project-output-lovelace accept compile: " ^ diags)
+    | Some arts ->
+        Eval_reference.evaluate_validator_with_data arts
+          (Cabol_kernel.Sc_fixture.to_script_context_data
+             ~value_encoding:Teaching_constr fx)
+  in
   assert_bool
     (Printf.sprintf
        "project-output-lovelace accept (have=10, need=5) → unit; got %s"

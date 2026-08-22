@@ -91,7 +91,19 @@ val project_input_lovelaces_from_ctx :
 (** Plutus-shaped ADA-only Map Value. *)
 val data_map_value_ada : lovelace:int -> Cabol_uplc.Uplc_ast.data
 
-(** Teaching TxOut Constr for residual walkers / tests. *)
+(** REAL Plutus V3 Address, PubKey credential, no staking (S1):
+    [Constr 0 [Constr 0 [B pkh], Nothing]]. *)
+val data_ledger_address : pkh:string -> Cabol_uplc.Uplc_ast.data
+
+(** REAL Address with a Script credential (tag 1) — negative-test twin of
+    {!data_ledger_address}: decodes, but no PubKey comparison matches. *)
+val data_ledger_script_address : script_hash:string -> Cabol_uplc.Uplc_ast.data
+
+(** TxOut in the REAL Plutus V3 shape (S1; name kept for Karda live
+    routes): [Constr 0 [Address, Value, NoDatum, Nothing]].  [~address] is
+    the beneficiary PubKeyHash; Value defaults to the chain-shaped Map
+    form ([~value_encoding] keeps the legacy teaching Constr form for the
+    fenced legacy FE walks — DEBT-S1-LEGACY-WALKS). *)
 val data_teaching_txout :
   address:string ->
   lovelace:int ->
@@ -100,6 +112,8 @@ val data_teaching_txout :
   unit ->
   Cabol_uplc.Uplc_ast.data
 
+(** TxInInfo in the REAL Plutus V3 shape (S1): [Constr 0 [TxOutRef, TxOut]]
+    with [TxOutRef = Constr 0 [TxId, Integer]]. *)
 val data_teaching_txin :
   tx_id:string ->
   index:int ->
