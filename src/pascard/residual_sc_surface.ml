@@ -588,9 +588,18 @@ let parse_legs (src : string) : parse_result =
                 match decode_hex hex with
                 | Some _ -> push (Redeemer_sha256 hex) lineno
                 | None ->
+                    (* Name the actual defect: "zz" is even-length but not
+                       hexadecimal, and the old message claimed every bad
+                       digest had odd length (adv0821 review). *)
+                    let reason =
+                      if String.length hex mod 2 <> 0 then "has odd length"
+                      else "is not hexadecimal"
+                    in
                     set_error
-                      "residual SC surface: require-tx-redeemer-sha256 expects \
-                       an even-length hex digest")
+                      (Printf.sprintf
+                         "residual SC surface: require-tx-redeemer-sha256 \
+                          digest %S %s"
+                         hex reason))
           | a :: rest
             when String.lowercase_ascii a = "require-tx-redeemer-message"
                  && rest <> [] -> (
@@ -993,4 +1002,10 @@ let try_compile ?residual_mode
   | Classified_not_residual -> None
   | Classified_error (msg, line) -> Some (error_outcome ?line msg)
   | Classified_residual (residual_mode, legs) ->
-      Some (compile_legs ~residual_mode legs)
+      (* adv0821 N3: parity with the adabasic/cardalog forks — the compile
+         route runs under [Dsl.guarding_route], so a future builder
+         [Invalid_argument] on these legs becomes a located refusal instead
+         of a CLI crash. *)
+      Some
+        (Dsl.guarding_route ~code:"PC-RESIDUAL-SC" ~language_id:"pascard"
+           (fun () -> compile_legs ~residual_mode legs))

@@ -320,6 +320,11 @@ module Parse : sig
   val of_string : string -> (Ast.program, string) result
   val of_file : string -> (Ast.program, string) result
   val menhir_of_string : string -> (Ast.program, string) result
+
+  (** First "line N" location embedded in a parse-error message, if any.
+      Used to decide which parser (grammar vs residual scanner) best
+      matches a failure and should own the reported diagnostic. *)
+  val line_number_from_loc : string -> int option
 end
 
 (** {1 Host scalar interpreter (PASC-2)} *)

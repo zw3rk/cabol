@@ -1,5 +1,14 @@
 (** Honest dual-artifact vesting claim/refund portfolio. *)
 
+(* CONTRACT-SPECIFIC MODULE (adv0821 S3 fence — do not generalize).
+
+   This module evaluates one fixed portfolio — the PasCard vesting
+   claim/refund showcase program built from its own pinned sources — and
+   reports on that program's artifacts. It is a measurement harness for a
+   single contract, not a compiler route: nothing dispatches into it from
+   [Smoke.compile_source], and generalizing its admission would be a
+   language decision, not an edit here. *)
+
 (* This module is compiled inside [cabol_pascard], so the implementation uses
    the sibling modules directly.  The aliases below keep the admission route
    explicit and make it difficult to accidentally use an older helper. *)

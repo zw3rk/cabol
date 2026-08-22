@@ -161,8 +161,36 @@ let rec eval_stmt ~(funs : fun_decl list) (env : env) (s : stmt) :
          compilation"
   | RequireLovelaceLeq { need; have; message } ->
       if need <= have then Ok Accept else Ok (Reject message)
-  | RequireValueLeq { need_lovelace; have_lovelace; message; _ } ->
-      if need_lovelace <= have_lovelace then Ok Accept
+  | RequireValueLeq { need_lovelace; have_lovelace; need_assets; have_assets; message } ->
+      (* adv0821 host/chain fork: the lower folds this statement through the
+         kernel's multi-asset [Value.leq] ([Lower.desugar_value_leq]), so the
+         chain rejects a program whose token NEED exceeds its token HAVE even
+         when the lovelace halves satisfy the check. The host used to compare
+         lovelace only and silently accepted those — fail-open against the
+         chain. The host now builds the SAME [Cabol_kernel.Value.t] pair the
+         lower builds and asks the same [Value.leq], so host and chain agree
+         by construction on the full Value structure (lovelace AND every
+         asset class); if the comparison cannot be built, that is an
+         [Error] (the statement refuses to decide), never a silent accept. *)
+      let value_of lovelace assets =
+        let open Cabol_kernel in
+        let base =
+          Value.of_lovelace (Types.Lovelace.of_z (Z.of_int lovelace))
+        in
+        List.fold_left
+          (fun v (policy, name, amt) ->
+            let ac : Value.asset_class =
+              {
+                policy = Types.Policy_id.of_string policy;
+                name = Types.Token_name.of_string name;
+              }
+            in
+            Value.add v (Value.singleton ac (Types.Token_amount.of_z (Z.of_int amt))))
+          base assets
+      in
+      let need_v = value_of need_lovelace need_assets in
+      let have_v = value_of have_lovelace have_assets in
+      if Cabol_kernel.Value.leq need_v have_v then Ok Accept
       else Ok (Reject message)
   | Call_stmt (name, args) -> (
       match

@@ -59,6 +59,12 @@ val of_file : string -> (Ast.program, string) result
 val menhir_of_string : string -> (Ast.program, string) result
 (** Menhir-only parse (no RD fallback). For parity tests. *)
 
+val line_number_from_loc : string -> int option
+(** First "line N" location embedded in a parse-error message, if any.
+    Consumed by [Smoke.compile_source] to decide whether a grammar failure
+    or the residual scanner's complaint best matches the source and should
+    own the reported diagnostic. *)
+
 val desugar_cardano_bools : Ast.stmt -> Ast.stmt
 (** Inline let-bound Cardano membership expressions and rewrite
     [if not SignedBy then reject] / [require (SignedBy)] to

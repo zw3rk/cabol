@@ -559,9 +559,12 @@ Three harnesses run `pluc` and parse its cost output:
   only in annotations, but scan costs in reverse line order);
 - `src/pascard/flagship_process.ml` + `measurement_tools.ml`
   (`cost_from_output`, argv `timeout -k 2s 20s pluc --timeout 15`, and a
-  timeout normalizer that hard-clamps every caller timeout to 5.0s — the
-  clamp is owned by a separate later wave and was deliberately not
-  touched here).
+  timeout normalizer that hard-clamped every caller timeout to 5.0s —
+  **resolved 2026-08-22 by the adv0821 clamp wave**: the normalizer now
+  enforces only a 0.01s floor and a 3600s non-finite ceiling, so the
+  20.0s default is respected as configured; pinned by
+  `test_configured_timeout_above_retired_clamp` in
+  `test/pascard/test_flagship_envelope.ml`).
 
 Deferred rather than extracted into `src/backend` now because the
 harnesses differ exactly where policy lives: timeout budget and clamping

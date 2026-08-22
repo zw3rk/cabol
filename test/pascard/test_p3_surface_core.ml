@@ -132,6 +132,15 @@ let test_public_fc01_same_artifact_differential _ =
           ~outputs:[ ("ben", 39) ] ) ]
 
 let test_public_fc01_typed_authority_fail_closed _ =
+  (* adv0821 S3: this test used to pin the typed fast-path's exact-shape
+     refusal — a reordered FC01 (same legs, different order) was rejected
+     with PASC-P3-E900 because the fixture recognizer demanded one token
+     order. That recognizer no longer dispatches; the general compiler
+     route owns the shape, and a reordered FC01 is the same [Lower.Scalar]
+     plan ("legacy order-insensitive plan remains an artifact" below), so
+     the public route now compiles it — byte-identical to the
+     parsed-program baseline. Nothing is baked: whatever literals the
+     source states are the literals compiled. *)
   let reordered =
     "program CanonicalClaim;\n"
     ^ "begin\n"
@@ -146,20 +155,16 @@ let test_public_fc01_typed_authority_fail_closed _ =
   assert_equal ~msg:"legacy order-insensitive plan remains an artifact" true
     (Option.is_some legacy.Cabol_backend.Compile.artifacts);
   let public = Smoke.compile_source reordered in
-  assert_equal None public.Cabol_backend.Compile.artifacts;
-  let rendered =
-    String.concat "\n"
-      (List.map Cabol_backend.Diagnostic.to_string public.Cabol_backend.Compile.diagnostics)
+  assert_equal ~msg:"reordered FC01 compiles through the general route" true
+    (Option.is_some public.Cabol_backend.Compile.artifacts);
+  let public_artifact =
+    artifact_of_outcome "public reordered FC01" public
   in
-  assert_bool "located typed bridge diagnostic"
-    (contains ~needle:"PASC-P3-E900" rendered);
-  assert_bool "typed bridge diagnostic has location"
-    (contains ~needle:"<input>:1:1" rendered);
-  List.iter
-    (fun forbidden ->
-      assert_bool ("authority diagnostic contains no " ^ forbidden)
-        (not (contains ~needle:forbidden rendered)))
-    [ "residual-scanner"; "residual scanner"; "scanner stamp"; "residual stamp" ]
+  let legacy_artifact =
+    artifact_of_outcome "legacy reordered FC01" legacy
+  in
+  artifact_equal "public reordered FC01 equals parsed-program baseline"
+    legacy_artifact public_artifact
 
 let test_public_fc03_typed_artifact_identity_and_differential _ =
   (* Keep one public artifact for both identity and semantic evaluation. *)
@@ -186,9 +191,12 @@ let test_public_fc03_typed_artifact_identity_and_differential _ =
              ~outputs:[ ("a1", 40) ])))
 
 let test_public_fc03_typed_authority_fail_closed _ =
+  (* adv0821 S3: as above — the doubled header separator used to be a
+     near-miss the typed token-alignment recognizer rejected (PASC-P3-E901)
+     even though Menhir parses it to the exact Threshold plan. With the
+     general route owning dispatch it compiles, identical to the
+     parsed-program baseline. *)
   let near_miss =
-    (* Menhir treats the doubled header separator as the same legacy AST, while
-       the typed bridge's exact token alignment must reject it. *)
     "program CanonicalThreshold;;\n"
     ^ "begin\n"
     ^ "  require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n"
@@ -201,28 +209,21 @@ let test_public_fc03_typed_authority_fail_closed _ =
     | Error message -> assert_failure ("near-miss FC03 Menhir parse: " ^ message)
   in
   (match L.lower_program parsed with
-  | Ok
-      (L.Cardano
-        (L.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) ->
-      ()
-  | _ -> assert_failure "near-miss FC03 did not retain the exact legacy threshold plan");
+   | Ok
+       (L.Cardano
+         (L.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) ->
+       ()
+   | _ -> assert_failure "near-miss FC03 did not retain the exact legacy threshold plan");
   let legacy = Smoke.compile_program parsed in
   assert_equal ~msg:"legacy FC03 threshold plan remains an artifact" true
     (Option.is_some legacy.Cabol_backend.Compile.artifacts);
   let public = Smoke.compile_source near_miss in
-  assert_equal None public.Cabol_backend.Compile.artifacts;
-  let rendered =
-    String.concat "\n"
-      (List.map Cabol_backend.Diagnostic.to_string public.Cabol_backend.Compile.diagnostics)
-  in
-  assert_bool "FC03 typed bridge diagnostic is located"
-    (contains ~needle:"PASC-P3-E901" rendered);
-  assert_bool "FC03 typed bridge diagnostic is not relabeled"
-    (not (contains ~needle:"PASC-P3-E900" rendered));
-  assert_bool "FC03 typed bridge diagnostic has location"
-    (contains ~needle:"<input>:1:" rendered);
-  assert_bool "FC03 authority path does not fall back"
-    (not (contains ~needle:"residual-scanner" rendered))
+  assert_equal ~msg:"doubled-header FC03 compiles through the general route"
+    true
+    (Option.is_some public.Cabol_backend.Compile.artifacts);
+  artifact_equal "public near-miss FC03 equals parsed-program baseline"
+    (artifact_of_outcome "legacy near-miss FC03" legacy)
+    (artifact_of_outcome "public near-miss FC03" public)
 
 let test_public_fc03_same_name_non_candidates _ =
   let assert_matches label source =

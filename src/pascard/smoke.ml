@@ -470,29 +470,41 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
          compile_program, so the program reads the ScriptContext and refuses a
          non-Spending purpose. It imposes no condition of its own. *)
       Cabol_backend.Residual_sc_pred.compile_accept_all ()
-  | Lower.Redeemer { message; sha256; signers } ->
-      let digest =
-        Option.map
-          (fun hex ->
-            (* Hex is validated here rather than in the grammar so the error
-               names the policy, not the token. *)
-            let n = String.length hex in
-            if n mod 2 <> 0 then invalid_arg
-              "PasCard: require-tx-redeemer-sha256 digest has odd length";
-            Bytes.init (n / 2) (fun i ->
-                Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
-          sha256
-      in
-      (* Same names the line-scanner route used, so the structured route
-         emits a byte-identical artifact. The lowering IS the same -- both
-         build the same Fragment legs -- so a differing artifact here would be
-         a naming artefact masquerading as independent lowering, and would
-         pollute the one signal that tracks real frontend independence. *)
-      Cabol_backend.Residual_sc_pred.compile_redeemer_legs
-        ~scope_name:"pascard-fc02-redeemer" ~accept_site:"fc02-accept"
-        ~signer_site:"fc02-signer"
-        ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
-        ?message ?digest ~signers ()
+  | Lower.Redeemer { message; sha256; signers } -> (
+      (* Hex is validated here rather than in the grammar so the error names
+         the policy, not the token. adv0821 S6: validation returns a located
+         diagnostic instead of raising — the public [compile_program] must
+         never raise on bad input, and the old route escaped as raw
+         [Invalid_argument]/[Failure("int_of_string")] on odd-length and
+         non-hex digests alike. *)
+      match Option.bind sha256 (fun hex -> Residual_line_dsl.decode_hex hex) with
+      | None when sha256 <> None ->
+          {
+            artifacts = None;
+            diagnostics =
+              [
+                Diagnostic.error ~code:"PC-LOWER"
+                  ~message:
+                    (Printf.sprintf
+                       "PasCard lower: require-tx-redeemer-sha256 digest %S is \
+                        not valid hex (expected an even number of hexadecimal \
+                        digits)"
+                       (Option.value sha256 ~default:""))
+                  ~language_id ~origin:Diagnostic.Lowering ();
+              ];
+          }
+      | digest ->
+          (* Same names the line-scanner route used, so the structured route
+             emits a byte-identical artifact. The lowering IS the same -- both
+             build the same Fragment legs -- so a differing artifact here
+             would be a naming artefact masquerading as independent lowering,
+             and would pollute the one signal that tracks real frontend
+             independence. *)
+          Cabol_backend.Residual_sc_pred.compile_redeemer_legs
+            ~scope_name:"pascard-fc02-redeemer" ~accept_site:"fc02-accept"
+            ~signer_site:"fc02-signer"
+            ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
+            ?message ?digest ~signers ())
   | Lower.Minting { authority; mints_one } ->
       (* Same names the line-scanner route used, for the same reason as the
          redeemer legs: the lowering is identical, so the artifact must be. *)
@@ -512,280 +524,16 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
          by [with ctx.script as … do], is the gate. *)
       Script_record.compile ~purpose ~target ~redeemer ~gated ~signer ~validity ()
 
-module Typed_surface = Pascore
-module Typed_bridge = Surface_bridge
-
-type typed_admission_error = {
-  code : string;
-  span : Surface_ast.span;
-  message : string;
-}
-
-let typed_admission_error ?(code = "PASC-P3-E910") span message =
-  Error { code; span; message }
-
-let surface_loc (span : Surface_ast.span) : Diagnostic.loc =
-  {
-    filename = span.filename;
-    line_start = span.start_pos.line;
-    line_end = span.end_pos.line;
-    col_start = span.start_pos.column;
-    col_end = span.end_pos.column;
-  }
-
-let typed_admission_diagnostic (error : typed_admission_error) : Diagnostic.t =
-  Diagnostic.error ~code:error.code ~message:error.message
-    ~primary:(surface_loc error.span) ~origin:Diagnostic.Typing ~language_id ()
-
-let typed_bridge_diagnostics (error : Typed_bridge.error) : Diagnostic.t list =
-  match error with
-  | Typed_bridge.Diagnostics diagnostics ->
-      List.map
-        (fun (diagnostic : Surface_ast.diagnostic) ->
-          let notes =
-            match diagnostic.related with
-            | None -> []
-            | Some related ->
-                [ Printf.sprintf "related location: %s:%d:%d"
-                    related.filename related.start_pos.line
-                    related.start_pos.column ]
-          in
-          Diagnostic.error ~code:diagnostic.code ~message:diagnostic.message
-            ~primary:(surface_loc diagnostic.primary) ~notes
-            ~origin:Diagnostic.Typing ~language_id ())
-        diagnostics
-  | Typed_bridge.Parse_error { filename; message } ->
-      [ Diagnostic.error ~code:"PASC-P3-E901"
-          ~message:(Printf.sprintf "typed bridge parse failed: %s" message)
-          ~notes:[ Printf.sprintf "bridge filename: %s" filename ]
-          ~origin:Diagnostic.Typing ~language_id () ]
-
-let host_int label span value =
-  if Z.sign value < 0 then
-    typed_admission_error ~code:"PASC-P3-E911" span
-      (Printf.sprintf "%s must be non-negative" label)
-  else if not (Z.fits_int value) then
-    typed_admission_error ~code:"PASC-P3-E912" span
-      (Printf.sprintf "%s is outside the host integer domain" label)
-  else Ok (Z.to_int value)
-
-let extract_typed_fc01 (program : Typed_surface.program) :
-    (Lower.cardano_plan, typed_admission_error) result =
-  let fail ?(code = "PASC-P3-E910") span message =
-    typed_admission_error ~code span message
-  in
-  let program_span = program.span in
-  if String.lowercase_ascii program.name <> "canonicalclaim" then
-    fail program.name_span
-      "typed FC01 admission expected program identity CanonicalClaim"
-  else if program.types <> [] then
-    fail program_span "typed FC01 admission does not permit nominal declarations"
-  else if program.declarations <> [] then
-    fail program_span "typed FC01 admission does not permit top-level declarations"
-  else if program.purpose <> None then
-    fail program_span "typed FC01 admission requires the unqualified purpose shape"
-  else
-    match program.parameters, program.body with
-    | [ context ],
-      [ Typed_surface.Require
-          (Typed_surface.Signed_by
-             (Typed_surface.Payment_key_hash_literal (signer, _)), _);
-        Typed_surface.Require
-          (Typed_surface.Validity_starts_at_or_after
-             (Typed_surface.Posix_time_literal (deadline, deadline_span)), _);
-        Typed_surface.Require
-          (Typed_surface.Value_paid_to_at_least
-             (Typed_surface.Payment_key_hash_literal (address, address_span),
-              Typed_surface.Lovelace_literal (amount, amount_span)), _);
-        Typed_surface.Accept _ ] ->
-        if not context.immutable then
-          fail context.declaration_span
-            "typed FC01 ScriptContext parameter must be immutable"
-        else if context.typ <> Typed_surface.Scalar Typed_surface.ScriptContext then
-          fail context.declaration_span
-            "typed FC01 admission requires exactly one ScriptContext parameter"
-        else if not (String.equal signer address) then
-          fail address_span
-            (Printf.sprintf
-               "typed FC01 signer %S and paid-to address %S must agree" signer
-               address)
-        else
-          (match host_int "validity lower bound" deadline_span deadline with
-          | Error error -> Error error
-          | Ok deadline -> (
-              match host_int "paid Lovelace amount" amount_span amount with
-              | Error error -> Error error
-              | Ok amount ->
-                  Ok
-                    (Lower.Scalar
-                       { signers = [ signer ]; deadline = Some deadline;
-                         paid = Some (address, amount) })))
-    | [ context ], _ ->
-        fail program_span
-          (Printf.sprintf
-             "typed FC01 admission requires one immutable ScriptContext parameter and \
-              exactly four statements (signed-by, validity, paid-to, accept); \
-              got parameter %S and an unexpected typed body shape"
-             context.spelling)
-    | _ ->
-        fail program_span
-          "typed FC01 admission requires exactly one immutable ScriptContext parameter"
-
-let extract_typed_fc03 (program : Typed_surface.program) :
-    (Lower.cardano_plan, typed_admission_error) result =
-  let fail ?(code = "PASC-P3-E910") span message =
-    typed_admission_error ~code span message
-  in
-  let program_span = program.span in
-  if String.lowercase_ascii program.name <> "canonicalthreshold" then
-    fail program.name_span
-      "typed FC03 admission expected program identity CanonicalThreshold"
-  else if program.types <> [] then
-    fail program_span "typed FC03 admission does not permit nominal declarations"
-  else if program.declarations <> [] then
-    fail program_span "typed FC03 admission does not permit top-level declarations"
-  else if program.purpose <> None then
-    fail program_span "typed FC03 admission requires the unqualified purpose shape"
-  else
-    match program.parameters, program.body with
-    | [ context ],
-      [ Typed_surface.Require
-          (Typed_surface.Signer_count_at_least
-             ( Typed_surface.Integer_literal (threshold, threshold_span),
-               [ Typed_surface.Payment_key_hash_literal (a1, a1_span);
-                 Typed_surface.Payment_key_hash_literal (a2, a2_span);
-                 Typed_surface.Payment_key_hash_literal (a3, a3_span) ] ), _);
-        Typed_surface.Accept _ ] ->
-        if not context.immutable then
-          fail context.declaration_span
-            "typed FC03 ScriptContext parameter must be immutable"
-        else if context.typ <> Typed_surface.Scalar Typed_surface.ScriptContext then
-          fail context.declaration_span
-            "typed FC03 admission requires exactly one ScriptContext parameter"
-        else if not (Z.equal threshold (Z.of_int 2)) then
-          fail threshold_span "typed FC03 admission requires threshold 2"
-        else if not (String.equal a1 "a1") then
-          fail a1_span "typed FC03 first authorized signer must be spelled a1"
-        else if not (String.equal a2 "a2") then
-          fail a2_span "typed FC03 second authorized signer must be spelled a2"
-        else if not (String.equal a3 "a3") then
-          fail a3_span "typed FC03 third authorized signer must be spelled a3"
-        else (
-          match host_int "signer threshold" threshold_span threshold with
-          | Error error -> Error error
-          | Ok threshold ->
-              Ok (Lower.Threshold { threshold; authorized = [ a1; a2; a3 ] }))
-    | [ context ], _ ->
-        fail program_span
-          (Printf.sprintf
-             "typed FC03 admission requires one immutable ScriptContext parameter and \
-              exactly two statements (signer-count-at-least, accept); \
-              got parameter %S and an unexpected typed body shape"
-             context.spelling)
-    | _ ->
-        fail program_span
-          "typed FC03 admission requires exactly one immutable ScriptContext parameter"
-
-let wirth_lexer_envelope ~(program_name : string) (source : string) =
-  let lexbuf = Lexing.from_string source in
-  let rec next_non_newline () =
-    match Lexer.token lexbuf with
-    | Parser.NEWLINE -> next_non_newline ()
-    | token -> token
-  in
-  let lexer_envelope =
-    try
-      match next_non_newline () with
-      | Parser.PROGRAM -> (
-          match Lexer.token lexbuf with
-          | Parser.IDENT name
-            when String.equal (String.lowercase_ascii name)
-                   (String.lowercase_ascii program_name) ->
-              (match Lexer.token lexbuf with
-              | Parser.SEMI -> (
-                  match next_non_newline () with
-                  | Parser.BEGIN_KW -> true
-                  | Parser.SEMI ->
-                      (match next_non_newline () with
-                      | Parser.BEGIN_KW -> true
-                      | _ -> false)
-                  | _ -> false)
-              | _ -> false)
-          | _ -> false)
-      | _ -> false
-    with Lexer.Error _ -> false
-  in
-  lexer_envelope
-
-let canonical_legacy_metadata_ok (prog : Ast.program) =
-  prog.params = [ "ctx" ]
-  && prog.purpose = None
-  && prog.spending_view = None
-  && prog.redeemer = None
-  && prog.schema = None
-  && prog.types = []
-  && prog.functions = []
-
-let canonical_claim_candidate (source : string) (prog : Ast.program) =
-  wirth_lexer_envelope ~program_name:"CanonicalClaim" source
-  && String.equal (String.lowercase_ascii prog.name) "canonicalclaim"
-  && canonical_legacy_metadata_ok prog
-  &&
-  match Lower.lower_program prog with
-  | Ok
-      (Lower.Cardano
-        (Lower.Scalar
-          { signers = [ "ben" ]; deadline = Some 1000;
-            paid = Some ("ben", 40) })) ->
-      true
-  | _ -> false
-
-let canonical_threshold_candidate (source : string) (prog : Ast.program) =
-  wirth_lexer_envelope ~program_name:"CanonicalThreshold" source
-  && String.equal (String.lowercase_ascii prog.name) "canonicalthreshold"
-  && canonical_legacy_metadata_ok prog
-  &&
-  match Lower.lower_program prog with
-  | Ok
-      (Lower.Cardano
-        (Lower.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) ->
-      true
-  | _ -> false
-
-let compile_typed_cardano ?purpose source (parsed : Ast.program)
-    (extract : Typed_surface.program ->
-      (Lower.cardano_plan, typed_admission_error) result) :
-    Compile.compile_outcome =
-  match Typed_bridge.of_string source with
-  | Error error ->
-      { artifacts = None;
-        diagnostics = typed_bridge_diagnostics error }
-  | Ok typed -> (
-      match extract typed with
-      | Error error ->
-          { artifacts = None; diagnostics = [ typed_admission_diagnostic error ] }
-      | Ok plan ->
-          if
-            effective_purpose ?purpose parsed
-            <> Some Cabol_kernel.Script_context.Spending
-          then
-            {
-              artifacts = None;
-              diagnostics =
-                [ Diagnostic.error ~code:"PC-LOWER"
-                    ~message:
-                      "PasCard lower: canonical residual Cardano predicates require effective purpose Some Spending"
-                    ~language_id ~origin:Diagnostic.Lowering () ];
-            }
-          else compile_cardano_plan plan)
-
-let compile_typed_fc01 ?purpose source (parsed : Ast.program) :
-    Compile.compile_outcome =
-  compile_typed_cardano ?purpose source parsed extract_typed_fc01
-
-let compile_typed_fc03 ?purpose source (parsed : Ast.program) :
-    Compile.compile_outcome =
-  compile_typed_cardano ?purpose source parsed extract_typed_fc03
+(* adv0821 S3: the typed-surface FC01/FC03 fast-path dispatch used to live
+   here — [extract_typed_fc01]/[extract_typed_fc03] (admission of the exact
+   fixture literals ben/1000/40 and 2-of-a1,a2,a3), [wirth_lexer_envelope],
+   the candidate predicates, and [compile_typed_fc01]/[compile_typed_fc03].
+   It was a recognizer keyed on literal fixture VALUES tried BEFORE the
+   general compiler. The general route provably compiles the same shapes to
+   byte-identical artifacts (same [Lower] plan, same [compile_cardano_plan]
+   tail), so the dispatch — and with it this fixture-value matching — is
+   deleted; the typed surface itself remains tested in
+   [test_p3_surface_core] and drives the V2 route via [Canonical_v2]. *)
 
 (** Map the source-declared target onto the backend's spelling. *)
 let backend_target_of (t : Ast.target_version) : Backend_config.target =
@@ -881,62 +629,53 @@ let compile_program ?config ?purpose (prog : Ast.program) :
                 }
               else compile_cardano_plan plan))
 
-let rec has_cardano_expr = function
-  | Ast.Cardano _ -> true
-  | Ast.Not inner -> has_cardano_expr inner
-  | Ast.Eq (a, b)
-  | Ast.Ne (a, b)
-  | Ast.Lt (a, b)
-  | Ast.Le (a, b)
-  | Ast.Add (a, b) ->
-      has_cardano_expr a || has_cardano_expr b
-  | Ast.Call (_, args) -> List.exists has_cardano_expr args
-  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ | Ast.Context_redeemer _
-  | Ast.When_arm _ ->
-      false
-
-let rec has_cardano_predicate = function
-  | Ast.Require_cardano _ -> true
-  | Ast.Require (e, _) -> has_cardano_expr e
-  | Ast.If (c, then_branch, else_branch) ->
-      has_cardano_expr c
-      || has_cardano_predicate then_branch
-      || has_cardano_predicate else_branch
-  | Ast.Seq (first, rest) ->
-      has_cardano_predicate first || has_cardano_predicate rest
-  | Ast.Let (_, e, body) -> has_cardano_expr e || has_cardano_predicate body
-  | Ast.Narrow { nw_body; _ } -> has_cardano_predicate nw_body
-  | Ast.Case { scrut; arms; default; _ } ->
-      has_cardano_expr scrut
-      || List.exists (fun (_, body) -> has_cardano_predicate body) arms
-      || has_cardano_predicate default
-  | Ast.Call_stmt (_, args) -> List.exists has_cardano_expr args
-  | Ast.Accept | Ast.Reject _ | Ast.RequireLovelaceLeq _ | Ast.RequireValueLeq _
-    ->
-      false
-
 let compile_parsed_source ?config ?purpose (src : string)
     (prog : Ast.program) : Compile.compile_outcome =
-  if canonical_claim_candidate src prog then compile_typed_fc01 ?purpose src prog
-  else if canonical_threshold_candidate src prog then
-    compile_typed_fc03 ?purpose src prog
-  else
-    match Recovery_vault.compile_checked_source src with
-    | Ok compiled -> { artifacts = Some compiled.artifact.backend; diagnostics = [] }
-    | Error _ when not (has_cardano_predicate prog.body) ->
-        compile_program ?config ?purpose prog
-    | Error _ ->
-        (match Residual_sc_surface.classify ?purpose src with
-         | Residual_sc_surface.Classified_error (msg, line) ->
-             Residual_sc_surface.error_outcome ?line msg
-         | Residual_sc_surface.Classified_residual
-             (Backend_artifacts.Fixture_residual, legs) ->
-             Residual_sc_surface.compile_legs
-               ~residual_mode:Backend_artifacts.Fixture_residual legs
-         | Residual_sc_surface.Classified_residual
-             ((Backend_artifacts.Residual | Backend_artifacts.Host_fold), _)
-         | Residual_sc_surface.Classified_not_residual ->
-             compile_program ?config ?purpose prog)
+  (* adv0821 S3 (dispatch honesty): the general compiler route gets FIRST
+     refusal. [compile_program] is the arbiter of what PasCard accepts — it
+     owns the grammar's lowering and its diagnostics — so it runs before the
+     contract-specific routes below, and its diagnostics are never replaced
+     by a fast-path's opinion.
+
+     Equivalences that make the reorder behavior-preserving on the shapes the
+     old fixture-first dispatch used to win:
+     - the canonical FC01/FC03 shapes lower to exactly the [Lower.Scalar] /
+       [Lower.Threshold] plans the old candidate predicates demanded, and
+       the typed route and the general route finish in the same
+       [compile_cardano_plan] call on the same plan, so the general route
+       serves them directly with byte-identical artifacts (pinned by the
+       PC-ID-02 canonical/legacy agreement tests). The typed fast-path
+       dispatch on literal fixture values is deleted, not reordered.
+     - the residual line-DSL shapes compile through the same
+       [Residual_sc_pred] builders on both routes, and remain reachable
+       through [compile_source]'s parse-error branch (the line DSL and its
+       MODE directives are outside the Menhir grammar), so their established
+       diagnostics and stamps survive unchanged there.
+     - the FC05 recovery vault is a contract-specific route for a shape the
+       general lower refuses ("canonical Cardano program permits only
+       require predicates followed by accept"), so it still runs — but only
+     after the general route has refused, never ahead of it. *)
+  match compile_program ?config ?purpose prog with
+  | { artifacts = Some _; _ } as out -> out
+  | { artifacts = None; _ } as general_out -> (
+      (* The general compiler refused; its diagnostics stay primary. The
+         recovery vault may still compile the one shape it owns. When it
+         also refuses, the residual scanner's opinion — if it has one — is
+         appended as a SECONDARY diagnostic (it may name the offending
+         residual line more precisely); it never masks the general route's
+         refusal. *)
+      match Recovery_vault.compile_checked_source src with
+      | Ok compiled ->
+          { artifacts = Some compiled.artifact.backend; diagnostics = [] }
+      | Error _ -> (
+          match Residual_sc_surface.classify ?purpose src with
+          | Residual_sc_surface.Classified_error (msg, line) ->
+              let scanner = Residual_sc_surface.error_outcome ?line msg in
+              {
+                general_out with
+                diagnostics = general_out.diagnostics @ scanner.diagnostics;
+              }
+          | _ -> general_out))
 
 (** C01 step 5: parse line-oriented source, then [compile_program].
 
@@ -945,22 +684,68 @@ let compile_source ?config ?purpose ?(surface_version = V1) (src : string) :
     Compile.compile_outcome =
   match surface_version with
   | V2 -> Canonical_v2.compile_source ?config ?purpose src
-  | V1 -> match Parse.of_string src with
-  | Ok prog -> compile_parsed_source ?config ?purpose src prog
-  | Error msg -> (
-      (* Keep the compatibility parser as the precise guard for malformed
-         residual scaffolding and its established diagnostics. *)
-      match Residual_sc_surface.try_compile ?purpose src with
-      | Some out -> out
-      | None ->
-          {
-            artifacts = None;
-            diagnostics =
-              [
-                Diagnostic.error ~code:"PC-PARSE" ~message:msg
-                  ~language_id ~origin:Diagnostic.Parser ();
-              ];
-          })
+  | V1 -> (
+      match Parse.of_string src with
+      | Ok prog -> compile_parsed_source ?config ?purpose src prog
+      | Error msg -> (
+          (* The compatibility scanner is the precise guard for malformed
+             residual scaffolding and its established diagnostics. adv0821
+             review (parse errors replaced by scanner opinion): when BOTH
+             the real grammar and the scanner refuse, the reported error must
+             come from the parser that best matches the failure — a scanner
+             complaint about a line the real grammar ACCEPTS must not mask
+             the grammar's complaint about the line it actually failed on
+             (a real grammar error at line 5 used to be reported as the
+             scanner's "unknown line" at line 3).
+
+             Rule: the scanner's outcome stands when it compiled the source
+             (the line DSL and its MODE directives are outside the Menhir
+             grammar, so that is the scanner's own language), or when its
+             located complaint is at or past the grammar's failure line (the
+             failure is scanner-shaped: the program IS residual DSL and the
+             scanner names the offending leg). When the scanner's complaint
+             is EARLIER than the grammar's failure line, the scanner is
+             objecting to structured source the real grammar owns — the
+             grammar's [PC-PARSE] diagnostic is primary, with the scanner's
+             opinion attached as a note (the grammar divergence stated
+             cheaply rather than papered over). *)
+          let parse_error_outcome ?notes () : Compile.compile_outcome =
+            {
+              artifacts = None;
+              diagnostics =
+                [
+                  Diagnostic.error ~code:"PC-PARSE" ~message:msg ?notes
+                    ~language_id ~origin:Diagnostic.Parser ();
+                ];
+            }
+          in
+          match Residual_sc_surface.try_compile ?purpose src with
+          | Some ({ artifacts = Some _; _ } as out) -> out
+          | Some ({ artifacts = None; diagnostics } as out) -> (
+              let scanner_line =
+                List.find_map
+                  (fun (diagnostic : Diagnostic.t) ->
+                    Option.map
+                      (fun loc -> loc.Diagnostic.line_start)
+                      diagnostic.Diagnostic.primary)
+                  diagnostics
+              in
+              match (Parse.line_number_from_loc msg, scanner_line) with
+              | Some grammar_line, Some scanner_line
+                when scanner_line < grammar_line ->
+                  parse_error_outcome
+                    ~notes:
+                      [
+                        Printf.sprintf
+                          "the residual line-scanner (line %d) also rejects \
+                           this source: %s"
+                          scanner_line
+                          (String.concat "; "
+                             (List.map Diagnostic.to_string diagnostics));
+                      ]
+                    ()
+              | _ -> out)
+          | None -> parse_error_outcome ()))
 
 (** Parse [path] then [compile_program].
 
