@@ -595,13 +595,29 @@ same commit.
 (Address = Constr 0 [Credential, Maybe], Value = Map CurrencySymbol
 (Map TokenName Integer), Interval = Constr 0 [LowerBound, UpperBound]
 with closure booleans, TxInInfo = Constr 0 [TxOutRef, TxOut]), and
-`kernel/sc_fixture.ml` builds chain-shaped fixtures by default. Two FE
-residual walks still decode only the legacy teaching Value form
-`Constr 0 [I lovelace]` and therefore FAIL CLOSED on chain-shaped data:
+`kernel/sc_fixture.ml` builds chain-shaped fixtures by default.
 
-- `src/adabasic/residual.ml` — `compile_tx_outputs_residual_cps` /
-  `project_txout_lovelace_into` (the T12 Tx.Outputs and A1
-  SC.OUTPUTS-sum residuals);
+**PORTED (2026-08-22, AdaBasic lane):** `src/adabasic/residual.ml` —
+`compile_tx_outputs_residual_cps` / `project_txout_lovelace_into` (the
+T12 Tx.Outputs and A1 SC.OUTPUTS-sum residuals; the latter is the
+product route behind `REQUIRE SC_OUTPUTS_SUM >= N` / `FOR EACH o IN
+SC.OUTPUTS`). The walks now decode the real Map Value via a LOCAL
+re-encode of the shared fragment's nested Map-Value walk
+(`project_value_ada_into` mirrors
+`residual_sc_fragment.bounded_value_paid_to_at_least_core`'s symbol/token
+walks primop-for-primop; the fragment itself was NOT reused because its
+beneficiary-filter + Set-dedup semantics do not fit these constructs —
+T12 observes the head output, A1 sums every output, duplicates
+counted). Teaching `Constr 0 [I lovelace]` Value support is DROPPED
+(non-Map Values fail closed at `unMapData`); the adabasic tests were
+migrated fully to chain-shaped (default) contexts and the
+`~value_encoding:Teaching_constr` opt-in survives there only as the
+malformed-Value fail-closed negative test.
+
+Two FE residual walks still decode only the legacy teaching Value form
+`Constr 0 [I lovelace]` and therefore FAIL CLOSED on chain-shaped data
+(both test-only, no non-test callers):
+
 - `src/cardalog/relcore.ml` — `residual_sc_outputs_sum_body` (the
   CardaLog DEF-003 outputs-sum residual);
 - `src/pascard/smoke.ml` — `residual_project_output_lovelace_cps`
@@ -610,11 +626,11 @@ residual walks still decode only the legacy teaching Value form
 Their CEK tests keep anti-theater coverage by evaluating the same
 compiled artifacts against locally built
 `~value_encoding:Teaching_constr` contexts (the encoding survives as an
-opt-in on `to_script_context_data`). Migrating these three walks needs
-FE-lane edits (out of this backend lane's scope): either port them to
-the shared fragment core (preferred — they duplicate it) or re-encode
-them onto the Map Value walk. Until then they are fenced: they reject
-chain-shaped Values rather than mis-reading them.
+opt-in on `to_script_context_data`). Migrating these two walks needs
+FE-lane edits: either port them to the shared fragment core (preferred —
+they duplicate it) or re-encode them onto the Map Value walk the way the
+AdaBasic lane did. Until then they are fenced: they reject chain-shaped
+Values rather than mis-reading them.
 
 ### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin
 
