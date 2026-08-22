@@ -1,3 +1,84 @@
+## 2026-08-21/22 adversarial-review findings S1–S8 — RESOLVED (branch `fix/adv0821`)
+
+The six-agent adversarial deep review
+(`lode/critical-review/adversarial-deep-review-2026-08-21.md`, baseline
+`44348396`) found eight systemic cross-FE issues; none had a prior GAP entry
+(they went from review straight to fixes). All are **RESOLVED** at
+`fix/adv0821` HEAD. Recorded here with commit pointers so the registry stays
+complete; deferred dedups live in `lode/DEBT.md` (DEBT-SURF1/SURF2,
+DEBT-ABAS-1, DEBT-SUB1).
+
+- **ADV-S1 (CRITICAL) — teaching ScriptContext ABI — RESOLVED.** Residual
+  fragment walks (outputs/Address/Credential/Value, inputs/TxInInfo/TxOutRef,
+  valid_range) now decode real Plutus V3 ledger shapes and fail closed;
+  `src/kernel/sc_fixture.ml` emits ledger-shaped fixtures from canonical
+  `Plutus_v3` tags; signatories are derived via canonical `TxInfo` indices
+  everywhere (no raw `~n:8/7/2`). Commits `200bac5b`, `49024595`, `02f18507`,
+  `7edd40d3`, `96d46059`, ABI boundary tests `3a226fe5`, merge `258f1593`.
+  Remaining fence (not a gap): walks cover the fields the bounded policies
+  use; a live-chain conformance corpus is future work.
+- **ADV-S2 (CRITICAL) — PasCard silent signer drop — RESOLVED.** Signer next
+  to `require-mints-one` is refused with a located error naming both
+  requirements (comment/directive/neither variants pinned); the
+  `Invalid_argument` crash on always-accept+signer is now a located
+  diagnostic. Commit `0a3cb13b`.
+- **ADV-S3 (CRITICAL/HIGH) — recognizer/baked-constant dishonesty —
+  RESOLVED.** PasCard general compiler gets first refusal (fixture-value
+  dispatch deleted, ~270 lines; `6466f7b9`); Karda live FC01/FC05 residuals
+  read the deadline from the datum with CLI cross-validation + loud warnings
+  (`b3b92d4c`); AdaBasic FC01 source-stated Beneficiary/Deadline must agree
+  with CLI or refuse (`40a2d736`); CardaLog canonical refusal located +
+  explanatory (`a19d436e`) and `tx_output` multiplicity supported (Set
+  semantics, residual dedups identical outputs, plan JSON reports
+  `supported`; `eeb833a9`, `54b0a1e4`).
+- **ADV-S4 (HIGH) — semantics by comment-substring sniffing — RESOLVED.**
+  Comments are inert everywhere: Karda `MODE` directive + `--mode` flag
+  (`705e673b`), CardaLog `MODE HOST-FOLD.` pragma + dispatch by parsed state
+  (`7aeb8cb7`, `29383962`), AdaBasic/PasCard `MODE` directives via the shared
+  line DSL (`0a3cb13b`, `4a328fe6`).
+- **ADV-S5 (HIGH) — copy-paste forks — PARTIALLY RESOLVED, remainder
+  deferred by design.** Line-DSL core deduplicated into
+  `src/backend/residual_line_dsl.ml` (`0a3cb13b`, `4a328fe6`); AdaBasic pluc
+  harness deduplicated in-FE 765→584 lines (`137307bf`). Flagship-envelope
+  and cross-FE pluc-harness unification deferred as DEBT-SURF1/DEBT-SURF2
+  with migration sketches in `lode/DEBT.md`.
+- **ADV-S6 (HIGH) — exceptions escaping as CLI crashes — RESOLVED.** All
+  review-reproduced crashes fixed: Karda hex `Failure` + missing-file
+  `Sys_error` (`fd202fc8`), PasCard `compile_program` hex raise + E999
+  collapse (`6466f7b9`), CardaLog `Option.get` + int overflow + legacy
+  missing-file (`96342279`, `54b0a1e4`), AdaBasic `invalid_arg` routes
+  wrapped (`39c0a3f6`, `6188b28a`).
+- **ADV-S7 (MEDIUM) — exit codes and honesty signals — RESOLVED.** `cabol
+  batch` exits 1 on any failed file (`cf5bd9a9`); `karda eval` exits 3 on
+  Unsupported, documented (`fd202fc8`); PasCard 5.0s pluc timeout clamp
+  retired, 20s default flows (`ba0a0f6c`); `CABOL_REQUIRE_PLUC=1` makes pluc
+  skips FAIL on pascard+adabasic cost tests (`f7ec48ee`); residual O3
+  forcing disclosed via BE-OPT-FORCE + `effective_optimization` stamp
+  (`061851a6`).
+- **Route-consistency audits (review action 5) — RESOLVED.** `adabasic eval`
+  routes through the compiled artifact (was broken for every accepted
+  policy; `39c0a3f6`); AdaBasic explain reports cannot-determine instead of
+  a fabricated ACCEPT for residual output-walk programs (`6188b28a`);
+  AdaBasic keyhashes hex-decode on every route, source and CLI parity
+  (`39c0a3f6`, `4a328fe6`); CardaLog tx_output Set-vs-bag resolved under
+  ADV-S3.
+- **Substrate follow-ups — RESOLVED.** Interval semantics Plutus-correct
+  (upper-exclusive `before`; closure booleans honored end-to-end; `5ec2deab`,
+  `6fe6387f`); `eval_reference` full arity table + division family with
+  Haskell div/mod semantics (`e9768f33`, `bf85640f`); `Backend_input.purpose`
+  load-bearing, `residual_c01` gated, `purpose_gate` fails closed
+  (`75069b7f`); `CABOL_LEGACY_COMPILE` removed (`cfeb090f`); orphan
+  `named_debruijn.mli` deleted, binder-discipline gap recorded DEBT-SUB1
+  (`77d48632`); source-map writer/reader modules renamed unambiguously
+  (`310976f8`); Karda `narrowing.from_field` uses `Ledger_v3` indices and
+  the reference evaluator implements `&/`, `|/`, `sha256'` (`1637d0f5`,
+  `19a248c5`).
+- **ADV-S8 (MEDIUM) — docs contradict HEAD — RESOLVED 2026-08-22.**
+  LANGUAGE-READINESS Karda status corrected (R5 landed, `d184243a` is an
+  ancestor of HEAD); STATE.md re-trimmed to a living snapshot; kernel/
+  backend/FE packages added to ARCHITECTURE.md; SCRATCH/ gitignored and no
+  receipt depends on it (`b2a1e368`); this registry entry added.
+
 ## 2026-08-11 Wave-12 A-prime — DEFERRED at A0
 
 The bounded A-prime architecture passed a conditional Sol-xhigh gate, and the
@@ -6694,6 +6775,13 @@ are also closed:
 
 No CRITICAL/HIGH/MEDIUM items remain open.
 
+The 2026-08-21 six-agent adversarial review surfaced eight systemic
+cross-FE issues (S1–S8) that had no prior GAP entries; all are RESOLVED
+on branch `fix/adv0821` (2026-08-21/22) — see the dated
+"adversarial-review findings S1–S8 — RESOLVED" section at the top of this
+file for per-finding resolutions and commit pointers, and the ADV-* rows
+in the Resolved Gaps summary.
+
 Recently shipped (was MEDIUM):
 
   - **CPS fused COMPUTE reject guard polarity.** Shipped 2026-06-27
@@ -7363,4 +7451,13 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
 | GAP-L2: No roundtrip testing | 27 roundtrip tests |
 | GAP-L4: No watch mode | find + entr |
 | GAP-L5: Scattered test files | Consolidated to test/ + lode/ |
-</content>
+| ADV-S1: teaching ScriptContext ABI (residual walks/fixtures) | Real Plutus V3 ledger-shape decodes, fail closed; ledger-shaped fixtures (2026-08-21, `fix/adv0821`) |
+| ADV-S2: PasCard silent signer drop next to require-mints-one | Located refusal naming both requirements; crash → located diagnostic (2026-08-21) |
+| ADV-S3: recognizer/baked-constant dishonesty per FE | General compiler first refusal; datum-driven deadlines; source values must agree with CLI; tx_output Set semantics supported (2026-08-21/22) |
+| ADV-S4: semantics by comment-substring sniffing | MODE directives/flags everywhere; comments inert (2026-08-21) |
+| ADV-S5: copy-paste forks across FEs | Line-DSL core shared in cabol.backend; AdaBasic pluc harness deduped; remainder deferred as DEBT-SURF1/SURF2 (2026-08-21) |
+| ADV-S6: exceptions escaping as CLI crashes (4 FEs) | All reproduced crashes fixed with located diagnostics (2026-08-21) |
+| ADV-S7: exit codes / honesty signals lying to CI | batch exit 1; karda eval exit 3 on Unsupported; REQUIRE_PLUC=1; O3 forcing disclosed; timeout clamp retired (2026-08-21) |
+| ADV-S8: docs contradict HEAD | Readiness/STATE/ARCHITECTURE/GAPS refreshed; SCRATCH/ gitignored (2026-08-22) |
+| Route audits: adabasic eval vs compile; explain honesty; keyhash parity | eval routes through compiled artifact; explain cannot-determine (no fabricated ACCEPT); keyhashes hex-decode on every route (2026-08-21) |
+| Interval closure booleans never read; before inclusive | Plutus-correct: upper-exclusive before; closure booleans honored end-to-end (2026-08-21) |
