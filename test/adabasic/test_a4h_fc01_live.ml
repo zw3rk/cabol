@@ -547,11 +547,36 @@ let test_source_specialization_mismatch_refuses _ =
        assert_bool "malformed keyhash literal is a located type refusal"
          (contains (F.error_to_string error) "hexadecimal"))
 
+(* 2026-08-22 adversarial review item 5: a reordered FC01 body refuses with
+   a diagnostic that names the canonical statement order. *)
+let test_reordered_body_names_boundary _ =
+  let reordered =
+    Str.global_replace
+      (Str.regexp_string
+         "REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\nREQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)")
+      "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)\nREQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)"
+      source
+  in
+  (match
+     F.compile_source ~filename ~source:reordered ~beneficiary
+       ~deadline:(Z.of_int 100)
+   with
+   | Ok _ -> assert_failure "reordered FC01 body unexpectedly compiled"
+   | Error error ->
+       assert_equal ~msg:"reordered body code" F.malformed_core
+         error.A.Syntax.code;
+       let text = F.error_to_string error in
+       assert_bool "names the canonical first REQUIRE"
+         (contains text "first REQUIRE must be SIGNER_PRESENT(TxSigners,");
+       assert_bool "says reordering is unsupported"
+         (contains text "reordering is not supported by this route"))
+
 let suite =
   "a4h-fc01-live" >::: [
     "source-specialization-flows" >:: test_source_specialization_flows;
     "source-specialization-mismatch-refuses"
     >:: test_source_specialization_mismatch_refuses;
+    "reordered-body-names-boundary" >:: test_reordered_body_names_boundary;
     "live-matrix" >:: test_live_matrix;
     "checked-boundary" >:: test_checked_boundary;
     "artifacts-and-evidence" >:: test_artifacts_and_evidence;

@@ -747,6 +747,40 @@ let test_measurement_same_artifact _ =
     (F.Cost_unavailable "accepting cost only; runtime was Failure")
     rejecting_measurement.execution_cost
 
+(* 2026-08-22 adversarial review item 5: near-miss refusals NAME the
+   canonical DNF boundary (pinned order AB, AC, BC) instead of a generic
+   "not canonical" complaint, so a semantically-equivalent reorder is
+   understood as a pinned-order refusal. *)
+let test_dnf_near_miss_messages _ =
+  let expect_boundary label altered =
+    match
+      F.compile_source ~filename ~source:altered ~signer_a:a ~signer_b:b
+        ~signer_c:c
+    with
+    | Ok _ -> assert_failure (label ^ ": reordered DNF unexpectedly compiled")
+    | Error error ->
+        assert_equal ~msg:label F.malformed_core error.A.Syntax.code;
+        let text = F.error_to_string error in
+        assert_bool (label ^ ": names the canonical DNF order")
+          (contains text "(A AND B) OR (A AND C) OR (B AND C)");
+        assert_bool (label ^ ": says reordering is unsupported")
+          (contains text "reordering")
+  in
+  (* disjunct reorder: AB OR BC OR AC *)
+  expect_boundary "reordered disjuncts"
+    (Str.global_replace
+       (Str.regexp_string
+          "(TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerC)) OR (TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerC))")
+       "(TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerC)) OR (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerC))"
+       source);
+  (* swapped AND operands inside the first pair: (B AND A) *)
+  expect_boundary "swapped AND operands"
+    (Str.global_replace
+       (Str.regexp_string
+          "(TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerB))")
+       "(TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerA))"
+       source)
+
 let suite =
   "a4g-fc03-live" >::: [
     "checked-shape-and-formatter" >:: test_checked_shape_and_formatter;
@@ -755,6 +789,7 @@ let suite =
     "configuration-rejects-empty-and-duplicates" >:: test_configuration_rejects_empty_and_duplicates;
     "canonical-envelope-rejections" >:: test_canonical_envelope_rejections;
     "checked-boundary-rejection-matrix" >:: test_checked_boundary_rejection_matrix;
+    "dnf-near-miss-messages" >:: test_dnf_near_miss_messages;
     "bounded-malformed-context-matrix" >:: test_bounded_malformed_context_matrix;
     "checked-core-policy-source-identity" >:: test_checked_core_policy_and_source_identity;
     "artifact-is-live-residual" >:: test_artifact_is_live_residual;

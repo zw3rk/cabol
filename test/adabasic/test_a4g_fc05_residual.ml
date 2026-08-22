@@ -1301,7 +1301,33 @@ let test_all_size_ceilings _ =
       ("Cancel", cancel, 400, 400,
        spending_context ~signatories:["custodian"] []) ]
 
+(* 2026-08-22 adversarial review item 5: reordered Claim REQUIREs refuse
+   with a diagnostic that names the canonical REQUIRE order. *)
+let test_require_order_near_miss_message _ =
+  let reordered =
+    Str.global_replace
+      (Str.regexp_string
+         "REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)\nREQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)")
+      "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)\nREQUIRE TRANSACTION_SIGNED_BY(Beneficiary)"
+      source
+  in
+  let error = compile_claim_error reordered in
+  assert_equal F.malformed_core error.A.Syntax.code;
+  let text = F.error_to_string error in
+  let includes needle =
+    let rec scan i =
+      i + String.length needle > String.length text
+      || (String.sub text i (String.length needle) = needle)
+      || scan (i + 1)
+    in
+    scan 0
+  in
+  assert_bool "names the canonical REQUIRE order"
+    (includes "TRANSACTION_SIGNED_BY(Beneficiary),");
+  assert_bool "says reordering is unsupported" (includes "reordering")
+
 let suite = "a4g-fc05-residual" >::: [
+  "require-order-near-miss-message" >:: test_require_order_near_miss_message;
   "claim same artifact" >:: test_claim_same_artifact;
   "source bound" >:: test_bound_is_source_bound;
   "cancel separate" >:: test_cancel_is_separate;

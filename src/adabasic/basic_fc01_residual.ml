@@ -155,15 +155,26 @@ let same_binding (left : Core.binding) (right : Core.binding) =
   && same_type left.Core.typ right.Core.typ
   && left.Core.span = right.Core.span
 
+(* 2026-08-22 adversarial review item 5: near-miss refusals name the
+   canonical operand, so a user whose (semantically equivalent) reorder or
+   substitution is refused understands which boundary fired. *)
 let name_operand expected (expression : Core.expr) =
   match expression.Core.node with
   | Core.Name actual when same_binding actual expected -> Ok ()
   | Core.Name _ ->
       error_at expression.Core.span malformed_core
-        "FC01 intrinsic operand is a foreign checked binding"
+        (Printf.sprintf
+           "FC01 intrinsic operand must be the canonical parameter %s in \
+            this position (the FC01 shape is pinned; substitution and \
+            reordering are not supported by this route)"
+           expected.Core.declared_name)
   | _ ->
       error_at expression.Core.span malformed_core
-        "FC01 intrinsic operand must be a visible parameter name"
+        (Printf.sprintf
+           "FC01 intrinsic operand must be the visible parameter %s (the \
+            FC01 shape is pinned; literals other than the stated-value forms \
+            are not supported here)"
+           expected.Core.declared_name)
 
 let parameter_at validator index name typ =
   match List.nth_opt validator.Core.parameters index with
@@ -285,7 +296,10 @@ let exact_body contract validator parameters =
             beneficiary_operand beneficiary_parameter signer
         | _ ->
             error_at signer.Core.span malformed_core
-              "FC01 first REQUIRE must be SIGNER_PRESENT(TxSigners, Beneficiary)"
+              "FC01 first REQUIRE must be SIGNER_PRESENT(TxSigners, \
+               Beneficiary) — or a 56-hex literal in the beneficiary \
+               position (canonical order; reordering is not supported by \
+               this route)"
       in
       let* source_deadline =
         match validity.Core.node with
@@ -294,7 +308,10 @@ let exact_body contract validator parameters =
             deadline_operand deadline_parameter deadline
         | _ ->
             error_at validity.Core.span malformed_core
-              "FC01 second REQUIRE must be VALIDITY_STARTS_AT_OR_AFTER"
+              "FC01 second REQUIRE must be \
+               VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline) — or \
+               an integer posix-ms literal in the deadline position \
+               (canonical order; reordering is not supported by this route)"
       in
       Ok
         ( { decoder = contract.Core.span; signer = signer_span;
@@ -302,7 +319,9 @@ let exact_body contract validator parameters =
           { beneficiary = source_beneficiary; deadline = source_deadline } )
   | _ ->
       error_at validator.Core.span malformed_core
-        "FC01 body must be exactly signer REQUIRE, validity REQUIRE, ACCEPT"
+        "FC01 body must be exactly signer REQUIRE, then validity REQUIRE, \
+         then ACCEPT (canonical order; reordering, adding, or removing \
+         statements is not supported by this route)"
 
 let specialize_error = "ABAS-A4H-FC01-SPECIALIZATION"
 
