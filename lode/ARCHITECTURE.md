@@ -1,6 +1,8 @@
 # CABOL Architecture
 
-> Last updated: 2026-06-25
+> Last updated: 2026-08-22 (kernel/backend/FE packages added to the module
+> inventory — they are ~70% of `src/`; single `compile_from_cps` lowering
+> path recorded after the legacy pipeline removal)
 >
 > For a broader engineer handoff (tooling, worktrees/branches, and
 > **reusing the CPS/UPLC substrate for a second frontend**), see
@@ -38,14 +40,15 @@ CABOL Source (.cabol)
       │    │   (src/cps/field_analysis.ml, field_resolver.ml)
       │    ├─ CPS Optimize ─── Dead code, constant folding, inlining
       │    │   (src/cps/optimize.ml)
-      │    ├─ UPLC Codegen ─── CPS → UPLC term generation
-      │    │   (src/uplc/codegen_textual.ml)
-      │    ├─ UPLC Validate ── Free variable detection, structural checks
-      │    │   (src/uplc/structural_validator.ml — runs BEFORE optimization)
-      │    ├─ UPLC Optimize ── Dead binding elimination, force-delay, beta reduction
-      │    │   (src/uplc/optimize.ml)
-      │    └─ Output ──────── .uplc text + .uplc.map source map
-      │        (src/uplc/uplc_pp.ml, source_map_v3.ml, span_final_complete.ml)
+      │    └─ Backend ─────── Single lowering path: Cabol_backend.compile_from_cps
+      │        (src/backend/compile.ml) drives, via src/uplc/:
+      │        UPLC Codegen (codegen_textual.ml) → UPLC Validate
+      │        (structural_validator.ml, runs BEFORE optimization) →
+      │        UPLC Optimize (optimize.ml) → Output: .uplc text +
+      │        .uplc.map source map (uplc_pp.ml, source_map_v3.ml,
+      │        span_final_complete.ml).
+      │        The CABOL_LEGACY_COMPILE=1 parallel pipeline was removed
+      │        (2026-08-21): every compile runs backend diagnostics.
       │
       └─ MIDNIGHT-ZKIR-V1
            ├─ Midnight validation / privacy analysis
@@ -88,6 +91,39 @@ backend lowers it:
   value fails in `proof-setup`, and neither path silently truncates or
   becomes an on-chain rejection.
 
+## Language-Family Substrate (shared by CABOL and the four FEs)
+
+CABOL proper and the four family frontends (PasCard, AdaBasic, Karda,
+CardaLog) share one lowering substrate. Every FE lowers through:
+
+```
+FE source (.pas/.bas/.kar/.clog family sources)
+  │
+  ├─ FE parser/checker ── located surface parser + language-owned typed IR
+  │   (src/pascard/, src/adabasic/, src/karda/, src/cardalog/)
+  │
+  ├─ Residual fragments ─ shared ScriptContext walk builders with REAL
+  │   Plutus V3 ledger-shape decodes (outputs/Address/Credential/Value,
+  │   inputs/TxInInfo/TxOutRef, valid_range with closure booleans),
+  │   fail-closed, signatories via canonical Plutus_v3.TxInfo indices
+  │   (src/backend/residual_sc_fragment.ml, residual_sc_pred.ml,
+  │   residual_c01.ml — purpose-gated; residual_line_dsl.ml — shared
+  │   line-DSL core; FE residual wrappers are thin)
+  │
+  ├─ Kernel ───────────── shared AST/interval/schema/value/sc predicates
+  │   + ledger-shaped ScriptContext fixtures (src/kernel/)
+  │
+  └─ Backend ──────────── CPS builder → compile_from_cps → UPLC + map
+      (src/backend/cps_builder.ml, compile.ml — same single lowering
+      path as CABOL proper, incl. eval_reference observational eval)
+```
+
+Signer+mint composition is a **per-FE surface policy** (intentional):
+PasCard refuses signer+mint mixes ("minting predicates compose with each
+other only"); CardaLog conjoins a signer leg under the minting purpose
+(FC03) with both legs enforced. Readiness/claim boundaries:
+[`language-family/LANGUAGE-READINESS.md`](./language-family/LANGUAGE-READINESS.md).
+
 ## Module Inventory
 
 ### Core Libraries
@@ -97,10 +133,41 @@ backend lowers it:
 | `cabol.common` | `src/common/` | ast, ast_pp, source_map, type_expansion, optimization_level, cip57 | Shared types and AST |
 | `cabol.parser` | `src/parser/` | lexer, parser, parse, hierarchy_builder, error_report, syntax_helper | Frontend parsing |
 | `cabol.cps` | `src/cps/` | cps_ast, cps_pp, transform, transform_expr, transform_validate, transform_perform, transform_evaluate, transform_context, transform_utils, transform_perf, transform_error, cps_validator, optimize, field_analysis, field_resolver, add_locations_enhanced, redefines_types, redefines_utils | CPS transformation |
-| `cabol.uplc` | `src/uplc/` | uplc_ast, uplc_pp, codegen_textual, structural_validator, optimize, cse, validator, source_map_v3, span_final_complete, span_tree_enhanced, span_flatten_stack, position_tracker, vlq_encoder, list_helpers | UPLC backend |
+| `cabol.uplc` | `src/uplc/` | uplc_ast, uplc_pp, codegen_textual, structural_validator, optimize, cse, validator, source_map_v3 (writer), span_final_complete, span_tree_enhanced, span_flatten_stack, position_tracker, vlq_encoder, list_helpers | UPLC backend |
 | `cabol.validation` | `src/validation/` | validator, type_checker | Semantic validation |
 | `cabol.preprocessor` | `src/preprocessor/` | preprocessor, preprocessor_cache | COPY/REPLACE preprocessing |
 | `cabol.lsp` | `src/lsp/` | cabol_lsp_server, lsp_utils, diagnostics, lsp_protocol, lsp_state, lsp_folding, document_manager, compile_helper, lsp_inlay, lsp_rename, lsp_semantic_tokens, lsp_code_actions, lsp_workspace, lsp_settings, lsp_types, lsp_logger | Language server |
+
+### Substrate (kernel + backend — shared by CABOL and all four FEs)
+
+| Library | Directory | Key Modules | Purpose |
+|---------|-----------|-------------|---------|
+| `cabol.kernel` | `src/kernel/` | kernel, script_context, purpose_view, spending, interval, bounds, credential, value, schema, types, data_project, rejection, sc_predicates (host-side, real-shape decodes), sc_fixture (ledger-shaped fixture Data from canonical `Plutus_v3` tags) | Shared language-family kernel: ScriptContext views, Plutus-correct intervals (upper-exclusive `before`, closure booleans honored), value/credential primitives, fixtures |
+| `cabol.backend` | `src/backend/` | compile (`compile_from_cps` — the single lowering path), backend_input (purpose is load-bearing), backend_config, backend_artifacts, diagnostic, cps_builder, purpose_gate (fails closed), residual_sc_fragment (real-ABI residual walks), residual_sc_pred, residual_c01 (purpose-gated), residual_list_rec, residual_line_dsl (shared FE line-DSL core), eval_reference (full arity table + division family + bitwise/bytes/hash builtins), source_map_v3_reader, source_map_v3, mock | CPS → UPLC lowering, residual fragments, diagnostics, observational evaluation |
+| `cabol.family_evidence` | `src/family_evidence/` | cabol_family_evidence | Shared family evidence emission (cell census) |
+
+### Family Frontends (thin over the substrate)
+
+| Library | Directory | Purpose |
+|---------|-----------|---------|
+| `cabol.pascard` | `src/pascard/` (26 modules) | Pascal-shaped product FE: Menhir + RD parsers, PasCore typed IR, definite assignment (`assign.ml`), `host_codec`/`host_eval`, flagship surfaces (canonical_v2, recovery_vault, vesting_portfolio), general compiler tried FIRST (fixture route only after general refusal), `MODE` directive via shared line DSL |
+| `cabol.adabasic` | `src/adabasic/` (40 modules) | BASIC-shaped FE: located parser stack, `basic_check` (definite-assignment/unreachable), BasicCore IR, FC01/FC03/FC05 canonical routes (source-stated policy values must agree with CLI), eval through the compiled artifact, one shared pluc harness |
+| `cabol.karda` | `src/karda/` (33 modules) | Array-language FE: typed Array IR, FC01/FC03/FC05 plans, live residuals read the deadline from the datum, `MODE` directive + `--mode` flag (tabular dialect removed — R5; `table.ml` deleted) |
+| `cabol.cardalog` | `src/cardalog/` (36 modules) | Datalog-shaped FE: Tarjan SCC stratification, fail-closed NAF, bounded saturation, `MODE HOST-FOLD.` pragma + dispatch by parsed state, `tx_output` Set semantics (residual dedups identical outputs; plan JSON reports the limitation as `supported`) |
+
+### Test Layout
+
+| Directory | Contents |
+|-----------|----------|
+| `test/kernel`, `test/backend` | Substrate unit tests (incl. residual-SC-fragment ABI boundary tests) |
+| `test/pascard`, `test/adabasic`, `test/karda`, `test/cardalog` | Per-FE suites (behavioral, pluc-cost with `CABOL_REQUIRE_PLUC=1` enforceable) |
+| `test/family` | Cross-FE harness: Class A set, C01 agreement, cell evidence census (`emit_cell_evidence.ml`) |
+| `test/contracts`, `test/golden`, `test/sourcemaps` | CABOL corpus (355 contract sources), golden UPLC (114) and golden source-map trees |
+| `test/integration`, `test/equivalence`, `test/property`, `test/unit` | Pipeline, CABOL-vs-Aiken equivalence, QCheck properties, unit tests |
+| `test/lsp` | LSP regression suites |
+| `test/blaster_*` (dirs) | Formal-corpus fixtures, deep pins, and product evidence |
+| `test/test_midnight.ml` (top level) | Midnight/ZKIR suite |
+| `test/test_*.ml` (top level) | Per-feature CABOL suites (parser, CPS, v3 preamble, ledger, roundtrip, …) |
 
 ### Executables
 
@@ -188,7 +255,8 @@ The compiler generates a preamble that destructures it:
 The main compiler supports:
 
 - `compile` — single file compilation (.cabol → .uplc + .uplc.map)
-- `batch` — directory batch compilation
+- `batch` — directory batch compilation; **exits 1 when any file fails**
+  (2026-08-21)
 - `watch` — file watching via find + entr
 - `run` — compile + evaluate via pluc with `--` arg forwarding
 - `lsp` — start language server
@@ -210,7 +278,10 @@ Source maps follow the V3 specification (same as JavaScript):
 - VLQ encoding for compact position deltas (`vlq_encoder.ml`)
 - Span tracking through codegen (`span_final_complete.ml`, `span_tree_enhanced.ml`)
 - Position tracking for UPLC output (`position_tracker.ml`)
-- Final assembly in `source_map_v3.ml`
+- Final assembly in the writer `src/uplc/source_map_v3.ml`; total fail-closed
+  decoding in the reader `src/backend/source_map_v3_reader.ml`
+  (stable `SMAP-E001`…`SMAP-E019` errors; modules renamed 2026-08-21 so
+  writer and reader are unambiguous)
 
 ## Data Encoding
 
