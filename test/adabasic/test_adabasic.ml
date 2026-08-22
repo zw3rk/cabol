@@ -6830,6 +6830,8 @@ let a3a_binding_shape (binding : Basic_core.binding) =
 let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   match expression.node with
   | Basic_core.Int value -> "I:" ^ Z.to_string value
+  | Basic_core.Time value -> "T:" ^ Z.to_string value
+  | Basic_core.Keyhash _ -> "K:56hex"
   | Basic_core.Bool value -> "B:" ^ string_of_bool value
   | Basic_core.Name binding -> "N:" ^ a3a_binding_shape binding
   | Basic_core.Enum_constructor constructor ->

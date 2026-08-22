@@ -30,7 +30,8 @@ let rec function_calls (expression : Basic_core.expr) =
   | Basic_core.Binary (_, left, right) ->
       function_calls left @ function_calls right
   | Basic_core.Int _ | Basic_core.Bool _ | Basic_core.Name _
-  | Basic_core.Enum_constructor _ -> []
+  | Basic_core.Enum_constructor _ | Basic_core.Time _
+  | Basic_core.Keyhash _ -> []
 
 let first_recursive_edge definitions =
   let edge_map =

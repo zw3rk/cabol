@@ -71,6 +71,7 @@ val canonical_envelope : string
 val unsupported_validator : string
 val bound_error : string
 val backend_failure : string
+val specialize_error : string
 val error_to_string : error -> string
 
 val compile_source :

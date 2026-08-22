@@ -265,6 +265,11 @@ let execute ?context declarations function_index (validator : Basic_core.validat
         match e.node with
         | Basic_core.Int n -> finish (Integer n) trace
         | Basic_core.Bool b -> finish (Boolean b) trace
+        (* Source-stated literals (review item 4): a PosixTime deadline and
+           a 56-hex PaymentKeyHash evaluate as their plain values. *)
+        | Basic_core.Time n -> finish (PosixTime n) trace
+        | Basic_core.Keyhash b ->
+            finish (PaymentKeyHash (Bytes.to_string b)) trace
         | Basic_core.Enum_constructor c ->
             finish (Enum { type_name = c.enum_name; constructor = c.name }) trace
         | Basic_core.Signer_present { signers; signer } ->
