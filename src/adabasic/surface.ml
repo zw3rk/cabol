@@ -297,11 +297,33 @@ let is_datum_ref (tok : string) : bool =
   let u = String.uppercase_ascii tok in
   u = "DATUM" || String.starts_with ~prefix:"DATUM." u
 
-let parse_require line =
+let parse_require ~(line_no : int) (line : string) =
   let of_arm ~op ~mk_cond name rhs_tok =
     match parse_rhs rhs_tok with
     | Error m -> Error m
     | Ok rhs -> Ok (fun cont -> require_of ~op ~mk_cond ~lhs:(Var name) ~rhs ~cont)
+  in
+  (* Keyhash/quote parity (2026-08-22, eval/compile consistency): the line
+     scanner strips quotes and decodes 56-hex keyhashes to real bytes
+     ([Residual_line_dsl.normalize_source_keyhash]); the canonical route used
+     to pass the raw token through, so ["REQUIRE HAS_SIGNER \"alice\""]
+     compiled a comparison against the seven bytes ["alice"] (quotes
+     included) — a never-true check with no diagnostic. Both routes now
+     normalize the same way, and a mangled 56-char non-hex literal is a
+     located refusal here too. *)
+  let strip_quotes s =
+    let n = String.length s in
+    if n >= 2 && s.[0] = '"' && s.[n - 1] = '"' then String.sub s 1 (n - 2)
+    else s
+  in
+  let keyhash_operand name =
+    match
+      Cabol_backend.Residual_line_dsl.normalize_source_keyhash ~line:line_no
+        (strip_quotes name)
+    with
+    | Ok key -> Ok key
+    | Error (msg, err_line) ->
+        Error (Printf.sprintf "line %d: %s" err_line msg)
   in
   match tokens line with
   (* Policy legs come BEFORE the generic comparison arms on purpose: the
@@ -316,8 +338,10 @@ let parse_require line =
      the language's OWN parser, which is what L2 requires. *)
   | [ "REQUIRE"; "ALWAYS_ACCEPT" ] ->
       Ok (fun cont -> Require_cardano (Ada_always_accept, cont))
-  | [ "REQUIRE"; "HAS_SIGNER"; name ] when not (is_datum_ref name) ->
-      Ok (fun cont -> Require_cardano (Ada_has_signer name, cont))
+  | [ "REQUIRE"; "HAS_SIGNER"; name ] when not (is_datum_ref name) -> (
+      match keyhash_operand name with
+      | Ok key -> Ok (fun cont -> Require_cardano (Ada_has_signer key, cont))
+      | Error m -> Error m)
   | [ "REQUIRE"; "HAS_SIGNER"; _ ] ->
       Error "HAS_SIGNER DATUM.<field> belongs to the datum route; declare \
              DATUM <field> AS KEYHASH before using it"
@@ -327,7 +351,7 @@ let parse_require line =
   | [ "REQUIRE"; "VALUE_PAID_TO"; addr; ">="; n ]
     when int_of_string_opt n <> None && not (is_datum_ref addr) ->
       Ok (fun cont ->
-          Require_cardano (Ada_value_paid_to (addr, int_of_string n), cont))
+          Require_cardano (Ada_value_paid_to (strip_quotes addr, int_of_string n), cont))
   | [ "REQUIRE"; "VALUE_PAID_TO"; _; ">="; _ ] ->
       Error "VALUE_PAID_TO cannot read the datum; give a literal address"
   | "REQUIRE" :: "SIGNER_COUNT" :: n :: "OF" :: names
@@ -348,7 +372,7 @@ let parse_require line =
       Ok (fun cont -> Require_cardano (Ada_mints_one, cont))
   | [ "REQUIRE"; "AUTHORITY"; tx; ix ] when int_of_string_opt ix <> None ->
       Ok (fun cont ->
-          Require_cardano (Ada_authority (tx, int_of_string ix), cont))
+          Require_cardano (Ada_authority (strip_quotes tx, int_of_string ix), cont))
   | [ "REQUIRE"; "REDEEMER_SHA256"; hex ] ->
       Ok (fun cont -> Require_cardano (Ada_redeemer_sha256 hex, cont))
   | "REQUIRE" :: "REDEEMER_MESSAGE" :: rest when rest <> [] ->
@@ -1558,7 +1582,7 @@ let rec build_for_body (body_lines : (int * string) list) ~line_no :
           | Error e -> Error e
           | Ok s -> build ~final:(Some s) xs)
         else if String.starts_with ~prefix:"REQUIRE " ul then (
-          match parse_require line with
+          match parse_require ~line_no:ln line with
           | Error m -> err ln m
           | Ok wrap -> (
               match build ~final xs with
@@ -1840,7 +1864,7 @@ let parse_program (src : string) : (program, parse_error) result =
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"REQUIRE " ul then (
-                match parse_require line with
+                match parse_require ~line_no:line_no line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
                     match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
@@ -2423,17 +2447,78 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
           }
       | Ok p -> compile_program p))
 
-(** BE-009 observational eval of a parsed surface program.
+(** Teaching ScriptContext stand-in under which [parse_and_eval] observes the
+    compiled artifact.
 
-    Parses [src], compiles it, then runs [Eval_reference.evaluate_validator]
-    (one dummy [Unit] ScriptContext). A parse failure or empty program yields
-    [Failure]; otherwise the host-folded Accept lowers to a unit success and
-    a Reject lowers to a UPLC [Error] term evaluated as [Failure]. This is
-    the surface-level counterpart to [Basic_ir.evaluate_program]. *)
-let parse_and_eval (src : string) : Eval_reference.t =
-  match parse_program src with
-  | Error _ -> Eval_reference.Failure "AdaBasic surface parse failed before eval"
-  | Ok p -> evaluate_program p
+    2026-08-22 (adversarial review item: eval/compile route consistency).
+    [adabasic eval] used to parse with the legacy PROGRAM scanner and run
+    [Basic_ir.evaluate_program], whose host fold {b errors} on
+    [Require_cardano] — so every policy source the compiler itself accepts
+    (HAS_SIGNER / TX_LOWER_BOUND / VALUE_PAID_TO / SIGNER_COUNT /
+    ALWAYS_ACCEPT residual routes) evaluated as
+    [Failure "AdaBasic compile failed before eval"] / exit 2. Eval now goes
+    through the {b same} routing as [parse_and_compile] and observes the
+    compiled artifact with [Eval_reference.evaluate_validator_with_data]
+    over a teaching ScriptContext fixture — the same observation channel the
+    kernel tests and [Residual_sc_pred.eval_with_sc] use.
+
+    Defaults are the {e vacuous} context: no signatories, validity lower
+    bound 0, no outputs. Under it an unconditional accept still accepts, a
+    REJECT still rejects, and every signer/deadline/payment demand honestly
+    fails (nothing is signed, nothing is paid, time has not advanced). The
+    CLI can override the signatories and validity lower bound so a policy
+    can be driven to its accept side. *)
+type eval_context = {
+  eval_signatories : string list;
+  eval_validity_lower : int;
+}
+
+let default_eval_context = { eval_signatories = []; eval_validity_lower = 0 }
+
+(** The teaching ScriptContext [Data] for an {!eval_context}. *)
+let eval_context_data (ctx : eval_context) : Cabol_uplc.Uplc_ast.data =
+  let spending =
+    Cabol_kernel.Sc_fixture.Spending
+      {
+        tx_id = "adabasic-eval";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 0;
+        lovelace_have = 0;
+        lovelace_need = 0;
+        datum_beneficiary = "";
+      }
+  in
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~signatories:ctx.eval_signatories ~validity_lower:ctx.eval_validity_lower
+    spending
+
+(** BE-009 observational eval over the {e same} compile routing as
+    [parse_and_compile].
+
+    A compile failure (parse, typing, bound, purity…) yields [Failure]
+    carrying the diagnostics; otherwise the compiled artifact is applied to
+    the teaching ScriptContext stand-in for [context] (default:
+    {!default_eval_context}) and observed by the reference CEK evaluator.
+    Host-folded Accept lowers to a unit success and a Reject to a UPLC
+    [Error] term evaluated as [Failure]; residual artifacts make their
+    accept/reject decision inside the observed walk. Because this shares
+    [parse_and_compile] with [compile], eval and compile agree on what is a
+    program by construction. *)
+let parse_and_eval ?(context = default_eval_context) (src : string) :
+    Eval_reference.t =
+  let out = parse_and_compile src in
+  match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      Eval_reference.Failure
+        (if diags = "" then "AdaBasic compile produced no artifacts before eval"
+         else diags)
+  | Some arts ->
+      Eval_reference.evaluate_validator_with_data arts
+        (eval_context_data context)
 
 (** ABAS-2 teaching C01 from SC fixture flat params (host-fold, no TSelect).
 

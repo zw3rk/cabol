@@ -54,7 +54,7 @@ let usage () =
       "  adabasic compile-contract FILE.abas --validator Authorize --signer-a-hex HEX --signer-b-hex HEX --signer-c-hex HEX -o OUT.uplc [--emit-flat]";
       "    compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.";
       "    --emit-flat additionally writes OUT.flat and OUT.double-cbor.hex.";
-      "  adabasic eval FILE.abas";
+      "  adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N]";
       "  adabasic cost FILE.abas";
       "  adabasic check FILE.abas";
       "  adabasic parse FILE.abas";
@@ -471,27 +471,94 @@ let cmd_check path =
             print_diagnostics out.diagnostics;
             0
 
-(** Eval: parse + compile + run [Eval_reference.evaluate_validator].
+(** Eval: parse + compile + run [Eval_reference] over the compiled artifact.
 
-    This is the {e residual} invoke path. For a residual-sum program the
-    accept/reject verdict is decided at UPLC runtime by the on-chain list walk,
-    not a host fold — the printed verdict (accept/reject) is the BE-009
-    observational outcome. Non-residual programs still eval (host-folded
-    accept/reject). *)
-let cmd_eval path =
+    This is the {e residual} invoke path. 2026-08-22 (adversarial review):
+    eval used to run the legacy host fold, whose [Require_cardano] case
+    errors — so every policy source the compiler accepts (HAS_SIGNER /
+    TX_LOWER_BOUND / VALUE_PAID_TO / SIGNER_COUNT / ALWAYS_ACCEPT) printed
+    "reject" / exit 2. Eval now shares [Surface.parse_and_compile] with
+    [compile] (agreement by construction) and observes the artifact with the
+    reference CEK evaluator over a teaching ScriptContext stand-in.
+
+    Context flags (all optional): [--tx-signer NAME] (repeatable) supplies
+    ScriptContext signatories; [--tx-validity-lower N] the validity range
+    lower bound. Defaults are the {e vacuous} context — no signers, lower
+    bound 0 — under which every signer/deadline/payment demand honestly
+    fails. Verdict: accept (exit 0) / reject (exit 2, including runtime
+    error — on Cardano an evaluation error {e is} a validation failure) /
+    unsupported (exit 3). A compile failure is a compile failure: diagnostics
+    on stderr, exit 1 — the same exit code [compile] uses, never a fabricated
+    verdict. *)
+let cmd_eval path ctx_args =
+  let rec parse_ctx acc = function
+    | [] -> Ok acc
+    | "--tx-signer" :: [] -> Error "adabasic eval: --tx-signer requires a value"
+    | "--tx-signer" :: name :: rest -> (
+        (* Same normalization as a source HAS_SIGNER operand: a 56-hex
+           literal is a real keyhash and decodes to its 28 bytes, so
+           [--tx-signer <56-hex>] can satisfy a source keyhash; anything else
+           is compared as raw bytes (teaching names). *)
+        match
+          Cabol_backend.Residual_line_dsl.normalize_source_keyhash ~line:0 name
+        with
+        | Ok key ->
+            parse_ctx
+              { acc with
+                Surface.eval_signatories =
+                  acc.Surface.eval_signatories @ [ key ] }
+              rest
+        | Error (msg, _) -> Error ("adabasic eval: --tx-signer: " ^ msg))
+    | "--tx-validity-lower" :: [] ->
+        Error "adabasic eval: --tx-validity-lower requires a value"
+    | "--tx-validity-lower" :: value :: rest -> (
+        match int_of_string_opt value with
+        | None ->
+            Error
+              (Printf.sprintf
+                 "adabasic eval: --tx-validity-lower expects an integer, got %S"
+                 value)
+        | Some n -> parse_ctx { acc with Surface.eval_validity_lower = n } rest)
+    | flag :: _ ->
+        Error (Printf.sprintf "adabasic eval: unknown flag %S" flag)
+  in
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok src when reject_contract_for_legacy_command ~command:"eval" ~filename:path src -> 2
-  | Ok src ->
-      let ev = Surface.parse_and_eval src in
-      let verdict = if Eval_reference.is_unit_success ev then "accept" else "reject" in
-      Printf.printf "eval: %s (%s)\n" verdict
-        (Eval_reference.string_of_outcome ev);
-      if Eval_reference.is_unit_success ev then 0
-      else if Eval_reference.is_failure ev then 2
-      else 3
+  | Ok src -> (
+      match parse_ctx Surface.default_eval_context ctx_args with
+      | Error msg ->
+          prerr_endline msg;
+          1
+      | Ok ctx ->
+          let out = Surface.parse_and_compile src in
+          if Diagnostic.has_error out.diagnostics then (
+            print_diagnostics out.diagnostics;
+            1)
+          else
+            match out.artifacts with
+            | None ->
+                prerr_endline
+                  "adabasic eval: no artifacts without Error diagnostics \
+                   (internal)";
+                print_diagnostics out.diagnostics;
+                1
+            | Some arts ->
+                let ev =
+                  Eval_reference.evaluate_validator_with_data arts
+                    (Surface.eval_context_data ctx)
+                in
+                let verdict =
+                  if Eval_reference.is_unit_success ev then "accept" else "reject"
+                in
+                Printf.printf "eval: %s (%s) mode=%s\n" verdict
+                  (Eval_reference.string_of_outcome ev)
+                  (mode_label arts);
+                if Eval_reference.is_unit_success ev then 0
+                else if Eval_reference.is_failure ev then 2
+                else 3)
 
 (** Cost: parse + compile + measure ledger cost via [pluc --costs-stdout].
 
@@ -614,9 +681,9 @@ let main () =
   | _ :: "check" :: _ ->
       prerr_endline "Usage: adabasic check FILE.abas";
       1
-  | _ :: "eval" :: path :: [] -> cmd_eval path
+  | _ :: "eval" :: path :: rest -> cmd_eval path rest
   | _ :: "eval" :: _ ->
-      prerr_endline "Usage: adabasic eval FILE.abas";
+      prerr_endline "Usage: adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N]";
       1
   | _ :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "cost" :: _ ->

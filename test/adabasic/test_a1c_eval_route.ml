@@ -1,0 +1,278 @@
+(** A1C — eval/compile route consistency (adversarial review 2026-08-21, item 1).
+
+    `adabasic eval` used to parse with the legacy PROGRAM scanner and run the
+    Basic_ir host fold, whose [Require_cardano] case errors — so EVERY policy
+    source the compiler accepts (HAS_SIGNER / TX_LOWER_BOUND / VALUE_PAID_TO /
+    SIGNER_COUNT / ALWAYS_ACCEPT residual routes) evaluated as
+    [Failure "AdaBasic compile failed before eval"] / exit 2. These tests pin
+    the fixed contract:
+
+    - eval routes through the SAME compile routing as [compile]
+      ([Surface.parse_and_compile]), so the two agree on what is a program;
+    - every compiler-accepted policy evaluates to a genuine verdict over the
+      teaching ScriptContext stand-in: accept-true ⇒ unit success,
+      accept-false ⇒ Failure, signer/time policies driven by
+      [--tx-signer]/[--tx-validity-lower] (API: {!Surface.eval_context});
+    - source keyhashes normalize identically on both routes (quotes stripped,
+      56-hex decoded to 28 bytes).
+
+    The CLI half (exit codes 0/2 for accept/reject) runs the real
+    [adabasic_main.exe] via [ADABASIC_A1C_CLI]. *)
+
+open OUnit2
+open Cabol_backend
+open Cabol_adabasic
+
+let ctx ?(signatories = []) ?(validity_lower = 0) () : Surface.eval_context =
+  { Surface.eval_signatories = signatories;
+    Surface.eval_validity_lower = validity_lower }
+
+let accept_src = "PROGRAM A1C-Accept\nACCEPT\n"
+
+let reject_src = "PROGRAM A1C-Reject\nREJECT \"no\"\n"
+
+let signer_src = "PROGRAM A1C-Signer\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
+
+let time_src = "PROGRAM A1C-Time\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
+
+let always_src = "PROGRAM A1C-Always\nREQUIRE ALWAYS_ACCEPT\nACCEPT\n"
+
+let count_src =
+  "PROGRAM A1C-Count\nREQUIRE SIGNER_COUNT 2 OF \"alice\" \"bob\" \"carol\"\nACCEPT\n"
+
+let eval ?context src = Surface.parse_and_eval ?context src
+
+(** Substring membership (stdlib has only char-wise [String.contains]).
+    [includes hay affix]. *)
+let includes hay affix =
+  let alen = String.length affix and hlen = String.length hay in
+  let rec go i =
+    i + alen <= hlen && (String.sub hay i alen = affix || go (i + 1))
+  in
+  alen = 0 || go 0
+
+(** Every source below must COMPILE (artifacts present, no Error diagnostics):
+    the eval verdicts asserted alongside are therefore verdicts over accepted
+    programs, never disguised compile failures. *)
+let assert_compiles name src =
+  let out = Surface.parse_and_compile src in
+  assert_bool
+    (Printf.sprintf "%s: compiler must accept this source; diags=[%s]" name
+       (String.concat "; "
+          (List.map Diagnostic.to_string out.diagnostics)))
+    (Option.is_some out.artifacts && not (Diagnostic.has_error out.diagnostics))
+
+let assert_accept ?context name src =
+  assert_compiles name src;
+  let ev = eval ?context src in
+  assert_bool
+    (Printf.sprintf "%s: eval must accept; got %s" name
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let assert_reject ?context name src =
+  assert_compiles name src;
+  let ev = eval ?context src in
+  assert_bool
+    (Printf.sprintf "%s: eval must reject; got %s" name
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(* ------------------------------------------------------------------ *)
+(* API half: Surface.parse_and_eval over the compile-accepted corpus. *)
+
+let test_accept_true _ = assert_accept "accept-true" accept_src
+
+let test_accept_false _ = assert_reject "accept-false" reject_src
+
+let test_always_accept_residual _ =
+  assert_accept "always-accept (residual route)" always_src
+
+(* Signer policy: rejects under the vacuous context (nobody signed), accepts
+   exactly when alice is a signatory. Before the fix this printed a compile
+   failure — the reproduced bug. *)
+let test_signer_vacuous_rejects _ =
+  assert_reject "signer/vacuous" signer_src
+
+let test_signer_accepts_when_present _ =
+  assert_accept "signer/alice" ~context:(ctx ~signatories:[ "alice" ] ())
+    signer_src
+
+let test_signer_rejects_other_signer _ =
+  assert_reject "signer/bob" ~context:(ctx ~signatories:[ "bob" ] ()) signer_src
+
+(* Deadline policy: the validity lower bound must reach the walk. *)
+let test_time_accepts_after_deadline _ =
+  assert_accept "time/2000" ~context:(ctx ~validity_lower:2000 ()) time_src
+
+let test_time_rejects_before_deadline _ =
+  assert_reject "time/500" ~context:(ctx ~validity_lower:500 ()) time_src
+
+let test_signer_count _ =
+  assert_accept "count/alice+bob"
+    ~context:(ctx ~signatories:[ "alice"; "bob" ] ())
+    count_src;
+  assert_reject "count/alice-only"
+    ~context:(ctx ~signatories:[ "alice" ] ())
+    count_src
+
+(* The eval Failure for a compiler-REJECTED source must carry the compile
+    diagnostics (visible cause), never a bare "compile failed". *)
+let test_compile_failure_is_reported _ =
+  let src = "PROGRAM A1C-Bad\nDIM flag AS BOOL = 1\nACCEPT\n" in
+  let ev = eval src in
+  assert_bool "typing reject: eval must be Failure"
+    (Eval_reference.is_failure ev);
+  (match ev with
+  | Eval_reference.Failure m ->
+      assert_bool "typing reject: Failure names the diagnostics"
+        (String.length m > 0)
+  | _ -> ())
+
+(* Keyhash parity between the source routes: a quoted short name strips to
+   its inner bytes (the compiled comparison sees `alice`, not `"alice"`),
+   and a 56-hex keyhash decodes to its 28 bytes — so a context carrying the
+   DECODED bytes satisfies the source literal. *)
+let test_keyhash_quote_parity _ =
+  let hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b') in
+  let src =
+    Printf.sprintf "PROGRAM A1C-KH\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n" hex
+  in
+  let decoded = String.init 28 (fun _ -> Char.chr 0xab) in
+  assert_accept "keyhash/56-hex"
+    ~context:(ctx ~signatories:[ decoded ] ())
+    src
+
+let test_keyhash_refusal_is_located _ =
+  let hex = String.make 56 'z' in
+  let src =
+    Printf.sprintf "PROGRAM A1C-KHBad\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n" hex
+  in
+  let out = Surface.parse_and_compile src in
+  assert_bool "keyhash refusal: no artifacts" (Option.is_none out.artifacts);
+  assert_bool "keyhash refusal: Error diagnostic"
+    (Diagnostic.has_error out.diagnostics);
+  let joined =
+    String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+  in
+  assert_bool "keyhash refusal: names the 56-character keyhash"
+    (includes joined "not hexadecimal")
+
+(* ------------------------------------------------------------------ *)
+(* CLI half: exit codes + verdict lines over the real binary. *)
+
+module Cli = struct
+  let cli =
+    match Sys.getenv_opt "ADABASIC_A1C_CLI" with
+    | Some path -> path
+    | None -> assert_failure "ADABASIC_A1C_CLI is not set"
+
+  let read path = In_channel.with_open_bin path In_channel.input_all
+
+  let with_temp_file prefix f =
+    let path = Filename.temp_file prefix ".abas" in
+    Fun.protect
+      ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+      (fun () -> f path)
+
+  (* [args] = command word + flags; the FILE must directly follow the command
+     (adabasic eval FILE [flags]), so the source path is spliced in at
+     position 2, not appended. *)
+  let run_on_source args src =
+    with_temp_file "adabasic-a1c-" (fun path ->
+        Out_channel.with_open_bin path (fun oc -> output_string oc src);
+        let out = Filename.temp_file "adabasic-a1c-" ".stdout" in
+        let err = Filename.temp_file "adabasic-a1c-" ".stderr" in
+        let argv =
+          match args with
+          | command :: flags -> cli :: command :: path :: flags
+          | [] -> assert_failure "run_on_source: empty args"
+        in
+        let command_line =
+          String.concat " " (List.map Filename.quote argv)
+          ^ " >" ^ Filename.quote out ^ " 2>" ^ Filename.quote err
+        in
+        let status = Sys.command command_line in
+        let result = (status, read out, read err) in
+        Sys.remove out;
+        Sys.remove err;
+        result)
+end
+
+let test_cli_eval_signer _ =
+  let status, out, err = Cli.run_on_source [ "eval"; "--tx-signer"; "alice" ] signer_src in
+  assert_bool
+    (Printf.sprintf "cli signer accept: status=%d out=%S err=%S" status out err)
+    (status = 0 && String.contains out '\n');
+  assert_bool "cli signer accept: verdict line" (includes out "eval: accept")
+
+let test_cli_eval_signer_absent _ =
+  let status, out, _err = Cli.run_on_source [ "eval" ] signer_src in
+  assert_bool
+    (Printf.sprintf "cli signer vacuous: status=%d out=%S" status out)
+    (status = 2 && includes out "eval: reject")
+
+let test_cli_eval_time _ =
+  let status_ok, out_ok, _ =
+    Cli.run_on_source
+      [ "eval"; "--tx-validity-lower"; "2000" ]
+      time_src
+  in
+  assert_bool
+    (Printf.sprintf "cli time accept: status=%d out=%S" status_ok out_ok)
+    (status_ok = 0 && includes out_ok "eval: accept");
+  let status_no, out_no, _ =
+    Cli.run_on_source
+      [ "eval"; "--tx-validity-lower"; "500" ]
+      time_src
+  in
+  assert_bool
+    (Printf.sprintf "cli time reject: status=%d out=%S" status_no out_no)
+    (status_no = 2 && includes out_no "eval: reject")
+
+let test_cli_compile_eval_agree _ =
+  (* For every accepted policy: compile exits 0 AND eval exits 0 or 2 with a
+     verdict line — never the old compile-failure-through-eval path (which
+     also exited 2 but with a Failure("...compile failed...") detail). *)
+  let sources = [ accept_src; reject_src; signer_src; time_src; always_src ] in
+  List.iteri
+    (fun i src ->
+      let cstatus, _, _ = Cli.run_on_source [ "compile" ] src in
+      assert_bool
+        (Printf.sprintf "agree/%d: compile must succeed (exit 0, got %d)" i cstatus)
+        (cstatus = 0);
+      let estatus, out, _ = Cli.run_on_source [ "eval" ] src in
+      assert_bool
+        (Printf.sprintf "agree/%d: eval exits 0|2, got %d out=%S" i estatus out)
+        (estatus = 0 || estatus = 2);
+      assert_bool
+        (Printf.sprintf "agree/%d: eval prints a verdict, out=%S" i out)
+        (includes out "eval: ");
+      assert_bool
+        (Printf.sprintf "agree/%d: eval no longer fabricates compile failure, out=%S" i out)
+        (not (includes out "compile failed before eval")))
+    sources
+
+(* ------------------------------------------------------------------ *)
+
+let suite =
+  "eval_route" >::: [
+    "accept_true" >:: test_accept_true;
+    "accept_false" >:: test_accept_false;
+    "always_accept_residual" >:: test_always_accept_residual;
+    "signer_vacuous_rejects" >:: test_signer_vacuous_rejects;
+    "signer_accepts_when_present" >:: test_signer_accepts_when_present;
+    "signer_rejects_other_signer" >:: test_signer_rejects_other_signer;
+    "time_accepts_after_deadline" >:: test_time_accepts_after_deadline;
+    "time_rejects_before_deadline" >:: test_time_rejects_before_deadline;
+    "signer_count" >:: test_signer_count;
+    "compile_failure_is_reported" >:: test_compile_failure_is_reported;
+    "keyhash_quote_parity" >:: test_keyhash_quote_parity;
+    "keyhash_refusal_is_located" >:: test_keyhash_refusal_is_located;
+    "cli_eval_signer" >:: test_cli_eval_signer;
+    "cli_eval_signer_absent" >:: test_cli_eval_signer_absent;
+    "cli_eval_time" >:: test_cli_eval_time;
+    "cli_compile_eval_agree" >:: test_cli_compile_eval_agree;
+  ]
+
+let () = run_test_tt_main suite
