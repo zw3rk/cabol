@@ -1547,25 +1547,13 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     Compile.compile_outcome =
   (* The canonical parser gets first refusal on a whole-program policy. Before
      this the scanner ran first and won every time, so a CardaLog source could
-     never reach a policy through its own grammar (L2-D001). *)
-  (* A source that declares a non-default residual mode -- `% mode: fixture`
-     or `fixture-residual` -- is left to the scanner, which owns that
-     detection. The canonical route reads comments as comments, so it would
-     silently emit [RESIDUAL-SC] where the source asked for
-     [FIXTURE-RESIDUAL]. Falling through beats duplicating the marker
-     handling in two places. *)
-  let declares_mode =
-    let lower = String.lowercase_ascii src in
-    let contains needle =
-      let n = String.length needle and m = String.length lower in
-      let rec go i = i + n <= m && (String.sub lower i n = needle || go (i + 1)) in
-      n > 0 && go 0
-    in
-    contains "fixture-residual" || contains "mode: fixture"
-  in
+     never reach a policy through its own grammar (L2-D001). Routing keys on
+     parsed state only: a [MODE] pragma is a parsed statement ([parse_mode] →
+     [Mode]), so a program carrying one is never all-Cardano and cannot reach
+     this route (see [cardano_policy_legs]); comment text can never select a
+     lowering -- the old contains-sniff over comments could flip a program's
+     semantics with a copied comment (adversarial review S4). *)
   let canonical_policy =
-    if declares_mode then None
-    else
     match parse src with
     | Ok prog -> (
         match cardano_policy_legs prog with
