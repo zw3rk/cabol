@@ -35,14 +35,47 @@ let has_signed_by ~(sc : U.data) ~(pkh : string) : (bool, error) result =
   | Error e -> Error e
   | Ok xs -> Ok (List.exists (String.equal pkh) xs)
 
+(** Effective lower bound of a REAL Plutus V3 Interval (S1):
+
+    Interval = Constr 0 [LowerBound, UpperBound];
+    Bound = Constr 0 [Extended, Closure];
+    Extended = Finite (Constr 1 [I t]) | NegInf | PosInf;
+    Closure = True (Constr 0 []) | False (Constr 1 []).
+
+    Honors the closure boolean with kernel interval.ml effective-endpoint
+    semantics: an open (strict) lower bound t is effective t+1.  ±∞ bounds
+    are not decidable finite lower bounds and error (the residual walks
+    reject them on chain, fail-closed). *)
 let project_validity_lower (txinfo : U.data) : (int, error) result =
+  let effective_lower (bound : U.data) : (int, error) result =
+    match bound with
+    | U.Constr (_, [ extended; closure ]) -> (
+        match (extended, closure) with
+        | U.Constr (tag, [ U.I z ]), U.Constr (cl, [])
+          when Z.to_int tag = P.Interval.Extended.finite_tag -> (
+            let t = try Ok (Z.to_int z) with Z.Overflow ->
+              Error "Sc_predicates.valid_range: Z overflow" in
+            match t with
+            | Error e -> Error e
+            | Ok t ->
+                (* closure tag 0 = True (closed) → t; 1 = False (open) → t+1 *)
+                let cl_tag = Z.to_int cl in
+                if cl_tag = 0 then Ok t
+                else if cl_tag = 1 then Ok (t + 1)
+                else Error "Sc_predicates.valid_range: bad closure tag")
+        | U.Constr (tag, _), _ when Z.to_int tag = P.Interval.Extended.neg_inf_tag ->
+            Error "Sc_predicates.valid_range: NegInf lower bound"
+        | U.Constr (tag, _), _ when Z.to_int tag = P.Interval.Extended.pos_inf_tag ->
+            Error "Sc_predicates.valid_range: PosInf lower bound"
+        | _ -> Error "Sc_predicates.valid_range: expected Finite Extended bound")
+    | _ -> Error "Sc_predicates.valid_range: expected Bound Constr [Extended; Closure]"
+  in
   match txinfo with
   | U.Constr (_, fields) -> (
       match List.nth_opt fields P.TxInfo.valid_range with
-      | Some (U.Constr (_, U.I z :: _)) -> (
-          try Ok (Z.to_int z)
-          with Z.Overflow -> Error "Sc_predicates.valid_range: Z overflow")
-      | Some _ -> Error "Sc_predicates.valid_range: expected Constr [I lower; …]"
+      | Some (U.Constr (_, [ lower; _upper ])) -> effective_lower lower
+      | Some _ ->
+          Error "Sc_predicates.valid_range: expected Interval Constr [lb; ub]"
       | None -> Error "Sc_predicates.valid_range: missing field 7")
   | _ -> Error "Sc_predicates.valid_range: TxInfo expected Constr"
 
@@ -51,13 +84,29 @@ let project_validity_lower_from_ctx (ctx : U.data) : (int, error) result =
   | Error e -> Error e
   | Ok ti -> project_validity_lower ti
 
+(** Project a REAL TxOut (S1): Constr 0 [Address, Value, …] with
+    Address = Constr 0 [Credential, Maybe Staking] and Credential =
+    Constr 0 [B pkh] (PubKey) | Constr 1 [B script_hash] (Script).
+
+    A PubKey credential yields (pkh, ada).  A Script credential yields
+    ("", 0): valid chain data, but no PubKey hash to compare, so every
+    beneficiary filter skips it. *)
 let project_txout_address_lovelace (o : U.data) : (string * int, error) result =
   match o with
-  | U.Constr (_, U.B addr :: value :: _) -> (
-      match Sc_fixture.project_lovelace_from_value value with
-      | Error e -> Error e
-      | Ok n -> Ok (Bytes.to_string addr, n))
-  | _ -> Error "Sc_predicates.TxOut: expected Constr [B addr; Value; …]"
+  | U.Constr (_, address :: value :: _) -> (
+      match address with
+      | U.Constr (_, credential :: _) -> (
+          match credential with
+          | U.Constr (tag, [ U.B pkh ]) when Z.to_int tag = 0 -> (
+              match Sc_fixture.project_lovelace_from_value value with
+              | Error e -> Error e
+              | Ok n -> Ok (Bytes.to_string pkh, n))
+          | U.Constr (tag, [ U.B _ ]) when Z.to_int tag = 1 -> Ok ("", 0)
+          | _ ->
+              Error
+                "Sc_predicates.TxOut: Credential expected Constr 0/1 [B hash]")
+      | _ -> Error "Sc_predicates.TxOut: Address expected Constr [Credential; …]")
+  | _ -> Error "Sc_predicates.TxOut: expected Constr [Address; Value; …]"
 
 let value_paid_to ~(sc : U.data) ~(address : string) : (int, error) result =
   match txinfo_of_ctx sc with
@@ -65,16 +114,23 @@ let value_paid_to ~(sc : U.data) ~(address : string) : (int, error) result =
   | Ok (U.Constr (_, fields) as _ti) -> (
       match List.nth_opt fields P.TxInfo.outputs with
       | Some (U.DataList xs) ->
-          let rec go acc = function
+          (* Set semantics (S1 parity with the residual walk and the
+             CardaLog reference model): byte-identical duplicate outputs
+             are counted once. *)
+          let rec go acc seen = function
             | [] -> Ok acc
-            | o :: rest -> (
-                match project_txout_address_lovelace o with
-                | Error e -> Error e
-                | Ok (addr, n) ->
-                    let acc' = if String.equal addr address then acc + n else acc in
-                    go acc' rest)
+            | o :: rest ->
+                if List.memq o seen then go acc seen rest
+                else
+                  match project_txout_address_lovelace o with
+                  | Error e -> Error e
+                  | Ok (addr, n) ->
+                      let acc' =
+                        if String.equal addr address then acc + n else acc
+                      in
+                      go acc' (o :: seen) rest
           in
-          go 0 xs
+          go 0 [] xs
       | Some _ -> Error "Sc_predicates.outputs: expected DataList"
       | None -> Error "Sc_predicates.outputs: missing field 2")
   | Ok _ -> Error "Sc_predicates.value_paid_to: TxInfo expected Constr"
