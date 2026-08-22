@@ -1313,8 +1313,12 @@ let test_w11_cost_envelope _ =
   let cap_vesting_refund = 3_000 in
   let cap_signer_count_2_of_3 = 6_300 in
   (* S1 rebased with the validity/paid legs' real-shape walks: measured
-     36,678; cap = +10%. *)
-  let cap_vault_s3_claim = 41_000 in
+     36,678; cap = +10%.
+     S1 validation re-pin (2026-08-22): the W6-003 paid leg now dedups
+     byte-identical outputs (Set parity with the fragment walk and the
+     kernel reference model — PEqualsData seen-list as a fourth fold
+     accumulator), measured 43,001. New cap = measurement + ~10%. *)
+  let cap_vault_s3_claim = 47_400 in
   let measure name cap (out : Compile.compile_outcome) =
     match out.artifacts with
     | None -> assert_failure (name ^ ": expected compile artifacts")

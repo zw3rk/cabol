@@ -890,8 +890,17 @@ let with_txout_addr_lov sp ~(out_var : string) ~(k_done : string) :
           [ Cps_builder.var sp "cred_pair" ] "k_ct" ) ]
     tag_check
 
-(** W6-003 residual: sum lovelace of all outputs whose address equals [addr];
-    accept iff sum ≥ [need]. Z-combinator list fold (not first-out only).
+(** W6-003 residual: sum lovelace of all DISTINCT outputs whose address
+    equals [addr]; accept iff sum ≥ [need]. Z-combinator list fold (not
+    first-out only).
+
+    S1 Set-parity: the sum is over DISTINCT outputs — byte-identical
+    TxOut Data counts once (Set semantics), matching
+    [Residual_sc_fragment.bounded_value_paid_to_at_least]'s seen-list
+    dedup, the kernel [Sc_predicates.value_paid_to] reference model, and
+    the CardaLog tx_output Set multiplicity. Dedup is a [PEqualsData]
+    scan over a seen-list threaded through the fold as a fourth
+    accumulator; a duplicate advances the fold with acc/seen unchanged.
     [on_success] replaces halt (W9 residual claim sequencing). *)
 let residual_value_paid_to_ge ~(addr : string) ~(need : int)
     ?(reject = "W6-003: valuePaidTo below need")
@@ -899,8 +908,110 @@ let residual_value_paid_to_ge ~(addr : string) ~(need : int)
   let name = "CABOL-residual-w6-value-paid-to" in
   let sp = span_for name in
   let addr_bs = Bytes.of_string addr in
-  (* walk_body: self xs acc → if null then (need <= acc ? success : err)
-     else project head; if addr match then self tail (acc+lov) else self tail acc *)
+  (* walk_body: self xs acc seen →
+     if null then (need <= acc ? success : err)
+     else if hd ∈ seen then self tl acc seen            (Set dedup)
+     else project hd; self tl (acc+lov if match) (hd :: seen) *)
+  (* The distinct branch: project the head, filter by addr, extend the
+     seen-list, recurse. Shared by the value walk below. *)
+  let distinct_branch : Cps_ast.term =
+    Cps_builder.letcont sp "k_proj" [ "addr_b"; "lov" ]
+      (Cps_builder.letcont sp "k_eq" [ "ok_addr" ]
+         (Cps_builder.if_ sp (Cps_builder.var sp "ok_addr")
+            (Cps_builder.letcont sp "k_add" [ "acc2" ]
+               (Cps_builder.letcont sp "k_cons" [ "seen2" ]
+                  (Cps_ast.TApp
+                     ( Cps_ast.TVar "self",
+                       [
+                         Cps_builder.var sp "tl";
+                         Cps_builder.var sp "acc2";
+                         Cps_builder.var sp "seen2";
+                       ] ))
+                  (Cps_builder.prim sp Cps_ast.PMkCons
+                     [
+                       Cps_builder.var sp "hd";
+                       Cps_builder.var sp "seen";
+                     ]
+                     "k_cons"))
+               (Cps_builder.prim sp Cps_ast.PAdd
+                  [
+                    Cps_builder.var sp "acc";
+                    Cps_builder.var sp "lov";
+                  ]
+                  "k_add"))
+            (Cps_builder.letcont sp "k_skip_cons" [ "seen2" ]
+               (Cps_ast.TApp
+                  ( Cps_ast.TVar "self",
+                    [
+                      Cps_builder.var sp "tl";
+                      Cps_builder.var sp "acc";
+                      Cps_builder.var sp "seen2";
+                    ] ))
+               (Cps_builder.prim sp Cps_ast.PMkCons
+                  [
+                    Cps_builder.var sp "hd";
+                    Cps_builder.var sp "seen";
+                  ]
+                  "k_skip_cons")))
+         (Cps_builder.prim sp Cps_ast.PEqualsByteString
+            [
+              Cps_builder.value sp (Cps_ast.VByteString addr_bs);
+              Cps_builder.var sp "addr_b";
+            ]
+            "k_eq"))
+      (with_txout_addr_lov sp ~out_var:"hd" ~k_done:"k_proj")
+  in
+  (* Dup scan: a self-contained fix over the seen-list; a [PEqualsData]
+     hit advances the outer fold with acc/seen unchanged. *)
+  let dup_walk_body : Cps_ast.term =
+    Cps_builder.letcont sp "k_dup_null" [ "dup_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "dup_nil")
+         distinct_branch
+         (Cps_builder.letcont sp "k_dup_hd" [ "dup_hd" ]
+            (Cps_builder.letcont sp "k_dup_eq" [ "dup_eq" ]
+               (Cps_builder.if_ sp (Cps_builder.var sp "dup_eq")
+                  (* byte-identical duplicate: counts once, state unchanged *)
+                  (Cps_ast.TApp
+                     ( Cps_ast.TVar "self",
+                       [
+                         Cps_builder.var sp "tl";
+                         Cps_builder.var sp "acc";
+                         Cps_builder.var sp "seen";
+                       ] ))
+                  (Cps_builder.letcont sp "k_dup_tl" [ "dup_tl" ]
+                     (Cps_ast.TApp
+                        ( Cps_ast.TVar "dup_self",
+                          [ Cps_builder.var sp "dup_tl" ] ))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "dup_xs" ] "k_dup_tl")))
+               (Cps_builder.prim sp Cps_ast.PEqualsData
+                  [
+                    Cps_builder.var sp "hd";
+                    Cps_builder.var sp "dup_hd";
+                  ]
+                  "k_dup_eq"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "dup_xs" ] "k_dup_hd")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "dup_xs" ] "k_dup_null")
+  in
+  let dup_walk : Cps_ast.term =
+    Cps_ast.TLet
+      ( "dup_scan",
+        Cps_ast.TApp
+          ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+            [
+              Cps_ast.TApp
+                ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                  [
+                    Cps_ast.TVar "dup_self";
+                    Cps_ast.TApp
+                      ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                        [ Cps_ast.TVar "dup_xs"; dup_walk_body ] );
+                  ] );
+            ] ),
+        Cps_ast.TApp (Cps_ast.TVar "dup_scan", [ Cps_builder.var sp "seen" ]) )
+  in
   let walk_body : Cps_ast.term =
     Cps_builder.letcont sp "k_null" [ "is_nil" ]
       (Cps_builder.if_ sp (Cps_builder.var sp "is_nil")
@@ -912,38 +1023,10 @@ let residual_value_paid_to_ge ~(addr : string) ~(need : int)
                [ Cps_builder.int sp need; Cps_builder.var sp "acc" ]
                "k_ge"))
          (Cps_builder.letcont sp "k_hd" [ "hd" ]
-            (Cps_builder.letcont sp "k_proj" [ "addr_b"; "lov" ]
-               (Cps_builder.letcont sp "k_eq" [ "ok_addr" ]
-                  (Cps_builder.letcont sp "k_tl" [ "tl" ]
-                     (Cps_builder.if_ sp (Cps_builder.var sp "ok_addr")
-                        (Cps_builder.letcont sp "k_add" [ "acc2" ]
-                           (Cps_ast.TApp
-                              ( Cps_ast.TVar "self",
-                                [
-                                  Cps_builder.var sp "tl";
-                                  Cps_builder.var sp "acc2";
-                                ] ))
-                           (Cps_builder.prim sp Cps_ast.PAdd
-                              [
-                                Cps_builder.var sp "acc";
-                                Cps_builder.var sp "lov";
-                              ]
-                              "k_add"))
-                        (Cps_ast.TApp
-                           ( Cps_ast.TVar "self",
-                             [
-                               Cps_builder.var sp "tl";
-                               Cps_builder.var sp "acc";
-                             ] )))
-                     (Cps_builder.prim sp Cps_ast.PTailList
-                        [ Cps_builder.var sp "xs" ] "k_tl"))
-                  (Cps_builder.prim sp Cps_ast.PEqualsByteString
-                     [
-                       Cps_builder.value sp (Cps_ast.VByteString addr_bs);
-                       Cps_builder.var sp "addr_b";
-                     ]
-                     "k_eq"))
-               (with_txout_addr_lov sp ~out_var:"hd" ~k_done:"k_proj"))
+            (Cps_builder.letcont sp "k_tl" [ "tl" ]
+               dup_walk
+               (Cps_builder.prim sp Cps_ast.PTailList
+                  [ Cps_builder.var sp "xs" ] "k_tl"))
             (Cps_builder.prim sp Cps_ast.PHeadList
                [ Cps_builder.var sp "xs" ] "k_hd")))
       (Cps_builder.prim sp Cps_ast.PNullList
@@ -963,7 +1046,12 @@ let residual_value_paid_to_ge ~(addr : string) ~(need : int)
                       Cps_ast.TVar "xs";
                       Cps_ast.TApp
                         ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
-                          [ Cps_ast.TVar "acc"; walk_body ] );
+                          [
+                            Cps_ast.TVar "acc";
+                            Cps_ast.TApp
+                              ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                                [ Cps_ast.TVar "seen"; walk_body ] );
+                          ] );
                     ] );
               ] );
         ] )
@@ -973,15 +1061,19 @@ let residual_value_paid_to_ge ~(addr : string) ~(need : int)
       (Cps_builder.letcont sp "k_at2" [ "at2" ]
          (Cps_builder.letcont sp "k_outs_d" [ "outs_d" ]
             (Cps_builder.letcont sp "k_outs" [ "outs" ]
-               (Cps_ast.TLet
-                  ( "loop",
-                    fix_term,
-                    Cps_ast.TApp
-                      ( Cps_ast.TVar "loop",
-                        [
-                          Cps_builder.var sp "outs";
-                          Cps_builder.int sp 0;
-                        ] ) ))
+               (Cps_builder.letcont sp "k_seen0" [ "seen0" ]
+                  (Cps_ast.TLet
+                     ( "loop",
+                       fix_term,
+                       Cps_ast.TApp
+                         ( Cps_ast.TVar "loop",
+                           [
+                             Cps_builder.var sp "outs";
+                             Cps_builder.int sp 0;
+                             Cps_builder.var sp "seen0";
+                           ] ) ))
+                  (Cps_builder.prim sp Cps_ast.PMkNilData
+                     [ Cps_builder.unit sp ] "k_seen0"))
                (Cps_builder.prim sp Cps_ast.PUnListData
                   [ Cps_builder.var sp "outs_d" ] "k_outs"))
             (Cps_builder.prim sp Cps_ast.PHeadList

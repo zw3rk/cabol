@@ -4302,6 +4302,62 @@ let test_s1_dedup_agrees_with_reference_model _ =
          (Printf.sprintf "reference model sum disagrees: expected 5, got %d" n)
    | Error e -> assert_failure ("reference model: " ^ e))
 
+(** S1 cross-walk Set-parity: ONE outputs context through BOTH paid walks
+    — this module's fragment ([bounded_value_paid_to_at_least]) and
+    [Residual_sc_pred.residual_value_paid_to_ge] (W6-003). Byte-identical
+    duplicate outputs count once on both (Set semantics); distinct rows
+    count separately on both. This pins the parity the W6-003 header
+    claims: before the seen-list was ported, [ben3; ben3] against need 5
+    accepted on the W6-003 walk (naive sum 6) while the fragment walk
+    rejected (Set sum 3). *)
+let test_s1_paid_dedup_parity_across_walks _ =
+  let arts, _ = assert_artifacts (paid_fragment ~minimum:5 ()) "s1-parity.uplc" in
+  let fragment_accepts ctx =
+    let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
+    Eval_reference.is_unit_success outcome
+  in
+  let w6_003_accepts ctx =
+    let _, outcome =
+      Residual_sc_pred.eval_value_paid_to_ge ~addr:"ben" ~need:5 ctx
+    in
+    Eval_reference.is_unit_success outcome
+  in
+  let expect_agree label ctx ~accepts =
+    let got_fragment = fragment_accepts ctx and got_w6 = w6_003_accepts ctx in
+    assert_bool
+      (Printf.sprintf
+         "cross-walk dedup parity %s: fragment=%b w6-003=%b expected=%b" label
+         got_fragment got_w6 accepts)
+      (got_fragment = accepts && got_w6 = accepts)
+  in
+  (* byte-identical duplicates: Set sum 3 < 5 — BOTH reject *)
+  expect_agree "identical duplicates dedup"
+    (s1_context
+       ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"ben" ~lovelace:3 () ]
+       ~lower:100)
+    ~accepts:false;
+  (* distinct rows to ben: Set sum 5 — BOTH accept *)
+  expect_agree "distinct rows sum"
+    (s1_context
+       ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"ben" ~lovelace:2 () ]
+       ~lower:100)
+    ~accepts:true;
+  (* distinct rows, only one to ben: sum 3 < 5 — BOTH reject *)
+  expect_agree "distinct rows below need"
+    (s1_context
+       ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"other" ~lovelace:3 () ]
+       ~lower:100)
+    ~accepts:false;
+  (* a duplicate of an ACCEPTING row does not double the paid total *)
+  expect_agree "duplicate of a distinct row stays at the Set sum"
+    (s1_context
+       ~outputs:
+         [ s1_output ~pkh:"ben" ~lovelace:3 ();
+           s1_output ~pkh:"ben" ~lovelace:2 ();
+           s1_output ~pkh:"ben" ~lovelace:2 () ]
+       ~lower:100)
+    ~accepts:true
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -4311,6 +4367,8 @@ let suite =
          test_s1_interval_closure_semantics;
          "S1 dedup agrees with reference model" >::
          test_s1_dedup_agrees_with_reference_model;
+         "S1 paid dedup parity across walks" >::
+         test_s1_paid_dedup_parity_across_walks;
          "duplicate names are total" >:: test_duplicate_names_total;
          "composed evaluation" >:: test_composed_evaluation;
          "validity inner arity standalone" >:: test_validity_inner_arity_standalone;
