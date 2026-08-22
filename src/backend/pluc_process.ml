@@ -195,9 +195,6 @@ let terminate_and_reap ~grace pid =
   let rec grace_loop () =
     match wait_once pid with
     | Reaped status -> Some status
-    | Wait_failed _ when Unix.gettimeofday () >= grace_deadline ->
-        send_signal pid Sys.sigkill;
-        wait_blocking pid
     | Wait_failed _ ->
         send_signal pid Sys.sigkill;
         wait_blocking pid

@@ -1,9 +1,11 @@
 (** THE shared pluc subprocess + cost-parsing harness (DEBT-SURF2, one copy).
 
-    Every frontend that runs [pluc] and reads its cost output routes through
-    this module: [Basic_pluc_measurement] (AdaBasic), [Flagship_process] /
+    The process-managing pluc callers route through this module:
+    [Basic_pluc_measurement] (AdaBasic), [Flagship_process] /
     [Measurement_tools] (PasCard), and both [Flagship_envelope] cores
-    (DEBT-SURF1, same seam). The knobs the callers historically disagreed on
+    (DEBT-SURF1, same seam). A pre-existing family of simple [Sys.command]
+    shelling sites does NOT (see the DEBT-SURF2 remainder note in
+    lode/DEBT.md). The knobs the callers historically disagreed on
     are parameters here: timeout budget + normalizer policy (0.01s floor /
     3600s ceiling — the adv0821 clamp-wave semantics), the outer
     [timeout -k 2s 20s pluc --timeout 15] argv spelling, byte caps, and the

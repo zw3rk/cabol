@@ -479,8 +479,12 @@ let test_pluc_runner_and_parsers _ =
   | Ok _ -> assert_failure "TERM timeout unexpectedly encoded"
   | Error reason -> assert_bool "TERM timeout" (contains reason "timed out"));
   let pid_file = Filename.temp_file "pascard_fake_pid_" ".txt" in
+  (* 0.5s (not 0.03s): the fake busy-loops forever, so any finite budget
+     still exercises the TERM-trapped -> KILL path, but the fake needs
+     time to read its input and record its PID before the kill lands
+     (0.03s raced the PID write under load). *)
   let kill_result =
-    E.flat_encode ~command:fake_pluc ~timeout_seconds:0.03
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:0.5
       (fake_input ~pid_file "timeout-kill")
   in
   (match kill_result with
