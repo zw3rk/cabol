@@ -6008,21 +6008,22 @@ let test_examples_readme_present _ =
 let test_w8_001_residual_sc_wrappers _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let sc_ok =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    (* S1 ABI migration: the shared paid walk decodes real Map Values. *)
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "cust"; "ben" ]
       ~validity_lower:2000
       ~output_addrs:[ ("other", 10); ("ben", 50) ]
       fx
   in
   let sc_bad_sig =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "other" ]
       ~validity_lower:2000
       ~output_addrs:[ ("ben", 50) ]
       fx
   in
   let sc_bad_pay =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "ben" ]
       ~validity_lower:2000
       ~output_addrs:[ ("ben", 5) ]
@@ -6951,9 +6952,12 @@ let test_k1e_public_fc05_live_context_matrix _ =
       ("CLAIM tag-1 validity reject", false,
        public_fc05_claim_context
          ~validity:(Some (KU.Constr (Z.one, [ KU.I (Z.of_int 10); KU.I (Z.of_int 1000010) ]))) ());
+      (* S1: byte-identical outputs dedup (Set semantics) — distinct
+         amounts so the nine in-bounds rows sum past the minimum. *)
       ("CLAIM ninth output accept", true,
        public_fc05_claim_context
-         ~outputs:(List.init 9 (fun _ -> output public_fc05_specialization.beneficiary 1)) ());
+         ~outputs:(List.init 9 (fun i ->
+             output public_fc05_specialization.beneficiary (i + 1))) ());
       ("CLAIM ninth signer accept", true,
        public_fc05_claim_context
          ~signers:(signer public_fc05_specialization.beneficiary

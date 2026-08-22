@@ -4055,8 +4055,21 @@ let t12_assert_tx_outputs_compiles ~label ~need fx =
     [test_t12_tx_outputs_host_projection_matches]). *)
 let test_t12_tx_outputs_residual_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let _ = t12_assert_tx_outputs_compiles ~label:"T12 accept" ~need:5 fx in
-  let _out, ev = Residual.eval_tx_outputs_residual ~need:5 fx in
+  let out = t12_assert_tx_outputs_compiles ~label:"T12 accept" ~need:5 fx in
+  (* S1 ABI migration: eval_tx_outputs_residual builds its context inside
+     the (untouchable) AdaBasic residual module with the now-chain-shaped
+     default, and this Tx.Outputs walk is the FENCED legacy teaching walk
+     (DEBT-S1-LEGACY-WALKS) — so the accept case evaluates the same
+     compiled artifact against a locally built teaching-shaped context,
+     preserving the CEK anti-theater property for the legacy walk. *)
+  let ev =
+    match out.artifacts with
+    | None -> assert_failure "T12 accept: artifacts lost"
+    | Some arts ->
+        Eval_reference.evaluate_validator_with_data arts
+          (Cabol_kernel.Sc_fixture.to_script_context_data
+             ~value_encoding:Teaching_constr fx)
+  in
   assert_bool
     (Printf.sprintf "T12 accept: expected unit success; got %s"
        (Eval_reference.string_of_outcome ev))
@@ -5118,9 +5131,26 @@ let test_a5_cli_compile_blueprint _ =
     OUnit.skip_if true "A5 cli blueprint: pluc not on PATH — skip non-stub case"
 
 
+(* S1 ABI migration: the AdaBasic Tx.Outputs / SC.OUTPUTS residual walks
+   are the FENCED legacy teaching walks — they decode only the
+   [Constr 0 [I lov]] Value form (see DEBT-S1-LEGACY-WALKS), so their
+   contexts opt back into [~value_encoding:Teaching_constr]. The shared
+   fragment walks' chain-shaped equivalents live in the backend/kernel
+   suites. *)
+let a1_teaching_ctx lovelaces =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~value_encoding:Teaching_constr ~output_lovelaces:lovelaces
+    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
+let a1_multi_output_accept_ctx_teaching () =
+  a1_teaching_ctx Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
+
+let a1_multi_output_reject_ctx_teaching () =
+  a1_teaching_ctx Cabol_kernel.Sc_fixture.a1_multi_output_reject_lovelaces
+
 (** A1: multi-output FOR EACH sum residual — accept [6;4] sum=10 ≥ need 9. *)
 let test_a1_sc_outputs_foreach_accept _ =
-  let ctx = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
+  let ctx = a1_multi_output_accept_ctx_teaching () in
   let out, ev = Residual.eval_tx_outputs_foreach_sum ~need:9 ctx in
   (match out.artifacts with
    | None -> assert_failure "A1 foreach compile failed"
@@ -5145,8 +5175,8 @@ let test_a1_sc_outputs_foreach_reject _ =
 
 (** A1: anti-theater — same residual UPLC, different multi-output Data. *)
 let test_a1_sc_outputs_foreach_blob_differs _ =
-  let d_ok = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
-  let d_bad = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+  let d_ok = a1_multi_output_accept_ctx_teaching () in
+  let d_bad = a1_multi_output_reject_ctx_teaching () in
   assert_bool "multi-output Data must differ" (d_ok <> d_bad);
   match
     ( Cabol_kernel.Sc_fixture.project_output_lovelaces_from_ctx d_ok,
@@ -5192,8 +5222,8 @@ let test_a1_surface_sc_outputs_sum_eval _ =
           in
           assert_failure ("compile SC_OUTPUTS_SUM: " ^ diags)
       | Some arts ->
-          let d_ok = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
-          let d_bad = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+          let d_ok = a1_multi_output_accept_ctx_teaching () in
+          let d_bad = a1_multi_output_reject_ctx_teaching () in
           let ev_ok =
             Eval_reference.evaluate_validator_with_data arts d_ok
           in
@@ -5253,8 +5283,8 @@ let test_def006_for_each_sc_outputs_eval _ =
           in
           assert_failure ("compile FOR EACH SC.OUTPUTS sugar: " ^ diags)
       | Some arts ->
-          let d_ok = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
-          let d_bad = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+          let d_ok = a1_multi_output_accept_ctx_teaching () in
+          let d_bad = a1_multi_output_reject_ctx_teaching () in
           let ev_ok =
             Eval_reference.evaluate_validator_with_data arts d_ok
           in
@@ -5444,8 +5474,8 @@ let test_w6_021_for_each_sc_outputs_eval _ =
            in
            assert_failure ("w6-021 eval compile: " ^ diags)
        | Some arts ->
-           let d_ok = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
-           let d_bad = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+           let d_ok = a1_multi_output_accept_ctx_teaching () in
+           let d_bad = a1_multi_output_reject_ctx_teaching () in
            let ev_ok = Eval_reference.evaluate_validator_with_data arts d_ok in
            let ev_bad = Eval_reference.evaluate_validator_with_data arts d_bad in
            assert_bool
@@ -5744,21 +5774,22 @@ let test_w11_residual_sc_multi_signer _ =
 let test_w8_001_residual_sc_wrappers _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let sc_ok =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    (* S1 ABI migration: the shared paid walk decodes real Map Values. *)
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "cust"; "ben" ]
       ~validity_lower:2000
       ~output_addrs:[ ("other", 10); ("ben", 50) ]
       fx
   in
   let sc_bad_sig =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "other" ]
       ~validity_lower:2000
       ~output_addrs:[ ("ben", 50) ]
       fx
   in
   let sc_bad_pay =
-    Cabol_kernel.Sc_fixture.to_script_context_data
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~signatories:[ "ben" ]
       ~validity_lower:2000
       ~output_addrs:[ ("ben", 5) ]
@@ -5807,13 +5838,14 @@ let test_w8_001_surface_source_residual_sc _ =
       assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
         (Backend_artifacts.cli_stamp_of_option a.residual_mode);
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      (* S1 ABI migration: the shared paid walk decodes real Map Values. *)
       let sc_ok =
-        Cabol_kernel.Sc_fixture.to_script_context_data
+        Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
           ~signatories:[ "ben" ] ~validity_lower:2000
           ~output_addrs:[ ("ben", 50) ] fx
       in
       let sc_bad =
-        Cabol_kernel.Sc_fixture.to_script_context_data
+        Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
           ~signatories:[ "ben" ] ~validity_lower:2000
           ~output_addrs:[ ("ben", 5) ] fx
       in
@@ -6545,12 +6577,12 @@ let test_a1a_residual_continuations_eval _ =
     (fun arts ->
       assert_unit "Residual_sc_outputs_foreach Accept"
         (Eval_reference.evaluate_validator_with_data arts
-           (Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx ())));
+           (a1_multi_output_accept_ctx_teaching ())));
   sc_eval "Residual_sc_outputs_foreach Reject continuation"
     (sc_outputs ~cont:(Reject "later")) (fun arts ->
       assert_failure "Residual_sc_outputs_foreach Reject continuation"
         (Eval_reference.evaluate_validator_with_data arts
-           (Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx ())));
+           (a1_multi_output_accept_ctx_teaching ())));
   sc_eval "Residual_sc_outputs_foreach residual failure before continuation"
     (a1a_empty_program "A1aResidualScOutputsFail"
        (Residual_sc_outputs_foreach
@@ -6558,10 +6590,10 @@ let test_a1a_residual_continuations_eval _ =
     (fun arts ->
       assert_unit "Residual_sc_outputs_foreach accepting context"
         (Eval_reference.evaluate_validator_with_data arts
-           (Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx ()));
+           (a1_multi_output_accept_ctx_teaching ()));
       assert_failure "Residual_sc_outputs_foreach rejecting context"
         (Eval_reference.evaluate_validator_with_data arts
-           (Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx ())))
+           (a1_multi_output_reject_ctx_teaching ())))
 
 let test_w11_b_no_residual_candidate_fallthrough _ =
   let sources =

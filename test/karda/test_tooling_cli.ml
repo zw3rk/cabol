@@ -409,9 +409,11 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
   let filename = required_string label "file" json in
   (match expected_flagship with
    | "fc01" ->
+       (* S1 ABI migration: the paid walk allocates its outputs-list names
+          at the threshold site (paid_enough). *)
        assert_site label
-         "a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx6cx69x73x74_0"
-         filename 1 5 13 29 sites
+         "a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x70x61x69x64x5fx65x6ex6fx75x67x68_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx6cx69x73x74_0"
+         filename 6 6 13 42 sites
    | "fc03" ->
        assert_site label
          "a4g_x6bx61x72x64x61x2dx66x63x30x33x2dx6cx69x76x65_x73x69x67x6ex65x64x2dx6cx69x76x65x2dx66x75x73x65x64_x73x69x67x6ex65x72x73x5fx6cx69x73x74_0"
@@ -528,7 +530,9 @@ let test_canonical_reports _ctx =
                   assert_contains (name ^ " exact site text")
                     (match name with
                      | "fc01" ->
-                         "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":1:13-5:29\""
+                         (* S1 ABI migration: the paid walk allocates its
+                            outputs-list names at the threshold site. *)
+                         "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x70x61x69x64x5fx65x6ex6fx75x67x68_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":6:13-6:42\""
                      | "fc03" ->
                          "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x33x2dx6cx69x76x65_x73x69x67x6ex65x64x2dx6cx69x76x65x2dx66x75x73x65x64_x73x69x67x6ex65x72x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":2:8-2:36\""
                      | "fc05" ->

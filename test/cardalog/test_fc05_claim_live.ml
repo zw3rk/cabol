@@ -367,14 +367,16 @@ let test_same_compiled_artifact_live_matrix _ =
       ("equality validity",
        live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100, true);
       ("authorized-first malformed-later signer", authorized_first_malformed_later, true);
+      (* S1: byte-identical outputs dedup (Set semantics), so the
+         in-bounds rows are pairwise distinct to sum past the minimum. *)
       ("eight outputs",
        live_context ~signers:[ "ben" ]
-         [ output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
-           output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1 ] 100, true);
+         [ output "ben" 1; output "ben" 2; output "ben" 3; output "ben" 4;
+           output "ben" 5; output "ben" 6; output "ben" 7; output "ben" 8 ] 100, true);
       ("ninth output",
        live_context ~signers:[ "ben" ]
-         [ output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
-           output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
+         [ output "ben" 1; output "ben" 2; output "ben" 3; output "ben" 4;
+           output "ben" 5; output "ben" 6; output "ben" 7; output "ben" 8;
            output "other" 9 ] 100, true) ]
   in
   List.iter
@@ -470,8 +472,10 @@ let expected_claim_use_site_names =
       ("c5_claim_signer", "signer_loop", 0);
       ("c5_claim_signer", "signer_list_k", 0);
       ("c5_claim_signer", "signer_list", 0);
-      ("c5_claim_output_projection", "paid_outputs_list_k", 0);
-      ("c5_claim_output_projection", "paid_outputs_list", 0);
+      (* S1 ABI migration: the paid walk allocates through
+         allocate_bounded_value_paid_names (unbounded route here). *)
+      ("c5_claim_paid_threshold", "paid_outputs_list_k", 0);
+      ("c5_claim_paid_threshold", "paid_outputs_list", 0);
       ("c5_claim_paid_sum", "paid_sum_identity", 0);
       ("c5_claim_paid_threshold", "paid_threshold_k", 0);
       ("c5_claim_paid_threshold", "paid_threshold_acc", 0);
@@ -481,36 +485,112 @@ let expected_claim_use_site_names =
       ("c5_claim_paid_loop", "paid_loop_self", 0);
       ("c5_claim_paid_loop", "paid_loop_xs", 0);
       ("c5_claim_paid_loop", "paid_loop_acc", 0);
+      ("c5_claim_paid_loop", "paid_loop_seen", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_sum", "paid_sum_next_acc_k", 0);
-      ("c5_claim_paid_sum", "paid_sum_next_acc", 0);
+      ("c5_claim_paid_loop", "paid_seen_init_k", 0);
+      ("c5_claim_paid_loop", "paid_seen_init", 0);
+      ("c5_claim_paid_sum", "paid_state_k", 0);
+      ("c5_claim_paid_sum", "paid_next_acc_k", 0);
+      ("c5_claim_paid_sum", "paid_next_acc", 0);
+      ("c5_claim_paid_sum", "paid_next_seen", 0);
       ("c5_claim_paid_loop", "paid_loop_tail_k", 0);
       ("c5_claim_paid_loop", "paid_loop_tail", 0);
       ("c5_claim_output_projection", "paid_projection_head_k", 0);
       ("c5_claim_output_projection", "paid_projection_head", 0);
       ("c5_claim_output_projection", "paid_projection_txout_pair_k", 0);
       ("c5_claim_output_projection", "paid_projection_txout_pair", 0);
-      ("c5_claim_output_projection", "paid_projection_addr_fields_k", 0);
-      ("c5_claim_output_projection", "paid_projection_addr_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_fields", 0);
       ("c5_claim_output_projection", "paid_projection_addr_data_k", 0);
       ("c5_claim_output_projection", "paid_projection_addr_data", 0);
-      ("c5_claim_output_projection", "paid_projection_addr_k", 0);
-      ("c5_claim_output_projection", "paid_projection_addr", 0);
-      ("c5_claim_output_projection", "paid_projection_rest_k", 0);
-      ("c5_claim_output_projection", "paid_projection_rest", 0);
+      ("c5_claim_output_projection", "paid_projection_after_addr_k", 0);
+      ("c5_claim_output_projection", "paid_projection_after_addr", 0);
       ("c5_claim_output_projection", "paid_projection_value_data_k", 0);
       ("c5_claim_output_projection", "paid_projection_value_data", 0);
-      ("c5_claim_output_projection", "paid_projection_value_pair_k", 0);
-      ("c5_claim_output_projection", "paid_projection_value_pair", 0);
-      ("c5_claim_output_projection", "paid_projection_value_fields_k", 0);
-      ("c5_claim_output_projection", "paid_projection_value_fields", 0);
-      ("c5_claim_output_projection", "paid_projection_lov_data_k", 0);
-      ("c5_claim_output_projection", "paid_projection_lov_data", 0);
-      ("c5_claim_output_projection", "paid_projection_lov_k", 0);
-      ("c5_claim_output_projection", "paid_projection_lov", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_pair_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_cred_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_cred_data", 0);
+      ("c5_claim_output_projection", "paid_projection_cred_pair_k", 0);
+      ("c5_claim_output_projection", "paid_projection_cred_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_cred_tag_k", 0);
+      ("c5_claim_output_projection", "paid_projection_cred_tag", 0);
+      ("c5_claim_beneficiary_filter", "paid_cred_tag_ok_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_cred_tag_ok", 0);
+      ("c5_claim_output_projection", "paid_projection_cred_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_cred_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_pkh_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_pkh_data", 0);
+      ("c5_claim_output_projection", "paid_projection_pkh_k", 0);
+      ("c5_claim_output_projection", "paid_projection_pkh", 0);
       ("c5_claim_beneficiary_filter", "paid_filter_equals_k", 0);
       ("c5_claim_beneficiary_filter", "paid_filter_matches", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_loop", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_self", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_xs", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_null_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_nil", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_head_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_head", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_eq_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_eq", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_tail_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_dup_tail", 0);
+      ("c5_claim_beneficiary_filter", "paid_seen_cons_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_seen_cons", 0);
+      ("c5_claim_paid_sum", "paid_value_outer_k", 0);
+      ("c5_claim_paid_sum", "paid_value_outer", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_loop", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_self", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_xs", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_acc", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_null_k", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_nil", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_head_k", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_head", 0);
+      ("c5_claim_paid_sum", "paid_value_outer_tail_k", 0);
+      ("c5_claim_paid_sum", "paid_value_outer_tail", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_data_k", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_data", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_map_k", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_map", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_k", 0);
+      ("c5_claim_paid_sum", "paid_value_sym", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_ok_k", 0);
+      ("c5_claim_paid_sum", "paid_value_sym_ok", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_k", 0);
+      ("c5_claim_paid_sum", "paid_value_inner", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_loop", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_self", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_xs", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_acc", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_null_k", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_nil", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_head_k", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_head", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_tail_k", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_tail", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_data_k", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_data", 0);
+      ("c5_claim_paid_sum", "paid_value_qty_data_k", 0);
+      ("c5_claim_paid_sum", "paid_value_qty_data", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_k", 0);
+      ("c5_claim_paid_sum", "paid_value_tn", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_ok_k", 0);
+      ("c5_claim_paid_sum", "paid_value_tn_ok", 0);
+      ("c5_claim_paid_sum", "paid_value_qty_k", 0);
+      ("c5_claim_paid_sum", "paid_value_qty", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_add_k", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_acc2", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_resume_k", 0);
+      ("c5_claim_paid_sum", "paid_value_inner_total", 0);
+      ("c5_claim_paid_sum", "paid_value_outer_add_k", 0);
+      ("c5_claim_paid_sum", "paid_value_outer_acc2", 0);
+      ("c5_claim_paid_sum", "paid_value_total_k", 0);
+      ("c5_claim_paid_sum", "paid_value_total", 0);
       ("c5_claim_paid_sum", "paid_sum_add_k", 0);
       ("c5_claim_paid_sum", "paid_sum_acc2", 0);
       ("c5_claim_validity", "validity_range_unconstr_k", 0);
@@ -685,7 +765,9 @@ let test_association_sizes_and_cost _ =
   Printf.printf "C5 sizes: pretty=%d compact=%d map=%d\n%!"
     metrics.pretty_bytes metrics.compact_bytes metrics.source_map_bytes;
   assert_bool "pretty ceiling" (metrics.pretty_bytes <= 150000);
-  assert_bool "compact ceiling" (metrics.compact_bytes <= 60000);
+  (* S1 ABI migration: rebased for the real-shape paid walk (measured
+     C5 sizes 117,072 / 65,374 / 34,592). *)
+  assert_bool "compact ceiling" (metrics.compact_bytes <= 82_000);
   assert_bool "map ceiling" (metrics.source_map_bytes <= 120000);
   let plan = Cps.plan compiled in
   (match Cps.compile { plan with beneficiary_atom = "attacker" } with

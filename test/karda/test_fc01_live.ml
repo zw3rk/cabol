@@ -109,28 +109,43 @@ let expected_use_site_names () =
   let group = generated_group in
   List.concat
   [ 
-      group "karda-fc01-live_projection-fused"
+      (* S1 ABI migration: the paid walk allocates through
+         allocate_bounded_value_paid_names; these groups mirror its
+         allocation order grouped by karda site (bounded route). *)
+      group "karda-fc01-live_paid_enough"
         [ ("paid_outputs_list_k", 0); ("paid_outputs_list", 0) ];
       group "karda-fc01-live_paid-paid_lovelace"
         [ ("paid_sum_identity", 0) ];
       group "karda-fc01-live_paid_enough"
         [ ("paid_threshold_k", 0); ("paid_threshold_acc", 0); ("paid_threshold_result", 0); ("paid_threshold_ok", 0) ];
       group "karda-fc01-live_selected"
-        [ ("paid_loop", 0); ("paid_loop_self", 0); ("paid_loop_xs", 0); ("paid_loop_acc", 0); ("paid_loop_remaining", 0); ("paid_loop_null_k", 0); ("paid_loop_is_nil", 0) ];
+        [ ("paid_loop", 0); ("paid_loop_self", 0); ("paid_loop_xs", 0); ("paid_loop_acc", 0); ("paid_loop_seen", 0); ("paid_loop_null_k", 0); ("paid_loop_is_nil", 0) ];
+      group "karda-fc01-live_selected"
+        [ ("paid_loop_remaining", 0) ];
       group "karda-fc01-live_outputs-overflow"
-        [ ("paid_overflow_bound_k", 0); ("paid_overflow_bound_result", 0) ];
+        [ ("paid_overflow_bound_k", 0); ("paid_overflow_bound", 0) ];
       group "karda-fc01-live_selected"
         [ ("paid_loop_decrement_k", 0); ("paid_loop_remaining2", 0) ];
+      group "karda-fc01-live_selected"
+        [ ("paid_seen_init_k", 0); ("paid_seen_init", 0) ];
       group "karda-fc01-live_paid-paid_lovelace"
-        [ ("paid_sum_next_acc_k", 0); ("paid_sum_next_acc", 0) ];
+        [ ("paid_state_k", 0); ("paid_next_acc_k", 0); ("paid_next_acc", 0); ("paid_next_seen", 0) ];
       group "karda-fc01-live_selected"
         [ ("paid_loop_tail_k", 0); ("paid_loop_tail", 0) ];
       group "karda-fc01-live_projection-fused"
-        [ ("paid_projection_head_k", 0); ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0); ("paid_projection_txout_pair", 0); ("paid_projection_addr_fields_k", 0); ("paid_projection_addr_fields", 0); ("paid_projection_addr_data_k", 0); ("paid_projection_addr_data", 0); ("paid_projection_addr_k", 0); ("paid_projection_addr", 0); ("paid_projection_rest_k", 0); ("paid_projection_rest", 0); ("paid_projection_value_data_k", 0); ("paid_projection_value_data", 0); ("paid_projection_value_pair_k", 0); ("paid_projection_value_pair", 0); ("paid_projection_value_fields_k", 0); ("paid_projection_value_fields", 0); ("paid_projection_lov_data_k", 0); ("paid_projection_lov_data", 0); ("paid_projection_lov_k", 0); ("paid_projection_lov", 0) ];
+        [ ("paid_projection_head_k", 0); ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0); ("paid_projection_txout_pair", 0); ("paid_projection_txout_fields_k", 0); ("paid_projection_txout_fields", 0); ("paid_projection_addr_data_k", 0); ("paid_projection_addr_data", 0); ("paid_projection_after_addr_k", 0); ("paid_projection_after_addr", 0); ("paid_projection_value_data_k", 0); ("paid_projection_value_data", 0) ];
+      group "karda-fc01-live_projection-fused"
+        [ ("paid_projection_addr_pair_k", 0); ("paid_projection_addr_pair", 0); ("paid_projection_addr_fields_k", 0); ("paid_projection_addr_fields", 0); ("paid_projection_cred_data_k", 0); ("paid_projection_cred_data", 0); ("paid_projection_cred_pair_k", 0); ("paid_projection_cred_pair", 0); ("paid_projection_cred_tag_k", 0); ("paid_projection_cred_tag", 0) ];
+      group "karda-fc01-live_matches"
+        [ ("paid_cred_tag_ok_k", 0); ("paid_cred_tag_ok", 0) ];
+      group "karda-fc01-live_projection-fused"
+        [ ("paid_projection_cred_fields_k", 0); ("paid_projection_cred_fields", 0); ("paid_projection_pkh_data_k", 0); ("paid_projection_pkh_data", 0); ("paid_projection_pkh_k", 0); ("paid_projection_pkh", 0) ];
       group "karda-fc01-live_matches"
         [ ("paid_filter_equals_k", 0); ("paid_filter_matches", 0) ];
+      group "karda-fc01-live_matches"
+        [ ("paid_dup_loop", 0); ("paid_dup_self", 0); ("paid_dup_xs", 0); ("paid_dup_null_k", 0); ("paid_dup_nil", 0); ("paid_dup_head_k", 0); ("paid_dup_head", 0); ("paid_dup_eq_k", 0); ("paid_dup_eq", 0); ("paid_dup_tail_k", 0); ("paid_dup_tail", 0); ("paid_seen_cons_k", 0); ("paid_seen_cons", 0) ];
       group "karda-fc01-live_paid-paid_lovelace"
-        [ ("paid_sum_add_k", 0); ("paid_sum_acc2", 0) ];
+        [ ("paid_value_outer_k", 0); ("paid_value_outer", 0); ("paid_value_sym_loop", 0); ("paid_value_sym_self", 0); ("paid_value_sym_xs", 0); ("paid_value_sym_acc", 0); ("paid_value_sym_null_k", 0); ("paid_value_sym_nil", 0); ("paid_value_sym_head_k", 0); ("paid_value_sym_head", 0); ("paid_value_outer_tail_k", 0); ("paid_value_outer_tail", 0); ("paid_value_sym_data_k", 0); ("paid_value_sym_data", 0); ("paid_value_inner_map_k", 0); ("paid_value_inner_map", 0); ("paid_value_sym_k", 0); ("paid_value_sym", 0); ("paid_value_sym_ok_k", 0); ("paid_value_sym_ok", 0); ("paid_value_inner_k", 0); ("paid_value_inner", 0); ("paid_value_tn_loop", 0); ("paid_value_tn_self", 0); ("paid_value_tn_xs", 0); ("paid_value_tn_acc", 0); ("paid_value_tn_null_k", 0); ("paid_value_tn_nil", 0); ("paid_value_tn_head_k", 0); ("paid_value_tn_head", 0); ("paid_value_inner_tail_k", 0); ("paid_value_inner_tail", 0); ("paid_value_tn_data_k", 0); ("paid_value_tn_data", 0); ("paid_value_qty_data_k", 0); ("paid_value_qty_data", 0); ("paid_value_tn_k", 0); ("paid_value_tn", 0); ("paid_value_tn_ok_k", 0); ("paid_value_tn_ok", 0); ("paid_value_qty_k", 0); ("paid_value_qty", 0); ("paid_value_inner_add_k", 0); ("paid_value_inner_acc2", 0); ("paid_value_inner_resume_k", 0); ("paid_value_inner_total", 0); ("paid_value_outer_add_k", 0); ("paid_value_outer_acc2", 0); ("paid_value_total_k", 0); ("paid_value_total", 0); ("paid_sum_add_k", 0); ("paid_sum_acc2", 0) ];
       group "karda-fc01-live_unlocked-datum"
         [ ("datum_bind_ctx_uc_k", 2); ("datum_bind_ctx_pair", 2); ("datum_bind_ctx_snd_k", 2); ("datum_bind_ctx_fields", 2); ("datum_bind_si_tail1_k", 2); ("datum_bind_si_tail1", 2); ("datum_bind_si_tail2_k", 2); ("datum_bind_si_tail2", 2); ("datum_bind_si_k", 2); ("datum_bind_si", 2); ("datum_bind_si_uc_k", 2); ("datum_bind_si_pair", 2); ("datum_bind_si_snd_k", 2); ("datum_bind_si_fields", 2); ("datum_bind_maybe_tail_k", 2); ("datum_bind_maybe_tail", 2); ("datum_bind_maybe_k", 2); ("datum_bind_maybe", 2); ("datum_bind_maybe_uc_k", 2); ("datum_bind_maybe_pair", 2); ("datum_bind_maybe_snd_k", 2); ("datum_bind_maybe_fields", 2); ("datum_bind_datum_k", 2); ("datum_bind_datum", 2); ("datum_bind_datum_uc_k", 2); ("datum_bind_datum_pair", 2); ("datum_bind_datum_snd_k", 2); ("datum_bind_datum_fields", 2); ("datum_bind_field_list_k", 2); ("datum_bind_field_list", 2); ("datum_bind_field_data_k", 2); ("datum_bind_field_data", 2); ("datum_bind_value_k", 2); ("datum_field_value", 2); ("context_tail_k", 2); ("context_tail", 2); ("context_tail_k", 1); ("context_tail", 1) ];
       group "karda-fc01-live_unlocked"
@@ -584,16 +599,16 @@ let test_artifact_metadata_and_structure _ctx =
     (match artifact.uplc_compact_text with Some text -> String.length text | None -> 0)
     (match artifact.source_map_v3 with Some map -> String.length map | None -> 0)
     artifact.build_fingerprint;
-  (* Ceilings rebased after the 2026-08-21 datum-read fix: the deadline now
-     comes from a with_datum_field walk plus a standalone validity leg, so
-     the artifact legitimately carries two more ScriptContext walks. New
-     baselines: pretty 82503, compact 43501, source map 27129. *)
+  (* Ceilings rebased after the 2026-08-21 datum-read fix and again for
+     the S1 ABI migration (the real-shape paid walk: Address/credential
+     layers, Map Value decode, byte-identical-output dedup). New
+     baselines: pretty 143115, compact 68339, source map 39329. *)
   assert_bool "pretty size ceiling with 25% headroom"
-    (String.length artifact.uplc_text <= 103129);
+    (String.length artifact.uplc_text <= 178_894);
   assert_bool "compact size ceiling with 25% headroom"
-    (match artifact.uplc_compact_text with Some text -> String.length text <= 54376 | None -> false);
+    (match artifact.uplc_compact_text with Some text -> String.length text <= 85_424 | None -> false);
   assert_bool "source map size ceiling with 25% headroom"
-    (match artifact.source_map_v3 with Some map -> String.length map <= 33912 | None -> false)
+    (match artifact.source_map_v3 with Some map -> String.length map <= 49_162 | None -> false)
 
 let test_invalid_inputs_and_forged_plan _ctx =
   assert_error "KARD-E2420"

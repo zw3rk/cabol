@@ -253,26 +253,43 @@ let expected_use_site_names () =
         [ ("redeemer_int_k", 0); ("redeemer_int", 0) ];
       group "karda-fc05-live_dispatch-fused"
         [ ("redeemer_first_equals_k", 0); ("redeemer_first_equals", 0); ("redeemer_second_equals_k", 0); ("redeemer_second_equals", 0) ];
-      group "karda-fc05-live_claim-output-projection-fused"
+      (* S1 ABI migration: the paid walk allocates through
+         allocate_bounded_value_paid_names; these groups mirror its
+         allocation order grouped by karda site (bounded route). *)
+      group "karda-fc05-live_paid_enough"
         [ ("paid_outputs_list_k", 0); ("paid_outputs_list", 0) ];
       group "karda-fc05-live_paid-sum-fused"
         [ ("paid_sum_identity", 0) ];
       group "karda-fc05-live_paid_enough"
         [ ("paid_threshold_k", 0); ("paid_threshold_acc", 0); ("paid_threshold_result", 0); ("paid_threshold_ok", 0) ];
       group "karda-fc05-live_claim-output-loop"
-        [ ("paid_loop", 0); ("paid_loop_self", 0); ("paid_loop_xs", 0); ("paid_loop_acc", 0); ("paid_loop_remaining", 0); ("paid_loop_null_k", 0); ("paid_loop_is_nil", 0) ];
+        [ ("paid_loop", 0); ("paid_loop_self", 0); ("paid_loop_xs", 0); ("paid_loop_acc", 0); ("paid_loop_seen", 0); ("paid_loop_null_k", 0); ("paid_loop_is_nil", 0) ];
+      group "karda-fc05-live_claim-output-loop"
+        [ ("paid_loop_remaining", 0) ];
       group "karda-fc05-live_claim-output-overflow"
-        [ ("paid_overflow_bound_k", 0); ("paid_overflow_bound_result", 0) ];
+        [ ("paid_overflow_bound_k", 0); ("paid_overflow_bound", 0) ];
       group "karda-fc05-live_claim-output-loop"
         [ ("paid_loop_decrement_k", 0); ("paid_loop_remaining2", 0) ];
+      group "karda-fc05-live_claim-output-loop"
+        [ ("paid_seen_init_k", 0); ("paid_seen_init", 0) ];
       group "karda-fc05-live_paid-sum-fused"
-        [ ("paid_sum_next_acc_k", 0); ("paid_sum_next_acc", 0) ];
+        [ ("paid_state_k", 0); ("paid_next_acc_k", 0); ("paid_next_acc", 0); ("paid_next_seen", 0) ];
       group "karda-fc05-live_claim-output-loop"
         [ ("paid_loop_tail_k", 0); ("paid_loop_tail", 0) ];
       group "karda-fc05-live_claim-output-projection-fused"
-        [ ("paid_projection_head_k", 0); ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0); ("paid_projection_txout_pair", 0); ("paid_projection_addr_fields_k", 0); ("paid_projection_addr_fields", 0); ("paid_projection_addr_data_k", 0); ("paid_projection_addr_data", 0); ("paid_projection_addr_k", 0); ("paid_projection_addr", 0); ("paid_projection_rest_k", 0); ("paid_projection_rest", 0); ("paid_projection_value_data_k", 0); ("paid_projection_value_data", 0); ("paid_projection_value_pair_k", 0); ("paid_projection_value_pair", 0); ("paid_projection_value_fields_k", 0); ("paid_projection_value_fields", 0); ("paid_projection_lov_data_k", 0); ("paid_projection_lov_data", 0); ("paid_projection_lov_k", 0); ("paid_projection_lov", 0) ];
+        [ ("paid_projection_head_k", 0); ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0); ("paid_projection_txout_pair", 0); ("paid_projection_txout_fields_k", 0); ("paid_projection_txout_fields", 0); ("paid_projection_addr_data_k", 0); ("paid_projection_addr_data", 0); ("paid_projection_after_addr_k", 0); ("paid_projection_after_addr", 0); ("paid_projection_value_data_k", 0); ("paid_projection_value_data", 0) ];
+      group "karda-fc05-live_claim-output-projection-fused"
+        [ ("paid_projection_addr_pair_k", 0); ("paid_projection_addr_pair", 0); ("paid_projection_addr_fields_k", 0); ("paid_projection_addr_fields", 0); ("paid_projection_cred_data_k", 0); ("paid_projection_cred_data", 0); ("paid_projection_cred_pair_k", 0); ("paid_projection_cred_pair", 0); ("paid_projection_cred_tag_k", 0); ("paid_projection_cred_tag", 0) ];
+      group "karda-fc05-live_matches"
+        [ ("paid_cred_tag_ok_k", 0); ("paid_cred_tag_ok", 0) ];
+      group "karda-fc05-live_claim-output-projection-fused"
+        [ ("paid_projection_cred_fields_k", 0); ("paid_projection_cred_fields", 0); ("paid_projection_pkh_data_k", 0); ("paid_projection_pkh_data", 0); ("paid_projection_pkh_k", 0); ("paid_projection_pkh", 0) ];
       group "karda-fc05-live_matches"
         [ ("paid_filter_equals_k", 0); ("paid_filter_matches", 0) ];
+      group "karda-fc05-live_matches"
+        [ ("paid_dup_loop", 0); ("paid_dup_self", 0); ("paid_dup_xs", 0); ("paid_dup_null_k", 0); ("paid_dup_nil", 0); ("paid_dup_head_k", 0); ("paid_dup_head", 0); ("paid_dup_eq_k", 0); ("paid_dup_eq", 0); ("paid_dup_tail_k", 0); ("paid_dup_tail", 0); ("paid_seen_cons_k", 0); ("paid_seen_cons", 0) ];
+      group "karda-fc05-live_paid-sum-fused"
+        [ ("paid_value_outer_k", 0); ("paid_value_outer", 0); ("paid_value_sym_loop", 0); ("paid_value_sym_self", 0); ("paid_value_sym_xs", 0); ("paid_value_sym_acc", 0); ("paid_value_sym_null_k", 0); ("paid_value_sym_nil", 0); ("paid_value_sym_head_k", 0); ("paid_value_sym_head", 0); ("paid_value_outer_tail_k", 0); ("paid_value_outer_tail", 0); ("paid_value_sym_data_k", 0); ("paid_value_sym_data", 0); ("paid_value_inner_map_k", 0); ("paid_value_inner_map", 0); ("paid_value_sym_k", 0); ("paid_value_sym", 0); ("paid_value_sym_ok_k", 0); ("paid_value_sym_ok", 0); ("paid_value_inner_k", 0); ("paid_value_inner", 0); ("paid_value_tn_loop", 0); ("paid_value_tn_self", 0); ("paid_value_tn_xs", 0); ("paid_value_tn_acc", 0); ("paid_value_tn_null_k", 0); ("paid_value_tn_nil", 0); ("paid_value_tn_head_k", 0); ("paid_value_tn_head", 0); ("paid_value_inner_tail_k", 0); ("paid_value_inner_tail", 0); ("paid_value_tn_data_k", 0); ("paid_value_tn_data", 0); ("paid_value_qty_data_k", 0); ("paid_value_qty_data", 0); ("paid_value_tn_k", 0); ("paid_value_tn", 0); ("paid_value_tn_ok_k", 0); ("paid_value_tn_ok", 0); ("paid_value_qty_k", 0); ("paid_value_qty", 0); ("paid_value_inner_add_k", 0); ("paid_value_inner_acc2", 0); ("paid_value_inner_resume_k", 0); ("paid_value_inner_total", 0); ("paid_value_outer_add_k", 0); ("paid_value_outer_acc2", 0); ("paid_value_total_k", 0); ("paid_value_total", 0) ];
       group "karda-fc05-live_paid-sum-fused"
         [ ("paid_sum_add_k", 0); ("paid_sum_acc2", 0) ];
       group "karda-fc05-live_beneficiary_signed"
@@ -476,7 +493,11 @@ let test_bounded_signers_and_outputs _ctx =
   assert_failure_outcome "exact eight unrelated signers reject"
     (Live.evaluate canonical_compiled
        (claim_context ~signers:(List.init 8 (fun _ -> name stranger)) ()));
-  let eight_outputs = List.init 8 (fun _ -> teaching_output beneficiary 1) in
+  (* S1: byte-identical outputs dedup (Set semantics), so in-bounds rows
+     must be pairwise distinct to sum. *)
+  let eight_outputs =
+    List.init 8 (fun i -> teaching_output beneficiary (i + 1))
+  in
   assert_bool "exact eight outputs accept"
     (is_accepting (Live.evaluate canonical_compiled
        (claim_context ~outputs:eight_outputs ())));
@@ -493,7 +514,7 @@ let test_bounded_signers_and_outputs _ctx =
   assert_failure_outcome "exact eight wrong-recipient outputs reject"
     (Live.evaluate canonical_compiled
        (claim_context
-          ~outputs:(List.init 8 (fun _ -> teaching_output stranger 1)) ()))
+          ~outputs:(List.init 8 (fun i -> teaching_output stranger (i + 1))) ()))
 
 let test_duplicate_and_primitives _ctx =
   assert_bool "duplicate beneficiary is still one authorized key"
@@ -625,15 +646,19 @@ let test_source_maps_sizes_and_determinism _ctx =
     (match artifact.uplc_compact_text with Some value -> String.length value | None -> 0)
     (match artifact.source_map_v3 with Some value -> String.length value | None -> 0)
     artifact.build_fingerprint;
+  (* S1 ABI migration: the real-shape paid walk (Address/credential
+     layers, Map Value decode, byte-identical-output dedup) rebased the
+     baselines to pretty 176,483 / compact 83,601 / source map 47,558;
+     ceilings keep the 25% headroom. *)
   assert_bool "pretty size ceiling with 25% headroom"
-    (String.length artifact.uplc_text <= 333214);
+    (String.length artifact.uplc_text <= 220_604);
   assert_bool "compact size ceiling with 25% headroom"
     (match artifact.uplc_compact_text with
-     | Some value -> String.length value <= 163344
+     | Some value -> String.length value <= 104_502
      | None -> false);
   assert_bool "source-map size ceiling with 25% headroom"
     (match artifact.source_map_v3 with
-     | Some value -> String.length value <= 90220
+     | Some value -> String.length value <= 59_448
      | None -> false);
   let fresh =
     match Live.compile (build_plan ()) with
@@ -829,7 +854,9 @@ let test_author_maximum_nine _ctx =
     (is_accepting
        (Live.evaluate compiled
           (claim_context ~signers:ninth_is_beneficiary ())));
-  let nine_outputs = List.init 9 (fun _ -> teaching_output beneficiary 1) in
+  let nine_outputs =
+    List.init 9 (fun i -> teaching_output beneficiary (i + 1))
+  in
   assert_bool "9th matching output succeeds at maximum 9"
     (is_accepting
        (Live.evaluate compiled (claim_context ~outputs:nine_outputs ())))

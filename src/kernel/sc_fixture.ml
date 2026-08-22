@@ -244,19 +244,18 @@ let data_teaching_signatories (pkhs : string list) : U.data =
     - [outputs] (2), [fee] (3), [valid_range] (7), [signatories] (8).
 
     S1 ABI migration: inputs/outputs carry REAL TxInInfo/TxOut shapes
-    (ledger Address, wrapped TxOutRef) and valid_range is a REAL Interval
-    (closed-lower/strict-upper).  The [Value] inside each TxOut follows
-    [~value_encoding], which STILL DEFAULTS TO THE TEACHING [Constr 0 [I]]
-    FORM: the fenced legacy FE walks (AdaBasic residual Tx.Outputs, CardaLog
-    relcore outputs-sum — see DEBT-S1-LEGACY-WALKS) decode only that form
-    and construct their contexts through this stub.  Everything on the
-    shared fragment path (and every new test) passes
-    [~value_encoding:Map_ada] — or builds TxOuts via the leaf builders,
-    whose default IS the Map form — to get full chain-shaped Data. *)
+    (ledger Address, wrapped TxOutRef), valid_range is a REAL Interval
+    (closed-lower/strict-upper), and the [Value] inside each TxOut defaults
+    to the chain-shaped Map form — in-tree fixtures are real-chain-shaped
+    Data.  [~value_encoding:Teaching_constr] opts a context back into the
+    legacy [Constr 0 [I lovelace]] stand-in for the fenced legacy FE walks
+    (AdaBasic residual Tx.Outputs, CardaLog relcore outputs-sum), which
+    decode only that form and now fail closed on chain-shaped Values — see
+    DEBT-S1-LEGACY-WALKS. *)
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Teaching_constr) ?mint ?input_refs () :
+    ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs () :
     U.data =
   let empty_list = list [] in
   let mint_field = match mint with None -> empty_list | Some value -> value in
@@ -397,7 +396,7 @@ let project_input_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
     with [lovelace_have]. Fee field remains [I lovelace_have]. *)
 let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Teaching_constr) ?mint ?input_refs
+    ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs
     (fx : t) : U.data =
   match fx with
   | Spending s ->

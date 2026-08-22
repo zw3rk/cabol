@@ -98,7 +98,10 @@ let assert_accepting_sizes validator stdout =
     match validator with
     | "Vesting" -> 60_000, 40_000, 100_000, 1_100, 1_100
     | "Authorize" -> 60_000, 40_000, 100_000, 1_100, 1_100
-    | "Claim" -> 120_000, 40_000, 100_000, 1_100, 1_100
+    (* S1 ABI migration: the FC05 Claim route carries the real-shape paid
+       walk (Address/credential layers, Map Value decode, byte-identical
+       dedup); measured 200,140/86,890/35,731/1,783/1,789, ceilings ~+10%. *)
+    | "Claim" -> 220_000, 96_000, 100_000, 2_000, 2_000
     (* S-02 re-pin (2026-08-17): the Spending ScriptInfo gate takes the Cancel
        route's pretty size from under 25,000 to 25,275. *)
     (* S-02 gate re-pin, corrected 2026-08-17 after independent review.

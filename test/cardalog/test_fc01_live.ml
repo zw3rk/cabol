@@ -324,8 +324,10 @@ let stable_names (locs : Cabol_backend.Backend_input.source_map_locs) =
 let expected_fc01_use_site_names =
   expected_use_names "cardalog-c4i-fc01-live"
     [
-      ("c4i_output_projection", "paid_outputs_list_k", 0);
-      ("c4i_output_projection", "paid_outputs_list", 0);
+      (* S1 ABI migration: the paid walk allocates through
+         allocate_bounded_value_paid_names (unbounded route here). *)
+      ("c4i_paid_threshold", "paid_outputs_list_k", 0);
+      ("c4i_paid_threshold", "paid_outputs_list", 0);
       ("c4i_paid_sum", "paid_sum_identity", 0);
       ("c4i_paid_threshold", "paid_threshold_k", 0);
       ("c4i_paid_threshold", "paid_threshold_acc", 0);
@@ -335,36 +337,112 @@ let expected_fc01_use_site_names =
       ("c4i_paid_loop", "paid_loop_self", 0);
       ("c4i_paid_loop", "paid_loop_xs", 0);
       ("c4i_paid_loop", "paid_loop_acc", 0);
+      ("c4i_paid_loop", "paid_loop_seen", 0);
       ("c4i_paid_loop", "paid_loop_null_k", 0);
       ("c4i_paid_loop", "paid_loop_is_nil", 0);
-      ("c4i_paid_sum", "paid_sum_next_acc_k", 0);
-      ("c4i_paid_sum", "paid_sum_next_acc", 0);
+      ("c4i_paid_loop", "paid_seen_init_k", 0);
+      ("c4i_paid_loop", "paid_seen_init", 0);
+      ("c4i_paid_sum", "paid_state_k", 0);
+      ("c4i_paid_sum", "paid_next_acc_k", 0);
+      ("c4i_paid_sum", "paid_next_acc", 0);
+      ("c4i_paid_sum", "paid_next_seen", 0);
       ("c4i_paid_loop", "paid_loop_tail_k", 0);
       ("c4i_paid_loop", "paid_loop_tail", 0);
       ("c4i_output_projection", "paid_projection_head_k", 0);
       ("c4i_output_projection", "paid_projection_head", 0);
       ("c4i_output_projection", "paid_projection_txout_pair_k", 0);
       ("c4i_output_projection", "paid_projection_txout_pair", 0);
-      ("c4i_output_projection", "paid_projection_addr_fields_k", 0);
-      ("c4i_output_projection", "paid_projection_addr_fields", 0);
+      ("c4i_output_projection", "paid_projection_txout_fields_k", 0);
+      ("c4i_output_projection", "paid_projection_txout_fields", 0);
       ("c4i_output_projection", "paid_projection_addr_data_k", 0);
       ("c4i_output_projection", "paid_projection_addr_data", 0);
-      ("c4i_output_projection", "paid_projection_addr_k", 0);
-      ("c4i_output_projection", "paid_projection_addr", 0);
-      ("c4i_output_projection", "paid_projection_rest_k", 0);
-      ("c4i_output_projection", "paid_projection_rest", 0);
+      ("c4i_output_projection", "paid_projection_after_addr_k", 0);
+      ("c4i_output_projection", "paid_projection_after_addr", 0);
       ("c4i_output_projection", "paid_projection_value_data_k", 0);
       ("c4i_output_projection", "paid_projection_value_data", 0);
-      ("c4i_output_projection", "paid_projection_value_pair_k", 0);
-      ("c4i_output_projection", "paid_projection_value_pair", 0);
-      ("c4i_output_projection", "paid_projection_value_fields_k", 0);
-      ("c4i_output_projection", "paid_projection_value_fields", 0);
-      ("c4i_output_projection", "paid_projection_lov_data_k", 0);
-      ("c4i_output_projection", "paid_projection_lov_data", 0);
-      ("c4i_output_projection", "paid_projection_lov_k", 0);
-      ("c4i_output_projection", "paid_projection_lov", 0);
+      ("c4i_output_projection", "paid_projection_addr_pair_k", 0);
+      ("c4i_output_projection", "paid_projection_addr_pair", 0);
+      ("c4i_output_projection", "paid_projection_addr_fields_k", 0);
+      ("c4i_output_projection", "paid_projection_addr_fields", 0);
+      ("c4i_output_projection", "paid_projection_cred_data_k", 0);
+      ("c4i_output_projection", "paid_projection_cred_data", 0);
+      ("c4i_output_projection", "paid_projection_cred_pair_k", 0);
+      ("c4i_output_projection", "paid_projection_cred_pair", 0);
+      ("c4i_output_projection", "paid_projection_cred_tag_k", 0);
+      ("c4i_output_projection", "paid_projection_cred_tag", 0);
+      ("c4i_beneficiary_filter", "paid_cred_tag_ok_k", 0);
+      ("c4i_beneficiary_filter", "paid_cred_tag_ok", 0);
+      ("c4i_output_projection", "paid_projection_cred_fields_k", 0);
+      ("c4i_output_projection", "paid_projection_cred_fields", 0);
+      ("c4i_output_projection", "paid_projection_pkh_data_k", 0);
+      ("c4i_output_projection", "paid_projection_pkh_data", 0);
+      ("c4i_output_projection", "paid_projection_pkh_k", 0);
+      ("c4i_output_projection", "paid_projection_pkh", 0);
       ("c4i_beneficiary_filter", "paid_filter_equals_k", 0);
       ("c4i_beneficiary_filter", "paid_filter_matches", 0);
+      ("c4i_beneficiary_filter", "paid_dup_loop", 0);
+      ("c4i_beneficiary_filter", "paid_dup_self", 0);
+      ("c4i_beneficiary_filter", "paid_dup_xs", 0);
+      ("c4i_beneficiary_filter", "paid_dup_null_k", 0);
+      ("c4i_beneficiary_filter", "paid_dup_nil", 0);
+      ("c4i_beneficiary_filter", "paid_dup_head_k", 0);
+      ("c4i_beneficiary_filter", "paid_dup_head", 0);
+      ("c4i_beneficiary_filter", "paid_dup_eq_k", 0);
+      ("c4i_beneficiary_filter", "paid_dup_eq", 0);
+      ("c4i_beneficiary_filter", "paid_dup_tail_k", 0);
+      ("c4i_beneficiary_filter", "paid_dup_tail", 0);
+      ("c4i_beneficiary_filter", "paid_seen_cons_k", 0);
+      ("c4i_beneficiary_filter", "paid_seen_cons", 0);
+      ("c4i_paid_sum", "paid_value_outer_k", 0);
+      ("c4i_paid_sum", "paid_value_outer", 0);
+      ("c4i_paid_sum", "paid_value_sym_loop", 0);
+      ("c4i_paid_sum", "paid_value_sym_self", 0);
+      ("c4i_paid_sum", "paid_value_sym_xs", 0);
+      ("c4i_paid_sum", "paid_value_sym_acc", 0);
+      ("c4i_paid_sum", "paid_value_sym_null_k", 0);
+      ("c4i_paid_sum", "paid_value_sym_nil", 0);
+      ("c4i_paid_sum", "paid_value_sym_head_k", 0);
+      ("c4i_paid_sum", "paid_value_sym_head", 0);
+      ("c4i_paid_sum", "paid_value_outer_tail_k", 0);
+      ("c4i_paid_sum", "paid_value_outer_tail", 0);
+      ("c4i_paid_sum", "paid_value_sym_data_k", 0);
+      ("c4i_paid_sum", "paid_value_sym_data", 0);
+      ("c4i_paid_sum", "paid_value_inner_map_k", 0);
+      ("c4i_paid_sum", "paid_value_inner_map", 0);
+      ("c4i_paid_sum", "paid_value_sym_k", 0);
+      ("c4i_paid_sum", "paid_value_sym", 0);
+      ("c4i_paid_sum", "paid_value_sym_ok_k", 0);
+      ("c4i_paid_sum", "paid_value_sym_ok", 0);
+      ("c4i_paid_sum", "paid_value_inner_k", 0);
+      ("c4i_paid_sum", "paid_value_inner", 0);
+      ("c4i_paid_sum", "paid_value_tn_loop", 0);
+      ("c4i_paid_sum", "paid_value_tn_self", 0);
+      ("c4i_paid_sum", "paid_value_tn_xs", 0);
+      ("c4i_paid_sum", "paid_value_tn_acc", 0);
+      ("c4i_paid_sum", "paid_value_tn_null_k", 0);
+      ("c4i_paid_sum", "paid_value_tn_nil", 0);
+      ("c4i_paid_sum", "paid_value_tn_head_k", 0);
+      ("c4i_paid_sum", "paid_value_tn_head", 0);
+      ("c4i_paid_sum", "paid_value_inner_tail_k", 0);
+      ("c4i_paid_sum", "paid_value_inner_tail", 0);
+      ("c4i_paid_sum", "paid_value_tn_data_k", 0);
+      ("c4i_paid_sum", "paid_value_tn_data", 0);
+      ("c4i_paid_sum", "paid_value_qty_data_k", 0);
+      ("c4i_paid_sum", "paid_value_qty_data", 0);
+      ("c4i_paid_sum", "paid_value_tn_k", 0);
+      ("c4i_paid_sum", "paid_value_tn", 0);
+      ("c4i_paid_sum", "paid_value_tn_ok_k", 0);
+      ("c4i_paid_sum", "paid_value_tn_ok", 0);
+      ("c4i_paid_sum", "paid_value_qty_k", 0);
+      ("c4i_paid_sum", "paid_value_qty", 0);
+      ("c4i_paid_sum", "paid_value_inner_add_k", 0);
+      ("c4i_paid_sum", "paid_value_inner_acc2", 0);
+      ("c4i_paid_sum", "paid_value_inner_resume_k", 0);
+      ("c4i_paid_sum", "paid_value_inner_total", 0);
+      ("c4i_paid_sum", "paid_value_outer_add_k", 0);
+      ("c4i_paid_sum", "paid_value_outer_acc2", 0);
+      ("c4i_paid_sum", "paid_value_total_k", 0);
+      ("c4i_paid_sum", "paid_value_total", 0);
       ("c4i_paid_sum", "paid_sum_add_k", 0);
       ("c4i_paid_sum", "paid_sum_acc2", 0);
       ("c4i_validity", "validity_range_unconstr_k", 0);
@@ -592,9 +670,12 @@ let test_measured_metrics _ =
   let metrics = Cps.metrics compiled in
   Printf.printf "C4i sizes: pretty=%d compact=%d source-map=%d\n%!"
     metrics.pretty_bytes metrics.compact_bytes metrics.source_map_bytes;
-  assert_bool "pretty ceiling" (metrics.pretty_bytes <= 120000);
-  assert_bool "compact ceiling" (metrics.compact_bytes <= 40000);
-  assert_bool "source map ceiling" (metrics.source_map_bytes <= 100000)
+  (* S1 ABI migration: the real-shape paid walk (Address/credential
+     layers, Map Value decode, byte-identical-output dedup) rebased the
+     baselines to 96,752 / 53,444 / 29,237. *)
+  assert_bool "pretty ceiling" (metrics.pretty_bytes <= 121_000);
+  assert_bool "compact ceiling" (metrics.compact_bytes <= 67_000);
+  assert_bool "source map ceiling" (metrics.source_map_bytes <= 100_000)
 
 let test_pluc_cost_when_available _ =
   if not (Cabol_cardalog.Relcore.pluc_on_path ()) then

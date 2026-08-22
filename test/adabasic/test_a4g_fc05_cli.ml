@@ -617,7 +617,8 @@ let context ?(signers = []) ?(validity_lower = 100) ~credential outputs =
         deadline_posix_ms = 100; lovelace_have = 0; lovelace_need = 0;
         datum_beneficiary = credential }
   in
-  Cabol_kernel.Sc_fixture.to_script_context_data
+  (* S1 ABI migration: the shared paid walk decodes real Map Values. *)
+  Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
     ~output_lovelaces:outputs
     ~output_addrs:(List.map (fun amount -> credential, amount) outputs)
     ~signatories:signers ~validity_lower fixture

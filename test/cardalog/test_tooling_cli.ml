@@ -363,7 +363,9 @@ let test_representative_evidence _ =
     assert_scheduled_order "fc01_vested" ["tx_output"; "<comparison>"; "tx_validity_lower"; "<comparison>"] [0; 1; 2; 3]
       (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 0; "tx_validity_lower", 1; "tx_output", 8; "fc01_vested", 1 ];
-    assert_source_map_counts json ~mapped:59 ~retained:71;
+    (* S1 ABI migration: the paid walk's generated-name set grew with the
+       ledger decode layers (bounds/credentials/Map Value/dedup). *)
+    assert_source_map_counts json ~mapped:103 ~retained:103;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -398,7 +400,8 @@ let test_representative_evidence _ =
       assert_bool "FC05 association retains source goals" (List.length (json_list "source_goals" association) > 0)) associations;
     assert_bounds json [ "tx_signatory", 8; "tx_redeemer_int", 1; "claim_tag", 1;
                          "cancel_tag", 1; "selected_claim", 1; "selected_cancel", 1 ];
-    assert_source_map_counts json ~mapped:82 ~retained:91;
+    (* S1 ABI migration: fc05 carries the paid leg (see fc01 note). *)
+    assert_source_map_counts json ~mapped:126 ~retained:123;
     assert_unavailable_reason json
   in
   with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));
@@ -462,11 +465,11 @@ let test_canonical_mismatch_is_located_and_explanatory _ =
     assert_bool "refusal quotes the differing source line"
       (contains err "\"pred vested(integer::out) is semidet.\""))
 
-(** The tx_output Set-multiplicity deferral (model deduplicates duplicate
-    identical outputs; the shared residual paid-value walk sums every
-    occurrence) is surfaced to CLI consumers: the plan JSON's reference
-    limitations carry the status plus the reason, not just the internal
-    Cardano_relations.explain text. *)
+(** The tx_output Set-multiplicity parity (S1: the model deduplicates
+    duplicate identical outputs AND the shared residual paid-value walk
+    dedups byte-identical outputs) is surfaced to CLI consumers: the plan
+    JSON's reference limitations carry the status plus the reason, not
+    just the internal Cardano_relations.explain text. *)
 let test_plan_json_carries_tx_output_residual_limitation _ =
   with_file ".clog" fc01 (fun path ->
     let json = json_root (run [ "plan"; path; "--flagship"; "fc01" ]) in
@@ -478,15 +481,15 @@ let test_plan_json_carries_tx_output_residual_limitation _ =
         let limitations =
           json_assoc "limitations" (json_assoc "reference" association)
         in
-        assert_equal "deferred"
+        assert_equal "supported"
           (json_string "tx_output_residual_sum_multiplicity" limitations);
         let reason =
           json_string "tx_output_residual_sum_multiplicity_reason" limitations
         in
         assert_bool "reason names the Set model side"
           (contains reason "Set");
-        assert_bool "reason names the residual walk side"
-          (contains reason "sums every output"))
+        assert_bool "reason names the residual dedup parity"
+          (contains reason "deduplicates byte-identical outputs"))
       associations)
 
 (** Legacy compile/explain on a missing file refuse cleanly (message +
