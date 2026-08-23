@@ -2,6 +2,7 @@ module R4 = Cost_serialization_r4_internal
 
 let r4_natural value = Option.get (R4.Natural.of_string value)
 let r4_era value = Option.get (R4.Ledger_era.of_string value)
+let r4_reason value = Option.get (R4.Reason.of_string value)
 
 let r4_vector ?(generation_text = "r4-generation")
     ?(id = "mature-claim-accept") ?expected ?actual () =
@@ -23,7 +24,7 @@ let ok_r4_tool ?state ?version vector =
 
 let r4_cost ?(state = R4.Measured) ?(cpu = Some "123456")
     ?(memory = Some "789") ?(ledger_era = Some "conway")
-    ?(cost_model = Some "r4-cost-model") ?tool vector () =
+    ?(cost_model = Some "r4-cost-model") ?(reason = None) ?tool vector () =
   let tool = Option.value tool ~default:(ok_r4_tool vector) in
   R4.Cost.capture vector ~state
     ~cpu:(Option.map r4_natural cpu)
@@ -35,11 +36,13 @@ let r4_cost ?(state = R4.Measured) ?(cpu = Some "123456")
            Option.get
              (Sha256_hex.of_string (Cabol_common.Sha256.hex_string value)))
          cost_model)
+    ~reason:(Option.map r4_reason reason)
     ~tool
 
-let ok_r4_cost ?state ?cpu ?memory ?ledger_era ?cost_model ?tool vector () =
+let ok_r4_cost ?state ?cpu ?memory ?ledger_era ?cost_model ?reason ?tool
+    vector () =
   match
-    r4_cost ?state ?cpu ?memory ?ledger_era ?cost_model ?tool vector ()
+    r4_cost ?state ?cpu ?memory ?ledger_era ?cost_model ?reason ?tool vector ()
   with
   | Ok value -> value
   | Error error ->
@@ -47,8 +50,8 @@ let ok_r4_cost ?state ?cpu ?memory ?ledger_era ?cost_model ?tool vector () =
         ("R4 cost rejected: "
         ^ R4.string_of_error_code (R4.error_code error))
 
-let r4_serialization ?(state = R4.Observed) ?text ?length ?digest ?tool
-    vector role =
+let r4_serialization ?(state = R4.Observed) ?text ?length ?digest
+    ?(reason = None) ?tool vector role =
   let tool = Option.value tool ~default:(ok_r4_tool vector) in
   let default_text =
     match role with
@@ -71,11 +74,12 @@ let r4_serialization ?(state = R4.Observed) ?text ?length ?digest ?tool
     ~bytes:(if state = R4.Observed then Some bytes else None)
     ~declared_length:(if state = R4.Observed then Some length else None)
     ~declared_sha256:(if state = R4.Observed then Some digest else None)
+    ~reason:(Option.map r4_reason reason)
     ~tool
 
-let ok_r4_serialization ?state ?text ?length ?digest ?tool vector role =
+let ok_r4_serialization ?state ?text ?length ?digest ?reason ?tool vector role =
   match
-    r4_serialization ?state ?text ?length ?digest ?tool vector role
+    r4_serialization ?state ?text ?length ?digest ?reason ?tool vector role
   with
   | Ok value -> value
   | Error error ->
@@ -114,7 +118,9 @@ let expect_r4_error expected = function
         ("expected " ^ R4.string_of_error_code expected ^ ", got success")
 
 let unavailable_serialization vector role tool =
-  ok_r4_serialization ~state:R4.Serialization_unavailable ~tool vector role
+  ok_r4_serialization ~state:R4.Serialization_unavailable
+    ~reason:(Some "serializer did not produce this representation") ~tool
+    vector role
 
 let test_r4_exact_measured_bundle _ =
   let vector = r4_vector () in
@@ -130,6 +136,7 @@ let test_r4_exact_measured_bundle _ =
     (Option.map R4.Natural.to_string (R4.Cost.memory cost));
   assert_equal (Some "conway")
     (Option.map R4.Ledger_era.to_string (R4.Cost.ledger_era cost));
+  assert_equal None (R4.Cost.reason cost);
   assert_equal R4.Raw_flat
     (R4.Serialization.role (R4.Accepted.raw_flat receipt));
   assert_equal R4.Validated_flat
@@ -155,7 +162,8 @@ let test_r4_honest_unavailable_states _ =
   in
   let uncosted =
     ok_r4_cost ~state:R4.Uncosted ~cpu:None ~memory:None ~ledger_era:None
-      ~cost_model:None ~tool:available vector ()
+      ~cost_model:None ~reason:(Some "rejecting vector has no cost report")
+      ~tool:available vector ()
   in
   let receipt =
     ok_r4_bundle ~cost:uncosted
@@ -169,9 +177,14 @@ let test_r4_honest_unavailable_states _ =
   assert_equal R4.Uncosted (R4.Cost.state (R4.Accepted.cost receipt));
   assert_equal R4.Serialization_unavailable
     (R4.Serialization.state (R4.Accepted.raw_flat receipt));
+  assert_equal
+    (Some "serializer did not produce this representation")
+    (Option.map R4.Reason.to_string
+       (R4.Serialization.reason (R4.Accepted.raw_flat receipt)));
   let no_cost =
     ok_r4_cost ~state:R4.Cost_unavailable ~cpu:None ~memory:None
-      ~ledger_era:None ~cost_model:None ~tool:unavailable vector ()
+      ~ledger_era:None ~cost_model:None
+      ~reason:(Some "cost tool is unavailable") ~tool:unavailable vector ()
   in
   assert_equal R4.Cost_unavailable (R4.Cost.state no_cost)
 
@@ -189,7 +202,8 @@ let test_r4_cost_state_is_fail_closed _ =
   let available = ok_r4_tool vector in
   expect_r4_error R4.Cost_state_mismatch
     (r4_cost ~state:R4.Cost_unavailable ~cpu:None ~memory:None
-       ~ledger_era:None ~cost_model:None ~tool:available vector ())
+       ~ledger_era:None ~cost_model:None
+       ~reason:(Some "cost tool unavailable") ~tool:available vector ())
 
 let test_r4_exact_serialization_rejects_forgery _ =
   let vector = r4_vector () in
@@ -204,7 +218,84 @@ let test_r4_exact_serialization_rejects_forgery _ =
     (R4.Serialization.capture vector ~role:R4.Double_cbor
        ~state:R4.Serialization_unavailable
        ~bytes:(Some (Bytes.of_string "invented")) ~declared_length:None
-       ~declared_sha256:None ~tool)
+       ~declared_sha256:None
+       ~reason:(Some (r4_reason "serializer unavailable")) ~tool)
+
+let test_r4_missing_or_misplaced_reasons_fail_closed _ =
+  let vector = r4_vector () in
+  let available = ok_r4_tool vector in
+  let unavailable =
+    ok_r4_tool ~state:R4.Tool_unavailable ~version:None vector
+  in
+  expect_r4_error R4.Cost_state_mismatch
+    (r4_cost ~state:R4.Uncosted ~cpu:None ~memory:None ~ledger_era:None
+       ~cost_model:None ~reason:None ~tool:available vector ());
+  expect_r4_error R4.Cost_state_mismatch
+    (r4_cost ~state:R4.Cost_unavailable ~cpu:None ~memory:None
+       ~ledger_era:None ~cost_model:None ~reason:None ~tool:unavailable vector ());
+  [ R4.Raw_flat; R4.Validated_flat; R4.Double_cbor ]
+  |> List.iter (fun role ->
+         expect_r4_error R4.Serialization_state_mismatch
+           (r4_serialization ~state:R4.Serialization_unavailable ~reason:None
+              ~tool:available vector role));
+  expect_r4_error R4.Serialization_state_mismatch
+    (r4_serialization ~reason:(Some "observed facts need no excuse") vector
+       R4.Raw_flat);
+  assert_equal None (R4.Reason.of_string "")
+
+let test_r4_reasons_are_bound_in_receipt_identity _ =
+  let vector = r4_vector () in
+  let cost reason =
+    ok_r4_cost ~state:R4.Uncosted ~cpu:None ~memory:None ~ledger_era:None
+      ~cost_model:None ~reason:(Some reason) vector ()
+  in
+  let first = ok_r4_bundle ~cost:(cost "semantic rejection") vector in
+  let second = ok_r4_bundle ~cost:(cost "cost output omitted") vector in
+  assert_bool "Uncosted reason must change receipt identity"
+    (not
+       (Sha256_hex.equal
+          (R4.Accepted.sha256 first)
+          (R4.Accepted.sha256 second)));
+  let unavailable_cost_tool =
+    ok_r4_tool ~state:R4.Tool_unavailable ~version:None vector
+  in
+  let unavailable_cost reason =
+    ok_r4_cost ~state:R4.Cost_unavailable ~cpu:None ~memory:None
+      ~ledger_era:None ~cost_model:None ~reason:(Some reason)
+      ~tool:unavailable_cost_tool vector ()
+  in
+  let first =
+    ok_r4_bundle ~cost:(unavailable_cost "cost tool unavailable") vector
+  in
+  let second =
+    ok_r4_bundle ~cost:(unavailable_cost "cost route unsupported") vector
+  in
+  assert_bool "cost-unavailable reason must change receipt identity"
+    (not
+       (Sha256_hex.equal
+          (R4.Accepted.sha256 first)
+          (R4.Accepted.sha256 second)));
+  [ R4.Raw_flat; R4.Validated_flat; R4.Double_cbor ]
+  |> List.iter (fun role ->
+         let unavailable reason =
+           ok_r4_serialization ~state:R4.Serialization_unavailable
+             ~reason:(Some reason) vector role
+         in
+         let bundle value =
+           match role with
+           | R4.Raw_flat -> ok_r4_bundle ~raw_flat:value vector
+           | R4.Validated_flat ->
+               ok_r4_bundle ~validated_flat:value vector
+           | R4.Double_cbor -> ok_r4_bundle ~double_cbor:value vector
+         in
+         let first = bundle (unavailable "representation unavailable") in
+         let second = bundle (unavailable "representation not emitted") in
+         assert_bool
+           "each serialization-unavailable reason must change receipt identity"
+           (not
+              (Sha256_hex.equal
+                 (R4.Accepted.sha256 first)
+                 (R4.Accepted.sha256 second))))
 
 let test_r4_observed_requires_available_tool _ =
   let vector = r4_vector () in
@@ -304,6 +395,8 @@ let test_receipt_r4 =
     "honest unavailable states" >:: test_r4_honest_unavailable_states;
     "cost state" >:: test_r4_cost_state_is_fail_closed;
     "serialization integrity" >:: test_r4_exact_serialization_rejects_forgery;
+    "required reasons" >:: test_r4_missing_or_misplaced_reasons_fail_closed;
+    "reason identity" >:: test_r4_reasons_are_bound_in_receipt_identity;
     "tool provenance" >:: test_r4_observed_requires_available_tool;
     "serialization roles" >:: test_r4_serialization_roles_cannot_be_conflated;
     "cross vector and generation"

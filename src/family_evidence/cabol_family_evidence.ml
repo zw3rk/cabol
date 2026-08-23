@@ -2249,6 +2249,14 @@ module Cost_serialization_r4_internal = struct
     let equal = String.equal
   end
 
+  module Reason = struct
+    type t = string
+    let of_string value =
+      if bounded_evidence_text 512 value then Some value else None
+    let to_string value = value
+    let equal = String.equal
+  end
+
   let same_generation left right =
     Sha256_hex.equal (R2.Generation.sha256 left) (R2.Generation.sha256 right)
     && Bytes.equal
@@ -2321,6 +2329,7 @@ module Cost_serialization_r4_internal = struct
     cost_memory : Natural.t option;
     cost_ledger_era : Ledger_era.t option;
     cost_model_sha256 : Sha256_hex.t option;
+    cost_reason : Reason.t option;
     cost_tool : tool;
   }
 
@@ -2328,22 +2337,22 @@ module Cost_serialization_r4_internal = struct
     type t = cost
 
     let capture vector ~state ~cpu ~memory ~ledger_era ~cost_model_sha256
-        ~tool =
+        ~reason ~tool =
       match check_tool vector tool with
       | Error error -> Error error
       | Ok () ->
           let valid_state =
-            match state, cpu, memory, ledger_era, cost_model_sha256,
+            match state, cpu, memory, ledger_era, cost_model_sha256, reason,
                   tool.tool_state with
-            | Measured, Some _, Some _, Some _, Some _, Available -> true
-            | Uncosted, None, None, None, None, Available -> true
-            | Cost_unavailable, None, None, None, None,
+            | Measured, Some _, Some _, Some _, Some _, None, Available -> true
+            | Uncosted, None, None, None, None, Some _, Available -> true
+            | Cost_unavailable, None, None, None, None, Some _,
               (Unsupported | Tool_unavailable) -> true
             | _ -> false
           in
           if not valid_state then
             r4_error Cost_state_mismatch
-              "measured cost requires exact units and pinned cost-model provenance; uncosted and unavailable states cannot claim units"
+              "measured cost requires exact units and pinned cost-model provenance without a reason; uncosted and unavailable states require a nonempty reason and cannot claim units"
           else
             Ok
               { cost_generation = vector_generation vector;
@@ -2351,7 +2360,7 @@ module Cost_serialization_r4_internal = struct
                 cost_vector_sha256 = R3.Vector.sha256 vector;
                 cost_state = state; cost_cpu = cpu; cost_memory = memory;
                 cost_ledger_era = ledger_era;
-                cost_model_sha256; cost_tool = tool }
+                cost_model_sha256; cost_reason = reason; cost_tool = tool }
 
     let generation value = value.cost_generation
     let vector_id value = value.cost_vector_id
@@ -2361,6 +2370,7 @@ module Cost_serialization_r4_internal = struct
     let memory value = value.cost_memory
     let ledger_era value = value.cost_ledger_era
     let cost_model_sha256 value = value.cost_model_sha256
+    let reason value = value.cost_reason
     let tool value = value.cost_tool
   end
 
@@ -2376,6 +2386,7 @@ module Cost_serialization_r4_internal = struct
     serialization_bytes : bytes option;
     serialization_length : int option;
     serialization_sha256 : Sha256_hex.t option;
+    serialization_reason : Reason.t option;
     serialization_tool : tool;
   }
 
@@ -2383,20 +2394,22 @@ module Cost_serialization_r4_internal = struct
     type t = serialization
 
     let capture vector ~role ~state ~bytes ~declared_length ~declared_sha256
-        ~tool =
+        ~reason ~tool =
       match check_tool vector tool with
       | Error error -> Error error
       | Ok () ->
-          match state, bytes, declared_length, declared_sha256 with
-          | Serialization_unavailable, None, None, None ->
+          match state, bytes, declared_length, declared_sha256, reason with
+          | Serialization_unavailable, None, None, None, Some _ ->
               Ok
                 { serialization_generation = vector_generation vector;
                   serialization_vector_id = R3.Vector.id vector;
                   serialization_vector_sha256 = R3.Vector.sha256 vector;
                   serialization_role = role; serialization_state = state;
                   serialization_bytes = None; serialization_length = None;
-                  serialization_sha256 = None; serialization_tool = tool }
-          | Observed, Some bytes, Some declared_length, Some declared_sha256 ->
+                  serialization_sha256 = None;
+                  serialization_reason = reason; serialization_tool = tool }
+          | Observed, Some bytes, Some declared_length, Some declared_sha256,
+            None ->
               if tool.tool_state <> Available then
                 r4_error Tool_state_mismatch
                   "observed serialization bytes require an available versioned tool"
@@ -2425,10 +2438,11 @@ module Cost_serialization_r4_internal = struct
                       serialization_bytes = Some copied;
                       serialization_length = Some declared_length;
                       serialization_sha256 = Some actual;
+                      serialization_reason = None;
                       serialization_tool = tool }
           | _ ->
               r4_error Serialization_state_mismatch
-                "observed serialization requires exact bytes, length, and digest; unavailable serialization cannot claim any"
+                "observed serialization requires exact bytes, length, and digest without a reason; unavailable serialization requires a nonempty reason and cannot claim bytes"
 
     let generation value = value.serialization_generation
     let vector_id value = value.serialization_vector_id
@@ -2438,6 +2452,7 @@ module Cost_serialization_r4_internal = struct
     let bytes value = Option.map Bytes.copy value.serialization_bytes
     let length value = value.serialization_length
     let sha256 value = value.serialization_sha256
+    let reason value = value.serialization_reason
     let tool value = value.serialization_tool
   end
 
@@ -2494,6 +2509,8 @@ module Cost_serialization_r4_internal = struct
       (option_text string_of_int value.serialization_length);
     append_part buffer (prefix ^ "-sha256")
       (option_text Sha256_hex.to_string value.serialization_sha256);
+    append_part buffer (prefix ^ "-reason")
+      (option_text Reason.to_string value.serialization_reason);
     append_tool buffer (prefix ^ "-tool") value.serialization_tool
 
   let receipt_digest vector cost raw_flat validated_flat double_cbor =
@@ -2514,6 +2531,8 @@ module Cost_serialization_r4_internal = struct
       (option_text Ledger_era.to_string cost.cost_ledger_era);
     append_part buffer "cost-model-sha256"
       (option_text Sha256_hex.to_string cost.cost_model_sha256);
+    append_part buffer "cost-reason"
+      (option_text Reason.to_string cost.cost_reason);
     append_tool buffer "cost-tool" cost.cost_tool;
     append_serialization buffer raw_flat;
     append_serialization buffer validated_flat;

@@ -445,6 +445,7 @@ module Cost_serialization_r4 : sig
 
   module Natural : NOMINAL
   module Ledger_era : NOMINAL
+  module Reason : NOMINAL
 
   type tool_state = Available | Unsupported | Tool_unavailable
 
@@ -475,6 +476,7 @@ module Cost_serialization_r4 : sig
       memory:Natural.t option ->
       ledger_era:Ledger_era.t option ->
       cost_model_sha256:Sha256_hex.t option ->
+      reason:Reason.t option ->
       tool:Tool.t ->
       (t, error) result
     val generation : t -> Artifact_receipt_r2.Generation.t
@@ -485,6 +487,7 @@ module Cost_serialization_r4 : sig
     val memory : t -> Natural.t option
     val ledger_era : t -> Ledger_era.t option
     val cost_model_sha256 : t -> Sha256_hex.t option
+    val reason : t -> Reason.t option
     val tool : t -> Tool.t
   end
 
@@ -500,6 +503,7 @@ module Cost_serialization_r4 : sig
       bytes:bytes option ->
       declared_length:int option ->
       declared_sha256:Sha256_hex.t option ->
+      reason:Reason.t option ->
       tool:Tool.t ->
       (t, error) result
     val generation : t -> Artifact_receipt_r2.Generation.t
@@ -510,6 +514,7 @@ module Cost_serialization_r4 : sig
     val bytes : t -> bytes option
     val length : t -> int option
     val sha256 : t -> Sha256_hex.t option
+    val reason : t -> Reason.t option
     val tool : t -> Tool.t
   end
 

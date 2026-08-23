@@ -434,10 +434,10 @@ printf '%s\n' \
   'module R4 = Cabol_family_evidence.Cost_serialization_r4' \
   'let capture_tool vector name version state =' \
   '  R4.Tool.capture vector ~name ~version ~state' \
-  'let capture_cost vector state cpu memory era model tool =' \
-  '  R4.Cost.capture vector ~state ~cpu ~memory ~ledger_era:era ~cost_model_sha256:model ~tool' \
-  'let capture_serialization vector role state bytes length digest tool =' \
-  '  R4.Serialization.capture vector ~role ~state ~bytes ~declared_length:length ~declared_sha256:digest ~tool' \
+  'let capture_cost vector state cpu memory era model reason tool =' \
+  '  R4.Cost.capture vector ~state ~cpu ~memory ~ledger_era:era ~cost_model_sha256:model ~reason ~tool' \
+  'let capture_serialization vector role state bytes length digest reason tool =' \
+  '  R4.Serialization.capture vector ~role ~state ~bytes ~declared_length:length ~declared_sha256:digest ~reason ~tool' \
   'let seal vector cost raw validated double_cbor =' \
   '  R4.Accepted.seal vector ~cost ~raw_flat:raw ~validated_flat:validated ~double_cbor' \
   'let inspect (receipt : R4.Accepted.t) =' \
@@ -446,8 +446,8 @@ printf '%s\n' \
   '  let cost_tool = R4.Cost.tool cost in' \
   '  let raw_tool = R4.Serialization.tool raw in' \
   '  ignore (R4.Accepted.vector receipt, R4.Accepted.validated_flat receipt, R4.Accepted.double_cbor receipt);' \
-  '  ignore (R4.Cost.generation cost, R4.Cost.vector_id cost, R4.Cost.vector_sha256 cost, R4.Cost.state cost, R4.Cost.cpu cost, R4.Cost.memory cost, R4.Cost.ledger_era cost, R4.Cost.cost_model_sha256 cost);' \
-  '  ignore (R4.Serialization.generation raw, R4.Serialization.vector_id raw, R4.Serialization.vector_sha256 raw, R4.Serialization.role raw, R4.Serialization.state raw, R4.Serialization.bytes raw, R4.Serialization.length raw, R4.Serialization.sha256 raw);' \
+  '  ignore (R4.Cost.generation cost, R4.Cost.vector_id cost, R4.Cost.vector_sha256 cost, R4.Cost.state cost, R4.Cost.cpu cost, R4.Cost.memory cost, R4.Cost.ledger_era cost, R4.Cost.cost_model_sha256 cost, R4.Cost.reason cost);' \
+  '  ignore (R4.Serialization.generation raw, R4.Serialization.vector_id raw, R4.Serialization.vector_sha256 raw, R4.Serialization.role raw, R4.Serialization.state raw, R4.Serialization.bytes raw, R4.Serialization.length raw, R4.Serialization.sha256 raw, R4.Serialization.reason raw);' \
   '  ignore (R4.Tool.generation cost_tool, R4.Tool.vector_id cost_tool, R4.Tool.vector_sha256 cost_tool, R4.Tool.name cost_tool, R4.Tool.version cost_tool, R4.Tool.state cost_tool, R4.Tool.name raw_tool);' \
   '  R4.Accepted.sha256 receipt' > "$r4_api_source"
 run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
@@ -482,17 +482,23 @@ for module in "${r3_nominal_modules[@]}"; do
 done
 test "$r3_nominal_count" = 6
 
+r4_nominal_modules=(Natural Ledger_era Reason)
 r4_nominal_count=0
-r4_nominal_source="$workdir/r4_nominal_natural_era.ml"
-printf '%s\n' \
-  'let cast (value : Cabol_family_evidence.Cost_serialization_r4.Natural.t) : Cabol_family_evidence.Cost_serialization_r4.Ledger_era.t = value' \
-  > "$r4_nominal_source"
-assert_compile_negative r4_nominal_natural_era "$r4_nominal_source"
-assert_type_mismatch_diagnostic r4_nominal_natural_era \
-  Cabol_family_evidence.Cost_serialization_r4.Natural.t \
-  Cabol_family_evidence.Cost_serialization_r4.Ledger_era.t
-r4_nominal_count=$((r4_nominal_count + 1))
-for module in Natural Ledger_era; do
+for ((left_index = 0; left_index < ${#r4_nominal_modules[@]}; left_index++)); do
+  for ((right_index = left_index + 1; right_index < ${#r4_nominal_modules[@]}; right_index++)); do
+    left="${r4_nominal_modules[$left_index]}"
+    right="${r4_nominal_modules[$right_index]}"
+    source="$workdir/r4_nominal_${left}_${right}.ml"
+    printf '%s\n' \
+      "let cast (value : Cabol_family_evidence.Cost_serialization_r4.$left.t) : Cabol_family_evidence.Cost_serialization_r4.$right.t = value" > "$source"
+    assert_compile_negative "r4_nominal_${left}_${right}" "$source"
+    assert_type_mismatch_diagnostic "r4_nominal_${left}_${right}" \
+      "Cabol_family_evidence.Cost_serialization_r4.$left.t" \
+      "Cabol_family_evidence.Cost_serialization_r4.$right.t"
+    r4_nominal_count=$((r4_nominal_count + 1))
+  done
+done
+for module in "${r4_nominal_modules[@]}"; do
   source="$workdir/r4_alias_${module}.ml"
   printf '%s\n' \
     "let cast (value : string) : Cabol_family_evidence.Cost_serialization_r4.$module.t = value" > "$source"
@@ -501,7 +507,7 @@ for module in Natural Ledger_era; do
     "Cabol_family_evidence.Cost_serialization_r4.$module.t"
   r4_nominal_count=$((r4_nominal_count + 1))
 done
-test "$r4_nominal_count" = 3
+test "$r4_nominal_count" = 6
 
 generated_boundary_source="$workdir/generated_boundary.ml"
 generated_testable_source="$repo_root/_build/default/test/family/cabol_family_evidence_r1a1_testable.ml"
