@@ -81,8 +81,22 @@ Status markers:
   opaque canonical publication-input root (`91e1aeea`); its 10-case gate pins
   the exact v1 digest and rejects missing, duplicate, extra, borrowed,
   cross-receipt, and cross-generation facts. Real L4 remains open because the
-  R5 decision, D3 atomic receipt-last publisher, real route enrollment, and
-  census promotion do not exist yet.
+  R5 decision, real route enrollment, and census promotion do not exist yet.
+  D3 now consumes a verified D2 snapshot and sealed publication input into an
+  immutable receipt-last bundle (`44115177`). It writes through pinned
+  no-follow descriptors, verifies the exact stage inventory/content/modes and
+  link counts, commits with a no-replace rename, never rolls back after that
+  commit point, preserves replaced cleanup targets, and revalidates through a
+  descriptor-pinned tree walk. The canonical receipt binds rooted logical
+  source paths, route/artifact/vector/cost/serialization facts, and exact file
+  bytes. Its 23-case gate covers serial/eight-worker byte-for-byte identity,
+  clean commit and parent-sync uncertainty, destination/parent/stage races,
+  post-rename faults, root/nested validator replacement, malformed exits,
+  exact file/combined limits, and typed nonconsuming failures. Installed
+  bytecode/native consumers and eight opacity/bypass controls pass. A cleared
+  trust review and `make test-driver-d3` from a clean local clone pass. This is
+  still substrate-only: D3 copies the sealed R2 invalid diagnostic but does
+  not parse it from D2 output, and it makes no real-registry or L4 claim.
 
 ## B. Repository and code-quality findings
 
