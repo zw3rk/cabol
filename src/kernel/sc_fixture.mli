@@ -1,4 +1,12 @@
-(** S-SC — ScriptContext-shaped fixtures (encode/decode + host materialize). *)
+(** S-SC — synthetic ScriptContext-shaped fixtures.
+
+    These values are built directly as Plutus Data for tests. They are not
+    serialized or ledger-derived live-chain evidence. *)
+
+type fixture_class = Synthetic
+
+val fixture_class : fixture_class
+val fixture_class_name : string
 
 type spending_t = {
   tx_id : string;
@@ -21,6 +29,10 @@ type minting_t = {
 type t =
   | Spending of spending_t
   | Minting of minting_t
+
+(** The host fixture model intentionally supports Spending and Minting only.
+    [of_script_context_data] rejects Rewarding, Certifying, Voting, and
+    Proposing until exact host payload records exist for those purposes. *)
 
 (** Value encoding for fixtures (DEF-002). *)
 type value_encoding =

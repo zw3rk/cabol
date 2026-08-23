@@ -1,4 +1,4 @@
-(** S-SC — ScriptContext-shaped **fixtures** for FE/backend observational tests.
+(** S-SC — synthetic ScriptContext-shaped fixtures for observational tests.
 
     Provides:
     1. Host records for Spending / Minting validators
@@ -6,11 +6,18 @@
     3. Encode/decode of a *minimal* Plutus Data skeleton (Constr tree) so
        tests exercise fixture Data → host view, not Unit-dummy alone
 
-    Not a full V3 CEK decoder. Fields not needed by C01/C06 fixtures are
-    empty lists / zeros. FEs must still compile under [No_fields]. *)
+    These values are built directly as Plutus Data. They are not serialized or
+    ledger-derived live-chain evidence. This is not a full V3 CEK decoder.
+    Fields not needed by C01/C06 carry canonical empty V3 containers. FEs must
+    still compile under [No_fields]. *)
 
 module P = Cabol_common.Plutus_v3
 module U = Cabol_uplc.Uplc_ast
+
+type fixture_class = Synthetic
+
+let fixture_class = Synthetic
+let fixture_class_name = "synthetic"
 
 (** Minimal spending fixture for C01-style policies. *)
 type spending_t = {
@@ -262,7 +269,13 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs () :
     U.data =
   let empty_list = list [] in
-  let mint_field = match mint with None -> empty_list | Some value -> value in
+  let empty_map = U.Map [] in
+  let mint_field =
+    match mint with
+    | None -> empty_map
+    | Some (U.Map _ as value) -> value
+    | Some _ -> invalid_arg "Sc_fixture: mint must be a Map"
+  in
   let lovelace_list outs_opt =
     match outs_opt with None | Some [] -> [ lovelace_have ] | Some xs -> xs
   in
@@ -319,22 +332,26 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
       (* 4 mint *)
       empty_list;
       (* 5 tx_certs *)
-      empty_list;
+      empty_map;
       (* 6 wdrl *)
       data_teaching_valid_range ~lower:validity_lower ();
       (* 7 valid_range — W6-002 *)
       data_teaching_signatories signatories;
       (* 8 signatories — W6-001 *)
-      empty_list;
+      empty_map;
       (* 9 redeemers *)
-      empty_list;
+      empty_map;
       (* 10 datums *)
+      b "synthetic-current-tx";
+      (* 11 tx id — synthetic bytes, never a live-chain provenance claim *)
+      empty_map;
+      (* 12 votes *)
       empty_list;
-      (* 11 tx id placeholder *)
-      empty_list;
-      empty_list;
-      empty_list;
-      empty_list;
+      (* 13 proposal procedures *)
+      _nothing;
+      (* 14 current treasury amount *)
+      _nothing;
+      (* 15 treasury donation *)
     ]
 
 (** Project lovelace amounts from a TxInfo [outputs] TxOut list.
@@ -344,8 +361,10 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     FE host inject helpers without TSelect. *)
 let project_txout_lovelace (o : U.data) : (int, string) result =
   match o with
-  | U.Constr (_, _addr :: value :: _) -> project_lovelace_from_value value
-  | _ -> Error "TxOut: expected Constr [addr; Value; …]"
+  | U.Constr (tag, [ _addr; value; _datum; _reference_script ])
+    when Z.to_int tag = P.TxOut.constr_tag ->
+      project_lovelace_from_value value
+  | _ -> Error "TxOut: expected Constr 0 [Address; Value; OutputDatum; Maybe]"
 
 let project_list_field_lovelaces (txinfo : U.data) ~(field_idx : int) :
     (int list, string) result =
@@ -436,16 +455,69 @@ let decode_purpose (d : U.data) : (Script_context.purpose, string) result =
       | None -> Error (Printf.sprintf "unknown ScriptInfo tag %s" (Z.to_string tag)))
   | _ -> Error "ScriptInfo: expected Constr"
 
+let validate_maybe_lovelace = function
+  | U.Constr (tag, []) when Z.to_int tag = P.Maybe.nothing_tag -> true
+  | U.Constr (tag, [ U.I _ ]) when Z.to_int tag = P.Maybe.just_tag -> true
+  | _ -> false
+
+let validate_txinfo_stub (d : U.data) : (unit, string) result =
+  match d with
+  | U.Constr (tag, fields)
+    when Z.to_int tag = P.TxInfo.constr_tag && List.length fields = 16 ->
+      let expect index predicate expected =
+        match List.nth_opt fields index with
+        | Some value when predicate value -> Ok ()
+        | Some _ ->
+            Error
+              (Printf.sprintf "TxInfo field %d: expected %s" index expected)
+        | None -> Error (Printf.sprintf "TxInfo: missing field %d" index)
+      in
+      let is_map = function U.Map _ -> true | _ -> false in
+      let is_bytes = function U.B _ -> true | _ -> false in
+      let rec validate = function
+        | [] -> Ok ()
+        | (index, predicate, expected) :: rest -> (
+            match expect index predicate expected with
+            | Error _ as error -> error
+            | Ok () -> validate rest)
+      in
+      validate
+        [ (P.TxInfo.mint, is_map, "Map");
+          (P.TxInfo.wdrl, is_map, "Map");
+          (P.TxInfo.redeemers, is_map, "Map");
+          (P.TxInfo.datums, is_map, "Map");
+          (P.TxInfo.tx_id, is_bytes, "TxId bytes");
+          (P.TxInfo.votes, is_map, "Map");
+          (P.TxInfo.current_treasury_amount, validate_maybe_lovelace,
+            "Maybe Lovelace");
+          (P.TxInfo.treasury_donation, validate_maybe_lovelace,
+            "Maybe Lovelace") ]
+  | U.Constr (tag, _) when Z.to_int tag <> P.TxInfo.constr_tag ->
+      Error
+        (Printf.sprintf "TxInfo: expected Constr tag %d" P.TxInfo.constr_tag)
+  | U.Constr (_, fields) ->
+      Error
+        (Printf.sprintf "TxInfo: expected 16 fields, got %d"
+           (List.length fields))
+  | _ -> Error "TxInfo: expected Constr"
+
+let decode_teaching_redeemer = function
+  | U.I z -> Ok (Z.to_int z)
+  | _ -> Error "fixture Redeemer: expected teaching Integer"
+
+let decode_lovelace_have (ctx : U.data) : (int, string) result =
+  match project_output_lovelaces_from_ctx ctx with
+  | Ok (amount :: _) -> Ok amount
+  | Ok [] -> Error "TxInfo.outputs: expected at least one TxOut"
+  | Error message -> Error ("TxInfo.outputs: " ^ message)
+
 let decode_spending_out_ref (d : U.data) :
     (string * int, string) result =
   match d with
-  | U.Constr (tag, [ U.Constr (_, [ U.B txb; U.I idx ]); _maybe ])
-    when Z.to_int tag = P.ScriptInfo.spending_tag ->
+  | U.Constr
+      (tag, [ U.Constr (ref_tag, [ U.B txb; U.I idx ]); _maybe ])
+    when Z.to_int tag = P.ScriptInfo.spending_tag && Z.equal ref_tag Z.zero ->
       Ok (Bytes.to_string txb, Z.to_int idx)
-  | U.Constr (tag, [ U.Constr (_, [ U.I _; U.I idx ]); _ ])
-    when Z.to_int tag = P.ScriptInfo.spending_tag ->
-      (* tolerate int-encoded tx id in tests *)
-      Ok ("", Z.to_int idx)
   | _ -> Error "Spending ScriptInfo: expected Constr 1 [TxOutRef, Maybe]"
 
 (** Extract [Just (Constr 0 [B ben; I deadline])] from Spending ScriptInfo. *)
@@ -458,9 +530,6 @@ let decode_spending_datum (d : U.data) : (string * int, string) result =
       | U.Constr (mt, [ U.Constr (dt, [ U.B ben; U.I dl ]) ])
         when Z.to_int mt = P.Maybe.just_tag && Z.equal dt Z.zero ->
           Ok (Bytes.to_string ben, Z.to_int dl)
-      | U.Constr (mt, [ U.Constr (dt, [ U.I _; U.I dl ]) ])
-        when Z.to_int mt = P.Maybe.just_tag && Z.equal dt Z.zero ->
-          Ok ("", Z.to_int dl)
       | _ -> Error "Spending Maybe Datum: expected Nothing or Just VestingDatum")
   | _ -> Error "Spending ScriptInfo for datum: expected Constr 1"
 
@@ -468,74 +537,55 @@ let of_script_context_data (d : U.data) : (t, string) result =
   match d with
   | U.Constr (tag, [ txinfo; redeemer; script_info ])
     when Z.to_int tag = P.ScriptContext.constr_tag -> (
-      let _txinfo = txinfo in
-      match decode_purpose script_info with
+      match validate_txinfo_stub txinfo with
       | Error e -> Error e
-      | Ok Script_context.Spending -> (
-          match decode_spending_out_ref script_info with
+      | Ok () -> (
+          match decode_teaching_redeemer redeemer with
           | Error e -> Error e
-          | Ok (tx_id, out_index) ->
-              let redeemer_int =
-                match redeemer with U.I z -> Z.to_int z | _ -> 0
-              in
-              let datum_beneficiary, deadline_posix_ms =
-                match decode_spending_datum script_info with
-                | Ok pair -> pair
-                | Error _ -> ("", 0)
-              in
-              let lovelace_have =
-                match project_output_lovelaces_from_ctx d with
-                | Ok (n :: _) -> n
-                | Ok [] | Error _ -> (
-                    match _txinfo with
-                    | U.Constr (_, fields) -> (
-                        match List.nth_opt fields 3 with
-                        | Some (U.I z) -> Z.to_int z
-                        | _ -> 0)
-                    | _ -> 0)
-              in
-              Ok
-                (Spending
-                   {
-                     tx_id;
-                     out_index;
-                     redeemer_int;
-                     deadline_posix_ms;
-                     lovelace_have;
-                     lovelace_need = 0;
-                     datum_beneficiary;
-                   }))
-      | Ok Script_context.Minting -> (
-          match script_info with
-          | U.Constr (t, [ U.B cs ])
-            when Z.to_int t = P.ScriptInfo.minting_tag ->
-              let redeemer_int =
-                match redeemer with U.I z -> Z.to_int z | _ -> 0
-              in
-              let lovelace_have =
-                match project_output_lovelaces_from_ctx d with
-                | Ok (n :: _) -> n
-                | Ok [] | Error _ -> (
-                    match _txinfo with
-                    | U.Constr (_, fields) -> (
-                        match List.nth_opt fields 3 with
-                        | Some (U.I z) -> Z.to_int z
-                        | _ -> 0)
-                    | _ -> 0)
-              in
-              Ok
-                (Minting
-                   {
-                     currency_symbol = Bytes.to_string cs;
-                     redeemer_int;
-                     lovelace_have;
-                     lovelace_need = 0;
-                   })
-          | _ -> Error "Minting ScriptInfo shape")
-      | Ok other ->
-          Error
-            ("fixture decode only supports Spending/Minting, got "
-            ^ Script_context.purpose_to_string other))
+          | Ok redeemer_int -> (
+              match decode_purpose script_info with
+              | Error e -> Error e
+              | Ok Script_context.Spending -> (
+                  match decode_spending_out_ref script_info with
+                  | Error e -> Error e
+                  | Ok (tx_id, out_index) -> (
+                      match decode_spending_datum script_info with
+                      | Error e -> Error e
+                      | Ok (datum_beneficiary, deadline_posix_ms) -> (
+                          match decode_lovelace_have d with
+                          | Error e -> Error e
+                          | Ok lovelace_have ->
+                              Ok
+                                (Spending
+                                   {
+                                     tx_id;
+                                     out_index;
+                                     redeemer_int;
+                                     deadline_posix_ms;
+                                     lovelace_have;
+                                     lovelace_need = 0;
+                                     datum_beneficiary;
+                                   }))))
+              | Ok Script_context.Minting -> (
+                  match script_info with
+                  | U.Constr (t, [ U.B cs ])
+                    when Z.to_int t = P.ScriptInfo.minting_tag -> (
+                      match decode_lovelace_have d with
+                      | Error e -> Error e
+                      | Ok lovelace_have ->
+                          Ok
+                            (Minting
+                               {
+                                 currency_symbol = Bytes.to_string cs;
+                                 redeemer_int;
+                                 lovelace_have;
+                                 lovelace_need = 0;
+                               }))
+                  | _ -> Error "Minting ScriptInfo shape")
+              | Ok other ->
+                  Error
+                    ("synthetic fixture host decode only supports Spending/Minting, got "
+                    ^ Script_context.purpose_to_string other))))
   | _ -> Error "ScriptContext: expected Constr 0 [TxInfo, Redeemer, ScriptInfo]"
 
 (* -------------------------------------------------------------------------- *)

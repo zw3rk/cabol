@@ -1040,6 +1040,188 @@ let test_sc_fixture_flat_params _ctxt =
   assert_equal ~printer:string_of_int 0 (List.assoc "redeemer_tag" ps);
   assert_equal ~printer:string_of_int 10 (List.assoc "lovelace_have" ps)
 
+let sc_fixture_parts = function
+  | Cabol_uplc.Uplc_ast.Constr
+      (sc_tag, [ Cabol_uplc.Uplc_ast.Constr (tx_tag, tx_fields); redeemer; script ])
+    ->
+      (sc_tag, tx_tag, tx_fields, redeemer, script)
+  | _ -> assert_failure "expected ScriptContext Constr [TxInfo; Redeemer; ScriptInfo]"
+
+let replace_data_field fields index value =
+  List.mapi (fun i field -> if i = index then value else field) fields
+
+let replace_sc_txinfo_field ctx index value =
+  let open Cabol_uplc.Uplc_ast in
+  let sc_tag, tx_tag, tx_fields, redeemer, script = sc_fixture_parts ctx in
+  Constr
+    ( sc_tag,
+      [ Constr (tx_tag, replace_data_field tx_fields index value); redeemer; script ] )
+
+let assert_fixture_decode_error label data =
+  match Kernel.Sc_fixture.of_script_context_data data with
+  | Error message ->
+      assert_bool (label ^ ": non-empty error") (String.length message > 0)
+  | Ok _ -> assert_failure (label ^ ": malformed fixture decoded successfully")
+
+(** OX-D04 preparation: this generator is synthetic, but every otherwise-empty
+    TxInfo field still uses its canonical V3 outer Data container. *)
+let test_sc_fixture_canonical_v3_stub_fields _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  assert_equal ~printer:(fun value -> value) "synthetic"
+    Kernel.Sc_fixture.fixture_class_name;
+  let contexts =
+    [ Kernel.Sc_fixture.to_script_context_data
+        (Kernel.Sc_fixture.c01_accept_fixture ());
+      Kernel.Sc_fixture.to_script_context_data
+        (Kernel.Sc_fixture.c06_mint_accept_fixture ()) ]
+  in
+  List.iter
+    (fun ctx ->
+      let _, _, fields, _, _ = sc_fixture_parts ctx in
+      assert_equal ~msg:"TxInfo arity" ~printer:string_of_int 16
+        (List.length fields);
+      List.iter
+        (fun index ->
+          match List.nth_opt fields index with
+          | Some (Map _) -> ()
+          | _ ->
+              assert_failure
+                (Printf.sprintf "TxInfo field %d must use a Map container" index))
+        [ 4; 6; 9; 10; 12 ];
+      (match List.nth_opt fields 11 with
+      | Some (B _) -> ()
+      | _ -> assert_failure "TxInfo field 11 must be TxId bytes");
+      List.iter
+        (fun index ->
+          match List.nth_opt fields index with
+          | Some (Constr (tag, []))
+            when Z.to_int tag = Cabol_common.Plutus_v3.Maybe.nothing_tag ->
+              ()
+          | _ ->
+              assert_failure
+                (Printf.sprintf
+                   "TxInfo field %d must use canonical Nothing = Constr 1 []"
+                   index))
+        [ 14; 15 ])
+    contexts;
+  assert_raises
+    (Invalid_argument "Sc_fixture: mint must be a Map")
+    (fun () ->
+      ignore
+        (Kernel.Sc_fixture.to_script_context_data ~mint:(DataList [])
+           (Kernel.Sc_fixture.c06_mint_accept_fixture ())))
+
+(** The host decoder is a strict seam: malformed synthetic Data must not turn
+    into an accepting host record by substituting zeroes or the fee field. *)
+let test_sc_fixture_decode_fails_closed _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let base =
+    Kernel.Sc_fixture.to_script_context_data
+      (Kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  List.iter
+    (fun index ->
+      assert_fixture_decode_error
+        (Printf.sprintf "list substituted for Map field %d" index)
+        (replace_sc_txinfo_field base index (DataList [])))
+    [ 4; 6; 9; 10; 12 ];
+  assert_fixture_decode_error "list substituted for TxId bytes"
+    (replace_sc_txinfo_field base 11 (DataList []));
+  List.iter
+    (fun index ->
+      assert_fixture_decode_error
+        (Printf.sprintf "list substituted for Maybe field %d" index)
+        (replace_sc_txinfo_field base index (DataList [])))
+    [ 14; 15 ];
+  let sc_tag, tx_tag, tx_fields, _, script = sc_fixture_parts base in
+  assert_fixture_decode_error "non-integer teaching redeemer"
+    (Constr
+       ( sc_tag,
+         [ Constr (tx_tag, tx_fields); B (Bytes.of_string "bad"); script ] ));
+  assert_fixture_decode_error "empty outputs do not fall back to fee"
+    (replace_sc_txinfo_field base Cabol_common.Plutus_v3.TxInfo.outputs
+       (DataList []));
+  let malformed_script =
+    match script with
+    | Constr (tag, [ out_ref; _datum ]) ->
+        Constr (tag, [ out_ref; B (Bytes.of_string "not-a-Maybe") ])
+    | _ -> assert_failure "expected Spending ScriptInfo"
+  in
+  assert_fixture_decode_error "malformed Spending datum"
+    (Constr
+       ( sc_tag,
+         [ Constr (tx_tag, tx_fields); I Z.zero; malformed_script ] ));
+  let int_tx_id_script =
+    match script with
+    | Constr (tag, [ Constr (ref_tag, [ _tx_id; index ]); datum ]) ->
+        Constr (tag, [ Constr (ref_tag, [ I Z.zero; index ]); datum ])
+    | _ -> assert_failure "expected Spending ScriptInfo with TxOutRef"
+  in
+  assert_fixture_decode_error "integer substituted for TxId bytes"
+    (Constr
+       ( sc_tag,
+         [ Constr (tx_tag, tx_fields); I Z.zero; int_tx_id_script ] ));
+  let wrong_ref_tag_script =
+    match script with
+    | Constr (tag, [ Constr (_ref_tag, ref_fields); datum ]) ->
+        Constr (tag, [ Constr (Z.one, ref_fields); datum ])
+    | _ -> assert_failure "expected Spending ScriptInfo with TxOutRef"
+  in
+  assert_fixture_decode_error "wrong TxOutRef constructor tag"
+    (Constr
+       ( sc_tag,
+         [ Constr (tx_tag, tx_fields); I Z.zero; wrong_ref_tag_script ] ));
+  let int_beneficiary_script =
+    match script with
+    | Constr (tag, [ out_ref; Constr (maybe_tag, [ Constr (datum_tag, [ _; deadline ]) ]) ]) ->
+        Constr
+          ( tag,
+            [ out_ref;
+              Constr
+                (maybe_tag, [ Constr (datum_tag, [ I Z.zero; deadline ]) ]) ] )
+    | _ -> assert_failure "expected Spending ScriptInfo with VestingDatum"
+  in
+  assert_fixture_decode_error "integer substituted for beneficiary bytes"
+    (Constr
+       ( sc_tag,
+         [ Constr (tx_tag, tx_fields); I Z.zero; int_beneficiary_script ] ));
+  let malformed_outputs =
+    match List.nth_opt tx_fields Cabol_common.Plutus_v3.TxInfo.outputs with
+    | Some (DataList (Constr (_tag, output_fields) :: rest)) ->
+        DataList (Constr (Z.one, output_fields) :: rest)
+    | _ -> assert_failure "expected a non-empty TxInfo.outputs list"
+  in
+  assert_fixture_decode_error "wrong TxOut constructor tag"
+    (replace_sc_txinfo_field base Cabol_common.Plutus_v3.TxInfo.outputs
+       malformed_outputs)
+
+(** The fixture host records intentionally remain Spending/Minting-only. The
+    common V3 vocabulary handles the other four exact ScriptInfo shapes, but
+    this teaching codec must reject them until exact host payloads exist. *)
+let test_sc_fixture_host_purpose_boundary _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let base =
+    Kernel.Sc_fixture.to_script_context_data
+      (Kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  let sc_tag, tx_tag, tx_fields, redeemer, _ = sc_fixture_parts base in
+  let cases =
+    [ (Cabol_common.Plutus_v3.ScriptInfo.rewarding_tag,
+       [ Constr (Z.zero, [ B (Bytes.of_string "cred") ]) ]);
+      (Cabol_common.Plutus_v3.ScriptInfo.certifying_tag,
+       [ I Z.zero; Constr (Z.zero, []) ]);
+      (Cabol_common.Plutus_v3.ScriptInfo.voting_tag, [ Constr (Z.zero, []) ]);
+      (Cabol_common.Plutus_v3.ScriptInfo.proposing_tag,
+       [ I Z.zero; Constr (Z.zero, []) ]) ]
+  in
+  List.iter
+    (fun (tag, fields) ->
+      assert_fixture_decode_error "unsupported host purpose"
+        (Constr
+           ( sc_tag,
+             [ Constr (tx_tag, tx_fields); redeemer; Constr (Z.of_int tag, fields) ] )))
+    cases
+
 (** S1: shared ScriptContext Data blob is non-trivial Constr and roundtrips. *)
 let test_sc_fixture_shared_data_blob _ctxt =
   let fx = Kernel.Sc_fixture.c01_accept_fixture () in
@@ -1562,6 +1744,12 @@ let suite =
          "sc_fixture materialize spending view"
          >:: test_sc_fixture_materialize_view;
          "sc_fixture flat int params" >:: test_sc_fixture_flat_params;
+         "OX-D04: synthetic fixture canonical V3 stub fields"
+         >:: test_sc_fixture_canonical_v3_stub_fields;
+         "OX-D04: synthetic fixture decode fails closed"
+         >:: test_sc_fixture_decode_fails_closed;
+         "OX-D04: fixture host purpose boundary"
+         >:: test_sc_fixture_host_purpose_boundary;
          "S1: sc_fixture shared Data blob roundtrip"
          >:: test_sc_fixture_shared_data_blob;
          "S1: sc_fixture lovelace_have in TxInfo fee (teaching)"

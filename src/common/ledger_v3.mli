@@ -62,6 +62,14 @@ type variant_def = {
   variant_fields : field list;
 }
 
+(** A Plutus Map container attached to a field. This is separate from [ty] so
+    existing frontend value typing stays exhaustive: [ty] describes values a
+    surface can currently narrow, while this descriptor records the exact Data
+    container that the backend must decode. *)
+type map_shape =
+  | Flat_map of ty * ty
+  | Nested_map of ty * ty * ty
+
 val script_context : record_def
 (** [Constr 0 [TxInfo; Redeemer; ScriptInfo]] — the one argument. *)
 
@@ -70,6 +78,14 @@ val tx_info : record_def
 
 val script_info : variant_def list
 (** All six purposes, in tag order. Narrowing [ctx.script] selects one. *)
+
+val variants_of : string -> variant_def list option
+(** Resolve a named sum. Besides [ScriptInfo], this includes the exact
+    [Extended] and [Closure] sums nested under [Interval] bounds. *)
+
+val map_shape_of_field : record_def -> field -> map_shape option
+(** The canonical Map container for a field, if it is Map-typed. V3 TxInfo has
+    flat Maps at indices 6, 9, and 10, and nested Maps at 4 and 12. *)
 
 val record : string -> record_def option
 val variant : string -> variant_def option

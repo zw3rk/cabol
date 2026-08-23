@@ -36,6 +36,10 @@ type variant_def = {
   variant_fields : field list;
 }
 
+type map_shape =
+  | Flat_map of ty * ty
+  | Nested_map of ty * ty * ty
+
 (* Indices come from Plutus_v3 rather than being written again here, so the
    description and the layout the backend walks cannot disagree. *)
 
@@ -61,24 +65,19 @@ let tx_info =
         f "fee" P.TxInfo.fee (Element Lovelace);
         f "mint" P.TxInfo.mint (Element Value);
         f "certificates" P.TxInfo.tx_certs (List_of (Element Data));
-        f "withdrawals" P.TxInfo.wdrl (List_of (Element Data));
+        f "withdrawals" P.TxInfo.wdrl (Element Data);
         f "validity" P.TxInfo.valid_range (Record "Interval");
         f "signatories" P.TxInfo.signatories (List_of (Element PubKeyHash));
-        f "redeemers" P.TxInfo.redeemers (List_of (Element Data));
-        f "datums" P.TxInfo.datums (List_of (Element Data));
+        f "redeemers" P.TxInfo.redeemers (Element Data);
+        f "datums" P.TxInfo.datums (Element Data);
         f "id" P.TxInfo.tx_id (Element Bytes);
-        f "votes" P.TxInfo.votes (List_of (Element Data));
+        f "votes" P.TxInfo.votes (Element Data);
         f "proposals" P.TxInfo.proposal_procedures (List_of (Element Data));
         f "treasury" P.TxInfo.current_treasury_amount (Maybe_of (Element Lovelace));
         f "donation" P.TxInfo.treasury_donation (Maybe_of (Element Lovelace)) ] }
 
-(* TxOutRef = Constr 0 [TxId; Integer] — the REAL Plutus V3 ledger TxOutRef
-   shape, which is what the residual walks decode since the S1 ABI
-   migration. (It was previously mislabelled "the DEF-011 teaching
-   encoding ... not the ledger's wrapped form": the DEF-011 teaching form
-   was the flat 3-field TxInInfo [Constr 0 [B; I; TxOut]], not this. See
-   also the TxInInfo record below, which still declares that legacy flat
-   layout.) *)
+(* TxOutRef = Constr 0 [TxId; Integer] — the real Plutus V3 ledger shape,
+   nested as field 0 of the two-field TxInInfo below. *)
 let tx_out_ref =
   { record_name = "TxOutRef";
     constr_tag = 0;
@@ -91,9 +90,18 @@ let interval =
     constr_tag = P.Interval.constr_tag;
     fields =
       [ { name = "from"; index = P.Interval.lower_bound_idx;
-          ty = Element PosixTime };
+          ty = Record "Bound" };
         { name = "to"; index = P.Interval.upper_bound_idx;
-          ty = Element PosixTime } ] }
+          ty = Record "Bound" } ] }
+
+let bound =
+  { record_name = "Bound";
+    constr_tag = P.Interval.Bound.constr_tag;
+    fields =
+      [ { name = "extended"; index = P.Interval.Bound.extended_idx;
+          ty = Sum "Extended" };
+        { name = "closure"; index = P.Interval.Bound.closure_idx;
+          ty = Sum "Closure" } ] }
 
 let tx_out =
   { record_name = "TxOut";
@@ -106,9 +114,26 @@ let tx_in_info =
   { record_name = "TxInInfo";
     constr_tag = 0;
     fields =
-      [ { name = "id"; index = 0; ty = Element Bytes };
-        { name = "index"; index = 1; ty = Element Integer };
-        { name = "resolved"; index = 2; ty = Record "TxOut" } ] }
+      [ { name = "out_ref"; index = 0; ty = Record "TxOutRef" };
+        { name = "resolved"; index = 1; ty = Record "TxOut" } ] }
+
+let extended =
+  [ { variant_name = "NegInf";
+      variant_tag = P.Interval.Extended.neg_inf_tag;
+      variant_fields = [] };
+    { variant_name = "Finite";
+      variant_tag = P.Interval.Extended.finite_tag;
+      variant_fields =
+        [ { name = "value"; index = P.Interval.Extended.finite_value_idx;
+            ty = Element PosixTime } ] };
+    { variant_name = "PosInf";
+      variant_tag = P.Interval.Extended.pos_inf_tag;
+      variant_fields = [] } ]
+
+(* Plutus Data Bool: False = Constr 0 [], True = Constr 1 []. *)
+let closure =
+  [ { variant_name = "False"; variant_tag = 0; variant_fields = [] };
+    { variant_name = "True"; variant_tag = 1; variant_fields = [] } ]
 
 (* The datum is Maybe: a spending script can be invoked without one. A surface
    that declares a datum shape is narrowing this, and the narrowing is what
@@ -147,7 +172,26 @@ let script_info =
             ty = Element Data } ] } ]
 
 let records =
-  [ script_context; tx_info; tx_out_ref; interval; tx_out; tx_in_info ]
+  [ script_context; tx_info; tx_out_ref; interval; bound; tx_out; tx_in_info ]
+
+let variants_of = function
+  | "ScriptInfo" -> Some script_info
+  | "Extended" -> Some extended
+  | "Closure" -> Some closure
+  | _ -> None
+
+let map_shape_of_field record field =
+  if not (String.equal record.record_name tx_info.record_name) then None
+  else if field.index = P.TxInfo.mint then
+    Some
+      (Nested_map (Element CurrencySymbol, Element Bytes, Element Integer))
+  else if field.index = P.TxInfo.wdrl then
+    Some (Flat_map (Element Data, Element Lovelace))
+  else if field.index = P.TxInfo.redeemers || field.index = P.TxInfo.datums then
+    Some (Flat_map (Element Data, Element Data))
+  else if field.index = P.TxInfo.votes then
+    Some (Nested_map (Element Data, Element Data, Element Data))
+  else None
 
 let record name =
   List.find_opt (fun r -> String.equal r.record_name name) records
@@ -177,7 +221,11 @@ let field_ci def name = List.find_opt (fun f -> ci f.name name) def.fields
 let variant_field_ci def name =
   List.find_opt (fun f -> ci f.name name) def.variant_fields
 
-let is_ledger_type name = record_ci name <> None || variant_ci name <> None
+let is_ledger_type name =
+  record_ci name <> None || variant_ci name <> None
+  || List.exists
+       (fun sum_name -> ci sum_name name)
+       [ "ScriptInfo"; "Extended"; "Closure" ]
 
 let element_name = function
   | Bytes -> "Bytes"

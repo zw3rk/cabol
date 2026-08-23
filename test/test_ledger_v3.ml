@@ -15,6 +15,16 @@ let field_index def name =
   | Some f -> f.L.index
   | None -> assert_failure (def.L.record_name ^ " has no field " ^ name)
 
+let field_type def name =
+  match L.field_of def name with
+  | Some f -> f.L.ty
+  | None -> assert_failure (def.L.record_name ^ " has no field " ^ name)
+
+let record_named name =
+  match L.record name with
+  | Some record -> record
+  | None -> assert_failure ("no ledger record " ^ name)
+
 let variant_named name =
   match L.variant name with
   | Some v -> v
@@ -98,6 +108,73 @@ let test_tx_info_matches_layout _ =
       ("signatories", P.TxInfo.signatories); ("id", P.TxInfo.tx_id);
       ("donation", P.TxInfo.treasury_donation) ]
 
+let test_tx_info_map_shapes _ =
+  let map_shape name =
+    match L.field_of L.tx_info name with
+    | None -> assert_failure ("TxInfo has no field " ^ name)
+    | Some field -> (
+        match L.map_shape_of_field L.tx_info field with
+        | Some shape -> shape
+        | None -> assert_failure ("TxInfo." ^ name ^ " should be a Map"))
+  in
+  List.iter
+    (fun name ->
+      ignore (map_shape name);
+      match field_type L.tx_info name with
+      | L.List_of _ -> assert_failure ("TxInfo." ^ name ^ " must not be a List")
+      | _ -> ())
+    [ "mint"; "withdrawals"; "redeemers"; "datums"; "votes" ];
+  (match map_shape "mint" with
+  | L.Nested_map
+      (L.Element L.CurrencySymbol, L.Element L.Bytes, L.Element L.Integer) ->
+      ()
+  | _ -> assert_failure "TxInfo.mint should be a nested quantity Map");
+  match map_shape "votes" with
+  | L.Nested_map _ -> ()
+  | _ -> assert_failure "TxInfo.votes should be a nested Map"
+
+let test_interval_bound_shape _ =
+  let interval = record_named "Interval" in
+  List.iter
+    (fun field_name ->
+      match field_type interval field_name with
+      | L.Record "Bound" -> ()
+      | ty ->
+          assert_failure
+            ("Interval." ^ field_name ^ " should be Bound, got " ^ L.string_of_ty ty))
+    [ "from"; "to" ];
+  let bound = record_named "Bound" in
+  assert_equal ~msg:"Bound tag" ~printer:string_of_int P.Interval.Bound.constr_tag
+    bound.L.constr_tag;
+  assert_equal ~msg:"Bound arity" ~printer:string_of_int 2
+    (List.length bound.L.fields);
+  (match field_type bound "extended" with
+  | L.Sum "Extended" -> ()
+  | ty -> assert_failure ("Bound.extended should be Extended, got " ^ L.string_of_ty ty));
+  (match field_type bound "closure" with
+  | L.Sum "Closure" -> ()
+  | ty -> assert_failure ("Bound.closure should be Closure, got " ^ L.string_of_ty ty));
+  let tags name =
+    match L.variants_of name with
+    | None -> assert_failure ("no ledger sum " ^ name)
+    | Some variants -> List.map (fun variant -> variant.L.variant_tag) variants
+  in
+  assert_equal ~msg:"Extended tags" [ P.Interval.Extended.neg_inf_tag;
+    P.Interval.Extended.finite_tag; P.Interval.Extended.pos_inf_tag ]
+    (tags "Extended");
+  assert_equal ~msg:"Closure Bool tags" [ 0; 1 ] (tags "Closure")
+
+let test_tx_in_info_real_shape _ =
+  let tx_in_info = record_named "TxInInfo" in
+  assert_equal ~msg:"TxInInfo arity" ~printer:string_of_int 2
+    (List.length tx_in_info.L.fields);
+  (match field_type tx_in_info "out_ref" with
+  | L.Record "TxOutRef" -> ()
+  | ty -> assert_failure ("TxInInfo.out_ref should be TxOutRef, got " ^ L.string_of_ty ty));
+  match field_type tx_in_info "resolved" with
+  | L.Record "TxOut" -> ()
+  | ty -> assert_failure ("TxInInfo.resolved should be TxOut, got " ^ L.string_of_ty ty)
+
 (** Records referenced by name must resolve, or a surface resolving a path
     would hit a dangling type. *)
 let test_referenced_records_resolve _ =
@@ -107,7 +184,7 @@ let test_referenced_records_resolve _ =
         assert_bool ("unresolved record " ^ name) (L.record name <> None)
     | L.Sum name ->
         assert_bool ("unresolved sum " ^ name)
-          (name = "ScriptInfo" || L.variant name <> None)
+          (L.variants_of name <> None)
     | L.List_of t | L.Maybe_of t -> check t
     | L.Element _ -> ()
   in
@@ -126,6 +203,9 @@ let suite =
          >:: test_datum_is_an_optional_field_of_spending;
          "Minting has no datum" >:: test_minting_has_no_datum;
          "TxInfo matches the layout" >:: test_tx_info_matches_layout;
+         "TxInfo map field shapes" >:: test_tx_info_map_shapes;
+         "Interval uses Bound/Extended/Closure" >:: test_interval_bound_shape;
+         "TxInInfo uses real two-field shape" >:: test_tx_in_info_real_shape;
          "referenced records resolve" >:: test_referenced_records_resolve ]
 
 let () = run_test_tt_main suite
