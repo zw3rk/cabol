@@ -416,6 +416,30 @@ cabol_family_driver_open_directory_nofollow(value path_value)
 }
 
 CAMLprim value
+cabol_family_driver_open_regular_at_nofollow(value directory_value,
+    value leaf_value)
+{
+  CAMLparam2(directory_value, leaf_value);
+  const char *leaf = String_val(leaf_value);
+  size_t length = (size_t)caml_string_length(leaf_value);
+  int descriptor;
+  if (memchr(leaf, '\0', length) != NULL) {
+    caml_invalid_argument("Driver_d2 snapshot leaf contains NUL");
+  }
+  if (length == 0U || memchr(leaf, '/', length) != NULL
+      || (length == 1U && leaf[0] == '.')
+      || (length == 2U && leaf[0] == '.' && leaf[1] == '.')) {
+    caml_invalid_argument("Driver_d2 snapshot leaf is not canonical");
+  }
+  descriptor = openat(Int_val(directory_value), leaf,
+      O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+  if (descriptor < 0) {
+    caml_uerror("openat", leaf_value);
+  }
+  CAMLreturn(Val_int(descriptor));
+}
+
+CAMLprim value
 cabol_family_driver_unlinkat(value directory_value, value leaf_value,
     value directory_flag_value)
 {

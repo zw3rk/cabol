@@ -132,6 +132,8 @@ let get_ok = function
   | Error value -> assert_failure (D2.error_code value ^ ": " ^ D2.error_message value)
 
 let only_observation run = List.hd (D2.Run.observations run)
+let only_snapshot_observation snapshot =
+  List.hd (D2.Snapshot.observations snapshot)
 
 let assert_group_absent pid =
   try
@@ -154,10 +156,43 @@ let read path =
   Fun.protect ~finally:(fun () -> close_in channel)
     (fun () -> really_input_string channel (in_channel_length channel))
 
+let descriptor_count () = Array.length (Sys.readdir "/dev/fd")
+
 let test_public_surface_exists _ =
   ignore Cabol_family_driver.Driver_d2.execute;
+  ignore Cabol_family_driver.Driver_d2.Run.consume;
+  ignore Cabol_family_driver.Driver_d2.Snapshot.observations;
+  ignore Cabol_family_driver.Driver_d2.Snapshot.Output.sha256;
   ignore Cabol_family_driver.Driver_d2.normalized_exit;
   assert_bool "D2 facade is linked" true
+
+let test_snapshot_opener_is_nonblocking_and_nofollow _ = with_temp @@ fun root ->
+  let directory = Unix.openfile root [Unix.O_RDONLY] 0 in
+  Fun.protect ~finally:(fun () -> Unix.close directory) (fun () ->
+      let fifo = Filename.concat root "output.fifo" in
+      Unix.mkfifo fifo 0o600;
+      let started = Unix.gettimeofday () in
+      let fifo_fd =
+        Driver_d2_core_testable.open_regular_at_nofollow directory "output.fifo"
+      in
+      let elapsed = Unix.gettimeofday () -. started in
+      Fun.protect ~finally:(fun () -> Unix.close fifo_fd) (fun () ->
+          assert_equal Unix.S_FIFO (Unix.fstat fifo_fd).Unix.st_kind;
+          assert_bool "FIFO open did not block" (elapsed < 1.0));
+      let link = Filename.concat root "output.link" in
+      Unix.symlink fifo link;
+      match
+        try
+          let descriptor =
+            Driver_d2_core_testable.open_regular_at_nofollow directory
+              "output.link"
+          in
+          Unix.close descriptor;
+          `Opened
+        with Unix.Unix_error _ -> `Rejected
+      with
+      | `Rejected -> ()
+      | `Opened -> assert_failure "snapshot opener followed a symlink")
 
 let test_success_bytes_outputs_and_release _ = with_temp @@ fun root ->
   let fixture = fixture root in
@@ -179,6 +214,330 @@ let test_success_bytes_outputs_and_release _ = with_temp @@ fun root ->
   (match D2.Run.release run with Ok () -> () | Error value -> assert_failure (D2.error_message value));
   assert_bool "release removed the private root" (not (Sys.file_exists artifact_root));
   assert_error_at "run-already-released" "artifact-root" (D2.Run.release run)
+
+let test_consume_snapshots_outputs_and_releases _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let artifact_root = D1.artifact_root plan in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let original_outputs = only_observation run |> D2.Observation.outputs in
+  let snapshot = D2.Run.consume run |> get_ok in
+  assert_bool "consume removed the private root"
+    (not (Sys.file_exists artifact_root));
+  let observation = only_snapshot_observation snapshot in
+  assert_equal (D2.Exited 0) (D2.Snapshot.Observation.status observation);
+  assert_equal D2.Success (D2.Snapshot.Observation.disposition observation);
+  assert_equal (Bytes.of_string "\000\255")
+    (D2.Snapshot.Observation.stdout observation);
+  let copied_stdout = D2.Snapshot.Observation.stdout observation in
+  Bytes.set copied_stdout 0 'X';
+  assert_equal (Bytes.of_string "\000\255")
+    (D2.Snapshot.Observation.stdout observation);
+  let outputs = D2.Snapshot.Observation.outputs observation in
+  assert_equal 2 (Array.length outputs);
+  assert_equal (D2.Output.path original_outputs.(0))
+    (D2.Snapshot.Output.path outputs.(0));
+  assert_equal (D2.Output.path original_outputs.(1))
+    (D2.Snapshot.Output.path outputs.(1));
+  assert_equal D2.Snapshot.Present (D2.Snapshot.Output.presence outputs.(0));
+  assert_equal (Some "(program 1.1.0 (con unit))\n")
+    (Option.map Bytes.to_string (D2.Snapshot.Output.bytes outputs.(0)));
+  assert_equal (Some (String.length "(program 1.1.0 (con unit))\n"))
+    (D2.Snapshot.Output.length outputs.(0));
+  assert_equal
+    (Some (Cabol_common.Sha256.hex_string "(program 1.1.0 (con unit))\n"))
+    (Option.map Cabol_family_evidence.Sha256_hex.to_string
+       (D2.Snapshot.Output.sha256 outputs.(0)));
+  assert_equal Driver_d1_core_testable.Source_map
+    (D2.Snapshot.Output.kind outputs.(1));
+  assert_equal D2.Snapshot.Present (D2.Snapshot.Output.presence outputs.(1));
+  assert_equal (Some "{\"version\":1}\n")
+    (Option.map Bytes.to_string (D2.Snapshot.Output.bytes outputs.(1)));
+  assert_equal (Some (String.length "{\"version\":1}\n"))
+    (D2.Snapshot.Output.length outputs.(1));
+  assert_equal
+    (Some (Cabol_common.Sha256.hex_string "{\"version\":1}\n"))
+    (Option.map Cabol_family_evidence.Sha256_hex.to_string
+       (D2.Snapshot.Output.sha256 outputs.(1)));
+  let copied = Option.get (D2.Snapshot.Output.bytes outputs.(0)) in
+  Bytes.set copied 0 'X';
+  assert_equal (Some "(program 1.1.0 (con unit))\n")
+    (Option.map Bytes.to_string (D2.Snapshot.Output.bytes outputs.(0)));
+  let copied_outputs = D2.Snapshot.Observation.outputs observation in
+  copied_outputs.(0) <- copied_outputs.(1);
+  assert_equal Driver_d1_core_testable.Uplc
+    (D2.Snapshot.Output.kind
+       (D2.Snapshot.Observation.outputs observation).(0));
+  assert_error_at "run-already-released" "artifact-root"
+    (D2.Run.release run);
+  assert_error_at "run-already-released" "artifact-root"
+    (D2.Run.consume run)
+
+let test_consume_preserves_missing_output_state _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "exit 0"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let snapshot = D2.Run.consume run |> get_ok in
+  let outputs =
+    only_snapshot_observation snapshot |> D2.Snapshot.Observation.outputs
+  in
+  assert_equal 2 (Array.length outputs);
+  Array.iter
+    (fun output ->
+      assert_equal D2.Snapshot.Missing (D2.Snapshot.Output.presence output);
+      assert_equal None (D2.Snapshot.Output.bytes output);
+      assert_equal None (D2.Snapshot.Output.length output);
+      assert_equal None (D2.Snapshot.Output.sha256 output))
+    outputs
+
+let test_consume_preserves_mixed_present_missing_state _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "one-output"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let outputs =
+    D2.Run.consume run |> get_ok |> only_snapshot_observation
+    |> D2.Snapshot.Observation.outputs
+  in
+  assert_equal 2 (Array.length outputs);
+  assert_equal D2.Snapshot.Present (D2.Snapshot.Output.presence outputs.(0));
+  assert_equal (Some "(program 1.1.0 (con unit))\n")
+    (Option.map Bytes.to_string (D2.Snapshot.Output.bytes outputs.(0)));
+  assert_equal D2.Snapshot.Missing (D2.Snapshot.Output.presence outputs.(1));
+  assert_equal None (D2.Snapshot.Output.bytes outputs.(1));
+  assert_equal None (D2.Snapshot.Output.length outputs.(1));
+  assert_equal None (D2.Snapshot.Output.sha256 outputs.(1))
+
+let consume_cap_case ~file_bytes ~total_bytes expected = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let artifact_root = D1.artifact_root plan in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let outputs = only_observation run |> D2.Observation.outputs in
+  (match expected,
+         D2.Run.consume_with ~file_bytes ~total_bytes run with
+  | `Pass, Ok _ ->
+      assert_bool "successful consume removed root"
+        (not (Sys.file_exists artifact_root))
+  | `Pass, Error value -> assert_failure (D2.error_message value)
+  | `File_limit, (Error _ as result) ->
+      assert_error_at "snapshot-file-limit" (D2.Output.path outputs.(0)) result;
+      assert_bool "file-cap failure released root"
+        (not (Sys.file_exists artifact_root))
+  | `Total_limit, (Error _ as result) ->
+      assert_error_at "snapshot-total-limit" "artifact-root" result;
+      assert_bool "total-cap failure released root"
+        (not (Sys.file_exists artifact_root))
+  | (`File_limit | `Total_limit), Ok _ ->
+      assert_failure "snapshot cap unexpectedly passed");
+  assert_error_at "run-already-released" "artifact-root"
+    (D2.Run.consume run)
+
+let test_consume_file_and_total_caps _ =
+  let uplc = String.length "(program 1.1.0 (con unit))\n" in
+  let map = String.length "{\"version\":1}\n" in
+  consume_cap_case ~file_bytes:(max uplc map) ~total_bytes:(uplc + map) `Pass;
+  consume_cap_case ~file_bytes:(uplc - 1) ~total_bytes:(uplc + map)
+    `File_limit;
+  consume_cap_case ~file_bytes:uplc ~total_bytes:(uplc + map - 1)
+    `Total_limit
+
+let test_consume_invalid_limits_do_not_consume_run _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  assert_error_at "snapshot-invalid-limit" "snapshot"
+    (D2.Run.consume_with ~file_bytes:(-1) ~total_bytes:64 run);
+  ignore (D2.Run.consume run |> get_ok)
+
+let test_consume_multi_route_order_and_combined_cap _ =
+  let uplc = String.length "(program 1.1.0 (con unit))\n" in
+  let map = String.length "{\"version\":1}\n" in
+  let total = 2 * (uplc + map) in
+  with_temp (fun root ->
+      let fixture = fixture root in
+      let plan = prepare fixture
+          ["a.pascard", "success"; "b.pascard", "one-output"] in
+      let run = D2.execute_with ~jobs:2 ~policy:(policy ()) plan |> get_ok in
+      let original =
+        D2.Run.observations run
+        |> List.map (fun observation -> D2.Observation.outputs observation)
+      in
+      let observations =
+        D2.Run.consume_with ~file_bytes:uplc
+          ~total_bytes:(total - map) run
+        |> get_ok |> D2.Snapshot.observations
+      in
+      let route_ids =
+        List.map (fun observation ->
+            D2.Snapshot.Observation.entry observation
+            |> Profiles.D1.Entry.route_id) observations
+      in
+      assert_equal ["r000"; "r001"] route_ids;
+      List.iter2
+        (fun expected observation ->
+          let outputs = D2.Snapshot.Observation.outputs observation in
+          Array.iteri (fun index output ->
+              assert_equal (D2.Output.path expected.(index))
+                (D2.Snapshot.Output.path output)) outputs)
+        original observations;
+      let first =
+        List.nth observations 0 |> D2.Snapshot.Observation.outputs
+      and second =
+        List.nth observations 1 |> D2.Snapshot.Observation.outputs
+      in
+      assert_equal [D2.Snapshot.Present; D2.Snapshot.Present]
+        (Array.to_list first |> List.map D2.Snapshot.Output.presence);
+      assert_equal [D2.Snapshot.Present; D2.Snapshot.Missing]
+        (Array.to_list second |> List.map D2.Snapshot.Output.presence));
+  let run_case total_bytes expected = with_temp @@ fun root ->
+    let fixture = fixture root in
+    let plan = prepare fixture
+        ["a.pascard", "success"; "b.pascard", "success"] in
+    let run = D2.execute_with ~jobs:2 ~policy:(policy ()) plan |> get_ok in
+    match expected,
+          D2.Run.consume_with ~file_bytes:uplc ~total_bytes run with
+    | `Pass, Ok _ -> ()
+    | `Pass, Error value -> assert_failure (D2.error_message value)
+    | `Fail, (Error _ as result) ->
+        assert_error_at "snapshot-total-limit" "artifact-root" result;
+        assert_error_at "run-already-released" "artifact-root"
+          (D2.Run.consume run)
+    | `Fail, Ok _ -> assert_failure "multi-route cap unexpectedly passed"
+  in
+  run_case total `Pass;
+  run_case (total - 1) `Fail
+
+type snapshot_fault = Open | Stat | Read | Close
+
+let test_snapshot_fault fault expected_code _ = with_temp @@ fun root ->
+  let target = ref "" in
+  let matches path = String.equal path !target in
+  let hooks =
+    { Driver_d2_core_testable.no_hooks with
+      snapshot_open_failure=(fun path -> fault = Open && matches path);
+      snapshot_stat_failure=(fun path -> fault = Stat && matches path);
+      snapshot_read_failure=(fun path -> fault = Read && matches path);
+      snapshot_close_failure=(fun path -> fault = Close && matches path) }
+  in
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let artifact_root = D1.artifact_root plan in
+  let run = D2.execute_with ~hooks ~policy:(policy ()) plan |> get_ok in
+  let output =
+    only_observation run |> D2.Observation.outputs |> fun values -> values.(0)
+  in
+  target := D2.Output.path output;
+  let before = descriptor_count () in
+  assert_error_at expected_code !target (D2.Run.consume run);
+  assert_equal ~msg:"snapshot fault leaked a descriptor" before
+    (descriptor_count ());
+  assert_bool "snapshot fault cleanup removed root"
+    (not (Sys.file_exists artifact_root));
+  assert_error_at "run-already-released" "artifact-root"
+    (D2.Run.consume run)
+
+let test_snapshot_open_stat_read_close_faults _ =
+  test_snapshot_fault Open "snapshot-open-failed" ();
+  test_snapshot_fault Stat "snapshot-stat-failed" ();
+  test_snapshot_fault Read "snapshot-read-failed" ();
+  test_snapshot_fault Close "snapshot-close-failed" ()
+
+type snapshot_mutation = Short | Grow | Rewrite
+
+let test_snapshot_mutation mutation _ = with_temp @@ fun root ->
+  let target = ref "" in
+  let fired = ref false in
+  let original = "(program 1.1.0 (con unit))\n" in
+  let hooks =
+    { Driver_d2_core_testable.no_hooks with
+      before_snapshot_read=(fun path ->
+          if not !fired && String.equal path !target then begin
+            fired := true;
+            ignore (Unix.select [] [] [] 0.01);
+            match mutation with
+            | Short -> write path ""
+            | Grow -> write path (original ^ "x")
+            | Rewrite -> write path (String.make (String.length original) 'x')
+          end) }
+  in
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let run = D2.execute_with ~hooks ~policy:(policy ()) plan |> get_ok in
+  let output =
+    only_observation run |> D2.Observation.outputs |> fun values -> values.(0)
+  in
+  target := D2.Output.path output;
+  let before = descriptor_count () in
+  assert_error_at "output-changed-during-snapshot" !target
+    (D2.Run.snapshot_with ~file_bytes:4096 ~total_bytes:8192 run);
+  assert_equal ~msg:"during-snapshot mutation leaked a descriptor" before
+    (descriptor_count ())
+
+let test_snapshot_detects_short_grow_and_rewrite _ =
+  test_snapshot_mutation Short ();
+  test_snapshot_mutation Grow ();
+  test_snapshot_mutation Rewrite ()
+
+let test_snapshot_fifo_race_does_not_block _ = with_temp @@ fun root ->
+  let target = ref "" in
+  let replaced = ref false in
+  let hooks =
+    { Driver_d2_core_testable.no_hooks with
+      before_snapshot_open=(fun path ->
+          if not !replaced && String.equal path !target then begin
+            replaced := true;
+            Unix.unlink path;
+            Unix.mkfifo path 0o600
+          end) }
+  in
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let run = D2.execute_with ~hooks ~policy:(policy ()) plan |> get_ok in
+  let output =
+    only_observation run |> D2.Observation.outputs |> fun values -> values.(0)
+  in
+  target := D2.Output.path output;
+  let started = Unix.gettimeofday () in
+  assert_error_at "output-changed-before-snapshot" !target
+    (D2.Run.snapshot_with ~file_bytes:4096 ~total_bytes:8192 run);
+  assert_bool "raced FIFO snapshot open did not block"
+    (Unix.gettimeofday () -. started < 1.0)
+
+let test_consume_detects_in_place_output_mutation _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let output =
+    only_observation run |> D2.Observation.outputs |> fun values -> values.(0)
+  in
+  ignore (Unix.select [] [] [] 0.01);
+  write (D2.Output.path output)
+    (String.make (String.length "(program 1.1.0 (con unit))\n") 'x');
+  assert_error_at "output-changed-before-release" "artifact-root"
+    (D2.Run.consume run);
+  assert_bool "changed output remains for inspection"
+    (Sys.file_exists (D1.artifact_root plan))
+
+let test_consume_detects_change_after_snapshot _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let output_path = ref None in
+  let hooks =
+    { Driver_d2_core_testable.no_hooks with
+      before_release=(fun () ->
+          let path = Option.get !output_path in
+          write path
+            (String.make (String.length "(program 1.1.0 (con unit))\n") 'y')) }
+  in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let run = D2.execute_with ~hooks ~policy:(policy ()) plan |> get_ok in
+  let output =
+    only_observation run |> D2.Observation.outputs |> fun values -> values.(0)
+  in
+  output_path := Some (D2.Output.path output);
+  assert_error_at "output-changed-before-release" "artifact-root"
+    (D2.Run.consume run);
+  assert_bool "post-snapshot mutation remains for inspection"
+    (Sys.file_exists (D1.artifact_root plan))
 
 let test_exit_policy_dominates_output _ =
   List.iter (fun (status, expected) ->
@@ -624,7 +983,30 @@ let test_execute_after_domain_spawn _ =
 let suite =
   "driver-d2" >::: [
     "public surface exists" >:: test_public_surface_exists;
+    "snapshot opener is nonblocking and nofollow"
+    >:: test_snapshot_opener_is_nonblocking_and_nofollow;
     "success bytes outputs and release" >:: test_success_bytes_outputs_and_release;
+    "consume snapshots and releases"
+    >:: test_consume_snapshots_outputs_and_releases;
+    "consume missing output state"
+    >:: test_consume_preserves_missing_output_state;
+    "consume mixed present missing state"
+    >:: test_consume_preserves_mixed_present_missing_state;
+    "consume file and total caps" >:: test_consume_file_and_total_caps;
+    "consume multi-route order and cap"
+    >:: test_consume_multi_route_order_and_combined_cap;
+    "consume invalid limits are non-consuming"
+    >:: test_consume_invalid_limits_do_not_consume_run;
+    "snapshot open stat read close faults"
+    >:: test_snapshot_open_stat_read_close_faults;
+    "snapshot detects short grow and rewrite"
+    >:: test_snapshot_detects_short_grow_and_rewrite;
+    "snapshot FIFO race does not block"
+    >:: test_snapshot_fifo_race_does_not_block;
+    "consume detects in-place mutation"
+    >:: test_consume_detects_in_place_output_mutation;
+    "consume detects post-snapshot mutation"
+    >:: test_consume_detects_change_after_snapshot;
     "exit policy dominates output" >:: test_exit_policy_dominates_output;
     "raw non-UTF8 capture" >:: test_raw_non_utf8_capture;
     "output caps" >:: test_output_caps;

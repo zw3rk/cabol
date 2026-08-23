@@ -23,6 +23,33 @@ module Observation : sig
   val outputs : t -> Output.t array
 end
 
+module Snapshot : sig
+  type presence = Missing | Present
+
+  module Output : sig
+    type t
+    val kind : t -> Driver_d1.artifact_kind
+    val path : t -> string
+    val presence : t -> presence
+    val bytes : t -> bytes option
+    val length : t -> int option
+    val sha256 : t -> Cabol_family_evidence.Sha256_hex.t option
+  end
+
+  module Observation : sig
+    type t
+    val entry : t -> Driver_d1.Entry.t
+    val status : t -> process_status
+    val disposition : t -> disposition
+    val stdout : t -> bytes
+    val stderr : t -> bytes
+    val outputs : t -> Output.t array
+  end
+
+  type t
+  val observations : t -> Observation.t list
+end
+
 module Run : sig
   type t
   val observations : t -> Observation.t list
@@ -34,6 +61,19 @@ module Run : sig
      does not claim safety against a hostile same-UID process that continuously
      replaces entries between a kernel identity check and [unlinkat]. *)
   val release : t -> (unit, error) result
+
+  (** Read every present typed output through verified no-follow descriptors,
+      bind exact bytes/length/SHA-256 and explicit absence, then release the
+      private layout. The fixed limits are 16 MiB per file and 64 MiB combined.
+      A successful consume is one-shot; [release] and another [consume] then
+      fail with [run-already-released]. A snapshot failure also attempts
+      release. If release succeeds, the snapshot error is returned and the run
+      becomes released. If release fails, the cleanup error is returned and
+      the residue stays available for inspection. As with [release], identity
+      checks detect sequential and accidental changes. They do not claim a
+      coherent snapshot against a hostile same-UID process that continuously
+      changes a regular file in place. *)
+  val consume : t -> (Snapshot.t, error) result
 end
 
 (** Execute each accepted D1 argv directly with [/dev/null] as stdin and the

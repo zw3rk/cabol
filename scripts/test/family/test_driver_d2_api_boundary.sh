@@ -72,6 +72,7 @@ printf '%s\n' \
   '  ignore D2.execute;' \
   '  ignore D2.Run.observations;' \
   '  ignore D2.Run.release;' \
+  '  ignore D2.Run.consume;' \
   '  ignore D2.Observation.entry;' \
   '  ignore D2.Observation.status;' \
   '  ignore D2.Observation.disposition;' \
@@ -80,6 +81,19 @@ printf '%s\n' \
   '  ignore D2.Observation.outputs;' \
   '  ignore D2.Output.kind;' \
   '  ignore D2.Output.path;' \
+  '  ignore D2.Snapshot.observations;' \
+  '  ignore D2.Snapshot.Observation.entry;' \
+  '  ignore D2.Snapshot.Observation.status;' \
+  '  ignore D2.Snapshot.Observation.disposition;' \
+  '  ignore D2.Snapshot.Observation.stdout;' \
+  '  ignore D2.Snapshot.Observation.stderr;' \
+  '  ignore D2.Snapshot.Observation.outputs;' \
+  '  ignore D2.Snapshot.Output.kind;' \
+  '  ignore D2.Snapshot.Output.path;' \
+  '  ignore D2.Snapshot.Output.presence;' \
+  '  ignore D2.Snapshot.Output.bytes;' \
+  '  ignore D2.Snapshot.Output.length;' \
+  '  ignore D2.Snapshot.Output.sha256;' \
   '  ignore D2.normalized_exit;' \
   '  match status, disposition with D2.Exited 0, D2.Success -> print_endline "driver-d2-api" | _ -> exit 1' \
   > "$consumer"
@@ -114,8 +128,20 @@ assert_unbound execute_with \
 assert_unbound hooks \
   'let _ = Cabol_family_driver.Driver_d2.no_hooks' \
   'Unbound value "Cabol_family_driver.Driver_d2.no_hooks"'
+assert_unbound consume_with \
+  'let _ = Cabol_family_driver.Driver_d2.Run.consume_with' \
+  'Unbound value "Cabol_family_driver.Driver_d2.Run.consume_with"'
+assert_unbound snapshot_with \
+  'let _ = Cabol_family_driver.Driver_d2.Run.snapshot_with' \
+  'Unbound value "Cabol_family_driver.Driver_d2.Run.snapshot_with"'
+assert_unbound snapshot_constructor \
+  'let _ = Cabol_family_driver.Driver_d2.Snapshot.Output.create' \
+  'Unbound value "Cabol_family_driver.Driver_d2.Snapshot.Output.create"'
+assert_unbound snapshot_projection \
+  'let project (value : Cabol_family_driver.Driver_d2.Snapshot.Output.t) = value.snapshot_bytes' \
+  'Unbound record field "snapshot_bytes"'
 assert_unbound synthetic \
   'let _ = Test_profiles.compile' \
   'Unbound module "Test_profiles"'
 
-echo "D2 installed API boundary PASS: files=21, bytecode/native=2, negative=4"
+echo "D2 installed API boundary PASS: files=21, bytecode/native=2, negative=8"

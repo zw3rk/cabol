@@ -71,6 +71,11 @@ let run command =
       flush stdout;
       create_outputs ();
       0
+  | ["one-output"] ->
+      Option.iter
+        (fun path -> write_file path "(program 1.1.0 (con unit))\n")
+        (find_after "--out");
+      0
   | ["exit"; status] ->
       output_string stdout "misleading-success\n";
       flush stdout;

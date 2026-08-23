@@ -44,6 +44,12 @@ type hooks = {
   read_failure : string -> [ `Stdout | `Stderr | `Setup ] -> bool;
   wait_failure : string -> bool;
   before_layout_capture : unit -> unit;
+  before_snapshot_open : string -> unit;
+  snapshot_open_failure : string -> bool;
+  snapshot_stat_failure : string -> bool;
+  snapshot_read_failure : string -> bool;
+  before_snapshot_read : string -> unit;
+  snapshot_close_failure : string -> bool;
   before_release : unit -> unit;
 }
 
@@ -59,6 +65,12 @@ let no_hooks = {
   read_failure=(fun _ _ -> false);
   wait_failure=(fun _ -> false);
   before_layout_capture=(fun () -> ());
+  before_snapshot_open=(fun _ -> ());
+  snapshot_open_failure=(fun _ -> false);
+  snapshot_stat_failure=(fun _ -> false);
+  snapshot_read_failure=(fun _ -> false);
+  before_snapshot_read=(fun _ -> ());
+  snapshot_close_failure=(fun _ -> false);
   before_release=(fun () -> ());
 }
 
@@ -94,6 +106,10 @@ external group_other_count : int -> int -> int =
 external open_directory_nofollow : string -> Unix.file_descr =
   "cabol_family_driver_open_directory_nofollow"
 
+external open_regular_at_nofollow :
+  Unix.file_descr -> string -> Unix.file_descr =
+  "cabol_family_driver_open_regular_at_nofollow"
+
 external unlinkat : Unix.file_descr -> string -> bool -> unit =
   "cabol_family_driver_unlinkat"
 
@@ -116,6 +132,9 @@ module Make (D1 : D1) = struct
     kind : Unix.file_kind;
     perm : int;
     nlink : int;
+    size : int;
+    mtime : float;
+    ctime : float;
   }
 
   type output = {
@@ -163,6 +182,30 @@ module Make (D1 : D1) = struct
     hooks : hooks;
   }
 
+  type snapshot_presence = Missing | Present
+
+  type snapshot_output = {
+    snapshot_kind : D1.artifact_kind;
+    snapshot_path : string;
+    snapshot_presence : snapshot_presence;
+    snapshot_bytes : bytes option;
+    snapshot_length : int option;
+    snapshot_sha256 : Cabol_family_evidence.Sha256_hex.t option;
+  }
+
+  type snapshot_observation = {
+    snapshot_entry : D1.Entry.t;
+    snapshot_status : process_status;
+    snapshot_disposition : disposition;
+    snapshot_stdout : bytes;
+    snapshot_stderr : bytes;
+    snapshot_outputs : snapshot_output array;
+  }
+
+  type snapshot = {
+    snapshot_observations : snapshot_observation list;
+  }
+
   let error ?normalized_exit code location detail =
     Error { code; location; detail; normalized_exit }
 
@@ -191,12 +234,18 @@ module Make (D1 : D1) = struct
     kind=stats.Unix.st_kind;
     perm=stats.Unix.st_perm land 0o777;
     nlink=stats.Unix.st_nlink;
+    size=stats.Unix.st_size;
+    mtime=stats.Unix.st_mtime;
+    ctime=stats.Unix.st_ctime;
   }
 
   let same_identity left right =
     left.dev = right.dev && left.ino = right.ino && left.uid = right.uid
     && left.kind = right.kind && left.perm = right.perm
-    && (left.kind = Unix.S_DIR || left.nlink = right.nlink)
+    &&
+    (left.kind = Unix.S_DIR
+     || (left.nlink = right.nlink && left.size = right.size
+         && left.mtime = right.mtime && left.ctime = right.ctime))
 
   let current_uid () = (Unix.geteuid () : int)
 
@@ -534,6 +583,287 @@ module Make (D1 : D1) = struct
       in
       List.iter close_noerr !opened;
       result
+
+  let same_captured left right =
+    let same_optional left right =
+      match left, right with
+      | None, None -> true
+      | Some left, Some right -> same_identity left right
+      | _ -> false
+    in
+    Array.length left = Array.length right
+    && Array.for_all2
+         (fun left_outputs right_outputs ->
+           Array.length left_outputs = Array.length right_outputs
+           && Array.for_all2
+                (fun left_output right_output ->
+                  same_optional left_output.identity right_output.identity)
+                left_outputs right_outputs)
+         left right
+
+  let snapshot_layout hooks ~file_bytes ~total_bytes layout captured observations =
+    if file_bytes < 0 || total_bytes < 0 then
+      error "snapshot-invalid-limit" "snapshot"
+        "snapshot byte limits must be nonnegative"
+    else
+      let* checked = capture_layout no_hooks layout in
+      if not (same_captured captured checked) then
+        error "output-changed-before-snapshot" "artifact-root"
+          "typed output identity changed before snapshot"
+      else
+        let opened = ref [] in
+        let open_directory ~code ~location ~expected path =
+          let* descriptor = protect code location (fun () ->
+              open_directory_nofollow path) in
+          opened := (descriptor, location) :: !opened;
+          let* actual = protect code location (fun () ->
+              Unix.fstat descriptor |> identity) in
+          if same_identity expected actual then Ok descriptor
+          else error code location "opened directory identity changed"
+        in
+        let result = try
+          let* root_fd =
+            open_directory ~code:"artifact-root-open-failed"
+              ~location:"artifact-root" ~expected:layout.root_identity
+              layout.root
+          in
+          let route_fds = Array.make (Array.length layout.routes) None in
+          let rec open_routes index =
+            if index = Array.length layout.routes then Ok ()
+            else
+              let route = layout.routes.(index) in
+              let route_id = D1.Entry.route_id route.entry in
+              let* descriptor =
+                open_directory ~code:"route-directory-open-failed"
+                  ~location:route_id ~expected:route.directory_identity
+                  route.directory
+              in
+              let* matches =
+                protect "route-directory-changed" route_id (fun () ->
+                    entry_matches_descriptor root_fd
+                      (basename route.directory) descriptor)
+              in
+              if not matches then
+                error "route-directory-changed" route_id
+                  "root entry no longer names the verified route directory"
+              else begin
+                route_fds.(index) <- Some descriptor;
+                open_routes (index + 1)
+              end
+          in
+          let* () = open_routes 0 in
+          let route_fds = Array.map Option.get route_fds in
+          let consumed = ref 0 in
+          let read_present route_fd output expected =
+            let path = output.path in
+            let leaf = basename path in
+            let* () =
+              protect "before-snapshot-open-hook-failed" path (fun () ->
+                  hooks.before_snapshot_open path)
+            in
+            let* fail_open =
+              protect "snapshot-open-hook-failed" path (fun () ->
+                  hooks.snapshot_open_failure path)
+            in
+            let* () =
+              if fail_open then
+                error "snapshot-open-failed" path
+                  "injected snapshot open failure"
+              else Ok ()
+            in
+            let* descriptor =
+              protect "snapshot-open-failed" path (fun () ->
+                  open_regular_at_nofollow route_fd leaf)
+            in
+            let stat_descriptor () =
+              let* fail_stat =
+                protect "snapshot-stat-hook-failed" path (fun () ->
+                    hooks.snapshot_stat_failure path)
+              in
+              if fail_stat then
+                error "snapshot-stat-failed" path
+                  "injected snapshot stat failure"
+              else
+                protect "snapshot-stat-failed" path (fun () ->
+                    Unix.fstat descriptor |> identity)
+            in
+            let read_descriptor bytes offset length =
+              let* fail_read =
+                protect "snapshot-read-hook-failed" path (fun () ->
+                    hooks.snapshot_read_failure path)
+              in
+              if fail_read then
+                error "snapshot-read-failed" path
+                  "injected snapshot read failure"
+              else
+                protect "snapshot-read-failed" path (fun () ->
+                    try Unix.read descriptor bytes offset length
+                    with Unix.Unix_error (Unix.EINTR, _, _) -> -1)
+            in
+            let read_result = try
+              let* before = stat_descriptor () in
+              if not (same_identity expected before) then
+                  error "output-changed-before-snapshot" path
+                    "opened output identity differs from the accepted D2 output"
+              else if before.kind <> Unix.S_REG then
+                  error "snapshot-not-regular" path
+                    "snapshot output is not a regular file"
+              else if before.uid <> current_uid () then
+                  error "snapshot-owner-changed" path
+                    "snapshot output owner changed"
+              else if before.nlink <> 1 then
+                  error "snapshot-link-count" path
+                    "snapshot output link count is not one"
+              else if before.size > file_bytes then
+                  error "snapshot-file-limit" path
+                    "snapshot output exceeds the per-file byte limit"
+              else if before.size > total_bytes - !consumed then
+                  error "snapshot-total-limit" "artifact-root"
+                    "snapshot outputs exceed the combined byte limit"
+              else
+                  let bytes = Bytes.create before.size in
+                  let* () =
+                    protect "before-snapshot-read-hook-failed" path (fun () ->
+                        hooks.before_snapshot_read path)
+                  in
+                  let rec fill offset =
+                    if offset = before.size then Ok ()
+                    else
+                      let* count = read_descriptor bytes offset
+                          (before.size - offset) in
+                      if count = -1 then fill offset
+                      else if count = 0 then
+                        error "output-changed-during-snapshot" path
+                          "snapshot output reached EOF before its accepted length"
+                      else fill (offset + count)
+                  in
+                  let* () = fill 0 in
+                  let probe = Bytes.create 1 in
+                  let rec read_probe () =
+                    let* count = read_descriptor probe 0 1 in
+                    if count = -1 then read_probe () else Ok count
+                  in
+                  let* extra = read_probe () in
+                  if extra <> 0 then
+                    error "output-changed-during-snapshot" path
+                      "snapshot output grew while it was read"
+                  else
+                    let* after = stat_descriptor () in
+                    if not (same_identity before after) then
+                      error "output-changed-during-snapshot" path
+                        "snapshot output identity changed while it was read"
+                    else
+                      let* matches =
+                        protect "output-changed-during-snapshot" path (fun () ->
+                            entry_matches_descriptor route_fd leaf descriptor)
+                      in
+                      if not matches then
+                        error "output-changed-during-snapshot" path
+                          "route output no longer names the opened snapshot"
+                      else begin
+                        consumed := !consumed + before.size;
+                        let digest =
+                          Option.get
+                            (Cabol_family_evidence.Sha256_hex.of_string
+                               (Cabol_common.Sha256.hex_bytes bytes))
+                        in
+                        Ok
+                          { snapshot_kind = output.kind;
+                            snapshot_path = path;
+                            snapshot_presence = Present;
+                            snapshot_bytes = Some bytes;
+                            snapshot_length = Some before.size;
+                            snapshot_sha256 = Some digest }
+                      end
+            with exn ->
+              error "snapshot-failed" path (Printexc.to_string exn)
+            in
+            let close_injected =
+              protect "snapshot-close-hook-failed" path (fun () ->
+                  hooks.snapshot_close_failure path)
+            in
+            let close_result =
+              protect "snapshot-close-failed" path (fun () -> Unix.close descriptor)
+            in
+            let close_result =
+              match close_injected, close_result with
+              | Error _ as failure, _ -> failure
+              | _, (Error _ as failure) -> failure
+              | Ok true, Ok () ->
+                  error "snapshot-close-failed" path
+                    "injected snapshot close failure"
+              | Ok false, Ok () -> Ok ()
+            in
+            (match read_result, close_result with
+             | _, (Error _ as failure) -> failure
+             | result, Ok () -> result)
+          in
+          let snapshots = Array.make (Array.length captured) [||] in
+          let rec read_routes route_index =
+            if route_index = Array.length captured then Ok ()
+            else
+              let outputs = captured.(route_index) in
+              let values = Array.make (Array.length outputs) None in
+              let rec read_outputs output_index =
+                if output_index = Array.length outputs then Ok ()
+                else
+                  let output = outputs.(output_index) in
+                  let* value =
+                    match output.identity with
+                    | None ->
+                        Ok
+                          { snapshot_kind = output.kind;
+                            snapshot_path = output.path;
+                            snapshot_presence = Missing;
+                            snapshot_bytes = None;
+                            snapshot_length = None;
+                            snapshot_sha256 = None }
+                    | Some expected ->
+                        read_present route_fds.(route_index) output expected
+                  in
+                  values.(output_index) <- Some value;
+                  read_outputs (output_index + 1)
+              in
+              let* () = read_outputs 0 in
+              snapshots.(route_index) <- Array.map Option.get values;
+              read_routes (route_index + 1)
+          in
+          let* () = read_routes 0 in
+          let* after = capture_layout no_hooks layout in
+          if not (same_captured captured after) then
+            error "output-changed-during-snapshot" "artifact-root"
+              "typed output identity changed during snapshot"
+          else
+            let snapshot_observations =
+              List.mapi
+                (fun index (observation : observation) ->
+                  { snapshot_entry = observation.entry;
+                    snapshot_status = observation.status;
+                    snapshot_disposition = observation.disposition;
+                    snapshot_stdout = Bytes.copy observation.stdout;
+                    snapshot_stderr = Bytes.copy observation.stderr;
+                    snapshot_outputs = snapshots.(index) })
+                observations
+            in
+            Ok { snapshot_observations }
+        with exn ->
+          error "snapshot-failed" "artifact-root" (Printexc.to_string exn)
+        in
+        let close_failure = ref None in
+        List.iter
+          (fun (descriptor, location) ->
+            match
+              protect "snapshot-directory-close-failed" location (fun () ->
+                  Unix.close descriptor)
+            with
+            | Ok () -> ()
+            | Error failure when !close_failure = None ->
+                close_failure := Some failure
+            | Error _ -> ())
+          !opened;
+        match !close_failure with
+        | Some failure -> Error failure
+        | None -> result
 
   type child = {
     index : int;
@@ -1208,6 +1538,35 @@ module Make (D1 : D1) = struct
     let outputs (value : observation) = Array.copy value.outputs
   end
 
+  module Snapshot = struct
+    type presence = snapshot_presence = Missing | Present
+
+    module Output = struct
+      type t = snapshot_output
+      let kind (value : snapshot_output) = value.snapshot_kind
+      let path (value : snapshot_output) = value.snapshot_path
+      let presence (value : snapshot_output) = value.snapshot_presence
+      let bytes (value : snapshot_output) =
+        Option.map Bytes.copy value.snapshot_bytes
+      let length (value : snapshot_output) = value.snapshot_length
+      let sha256 (value : snapshot_output) = value.snapshot_sha256
+    end
+
+    module Observation = struct
+      type t = snapshot_observation
+      let entry (value : snapshot_observation) = value.snapshot_entry
+      let status (value : snapshot_observation) = value.snapshot_status
+      let disposition (value : snapshot_observation) = value.snapshot_disposition
+      let stdout (value : snapshot_observation) = Bytes.copy value.snapshot_stdout
+      let stderr (value : snapshot_observation) = Bytes.copy value.snapshot_stderr
+      let outputs (value : snapshot_observation) =
+        Array.copy value.snapshot_outputs
+    end
+
+    type t = snapshot
+    let observations (value : snapshot) = value.snapshot_observations
+  end
+
   module Run = struct
     type t = run
     let observations (value : run) = value.observations
@@ -1218,5 +1577,37 @@ module Make (D1 : D1) = struct
         let* () = release_layout value.hooks value.layout value.captured in
         value.released <- true;
         Ok ()
+
+    let snapshot_with ~file_bytes ~total_bytes (value : run) =
+      if value.released then
+        error "run-already-released" "artifact-root" "D2 run was already released"
+      else
+        snapshot_layout value.hooks ~file_bytes ~total_bytes value.layout
+          value.captured value.observations
+
+    let consume_with ~file_bytes ~total_bytes (value : run) =
+      if value.released then
+        error "run-already-released" "artifact-root" "D2 run was already released"
+      else if file_bytes < 0 || total_bytes < 0 then
+        error "snapshot-invalid-limit" "snapshot"
+          "snapshot byte limits must be nonnegative"
+      else
+        match
+          snapshot_with ~file_bytes ~total_bytes value
+        with
+        | Ok snapshot ->
+            let* () = release_layout value.hooks value.layout value.captured in
+            value.released <- true;
+            Ok snapshot
+        | Error primary ->
+            (match release_layout value.hooks value.layout value.captured with
+             | Error cleanup -> Error cleanup
+             | Ok () ->
+                 value.released <- true;
+                 Error primary)
+
+    let consume value =
+      consume_with ~file_bytes:(16 * 1024 * 1024)
+        ~total_bytes:(64 * 1024 * 1024) value
   end
 end
