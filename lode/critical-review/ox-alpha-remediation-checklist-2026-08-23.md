@@ -247,7 +247,10 @@ Status markers:
 - [ ] **OX-C01 — off-machine remote.** No remote is configured. Obtain the
   remote URL and explicit push permission, add it, push all required refs, and
   verify fetchability. The verified local bundle is a safety net, not an
-  off-machine remote.
+  off-machine remote. The refreshed complete
+  `../cabol-full-backup-20260824.bundle` passes `git bundle verify` and pins
+  `master` at `8733b536` together with the four preserved Midnight heads and
+  their archive/qualification tags.
 - [x] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
