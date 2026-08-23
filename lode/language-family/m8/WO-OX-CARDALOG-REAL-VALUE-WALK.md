@@ -5,7 +5,7 @@
 **Branch:** `family/cardalog-dev`
 **ACL (write only):** `src/cardalog`, `test/cardalog`
 **Test target:** `make test-cardalog`
-**Base tip:** `03beba68`
+**Base tip:** `f1153f91`
 
 ## Goal
 

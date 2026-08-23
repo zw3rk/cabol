@@ -5,7 +5,7 @@
 **Branch:** `family/karda-dev`
 **ACL (write only):** `src/karda`, `test/karda`
 **Test target:** `make test-karda`
-**Base tip:** `03beba68`
+**Base tip:** `f1153f91`
 
 ## Goal
 

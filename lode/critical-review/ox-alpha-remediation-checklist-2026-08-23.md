@@ -266,12 +266,13 @@ Status markers:
   refs and no divergent history was merged. The fresh complete
   `../cabol-full-backup-20260823.bundle` passes `git bundle verify`; an empty
   bare repository fetched its heads/tags, matched all four pinned tips and
-  current `master`, and passed object-connectivity verification. Off-machine
-  recovery remains separately open under OX-C01.
+  then-current `master`, and passed object-connectivity verification.
+  Off-machine recovery remains separately open under OX-C01.
 - [x] **OX-C03 — frontend worktree isolation.** The missing
   `family/{pascard,adabasic,karda,cardalog}-dev` branches and four documented
-  worktrees were restored at `03beba68` with
-  `m3/scripts/setup-fe-worktrees.sh`.
+  worktrees were restored with `m3/scripts/setup-fe-worktrees.sh`. All four
+  clean lane branches were later fast-forwarded from `03beba68` to the
+  reviewed integration tip `f1153f91` before new work-order dispatch.
 - [x] **OX-C04 — generated `examples/**/*.uplc.map` dirt.** Establish and
   test the artifact policy, then ignore or publish generated maps
   consistently without hiding tracked goldens. Published examples are now
@@ -347,7 +348,27 @@ Status markers:
 - [ ] **OX-D05 — per-language editor tooling.** Define the shared LSP seam and
   deliver language-aware diagnostics/navigation for the frontend routes, or
   obtain explicit acceptance of the multi-year deferment. CABOL-only LSP
-  coverage does not close this row.
+  coverage does not close this row. A cleared API audit rejects an unqualified
+  controller-only implementation today: PasCard v1 has no located AST;
+  Karda's located canonical checker omits product routes while its product
+  compiler collapses some failures to column 1; CardaLog's located Horn
+  grammar is distinct from its default line route; and AdaBasic's located
+  checker does not match every CLI route. The existing CABOL server also
+  discards `didOpen.languageId` and must not advertise CABOL hover, rename,
+  formatting, semantic tokens, or compilation for other languages. A safe
+  additive beachhead is a separate shared core plus four thin binaries that
+  advertise only diagnostics, document symbols, document-local references,
+  and definition for adapter-issued symbol identities. Full semantic parity
+  needs frontend-owned located, route-aware analysis APIs. Choose that FE
+  work, explicitly accept the conservative beachhead, or reaffirm deferment;
+  none is assumed here. Current source extensions are `.pascard`, `.abas`,
+  `.karda`, and `.clog` (also `.cardalog` in the CLI), not the dossier's
+  provisional `.adab`.
+- [x] **OX-D06 — honest focused LSP gate.** The prior `make test-lsp` ran the
+  repository-wide `@runtest`, piped output through `grep | head`, and ended in
+  `|| true`; a missing `dune` therefore returned success. The target now runs
+  `dune build @test/lsp/runtest --force` directly. The same missing-tool probe
+  returns 2, and the real bounded target passes all 10 LSP suites / 35 tests.
 
 ## E. PasCard findings
 
@@ -393,6 +414,23 @@ Status markers:
   not identify the surface. The recommended decision is to retain v1 as the
   no-flag and supported long-term surface, with v2 explicit opt-in.
 
+- [ ] **OX-E10 — required PasCard subranges.** Correct the source review's
+  claim that subranges are a declared non-goal. The governing PasCard plan
+  requires `type Threshold = 1..16`, a decoder that rejects values outside
+  the range, and PASC-1 schema integration. Current PasCard source and tests
+  have no subrange implementation. Add located parsing, nominal/type checks,
+  public-decode bounds, lowering and source-map coverage, with in-range
+  positives and below/above-bound fail-closed negatives. This is additive
+  PasCard-lane work; descoping it would require explicit approval. The bounded
+  TDD work order is `m8/WO-OX-PASCARD-SUBRANGES.md`.
+- [ ] **OX-E11 — Pascal general-purpose exclusions.** Pointers, file types,
+  objects, exceptions, unrestricted recursion, and generic ISO Pascal
+  completeness remain explicit non-goals of the pragmatic contract language.
+  Pin exact located negatives through the shipped parser/compiler before
+  accepting this boundary; current tests do not name these cases. Subranges
+  are deliberately excluded from this row and tracked by OX-E10. Work order:
+  `m8/WO-OX-PASCARD-NONGOAL-NEGATIVES.md`.
+
 ## F. AdaBasic findings
 
 - [x] **OX-F01 — bounded/host teaching scope.** The two compilation stories
@@ -425,6 +463,13 @@ Status markers:
   bounded array/query subset through typed IR and on-chain residuals, or
   obtain explicit acceptance that the design-only note stays outside the
   product scope.
+- [ ] **OX-F07 — retro BASIC control flow.** `GOTO`, numbered-line control
+  flow, `ON ERROR RESUME NEXT`, implicit Variant semantics, runtime I/O, and
+  unbounded loops remain deliberate non-goals of the structured, typed,
+  bounded AdaBasic identity. Pin exact located negatives through the shipped
+  public parser/check/compiler before accepting this boundary; current tests
+  do not name these cases. Work order:
+  `m8/WO-OX-ADABASIC-NONGOAL-NEGATIVES.md`.
 
 ## G. Karda findings
 
