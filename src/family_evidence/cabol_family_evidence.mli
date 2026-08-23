@@ -50,6 +50,7 @@ module Route_profile_d1 : sig
     | Uplc
     | Compact_uplc
     | Source_map
+    | Fingerprint
     | Blueprint
     | Flat
     | Double_cbor
@@ -177,4 +178,126 @@ module Receipt_r1 : sig
   val parse_raw : bytes -> (Parsed.t, error) result
   val authorize : Parsed.t -> (Accepted.t, error) result
   val parse_accepted : bytes -> (Accepted.t, error) result
+end
+
+(** R2 binds exact artifact bytes to an already accepted R1/R1A1 route.
+
+    It is an in-memory receipt layer only. It does not read files, execute a
+    route, enroll authority, or claim that a bundle was published. *)
+module Artifact_receipt_r2 : sig
+  type error_code =
+    | Invalid_generation
+    | Invalid_path
+    | Empty_bytes
+    | Length_mismatch
+    | Digest_mismatch
+    | Generation_mismatch
+    | Diagnostic_code_mismatch
+    | Diagnostic_span_mismatch
+    | Invalid_source_path_mismatch
+    | Source_path_mismatch
+    | Artifact_path_mismatch
+    | Optional_artifact_mismatch
+    | Route_profile_mismatch
+
+  type error
+  val error_code : error -> error_code
+  val error_message : error -> string
+  val string_of_error_code : error_code -> string
+
+  module Generation : sig
+    type t
+    val capture : bytes -> (t, error) result
+    val exact_bytes : t -> bytes
+    val sha256 : t -> Sha256_hex.t
+  end
+
+  module File_fact : sig
+    type t
+    val capture :
+      generation:Generation.t ->
+      path:string ->
+      bytes:bytes ->
+      declared_length:int ->
+      declared_sha256:Sha256_hex.t ->
+      (t, error) result
+    val generation : t -> Generation.t
+    val path : t -> string
+    val bytes : t -> bytes
+    val length : t -> int
+    val sha256 : t -> Sha256_hex.t
+  end
+
+  module Diagnostic_code : sig
+    type t
+    val of_string : string -> t option
+    val to_string : t -> string
+    val equal : t -> t -> bool
+  end
+
+  module Span : sig
+    type t
+    val make :
+      line_start:int -> column_start:int -> line_end:int -> column_end:int ->
+      t option
+    val line_start : t -> int
+    val column_start : t -> int
+    val line_end : t -> int
+    val column_end : t -> int
+    val equal : t -> t -> bool
+  end
+
+  module Invalid_source : sig
+    type t
+    val capture :
+      file:File_fact.t ->
+      expected_code:Diagnostic_code.t ->
+      expected_span:Span.t ->
+      observed_code:Diagnostic_code.t ->
+      observed_span:Span.t ->
+      (t, error) result
+    val file : t -> File_fact.t
+    val diagnostic_code : t -> Diagnostic_code.t
+    val diagnostic_span : t -> Span.t
+  end
+
+  module Optional_file : sig
+    type state = Absent | Present
+    type t
+    val absent : t
+    val present : File_fact.t -> t
+    val state : t -> state
+    val file : t -> File_fact.t option
+  end
+
+  module Candidate : sig
+    type t
+    val create :
+      generation:Generation.t ->
+      source:File_fact.t ->
+      invalid_source:Invalid_source.t ->
+      pretty_uplc:File_fact.t ->
+      compact_uplc:File_fact.t ->
+      source_map:File_fact.t ->
+      fingerprint:File_fact.t ->
+      blueprint:Optional_file.t ->
+      (t, error) result
+  end
+
+  module Accepted : sig
+    type t
+    val authority : t -> Route_authority.t
+    val generation : t -> Generation.t
+    val group_sha256 : t -> Sha256_hex.t
+    val source : t -> File_fact.t
+    val invalid_source : t -> Invalid_source.t
+    val pretty_uplc : t -> File_fact.t
+    val compact_uplc : t -> File_fact.t
+    val source_map : t -> File_fact.t
+    val fingerprint : t -> File_fact.t
+    val blueprint : t -> Optional_file.t
+  end
+
+  val accept :
+    Receipt_r1.Accepted.t -> Candidate.t -> (Accepted.t, error) result
 end

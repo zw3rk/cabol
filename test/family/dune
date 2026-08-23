@@ -92,6 +92,23 @@
  (modules test_receipt_r1a1 cabol_family_evidence_r1a1_testable)
  (libraries cabol.family_evidence ounit2))
 
+; R2 test-only source-synchronized seam.  It reuses the R1A1 synthetic
+; authority builder without exposing either constructor through @install.
+(rule
+ (target cabol_family_evidence_r2_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc
+  receipt_r2_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} %{dep:receipt_r2_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_r2)
+ (modules test_receipt_r2 cabol_family_evidence_r2_testable)
+ (libraries cabol.family_evidence ounit2))
+
 ; Cell evidence emitter: machine facts for the four-level qualification
 ; ladder. Deliberately cannot write `reviewer` / `review_verdict`, so
 ; running it can never promote a cell on its own.

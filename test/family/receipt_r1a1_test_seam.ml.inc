@@ -172,6 +172,7 @@ let artifact_kind_tag = function
   | R.Uplc -> "uplc"
   | R.Compact_uplc -> "compact-uplc"
   | R.Source_map -> "source-map"
+  | R.Fingerprint -> "fingerprint"
   | R.Blueprint -> "blueprint"
   | R.Flat -> "flat"
   | R.Double_cbor -> "double-cbor"

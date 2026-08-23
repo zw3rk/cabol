@@ -373,6 +373,33 @@ run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
 run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
   -package cabol.family_evidence -c -o "$workdir/profile_api.cmx" "$profile_api_source"
 
+r2_api_source="$workdir/r2_api.ml"
+printf '%s\n' \
+  'module R2 = Cabol_family_evidence.Artifact_receipt_r2' \
+  'let capture_file generation path bytes length digest =' \
+  '  R2.File_fact.capture ~generation ~path ~bytes ~declared_length:length ~declared_sha256:digest' \
+  'let capture_invalid file code span =' \
+  '  R2.Invalid_source.capture ~file ~expected_code:code ~expected_span:span ~observed_code:code ~observed_span:span' \
+  'let candidate generation source invalid_source pretty compact source_map fingerprint blueprint =' \
+  '  R2.Candidate.create ~generation ~source ~invalid_source ~pretty_uplc:pretty ~compact_uplc:compact ~source_map ~fingerprint ~blueprint' \
+  'let accept (r1 : Cabol_family_evidence.Receipt_r1.Accepted.t) candidate = R2.accept r1 candidate' \
+  'let inspect (receipt : R2.Accepted.t) =' \
+  '  let generation = R2.Accepted.generation receipt in' \
+  '  let source = R2.Accepted.source receipt in' \
+  '  let invalid = R2.Accepted.invalid_source receipt in' \
+  '  let blueprint = R2.Accepted.blueprint receipt in' \
+  '  ignore (R2.Accepted.authority receipt);' \
+  '  ignore (R2.Generation.exact_bytes generation, R2.Generation.sha256 generation);' \
+  '  ignore (R2.File_fact.generation source, R2.File_fact.path source, R2.File_fact.bytes source, R2.File_fact.length source, R2.File_fact.sha256 source);' \
+  '  ignore (R2.Invalid_source.file invalid, R2.Invalid_source.diagnostic_code invalid, R2.Invalid_source.diagnostic_span invalid);' \
+  '  ignore (R2.Accepted.pretty_uplc receipt, R2.Accepted.compact_uplc receipt, R2.Accepted.source_map receipt, R2.Accepted.fingerprint receipt);' \
+  '  ignore (R2.Optional_file.state blueprint, R2.Optional_file.file blueprint);' \
+  '  R2.Accepted.group_sha256 receipt' > "$r2_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
+  -package cabol.family_evidence -c -o "$workdir/r2_api.cmo" "$r2_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
+  -package cabol.family_evidence -c -o "$workdir/r2_api.cmx" "$r2_api_source"
+
 generated_boundary_source="$workdir/generated_boundary.ml"
 generated_testable_source="$repo_root/_build/default/test/family/cabol_family_evidence_r1a1_testable.ml"
 test -f "$generated_testable_source"
@@ -413,13 +440,52 @@ for spec in \
 done
 test "$profile_surface_count" = 8
 
-testable_install_count="$(find "$prefix_real" -type f \( -name '*r1a1*' -o -name '*testable*' -o -name '*.ml.inc' \) -print | wc -l | tr -d ' ')"
+r2_surface_count=0
+for spec in \
+  'r2_private_module|module _ = Cabol_family_evidence.Artifact_receipt_r2_internal|module|Cabol_family_evidence.Artifact_receipt_r2_internal' \
+  'r2_authority_bypass|let _ = Cabol_family_evidence.Artifact_receipt_r2.accept_authority|value|Cabol_family_evidence.Artifact_receipt_r2.accept_authority' \
+  'r2_accepted_constructor|let _ = Cabol_family_evidence.Artifact_receipt_r2.Accepted.create|value|Cabol_family_evidence.Artifact_receipt_r2.Accepted.create'; do
+  IFS='|' read -r name text kind symbol <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" "$kind" "$symbol"
+  r2_surface_count=$((r2_surface_count + 1))
+done
+
+for spec in \
+  'r2_accepted_projection|let project (value : Cabol_family_evidence.Artifact_receipt_r2.Accepted.t) = value.r2_candidate|r2_candidate' \
+  'r2_accepted_construction|let value : Cabol_family_evidence.Artifact_receipt_r2.Accepted.t = { r2_candidate = Obj.magic (); r2_authority = Obj.magic () }|r2_candidate'; do
+  IFS='|' read -r name text field <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" 'record field' "$field"
+  r2_surface_count=$((r2_surface_count + 1))
+done
+
+for spec in \
+  'r2_reject_parsed|Cabol_family_evidence.Receipt_r1.Parsed.t' \
+  'r2_reject_authority|Cabol_family_evidence.Route_authority.t'; do
+  IFS='|' read -r name actual <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' \
+    "let reject (input : $actual) candidate =" \
+    '  Cabol_family_evidence.Artifact_receipt_r2.accept input candidate' > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_type_mismatch_diagnostic "$name" "$actual" \
+    Cabol_family_evidence.Receipt_r1.Accepted.t
+  r2_surface_count=$((r2_surface_count + 1))
+done
+test "$r2_surface_count" = 7
+
+testable_install_count="$(find "$prefix_real" -type f \( -name '*r1a1*' -o -name '*r2_testable*' -o -name '*testable*' -o -name '*.ml.inc' \) -print | wc -l | tr -d ' ')"
 test "$testable_install_count" = 0
-installed_forbidden="$(find "$family_path" -type f \( -name '*r1a1*' -o -name '*testable*' -o -name '*.ml.inc' -o -iname '*fixture*.cmi' -o -iname '*fixture*.cma' -o -iname '*fixture*.cmxa' -o -iname '*fixture*.cmxs' \) -print)"
+installed_forbidden="$(find "$family_path" -type f \( -name '*r1a1*' -o -name '*r2_testable*' -o -name '*testable*' -o -name '*.ml.inc' -o -iname '*fixture*.cmi' -o -iname '*fixture*.cma' -o -iname '*fixture*.cmxa' -o -iname '*fixture*.cmxs' \) -print)"
 test -z "$installed_forbidden"
 for archive in "$family_path"/*.cma "$family_path"/*.cmxa "$family_path"/*.cmxs; do
   test -f "$archive"
-  if run_bounded ocamlobjinfo "$archive" | grep -Eqi 'r1a1|testable|receipt_r1a1|fixture'; then
+  if run_bounded ocamlobjinfo "$archive" | grep -Eqi 'r1a1|r2_testable|testable|receipt_r1a1|receipt_r2_testable|fixture'; then
     echo "generated or fixture module found in installed archive: $archive" >&2
     exit 1
   fi
@@ -463,6 +529,7 @@ poison_status=0
 assert_prefix_packages "$poisoned_ocamlpath" || poison_status=$?
 test "$poison_status" = 41
 
-printf 'receipt R1 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
+printf 'receipt R1/R2 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d r2-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
   "$nominal_count" "$same_type_count" "$alias_count" "$projection_count" \
-  "$construction_count" "$create_count" "$surface_count" "$profile_surface_count"
+  "$construction_count" "$create_count" "$surface_count" "$profile_surface_count" \
+  "$r2_surface_count"

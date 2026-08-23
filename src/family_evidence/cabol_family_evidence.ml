@@ -149,6 +149,7 @@ module Route_profile_d1_internal = struct
     | Uplc
     | Compact_uplc
     | Source_map
+    | Fingerprint
     | Blueprint
     | Flat
     | Double_cbor
@@ -373,6 +374,7 @@ module Route_profile_d1_internal = struct
     | Uplc -> "uplc"
     | Compact_uplc -> "compact-uplc"
     | Source_map -> "source-map"
+    | Fingerprint -> "fingerprint"
     | Blueprint -> "blueprint"
     | Flat -> "flat"
     | Double_cbor -> "double-cbor"
@@ -591,13 +593,15 @@ module Route_profile_d1_internal = struct
                File_input_capability
                  (match kind with
                   | "uplc" -> Uplc | "compact-uplc" -> Compact_uplc | "source-map" -> Source_map
-                  | "blueprint" -> Blueprint | "flat" -> Flat | _ -> Double_cbor)
+                  | "fingerprint" -> Fingerprint | "blueprint" -> Blueprint
+                  | "flat" -> Flat | _ -> Double_cbor)
            | value when String.length value > 16 && String.sub value 0 16 = "artifact-output:" ->
                let kind = String.sub value 16 (String.length value - 16) in
                Artifact_output_capability
                  (match kind with
                   | "uplc" -> Uplc | "compact-uplc" -> Compact_uplc | "source-map" -> Source_map
-                  | "blueprint" -> Blueprint | "flat" -> Flat | _ -> Double_cbor)
+                  | "fingerprint" -> Fingerprint | "blueprint" -> Blueprint
+                  | "flat" -> Flat | _ -> Double_cbor)
            | _ -> Version)
          values)
 
@@ -1187,3 +1191,492 @@ module Receipt_r1 = struct
     | Error error -> Error error
     | Ok parsed -> authorize parsed
 end
+
+module Artifact_receipt_r2_internal = struct
+  type error_code =
+    | Invalid_generation
+    | Invalid_path
+    | Empty_bytes
+    | Length_mismatch
+    | Digest_mismatch
+    | Generation_mismatch
+    | Diagnostic_code_mismatch
+    | Diagnostic_span_mismatch
+    | Invalid_source_path_mismatch
+    | Source_path_mismatch
+    | Artifact_path_mismatch
+    | Optional_artifact_mismatch
+    | Route_profile_mismatch
+
+  type r2_error = { r2_code : error_code; r2_message : string }
+  type error = r2_error
+
+  let error_code error = error.r2_code
+  let error_message error = error.r2_message
+
+  let string_of_error_code = function
+    | Invalid_generation -> "invalid-generation"
+    | Invalid_path -> "invalid-path"
+    | Empty_bytes -> "empty-bytes"
+    | Length_mismatch -> "length-mismatch"
+    | Digest_mismatch -> "digest-mismatch"
+    | Generation_mismatch -> "generation-mismatch"
+    | Diagnostic_code_mismatch -> "diagnostic-code-mismatch"
+    | Diagnostic_span_mismatch -> "diagnostic-span-mismatch"
+    | Invalid_source_path_mismatch -> "invalid-source-path-mismatch"
+    | Source_path_mismatch -> "source-path-mismatch"
+    | Artifact_path_mismatch -> "artifact-path-mismatch"
+    | Optional_artifact_mismatch -> "optional-artifact-mismatch"
+    | Route_profile_mismatch -> "route-profile-mismatch"
+
+  let r2_error code message = Error { r2_code = code; r2_message = message }
+
+  type generation = {
+    generation_bytes : bytes;
+    generation_sha256 : Sha256_hex.t;
+  }
+
+  module Generation = struct
+    type t = generation
+
+    let capture exact_bytes =
+      let length = Bytes.length exact_bytes in
+      if length = 0 || length > 65536 then
+        r2_error Invalid_generation
+          "generation evidence must contain 1..65536 exact bytes"
+      else
+        let copied = Bytes.copy exact_bytes in
+        let digest =
+          Option.get
+            (Sha256_hex.of_string (Cabol_common.Sha256.hex_bytes copied))
+        in
+        Ok { generation_bytes = copied; generation_sha256 = digest }
+
+    let exact_bytes value = Bytes.copy value.generation_bytes
+    let sha256 value = value.generation_sha256
+  end
+
+  let same_generation left right =
+    Sha256_hex.equal left.generation_sha256 right.generation_sha256
+    && Bytes.equal left.generation_bytes right.generation_bytes
+
+  let valid_logical_path value =
+    let length = String.length value in
+    let components = String.split_on_char '/' value in
+    length > 0 && length <= 4096 && value.[0] <> '/'
+    && value.[length - 1] <> '/'
+    && not (String.contains value '\\')
+    && not (String.contains value '\000')
+    && String.for_all
+         (fun character ->
+           Char.code character >= 0x20 && Char.code character <> 0x7f)
+         value
+    && not
+         (List.exists
+            (fun component -> component = "" || component = "." || component = "..")
+            components)
+
+  type file_fact = {
+    file_generation : generation;
+    file_path : string;
+    file_bytes : bytes;
+    file_length : int;
+    file_sha256 : Sha256_hex.t;
+  }
+
+  module File_fact = struct
+    type t = file_fact
+
+    let capture ~generation ~path ~bytes ~declared_length ~declared_sha256 =
+      if not (valid_logical_path path) then
+        r2_error Invalid_path "artifact paths must be canonical relative paths"
+      else if Bytes.length bytes = 0 then
+        r2_error Empty_bytes "R2 cannot bind an empty source or artifact"
+      else if declared_length <> Bytes.length bytes then
+        r2_error Length_mismatch "declared byte length does not match exact bytes"
+      else
+        let copied = Bytes.copy bytes in
+        let actual =
+          Option.get
+            (Sha256_hex.of_string (Cabol_common.Sha256.hex_bytes copied))
+        in
+        if not (Sha256_hex.equal declared_sha256 actual) then
+          r2_error Digest_mismatch "declared SHA-256 does not match exact bytes"
+        else
+          Ok
+            { file_generation = generation; file_path = path; file_bytes = copied;
+              file_length = declared_length; file_sha256 = actual }
+
+    let generation value = value.file_generation
+    let path value = value.file_path
+    let bytes value = Bytes.copy value.file_bytes
+    let length value = value.file_length
+    let sha256 value = value.file_sha256
+  end
+
+  module Diagnostic_code = struct
+    type t = string
+
+    let valid_character character =
+      (character >= 'a' && character <= 'z')
+      || (character >= 'A' && character <= 'Z')
+      || (character >= '0' && character <= '9')
+      || character = '-' || character = '_' || character = '.'
+
+    let alphanumeric character =
+      (character >= 'a' && character <= 'z')
+      || (character >= 'A' && character <= 'Z')
+      || (character >= '0' && character <= '9')
+
+    let of_string value =
+      let length = String.length value in
+      if length > 0 && length <= 64
+         && alphanumeric value.[0] && alphanumeric value.[length - 1]
+         && String.for_all valid_character value
+      then Some value
+      else None
+
+    let to_string value = value
+    let equal = String.equal
+  end
+
+  type span = {
+    span_line_start : int;
+    span_column_start : int;
+    span_line_end : int;
+    span_column_end : int;
+  }
+
+  module Span = struct
+    type t = span
+
+    let make ~line_start ~column_start ~line_end ~column_end =
+      let bounded value = value > 0 && value <= 1_000_000_000 in
+      if bounded line_start && bounded column_start && bounded line_end
+         && bounded column_end
+         && (line_start < line_end
+             || (line_start = line_end && column_start <= column_end))
+      then
+        Some
+          { span_line_start = line_start; span_column_start = column_start;
+            span_line_end = line_end; span_column_end = column_end }
+      else None
+
+    let line_start value = value.span_line_start
+    let column_start value = value.span_column_start
+    let line_end value = value.span_line_end
+    let column_end value = value.span_column_end
+    let equal = ( = )
+  end
+
+  type invalid_source = {
+    invalid_file : file_fact;
+    invalid_code : Diagnostic_code.t;
+    invalid_span : span;
+  }
+
+  module Invalid_source = struct
+    type t = invalid_source
+
+    let capture ~file ~expected_code ~expected_span ~observed_code
+        ~observed_span =
+      if not (Diagnostic_code.equal expected_code observed_code) then
+        r2_error Diagnostic_code_mismatch
+          "observed invalid-source diagnostic code does not match the expected code"
+      else if not (Span.equal expected_span observed_span) then
+        r2_error Diagnostic_span_mismatch
+          "observed invalid-source diagnostic span does not match the expected span"
+      else
+        Ok
+          { invalid_file = file; invalid_code = observed_code;
+            invalid_span = observed_span }
+
+    let file value = value.invalid_file
+    let diagnostic_code value = value.invalid_code
+    let diagnostic_span value = value.invalid_span
+  end
+
+  type optional_file = File_absent | File_present of file_fact
+
+  module Optional_file = struct
+    type state = Absent | Present
+    type t = optional_file
+    let absent = File_absent
+    let present value = File_present value
+    let state = function File_absent -> Absent | File_present _ -> Present
+    let file = function File_absent -> None | File_present value -> Some value
+  end
+
+  type candidate = {
+    candidate_generation : generation;
+    candidate_source : file_fact;
+    candidate_invalid_source : invalid_source;
+    candidate_pretty_uplc : file_fact;
+    candidate_compact_uplc : file_fact;
+    candidate_source_map : file_fact;
+    candidate_fingerprint : file_fact;
+    candidate_blueprint : optional_file;
+    candidate_group_sha256 : Sha256_hex.t;
+  }
+
+  let append_u64 buffer value =
+    let value = Int64.of_int value in
+    for index = 0 to 7 do
+      let shift = 56 - (8 * index) in
+      let byte = Int64.logand (Int64.shift_right_logical value shift) 0xffL in
+      Buffer.add_char buffer (Char.chr (Int64.to_int byte))
+    done
+
+  let append_part buffer tag value =
+    append_u64 buffer (String.length tag);
+    Buffer.add_string buffer tag;
+    append_u64 buffer (String.length value);
+    Buffer.add_string buffer value
+
+  let append_file buffer role file =
+    append_part buffer (role ^ ".path") file.file_path;
+    append_part buffer (role ^ ".length") (string_of_int file.file_length);
+    append_part buffer (role ^ ".sha256")
+      (Sha256_hex.to_string file.file_sha256)
+
+  let group_digest generation source invalid_source pretty_uplc compact_uplc
+      source_map fingerprint blueprint =
+    let buffer = Buffer.create 2048 in
+    Buffer.add_string buffer "cabol.family.artifact-group/v1\000";
+    append_part buffer "generation.sha256"
+      (Sha256_hex.to_string generation.generation_sha256);
+    append_file buffer "source" source;
+    append_file buffer "invalid-source" invalid_source.invalid_file;
+    append_part buffer "invalid-source.diagnostic-code"
+      (Diagnostic_code.to_string invalid_source.invalid_code);
+    append_part buffer "invalid-source.line-start"
+      (string_of_int invalid_source.invalid_span.span_line_start);
+    append_part buffer "invalid-source.column-start"
+      (string_of_int invalid_source.invalid_span.span_column_start);
+    append_part buffer "invalid-source.line-end"
+      (string_of_int invalid_source.invalid_span.span_line_end);
+    append_part buffer "invalid-source.column-end"
+      (string_of_int invalid_source.invalid_span.span_column_end);
+    append_file buffer "pretty-uplc" pretty_uplc;
+    append_file buffer "compact-uplc" compact_uplc;
+    append_file buffer "source-map" source_map;
+    append_file buffer "fingerprint" fingerprint;
+    (match blueprint with
+     | File_absent -> append_part buffer "blueprint.state" "absent"
+     | File_present file ->
+         append_part buffer "blueprint.state" "present";
+         append_file buffer "blueprint" file);
+    Option.get
+      (Sha256_hex.of_string
+         (Cabol_common.Sha256.hex_string (Buffer.contents buffer)))
+
+  let candidate_files source invalid_source pretty_uplc compact_uplc source_map
+      fingerprint blueprint =
+    [ source; invalid_source.invalid_file; pretty_uplc; compact_uplc; source_map;
+      fingerprint ]
+    @ match blueprint with File_absent -> [] | File_present file -> [ file ]
+
+  module Candidate = struct
+    type t = candidate
+
+    let create ~generation ~source ~invalid_source ~pretty_uplc ~compact_uplc
+        ~source_map ~fingerprint ~blueprint =
+      let files =
+        candidate_files source invalid_source pretty_uplc compact_uplc source_map
+          fingerprint blueprint
+      in
+      if
+        not
+          (List.for_all
+             (fun file -> same_generation generation file.file_generation)
+             files)
+      then
+        r2_error Generation_mismatch
+          "every R2 fact must belong to the same captured generation"
+      else if String.equal source.file_path invalid_source.invalid_file.file_path then
+        r2_error Invalid_source_path_mismatch
+          "valid and invalid source paths must be distinct"
+      else
+        let paths = List.map (fun file -> file.file_path) files in
+        if List.length paths <> List.length (List.sort_uniq String.compare paths) then
+          r2_error Artifact_path_mismatch
+            "each R2 source and artifact role must own a distinct path"
+        else
+          let digest =
+            group_digest generation source invalid_source pretty_uplc compact_uplc
+              source_map fingerprint blueprint
+          in
+          Ok
+            { candidate_generation = generation; candidate_source = source;
+              candidate_invalid_source = invalid_source;
+              candidate_pretty_uplc = pretty_uplc;
+              candidate_compact_uplc = compact_uplc;
+              candidate_source_map = source_map;
+              candidate_fingerprint = fingerprint;
+              candidate_blueprint = blueprint;
+              candidate_group_sha256 = digest }
+  end
+
+  type r2_accepted = {
+    r2_authority : authority;
+    r2_candidate : candidate;
+    r2_group_sha256 : Sha256_hex.t;
+  }
+
+  module Accepted = struct
+    type t = r2_accepted
+    let authority value = value.r2_authority
+    let generation value = value.r2_candidate.candidate_generation
+    let group_sha256 value = value.r2_group_sha256
+    let source value = value.r2_candidate.candidate_source
+    let invalid_source value = value.r2_candidate.candidate_invalid_source
+    let pretty_uplc value = value.r2_candidate.candidate_pretty_uplc
+    let compact_uplc value = value.r2_candidate.candidate_compact_uplc
+    let source_map value = value.r2_candidate.candidate_source_map
+    let fingerprint value = value.r2_candidate.candidate_fingerprint
+    let blueprint value = value.r2_candidate.candidate_blueprint
+  end
+
+  let ends_with value suffix =
+    let value_length = String.length value in
+    let suffix_length = String.length suffix in
+    suffix_length <= value_length
+    && String.sub value (value_length - suffix_length) suffix_length = suffix
+
+  let path_leaf path =
+    match List.rev (String.split_on_char '/' path) with
+    | leaf :: _ -> leaf
+    | [] -> ""
+
+  let exactly_required_cases authority =
+    Route_profile_d1.case_classes authority
+    = [| Route_profile_d1.Invalid; Route_profile_d1.Negative;
+         Route_profile_d1.Positive |]
+
+  let output_leaves authority =
+    Route_profile_d1.Template.slots (Route_profile_d1.template authority)
+    |> Array.to_list
+    |> List.filter_map (fun slot ->
+           match Route_profile_d1.Slot.direction slot,
+                 Route_profile_d1.Slot.output_leaf slot with
+           | Route_profile_d1.Output
+               (Route_profile_d1.Artifact_output kind),
+             Some leaf -> Some (kind, leaf)
+           | _ -> None)
+
+  let find_exact_output kind outputs =
+    match List.filter (fun (candidate, _) -> candidate = kind) outputs with
+    | [ (_, leaf) ] -> Some leaf
+    | _ -> None
+
+  let accepted_group_digest authority candidate =
+    let identity = Route_authority.identity authority in
+    let buffer = Buffer.create 1024 in
+    Buffer.add_string buffer "cabol.family.accepted-artifact-group/v1\000";
+    append_part buffer "language-id"
+      (Language_id.to_string (Identity.language_id identity));
+    append_part buffer "language-version"
+      (Language_version.to_string (Identity.language_version identity));
+    append_part buffer "route-profile-id"
+      (Route_profile_id.to_string (Identity.route_profile_id identity));
+    append_part buffer "cell-id" (Cell_id.to_string (Identity.cell_id identity));
+    append_part buffer "purpose" (Purpose.to_string (Identity.purpose identity));
+    append_part buffer "operation"
+      (Operation.to_string (Identity.operation identity));
+    (match Identity.specialization_id identity with
+     | None -> append_part buffer "specialization" "none"
+     | Some value ->
+         append_part buffer "specialization"
+           ("some:" ^ Specialization_id.to_string value));
+    append_part buffer "route-profile-sha256"
+      (Sha256_hex.to_string (Identity.route_profile_sha256 identity));
+    append_part buffer "artifact-facts-sha256"
+      (Sha256_hex.to_string candidate.candidate_group_sha256);
+    Option.get
+      (Sha256_hex.of_string
+         (Cabol_common.Sha256.hex_string (Buffer.contents buffer)))
+
+  let accept_authority authority candidate =
+    let identity = Route_authority.identity authority in
+    let suffix =
+      Route_profile_d1.Source_suffix.to_string
+        (Route_profile_d1.source_suffix authority)
+    in
+    let outputs = output_leaves authority in
+    let allowed_kind = function
+      | Route_profile_d1.Uplc | Route_profile_d1.Compact_uplc
+      | Route_profile_d1.Source_map | Route_profile_d1.Fingerprint
+      | Route_profile_d1.Blueprint -> true
+      | Route_profile_d1.Flat | Route_profile_d1.Double_cbor -> false
+    in
+    let output_kinds_valid =
+      List.length outputs
+      = 4
+        + (if find_exact_output Route_profile_d1.Blueprint outputs = None then 0
+           else 1)
+      && List.for_all (fun (kind, _) -> allowed_kind kind) outputs
+      && List.for_all
+           (fun kind -> Option.is_some (find_exact_output kind outputs))
+           [ Route_profile_d1.Uplc; Route_profile_d1.Compact_uplc;
+             Route_profile_d1.Source_map; Route_profile_d1.Fingerprint ]
+    in
+    if Operation.to_string (Identity.operation identity) <> "compile"
+       || not (exactly_required_cases authority)
+       || Route_profile_d1.publication authority
+          <> Route_profile_d1.Atomic_outputs
+       || not output_kinds_valid
+    then
+      r2_error Route_profile_mismatch
+        "R2 requires an accepted compile profile with positive, negative, invalid, and atomic-output facts"
+    else if not (ends_with candidate.candidate_source.file_path suffix) then
+      r2_error Source_path_mismatch
+        "source path does not match the accepted route source suffix"
+    else if
+      not
+        (ends_with candidate.candidate_invalid_source.invalid_file.file_path
+           suffix)
+    then
+      r2_error Invalid_source_path_mismatch
+        "invalid-source path does not match the accepted route source suffix"
+    else
+      let required =
+        [ Route_profile_d1.Uplc, candidate.candidate_pretty_uplc;
+          Route_profile_d1.Compact_uplc, candidate.candidate_compact_uplc;
+          Route_profile_d1.Source_map, candidate.candidate_source_map;
+          Route_profile_d1.Fingerprint, candidate.candidate_fingerprint ]
+      in
+      let mandatory_paths_match =
+        List.for_all
+          (fun (kind, file) ->
+            match find_exact_output kind outputs with
+            | Some leaf -> String.equal leaf (path_leaf file.file_path)
+            | None -> false)
+          required
+      in
+      if not mandatory_paths_match then
+        r2_error Artifact_path_mismatch
+          "artifact roles and leaves do not match the accepted route profile"
+      else
+        let blueprint_leaf =
+          find_exact_output Route_profile_d1.Blueprint outputs
+        in
+        let blueprint_matches =
+          match blueprint_leaf, candidate.candidate_blueprint with
+          | None, File_absent -> true
+          | Some leaf, File_present file ->
+              String.equal leaf (path_leaf file.file_path)
+          | _ -> false
+        in
+        if not blueprint_matches then
+          r2_error Optional_artifact_mismatch
+            "blueprint absent/present state does not match the accepted route profile"
+        else
+          Ok
+            { r2_authority = authority; r2_candidate = candidate;
+              r2_group_sha256 = accepted_group_digest authority candidate }
+
+  let accept accepted_r1 candidate =
+    accept_authority (Receipt_r1.Accepted.authority accepted_r1) candidate
+end
+
+module Artifact_receipt_r2 = Artifact_receipt_r2_internal
