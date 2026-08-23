@@ -255,6 +255,13 @@ let expected_public_use_sites = [
     fixed_use_site "projection" "paid_projection_head" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_txout_pair_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_txout_pair" 0 10 9 10 24;
+    (* S1 validation: the fail-closed TxOut tag check adds these value
+       binders (2026-08-23 regeneration; found stale by the independent
+       review). *)
+    fixed_use_site "projection" "paid_projection_txout_tag_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_txout_tag" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_txout_tag_ok_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_txout_tag_ok" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_txout_fields_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_txout_fields" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_addr_data_k" 0 10 9 10 24;
@@ -265,6 +272,10 @@ let expected_public_use_sites = [
     fixed_use_site "projection" "paid_projection_value_data" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_addr_pair_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_addr_pair" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_tag_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_tag" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_tag_ok_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_tag_ok" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_addr_fields_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_addr_fields" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_cred_data_k" 0 10 9 10 24;
@@ -273,6 +284,8 @@ let expected_public_use_sites = [
     fixed_use_site "projection" "paid_projection_cred_pair" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_cred_tag_k" 0 10 9 10 24;
     fixed_use_site "projection" "paid_projection_cred_tag" 0 10 9 10 24;
+    fixed_use_site "filter" "paid_cred_script_k" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_cred_script" 0 9 6 9 41;
     fixed_use_site "filter" "paid_cred_tag_ok_k" 0 9 6 9 41;
     fixed_use_site "filter" "paid_cred_tag_ok" 0 9 6 9 41;
     fixed_use_site "projection" "paid_projection_cred_fields_k" 0 10 9 10 24;
