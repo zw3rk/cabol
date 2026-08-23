@@ -1,0 +1,275 @@
+# Ox-alpha full-review remediation checklist
+
+**Source:** `ox-alpha-full-codebase-and-family-review-2026-08-23.md`
+**Baseline reviewed:** `5155b712`
+**Remediation base:** `03beba68`
+**Rule:** a checked item needs current-tree evidence. A deliberate non-goal is
+closed only when the governing scope document states it and a test prevents
+accidental exposure. A deferred item is not closed.
+
+Status markers:
+
+- `[x]` — fixed and verified, or a tested deliberate scope boundary.
+- `[ ]` — implementation, verification, integration, or a user decision is
+  still required.
+
+## A. Same-day independent-review findings and qualification
+
+- [x] **OX-A01 — no-inline-datum fail-closed bug.**
+  `with_datum_field` branches on the `Maybe` tag and rejects `Nothing` without
+  evaluating `headList []`. Evidence: `0adf0fb08`; native-family no-datum
+  regression; `make test-family-native-identity`.
+- [x] **OX-A02 — stale Karda FC05 native fixture.** Claim carries the `Just`
+  teaching datum and Cancel keeps `Nothing`. Evidence: `0adf0fb08` and the
+  same native-family gate.
+- [x] **OX-A03 — stale family census.** Eleven source pins and five Aiken
+  inventory rows were repaired; census summaries are computed. Evidence:
+  `f228ae2a5`; coverage audit and self-test.
+- [x] **OX-A04 — stale sample-parity record.** Evidence: `f228ae2a5` and
+  `make test-language-sample-parity-audit`.
+- [x] **OX-A05 — stale AdaBasic FC05 Source Map v3 name pin.** Evidence:
+  `c28c032f4` and `make test-adabasic`.
+- [x] **OX-A06 — independent source review.** All 40 consulted stems have
+  signed `ox-alpha` records; all 36 declared implementations and all 32 cells
+  derive L3. Evidence: `03beba68d`, `test/family/cell_review.json`, and
+  `make test-family-contract-coverage-audit`.
+- [ ] **OX-A07 — L4 publication.** Produce and validate real `l4_facts` for
+  every declared implementation. Evidence must meet the L4 contract: exact
+  source and invalid-source provenance, same-generation UPLC/map/artifacts,
+  sealed typed receipt, bounded public commands, atomic receipt-last
+  publication, serial/eight-worker/clean-build identity, path and race
+  negatives, retained-artifact vectors, and honest tool/cost state. A truthy
+  placeholder does not qualify.
+
+## B. Repository and code-quality findings
+
+- [ ] **OX-B01 — module interfaces.** Add or justify the missing public seam
+  interfaces noted by the review: backend 16/17, weak coverage in
+  `cps`/`uplc`/`common`, and no Midnight interfaces. Verification must include
+  installed-package consumers and warning-clean builds; do not add empty
+  ceremonial `.mli` files.
+- [ ] **OX-B02 — process-global name supplies.** Backend compilation of an
+  already-built CPS program is serialized and has concurrent determinism
+  coverage, but source AST-to-CPS transformation happens before that mutex and
+  still resets shared state. Add a concurrent full source-to-UPLC regression,
+  then either serialize the complete public source pipeline or replace the
+  globals with compilation-local state. Document the public thread-safety
+  contract.
+- [ ] **OX-B03 — `blaster_gen.ml` monolith.** Split the 15,756-line generator
+  behind a reviewed interface without changing generated proof projects.
+  Verify focused generator goldens plus the bounded full Blaster gate.
+- [ ] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
+  uniques and add arity/capture validation. Regenerate and review all affected
+  UPLC and sourcemap goldens.
+- [ ] **OX-B05 — CPS/source spans (`DEBT-SUB2`).** Carry locations through
+  `Cps_ast` and `cps_builder`; replace synthetic frontend spans with real
+  source spans. Verify every frontend sourcemap route.
+- [ ] **OX-B06 — PasCard post-S1 ceilings.** Re-measure FC01 and restore
+  within-ceiling assertions without relaxing a cap by guesswork.
+- [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Prepare the
+  compatibility diff, re-home live semantic coverage, obtain the required
+  breaking-change approval, then remove or deliberately retain the public
+  teaching library.
+- [ ] **OX-B08 — NFT minting equivalence.** Fix both pre-existing
+  `test/equivalence` failures. Pin an accept and each reject gate against the
+  same current Aiken and CABOL policy; do not weaken or bless the drift.
+
+## C. Git safety and worktree hygiene
+
+- [ ] **OX-C01 — off-machine remote.** No remote is configured. Obtain the
+  remote URL and explicit push permission, add it, push all required refs, and
+  verify fetchability. The verified local bundle is a safety net, not an
+  off-machine remote.
+- [ ] **OX-C02 — Midnight branch disposition.** Review the four unmerged
+  `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
+  integrate or archive the others with verified recoverability. Do not merge
+  507 commits on ancestry count alone.
+- [x] **OX-C03 — frontend worktree isolation.** The missing
+  `family/{pascard,adabasic,karda,cardalog}-dev` branches and four documented
+  worktrees were restored at `03beba68` with
+  `m3/scripts/setup-fe-worktrees.sh`.
+- [ ] **OX-C04 — generated `examples/**/*.uplc.map` dirt.** Establish and
+  test the artifact policy, then ignore or publish generated maps
+  consistently without hiding tracked goldens.
+- [ ] **OX-C05 — `implementer/` dirt.** Preserve any cited evidence, move
+  durable records to tracked dossiers if required, and ignore or remove only
+  disposable logs.
+- [ ] **OX-C06 — stale `tiny.uplc.desc.golden`.** Prove it is redundant, then
+  remove it or add it to the generating/checking golden contract.
+- [ ] **OX-C07 — other pre-existing dirt.** Classify every other untracked
+  path before the final clean-tree audit. Do not delete unrelated user work.
+- [ ] **OX-C08 — stale generated readiness claims.** Update the coverage
+  generator first, then regenerate status/spec documents that still say all
+  cells are L0 or lack source review. Correct the stale Karda FC00 description
+  at the same source. Verify generated-file identity and require a search for
+  contradictory `L0`/`0/32`/`no source review` claims to return only dated
+  history.
+
+## D. CABOL core boundaries
+
+- [x] **OX-D01 — linear `SEARCH ALL`.** Accepted and documented because UPLC
+  lists have no random access; tests pin the iterative scan.
+- [x] **OX-D02 — cosmetic PIC edit characters.** Accepted and documented:
+  on-chain execution has no formatted-output surface.
+- [ ] **OX-D03 — warnings-only type checker.** Decide and document the stable
+  error boundary, then promote unsafe cases to located errors without turning
+  valid compatibility warnings into breaking failures without approval.
+- [ ] **OX-D04 — live-chain conformance corpus.** Add Cardano-serialized V3
+  ScriptContext fixtures for every field shape used by CABOL and the four
+  frontend residual routes. Cross-check decode and verdict behavior with an
+  independent ledger implementation.
+- [ ] **OX-D05 — per-language editor tooling.** Define the shared LSP seam and
+  deliver language-aware diagnostics/navigation for the frontend routes, or
+  obtain explicit acceptance of the multi-year deferment. CABOL-only LSP
+  coverage does not close this row.
+
+## E. PasCard findings
+
+- [x] **OX-E01 — Spending-only v2.** Tested deliberate v2 boundary
+  (`PASC-P5-E013`), not a claim of all-purpose v2 support.
+- [x] **OX-E02 — immutable assignment semantics.** Tested deliberate
+  lowering; mutable Pascal state is not claimed.
+- [x] **OX-E03 — fixture-bound vault fallback.** The general compiler gets
+  first refusal; the bounded fallback and its artifact stamp are explicit.
+- [x] **OX-E04 — signer+mint mix.** Deliberate fail-closed product policy with
+  located diagnostics; no signer requirement is silently dropped.
+- [ ] **OX-E05 — legacy teaching-Value walk.** Port the test-only T12 output
+  walk to real nested-map Value data, with malformed and teaching-shape
+  negatives.
+- [ ] **OX-E06 — FC01 size ceiling.** Same closure as OX-B06, owned by the
+  PasCard lane.
+- [ ] **OX-E07 — property/fuzz negative corpus.** Exercise the shipped public
+  parser/checker/compiler with malformed variants, bounds, mixed purposes,
+  and runtime opposite-verdict mutations. Persist deterministic seeds.
+- [ ] **OX-E08 — external audit pack.** Finish the PasCard audit freeze with
+  reproducible commands, exact source/artifact roots, reviewed residual
+  boundaries, and independent sign-off.
+- [ ] **OX-E09 — surface/default sprawl.** Prepare the measured default-v2
+  compatibility packet. Switch or retire old defaults only after explicit
+  approval and complete compatibility gates.
+
+## F. AdaBasic findings
+
+- [x] **OX-F01 — bounded/host teaching scope.** The two compilation stories
+  are explicitly stamped and tested; host-fold output is not described as a
+  live residual.
+- [x] **OX-F02 — no imports, packages, floats, or unbounded loops.** These are
+  deliberate on-chain v1 scope limits, not implemented features.
+- [ ] **OX-F03 — dead teaching wedges.** Same decision and implementation as
+  OX-B07, owned by the AdaBasic lane.
+- [ ] **OX-F04 — canonical default.** Prepare the exact affected-source,
+  command, diagnostic, and artifact compatibility packet; obtain approval
+  before changing the ordinary `compile/check/eval/cost` default.
+- [ ] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility
+  packet and obtain approval before rejecting legacy optional forms.
+- [ ] **OX-F06 — VB-style query surface.** Either implement the reviewed
+  bounded array/query subset through typed IR and on-chain residuals, or
+  obtain explicit acceptance that the design-only note stays outside the
+  product scope.
+
+## G. Karda findings
+
+- [ ] **OX-G01 — migration guard false positives.** The code fix exists in
+  `9296b7963`, but close this only after exact regressions cover legal
+  `row:`/`constraint:` bindings and a digit-leading credential such as
+  `ASSERT 0011ff IN SIGNERS` through the public routes.
+- [ ] **OX-G02 — consistent `KARD-E1008`.** The shared gate exists in
+  `bbe1dc332`, but exact public CLI regressions must still pin the tabular
+  diagnostic for `compile --flagship`, `plan`, and `audit-normalize`, in
+  addition to `compile`, `eval`, and `cost`.
+- [x] **OX-G03 — canonical FC00 source.** The family cell now has an idiomatic
+  array source through the public typed route (`39a4f5206`); the empty
+  reduction route also has direct positive/negative tests.
+- [ ] **OX-G04 — generic canonical expression lowering.** Replace the
+  FC01/FC03/FC05-only recognizer ceiling with typed lowering for the declared
+  canonical expression grammar. Preserve exact specializations only as
+  optimizations after semantic lowering.
+- [ ] **OX-G05 — apply-at-depth `.`.** Implement the declared K/q depth-apply
+  operation in parsing, typed shape checks, lowering, source maps, and
+  opposite-verdict tests.
+- [ ] **OX-G06 — bulk array cost path.** Close the recorded KARD-2 library
+  exit with retained on-chain array residuals and actual PluC CPU/memory facts;
+  host-prepared tables do not qualify.
+- [ ] **OX-G07 — serializer/CLI follow-ons.** Unify the serializer process
+  boundary, truthful live-context eval/cost, package naming/cleanup, and map
+  output policy under bounded argv execution.
+- [ ] **OX-G08 — FC00 honesty stamp.** Give the no-decision FC00 route a stamp
+  that distinguishes a real purpose-gated residual from policies with
+  business decisions; update CLI, receipts, and census evidence together.
+- [x] **OX-G09 — ASCII v1 and no tacit trains.** Explicit Karda v1 scope,
+  tested without claiming APL glyph or full q compatibility.
+- [x] **OX-G10 — no CardaSQL.** The retired tabular language is a separate
+  future project and is outside this review remediation.
+
+## H. CardaLog findings
+
+- [x] **OX-H01 — typed Horn multi-goal syntax and checks.** The normal parser
+  already accepts multi-goal rules, the checker enforces variable/mode flow,
+  and `lc2_bounded_auth.clog` is a three-goal typed-Horn example with an `Out`
+  head. The remaining product limit is generic retained lowering beyond the
+  documented bounded specializations; track that under OX-I02.
+- [x] **OX-H02 — bounded recursion contract.** Bounded reachability/closure
+  already returns distinct `Converged` and `HitBound` outcomes. Generic
+  recursive retained typed-Horn lowering remains outside the declared
+  no-on-chain-engine architecture.
+- [ ] **OX-H03 — aggregate retained lowering.** `Count` and `Sum` already
+  parse and type-check. Extend retained residual coverage beyond the existing
+  exact bounded product specializations, or document and test the precise
+  syntax-to-specialization refusal boundary.
+- [x] **OX-H04 — output modes.** Checked `Out` modes and their determinism
+  rules already have direct typed-Horn coverage. Preserve those tests.
+- [ ] **OX-H05 — comparisons.** Add the reviewed comparison family beyond
+  `>=`/`<=` with exact integer and groundness tests.
+- [x] **OX-H06 — no multi-stratum on-chain engine.** This is a deliberate
+  totality boundary. Host saturation plus bounded residual specialization is
+  the declared architecture.
+- [x] **OX-H07 — saturation cap.** The 64-step cap reports `HitBound` rather
+  than claiming convergence; keep property tests that distinguish both
+  outcomes.
+- [ ] **OX-H08 — L-C3D property closure.** Start from the two rejected
+  attempts' evidence, use a materially different bounded property design,
+  and pass independent review.
+- [ ] **OX-H09 — CardaLog LSP.** Complete CLOG-6 beyond CLI-only behavior, or
+  obtain explicit acceptance of the deferment under OX-D05.
+- [ ] **OX-H10 — CLOG-7 external sign-off.** Complete every empty external
+  review checkbox in `test/cardalog/AUDIT-FREEZE.md` with reproducible
+  evidence and an independent reviewer.
+- [x] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
+  cyclic terms, and unbounded DFS remain tested non-goals.
+- [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
+  `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
+  a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
+
+## I. Cross-cutting risks and completion audit
+
+- [ ] **OX-I01 — surface-generation compatibility tax.** Resolve PasCard and
+  AdaBasic default decisions (OX-E09, OX-F04, OX-F05), then delete only the
+  compatibility code that the approved migration makes unreachable.
+- [ ] **OX-I02 — fixture-bound perception gap.** General lowering must cover
+  every syntax/typed-IR capability the public docs call supported. Keep any
+  remaining exact recognizer labeled as a bounded specialization in CLI,
+  receipts, examples, and readiness tables.
+- [ ] **OX-I03 — all suite failures.** The final supported test matrix has no
+  unexplained or accepted-red product test. Expected-red self-tests must be
+  wrappers that prove the underlying detector, not listed as product
+  failures.
+- [ ] **OX-I04 — final requirement audit.** Re-read the source review and this
+  checklist against live HEAD. For every row record the exact command, exit,
+  artifact/review evidence, and commit. Run `git diff --check`, the full
+  bounded `make test`, all four lane gates, equivalence, L4 completeness,
+  Blaster integrity, and clean-tree/remote-fetch audits before declaring no
+  items left.
+
+## Decisions that require the user
+
+These rows cannot be implemented by assumption. The code and compatibility
+packets can be prepared first.
+
+- [ ] Remote URL and explicit permission to push the required refs (OX-C01).
+- [ ] AdaBasic public API removal versus supported teaching-library retention
+  (OX-B07/OX-F03).
+- [ ] PasCard default-v2 migration (OX-E09).
+- [ ] AdaBasic canonical-default migration and mandatory `END IF`
+  (OX-F04/OX-F05).
+- [ ] Any explicit acceptance that a report-listed missing capability remains
+  outside the final product boundary instead of being implemented.
