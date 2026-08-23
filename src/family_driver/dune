@@ -2,15 +2,15 @@
  (name cabol_family_driver)
  (public_name cabol.family_driver)
  (wrapped true)
- (modules driver_d1 driver_d2)
- (libraries cabol.family_evidence cabol.common unix)
+ (modules driver_d1 driver_d2 driver_d3)
+ (libraries cabol.family_evidence cabol.common unix yojson)
  (foreign_stubs
   (language c)
   (names driver_clock_stubs)
   (flags (:standard -std=c11 -Werror=vla -pedantic -Wall -Wextra)))
  ; Compile the generic core inside the sealed facade implementation. Keep its
  ; source and module artifacts out of the installed package.
- (preprocessor_deps driver_d1_core.ml driver_d2_core.ml)
+ (preprocessor_deps driver_d1_core.ml driver_d2_core.ml driver_d3_core.ml)
  (preprocess
   (per_module
    ((action
@@ -20,4 +20,8 @@
    ((action
      (bash
       "case '%{input-file}' in *.ml) printf '%s\\n' 'module Driver_d2_core = struct'; cat '%{dep:driver_d2_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
-    driver_d2))))
+    driver_d2)
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Driver_d3_core = struct'; cat '%{dep:driver_d3_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    driver_d3))))

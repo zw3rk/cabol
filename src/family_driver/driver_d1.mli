@@ -19,10 +19,13 @@ module Entry : sig
   val case_id : t -> string
   val case_class : t -> [ `Positive | `Negative | `Invalid ]
   val route_profile_id : t -> Cabol_family_evidence.Route_profile_id.t
+  val route_profile_sha256 : t -> Cabol_family_evidence.Sha256_hex.t
   val argv : t -> string array
   (* Returns a defensive copy of the complete accepted argv. The executable
      token is the absolute path resolved from the captured invocation context. *)
   val logical_source : t -> string
+  (* The accepted absolute case-source path. *)
+  val source_path : t -> string
   (* The private directory reserved by D1 for this route. *)
   val artifact_directory : t -> string
   (* Returns a defensive copy of the accepted typed output destinations. *)

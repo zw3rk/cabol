@@ -75,6 +75,23 @@ let arguments =
     template=[|Fixed "tool"; Fixed "program"; Fixed "check"; Bound "source";
               Fixed "--argument"; Bound "arguments"|] }
 
+let publish =
+  let source = source "source"
+  and pretty = output "pretty" "out.uplc"
+  and compact = output ~kind:Core.Compact_uplc "compact" "out.compact.uplc"
+  and map = output ~kind:Core.Source_map "map" "out.uplc.map"
+  and fingerprint = output ~kind:Core.Fingerprint "fingerprint" "out.fingerprint"
+  and blueprint = output ~kind:Core.Blueprint "blueprint" "out.blueprint" in
+  { id=Profile_id "test.publish"; suffix=".pascard";
+    cases=[`Positive; `Invalid];
+    slots=[|source; pretty; compact; map; fingerprint; blueprint|];
+    executable="tool"; digest=String.make 64 'e'; exits;
+    template=[|Fixed "tool"; Fixed "publish"; Fixed "--source";
+              Bound "source"; Fixed "--pretty"; Bound "pretty";
+              Fixed "--compact"; Bound "compact"; Fixed "--source-map";
+              Bound "map"; Fixed "--fingerprint"; Bound "fingerprint";
+              Fixed "--blueprint"; Bound "blueprint"|] }
+
 let simple_profile id digest slots template =
   { id=Profile_id id; suffix=".pascard"; cases=[`Positive]; slots;
     template; executable="tool"; digest; exits }
@@ -131,7 +148,7 @@ let duplicate_slot =
   simple_profile "test.duplicate-slot" (String.make 64 'b') [|left; right|]
     [|Fixed "tool"; Bound "source"|]
 
-let profiles = [compile; flagship; native; arguments; collision; bad_contract;
+let profiles = [compile; flagship; native; arguments; publish; collision; bad_contract;
                 bad_slot_id; bad_cardinality; bad_leaf; bad_digest;
                 bad_argv_nul; duplicate_slot; zero_cardinality; bad_output_kind]
 
@@ -215,6 +232,9 @@ module D1 = struct
     type t = Driver.entry
     let route_id = Driver.entry_route_id
     let argv = Driver.entry_argv
+    let route_profile_sha256 = Driver.entry_profile_digest
+    let logical_source = Driver.entry_logical_source
+    let source_path = Driver.entry_source_path
     let artifact_directory = Driver.entry_artifact_directory
     let outputs = Driver.entry_outputs
     let classify_exit = Driver.entry_classify_exit

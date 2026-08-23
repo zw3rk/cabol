@@ -11,9 +11,11 @@
 #include <caml/unixsupport.h>
 
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,7 +28,10 @@
 #ifdef __APPLE__
 #include <sys/sysctl.h>
 #elif defined(__linux__)
-#include <dirent.h>
+#include <sys/syscall.h>
+#ifndef RENAME_NOREPLACE
+#define RENAME_NOREPLACE (1U << 0)
+#endif
 #endif
 
 static void
@@ -476,4 +481,227 @@ cabol_family_driver_entry_matches_descriptor(value parent_value,
   CAMLreturn(Val_bool(entry.st_dev == opened.st_dev
       && entry.st_ino == opened.st_ino
       && (entry.st_mode & S_IFMT) == (opened.st_mode & S_IFMT)));
+}
+
+static int
+publication_leaf_is_valid(const char *leaf, size_t length)
+{
+  return length > 0U && length <= 128U
+      && memchr(leaf, '\0', length) == NULL
+      && memchr(leaf, '/', length) == NULL
+      && !(length == 1U && leaf[0] == '.')
+      && !(length == 2U && leaf[0] == '.' && leaf[1] == '.');
+}
+
+CAMLprim value
+cabol_family_driver_mkdirat_private(value parent_value, value leaf_value)
+{
+  CAMLparam2(parent_value, leaf_value);
+  const char *leaf = String_val(leaf_value);
+  size_t length = (size_t)caml_string_length(leaf_value);
+  if (!publication_leaf_is_valid(leaf, length)) {
+    caml_invalid_argument("Driver_d3 directory leaf is not canonical");
+  }
+  if (mkdirat(Int_val(parent_value), leaf, 0700) != 0) {
+    caml_uerror("mkdirat", leaf_value);
+  }
+  CAMLreturn(Val_unit);
+}
+
+CAMLprim value
+cabol_family_driver_open_directory_at_nofollow(value parent_value,
+    value leaf_value)
+{
+  CAMLparam2(parent_value, leaf_value);
+  const char *leaf = String_val(leaf_value);
+  size_t length = (size_t)caml_string_length(leaf_value);
+  int descriptor;
+  if (!publication_leaf_is_valid(leaf, length)) {
+    caml_invalid_argument("Driver_d3 directory leaf is not canonical");
+  }
+  descriptor = openat(Int_val(parent_value), leaf,
+      O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+  if (descriptor < 0) {
+    caml_uerror("openat-directory", leaf_value);
+  }
+  CAMLreturn(Val_int(descriptor));
+}
+
+CAMLprim value
+cabol_family_driver_open_exclusive_regular_at(value parent_value,
+    value leaf_value)
+{
+  CAMLparam2(parent_value, leaf_value);
+  const char *leaf = String_val(leaf_value);
+  size_t length = (size_t)caml_string_length(leaf_value);
+  int descriptor;
+  if (!publication_leaf_is_valid(leaf, length)) {
+    caml_invalid_argument("Driver_d3 file leaf is not canonical");
+  }
+  descriptor = openat(Int_val(parent_value), leaf,
+      O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY,
+      0600);
+  if (descriptor < 0) {
+    caml_uerror("openat-create", leaf_value);
+  }
+  CAMLreturn(Val_int(descriptor));
+}
+
+CAMLprim value
+cabol_family_driver_entry_exists_at(value parent_value, value leaf_value)
+{
+  CAMLparam2(parent_value, leaf_value);
+  const char *leaf = String_val(leaf_value);
+  size_t length = (size_t)caml_string_length(leaf_value);
+  struct stat entry;
+  if (!publication_leaf_is_valid(leaf, length)) {
+    caml_invalid_argument("Driver_d3 entry leaf is not canonical");
+  }
+  if (fstatat(Int_val(parent_value), leaf, &entry, AT_SYMLINK_NOFOLLOW) == 0) {
+    CAMLreturn(Val_true);
+  }
+  if (errno == ENOENT) {
+    CAMLreturn(Val_false);
+  }
+  caml_uerror("fstatat", leaf_value);
+}
+
+CAMLprim value
+cabol_family_driver_entry_kind_at(value parent_value, value leaf_value)
+{
+  CAMLparam2(parent_value, leaf_value);
+  const char *leaf = String_val(leaf_value);
+  size_t length = (size_t)caml_string_length(leaf_value);
+  struct stat entry;
+  if (!publication_leaf_is_valid(leaf, length)) {
+    caml_invalid_argument("Driver_d3 entry leaf is not canonical");
+  }
+  if (fstatat(Int_val(parent_value), leaf, &entry, AT_SYMLINK_NOFOLLOW) != 0) {
+    caml_uerror("fstatat", leaf_value);
+  }
+  if (S_ISREG(entry.st_mode)) {
+    CAMLreturn(Val_int(0));
+  }
+  if (S_ISDIR(entry.st_mode)) {
+    CAMLreturn(Val_int(1));
+  }
+  CAMLreturn(Val_int(2));
+}
+
+CAMLprim value
+cabol_family_driver_list_directory(value descriptor_value)
+{
+  CAMLparam1(descriptor_value);
+  CAMLlocal2(result, item);
+  DIR *directory;
+  struct dirent *entry;
+  char **names = NULL;
+  size_t count = 0U;
+  size_t capacity = 0U;
+  size_t index;
+  int duplicate = dup(Int_val(descriptor_value));
+  int saved_errno;
+
+  if (duplicate < 0) {
+    caml_uerror("dup-directory", Nothing);
+  }
+  if (fcntl(duplicate, F_SETFD, FD_CLOEXEC) != 0) {
+    saved_errno = errno;
+    (void)close(duplicate);
+    errno = saved_errno;
+    caml_uerror("fcntl-directory", Nothing);
+  }
+  directory = fdopendir(duplicate);
+  if (directory == NULL) {
+    saved_errno = errno;
+    (void)close(duplicate);
+    errno = saved_errno;
+    caml_uerror("fdopendir", Nothing);
+  }
+
+  rewinddir(directory);
+  errno = 0;
+  while ((entry = readdir(directory)) != NULL) {
+    char *copy;
+    char **grown;
+    size_t length;
+    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+      continue;
+    }
+    if (count == capacity) {
+      size_t next = capacity == 0U ? 16U : capacity * 2U;
+      if (next < capacity || next > SIZE_MAX / sizeof(char *)) {
+        errno = ENOMEM;
+        break;
+      }
+      grown = realloc(names, next * sizeof(char *));
+      if (grown == NULL) {
+        errno = ENOMEM;
+        break;
+      }
+      names = grown;
+      capacity = next;
+    }
+    length = strlen(entry->d_name);
+    copy = malloc(length + 1U);
+    if (copy == NULL) {
+      errno = ENOMEM;
+      break;
+    }
+    memcpy(copy, entry->d_name, length + 1U);
+    names[count++] = copy;
+    errno = 0;
+  }
+  saved_errno = errno;
+  rewinddir(directory);
+  if (closedir(directory) != 0 && saved_errno == 0) {
+    saved_errno = errno;
+  }
+  if (saved_errno != 0) {
+    for (index = 0U; index < count; ++index) {
+      free(names[index]);
+    }
+    free(names);
+    errno = saved_errno;
+    caml_uerror("readdir", Nothing);
+  }
+
+  result = caml_alloc((mlsize_t)count, 0);
+  for (index = 0U; index < count; ++index) {
+    item = caml_copy_string(names[index]);
+    Store_field(result, index, item);
+    free(names[index]);
+  }
+  free(names);
+  CAMLreturn(result);
+}
+
+CAMLprim value
+cabol_family_driver_renameat_noreplace(value parent_value,
+    value source_value, value destination_value)
+{
+  CAMLparam3(parent_value, source_value, destination_value);
+  const char *source = String_val(source_value);
+  const char *destination = String_val(destination_value);
+  size_t source_length = (size_t)caml_string_length(source_value);
+  size_t destination_length = (size_t)caml_string_length(destination_value);
+  int result;
+  if (!publication_leaf_is_valid(source, source_length)
+      || !publication_leaf_is_valid(destination, destination_length)) {
+    caml_invalid_argument("Driver_d3 rename leaf is not canonical");
+  }
+#ifdef __APPLE__
+  result = renameatx_np(Int_val(parent_value), source, Int_val(parent_value),
+      destination, RENAME_EXCL);
+#elif defined(__linux__) && defined(SYS_renameat2)
+  result = (int)syscall(SYS_renameat2, Int_val(parent_value), source,
+      Int_val(parent_value), destination, RENAME_NOREPLACE);
+#else
+  errno = ENOTSUP;
+  result = -1;
+#endif
+  if (result != 0) {
+    caml_uerror("renameat-noreplace", destination_value);
+  }
+  CAMLreturn(Val_unit);
 }

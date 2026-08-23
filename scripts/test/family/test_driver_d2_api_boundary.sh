@@ -39,7 +39,7 @@ test -s "$resolved"
 test -s "$scanned"
 comm -3 "$resolved" "$scanned" > "$workdir/file-difference"
 test ! -s "$workdir/file-difference"
-test "$(wc -l < "$resolved" | tr -d '[:space:]')" = 21
+test "$(wc -l < "$resolved" | tr -d '[:space:]')" = 27
 
 if rg -L -uu --files "$package_real" \
     | rg 'driver_d[12]_core|d2_helper|test_profiles|test_driver_d2'; then
@@ -59,7 +59,7 @@ awk '
   in_stanza && /^package / { exit }
   in_stanza { print }
 ' "$meta" > "$family_driver_stanza"
-test "$(grep -Fxc '  requires = "cabol.common cabol.family_evidence unix"' "$family_driver_stanza")" = 1
+test "$(grep -Fxc '  requires = "cabol.common cabol.family_evidence unix yojson"' "$family_driver_stanza")" = 1
 test "$(grep -Fxc '  archive(byte) = "cabol_family_driver.cma"' "$family_driver_stanza")" = 1
 test "$(grep -Fxc '  archive(native) = "cabol_family_driver.cmxa"' "$family_driver_stanza")" = 1
 
@@ -94,6 +94,9 @@ printf '%s\n' \
   '  ignore D2.Snapshot.Output.bytes;' \
   '  ignore D2.Snapshot.Output.length;' \
   '  ignore D2.Snapshot.Output.sha256;' \
+  '  ignore D1.Entry.logical_source;' \
+  '  ignore D1.Entry.source_path;' \
+  '  ignore D1.Entry.route_profile_sha256;' \
   '  ignore D2.normalized_exit;' \
   '  match status, disposition with D2.Exited 0, D2.Success -> print_endline "driver-d2-api" | _ -> exit 1' \
   > "$consumer"
@@ -144,4 +147,4 @@ assert_unbound synthetic \
   'let _ = Test_profiles.compile' \
   'Unbound module "Test_profiles"'
 
-echo "D2 installed API boundary PASS: files=21, bytecode/native=2, negative=8"
+echo "D2 installed API boundary PASS: files=27, bytecode/native=2, negative=8"

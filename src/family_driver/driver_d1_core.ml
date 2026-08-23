@@ -796,6 +796,7 @@ module Make (A : AUTHORITY) = struct
     entry_resolved_executable : string;
     entry_argv : string array;
     entry_logical_source : string;
+    entry_source_path : string;
     entry_artifact_directory : string;
     entry_outputs : (artifact_kind * string) array;
   }
@@ -1267,6 +1268,7 @@ module Make (A : AUTHORITY) = struct
                                   entry_resolved_executable=executable;
                                   entry_argv=argv;
                                   entry_logical_source=root_id_text case.discover_root_id ^ ":" ^ case.source_relative;
+                                  entry_source_path=source_path;
                                   entry_artifact_directory=route_dir;
                                   entry_outputs=outputs } in
                     build (entry :: accumulated) rest
@@ -1299,8 +1301,10 @@ module Make (A : AUTHORITY) = struct
   let entry_case_id entry = case_id_text entry.entry_case_id
   let entry_case_class entry = entry.entry_case_class
   let entry_profile_id entry = entry.entry_profile_id
+  let entry_profile_digest entry = entry.entry_profile_digest
   let entry_argv entry = Array.copy entry.entry_argv
   let entry_logical_source entry = entry.entry_logical_source
+  let entry_source_path entry = entry.entry_source_path
   let entry_artifact_directory entry = entry.entry_artifact_directory
   let entry_outputs entry = Array.copy entry.entry_outputs
   let entry_classify_exit entry status = A.classify_exit entry.entry_accepted_authority status

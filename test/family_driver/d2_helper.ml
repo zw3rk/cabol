@@ -57,6 +57,15 @@ let create_outputs () =
   Option.iter (fun path -> write_file path "{\"version\":1}\n")
     (find_after "--map")
 
+let create_publication_outputs () =
+  [ "--pretty", "(program 1.1.0 (con unit ()))";
+    "--compact", "(program 1.1.0(con unit()))";
+    "--source-map", {|{"version":3,"sources":["valid.pascard"]}|};
+    "--fingerprint", "fingerprint-v1";
+    "--blueprint", "blueprint-v1" ]
+  |> List.iter (fun (flag, contents) ->
+         Option.iter (fun path -> write_file path contents) (find_after flag))
+
 let words value =
   value |> String.trim |> String.split_on_char ' '
   |> List.filter (fun word -> not (String.equal word ""))
@@ -76,6 +85,8 @@ let run command =
         (fun path -> write_file path "(program 1.1.0 (con unit))\n")
         (find_after "--out");
       0
+  | ["publish"] -> create_publication_outputs (); 0
+  | ["publish-exit"; status] -> create_publication_outputs (); int status
   | ["exit"; status] ->
       output_string stdout "misleading-success\n";
       flush stdout;

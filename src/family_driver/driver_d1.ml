@@ -111,8 +111,12 @@ module Entry = struct
   let case_id = Core.entry_case_id
   let case_class = Core.entry_case_class
   let route_profile_id = Core.entry_profile_id
+  let route_profile_sha256 entry =
+    Core.entry_profile_digest entry
+    |> Cabol_family_evidence.Sha256_hex.of_string |> Option.get
   let argv = Core.entry_argv
   let logical_source = Core.entry_logical_source
+  let source_path = Core.entry_source_path
   let artifact_directory = Core.entry_artifact_directory
   let outputs entry =
     Core.entry_outputs entry
