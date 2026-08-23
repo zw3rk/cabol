@@ -434,11 +434,25 @@ Status markers:
 - [ ] **OX-H03 — aggregate retained lowering.** `Count` and `Sum` already
   parse and type-check. Extend retained residual coverage beyond the existing
   exact bounded product specializations, or document and test the precise
-  syntax-to-specialization refusal boundary.
+  syntax-to-specialization refusal boundary. The audit confirms parse/check/
+  plan/reference execution at 13/15/15 focused cases and exact FC01/FC03/FC05
+  residuals, but no generic aggregate residual. The current refusal is not an
+  honest boundary because it directs rich Horn source to the legacy tiny
+  `Surface.compile` route as “general.” Recommended minimum: approve the
+  declared bounded-specialization architecture, add a stable located refusal
+  for other rich Count/Sum source, and stamp every flagship/native plan,
+  manifest, CLI record, receipt, and public document as
+  `bounded-specialization`. Generic checked-Horn retained lowering is the
+  larger alternative and needs separately frozen Count and Sum subsets.
 - [x] **OX-H04 — output modes.** Checked `Out` modes and their determinism
   rules already have direct typed-Horn coverage. Preserve those tests.
 - [ ] **OX-H05 — comparisons.** Add the reviewed comparison family beyond
-  `>=`/`<=` with exact integer and groundness tests.
+  `>=`/`<=` with exact integer and groundness tests. Existing `>=`/`<=`
+  parse/span/check/schedule/runtime/evidence coverage passes 11/11, including
+  huge and negative `Z.t`, unground, wrong-type, and forged-evidence cases.
+  The smallest coherent extension found in the legacy inventory is
+  `=`, `<>`, `<`, `>`, `<=`, `>=`; operator spelling still needs approval
+  before the CardaLog lane adds the missing four without aliases.
 - [x] **OX-H06 — no multi-stratum on-chain engine.** This is a deliberate
   totality boundary. Host saturation plus bounded residual specialization is
   the declared architecture.
@@ -447,12 +461,26 @@ Status markers:
   outcomes.
 - [ ] **OX-H08 — L-C3D property closure.** Start from the two rejected
   attempts' evidence, use a materially different bounded property design,
-  and pass independent review.
+  and pass independent review. The corrected design must pattern-match exact
+  outcomes, require reference = expected = retained for every witness, and
+  require independent mutant sensitivity on both paths rather than accepting
+  `reference_changed || retained_changed`. It retains alpha/permutation/NAF/
+  bound/duplicate/determinism coverage. The current 11-case bounded-auth suite
+  passes, but this property and its required fresh independent review do not
+  exist yet.
 - [ ] **OX-H09 — CardaLog LSP.** Complete CLOG-6 beyond CLI-only behavior, or
-  obtain explicit acceptance of the deferment under OX-D05.
+  obtain explicit acceptance of the deferment under OX-D05. The current audit
+  confirms there is no CardaLog LSP integration and that readiness already
+  records a multi-year frontend-LSP deferment. Rejecting that deferment makes
+  the shared OX-D05 LSP seam a prerequisite; this is not a lane-only slice.
 - [ ] **OX-H10 — CLOG-7 external sign-off.** Complete every empty external
   review checkbox in `test/cardalog/AUDIT-FREEZE.md` with reproducible
-  evidence and an independent reviewer.
+  evidence and an independent reviewer. All eight boxes remain empty. GLM
+  cannot self-sign them. Closure first needs a named independent reviewer and
+  a frozen evidence protocol for written semantics, each retained path's
+  PluC cost/join cardinality, fuzz/adversarial cases, and observational versus
+  enforced cost policy. The audit freeze's 114-case count is stale; the lane
+  now passes 514 OUnit cases across 20 suites and all 12 examples.
 - [x] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
   cyclic terms, and unbounded DFS remain tested non-goals.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
@@ -472,7 +500,11 @@ Status markers:
 - [ ] **OX-I02 — fixture-bound perception gap.** General lowering must cover
   every syntax/typed-IR capability the public docs call supported. Keep any
   remaining exact recognizer labeled as a bounded specialization in CLI,
-  receipts, examples, and readiness tables.
+  receipts, examples, and readiness tables. The CardaLog audit found missing
+  specialization labels in flagship/bounded plan and manifest JSON, a false
+  “general” diagnostic for the legacy no-selector route, and stale public
+  comments/README text. The recommended H03 bounded-refusal decision closes
+  those claims without pretending to add a generic retained engine.
 - [ ] **OX-I03 — all suite failures.** The final supported test matrix has no
   unexplained or accepted-red product test. Expected-red self-tests must be
   wrappers that prove the underlying detector, not listed as product
@@ -513,5 +545,15 @@ packets can be prepared first.
   for all 15 remain the non-breaking alternative.
 - [ ] Fail closed on the seven verified ill-typed core CABOL warning paths
   while retaining intentional compatibility warnings (OX-D03).
+- [ ] CardaLog aggregate boundary: ship an honest tested
+  `bounded-specialization` refusal for other rich Count/Sum programs, or fund
+  a generic retained checked-Horn compiler (OX-H03/OX-I02). Recommendation:
+  preserve the declared bounded-specialization/no-on-chain-engine design.
+- [ ] CardaLog comparison spelling. Recommendation: freeze exactly
+  `=`, `<>`, `<`, `>`, `<=`, `>=` without aliases (OX-H05).
+- [ ] Accept the documented multi-year frontend-LSP deferment, or start the
+  shared multi-language LSP programme before CardaLog work (OX-D05/OX-H09).
+- [ ] Name an independent CardaLog reviewer and approve the external evidence
+  protocol before CLOG-7 sign-off (OX-H10).
 - [ ] Any explicit acceptance that a report-listed missing capability remains
   outside the final product boundary instead of being implemented.
