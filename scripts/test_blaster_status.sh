@@ -7,11 +7,27 @@ SCRATCH=${1:-${CABOL_STATUS_SCRATCH:-${TMPDIR:-/tmp}/cabol-blaster-status}}
 mkdir -p "$SCRATCH"
 cd "$REPO_ROOT"
 
+status_digest() {
+  python3 - <<'PY'
+import hashlib
+from pathlib import Path
+
+digest = hashlib.sha256(b"cabol.blaster-status-files/v1\0")
+for name in ("lode/BLASTER_STATUS.json", "lode/BLASTER_STATUS.md"):
+    content = Path(name).read_bytes()
+    digest.update(len(content).to_bytes(8, "big"))
+    digest.update(content)
+print(digest.hexdigest())
+PY
+}
+
+before_status=$(status_digest)
+
 echo "== self-test =="
 python3 scripts/blaster_status.py --self-test | tee "$SCRATCH/status-self-test.log"
 
-echo "== write registry =="
-python3 scripts/blaster_status.py --write | tee "$SCRATCH/status-write.log"
+echo "== drift (committed == regeneration) =="
+python3 scripts/blaster_status.py --check-drift | tee "$SCRATCH/drift.log"
 test -f lode/BLASTER_STATUS.json
 test -f lode/BLASTER_STATUS.md
 
@@ -20,14 +36,6 @@ python3 scripts/blaster_status.py --check-anti-fake-close | tee "$SCRATCH/status
 
 echo "== vacuity =="
 python3 scripts/blaster_status.py --check-vacuity | tee "$SCRATCH/vacuity.log"
-
-echo "== drift (committed == regeneration) =="
-python3 scripts/blaster_status.py --check-drift | tee "$SCRATCH/drift.log"
-
-echo "== idempotent rewrite =="
-python3 scripts/blaster_status.py --write >/dev/null
-# generatedAt changes; compare fixture payload only via check-drift logic
-python3 scripts/blaster_status.py --check-drift
 
 # Count fixtures
 n=$(python3 -c "import json; print(len(json.load(open('lode/BLASTER_STATUS.json'))['fixtures']))")
@@ -55,5 +63,12 @@ for r in reg["fixtures"]:
         raise SystemExit(f"FAIL vacuous productClosed {r['id']}")
 print("ok: registry policy invariants")
 PY
+
+after_status=$(status_digest)
+if [ "$before_status" != "$after_status" ]; then
+  echo "FAIL: test-blaster-status modified its tracked status inputs" >&2
+  exit 1
+fi
+echo "ok: status gate is read-only"
 
 echo "✓ blaster status gates complete"

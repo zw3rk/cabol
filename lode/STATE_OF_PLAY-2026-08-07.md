@@ -8,6 +8,10 @@
 **Prior writeup review (qwen3.7-plus):** `lode/critical-review/qwen-token-plan-writeup-review.md`  
 **Next backlog:** `lode/BLASTER_NEXT.md`
 
+> **Historical snapshot:** current source hashes no longer match the 24 proof
+> receipts described here. As of 2026-08-23 the machine registry is 0/24
+> product-closed. Use `lode/BLASTER_STATUS.{json,md}` for current truth.
+
 This document is the **honest snapshot** of where the compiler and the Blaster
 defect corpus stand. It is descriptive, not a claim that contracts are “fixed”
 or that residuals are full Aiken validators.

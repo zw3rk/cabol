@@ -10,7 +10,7 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
-## Current state (2026-08-22)
+## Current state (2026-08-23)
 
 - **Compiler pipeline:** CABOL source → parser → AST → CPS transformation →
   `compile_from_cps` → UPLC + `uplc.map` sourcemap. **Single lowering path**
@@ -45,8 +45,9 @@
   through the same substrate (`cabol.kernel` + `cabol.backend`); current
   readiness, claim boundaries, and suite counts live in
   `lode/language-family/LANGUAGE-READINESS.md`.
-- **Blaster formal corpus:** 24/24 product-closed under the machine-derived
-  registry (see below).
+- **Blaster formal corpus:** 0/24 currently product-closed. All 24 prior proof
+  receipts bind older CABOL source hashes, so the machine-derived registry
+  correctly classifies them as stale until the proof matrix is rebuilt.
 - **Midnight/ZKIR:** in-progress second compiler target (condensed status
   below).
 
@@ -59,18 +60,17 @@
 >   proves residual ↔ model + pattern TheoremsDeep; **not** the generated
 >   product obligation unless a refinement theorem is wired.
 
-**Honest registry: productClosedCount = 24/24** (2026-08-06). All seven
-residual banks (bank-01,04,05,07,08,09,10) are product-closed under
-anti-fake-close (refinement + real pin-Success `universal_lift` in
-`test/blaster_bank{…}_deep_pin/UniversalLift.lean`); the 17 direct fixtures
-(bank-00,02,03,06,11,12,13; ctf-01..10) are product-closed directly. The
-status registry is **machine-derived** — `lode/BLASTER_STATUS.{json,md}` via
-`make blaster-status` / `make test-blaster-status`; do not hand-edit status
-tables. Anti-fake-close rules: residual without `universal_lift` cannot
-product-close; pure-ACCEPT bank residuals cannot product-close; vacuous
-models cannot close. Pin-fidelity notes: `lode/BLASTER_PIN_AUDIT.md`
-(bank-08 deep pin is 1 bank + 1 account; bank-05 has empty reference
-inputs; bank-10 deep-pin model is non-vacuous).
+**Honest registry: productClosedCount = 0/24** (2026-08-23). The former
+24/24 result remains valid only for the source hashes named by its 2026-08-06
+receipts. Later source edits changed every corpus fixture, so none of those
+receipts can close the current sources. The seven residual-bank deep proofs
+remain pattern evidence, but their product rows are stale too. The status
+registry is **machine-derived** — `lode/BLASTER_STATUS.{json,md}` via
+`make blaster-status`; `make test-blaster-status` checks it without rewriting
+tracked files. Do not hand-edit status tables. Anti-fake-close rules remain:
+residual without `universal_lift` cannot product-close; pure-ACCEPT bank
+residuals cannot product-close; vacuous models cannot close. Rebuild fresh
+proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 

@@ -5,6 +5,12 @@
 `lode/critical-review/qwen38-blaster-review.md`; snapshot in
 `lode/STATE_OF_PLAY-2026-08-07.md`.
 
+> **Current-status correction (2026-08-23):** this backlog records the
+> historical 2026-08-07 programme state. The current machine registry is
+> **0/24 product-closed** because all retained proof receipts bind older CABOL
+> source hashes. Rebuild the 24 proof rows before using any historical 24/24
+> statement as a current claim. See `lode/BLASTER_STATUS.{json,md}`.
+
 Hard rule for all items: **formal honesty only** — no Isolation-A gutting,
 empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 

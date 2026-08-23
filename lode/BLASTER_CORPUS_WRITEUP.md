@@ -2,13 +2,15 @@
 
 **Corpus:** 24 defect fixtures (10 CTF + 14 bank) from
 [Invariant-0/cardano-ctf](https://github.com/Invariant-0/cardano-ctf).  
-**Registry:** `lode/BLASTER_STATUS.json` — **productClosedCount = 24/24**
-(machine-derived; `make test-blaster-status`).  
+**Registry:** `lode/BLASTER_STATUS.json` — **productClosedCount = 0/24**
+(machine-derived; `make test-blaster-status`). All prior proof receipts bind
+older CABOL source hashes and are stale for the current corpus.
 **Upstream mapping:** `scripts/cardano_ctf_mappings.sh`.  
 **Local audit:** `make audit-cardano-ctf` / `scripts/audit_cardano_ctf_corpus.sh`
 (requires Invariant-0 marker + one `predicates-imply-accepts` theorem per file).  
-**Evidence:** `test/blaster_evidence/<id>.json` (`result: Valid` for all 24).  
-**Date:** 2026-08-06.
+**Evidence:** `test/blaster_evidence/<id>.json` records the former Valid runs;
+fresh proof receipts are required for the current source hashes.
+**Original close date:** 2026-08-06. **Current revalidation:** 2026-08-23.
 
 For each contract this document answers:
 
