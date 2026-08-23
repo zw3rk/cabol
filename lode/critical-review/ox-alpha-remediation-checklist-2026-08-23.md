@@ -527,6 +527,15 @@ These rows cannot be implemented by assumption. The code and compatibility
 packets can be prepared first.
 
 - [ ] Remote URL and explicit permission to push the required refs (OX-C01).
+- [ ] R5 comparison contract. Recommendation: compare two complete same-route
+  runs, require exactly one accepted R4 fact per retained R3 vector, compare
+  all facts except the across-run generation, return opaque
+  `Reproducible.t`, and keep publication/cross-language equality out of R5
+  (OX-A07).
+- [ ] Live-chain corpus authority: nominate a named Conway transaction and
+  provide or authorize capture of its raw transaction, resolved input and
+  reference UTxOs, slot/time, protocol parameters, and official-ledger
+  derivation trace (OX-D04).
 - [ ] AdaBasic public API removal versus supported teaching-library retention
   (OX-B07/OX-F03). Recommendation: remove the three dead installed modules
   after re-homing live semantic coverage in the same lane change.
