@@ -1171,7 +1171,13 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots, re
     if any(item.get("observed") != item.get("expected") for item in results): return ("L2", "outcome mismatch")
     if evidence.get("adapter_root") != root.get("adapter_root"): return ("L2", "adapter mismatch")
     if not evidence.get("l4_facts"): return ("L3", "publication facts missing")
-    return ("L4", "all reviewed facts")
+    # Fail closed until a typed Stage-4 publication receipt and validator are
+    # implemented. Receipt R1 authenticates route identity only, its accepted
+    # registry is deliberately empty, and it does not validate artifacts,
+    # retained vectors, bounded commands, determinism, or receipt-last atomic
+    # publication. Treating an arbitrary truthy object as all of those facts
+    # would let a one-key placeholder promote a cell to L4.
+    return ("L3", "no typed publication validator accepts l4_facts")
 
 
 def check_inventory(manifest, tracked):

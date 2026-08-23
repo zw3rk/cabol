@@ -256,8 +256,11 @@ class CensusTests(unittest.TestCase):
                     "review_verdict": "PASS", "reviewer": "independent", "source_bytes": [],
                     "parser_located": True, "checker_located": True, "artifact_digest": "a",
                     "adapter_root": "d", "results": [], "l4_facts": {"publication": "receipt-last"}}
-        self.assertEqual(law.derive_level(implementation, [], evidence,
-                                          {("FC00", "PasCard", "always-accept"): root}, [])[0], "L4")
+        level, reason = law.derive_level(
+            implementation, [], evidence,
+            {("FC00", "PasCard", "always-accept"): root}, [])
+        self.assertEqual(level, "L3")
+        self.assertIn("typed publication validator", reason)
         manifest_path = law.MANIFEST
         original = manifest_path.read_bytes()
         try:
