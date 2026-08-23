@@ -388,6 +388,65 @@ END CONTRACT S02A-decode-once-consuming-wrappers.
         "reference-input and bounded cache paths must retain list decodes"
         (count_primop Cabol_cps.Cps_ast.PUnListData cps.body >= 3)
 
+let test_cached_linkage_field_position_uses_field_index _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-INDEX-CACHE-POSITION.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 MINT-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 20 TIMES.
+      15 SCR-INPUT-HASH PIC X(32).
+   10 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
+      15 SCR-MINTED-POLICY PIC X(28).
+      15 SCR-MINTED-NAME PIC X(32).
+      15 SCR-MINTED-QTY PIC S9(18) USAGE COMP-5.
+05 MINT-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT FIELD-INDEX-CACHE-POSITION.
+|} in
+  match Cabol_parser.Parse.parse_string
+          ~filename:"field_index_cache_position.cabol" source with
+  | Error error ->
+      assert_failure (Cabol_parser.Parse.format_error error)
+  | Ok program ->
+      let records = program.data.node.linkage_records in
+      let pieces = Cabol_common.Linkage_role.of_records ~skip:[] records in
+      let records =
+        Cabol_common.Linkage_role.explode_field_roots records pieces
+      in
+      let params = List.map (fun (name, _, _) -> name) records in
+      let result =
+        Cabol_cps.Field_resolver.find_field_hierarchical
+          records params "SCR-MINTED"
+      in
+      (match result with
+       | None -> assert_failure "SCR-MINTED did not resolve"
+       | Some result ->
+           assert_equal
+             ~printer:(function
+               | None -> "None"
+               | Some positions ->
+                   "Some ["
+                   ^ String.concat "; " (List.map string_of_int positions)
+                   ^ "]")
+             ~msg:"cached field projection must honor FIELD-INDEX MINT"
+             (Some [ Cabol_common.Plutus_v3.TxInfo.mint ])
+             (Cabol_cps.Field_resolver.position_chain_for_result
+                records params result))
+
 let with_script_info _c tag fields =
   context ~tx:(Some (txinfo ())) ~info:(Some (constr tag fields)) ()
 
@@ -543,6 +602,8 @@ let suite =
     "exact-list helper uses fixed shape walk" >:: test_exact_list_helper_shape;
     "TxInfo decode once with consuming wrappers" >::
       test_txinfo_decode_once_with_consuming_wrappers;
+    "cached LINKAGE projection honors FIELD-INDEX" >::
+      test_cached_linkage_field_position_uses_field_index;
     "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime ]
 
 let () = run_test_tt_main suite

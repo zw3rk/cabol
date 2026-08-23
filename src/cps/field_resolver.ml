@@ -96,8 +96,11 @@ let position_chain_for_result linkage_records linkage_param_names result =
               match entry.node with
               | DataDescription desc ->
                   if same_ident desc.name field then
+                    let field_pos =
+                      Option.value desc.field_index ~default:pos
+                    in
                     (match position_in_entries rest desc.subordinates with
-                     | Some sub_chain -> Some (pos :: sub_chain)
+                     | Some sub_chain -> Some (field_pos :: sub_chain)
                      | None -> None)
                   else
                     scan (pos + 1) tail

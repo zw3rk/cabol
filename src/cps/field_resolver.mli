@@ -19,7 +19,8 @@ val find_field_hierarchical :
 (** Build nested field access from a resolution result *)
 val build_field_access_from_result : resolution_result -> term
 
-(** Resolve the positional field chain for a hierarchical field result. *)
+(** Resolve the positional field chain for a hierarchical field result.
+    Explicit [FIELD-INDEX] positions take precedence over declaration order. *)
 val position_chain_for_result :
   (string * loc * data_entry node list) list ->
   string list ->
