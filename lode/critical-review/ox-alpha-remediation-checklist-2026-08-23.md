@@ -68,13 +68,28 @@ Status markers:
   lock, source-map callers receive an owned location snapshot, and an
   eight-Domain source-to-UPLC/map/fingerprint identity test passes together
   with the full backend, V3 preamble, and LSP compile-helper suites
-  (`30ecb5cc`).
+  (`30ecb5cc`). The same regression then exposed the parser lexer's own
+  module-global token/PIC state. Public parses are now serialized too, and the
+  eight-Domain full pipeline passed ten additional isolated repetitions
+  (`dd4b001c`).
 - [ ] **OX-B03 — `blaster_gen.ml` monolith.** Split the 15,756-line generator
   behind a reviewed interface without changing generated proof projects.
   Verify focused generator goldens plus the bounded full Blaster gate.
-- [ ] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
+- [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
-  UPLC and sourcemap goldens.
+  UPLC and sourcemap goldens. Codegen now resolves source names through an
+  exact binder environment, every generated/helper/optimizer/CSE binder owns
+  a program-global unique, continuation substitution alpha-freshens copied
+  binders, optimizers compare exact names, and both validators reject free
+  unique mismatches and duplicate binder uniques. The semantic validator also
+  rejects over-applied builtins. Focused shadowing, alpha-equivalence,
+  capture, recursive-helper, printer, and arity regressions pass in the
+  18-case Phase 6 suite (`dd4b001c`). All 83 example pairs and all 86 compact
+  and pretty sourcemap goldens were regenerated and reviewed (`7ab4c4d9`),
+  the 22 integration-owned UPLC artifacts were refreshed (`7ab0d8a5`), and
+  all 169 candidate UPLC files parse in `pluc`. The full backend, 686-case
+  PluC integration, 52-case O3 gate, O1/O3 686-case differential, and 15-case
+  cross-language equivalence gates pass.
 - [ ] **OX-B05 — CPS/source spans (`DEBT-SUB2`).** Carry locations through
   `Cps_ast` and `cps_builder`; replace synthetic frontend spans with real
   source spans. Verify every frontend sourcemap route.
@@ -87,8 +102,12 @@ Status markers:
 - [x] **OX-B08 — NFT minting equivalence.** Fix both pre-existing
   `test/equivalence` failures. Pin an accept and each reject gate against the
   same current Aiken and CABOL policy; do not weaken or bless the drift.
-  `513ec587` makes cached projections honor `FIELD-INDEX`; the focused V3
-  regression and all 15 CABOL/Aiken equivalence tests pass.
+  `513ec587` makes cached projections honor `FIELD-INDEX`, but a fresh compile
+  audit proved that was not the full closure: textual codegen still collapsed
+  distinct binder uniques onto the same printed name. Exact binder rendering
+  and resolution in `dd4b001c` removes that collision. The fresh Aiken-style
+  PluC case now accepts, its missing-authority/wrong-quantity/two-asset
+  negatives reject, and all 15 CABOL/Aiken equivalence tests pass in 372.27s.
 
 ## C. Git safety and worktree hygiene
 

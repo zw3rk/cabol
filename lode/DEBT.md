@@ -465,15 +465,29 @@ existed).
 Deferrals recorded by the `fix/adv0821-substrate` lane while fixing the
 Substrate findings of `critical-review/adversarial-deep-review-2026-08-21.md`.
 
-### DEBT-SUB1: Codegen binder discipline still unenforced (named_debruijn.mli deleted)
+### DEBT-SUB1: Codegen binder discipline — RESOLVED 2026-08-23
 
 `src/uplc/named_debruijn.mli` was an interface with no implementation and
 no references — the abandoned start of a binder-uniques fix. Deleted
-(commit 77d48632). The underlying gap is open: `codegen_textual.ml`
-hardwires every binder unique to 0, and no arity/capture validator
-enforces binder discipline behind it. The full fix (real uniques in
-`Uplc_ast.reset_names`/codegen plus a validator gate) needs a dedicated
-pass with golden-output re-verification.
+(commit 77d48632). The underlying gap is now closed by `dd4b001c`:
+`codegen_textual.ml` assigns fresh uniques and resolves occurrences through
+an exact source-name environment; copied continuations alpha-freshen their
+binders; list helpers, optimizer-generated prelude bindings, and CSE all use
+the same fresh supply; substitution, free-variable analysis, structural
+comparison, and validation compare full names rather than display strings.
+Textual UPLC retains the unique suffix, so distinct internal binders cannot
+collapse when serialized. Semantic and structural validation reject free
+unique mismatches and reused binder uniques, and semantic validation pins
+builtin over-application.
+
+The focused Phase 6 suite covers shadowing, identity/beta capture boundaries,
+CSE free-name separation and bound alpha-equivalence, recursive helpers,
+printing, duplicate uniques, and builtin arity. The regenerated artifacts are
+in `7ab4c4d9` and `7ab0d8a5`. Verification passed the full backend gate, 83
+example pairs, 86 compact/pretty source-map goldens, 169 `pluc --parse-only`
+artifacts, 686 PluC integration cases, 52 O3 cases, the O1/O3 686-case
+differential, and all 15 CABOL/Aiken equivalence cases. The formerly failing
+Aiken NFT one-shot case now accepts; its three rejection gates remain closed.
 
 ### DEBT-SUB2: cps_builder discards all source spans
 
