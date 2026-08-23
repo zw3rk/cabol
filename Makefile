@@ -45,7 +45,7 @@ test: ## Run all tests, example compiles, and published artifact identity gates
 	@$(MAKE) --no-print-directory test-family-contract-coverage-audit
 	@$(MAKE) --no-print-directory test-language-sample-parity-audit
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-driver-d1 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site
 
 emit-cell-evidence: ## Record qualification evidence for every family source
 	@timeout 900 dune exec test/family/emit_cell_evidence.exe 2>/dev/null
@@ -162,6 +162,13 @@ test-receipt-r1a1: ## Run typed route-profile and binding tests
 
 test-receipt-r1-api-boundary: ## Verify the installed family-evidence API boundary
 	@timeout 600 bash scripts/test/family/test_receipt_r1_api_boundary.sh
+
+test-driver-d1: ## Run D1 manifest, discovery, and path-planning tests
+	@timeout 1200 dune build test/family_driver/test_driver_d1.exe
+	@timeout 1200 dune exec test/family_driver/test_driver_d1.exe -- -runner sequential
+	@timeout 1200 dune build @install
+	@! rg --files _build/install/default/lib/cabol/family_driver | rg 'driver_d1_core'
+	@! rg -a -n 'test\.compile|Test_profiles|Driver_d1_core_testable' _build/install/default/lib/cabol/family_driver
 
 test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/008a/009a)
 	@echo "Running kernel tests (test/kernel)..."
