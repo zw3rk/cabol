@@ -2178,3 +2178,410 @@ module Retained_vector_r3_internal = struct
 end
 
 module Retained_vector_r3 = Retained_vector_r3_internal
+
+module Cost_serialization_r4_internal = struct
+  module R2 = Artifact_receipt_r2
+  module R3 = Retained_vector_r3
+
+  type error_code =
+    | Empty_bytes
+    | Length_mismatch
+    | Digest_mismatch
+    | Serialization_role_mismatch
+    | Cross_vector_substitution
+    | Generation_mismatch
+    | Tool_state_mismatch
+    | Cost_state_mismatch
+    | Serialization_state_mismatch
+    | Receipt_mismatch
+
+  type r4_error = { r4_code : error_code; r4_message : string }
+  type error = r4_error
+
+  let error_code error = error.r4_code
+  let error_message error = error.r4_message
+
+  let string_of_error_code = function
+    | Empty_bytes -> "empty-bytes"
+    | Length_mismatch -> "length-mismatch"
+    | Digest_mismatch -> "digest-mismatch"
+    | Serialization_role_mismatch -> "serialization-role-mismatch"
+    | Cross_vector_substitution -> "cross-vector-substitution"
+    | Generation_mismatch -> "generation-mismatch"
+    | Tool_state_mismatch -> "tool-state-mismatch"
+    | Cost_state_mismatch -> "cost-state-mismatch"
+    | Serialization_state_mismatch -> "serialization-state-mismatch"
+    | Receipt_mismatch -> "receipt-mismatch"
+
+  let r4_error code message = Error { r4_code = code; r4_message = message }
+
+  let bounded_evidence_text maximum value =
+    let length = String.length value in
+    length > 0 && length <= maximum
+    && String.for_all
+         (fun character ->
+           Char.code character >= 0x20 && Char.code character < 0x7f)
+         value
+
+  module Natural = struct
+    type t = string
+
+    let of_string value =
+      let length = String.length value in
+      if length = 0
+         || (length > 1 && Char.equal value.[0] '0')
+         || not
+              (String.for_all
+                 (fun character -> character >= '0' && character <= '9')
+                 value)
+      then None
+      else Some value
+
+    let to_string value = value
+    let equal = String.equal
+  end
+
+  module Ledger_era = struct
+    type t = string
+    let of_string value =
+      if bounded_evidence_text 128 value then Some value else None
+    let to_string value = value
+    let equal = String.equal
+  end
+
+  let same_generation left right =
+    Sha256_hex.equal (R2.Generation.sha256 left) (R2.Generation.sha256 right)
+    && Bytes.equal
+         (R2.Generation.exact_bytes left)
+         (R2.Generation.exact_bytes right)
+
+  let vector_generation vector =
+    R2.Accepted.generation (R3.Vector.artifact_receipt vector)
+
+  type tool_state = Available | Unsupported | Tool_unavailable
+
+  type tool = {
+    tool_generation : R2.Generation.t;
+    tool_vector_id : R3.Vector_id.t;
+    tool_vector_sha256 : Sha256_hex.t;
+    tool_name : R3.Tool_name.t;
+    tool_version : R3.Tool_version.t option;
+    tool_state : tool_state;
+  }
+
+  module Tool = struct
+    type t = tool
+
+    let capture vector ~name ~version ~state =
+      match state, version with
+      | (Available | Unsupported), Some _
+      | Tool_unavailable, None ->
+          Ok
+            { tool_generation = vector_generation vector;
+              tool_vector_id = R3.Vector.id vector;
+              tool_vector_sha256 = R3.Vector.sha256 vector;
+              tool_name = name; tool_version = version; tool_state = state }
+      | (Available | Unsupported), None
+      | Tool_unavailable, Some _ ->
+          r4_error Tool_state_mismatch
+            "available or unsupported tools require a version, while an unavailable tool cannot claim one"
+
+    let generation value = value.tool_generation
+    let vector_id value = value.tool_vector_id
+    let vector_sha256 value = value.tool_vector_sha256
+    let name value = value.tool_name
+    let version value = value.tool_version
+    let state value = value.tool_state
+  end
+
+  let check_binding vector generation vector_id vector_sha256 =
+    if not (same_generation (vector_generation vector) generation) then
+      r4_error Generation_mismatch
+        "the R4 fact belongs to a different R2 generation"
+    else if not (R3.Vector_id.equal (R3.Vector.id vector) vector_id) then
+      r4_error Cross_vector_substitution
+        "the R4 fact belongs to a different retained vector ID"
+    else if not (Sha256_hex.equal (R3.Vector.sha256 vector) vector_sha256) then
+      r4_error Receipt_mismatch
+        "the R4 fact belongs to a different accepted R3 vector receipt"
+    else Ok ()
+
+  let check_tool vector tool =
+    check_binding vector tool.tool_generation tool.tool_vector_id
+      tool.tool_vector_sha256
+
+  type cost_state = Measured | Uncosted | Cost_unavailable
+
+  type cost = {
+    cost_generation : R2.Generation.t;
+    cost_vector_id : R3.Vector_id.t;
+    cost_vector_sha256 : Sha256_hex.t;
+    cost_state : cost_state;
+    cost_cpu : Natural.t option;
+    cost_memory : Natural.t option;
+    cost_ledger_era : Ledger_era.t option;
+    cost_model_sha256 : Sha256_hex.t option;
+    cost_tool : tool;
+  }
+
+  module Cost = struct
+    type t = cost
+
+    let capture vector ~state ~cpu ~memory ~ledger_era ~cost_model_sha256
+        ~tool =
+      match check_tool vector tool with
+      | Error error -> Error error
+      | Ok () ->
+          let valid_state =
+            match state, cpu, memory, ledger_era, cost_model_sha256,
+                  tool.tool_state with
+            | Measured, Some _, Some _, Some _, Some _, Available -> true
+            | Uncosted, None, None, None, None, Available -> true
+            | Cost_unavailable, None, None, None, None,
+              (Unsupported | Tool_unavailable) -> true
+            | _ -> false
+          in
+          if not valid_state then
+            r4_error Cost_state_mismatch
+              "measured cost requires exact units and pinned cost-model provenance; uncosted and unavailable states cannot claim units"
+          else
+            Ok
+              { cost_generation = vector_generation vector;
+                cost_vector_id = R3.Vector.id vector;
+                cost_vector_sha256 = R3.Vector.sha256 vector;
+                cost_state = state; cost_cpu = cpu; cost_memory = memory;
+                cost_ledger_era = ledger_era;
+                cost_model_sha256; cost_tool = tool }
+
+    let generation value = value.cost_generation
+    let vector_id value = value.cost_vector_id
+    let vector_sha256 value = value.cost_vector_sha256
+    let state value = value.cost_state
+    let cpu value = value.cost_cpu
+    let memory value = value.cost_memory
+    let ledger_era value = value.cost_ledger_era
+    let cost_model_sha256 value = value.cost_model_sha256
+    let tool value = value.cost_tool
+  end
+
+  type serialization_role = Raw_flat | Validated_flat | Double_cbor
+  type serialization_state = Observed | Serialization_unavailable
+
+  type serialization = {
+    serialization_generation : R2.Generation.t;
+    serialization_vector_id : R3.Vector_id.t;
+    serialization_vector_sha256 : Sha256_hex.t;
+    serialization_role : serialization_role;
+    serialization_state : serialization_state;
+    serialization_bytes : bytes option;
+    serialization_length : int option;
+    serialization_sha256 : Sha256_hex.t option;
+    serialization_tool : tool;
+  }
+
+  module Serialization = struct
+    type t = serialization
+
+    let capture vector ~role ~state ~bytes ~declared_length ~declared_sha256
+        ~tool =
+      match check_tool vector tool with
+      | Error error -> Error error
+      | Ok () ->
+          match state, bytes, declared_length, declared_sha256 with
+          | Serialization_unavailable, None, None, None ->
+              Ok
+                { serialization_generation = vector_generation vector;
+                  serialization_vector_id = R3.Vector.id vector;
+                  serialization_vector_sha256 = R3.Vector.sha256 vector;
+                  serialization_role = role; serialization_state = state;
+                  serialization_bytes = None; serialization_length = None;
+                  serialization_sha256 = None; serialization_tool = tool }
+          | Observed, Some bytes, Some declared_length, Some declared_sha256 ->
+              if tool.tool_state <> Available then
+                r4_error Tool_state_mismatch
+                  "observed serialization bytes require an available versioned tool"
+              else if Bytes.length bytes = 0 then
+                r4_error Empty_bytes
+                  "observed serialization bytes cannot be empty"
+              else if declared_length <> Bytes.length bytes then
+                r4_error Length_mismatch
+                  "declared serialization length does not match the exact bytes"
+              else
+                let copied = Bytes.copy bytes in
+                let actual =
+                  Option.get
+                    (Sha256_hex.of_string
+                       (Cabol_common.Sha256.hex_bytes copied))
+                in
+                if not (Sha256_hex.equal declared_sha256 actual) then
+                  r4_error Digest_mismatch
+                    "declared serialization SHA-256 does not match the exact bytes"
+                else
+                  Ok
+                    { serialization_generation = vector_generation vector;
+                      serialization_vector_id = R3.Vector.id vector;
+                      serialization_vector_sha256 = R3.Vector.sha256 vector;
+                      serialization_role = role; serialization_state = state;
+                      serialization_bytes = Some copied;
+                      serialization_length = Some declared_length;
+                      serialization_sha256 = Some actual;
+                      serialization_tool = tool }
+          | _ ->
+              r4_error Serialization_state_mismatch
+                "observed serialization requires exact bytes, length, and digest; unavailable serialization cannot claim any"
+
+    let generation value = value.serialization_generation
+    let vector_id value = value.serialization_vector_id
+    let vector_sha256 value = value.serialization_vector_sha256
+    let role value = value.serialization_role
+    let state value = value.serialization_state
+    let bytes value = Option.map Bytes.copy value.serialization_bytes
+    let length value = value.serialization_length
+    let sha256 value = value.serialization_sha256
+    let tool value = value.serialization_tool
+  end
+
+  let append_u64 buffer value =
+    let value = Int64.of_int value in
+    for index = 0 to 7 do
+      let shift = 56 - (8 * index) in
+      let byte = Int64.logand (Int64.shift_right_logical value shift) 0xffL in
+      Buffer.add_char buffer (Char.chr (Int64.to_int byte))
+    done
+
+  let append_part buffer tag value =
+    append_u64 buffer (String.length tag);
+    Buffer.add_string buffer tag;
+    append_u64 buffer (String.length value);
+    Buffer.add_string buffer value
+
+  let digest_buffer buffer =
+    Option.get
+      (Sha256_hex.of_string
+         (Cabol_common.Sha256.hex_string (Buffer.contents buffer)))
+
+  let option_text render = function
+    | None -> "none"
+    | Some value -> "some:" ^ render value
+
+  let tool_state_tag = function
+    | Available -> "available"
+    | Unsupported -> "unsupported"
+    | Tool_unavailable -> "unavailable"
+
+  let append_tool buffer prefix tool =
+    append_part buffer (prefix ^ "-name")
+      (R3.Tool_name.to_string tool.tool_name);
+    append_part buffer (prefix ^ "-version")
+      (option_text R3.Tool_version.to_string tool.tool_version);
+    append_part buffer (prefix ^ "-state")
+      (tool_state_tag tool.tool_state)
+
+  let serialization_role_tag = function
+    | Raw_flat -> "raw-flat"
+    | Validated_flat -> "validated-flat"
+    | Double_cbor -> "double-cbor"
+
+  let append_serialization buffer value =
+    let prefix = serialization_role_tag value.serialization_role in
+    let state =
+      match value.serialization_state with
+      | Observed -> "observed"
+      | Serialization_unavailable -> "unavailable"
+    in
+    append_part buffer (prefix ^ "-state") state;
+    append_part buffer (prefix ^ "-length")
+      (option_text string_of_int value.serialization_length);
+    append_part buffer (prefix ^ "-sha256")
+      (option_text Sha256_hex.to_string value.serialization_sha256);
+    append_tool buffer (prefix ^ "-tool") value.serialization_tool
+
+  let receipt_digest vector cost raw_flat validated_flat double_cbor =
+    let buffer = Buffer.create 1024 in
+    Buffer.add_string buffer "cabol.family.cost-serialization/v1\000";
+    append_part buffer "retained-vector-sha256"
+      (Sha256_hex.to_string (R3.Vector.sha256 vector));
+    append_part buffer "cost-state"
+      (match cost.cost_state with
+       | Measured -> "measured"
+       | Uncosted -> "uncosted"
+       | Cost_unavailable -> "unavailable");
+    append_part buffer "cost-cpu"
+      (option_text Natural.to_string cost.cost_cpu);
+    append_part buffer "cost-memory"
+      (option_text Natural.to_string cost.cost_memory);
+    append_part buffer "cost-ledger-era"
+      (option_text Ledger_era.to_string cost.cost_ledger_era);
+    append_part buffer "cost-model-sha256"
+      (option_text Sha256_hex.to_string cost.cost_model_sha256);
+    append_tool buffer "cost-tool" cost.cost_tool;
+    append_serialization buffer raw_flat;
+    append_serialization buffer validated_flat;
+    append_serialization buffer double_cbor;
+    digest_buffer buffer
+
+  type accepted = {
+    accepted_vector : R3.Vector.t;
+    accepted_cost : cost;
+    accepted_raw_flat : serialization;
+    accepted_validated_flat : serialization;
+    accepted_double_cbor : serialization;
+    accepted_sha256 : Sha256_hex.t;
+  }
+
+  module Accepted = struct
+    type t = accepted
+
+    let seal vector ~cost ~raw_flat ~validated_flat ~double_cbor =
+      let check_fact generation vector_id vector_sha256 =
+        check_binding vector generation vector_id vector_sha256
+      in
+      match
+        check_fact cost.cost_generation cost.cost_vector_id
+          cost.cost_vector_sha256
+      with
+      | Error error -> Error error
+      | Ok () ->
+          let serializations = [ raw_flat; validated_flat; double_cbor ] in
+          let rec check_serializations = function
+            | [] -> Ok ()
+            | value :: rest ->
+                (match
+                   check_fact value.serialization_generation
+                     value.serialization_vector_id
+                     value.serialization_vector_sha256
+                 with
+                 | Error error -> Error error
+                 | Ok () -> check_serializations rest)
+          in
+          (match check_serializations serializations with
+           | Error error -> Error error
+           | Ok () ->
+               if raw_flat.serialization_role <> Raw_flat
+                  || validated_flat.serialization_role <> Validated_flat
+                  || double_cbor.serialization_role <> Double_cbor
+               then
+                 r4_error Serialization_role_mismatch
+                   "raw Flat, validated Flat, and double-CBOR roles cannot be exchanged or conflated"
+               else
+                 let digest =
+                   receipt_digest vector cost raw_flat validated_flat
+                     double_cbor
+                 in
+                 Ok
+                   { accepted_vector = vector; accepted_cost = cost;
+                     accepted_raw_flat = raw_flat;
+                     accepted_validated_flat = validated_flat;
+                     accepted_double_cbor = double_cbor;
+                     accepted_sha256 = digest })
+
+    let vector value = value.accepted_vector
+    let cost value = value.accepted_cost
+    let raw_flat value = value.accepted_raw_flat
+    let validated_flat value = value.accepted_validated_flat
+    let double_cbor value = value.accepted_double_cbor
+    let sha256 value = value.accepted_sha256
+  end
+end
+
+module Cost_serialization_r4 = Cost_serialization_r4_internal

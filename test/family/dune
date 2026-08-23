@@ -127,6 +127,25 @@
  (modules test_receipt_r3 cabol_family_evidence_r3_testable)
  (libraries cabol.family_evidence ounit2))
 
+; R4 test-only source-synchronized seam. It binds typed cost and serialization
+; facts to accepted R3 vectors without exposing test authority through install.
+(rule
+ (target cabol_family_evidence_r4_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc
+  receipt_r2_test_seam.ml.inc
+  receipt_r3_test_seam.ml.inc
+  receipt_r4_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} %{dep:receipt_r2_test_seam.ml.inc} %{dep:receipt_r3_test_seam.ml.inc} %{dep:receipt_r4_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_r4)
+ (modules test_receipt_r4 cabol_family_evidence_r4_testable)
+ (libraries cabol.family_evidence ounit2))
+
 ; Cell evidence emitter: machine facts for the four-level qualification
 ; ladder. Deliberately cannot write `reviewer` / `review_verdict`, so
 ; running it can never promote a cell on its own.

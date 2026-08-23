@@ -428,6 +428,33 @@ run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
 run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
   -package cabol.family_evidence -c -o "$workdir/r3_api.cmx" "$r3_api_source"
 
+r4_api_source="$workdir/r4_api.ml"
+printf '%s\n' \
+  'module R3 = Cabol_family_evidence.Retained_vector_r3' \
+  'module R4 = Cabol_family_evidence.Cost_serialization_r4' \
+  'let capture_tool vector name version state =' \
+  '  R4.Tool.capture vector ~name ~version ~state' \
+  'let capture_cost vector state cpu memory era model tool =' \
+  '  R4.Cost.capture vector ~state ~cpu ~memory ~ledger_era:era ~cost_model_sha256:model ~tool' \
+  'let capture_serialization vector role state bytes length digest tool =' \
+  '  R4.Serialization.capture vector ~role ~state ~bytes ~declared_length:length ~declared_sha256:digest ~tool' \
+  'let seal vector cost raw validated double_cbor =' \
+  '  R4.Accepted.seal vector ~cost ~raw_flat:raw ~validated_flat:validated ~double_cbor' \
+  'let inspect (receipt : R4.Accepted.t) =' \
+  '  let cost = R4.Accepted.cost receipt in' \
+  '  let raw = R4.Accepted.raw_flat receipt in' \
+  '  let cost_tool = R4.Cost.tool cost in' \
+  '  let raw_tool = R4.Serialization.tool raw in' \
+  '  ignore (R4.Accepted.vector receipt, R4.Accepted.validated_flat receipt, R4.Accepted.double_cbor receipt);' \
+  '  ignore (R4.Cost.generation cost, R4.Cost.vector_id cost, R4.Cost.vector_sha256 cost, R4.Cost.state cost, R4.Cost.cpu cost, R4.Cost.memory cost, R4.Cost.ledger_era cost, R4.Cost.cost_model_sha256 cost);' \
+  '  ignore (R4.Serialization.generation raw, R4.Serialization.vector_id raw, R4.Serialization.vector_sha256 raw, R4.Serialization.role raw, R4.Serialization.state raw, R4.Serialization.bytes raw, R4.Serialization.length raw, R4.Serialization.sha256 raw);' \
+  '  ignore (R4.Tool.generation cost_tool, R4.Tool.vector_id cost_tool, R4.Tool.vector_sha256 cost_tool, R4.Tool.name cost_tool, R4.Tool.version cost_tool, R4.Tool.state cost_tool, R4.Tool.name raw_tool);' \
+  '  R4.Accepted.sha256 receipt' > "$r4_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
+  -package cabol.family_evidence -c -o "$workdir/r4_api.cmo" "$r4_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
+  -package cabol.family_evidence -c -o "$workdir/r4_api.cmx" "$r4_api_source"
+
 r3_nominal_modules=(Vector_id Tool_name Tool_version)
 r3_nominal_count=0
 for ((left_index = 0; left_index < ${#r3_nominal_modules[@]}; left_index++)); do
@@ -454,6 +481,27 @@ for module in "${r3_nominal_modules[@]}"; do
   r3_nominal_count=$((r3_nominal_count + 1))
 done
 test "$r3_nominal_count" = 6
+
+r4_nominal_count=0
+r4_nominal_source="$workdir/r4_nominal_natural_era.ml"
+printf '%s\n' \
+  'let cast (value : Cabol_family_evidence.Cost_serialization_r4.Natural.t) : Cabol_family_evidence.Cost_serialization_r4.Ledger_era.t = value' \
+  > "$r4_nominal_source"
+assert_compile_negative r4_nominal_natural_era "$r4_nominal_source"
+assert_type_mismatch_diagnostic r4_nominal_natural_era \
+  Cabol_family_evidence.Cost_serialization_r4.Natural.t \
+  Cabol_family_evidence.Cost_serialization_r4.Ledger_era.t
+r4_nominal_count=$((r4_nominal_count + 1))
+for module in Natural Ledger_era; do
+  source="$workdir/r4_alias_${module}.ml"
+  printf '%s\n' \
+    "let cast (value : string) : Cabol_family_evidence.Cost_serialization_r4.$module.t = value" > "$source"
+  assert_compile_negative "r4_alias_${module}" "$source"
+  assert_type_mismatch_diagnostic "r4_alias_${module}" string \
+    "Cabol_family_evidence.Cost_serialization_r4.$module.t"
+  r4_nominal_count=$((r4_nominal_count + 1))
+done
+test "$r4_nominal_count" = 3
 
 generated_boundary_source="$workdir/generated_boundary.ml"
 generated_testable_source="$repo_root/_build/default/test/family/cabol_family_evidence_r1a1_testable.ml"
@@ -579,6 +627,53 @@ for spec in \
 done
 test "$r3_surface_count" = 13
 
+r4_surface_count=0
+for spec in \
+  'r4_private_module|module _ = Cabol_family_evidence.Cost_serialization_r4_internal|module|Cabol_family_evidence.Cost_serialization_r4_internal' \
+  'r4_accepted_constructor|let _ = Cabol_family_evidence.Cost_serialization_r4.Accepted.create|value|Cabol_family_evidence.Cost_serialization_r4.Accepted.create' \
+  'r4_cost_constructor|let _ = Cabol_family_evidence.Cost_serialization_r4.Cost.create|value|Cabol_family_evidence.Cost_serialization_r4.Cost.create' \
+  'r4_serialization_constructor|let _ = Cabol_family_evidence.Cost_serialization_r4.Serialization.create|value|Cabol_family_evidence.Cost_serialization_r4.Serialization.create' \
+  'r4_tool_constructor|let _ = Cabol_family_evidence.Cost_serialization_r4.Tool.create|value|Cabol_family_evidence.Cost_serialization_r4.Tool.create'; do
+  IFS='|' read -r name text kind symbol <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" "$kind" "$symbol"
+  r4_surface_count=$((r4_surface_count + 1))
+done
+
+for spec in \
+  'r4_accepted_projection|let project (value : Cabol_family_evidence.Cost_serialization_r4.Accepted.t) = value.accepted_vector|accepted_vector' \
+  'r4_accepted_construction|let value : Cabol_family_evidence.Cost_serialization_r4.Accepted.t = { accepted_vector = Obj.magic () }|accepted_vector' \
+  'r4_cost_projection|let project (value : Cabol_family_evidence.Cost_serialization_r4.Cost.t) = value.cost_state|cost_state' \
+  'r4_cost_construction|let value : Cabol_family_evidence.Cost_serialization_r4.Cost.t = { cost_state = Cabol_family_evidence.Cost_serialization_r4.Uncosted }|cost_state' \
+  'r4_serialization_projection|let project (value : Cabol_family_evidence.Cost_serialization_r4.Serialization.t) = value.serialization_bytes|serialization_bytes' \
+  'r4_serialization_construction|let value : Cabol_family_evidence.Cost_serialization_r4.Serialization.t = { serialization_bytes = None }|serialization_bytes' \
+  'r4_tool_projection|let project (value : Cabol_family_evidence.Cost_serialization_r4.Tool.t) = value.tool_state|tool_state' \
+  'r4_tool_construction|let value : Cabol_family_evidence.Cost_serialization_r4.Tool.t = { tool_state = Cabol_family_evidence.Cost_serialization_r4.Available }|tool_state'; do
+  IFS='|' read -r name text field <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" 'record field' "$field"
+  r4_surface_count=$((r4_surface_count + 1))
+done
+
+for spec in \
+  'r4_reject_r2_accepted|Cabol_family_evidence.Artifact_receipt_r2.Accepted.t' \
+  'r4_reject_r3_complete|Cabol_family_evidence.Retained_vector_r3.Complete_set.t'; do
+  IFS='|' read -r name actual <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' \
+    "let reject (input : $actual) =" \
+    '  Cabol_family_evidence.Cost_serialization_r4.Tool.capture input' > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_type_mismatch_diagnostic "$name" "$actual" \
+    Cabol_family_evidence.Retained_vector_r3.Vector.t
+  r4_surface_count=$((r4_surface_count + 1))
+done
+test "$r4_surface_count" = 15
+
 testable_install_count="$(find "$prefix_real" -type f \( -name '*r1a1*' -o -name '*r2_testable*' -o -name '*testable*' -o -name '*.ml.inc' \) -print | wc -l | tr -d ' ')"
 test "$testable_install_count" = 0
 installed_forbidden="$(find "$family_path" -type f \( -name '*r1a1*' -o -name '*r2_testable*' -o -name '*testable*' -o -name '*.ml.inc' -o -iname '*fixture*.cmi' -o -iname '*fixture*.cma' -o -iname '*fixture*.cmxa' -o -iname '*fixture*.cmxs' \) -print)"
@@ -629,7 +724,8 @@ poison_status=0
 assert_prefix_packages "$poisoned_ocamlpath" || poison_status=$?
 test "$poison_status" = 41
 
-printf 'receipt R1/R2/R3 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d r2-surface=%d r3-nominal=%d r3-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
+printf 'receipt R1/R2/R3/R4 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d r2-surface=%d r3-nominal=%d r3-surface=%d r4-nominal=%d r4-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
   "$nominal_count" "$same_type_count" "$alias_count" "$projection_count" \
   "$construction_count" "$create_count" "$surface_count" "$profile_surface_count" \
-  "$r2_surface_count" "$r3_nominal_count" "$r3_surface_count"
+  "$r2_surface_count" "$r3_nominal_count" "$r3_surface_count" \
+  "$r4_nominal_count" "$r4_surface_count"

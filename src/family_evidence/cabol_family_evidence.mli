@@ -419,3 +419,114 @@ module Retained_vector_r3 : sig
     val sha256 : t -> Sha256_hex.t
   end
 end
+
+(** R4 binds exact cost and serialization facts to one accepted R3 vector.
+
+    It is an in-memory receipt layer only. [Uncosted] and unavailable states
+    remain explicit facts. It does not execute tools, compare languages,
+    enroll authority, or claim publication. *)
+module Cost_serialization_r4 : sig
+  type error_code =
+    | Empty_bytes
+    | Length_mismatch
+    | Digest_mismatch
+    | Serialization_role_mismatch
+    | Cross_vector_substitution
+    | Generation_mismatch
+    | Tool_state_mismatch
+    | Cost_state_mismatch
+    | Serialization_state_mismatch
+    | Receipt_mismatch
+
+  type error
+  val error_code : error -> error_code
+  val error_message : error -> string
+  val string_of_error_code : error_code -> string
+
+  module Natural : NOMINAL
+  module Ledger_era : NOMINAL
+
+  type tool_state = Available | Unsupported | Tool_unavailable
+
+  module Tool : sig
+    type t
+    val capture :
+      Retained_vector_r3.Vector.t ->
+      name:Retained_vector_r3.Tool_name.t ->
+      version:Retained_vector_r3.Tool_version.t option ->
+      state:tool_state ->
+      (t, error) result
+    val generation : t -> Artifact_receipt_r2.Generation.t
+    val vector_id : t -> Retained_vector_r3.Vector_id.t
+    val vector_sha256 : t -> Sha256_hex.t
+    val name : t -> Retained_vector_r3.Tool_name.t
+    val version : t -> Retained_vector_r3.Tool_version.t option
+    val state : t -> tool_state
+  end
+
+  type cost_state = Measured | Uncosted | Cost_unavailable
+
+  module Cost : sig
+    type t
+    val capture :
+      Retained_vector_r3.Vector.t ->
+      state:cost_state ->
+      cpu:Natural.t option ->
+      memory:Natural.t option ->
+      ledger_era:Ledger_era.t option ->
+      cost_model_sha256:Sha256_hex.t option ->
+      tool:Tool.t ->
+      (t, error) result
+    val generation : t -> Artifact_receipt_r2.Generation.t
+    val vector_id : t -> Retained_vector_r3.Vector_id.t
+    val vector_sha256 : t -> Sha256_hex.t
+    val state : t -> cost_state
+    val cpu : t -> Natural.t option
+    val memory : t -> Natural.t option
+    val ledger_era : t -> Ledger_era.t option
+    val cost_model_sha256 : t -> Sha256_hex.t option
+    val tool : t -> Tool.t
+  end
+
+  type serialization_role = Raw_flat | Validated_flat | Double_cbor
+  type serialization_state = Observed | Serialization_unavailable
+
+  module Serialization : sig
+    type t
+    val capture :
+      Retained_vector_r3.Vector.t ->
+      role:serialization_role ->
+      state:serialization_state ->
+      bytes:bytes option ->
+      declared_length:int option ->
+      declared_sha256:Sha256_hex.t option ->
+      tool:Tool.t ->
+      (t, error) result
+    val generation : t -> Artifact_receipt_r2.Generation.t
+    val vector_id : t -> Retained_vector_r3.Vector_id.t
+    val vector_sha256 : t -> Sha256_hex.t
+    val role : t -> serialization_role
+    val state : t -> serialization_state
+    val bytes : t -> bytes option
+    val length : t -> int option
+    val sha256 : t -> Sha256_hex.t option
+    val tool : t -> Tool.t
+  end
+
+  module Accepted : sig
+    type t
+    val seal :
+      Retained_vector_r3.Vector.t ->
+      cost:Cost.t ->
+      raw_flat:Serialization.t ->
+      validated_flat:Serialization.t ->
+      double_cbor:Serialization.t ->
+      (t, error) result
+    val vector : t -> Retained_vector_r3.Vector.t
+    val cost : t -> Cost.t
+    val raw_flat : t -> Serialization.t
+    val validated_flat : t -> Serialization.t
+    val double_cbor : t -> Serialization.t
+    val sha256 : t -> Sha256_hex.t
+  end
+end
