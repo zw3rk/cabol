@@ -1998,6 +1998,10 @@ let with_datum_field ~scope ~context_var ~index ~element ~site ~reject ~body =
     let* mb_pair = n "maybe_pair" in
     let* mb_snd_k = n "maybe_snd_k" in
     let* mb_fields = n "maybe_fields" in
+    let* mb_tag_k = n "maybe_tag_k" in
+    let* mb_tag = n "maybe_tag" in
+    let* mb_nothing_k = n "maybe_is_nothing_k" in
+    let* mb_nothing = n "maybe_is_nothing" in
     let* datum_k = n "datum_k" in
     let* datum = n "datum" in
     let* d_uc_k = n "datum_uc_k" in
@@ -2028,35 +2032,64 @@ let with_datum_field ~scope ~context_var ~index ~element ~site ~reject ~body =
            (Cps_builder.letcont sp si_k [ si ]
               (Cps_builder.letcont sp si_uc_k [ si_pair ]
                  (Cps_builder.letcont sp si_snd_k [ si_fields ]
-                    (Cps_builder.letcont sp mb_tail_k [ mb_tail ]
-                       (Cps_builder.letcont sp mb_k [ maybe_datum ]
-                          (Cps_builder.letcont sp mb_uc_k [ mb_pair ]
-                             (Cps_builder.letcont sp mb_snd_k [ mb_fields ]
-                                (Cps_builder.letcont sp datum_k [ datum ]
-                                   (Cps_builder.letcont sp d_uc_k [ d_pair ]
-                                      (Cps_builder.letcont sp d_snd_k [ d_fields ]
-                                         (Cps_builder.letcont sp field_list_k
-                                            [ field_list ]
-                                            (Cps_builder.letcont sp field_data_k
-                                               [ field_data ]
-                                               (Cps_builder.letcont sp value_k
-                                                  [ value_name ] success.body
-                                                  (Cps_builder.prim sp decode
-                                                     [ v sp field_data ] value_k))
-                                               (Cps_builder.prim sp C.PHeadList
-                                                  [ v sp field_list ] field_data_k))
-                                            to_field)
-                                         (Cps_builder.prim sp C.PSndPair
-                                            [ v sp d_pair ] d_snd_k))
-                                      (Cps_builder.prim sp C.PUnConstrData
-                                         [ v sp datum ] d_uc_k))
-                                   (Cps_builder.prim sp C.PHeadList
-                                      [ v sp mb_fields ] datum_k))
-                                (Cps_builder.prim sp C.PSndPair [ v sp mb_pair ]
-                                   mb_snd_k))
-                             (Cps_builder.prim sp C.PUnConstrData
-                                [ v sp maybe_datum ] mb_uc_k))
-                          (Cps_builder.prim sp C.PHeadList [ v sp mb_tail ] mb_k))
+                     (Cps_builder.letcont sp mb_tail_k [ mb_tail ]
+                        (Cps_builder.letcont sp mb_k [ maybe_datum ]
+                           (Cps_builder.letcont sp mb_uc_k [ mb_pair ]
+                              (Cps_builder.letcont sp mb_tag_k [ mb_tag ]
+                                 (Cps_builder.letcont sp mb_nothing_k
+                                    [ mb_nothing ]
+                                    (* A Spending output carrying no inline
+                                       datum is a legitimate ledger shape, not
+                                       a malformed blob: there is no field to
+                                       read, so the honest decision is the
+                                       leg's reject, never a crash. Found by
+                                       the 2026-08-23 independent review:
+                                       every earlier no-datum test rejected in
+                                       an earlier leg and never reached this
+                                       walk. *)
+                                    (Cps_builder.if_ sp (v sp mb_nothing)
+                                       (Cps_builder.error sp reject)
+                                       (Cps_builder.letcont sp mb_snd_k
+                                          [ mb_fields ]
+                                          (Cps_builder.letcont sp datum_k
+                                             [ datum ]
+                                             (Cps_builder.letcont sp d_uc_k
+                                                [ d_pair ]
+                                                (Cps_builder.letcont sp d_snd_k
+                                                   [ d_fields ]
+                                                   (Cps_builder.letcont sp
+                                                      field_list_k [ field_list ]
+                                                      (Cps_builder.letcont sp
+                                                         field_data_k
+                                                         [ field_data ]
+                                                         (Cps_builder.letcont sp
+                                                            value_k [ value_name ]
+                                                            success.body
+                                                            (Cps_builder.prim sp
+                                                               decode
+                                                               [ v sp field_data ]
+                                                               value_k))
+                                                         (Cps_builder.prim sp
+                                                            C.PHeadList
+                                                            [ v sp field_list ]
+                                                            field_data_k))
+                                                   to_field)
+                                                (Cps_builder.prim sp C.PSndPair
+                                                   [ v sp d_pair ] d_snd_k))
+                                             (Cps_builder.prim sp C.PUnConstrData
+                                                [ v sp datum ] d_uc_k))
+                                          (Cps_builder.prim sp C.PHeadList
+                                             [ v sp mb_fields ] datum_k))
+                                       (Cps_builder.prim sp C.PSndPair
+                                          [ v sp mb_pair ] mb_snd_k)))
+                                 (Cps_builder.prim sp C.PEq
+                                    [ v sp mb_tag; i sp P.Maybe.nothing_tag ]
+                                    mb_nothing_k))
+                              (Cps_builder.prim sp C.PFstPair
+                                 [ v sp mb_pair ] mb_tag_k))
+                           (Cps_builder.prim sp C.PUnConstrData
+                              [ v sp maybe_datum ] mb_uc_k))
+                        (Cps_builder.prim sp C.PHeadList [ v sp mb_tail ] mb_k))
                        (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
                           mb_tail_k))
                     (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))

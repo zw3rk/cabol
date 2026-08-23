@@ -335,24 +335,36 @@ let test_cardalog _ =
        (cardalog_context ~redeemer_int:1 ~signatories:[] ~outputs:[]
           ~validity_lower:0))
 
-let karda_context ~action_tag ~outputs ~signers ~validity_from =
+let karda_context ~(datum : U.data option) ~action_tag ~outputs ~signers
+    ~validity_from =
   let empty = U.DataList [] in
   let txinfo =
     U.Constr
       (Z.zero,
        [ empty; empty; U.DataList outputs; empty; empty; empty; empty;
-         Fixture.data_teaching_valid_range ~lower:validity_from ();
-         U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
+          Fixture.data_teaching_valid_range ~lower:validity_from ();
+          U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
   in
   (* S-02: a canonical Spending ScriptInfo. This was the malformed
-     [Constr 0 []], which the finalized Karda routes now reject on purpose. *)
+     [Constr 0 []], which the finalized Karda routes now reject on purpose.
+     [datum = Some d] carries the locked output's inline datum as Just d;
+     the default Nothing is a legitimate ledger shape (an output without an
+     inline datum) that datum-reading validators must fail closed on. *)
   let script_info =
+    let maybe =
+      match datum with
+      | None ->
+          U.Constr
+            (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, [])
+      | Some d ->
+          U.Constr
+            (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag, [ d ])
+    in
     U.Constr
       (Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
        [ U.Constr (Z.zero, [ U.B (Bytes.of_string "family-native-identity");
                              U.I Z.zero ]);
-         U.Constr
-           (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, []) ])
+         maybe ])
   in
   U.Constr (Z.zero, [ txinfo; action_tag; script_info ])
 
@@ -413,11 +425,11 @@ let test_karda _ =
     (L03.input fc03) fc03_artifact;
   assert_outcome "Karda FC03 accept" true
     (L03.evaluate fc03
-       (karda_context ~action_tag:(U.I Z.zero) ~outputs:[]
+       (karda_context ~datum:None ~action_tag:(U.I Z.zero) ~outputs:[]
           ~signers:[ karda_signer "alice"; karda_signer "bob" ] ~validity_from:0));
   assert_outcome "Karda FC03 reject" false
     (L03.evaluate fc03
-       (karda_context ~action_tag:(U.I Z.zero) ~outputs:[]
+       (karda_context ~datum:None ~action_tag:(U.I Z.zero) ~outputs:[]
           ~signers:[ karda_signer "alice" ] ~validity_from:0));
 
   let module L05 = Cabol_karda.Karda.Fc05_live in
@@ -442,18 +454,45 @@ let test_karda _ =
   assert_karda_identity "Karda FC05" karda_fc05_source "family_fc05.karda"
     (L05.input fc05) fc05_artifact;
   let claim_context amount signers =
-    karda_context ~action_tag:(U.I (Z.of_int 1))
+    (* The live FC05 residual reads the deadline from the datum (2026-08-21
+       S3), so a claim context must carry the four-field teaching datum
+       [Constr 0 [B beneficiary; B custodian; I amount; I deadline]] the
+       module header documents. Deadline 10 matches the specialization, so
+       validity_from 10 unlocks. *)
+    let teaching_datum =
+      U.Constr
+        ( Z.zero,
+          [ U.B (Bytes.of_string "fc05-live-beneficiary");
+            U.B (Bytes.of_string "fc05-live-custodian");
+            U.I (Z.of_int amount); U.I (Z.of_int 10) ] )
+    in
+    karda_context
+      ~datum:(Some teaching_datum)
+      ~action_tag:(U.I (Z.of_int 1))
       ~outputs:[ karda_output beneficiary amount ]
       ~signers:(List.map karda_signer signers) ~validity_from:10
   in
   let cancel_context signers =
-    karda_context ~action_tag:(U.I (Z.of_int 2)) ~outputs:[]
+    karda_context ~datum:None ~action_tag:(U.I (Z.of_int 2)) ~outputs:[]
       ~signers:(List.map karda_signer signers) ~validity_from:0
   in
   assert_outcome "Karda FC05 Claim accept" true
     (L05.evaluate fc05 (claim_context 5 [ beneficiary ]));
   assert_outcome "Karda FC05 Claim reject" false
     (L05.evaluate fc05 (claim_context 4 [ beneficiary ]));
+  (* A claim on an output with NO inline datum is a legitimate ledger shape:
+     the deadline cannot be read, so the residual must fail closed with a
+     clean reject. This used to escape as `headList: empty list` because the
+     shared datum walk never branched on the Maybe tag (found by the
+     2026-08-23 independent review; every earlier no-datum test rejected in
+     an earlier leg and never reached the walk). *)
+  let no_datum_claim =
+    karda_context ~datum:None ~action_tag:(U.I (Z.of_int 1))
+      ~outputs:[ karda_output beneficiary 5 ]
+      ~signers:[ karda_signer beneficiary ] ~validity_from:10
+  in
+  assert_outcome "Karda FC05 Claim no-datum fails closed" false
+    (L05.evaluate fc05 no_datum_claim);
   assert_outcome "Karda FC05 Cancel accept" true
     (L05.evaluate fc05 (cancel_context [ custodian ]));
   assert_outcome "Karda FC05 Cancel reject" false
