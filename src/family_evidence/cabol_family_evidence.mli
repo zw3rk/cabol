@@ -301,3 +301,121 @@ module Artifact_receipt_r2 : sig
   val accept :
     Receipt_r1.Accepted.t -> Candidate.t -> (Accepted.t, error) result
 end
+
+(** R3 binds one retained runtime observation to an accepted R2 artifact
+    generation. It records no cost, execution, or publication authority. *)
+module Retained_vector_r3 : sig
+  type error_code =
+    | Length_mismatch
+    | Digest_mismatch
+    | Payload_role_mismatch
+    | Cross_vector_substitution
+    | Generation_mismatch
+    | Purpose_mismatch
+    | Route_identity_mismatch
+    | Tool_state_mismatch
+    | Outcome_mismatch
+    | Unsupported_evidence
+    | Tool_unavailable_evidence
+    | Execution_error_evidence
+    | Infrastructure_error_evidence
+    | Receipt_mismatch
+    | Duplicate_vector
+    | Missing_vector
+    | Unexpected_vector
+    | Expected_outcome_mismatch
+    | Cardinality_unfrozen
+
+  type error
+  val error_code : error -> error_code
+  val error_message : error -> string
+  val string_of_error_code : error_code -> string
+
+  module Vector_id : NOMINAL
+  module Tool_name : NOMINAL
+  module Tool_version : NOMINAL
+
+  type exact_role = Retained_input | Script_context
+
+  module Exact_bytes : sig
+    type t
+    val capture :
+      generation:Artifact_receipt_r2.Generation.t ->
+      vector_id:Vector_id.t ->
+      role:exact_role ->
+      bytes:bytes ->
+      declared_length:int ->
+      declared_sha256:Sha256_hex.t ->
+      (t, error) result
+    val generation : t -> Artifact_receipt_r2.Generation.t
+    val vector_id : t -> Vector_id.t
+    val role : t -> exact_role
+    val bytes : t -> bytes
+    val length : t -> int
+    val sha256 : t -> Sha256_hex.t
+  end
+
+  type support_state = Supported | Unsupported | Unavailable
+
+  module Tool : sig
+    type t
+    val capture :
+      generation:Artifact_receipt_r2.Generation.t ->
+      vector_id:Vector_id.t ->
+      name:Tool_name.t ->
+      version:Tool_version.t option ->
+      support:support_state ->
+      (t, error) result
+    val generation : t -> Artifact_receipt_r2.Generation.t
+    val vector_id : t -> Vector_id.t
+    val name : t -> Tool_name.t
+    val version : t -> Tool_version.t option
+    val support : t -> support_state
+  end
+
+  type expected_outcome = Accept | Reject
+
+  type actual_outcome =
+    | Actual_accept
+    | Actual_reject
+    | Actual_unsupported
+    | Actual_tool_unavailable
+    | Actual_execution_error
+    | Actual_infrastructure_error
+
+  module Vector : sig
+    type t
+    val seal :
+      Artifact_receipt_r2.Accepted.t ->
+      id:Vector_id.t ->
+      purpose:Purpose.t ->
+      route_profile_id:Route_profile_id.t ->
+      input:Exact_bytes.t ->
+      context:Exact_bytes.t ->
+      expected:expected_outcome ->
+      actual:actual_outcome ->
+      tool:Tool.t ->
+      (t, error) result
+    val artifact_receipt : t -> Artifact_receipt_r2.Accepted.t
+    val id : t -> Vector_id.t
+    val purpose : t -> Purpose.t
+    val route_profile_id : t -> Route_profile_id.t
+    val input : t -> Exact_bytes.t
+    val context : t -> Exact_bytes.t
+    val expected : t -> expected_outcome
+    val actual : t -> actual_outcome
+    val tool : t -> Tool.t
+    val sha256 : t -> Sha256_hex.t
+  end
+
+  module Complete_set : sig
+    type t
+    val seal :
+      Artifact_receipt_r2.Accepted.t ->
+      Vector.t array ->
+      (t, error) result
+    val artifact_receipt : t -> Artifact_receipt_r2.Accepted.t
+    val vectors : t -> Vector.t array
+    val sha256 : t -> Sha256_hex.t
+  end
+end

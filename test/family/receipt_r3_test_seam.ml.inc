@@ -1,0 +1,350 @@
+module R3 = Retained_vector_r3_internal
+
+let vector_id value = Option.get (R3.Vector_id.of_string value)
+let tool_name value = Option.get (R3.Tool_name.of_string value)
+let tool_version value = Option.get (R3.Tool_version.of_string value)
+let parse_purpose value = Option.get (Purpose.of_string value)
+let parse_route_id value = Option.get (Route_profile_id.of_string value)
+
+let accepted_r2 ?(cell_id = "fc01") ?(purpose = "spending")
+    ?(route_id = "pascard.r3.compile") generation =
+  let authority =
+    authority (r2_profile ~cell_id ~purpose ~route_id ())
+  in
+  match R2.accept_authority authority (ok_candidate generation) with
+  | Ok value -> value
+  | Error error ->
+      assert_failure
+        ("R2 prerequisite rejected: "
+        ^ R2.string_of_error_code (R2.error_code error))
+
+let exact ?length ?digest generation id role text =
+  let bytes = Bytes.of_string text in
+  let length = Option.value length ~default:(Bytes.length bytes) in
+  let digest =
+    Option.value digest
+      ~default:
+        (Option.get
+           (Sha256_hex.of_string (Cabol_common.Sha256.hex_bytes bytes)))
+  in
+  R3.Exact_bytes.capture ~generation ~vector_id:(vector_id id) ~role ~bytes
+    ~declared_length:length ~declared_sha256:digest
+
+let ok_exact generation id role text =
+  match exact generation id role text with
+  | Ok value -> value
+  | Error error ->
+      assert_failure
+        ("exact vector bytes rejected: "
+        ^ R3.string_of_error_code (R3.error_code error))
+
+let tool ?generation ?(support = R3.Supported) ?(version = Some "1.2.3")
+    default_generation id =
+  let generation = Option.value generation ~default:default_generation in
+  let version = Option.map tool_version version in
+  R3.Tool.capture ~generation ~vector_id:(vector_id id)
+    ~name:(tool_name "pluc") ~version ~support
+
+let ok_tool ?generation ?support ?version default_generation id =
+  match tool ?generation ?support ?version default_generation id with
+  | Ok value -> value
+  | Error error ->
+      assert_failure
+        ("tool identity rejected: "
+        ^ R3.string_of_error_code (R3.error_code error))
+
+let vector ?input_generation ?context_generation ?tool_generation
+    ?(purpose = "spending") ?(route = "pascard.r3.compile")
+    ?(support = R3.Supported) ?(tool_version = Some "1.2.3")
+    ?(expected = R3.Accept) ?(actual = R3.Actual_accept) receipt id =
+  let generation = R2.Accepted.generation receipt in
+  let choose = Option.value ~default:generation in
+  let input =
+    ok_exact (choose input_generation) id R3.Retained_input
+      ("input:" ^ id)
+  in
+  let context =
+    ok_exact (choose context_generation) id R3.Script_context
+      ("context:" ^ id)
+  in
+  let tool =
+    ok_tool ?generation:tool_generation ~support ~version:tool_version
+      generation id
+  in
+  R3.Vector.seal receipt ~id:(vector_id id) ~purpose:(parse_purpose purpose)
+    ~route_profile_id:(parse_route_id route) ~input ~context ~expected ~actual
+    ~tool
+
+let ok_vector ?input_generation ?context_generation ?tool_generation ?purpose
+    ?route ?support ?tool_version ?expected ?actual receipt id =
+  match
+    vector ?input_generation ?context_generation ?tool_generation ?purpose
+      ?route ?support ?tool_version ?expected ?actual receipt id
+  with
+  | Ok value -> value
+  | Error error ->
+      assert_failure
+        (id ^ ": " ^ R3.string_of_error_code (R3.error_code error))
+
+let expect_r3_error expected = function
+  | Error error -> assert_equal expected (R3.error_code error)
+  | Ok _ ->
+      assert_failure
+        ("expected " ^ R3.string_of_error_code expected ^ ", got success")
+
+let test_exact_retained_vector _ =
+  let generation = generation "r3-generation" in
+  let receipt = accepted_r2 generation in
+  let vector = ok_vector receipt "mature-claim-accept" in
+  assert_equal "mature-claim-accept"
+    (R3.Vector_id.to_string (R3.Vector.id vector));
+  assert_equal R3.Accept (R3.Vector.expected vector);
+  assert_equal R3.Actual_accept (R3.Vector.actual vector);
+  assert_bool "R3 retains its exact accepted R2 receipt"
+    (Sha256_hex.equal
+       (R2.Accepted.group_sha256 receipt)
+       (R2.Accepted.group_sha256 (R3.Vector.artifact_receipt vector)));
+  let input = R3.Vector.input vector in
+  assert_equal "input:mature-claim-accept"
+    (Bytes.to_string (R3.Exact_bytes.bytes input));
+  assert_equal 25 (R3.Exact_bytes.length input);
+  assert_equal
+    (Cabol_common.Sha256.hex_string "input:mature-claim-accept")
+    (Sha256_hex.to_string (R3.Exact_bytes.sha256 input));
+  assert_equal "pluc"
+    (R3.Tool_name.to_string (R3.Tool.name (R3.Vector.tool vector)));
+  assert_equal (Some "1.2.3")
+    (Option.map R3.Tool_version.to_string
+       (R3.Tool.version (R3.Vector.tool vector)));
+  let copied = R3.Exact_bytes.bytes input in
+  Bytes.set copied 0 'X';
+  assert_equal "input:mature-claim-accept"
+    (Bytes.to_string (R3.Exact_bytes.bytes input))
+
+let test_exact_bytes_reject_forged_length_and_digest _ =
+  let generation = generation "r3-generation" in
+  expect_r3_error R3.Length_mismatch
+    (exact ~length:999 generation "vector" R3.Retained_input "input");
+  expect_r3_error R3.Digest_mismatch
+    (exact ~digest:zero_digest generation "vector" R3.Retained_input "input");
+  expect_r3_error R3.Digest_mismatch
+    (exact ~digest:zero_digest generation "vector" R3.Script_context "context")
+
+let test_cross_vector_substitution _ =
+  let generation = generation "r3-generation" in
+  let receipt = accepted_r2 generation in
+  let input = ok_exact generation "vector-a" R3.Retained_input "input-a" in
+  let context =
+    ok_exact generation "vector-b" R3.Script_context "context-b"
+  in
+  let tool = ok_tool generation "vector-a" in
+  expect_r3_error R3.Cross_vector_substitution
+    (R3.Vector.seal receipt ~id:(vector_id "vector-a")
+       ~purpose:(parse_purpose "spending")
+       ~route_profile_id:(parse_route_id "pascard.r3.compile") ~input ~context
+       ~expected:R3.Accept ~actual:R3.Actual_accept ~tool);
+  let context =
+    ok_exact generation "vector-a" R3.Script_context "context-a"
+  in
+  let borrowed_tool = ok_tool generation "vector-b" in
+  expect_r3_error R3.Cross_vector_substitution
+    (R3.Vector.seal receipt ~id:(vector_id "vector-a")
+       ~purpose:(parse_purpose "spending")
+       ~route_profile_id:(parse_route_id "pascard.r3.compile") ~input ~context
+       ~expected:R3.Accept ~actual:R3.Actual_accept ~tool:borrowed_tool)
+
+let test_payload_roles_cannot_be_exchanged _ =
+  let generation = generation "r3-generation" in
+  let receipt = accepted_r2 generation in
+  let input = ok_exact generation "vector" R3.Script_context "input" in
+  let context = ok_exact generation "vector" R3.Retained_input "context" in
+  let tool = ok_tool generation "vector" in
+  expect_r3_error R3.Payload_role_mismatch
+    (R3.Vector.seal receipt ~id:(vector_id "vector")
+       ~purpose:(parse_purpose "spending")
+       ~route_profile_id:(parse_route_id "pascard.r3.compile") ~input ~context
+       ~expected:R3.Accept ~actual:R3.Actual_accept ~tool)
+
+let test_cross_generation_substitution _ =
+  let first = generation "r3-generation-one" in
+  let second = generation "r3-generation-two" in
+  let receipt = accepted_r2 first in
+  expect_r3_error R3.Generation_mismatch
+    (vector ~input_generation:second receipt "mature-claim-accept");
+  expect_r3_error R3.Generation_mismatch
+    (vector ~context_generation:second receipt "mature-claim-accept");
+  expect_r3_error R3.Generation_mismatch
+    (vector ~tool_generation:second receipt "mature-claim-accept")
+
+let test_purpose_and_route_identity _ =
+  let generation = generation "r3-generation" in
+  let receipt = accepted_r2 generation in
+  expect_r3_error R3.Purpose_mismatch
+    (vector ~purpose:"minting" receipt "mature-claim-accept");
+  expect_r3_error R3.Route_identity_mismatch
+    (vector ~route:"pascard.other.compile" receipt "mature-claim-accept")
+
+let test_strict_outcome_classes _ =
+  let generation = generation "r3-generation" in
+  let receipt = accepted_r2 generation in
+  ignore
+    (ok_vector ~expected:R3.Reject ~actual:R3.Actual_reject receipt
+       "early-claim-reject");
+  expect_r3_error R3.Outcome_mismatch
+    (vector ~expected:R3.Accept ~actual:R3.Actual_reject receipt
+       "mature-claim-accept");
+  expect_r3_error R3.Unsupported_evidence
+    (vector ~support:R3.Unsupported ~actual:R3.Actual_unsupported receipt
+       "mature-claim-accept");
+  expect_r3_error R3.Tool_unavailable_evidence
+    (vector ~support:R3.Unavailable ~tool_version:None
+       ~actual:R3.Actual_tool_unavailable receipt "mature-claim-accept");
+  expect_r3_error R3.Execution_error_evidence
+    (vector ~actual:R3.Actual_execution_error receipt "mature-claim-accept");
+  expect_r3_error R3.Infrastructure_error_evidence
+    (vector ~actual:R3.Actual_infrastructure_error receipt
+       "mature-claim-accept")
+
+let test_tool_support_state_is_typed _ =
+  let generation = generation "r3-generation" in
+  expect_r3_error R3.Tool_state_mismatch
+    (tool ~support:R3.Supported ~version:None generation "vector");
+  expect_r3_error R3.Tool_state_mismatch
+    (tool ~support:R3.Unavailable ~version:(Some "1.2.3") generation "vector");
+  let receipt = accepted_r2 generation in
+  expect_r3_error R3.Tool_state_mismatch
+    (vector ~support:R3.Unsupported ~actual:R3.Actual_accept receipt
+       "mature-claim-accept")
+
+let expected_vectors cell_id =
+  match cell_id with
+  | "fc01" ->
+      [ "mature-claim-accept", R3.Accept;
+        "early-claim-reject", R3.Reject;
+        "wrong-claim-reject", R3.Reject ]
+  | "fc03" ->
+      [ "two-of-three-accept", R3.Accept;
+        "one-of-three-reject", R3.Reject;
+        "duplicate-signer-reject", R3.Reject;
+        "over-bound-input-reject", R3.Reject ]
+  | "fc05" ->
+      [ "claim-accept", R3.Accept;
+        "claim-reject", R3.Reject;
+        "cancel-accept", R3.Accept;
+        "cancel-reject", R3.Reject;
+        "unknown-action-reject", R3.Reject ]
+  | "native-showcase" ->
+      [ "native-positive", R3.Accept; "native-negative", R3.Reject ]
+  | _ -> assert_failure "test requested an unfrozen complete vector set"
+
+let complete_set cell_id =
+  let generation = generation ("r3-generation-" ^ cell_id) in
+  let receipt = accepted_r2 ~cell_id generation in
+  let vectors =
+    expected_vectors cell_id
+    |> List.map (fun (id, expected) ->
+           let actual =
+             match expected with
+             | R3.Accept -> R3.Actual_accept
+             | R3.Reject -> R3.Actual_reject
+           in
+           ok_vector ~expected ~actual receipt id)
+    |> Array.of_list
+  in
+  receipt, vectors
+
+let test_all_frozen_complete_sets _ =
+  [ "fc01", 3; "fc03", 4; "fc05", 5; "native-showcase", 2 ]
+  |> List.iter (fun (cell_id, count) ->
+         let receipt, vectors = complete_set cell_id in
+         match R3.Complete_set.seal receipt vectors with
+         | Error error ->
+             assert_failure
+               (cell_id ^ ": "
+               ^ R3.string_of_error_code (R3.error_code error))
+         | Ok complete ->
+             assert_equal count
+               (Array.length (R3.Complete_set.vectors complete)))
+
+let test_complete_set_rejects_missing_duplicate_and_substitution _ =
+  let receipt, vectors = complete_set "fc01" in
+  expect_r3_error R3.Missing_vector
+    (R3.Complete_set.seal receipt (Array.sub vectors 0 2));
+  expect_r3_error R3.Duplicate_vector
+    (R3.Complete_set.seal receipt [| vectors.(0); vectors.(0); vectors.(2) |]);
+  let substituted =
+    ok_vector ~expected:R3.Reject ~actual:R3.Actual_reject receipt
+      "borrowed-negative"
+  in
+  expect_r3_error R3.Unexpected_vector
+    (R3.Complete_set.seal receipt [| vectors.(0); vectors.(1); substituted |]);
+  let wrong_outcome =
+    ok_vector ~expected:R3.Accept ~actual:R3.Actual_accept receipt
+      "early-claim-reject"
+  in
+  expect_r3_error R3.Expected_outcome_mismatch
+    (R3.Complete_set.seal receipt
+       [| vectors.(0); wrong_outcome; vectors.(2) |])
+
+let test_complete_set_rejects_cross_receipt_and_unfrozen_cardinality _ =
+  let _, vectors = complete_set "fc01" in
+  let other =
+    accepted_r2 ~route_id:"pascard.r3.other" (generation "other-generation")
+  in
+  expect_r3_error R3.Receipt_mismatch
+    (R3.Complete_set.seal other vectors);
+  let unfrozen = accepted_r2 ~cell_id:"fc02" (generation "fc02-generation") in
+  let one = ok_vector unfrozen "hello-accept" in
+  expect_r3_error R3.Cardinality_unfrozen
+    (R3.Complete_set.seal unfrozen [| one |])
+
+let test_complete_set_enforces_frozen_purpose _ =
+  let generation = generation "fc01-minting-generation" in
+  let receipt = accepted_r2 ~purpose:"minting" generation in
+  let vector = ok_vector ~purpose:"minting" receipt "mature-claim-accept" in
+  expect_r3_error R3.Purpose_mismatch
+    (R3.Complete_set.seal receipt [| vector |])
+
+let test_stable_r3_error_codes _ =
+  [ R3.Length_mismatch, "length-mismatch";
+    R3.Digest_mismatch, "digest-mismatch";
+    R3.Payload_role_mismatch, "payload-role-mismatch";
+    R3.Cross_vector_substitution, "cross-vector-substitution";
+    R3.Generation_mismatch, "generation-mismatch";
+    R3.Purpose_mismatch, "purpose-mismatch";
+    R3.Route_identity_mismatch, "route-identity-mismatch";
+    R3.Tool_state_mismatch, "tool-state-mismatch";
+    R3.Outcome_mismatch, "outcome-mismatch";
+    R3.Unsupported_evidence, "unsupported-evidence";
+    R3.Tool_unavailable_evidence, "tool-unavailable-evidence";
+    R3.Execution_error_evidence, "execution-error-evidence";
+    R3.Infrastructure_error_evidence, "infrastructure-error-evidence";
+    R3.Receipt_mismatch, "receipt-mismatch";
+    R3.Duplicate_vector, "duplicate-vector";
+    R3.Missing_vector, "missing-vector";
+    R3.Unexpected_vector, "unexpected-vector";
+    R3.Expected_outcome_mismatch, "expected-outcome-mismatch";
+    R3.Cardinality_unfrozen, "cardinality-unfrozen" ]
+  |> List.iter (fun (code, expected) ->
+         assert_equal expected (R3.string_of_error_code code))
+
+let test_receipt_r3 =
+  "receipt_r3" >::: [
+    "exact retained vector" >:: test_exact_retained_vector;
+    "exact bytes and digest controls"
+    >:: test_exact_bytes_reject_forged_length_and_digest;
+    "cross-vector substitution" >:: test_cross_vector_substitution;
+    "payload roles" >:: test_payload_roles_cannot_be_exchanged;
+    "cross-generation substitution" >:: test_cross_generation_substitution;
+    "purpose and route identity" >:: test_purpose_and_route_identity;
+    "strict outcome classes" >:: test_strict_outcome_classes;
+    "tool support state" >:: test_tool_support_state_is_typed;
+    "all frozen complete sets" >:: test_all_frozen_complete_sets;
+    "complete set cardinality and substitution"
+    >:: test_complete_set_rejects_missing_duplicate_and_substitution;
+    "complete set receipt and unfrozen cardinality"
+    >:: test_complete_set_rejects_cross_receipt_and_unfrozen_cardinality;
+    "complete set frozen purpose"
+    >:: test_complete_set_enforces_frozen_purpose;
+    "stable error codes" >:: test_stable_r3_error_codes;
+  ]

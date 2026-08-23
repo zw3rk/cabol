@@ -3,7 +3,7 @@ open OUnit2
 module R2 = Artifact_receipt_r2_internal
 
 let r2_profile ?(blueprint = true) ?(operation = "compile")
-    ?(route_id = "pascard.r2.compile") () =
+    ?(route_id = "pascard.r2.compile") ?cell_id ?purpose () =
   let output kind id leaf =
     (id, R.Output (R.Artifact_output kind), R.Private_route_output, 1,
      Some leaf)
@@ -21,7 +21,7 @@ let r2_profile ?(blueprint = true) ?(operation = "compile")
          (fun (id, _, _, _, _) -> [ Fixed_desc ("--" ^ id); Slot_desc id ])
          outputs
   in
-  seal ~route_id ~operation ~suffix:".pascard"
+  seal ~route_id ~operation ?cell_id ?purpose ~suffix:".pascard"
     ~cases:[ R.Positive; R.Negative; R.Invalid ]
     ~slots:
       (("source", R.Input R.Case_source, R.Case_source_path, 1, None)

@@ -400,6 +400,61 @@ run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
 run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
   -package cabol.family_evidence -c -o "$workdir/r2_api.cmx" "$r2_api_source"
 
+r3_api_source="$workdir/r3_api.ml"
+printf '%s\n' \
+  'module R2 = Cabol_family_evidence.Artifact_receipt_r2' \
+  'module R3 = Cabol_family_evidence.Retained_vector_r3' \
+  'let capture_exact generation id role bytes length digest =' \
+  '  R3.Exact_bytes.capture ~generation ~vector_id:id ~role ~bytes ~declared_length:length ~declared_sha256:digest' \
+  'let capture_tool generation id name version support =' \
+  '  R3.Tool.capture ~generation ~vector_id:id ~name ~version ~support' \
+  'let seal receipt id purpose route input context expected actual tool =' \
+  '  R3.Vector.seal receipt ~id ~purpose ~route_profile_id:route ~input ~context ~expected ~actual ~tool' \
+  'let inspect (vector : R3.Vector.t) =' \
+  '  let input = R3.Vector.input vector in' \
+  '  let context = R3.Vector.context vector in' \
+  '  let tool = R3.Vector.tool vector in' \
+  '  ignore (R3.Vector.artifact_receipt vector, R3.Vector.id vector, R3.Vector.purpose vector, R3.Vector.route_profile_id vector);' \
+  '  ignore (R3.Exact_bytes.generation input, R3.Exact_bytes.vector_id input, R3.Exact_bytes.role input, R3.Exact_bytes.bytes input, R3.Exact_bytes.length input, R3.Exact_bytes.sha256 input);' \
+  '  ignore (R3.Exact_bytes.generation context, R3.Tool.generation tool, R3.Tool.vector_id tool, R3.Tool.name tool, R3.Tool.version tool, R3.Tool.support tool);' \
+  '  ignore (R3.Vector.expected vector, R3.Vector.actual vector);' \
+  '  R3.Vector.sha256 vector' \
+  'let complete receipt vectors = R3.Complete_set.seal receipt vectors' \
+  'let inspect_complete (complete : R3.Complete_set.t) =' \
+  '  ignore (R3.Complete_set.artifact_receipt complete, R3.Complete_set.vectors complete);' \
+  '  R3.Complete_set.sha256 complete' > "$r3_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
+  -package cabol.family_evidence -c -o "$workdir/r3_api.cmo" "$r3_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
+  -package cabol.family_evidence -c -o "$workdir/r3_api.cmx" "$r3_api_source"
+
+r3_nominal_modules=(Vector_id Tool_name Tool_version)
+r3_nominal_count=0
+for ((left_index = 0; left_index < ${#r3_nominal_modules[@]}; left_index++)); do
+  for ((right_index = left_index + 1; right_index < ${#r3_nominal_modules[@]}; right_index++)); do
+    left="${r3_nominal_modules[$left_index]}"
+    right="${r3_nominal_modules[$right_index]}"
+    source="$workdir/r3_nominal_${left}_${right}.ml"
+    printf '%s\n' \
+      "let cast (value : Cabol_family_evidence.Retained_vector_r3.$left.t) : Cabol_family_evidence.Retained_vector_r3.$right.t = value" > "$source"
+    assert_compile_negative "r3_nominal_${left}_${right}" "$source"
+    assert_type_mismatch_diagnostic "r3_nominal_${left}_${right}" \
+      "Cabol_family_evidence.Retained_vector_r3.$left.t" \
+      "Cabol_family_evidence.Retained_vector_r3.$right.t"
+    r3_nominal_count=$((r3_nominal_count + 1))
+  done
+done
+for module in "${r3_nominal_modules[@]}"; do
+  source="$workdir/r3_alias_${module}.ml"
+  printf '%s\n' \
+    "let cast (value : string) : Cabol_family_evidence.Retained_vector_r3.$module.t = value" > "$source"
+  assert_compile_negative "r3_alias_${module}" "$source"
+  assert_type_mismatch_diagnostic "r3_alias_${module}" string \
+    "Cabol_family_evidence.Retained_vector_r3.$module.t"
+  r3_nominal_count=$((r3_nominal_count + 1))
+done
+test "$r3_nominal_count" = 6
+
 generated_boundary_source="$workdir/generated_boundary.ml"
 generated_testable_source="$repo_root/_build/default/test/family/cabol_family_evidence_r1a1_testable.ml"
 test -f "$generated_testable_source"
@@ -479,6 +534,51 @@ for spec in \
 done
 test "$r2_surface_count" = 7
 
+r3_surface_count=0
+for spec in \
+  'r3_private_module|module _ = Cabol_family_evidence.Retained_vector_r3_internal|module|Cabol_family_evidence.Retained_vector_r3_internal' \
+  'r3_vector_constructor|let _ = Cabol_family_evidence.Retained_vector_r3.Vector.create|value|Cabol_family_evidence.Retained_vector_r3.Vector.create' \
+  'r3_complete_constructor|let _ = Cabol_family_evidence.Retained_vector_r3.Complete_set.create|value|Cabol_family_evidence.Retained_vector_r3.Complete_set.create'; do
+  IFS='|' read -r name text kind symbol <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" "$kind" "$symbol"
+  r3_surface_count=$((r3_surface_count + 1))
+done
+
+for spec in \
+  'r3_vector_projection|let project (value : Cabol_family_evidence.Retained_vector_r3.Vector.t) = value.vector_receipt|vector_receipt' \
+  'r3_vector_construction|let value : Cabol_family_evidence.Retained_vector_r3.Vector.t = { vector_receipt = Obj.magic () }|vector_receipt' \
+  'r3_complete_projection|let project (value : Cabol_family_evidence.Retained_vector_r3.Complete_set.t) = value.complete_vectors|complete_vectors' \
+  'r3_complete_construction|let value : Cabol_family_evidence.Retained_vector_r3.Complete_set.t = { complete_vectors = Array.empty }|complete_vectors' \
+  'r3_exact_projection|let project (value : Cabol_family_evidence.Retained_vector_r3.Exact_bytes.t) = value.exact_bytes|exact_bytes' \
+  'r3_exact_construction|let value : Cabol_family_evidence.Retained_vector_r3.Exact_bytes.t = { exact_bytes = Bytes.empty }|exact_bytes' \
+  'r3_tool_projection|let project (value : Cabol_family_evidence.Retained_vector_r3.Tool.t) = value.tool_support|tool_support' \
+  'r3_tool_construction|let value : Cabol_family_evidence.Retained_vector_r3.Tool.t = { tool_support = Cabol_family_evidence.Retained_vector_r3.Supported }|tool_support'; do
+  IFS='|' read -r name text field <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" 'record field' "$field"
+  r3_surface_count=$((r3_surface_count + 1))
+done
+
+for spec in \
+  'r3_reject_r2_candidate|Cabol_family_evidence.Artifact_receipt_r2.Candidate.t' \
+  'r3_reject_r1_accepted|Cabol_family_evidence.Receipt_r1.Accepted.t'; do
+  IFS='|' read -r name actual <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' \
+    "let reject (input : $actual) =" \
+    '  Cabol_family_evidence.Retained_vector_r3.Vector.seal input' > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_type_mismatch_diagnostic "$name" "$actual" \
+    Cabol_family_evidence.Artifact_receipt_r2.Accepted.t
+  r3_surface_count=$((r3_surface_count + 1))
+done
+test "$r3_surface_count" = 13
+
 testable_install_count="$(find "$prefix_real" -type f \( -name '*r1a1*' -o -name '*r2_testable*' -o -name '*testable*' -o -name '*.ml.inc' \) -print | wc -l | tr -d ' ')"
 test "$testable_install_count" = 0
 installed_forbidden="$(find "$family_path" -type f \( -name '*r1a1*' -o -name '*r2_testable*' -o -name '*testable*' -o -name '*.ml.inc' -o -iname '*fixture*.cmi' -o -iname '*fixture*.cma' -o -iname '*fixture*.cmxa' -o -iname '*fixture*.cmxs' \) -print)"
@@ -529,7 +629,7 @@ poison_status=0
 assert_prefix_packages "$poisoned_ocamlpath" || poison_status=$?
 test "$poison_status" = 41
 
-printf 'receipt R1/R2 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d r2-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
+printf 'receipt R1/R2/R3 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d r2-surface=%d r3-nominal=%d r3-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
   "$nominal_count" "$same_type_count" "$alias_count" "$projection_count" \
   "$construction_count" "$create_count" "$surface_count" "$profile_surface_count" \
-  "$r2_surface_count"
+  "$r2_surface_count" "$r3_nominal_count" "$r3_surface_count"

@@ -1680,3 +1680,501 @@ module Artifact_receipt_r2_internal = struct
 end
 
 module Artifact_receipt_r2 = Artifact_receipt_r2_internal
+
+module Retained_vector_r3_internal = struct
+  module R2 = Artifact_receipt_r2
+
+  type error_code =
+    | Length_mismatch
+    | Digest_mismatch
+    | Payload_role_mismatch
+    | Cross_vector_substitution
+    | Generation_mismatch
+    | Purpose_mismatch
+    | Route_identity_mismatch
+    | Tool_state_mismatch
+    | Outcome_mismatch
+    | Unsupported_evidence
+    | Tool_unavailable_evidence
+    | Execution_error_evidence
+    | Infrastructure_error_evidence
+    | Receipt_mismatch
+    | Duplicate_vector
+    | Missing_vector
+    | Unexpected_vector
+    | Expected_outcome_mismatch
+    | Cardinality_unfrozen
+
+  type r3_error = { r3_code : error_code; r3_message : string }
+  type error = r3_error
+
+  let error_code error = error.r3_code
+  let error_message error = error.r3_message
+
+  let string_of_error_code = function
+    | Length_mismatch -> "length-mismatch"
+    | Digest_mismatch -> "digest-mismatch"
+    | Payload_role_mismatch -> "payload-role-mismatch"
+    | Cross_vector_substitution -> "cross-vector-substitution"
+    | Generation_mismatch -> "generation-mismatch"
+    | Purpose_mismatch -> "purpose-mismatch"
+    | Route_identity_mismatch -> "route-identity-mismatch"
+    | Tool_state_mismatch -> "tool-state-mismatch"
+    | Outcome_mismatch -> "outcome-mismatch"
+    | Unsupported_evidence -> "unsupported-evidence"
+    | Tool_unavailable_evidence -> "tool-unavailable-evidence"
+    | Execution_error_evidence -> "execution-error-evidence"
+    | Infrastructure_error_evidence -> "infrastructure-error-evidence"
+    | Receipt_mismatch -> "receipt-mismatch"
+    | Duplicate_vector -> "duplicate-vector"
+    | Missing_vector -> "missing-vector"
+    | Unexpected_vector -> "unexpected-vector"
+    | Expected_outcome_mismatch -> "expected-outcome-mismatch"
+    | Cardinality_unfrozen -> "cardinality-unfrozen"
+
+  let r3_error code message = Error { r3_code = code; r3_message = message }
+
+  let bounded_evidence_text maximum value =
+    let length = String.length value in
+    length > 0 && length <= maximum
+    && String.for_all
+         (fun character ->
+           Char.code character >= 0x20 && Char.code character < 0x7f)
+         value
+
+  module Vector_id = struct
+    type t = string
+    let of_string value = if bounded_id value then Some value else None
+    let to_string value = value
+    let equal = String.equal
+  end
+
+  module Tool_name = struct
+    type t = string
+    let of_string value =
+      if bounded_evidence_text 128 value then Some value else None
+    let to_string value = value
+    let equal = String.equal
+  end
+
+  module Tool_version = struct
+    type t = string
+    let of_string value =
+      if bounded_evidence_text 256 value then Some value else None
+    let to_string value = value
+    let equal = String.equal
+  end
+
+  let same_generation left right =
+    Sha256_hex.equal (R2.Generation.sha256 left) (R2.Generation.sha256 right)
+    && Bytes.equal
+         (R2.Generation.exact_bytes left)
+         (R2.Generation.exact_bytes right)
+
+  type exact_role = Retained_input | Script_context
+
+  type exact_bytes = {
+    exact_generation : R2.Generation.t;
+    exact_vector_id : Vector_id.t;
+    exact_role : exact_role;
+    exact_bytes : bytes;
+    exact_length : int;
+    exact_sha256 : Sha256_hex.t;
+  }
+
+  module Exact_bytes = struct
+    type t = exact_bytes
+
+    let capture ~generation ~vector_id ~role ~bytes ~declared_length
+        ~declared_sha256 =
+      if declared_length <> Bytes.length bytes then
+        r3_error Length_mismatch
+          "declared retained byte length does not match the exact bytes"
+      else
+        let copied = Bytes.copy bytes in
+        let actual =
+          Option.get
+            (Sha256_hex.of_string (Cabol_common.Sha256.hex_bytes copied))
+        in
+        if not (Sha256_hex.equal declared_sha256 actual) then
+          r3_error Digest_mismatch
+            "declared retained SHA-256 does not match the exact bytes"
+        else
+          Ok
+            { exact_generation = generation; exact_vector_id = vector_id;
+              exact_role = role; exact_bytes = copied;
+              exact_length = declared_length; exact_sha256 = actual }
+
+    let generation value = value.exact_generation
+    let vector_id value = value.exact_vector_id
+    let role value = value.exact_role
+    let bytes value = Bytes.copy value.exact_bytes
+    let length value = value.exact_length
+    let sha256 value = value.exact_sha256
+  end
+
+  type support_state = Supported | Unsupported | Unavailable
+
+  type tool = {
+    tool_generation : R2.Generation.t;
+    tool_vector_id : Vector_id.t;
+    tool_name : Tool_name.t;
+    tool_version : Tool_version.t option;
+    tool_support : support_state;
+  }
+
+  module Tool = struct
+    type t = tool
+
+    let capture ~generation ~vector_id ~name ~version ~support =
+      match support, version with
+      | (Supported | Unsupported), Some _
+      | Unavailable, None ->
+          Ok
+            { tool_generation = generation; tool_vector_id = vector_id;
+              tool_name = name; tool_version = version;
+              tool_support = support }
+      | (Supported | Unsupported), None
+      | Unavailable, Some _ ->
+          r3_error Tool_state_mismatch
+            "supported tools require a version and unavailable tools cannot claim one"
+
+    let generation value = value.tool_generation
+    let vector_id value = value.tool_vector_id
+    let name value = value.tool_name
+    let version value = value.tool_version
+    let support value = value.tool_support
+  end
+
+  type expected_outcome = Accept | Reject
+
+  type actual_outcome =
+    | Actual_accept
+    | Actual_reject
+    | Actual_unsupported
+    | Actual_tool_unavailable
+    | Actual_execution_error
+    | Actual_infrastructure_error
+
+  let append_u64 buffer value =
+    let value = Int64.of_int value in
+    for index = 0 to 7 do
+      let shift = 56 - (8 * index) in
+      let byte = Int64.logand (Int64.shift_right_logical value shift) 0xffL in
+      Buffer.add_char buffer (Char.chr (Int64.to_int byte))
+    done
+
+  let append_part buffer tag value =
+    append_u64 buffer (String.length tag);
+    Buffer.add_string buffer tag;
+    append_u64 buffer (String.length value);
+    Buffer.add_string buffer value
+
+  let digest_buffer buffer =
+    Option.get
+      (Sha256_hex.of_string
+         (Cabol_common.Sha256.hex_string (Buffer.contents buffer)))
+
+  let expected_tag = function Accept -> "accept" | Reject -> "reject"
+
+  let actual_tag = function
+    | Actual_accept -> "accept"
+    | Actual_reject -> "reject"
+    | Actual_unsupported -> "unsupported"
+    | Actual_tool_unavailable -> "tool-unavailable"
+    | Actual_execution_error -> "execution-error"
+    | Actual_infrastructure_error -> "infrastructure-error"
+
+  let support_tag = function
+    | Supported -> "supported"
+    | Unsupported -> "unsupported"
+    | Unavailable -> "unavailable"
+
+  type vector = {
+    vector_receipt : R2.Accepted.t;
+    vector_id : Vector_id.t;
+    vector_purpose : Purpose.t;
+    vector_route_profile_id : Route_profile_id.t;
+    vector_input : exact_bytes;
+    vector_context : exact_bytes;
+    vector_expected : expected_outcome;
+    vector_actual : actual_outcome;
+    vector_tool : tool;
+    vector_sha256 : Sha256_hex.t;
+  }
+
+  let vector_digest receipt id purpose route_profile_id input context expected
+      actual tool =
+    let buffer = Buffer.create 1024 in
+    Buffer.add_string buffer "cabol.family.retained-vector/v1\000";
+    append_part buffer "artifact-group-sha256"
+      (Sha256_hex.to_string (R2.Accepted.group_sha256 receipt));
+    append_part buffer "vector-id" (Vector_id.to_string id);
+    append_part buffer "purpose" (Purpose.to_string purpose);
+    append_part buffer "route-profile-id"
+      (Route_profile_id.to_string route_profile_id);
+    append_part buffer "generation-sha256"
+      (Sha256_hex.to_string
+         (R2.Generation.sha256 (R2.Accepted.generation receipt)));
+    append_part buffer "input-length" (string_of_int input.exact_length);
+    append_part buffer "input-sha256"
+      (Sha256_hex.to_string input.exact_sha256);
+    append_part buffer "context-length" (string_of_int context.exact_length);
+    append_part buffer "context-sha256"
+      (Sha256_hex.to_string context.exact_sha256);
+    append_part buffer "expected" (expected_tag expected);
+    append_part buffer "actual" (actual_tag actual);
+    append_part buffer "tool-name" (Tool_name.to_string tool.tool_name);
+    append_part buffer "tool-version"
+      (match tool.tool_version with
+       | None -> "none"
+       | Some value -> "some:" ^ Tool_version.to_string value);
+    append_part buffer "tool-support" (support_tag tool.tool_support);
+    digest_buffer buffer
+
+  let tool_outcome_consistent support actual =
+    match support, actual with
+    | Supported,
+      (Actual_accept | Actual_reject | Actual_execution_error
+      | Actual_infrastructure_error)
+    | Unsupported, Actual_unsupported
+    | Unavailable, Actual_tool_unavailable -> true
+    | _ -> false
+
+  module Vector = struct
+    type t = vector
+
+    let seal receipt ~id ~purpose ~route_profile_id ~input ~context ~expected
+        ~actual ~tool =
+      let identity =
+        Route_authority.identity (R2.Accepted.authority receipt)
+      in
+      let generation = R2.Accepted.generation receipt in
+      if input.exact_role <> Retained_input
+         || context.exact_role <> Script_context
+      then
+        r3_error Payload_role_mismatch
+          "retained input and script context roles cannot be exchanged"
+      else if
+        not (Vector_id.equal id input.exact_vector_id)
+        || not (Vector_id.equal id context.exact_vector_id)
+        || not (Vector_id.equal id tool.tool_vector_id)
+      then
+        r3_error Cross_vector_substitution
+          "every retained observation fact must belong to this vector ID"
+      else if
+        not (same_generation generation input.exact_generation)
+        || not (same_generation generation context.exact_generation)
+        || not (same_generation generation tool.tool_generation)
+      then
+        r3_error Generation_mismatch
+          "every R3 fact must belong to the accepted R2 generation"
+      else if not (Purpose.equal purpose (Identity.purpose identity)) then
+        r3_error Purpose_mismatch
+          "runtime purpose does not match the accepted R2 route identity"
+      else if
+        not
+          (Route_profile_id.equal route_profile_id
+             (Identity.route_profile_id identity))
+      then
+        r3_error Route_identity_mismatch
+          "runtime route does not match the accepted R2 route identity"
+      else if not (tool_outcome_consistent tool.tool_support actual) then
+        r3_error Tool_state_mismatch
+          "tool support state and actual outcome are inconsistent"
+      else
+        match actual with
+        | Actual_unsupported ->
+            r3_error Unsupported_evidence
+              "unsupported execution is evidence failure, not rejection"
+        | Actual_tool_unavailable ->
+            r3_error Tool_unavailable_evidence
+              "an unavailable tool cannot produce runtime verdict evidence"
+        | Actual_execution_error ->
+            r3_error Execution_error_evidence
+              "execution error is neither acceptance nor rejection"
+        | Actual_infrastructure_error ->
+            r3_error Infrastructure_error_evidence
+              "infrastructure error is neither acceptance nor rejection"
+        | Actual_accept when expected <> Accept ->
+            r3_error Outcome_mismatch
+              "actual retained result does not match the expected verdict"
+        | Actual_reject when expected <> Reject ->
+            r3_error Outcome_mismatch
+              "actual retained result does not match the expected verdict"
+        | Actual_accept | Actual_reject ->
+            let digest =
+              vector_digest receipt id purpose route_profile_id input context
+                expected actual tool
+            in
+            Ok
+              { vector_receipt = receipt; vector_id = id;
+                vector_purpose = purpose;
+                vector_route_profile_id = route_profile_id;
+                vector_input = input; vector_context = context;
+                vector_expected = expected; vector_actual = actual;
+                vector_tool = tool; vector_sha256 = digest }
+
+    let artifact_receipt value = value.vector_receipt
+    let id value = value.vector_id
+    let purpose value = value.vector_purpose
+    let route_profile_id value = value.vector_route_profile_id
+    let input value = value.vector_input
+    let context value = value.vector_context
+    let expected value = value.vector_expected
+    let actual value = value.vector_actual
+    let tool value = value.vector_tool
+    let sha256 value = value.vector_sha256
+  end
+
+  let same_receipt expected actual =
+    let expected_identity =
+      Route_authority.identity (R2.Accepted.authority expected)
+    in
+    let actual_identity =
+      Route_authority.identity (R2.Accepted.authority actual)
+    in
+    Identity.equal expected_identity actual_identity
+    && Sha256_hex.equal
+         (R2.Accepted.group_sha256 expected)
+         (R2.Accepted.group_sha256 actual)
+    && same_generation
+         (R2.Accepted.generation expected)
+         (R2.Accepted.generation actual)
+
+  let required_vectors cell_id =
+    let entry id expected = (id, expected) in
+    match Cell_id.to_string cell_id with
+    | "fc01" ->
+        Some
+          [ entry "mature-claim-accept" Accept;
+            entry "early-claim-reject" Reject;
+            entry "wrong-claim-reject" Reject ]
+    | "fc03" ->
+        Some
+          [ entry "two-of-three-accept" Accept;
+            entry "one-of-three-reject" Reject;
+            entry "duplicate-signer-reject" Reject;
+            entry "over-bound-input-reject" Reject ]
+    | "fc05" ->
+        Some
+          [ entry "claim-accept" Accept; entry "claim-reject" Reject;
+            entry "cancel-accept" Accept; entry "cancel-reject" Reject;
+            entry "unknown-action-reject" Reject ]
+    | "native-showcase" ->
+        Some
+          [ entry "native-positive" Accept; entry "native-negative" Reject ]
+    | _ -> None
+
+  let required_purpose cell_id =
+    match Cell_id.to_string cell_id with
+    | "fc01" | "fc03" | "fc05" -> Some "spending"
+    | _ -> None
+
+  type complete_set = {
+    complete_receipt : R2.Accepted.t;
+    complete_vectors : vector array;
+    complete_sha256 : Sha256_hex.t;
+  }
+
+  let complete_digest receipt vectors =
+    let buffer = Buffer.create 1024 in
+    Buffer.add_string buffer "cabol.family.retained-vector-set/v1\000";
+    append_part buffer "artifact-group-sha256"
+      (Sha256_hex.to_string (R2.Accepted.group_sha256 receipt));
+    vectors
+    |> Array.to_list
+    |> List.sort (fun left right ->
+           String.compare
+             (Vector_id.to_string left.vector_id)
+             (Vector_id.to_string right.vector_id))
+    |> List.iter (fun vector ->
+           append_part buffer "vector-id"
+             (Vector_id.to_string vector.vector_id);
+           append_part buffer "vector-sha256"
+             (Sha256_hex.to_string vector.vector_sha256));
+    digest_buffer buffer
+
+  module Complete_set = struct
+    type t = complete_set
+
+    let seal receipt vectors =
+      let identity =
+        Route_authority.identity (R2.Accepted.authority receipt)
+      in
+      match required_vectors (Identity.cell_id identity) with
+      | None ->
+          r3_error Cardinality_unfrozen
+            "this cell has no frozen exact runtime-vector cardinality"
+      | Some required ->
+          let required_purpose_matches =
+            match required_purpose (Identity.cell_id identity) with
+            | None -> true
+            | Some expected ->
+                String.equal expected
+                  (Purpose.to_string (Identity.purpose identity))
+          in
+          if not required_purpose_matches then
+            r3_error Purpose_mismatch
+              "the frozen common vector set requires Spending purpose"
+          else if
+            not
+              (Array.for_all
+                 (fun vector -> same_receipt receipt vector.vector_receipt)
+                 vectors)
+          then
+            r3_error Receipt_mismatch
+              "every vector must refer to this exact accepted R2 receipt"
+          else
+            let ids =
+              Array.to_list vectors
+              |> List.map (fun vector -> Vector_id.to_string vector.vector_id)
+            in
+            if List.length ids <> List.length (List.sort_uniq String.compare ids)
+            then
+              r3_error Duplicate_vector
+                "a complete retained-vector set cannot contain duplicate IDs"
+            else if Array.length vectors < List.length required then
+              r3_error Missing_vector
+                "the retained-vector set omits a required frozen vector"
+            else
+              let expected id = List.assoc_opt id required in
+              match
+                Array.find_opt
+                  (fun vector ->
+                    Option.is_none
+                      (expected (Vector_id.to_string vector.vector_id)))
+                  vectors
+              with
+              | Some _ ->
+                  r3_error Unexpected_vector
+                    "the retained-vector set contains an unfrozen or lent vector"
+              | None when Array.length vectors > List.length required ->
+                  r3_error Unexpected_vector
+                    "the retained-vector set contains too many vectors"
+              | None ->
+                  (match
+                     Array.find_opt
+                       (fun vector ->
+                         match expected (Vector_id.to_string vector.vector_id) with
+                         | Some outcome -> outcome <> vector.vector_expected
+                         | None -> false)
+                       vectors
+                   with
+                   | Some _ ->
+                       r3_error Expected_outcome_mismatch
+                         "a frozen vector ID has the wrong expected verdict"
+                   | None ->
+                       let copied = Array.copy vectors in
+                       Ok
+                         { complete_receipt = receipt;
+                           complete_vectors = copied;
+                           complete_sha256 = complete_digest receipt copied })
+
+    let artifact_receipt value = value.complete_receipt
+    let vectors value = Array.copy value.complete_vectors
+    let sha256 value = value.complete_sha256
+  end
+end
+
+module Retained_vector_r3 = Retained_vector_r3_internal
