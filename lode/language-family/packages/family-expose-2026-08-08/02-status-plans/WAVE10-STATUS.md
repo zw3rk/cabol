@@ -18,11 +18,11 @@ Legend: `open` | `partial` | `done` | `wontfix`
 | W10-004 | FE ports T0+T1 | **done** | FC00 teaching; FC01 residual ×4; FC07 residual ×4; FC02 N/A+D001 partial |
 | W10-005 | FE ports T2 | **done** | FC05 residual claim/cancel ×4; FC03 N/A+D002 (honest block) |
 | W10-006 | Stretch T3 | **done** | FC04/FC06 N/A + HIGH defects D003/D004 (attempt = document block) |
-| W10-007 | Observational matrix | **done** | `implementer/SCRATCH/wave10-observational-matrix.log` |
+| W10-007 | Observational matrix | **done** | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave10-observational-matrix.log` |
 | W10-008 | Language EXPOSE | **done** | `examples/family/EXPOSE.md` (+ Luna/DeepSeek offload drafts) |
 | W10-009 | Defect matrix | **done** | `examples/family/DEFECTS.md` D001–D008 |
 | W10-010 | Site + docs | **done** | `docs/family-site/portfolio.html` + nav |
-| W10-011 | Suites green | **done** | portfolio 8; kernel 66; backend 41; pascard 271; adabasic 192; karda 193; cardalog 152; c01 16 — implementer/SCRATCH/wave10-suite-* |
+| W10-011 | Suites green | **done** | portfolio 8; kernel 66; backend 41; pascard 271; adabasic 192; karda 193; cardalog 152; c01 16 — lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave10-suite-* |
 
 ## Deferred
 

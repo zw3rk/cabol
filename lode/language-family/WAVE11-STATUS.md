@@ -52,8 +52,8 @@ must not be implied.
 Hardened matrix: backend 46/46 · PasCard 285/285 · AdaBasic 200/200 · Karda
 199/199 · CardaLog 163/163 · family portfolio 13/13 after a PasCard fixture
 comment fix · optional C01 agreement 16/16. Hardened logs are recorded at
-`implementer/SCRATCH/wave11-suite-*-hardened.log`; the final family rerun is
-`implementer/SCRATCH/wave11-suite-family-portfolio-hardened2.log`.
+`lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave11-suite-*-hardened.log`; the final family rerun is
+`lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave11-suite-family-portfolio-hardened2.log`.
 
 Adversarial hardening is **closed**: residual routing is order-independent and
 fail-closed; duplicate validity and payment clauses are rejected; backend

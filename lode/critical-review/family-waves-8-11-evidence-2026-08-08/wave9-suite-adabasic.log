@@ -1,0 +1,115 @@
+Running AdaBasic smoke tests (test/adabasic)...
+................................................................................................................................................................................................
+Ran: 192 tests in: 0.81 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+Compiling examples/adabasic/...
+  examples/adabasic/hello_gate.abas → /tmp/adabasic_ex_hello_gate.abas.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Missing error handler: Validator should have at least one error case
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Missing error handler: Validator should have at least one error case
+uplc_text length: 41 mode=host-fold stamp=[HOST-FOLD] ok
+  examples/adabasic/map_for_each.abas → /tmp/adabasic_ex_map_for_each.abas.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+uplc_text length: 1560 mode=residual stamp=[RESIDUAL-SC] ok
+  examples/adabasic/map_sum.abas → /tmp/adabasic_ex_map_sum.abas.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+uplc_text length: 1558 mode=residual stamp=[RESIDUAL-SC] ok
+  examples/adabasic/sc_outputs_sum.abas → /tmp/adabasic_ex_sc_outputs_sum.abas.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 25 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 25 levels (recommended max: 20)
+uplc_text length: 5693 mode=residual stamp=[RESIDUAL-SC] ok
+  examples/adabasic/tx_outputs_host.abas → /tmp/adabasic_ex_tx_outputs_host.abas.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+uplc_text length: 1558 mode=residual stamp=[RESIDUAL-SC] ok
+  examples/adabasic/vault_fixture_residual.abas → /tmp/adabasic_ex_vault_fixture_residual.abas.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 25 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 25 levels (recommended max: 20)
+uplc_text length: 5699 mode=residual stamp=[RESIDUAL-SC] ok
+  examples/adabasic/vault_host_fold.abas → /tmp/adabasic_ex_vault_host_fold.abas.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Missing error handler: Validator should have at least one error case
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Missing error handler: Validator should have at least one error case
+uplc_text length: 41 mode=host-fold stamp=[HOST-FOLD] ok
+  examples/adabasic/vault_s3_cancel.abas → /tmp/adabasic_ex_vault_s3_cancel.abas.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 24 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 24 levels (recommended max: 20)
+uplc_text length: 4833 mode=residual stamp=[RESIDUAL-SC] ok
+  examples/adabasic/vault_s3_residual_sc.abas → /tmp/adabasic_ex_vault_s3_residual_sc.abas.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 72 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 69 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 72 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 69 (consider optimizing)
+uplc_text length: 22694 mode=residual stamp=[RESIDUAL-SC] ok
+OK

@@ -122,7 +122,7 @@ These are the reviewer’s punch list for Wave 11+.
 
 ```bash
 make test-family-portfolio
-# SCRATCH: implementer/SCRATCH/wave11-suite-family-portfolio-hardened2.log
+# Evidence: lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave11-suite-family-portfolio-hardened2.log
 ```
 
 Portfolio residual gates: FC01 claim/refund ×4 FE, FC03 ×4 FE, FC07 ×4 FE,
@@ -131,8 +131,8 @@ FC05 claim/cancel (family harness).
 Hardened matrix: backend 46/46; PasCard 285/285; AdaBasic 200/200; Karda
 199/199; CardaLog 163/163; family portfolio 13/13 after a PasCard fixture
 comment fix; optional C01 agreement 16/16.
-Hardened logs: `implementer/SCRATCH/wave11-suite-*-hardened.log`;
-family rerun: `implementer/SCRATCH/wave11-suite-family-portfolio-hardened2.log`.
+Hardened logs: `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave11-suite-*-hardened.log`;
+family rerun: `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave11-suite-family-portfolio-hardened2.log`.
 
 ## Wave 11 process and measurement honesty
 

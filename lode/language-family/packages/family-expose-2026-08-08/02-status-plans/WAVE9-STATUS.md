@@ -35,14 +35,14 @@ Controller substrate + FE surface wiring on integration branch. Composite UPLC s
 
 | Suite | Log | Result |
 |-------|-----|--------|
-| kernel | `implementer/SCRATCH/wave9-suite-kernel.log` | OK 66 |
-| backend | `implementer/SCRATCH/wave9-suite-backend.log` | OK 41 |
-| pascard | `implementer/SCRATCH/wave9-suite-pascard.log` | OK 271 |
-| adabasic | `implementer/SCRATCH/wave9-suite-adabasic.log` | OK 192 |
-| karda | `implementer/SCRATCH/wave9-suite-karda.log` | OK 193 |
-| cardalog | `implementer/SCRATCH/wave9-suite-cardalog.log` | OK 152 |
-| c01-agreement | `implementer/SCRATCH/wave9-suite-c01-agreement.log` | OK 16 |
-| honesty stamps | `implementer/SCRATCH/wave9-honesty-stamps.log` | 9/9 OK |
+| kernel | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-suite-kernel.log` | OK 66 |
+| backend | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-suite-backend.log` | OK 41 |
+| pascard | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-suite-pascard.log` | OK 271 |
+| adabasic | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-suite-adabasic.log` | OK 192 |
+| karda | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-suite-karda.log` | OK 193 |
+| cardalog | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-suite-cardalog.log` | OK 152 |
+| c01-agreement | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-suite-c01-agreement.log` | OK 16 |
+| honesty stamps | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-honesty-stamps.log` | 9/9 OK |
 
 ## Goal complete?
 

@@ -211,7 +211,7 @@ make test-family-portfolio
 dune exec test/family/test_c01_agreement.exe
 ```
 
-Log under `implementer/SCRATCH/wave11-suite-*.log`.
+Log under `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave11-suite-*.log`.
 
 ---
 

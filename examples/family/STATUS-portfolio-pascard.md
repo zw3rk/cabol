@@ -40,8 +40,8 @@ W10-D002/FC03 is **closed** after the green hardened matrix: backend 46/46;
 PasCard 285/285; AdaBasic 200/200; Karda 199/199; CardaLog 163/163; family
 portfolio 13/13 after a PasCard fixture comment fix; optional C01 agreement
 16/16. Hardened logs are recorded at
-`implementer/SCRATCH/wave11-suite-*-hardened.log`, including the family rerun
-`implementer/SCRATCH/wave11-suite-family-portfolio-hardened2.log`.
+`lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave11-suite-*-hardened.log`, including the family rerun
+`lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave11-suite-family-portfolio-hardened2.log`.
 
 GLM transport returned empty or no-delta in the PasCard lane. Copilot Luna
 fallback was explicitly authorized and used under the isolated ACL, followed

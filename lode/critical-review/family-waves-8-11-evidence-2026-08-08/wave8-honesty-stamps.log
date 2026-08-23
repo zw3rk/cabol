@@ -1,0 +1,9 @@
+=== Honesty stamp smoke (W8-004) ===
+OK examples/pascard/vault_s3_residual_sc.pascard stamp=[RESIDUAL-SC]
+OK examples/pascard/vault_fixture_residual.pascard stamp=[FIXTURE-RESIDUAL]
+OK examples/adabasic/vault_s3_residual_sc.abas stamp=[RESIDUAL-SC]
+OK examples/adabasic/vault_host_fold.abas stamp=[HOST-FOLD]
+OK examples/cardalog/vault_s3_residual_sc.clog stamp=[RESIDUAL-SC]
+OK examples/cardalog/vault_host_fold.clog stamp=[HOST-FOLD]
+OK examples/karda/vault_s3_residual_sc.karda stamp=[RESIDUAL-SC]
+OK examples/karda/vault_fixture_residual.karda stamp=[FIXTURE-RESIDUAL]

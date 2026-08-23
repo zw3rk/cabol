@@ -205,7 +205,7 @@ Named multi-require fixture; residual path evidence; close or wontfix with log.
 
 | Check | Capture |
 |-------|---------|
-| `make test-kernel` | `implementer/SCRATCH/wave9-suite-kernel.log` |
+| `make test-kernel` | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave9-suite-kernel.log` |
 | `make test-backend` | `…/wave9-suite-backend.log` |
 | four FE suites | `…/wave9-suite-{pascard,adabasic,karda,cardalog}.log` |
 | c01-agreement | `…/wave9-suite-c01-agreement.log` |

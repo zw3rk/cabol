@@ -1,0 +1,108 @@
+Running CardaLog smoke tests (test/cardalog)...
+........................................................................................................................................................
+Ran: 152 tests in: 0.56 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+Built: _build/default/src/cardalog/cardalog_main.exe
+Run:   dune exec -- cardalog …   |   after 'make install': cardalog …
+Compiling examples/cardalog/...
+  examples/cardalog/payment_bare.clog → /tmp/cardalog_ex_payment_bare.clog.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+stamp=[RESIDUAL-SC] ok
+  examples/cardalog/payment_forbid.clog → /tmp/cardalog_ex_payment_forbid.clog.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_a_1_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+stamp=[RESIDUAL-SC] ok
+  examples/cardalog/payment_rule.clog → /tmp/cardalog_ex_payment_rule.clog.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+stamp=[RESIDUAL-SC] ok
+  examples/cardalog/payment_threshold.clog → /tmp/cardalog_ex_payment_threshold.clog.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+stamp=[RESIDUAL-SC] ok
+  examples/cardalog/vault_fixture_residual.clog → /tmp/cardalog_ex_vault_fixture_residual.clog.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+stamp=[RESIDUAL-SC] ok
+  examples/cardalog/vault_host_fold.clog → /tmp/cardalog_ex_vault_host_fold.clog.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Missing error handler: Validator should have at least one error case
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Missing error handler: Validator should have at least one error case
+stamp=[HOST-FOLD] ok
+  examples/cardalog/vault_s3_residual_sc.clog → /tmp/cardalog_ex_vault_s3_residual_sc.clog.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 31 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 31 levels (recommended max: 20)
+stamp=[RESIDUAL-SC] ok
+OK

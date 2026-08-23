@@ -33,14 +33,14 @@ FE packages updated on controller integration branch for W8 delivery (glm-lane o
 
 | Suite | Log | Result |
 |-------|-----|--------|
-| kernel | `implementer/SCRATCH/wave8-suite-kernel.log` | OK 66 |
-| backend | `implementer/SCRATCH/wave8-suite-backend.log` | OK 40 |
-| pascard | `implementer/SCRATCH/wave8-suite-pascard.log` | OK 270 |
-| adabasic | `implementer/SCRATCH/wave8-suite-adabasic.log` | OK 192 |
-| karda | `implementer/SCRATCH/wave8-suite-karda.log` | OK 193 |
-| cardalog | `implementer/SCRATCH/wave8-suite-cardalog.log` | OK 152 |
-| c01-agreement | `implementer/SCRATCH/wave8-suite-c01-agreement.log` | OK 16 |
-| honesty stamps | `implementer/SCRATCH/wave8-honesty-stamps.log` | 8/8 OK |
+| kernel | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave8-suite-kernel.log` | OK 66 |
+| backend | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave8-suite-backend.log` | OK 40 |
+| pascard | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave8-suite-pascard.log` | OK 270 |
+| adabasic | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave8-suite-adabasic.log` | OK 192 |
+| karda | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave8-suite-karda.log` | OK 193 |
+| cardalog | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave8-suite-cardalog.log` | OK 152 |
+| c01-agreement | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave8-suite-c01-agreement.log` | OK 16 |
+| honesty stamps | `lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave8-honesty-stamps.log` | 8/8 OK |
 
 ## Goal complete?
 

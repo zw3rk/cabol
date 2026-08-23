@@ -109,7 +109,7 @@ These are the reviewer’s punch list for Wave 11+.
 
 ```bash
 make test-family-portfolio
-# SCRATCH: implementer/SCRATCH/wave10-suite-portfolio.log
+# SCRATCH: lode/critical-review/family-waves-8-11-evidence-2026-08-08/wave10-suite-portfolio.log
 ```
 
 Portfolio residual gates: FC01 ×4 FE, FC07 ×4 FE, FC05 claim/cancel (pascard harness; other FEs share residual surface files).

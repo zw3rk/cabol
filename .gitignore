@@ -40,6 +40,9 @@ result
 test/contracts/*.uplc
 test/contracts/*.uplc.map
 
+# Multi-file Midnight compiler output; committed goldens live under test/golden.
+examples/midnight/*.midnight/
+
 # Aiken build artifacts (compiled UPLC in comparison/compiled/ is checked in)
 comparison/aiken-project/build/
 comparison/aiken-project/plutus.json
@@ -62,3 +65,4 @@ __pycache__/
 SCRATCH/
 .scratch/
 .glm-wo/
+/implementer/
