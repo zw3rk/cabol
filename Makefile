@@ -787,10 +787,9 @@ compare-ctf06-aiken: ## Compare CABOL CTF-06 UPLC metrics against upstream Aiken
 test-compare-ctf06-aiken: ## Validate the CTF-06 CABOL/Aiken comparison helper
 	@./scripts/test_compare_ctf06_aiken.sh
 
-test-lsp: ## Run LSP regression tests (via dune @runtest)
+test-lsp: ## Run the focused LSP regression tests
 	@echo "Running LSP regression tests..."
-	@dune build @runtest --force 2>&1 | grep -E "^Ran:|FAIL|Errors:|test_(diagnostics_parity|compile_helper|inlay_hints|rename|semantic_tokens|code_actions|pretty_sourcemap|workspace_symbols|settings_toggle)" | head -40 || true
-	@echo "(run \`dune build @runtest --force\` for the full output)"
+	@dune build @test/lsp/runtest --force
 
 bench: ## 📊 Run pluc integration scenarios + print a cost table (with baseline diff)
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
