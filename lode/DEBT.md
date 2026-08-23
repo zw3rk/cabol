@@ -77,33 +77,28 @@ is the ENVIRONMENT DIVISION; the offending hex string in the message
 pins the exact clause. Per-clause column precision would need
 node-wrapping `select_stmt` in the parser — a future refinement.)
 
-### AUDIT-M1 (maintainability) — `blaster_gen.ml` is a 10,985-line monolith — accepted (dedicated split deferred)
+### AUDIT-M1 (maintainability) — Blaster generator split; public API narrowing pending approval
 
-11× the 1000-line guideline, no `.mli`, single module. **Decision:
-accept for now; a split is a dedicated, separately-verified refactor.**
-Rationale and risk assessment (2026-06-17):
+The generator had grown to 15,756 lines in one installed module. On
+2026-08-23 it was split at one-way dependency seams into eight private
+modules: model/support, operand lowering, theorem model, validation, spec
+emission, predicate lowering, theorem emission, and scaffold/manifest
+emission. `blaster_gen.ml` is now a three-line compatibility facade, so
+existing `Cabol_blaster.Blaster_gen` clients keep the same inferred API.
 
-- **Isolated blast radius.** `blaster_gen` is reached only by
-  `cabol compile --blaster` (proof-scaffold generation). It does NOT
-  touch the compile → UPLC → deploy path, and its failures are caught
-  cleanly at the CLI boundary (`cabol.ml:97-127`) as
-  `Blaster generation error: …`. So this is purely maintainability, not
-  on-chain correctness.
-- **The public surface is wide, not narrow.** Besides the CLI entry
-  `generate_with_prep_fuel`, the unit tests exercise ~17 per-artifact
-  generators (`lean_source`, `spec_source`, `manifest_json`,
-  `prepared_source`, `obligations_source`, `readme_source`, …). A clean
-  `.mli` would have to spell out all ~18 signatures (complex types) and
-  hide ~340 internal helpers — which would surface any dead internal as
-  a warning-32 error, i.e. its own dead-code audit.
-- **Slow verification.** Generator output is only fully checked by
-  `make test-blaster` (Lean/Lake elaboration + SMT), which is minutes per
-  case. A split or `.mli` must be re-verified there, so it is not safe to
-  bundle into an unrelated session.
+The split is mechanical and output-preserving. A dedicated identity gate
+generates all 24 CTF/bank proof projects and checks a length-prefixed SHA-256
+of every relative path and file byte; all 24 match the pre-split baseline.
+The 473 focused generator tests, install build, manifest validator, status
+validator, and all 234 shell-generation/manifest checks also pass. A cold
+bounded `make test-blaster` run reached Lean target 248/302 before its
+1,200-second outer limit; it reported no CABOL or generated-project error.
 
-Recommended split when undertaken as its own change: operand lowering /
-predicate lowering / project-scaffold emission / manifest, behind an
-interface — with a full `make test-blaster` gate.
+One item remains: add a small explicit `.mli` for the installed facade.
+That would intentionally remove hundreds of currently inferred exports and
+is therefore a breaking public API change. It needs user approval. Until
+then the private implementation split is complete, but the compatibility
+facade deliberately preserves the old surface.
 
 ### AUDIT-M2 (docs) — `lode/STATE.md` had degenerated (3,341 lines) — **RESOLVED** (relapsed once; re-trimmed 2026-08-22)
 

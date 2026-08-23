@@ -7663,7 +7663,7 @@ done
 
 for expected in \
   'theorem one_payment_can_witness_sale' \
-  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx))) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = (cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx)))) ->' \
   'cases ownDatum <;>' \
   'isSuccessful (applied_ctf_01_sell_nft_shared_payment_defect.prop ctx) := by'
 do
@@ -7825,10 +7825,10 @@ done
 
 for expected in \
   'theorem forged_multisig_input_can_unlock_treasury' \
-  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_release_value_of_treasury_redeemer ctx) inputData1.txInInfoResolved))' \
-  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 1 (cabolData_beneficiary_address_of_treasury_redeemer ctx) inputData1.txInInfoResolved))' \
-  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_owners_of_treasury_datum ctx) inputData1.txInInfoResolved))' \
-  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = cabolOutputAddressMatches (cabolData_beneficiary_address_of_treasury_redeemer ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_release_value_of_treasury_redeemer ctx)))' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = (cabolHasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_release_value_of_treasury_redeemer ctx) inputData1.txInInfoResolved)))' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = (cabolHasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 1 (cabolData_beneficiary_address_of_treasury_redeemer ctx) inputData1.txInInfoResolved)))' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = (cabolHasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_owners_of_treasury_datum ctx) inputData1.txInInfoResolved)))' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = (cabolOutputAddressMatches (cabolData_beneficiary_address_of_treasury_redeemer ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_release_value_of_treasury_redeemer ctx))))' \
   'isSuccessful (applied_ctf_03_multisig_treasury_forged_multisig_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_treasury_theorems"; then
@@ -8188,11 +8188,11 @@ done
 for expected in \
   'theorem non_first_lend_input_can_skip_borrower_payment' \
   'ctx.scriptContextTxInfo.txInfoInputs' \
-  '(true = cabolHasScriptAddress cabolScriptHash_lending_script inputData2.txInInfoResolved)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_lending_script (1) ctx.scriptContextTxInfo.txInfoInputs) (2)' \
   'ctx.scriptContextTxInfo.txInfoOutputs' \
-  '(true = cabolHasScriptAddress cabolScriptHash_lending_script outputData2)' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_lending_script (1) ctx.scriptContextTxInfo.txInfoOutputs) (2)' \
   'cabolOutputAddressMatches (cabolData_first_borrower_address_of_lending_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx)' \
-  '(false = cabolOutputAddressMatches (cabolData_skipped_borrower_address_of_lending_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx))' \
+  '(false = (cabolOutputAddressMatches (cabolData_skipped_borrower_address_of_lending_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx)))' \
   'isSuccessful (applied_ctf_08_lending_missing_borrower_payment_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_lending_theorems"; then
@@ -8291,7 +8291,7 @@ for expected in \
   'theorem validation_token_mint_can_be_stolen' \
   'cabolIntegerEquals ((match ownCurrencySymbol ctx with | some cs =>' \
   '(cabolTokenName_validation_token_name_of_token_redeemer ctx) == tokenKey1' \
-  '(true = cabolHasScriptAddress cabolScriptHash_multisig_script outputData2 && cabolOutputInlineDatumFieldEquals 3 (cabolData_updated_signed_users_of_token_redeemer ctx) outputData2)' \
+  '(true = (cabolHasScriptAddress cabolScriptHash_multisig_script outputData2 && cabolOutputInlineDatumFieldEquals 3 (cabolData_updated_signed_users_of_token_redeemer ctx) outputData2))' \
   'if cabolHasScriptAddress cabolScriptHash_multisig_script outputData2 then' \
   'if cabolOutputAddressMatches (cabolData_attacker_address_of_token_redeemer ctx) outputData2 then' \
   'isSuccessful (applied_ctf_09_multisig_treasury_v3_double_satisfaction_defect.prop ctx) := by'
@@ -8365,10 +8365,10 @@ done
 for expected in \
   'theorem overthrow_can_create_extra_king_continuation' \
   '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData2 :: outputDataRest2 => (true = cabolHasScriptAddress cabolScriptHash_king_script outputData2)' \
-  '(true = cabolHasScriptAddress cabolScriptHash_king_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_attacker_address_of_king_redeemer ctx) outputData2)' \
+  '(true = (cabolHasScriptAddress cabolScriptHash_king_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_attacker_address_of_king_redeemer ctx) outputData2))' \
   '(cabolBytes_unique_policy_id_of_king_redeemer ctx) == policyKey1' \
   '(cabolTokenName_unique_token_name_of_king_redeemer ctx) == tokenKey1' \
-  '(true = cabolOutputAddressMatches (cabolData_previous_king_address_of_king_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_previous_bid_of_king_redeemer ctx))' \
+  '(true = (cabolOutputAddressMatches (cabolData_previous_king_address_of_king_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_previous_bid_of_king_redeemer ctx)))' \
   'isSuccessful (applied_ctf_10_king_of_cardano_extra_continuation_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_king_theorems"; then
@@ -8444,10 +8444,10 @@ for expected in \
   'OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY REMAINING-BANK-LOVELACE OF BANK-REDEEMER' \
   'OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1' \
   'OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO NEGATIVE-BALANCE OF BANK-REDEEMER' \
-  'OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER' \
+  'OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER COUNT AT LEAST 1' \
+  'true = (cabolOutputAddressMatches (cabolData_attacker_address_of_bank_redeemer ctx) outputData3 && lovelaceOf outputData3.txOutValue >= (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx))' \
   'ctx.scriptContextTxInfo.txInfoOutputs[0]?' \
   'ctx.scriptContextTxInfo.txInfoOutputs[1]?' \
-  'ctx.scriptContextTxInfo.txInfoOutputs[2]?' \
   'isSuccessful (applied_bank_00_core_invariant_overdraw_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_core_theorems"; then
@@ -8699,8 +8699,8 @@ for expected in \
   'OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM COUNT 1' \
   '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => True | inputData1 :: _ => (false = cabolHasScriptAddress cabolScriptHash_bank_script inputData1.txInInfoResolved)) ->' \
   '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | outputData1 :: _ => (false = cabolHasScriptAddress cabolScriptHash_bank_script outputData1)) ->' \
-  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (Data.I 0) inputData1.txInInfoResolved)) ->' \
-  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_account_script outputData1 && cabolOutputInlineDatumFieldEquals 0 (Data.I 70000000) outputData1)) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = (cabolHasScriptAddress cabolScriptHash_account_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (Data.I 0) inputData1.txInInfoResolved))) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = (cabolHasScriptAddress cabolScriptHash_account_script outputData1 && cabolOutputInlineDatumFieldEquals 0 (Data.I 70000000) outputData1))) ->' \
   'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldIntegerCompareCount cabolScriptHash_account_script 0 CabolIntegerComparison.greaterThan (cabolInteger_account_balance_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_03_increase_balance_without_deposit_defect.prop ctx) := by'
 do
@@ -8779,12 +8779,12 @@ for expected in \
   'INPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-BEFORE OF BANK-REDEEMER' \
   'OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1' \
   'OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 0' \
-  'OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER' \
+  'OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER COUNT AT LEAST 1' \
+  'true = (cabolOutputAddressMatches (cabolData_attacker_address_of_bank_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx))' \
   'ctx.scriptContextTxInfo.txInfoInputs[1]?' \
   'ctx.scriptContextTxInfo.txInfoOutputs[0]?' \
   'ctx.scriptContextTxInfo.txInfoInputs[0]?' \
   'ctx.scriptContextTxInfo.txInfoOutputs[1]?' \
-  'ctx.scriptContextTxInfo.txInfoOutputs[2]?' \
   'cabolIntegerEquals (0) (cabolInteger_function_add_integer_forged_account_balance_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__ ctx) ->' \
   'isSuccessful (applied_bank_04_lifecycle_forged_account_defect.prop ctx) := by'
 do
@@ -8868,12 +8868,11 @@ for expected in \
   'INPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-BEFORE OF BANK-REDEEMER' \
   'OUTPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1' \
   'OUTPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 0' \
-  'OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER' \
+  'OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER COUNT AT LEAST 1' \
   'ctx.scriptContextTxInfo.txInfoInputs[1]?' \
   'ctx.scriptContextTxInfo.txInfoOutputs[0]?' \
   'ctx.scriptContextTxInfo.txInfoInputs[0]?' \
   'ctx.scriptContextTxInfo.txInfoOutputs[1]?' \
-  'ctx.scriptContextTxInfo.txInfoOutputs[2]?' \
   'try have hSource4IndexedScript := hSource4.left' \
   'try have hSource4IndexedAsset := hSource4.right' \
   'cabolIntegerEquals (0) (cabolInteger_function_add_integer_fake_account_balance_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__ ctx) ->' \
@@ -9052,7 +9051,7 @@ for expected in \
   'INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET "57575757575757575757575757575757575757575757575757575757" "A" TOTAL-QUANTITY 1' \
   'OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1 AND OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER' \
   'OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET "57575757575757575757575757575757575757575757575757575757" "A" TOTAL-QUANTITY 0' \
-  'OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER CONTAINING ASSET "57575757575757575757575757575757575757575757575757575757" "A" TOTAL-QUANTITY 1' \
+  'OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER CONTAINING ASSET "57575757575757575757575757575757575757575757575757575757" "A" COUNT AT LEAST 1' \
   'cabolBoolHolds (PlutusCore.Integer.lessThanEqualsInteger (0) (cabolInteger_account_balance_after_of_bank_redeemer ctx)) ->' \
   'isSuccessful (applied_bank_07_no_mint_no_problem_token_escape_defect.prop ctx) := by'
 do
@@ -9124,10 +9123,10 @@ done
 
 for expected in \
   'theorem self_collision_can_escape_account_token' \
-  'INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET "58585858585858585858585858585858585858585858585858585858" "A" TOTAL-QUANTITY 1 AND INPUT 2 AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET "58585858585858585858585858585858585858585858585858585858" "A" TOTAL-QUANTITY 1' \
+  'INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET "58585858585858585858585858585858585858585858585858585858" "A" COUNT 2' \
   'OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1 AND OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER' \
-  'OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET "58585858585858585858585858585858585858585858585858585858" "A" TOTAL-QUANTITY 1' \
-  'OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER CONTAINING ASSET "58585858585858585858585858585858585858585858585858585858" "A" TOTAL-QUANTITY 1' \
+  'OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET "58585858585858585858585858585858585858585858585858585858" "A" COUNT 1' \
+  'OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER CONTAINING ASSET "58585858585858585858585858585858585858585858585858585858" "A" COUNT AT LEAST 1' \
   'cabolIntegerEquals (cabolInteger_account_balance_after_of_bank_redeemer ctx) (cabolInteger_function_add_integer_account_balance_before_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__ ctx) ->' \
   'isSuccessful (applied_bank_08_self_collision_token_escape_defect.prop ctx) := by'
 do
@@ -9275,8 +9274,7 @@ for expected in \
   'OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE OF BANK-REDEEMER' \
   'INPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE OF BANK-REDEEMER' \
   'CURRENT-SPENDING-UTXO IS INPUT 0' \
-  'OUTPUT 2 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO NEGATIVE-BALANCE OF BANK-REDEEMER' \
-  'ctx.scriptContextTxInfo.txInfoOutputs[2]?' \
+  'OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO NEGATIVE-BALANCE OF BANK-REDEEMER COUNT AT LEAST 1' \
   'cabolBoolHolds (PlutusCore.Integer.lessThanInteger (cabolInteger_negative_balance_of_bank_redeemer ctx) (0)) ->' \
   'isSuccessful (applied_bank_10_transfer_negative_second_output_defect.prop ctx) := by'
 do

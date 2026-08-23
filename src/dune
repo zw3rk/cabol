@@ -3,7 +3,25 @@
 (library
  (name cabol_blaster)
  (public_name cabol.blaster)
- (modules blaster_gen)
+ (modules
+  blaster_model_internal
+  blaster_operand_internal
+  blaster_theorem_model_internal
+  blaster_validation_internal
+  blaster_spec_internal
+  blaster_predicate_internal
+  blaster_theorem_internal
+  blaster_scaffold_internal
+  blaster_gen)
+ (private_modules
+  blaster_model_internal
+  blaster_operand_internal
+  blaster_theorem_model_internal
+  blaster_validation_internal
+  blaster_spec_internal
+  blaster_predicate_internal
+  blaster_theorem_internal
+  blaster_scaffold_internal)
  (libraries cabol.common yojson))
 
 (executable

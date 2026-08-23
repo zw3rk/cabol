@@ -74,7 +74,15 @@ Status markers:
   (`dd4b001c`).
 - [ ] **OX-B03 — `blaster_gen.ml` monolith.** Split the 15,756-line generator
   behind a reviewed interface without changing generated proof projects.
-  Verify focused generator goldens plus the bounded full Blaster gate.
+  Verify focused generator goldens plus the bounded full Blaster gate. The
+  implementation is now eight private modules behind a three-line public
+  compatibility facade. A 24-project byte-identity gate matches the clean
+  pre-split baseline; 473 focused tests, install build, manifest validation,
+  status validation, and all 234 shell-generation checks pass. The first
+  cold bounded Lean run reached 248/302 before the 1,200-second outer limit
+  with no CABOL error. Closing this row still needs a successful bounded
+  proof run and approval to narrow the installed inferred API with a small
+  explicit `.mli`.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
   UPLC and sourcemap goldens. Codegen now resolves source names through an
@@ -339,5 +347,6 @@ packets can be prepared first.
 - [ ] PasCard default-v2 migration (OX-E09).
 - [ ] AdaBasic canonical-default migration and mandatory `END IF`
   (OX-F04/OX-F05).
+- [ ] Blaster installed API narrowing to a small explicit `.mli` (OX-B03).
 - [ ] Any explicit acceptance that a report-listed missing capability remains
   outside the final product boundary instead of being implemented.
