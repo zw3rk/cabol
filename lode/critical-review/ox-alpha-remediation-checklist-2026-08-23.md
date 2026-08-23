@@ -131,11 +131,18 @@ Status markers:
   8.5s, Obligations in 7.9s, Theorems in 126s with two `✅ Valid` results, and
   Diagnostics in 8.8s. The successful log SHA-256 is
   `56da9c71aa5c7ba8fd95324e4ec27139de30a135fbe18907db0d76081320d0cb`.
-  Closing this row still needs one green default product full gate and approval
-  to narrow the installed inferred API. The measured repository API is one
-  abstract proof-profile type plus 20 generator/scaffold functions; the
-  proposed `.mli` hides the hundreds of inferred lowering helpers while
-  preserving every in-repository caller.
+  A post-watchdog default full retry passed all 234 fixture/manifest checks and
+  18 Lake product stages (36 Spec/Obligations builds) before default CTF-01
+  `Prepared` again emitted no line for 10.5 minutes. It was stopped under the
+  mandatory stall rule with no test failure; the supervised cleanup left no
+  owned process. Its log SHA-256 is
+  `b25146038251a38a01118430ad76b45916002c162db8d53d3fcc1031528c2277`.
+  Closing this row therefore needs a reviewed decision on qualifying the
+  opt-in prepared-CEK path (or another semantic-preserving performance fix) as
+  the bounded product gate, plus approval to narrow the installed inferred
+  API. The measured repository API is one abstract proof-profile type plus 20
+  generator/scaffold functions; the proposed `.mli` hides the hundreds of
+  inferred lowering helpers while preserving every in-repository caller.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
   UPLC and sourcemap goldens. Codegen now resolves source names through an
@@ -547,6 +554,10 @@ packets can be prepared first.
   additive namespaces and compatibility gates exist; retain optional `END IF`
   on the legacy surface because canonical syntax is already strict.
 - [ ] Blaster installed API narrowing to a small explicit `.mli` (OX-B03).
+- [ ] Blaster proof qualification: approve a trust review of the green
+  `BLASTER_LAKE_PREP_CEK=1` path for use as the bounded product gate, or
+  require another semantic-preserving fix for the default CTF-01 `Prepared`
+  stall (OX-B03).
 - [ ] Midnight API migration: retain `Midnight_ir`, `Backend`,
   `Direct_zkir_emit`, `Input_adapter`, and `Replay_file`; add
   `Backend.preview_bundle`; migrate the LSP; make the ten reviewed
