@@ -165,7 +165,18 @@ Status markers:
   controller-only flip: all four frontend builder consumers and their
   CPS-shape/map tests must migrate in the same integration window.
 - [ ] **OX-B06 — PasCard post-S1 ceilings.** Re-measure FC01 and restore
-  within-ceiling assertions without relaxing a cap by guesswork.
+  within-ceiling assertions without relaxing a cap by guesswork. The exact
+  product route measures pretty/compact/Flat/double-CBOR at
+  48,115/7,933/1,035/1,041 bytes and accepting PluC cost at
+  22,910,541/73,564. Its map is explicitly unavailable, not zero bytes. The
+  increase from the original 22,694/3,896/448/454 artifact is fully accounted
+  for by the real ledger-shape Value walk, set-semantics deduplication, and
+  fail-closed TxOut/Address/Credential tag checks; removing those layers would
+  regress correctness, and O3 is already active. The reviewed existing policy
+  is measured value plus 10%, with the same artifact's backend pretty cap
+  already 53,000. The PasCard lane should pin caps
+  53,000/8,727/1,139/1,146 and require four `Within_ceiling` verdicts while
+  preserving exact cost, route, artifact parity, and map-unavailable facts.
 - [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Prepare the
   compatibility diff, re-home live semantic coverage, obtain the required
   breaking-change approval, then remove or deliberately retain the public
@@ -316,7 +327,8 @@ Status markers:
   must remove that generated artifact from versioned source before its product
   gate can qualify; this row remains open.
 - [ ] **OX-E06 — FC01 size ceiling.** Same closure as OX-B06, owned by the
-  PasCard lane.
+  PasCard lane. The measurement and non-arbitrary cap policy are complete;
+  implementation waits on the blocked lane together with OX-E05.
 - [ ] **OX-E07 — property/fuzz negative corpus.** Exercise the shipped public
   parser/checker/compiler with malformed variants, bounds, mixed purposes,
   and runtime opposite-verdict mutations. Persist deterministic seeds.
