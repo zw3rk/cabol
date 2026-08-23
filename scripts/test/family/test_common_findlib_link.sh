@@ -85,7 +85,8 @@ for public_module in \
 do
   test -f "$private_root/src/backend/${public_module}.mli"
 done
-for public_module in cli_summary field_policy official_external_contract
+for public_module in \
+  cli_summary compact_gen field_policy official_external_contract
 do
   test -f "$private_root/src/midnight/${public_module}.mli"
 done
@@ -120,6 +121,7 @@ printf '%s\n' \
   '  ignore Cabol_backend.Source_map_v3.decode;' \
   '  ignore Cabol_backend.Source_map_v3_reader.decode;' \
   '  ignore Cabol_midnight.Cli_summary.to_string;' \
+  '  ignore Cabol_midnight.Compact_gen.render;' \
   '  ignore (Cabol_midnight.Field_policy.decimal_string_in_scalar_field_range "0");' \
   '  ignore Cabol_midnight.Official_external_contract.decision_json;' \
   '  print_endline (Cabol_common.Sha256.hex_string "receipt-findlib-prerequisite")' \
