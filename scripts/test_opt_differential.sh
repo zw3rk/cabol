@@ -18,9 +18,9 @@
 # outcome, agreement across levels proves the optimizer preserves intended
 # accept/reject semantics.
 #
-# The suite recompiles its golden .uplc artifacts at the chosen opt level, so
-# this script reverts those regenerated artifacts after each run to leave the
-# working tree as it found it.
+# The suite recompiles its golden .uplc artifacts at the chosen opt level. This
+# runner refuses pre-existing artifact changes before it restores those paths,
+# so it cannot discard a caller's staged, unstaged, or untracked work.
 
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,6 +28,13 @@ cd "$ROOT"
 
 LO="${LO:-1}"
 HI="${HI:-3}"
+
+artifact_status=$(git status --porcelain -- test/golden examples)
+if [[ -n "$artifact_status" ]]; then
+  echo "Refusing differential run: test/golden or examples has local changes:" >&2
+  printf '%s\n' "$artifact_status" >&2
+  exit 2
+fi
 
 # Per-test outcome lines (normalized "PASS <name>" / "FAIL <name>") for one
 # opt level. ANSI colours stripped; the expected-failure suffix dropped so
@@ -38,6 +45,7 @@ outcomes_at() {
   # `nix develop` (the make target ensures it). The suite still wraps each
   # compile in its own `nix develop -c`, which dominates runtime.
   OPT_LEVEL="$lvl" bash scripts/test_pluc_integration.sh 2>/dev/null \
+    | tee /dev/stderr \
     | sed 's/\x1b\[[0-9;]*m//g' \
     | grep -oE '^[[:space:]]*(PASS|FAIL) .*' \
     | sed 's/^[[:space:]]*//; s/ (expected failure)//'
