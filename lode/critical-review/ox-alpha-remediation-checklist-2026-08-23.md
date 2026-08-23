@@ -568,6 +568,18 @@ Status markers:
   real `-o`; legacy eval/cost apply dummy Unit and missing PluC exits zero.
   Compatible process/rollback work may proceed. Stamp stream placement, map-
   byte changes, package/executable/version/default changes require approval.
+  The current OCaml spawn and file APIs cannot implement those guarantees:
+  [G07S](../language-family/m8/WO-OX-KARDA-G07S-OS-SUBSTRATE.md) first extracts
+  the reviewed controller OS primitives and adds contained-process and secure-
+  publication facades. The safe lane sequence is then frozen in
+  [G07A](../language-family/m8/WO-OX-KARDA-G07A-PROCESS.md) and
+  [G07B](../language-family/m8/WO-OX-KARDA-G07B-PUBLICATION.md). The existing
+  [K2C](../language-family/m6/WO-KARDA-K2C-LIVE-EVAL-COST-LUNA.md) fixture work
+  is explicitly downstream of accepted G07A and G07B, also waits for an
+  accepted S-02 canonical-Spending substrate, and remains a separate additive
+  slice. Two-producer coherence here means two cooperating producers for the
+  same canonical UPLC/map pair; it does not claim single-versus-pair or
+  overlapping-pair coherence.
 - [ ] **OX-G08 — FC00 honesty stamp.** Give the no-decision FC00 route a stamp
   that distinguishes a real purpose-gated residual from policies with
   business decisions; update CLI, receipts, and census evidence together.

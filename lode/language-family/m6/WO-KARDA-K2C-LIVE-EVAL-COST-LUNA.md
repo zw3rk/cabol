@@ -2,9 +2,12 @@
 
 You are the implementation worker in the isolated Karda worktree:
 
-`/Users/angerman/Projects/zw3rk/cabol-karda-k2c-live-eval-20260810`
+`/Users/angerman/Projects/zw3rk/cabol-karda`
 
-Branch/base: `family/karda-k2c-live-eval-20260810` from exact accepted controller commit `18edf7b4`.
+Re-pin the established Karda lane only after accepted OX-G07A and OX-G07B
+commits and an accepted S-02 canonical-Spending substrate tip exist. The safe
+lane order is G07A, G07B, then K2C; K2C also waits independently for S-02. The
+historical planning base `18edf7b4` is not a dispatch base.
 
 Read `AGENTS.md`/`CLAUDE.md` first. There is no applicable `CONTEXT.md`. Do not edit or commit in any other worktree. Do not commit at all; the lane manager owns review and commits.
 
@@ -43,7 +46,17 @@ Do not edit shared kernel/backend code, Dune files, examples, documentation, def
 2. Validate and fully parse the fixture before reading/compiling the Karda source, running the backend serializer, or starting PluC. A malformed fixture plus malformed source must report only the fixture failure first. A marker serializer/PluC must prove no child started.
 3. Use one retained live compile result per command invocation. Build it through the owning `Fc01_live`, `Fc03_live`, or `Fc05_live` path already selected by `Karda_tooling`. `eval` must call `Cabol_backend.Eval_reference.evaluate_validator_with_data` on that retained artifact. `cost` must write and pass that exact retained artifact text to PluC. Do not recompile, substitute a `Surface.compile_auto` artifact, or use a host decision oracle.
 4. `eval` output uses the existing evaluator representation: print `Eval_reference.string_of_outcome` plus newline. Return 0 only for `Success(unit)`; return 1 for `Failure`, `Unsupported`, or a non-unit success. A live fixture that changes one on-chain input field must cause genuine accept versus reject in FC01, FC03, and FC05 tests.
-5. `cost` invokes PluC without a shell, through the existing bounded `Unix.create_process` seam. Apply the fixture ScriptContext as `(con data ...)`. A result is measured only when the child exits 0, does not time out or exceed its output cap, and emits exactly one complete non-negative in-range `({cpu: N | mem: N})` line. Print `Measured cpu=N memory=N\n` and exit 0. Every other state must print `Uncosted reason=<stable reason>\n` and exit 1. A cost-looking line from a failing process is still `Uncosted`. Partial, malformed, duplicate, negative, overflow, missing executable, timeout, output-limit, temp-write, and cleanup failures must remain honest. Do not use `Sys.command` or interpolate the fixture into shell syntax.
+5. `cost` invokes PluC without a shell through the accepted shared
+`Cabol_backend.Pluc_process.run_contained` route used by OX-G07A. Apply the fixture ScriptContext as
+`(con data ...)`. A result is measured only when the child exits 0, does not
+time out or exceed its output cap, and emits exactly one complete strictly
+positive in-range `({cpu: N | mem: N})` line. Print
+`Measured cpu=N memory=N\n` and exit 0. Every other state must print
+`Uncosted reason=<stable reason>\n` and exit 1. A cost-looking line from a
+failing process is still `Uncosted`. Partial, malformed, duplicate, zero, negative,
+overflow, missing executable, timeout, output-limit, temp-write, and cleanup
+failures must remain honest. Do not use `Sys.command` or interpolate the
+fixture into shell syntax.
 6. Ensure temp files and descriptors are cleaned on every path. If cleanup fails, do not claim `Measured`. Bound process runtime and captured output with the existing hard maximums; environment overrides may only reduce those caps, never raise them.
 7. Keep the fixture schema small and strict. Use this envelope, with no missing, duplicate, or unknown keys:
 
@@ -60,7 +73,10 @@ The `script_context` value uses strict Plutus Data JSON with exactly one constru
 - `{"map": [{"k": DATA, "v": DATA}, ...]}`
 
 Integers must remain arbitrary precision until the target type requires otherwise. Reject floats/exponents, tuple/variant extensions, comments, trailing commas, multiple top-level values, control characters, invalid UTF-8, invalid `\\uXXXX`, lone/misordered surrogates, bad hex, and all schema ambiguity. Accept correct Unicode escapes, including a valid surrogate pair, and ordinary valid UTF-8 strings. Do not silently normalize malformed JSON.
-8. Validate the outer ScriptContext and TxInfo structural shape needed by these live routes, but do not tighten or invent ScriptInfo-purpose tag validation. That purpose decoder remains behind a separate approval gate at this base. Reject a fixture whose envelope flagship does not match the CLI flagship.
+8. Validate the outer ScriptContext and TxInfo structural shape needed by these
+live routes. Preserve and use the accepted S-02 canonical-Spending tag/arity
+guard. Do not broaden purpose support or change that policy. Reject a fixture
+whose envelope flagship does not match the CLI flagship.
 9. Diagnostics must be stable, command-qualified, and located at the fixture file. Use a compact `KARD-K2-E...` family if useful. Never print an internal exception/backtrace. Source/compile errors retain their current diagnostic quality after a valid fixture.
 10. Concurrency must remain deterministic and free of global mutable state.
 
@@ -82,7 +98,9 @@ Add focused tests for at least:
 - the exact same retained artifact passed to PluC for positive/negative fixtures of one flagship (capture and fingerprint artifact input; only the Data arg may differ);
 - invalid fixture dominance before malformed source and before any child launch;
 - duplicate/unknown/missing JSON fields; strict RFC 8259 boundary; valid UTF-8 and Unicode escapes/surrogate pair; invalid escapes/surrogates;
-- cost process nonzero-with-cost-line, malformed/duplicate/partial/overflow cost, timeout, flood, missing executable, temp/cleanup failure;
+- cost process nonzero-with-cost-line, malformed/duplicate/partial/zero/
+  negative/overflow cost, timeout, flood, missing executable, temp/cleanup
+  failure;
 - fixture/CLI flagship mismatch and malformed ScriptContext/TxInfo outer shape;
 - deterministic parallel invocations.
 
