@@ -83,7 +83,17 @@ Status markers:
   clean-install gate links `cabol.midnight` from external bytecode and native
   consumers. The other 15 installed Midnight modules remain open; do not hide
   or narrow their large inferred surfaces without a separate compatibility
-  review.
+  review. That review now accounts for all 15 and proves that Dune installs
+  and the generated wrapper re-exports every one. Their inferred signatures
+  total 14,550 lines/540,693 bytes. Five are genuine retained seams:
+  `Midnight_ir`, `Backend`, `Direct_zkir_emit`, `Input_adapter`, and
+  `Replay_file`. The other ten `Direct_zkir_*` stage modules are pipeline
+  detail used outside the library mainly by the LSP preview assembly. The
+  recommended breaking migration adds one `Backend.preview_bundle` facade,
+  migrates the LSP and behavior tests, then makes those ten stage modules
+  private while preserving the complete APIs of the five retained seams.
+  Exact full `.mli` files are the only non-breaking alternative. User
+  approval is required before the recommended removal of installed aliases.
 - [x] **OX-B02 — process-global name supplies.** Backend compilation of an
   already-built CPS program is serialized and has concurrent determinism
   coverage, but source AST-to-CPS transformation happens before that mutex and
@@ -458,6 +468,11 @@ packets can be prepared first.
   additive namespaces and compatibility gates exist; retain optional `END IF`
   on the legacy surface because canonical syntax is already strict.
 - [ ] Blaster installed API narrowing to a small explicit `.mli` (OX-B03).
+- [ ] Midnight API migration: retain `Midnight_ir`, `Backend`,
+  `Direct_zkir_emit`, `Input_adapter`, and `Replay_file`; add
+  `Backend.preview_bundle`; migrate the LSP; make the ten reviewed
+  `Direct_zkir_*` stage modules private (OX-B01). Exact complete interfaces
+  for all 15 remain the non-breaking alternative.
 - [ ] Fail closed on the seven verified ill-typed core CABOL warning paths
   while retaining intentional compatibility warnings (OX-D03).
 - [ ] Any explicit acceptance that a report-listed missing capability remains
