@@ -43,6 +43,9 @@ run_bounded sh -c 'git -C "$1" archive --format=tar HEAD | tar -xf - -C "$2"' \
 run_bounded cp -- "$repo_root"/src/common/*.ml "$private_root/src/common/"
 run_bounded cp -- "$repo_root"/src/common/*.mli "$private_root/src/common/"
 run_bounded cp -- "$repo_root/src/common/dune" "$private_root/src/common/dune"
+run_bounded cp -- "$repo_root"/src/cps/*.ml "$private_root/src/cps/"
+run_bounded cp -- "$repo_root"/src/cps/*.mli "$private_root/src/cps/"
+run_bounded cp -- "$repo_root/src/cps/dune" "$private_root/src/cps/dune"
 run_bounded cp -- "$repo_root"/src/uplc/*.ml "$private_root/src/uplc/"
 run_bounded cp -- "$repo_root"/src/uplc/*.mli "$private_root/src/uplc/"
 run_bounded cp -- "$repo_root/src/uplc/dune" "$private_root/src/uplc/dune"
@@ -53,6 +56,15 @@ for public_module in \
   optimization_level plutus_v3 sha256 type_expansion
 do
   test -f "$private_root/src/common/${public_module}.mli"
+done
+for public_module in \
+  add_locations_enhanced cps_ast cps_pp cps_validator desugar field_analysis \
+  field_resolver optimize redefines_types redefines_utils transform \
+  transform_context transform_error transform_evaluate transform_expr \
+  transform_perf transform_perform transform_utils transform_v3_helpers \
+  transform_validate
+do
+  test -f "$private_root/src/cps/${public_module}.mli"
 done
 for public_module in \
   codegen_textual cse list_helpers optimize position_tracker \
@@ -71,6 +83,16 @@ printf '%s\n' \
   '  ignore (Cabol_common.Optimization_level.to_string Cabol_common.Optimization_level.default);' \
   '  ignore Cabol_common.Plutus_v3.TxInfo.mint;' \
   '  ignore Cabol_common.Type_expansion.expand_program;' \
+  '  ignore Cabol_cps.Desugar.desugar_program;' \
+  '  ignore Cabol_cps.Optimize.optimize_at_level;' \
+  '  let (_ : Cabol_cps.Redefines_types.redefines_info option) = None in' \
+  '  ignore (Cabol_cps.Redefines_utils.pic_length "9(4)");' \
+  '  ignore Cabol_cps.Transform_context.empty_context;' \
+  '  ignore Cabol_cps.Transform_evaluate.transform_evaluate;' \
+  '  ignore Cabol_cps.Transform_expr.transform_operand;' \
+  '  ignore Cabol_cps.Transform_perform.perform_marker_prefix;' \
+  '  ignore (Cabol_cps.Transform_v3_helpers.txinfo_field_data_cache_var 0);' \
+  '  ignore Cabol_cps.Transform_validate.transform_validate;' \
   '  let unit_term = Cabol_uplc.Uplc_ast.Constant Cabol_uplc.Uplc_ast.Unit in' \
   '  let unit_program = Cabol_uplc.Uplc_ast.mk_program ~version:(1, 1, 0) unit_term in' \
   '  ignore Cabol_uplc.Codegen_textual.plutus_v3_uplc_version;' \
@@ -138,14 +160,14 @@ test "$ambient_common_real" != "$common_real"
 
 echo "Compiling and linking external bytecode consumer..."
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
-  -package cabol.common,cabol.uplc -linkpkg -o "$bytecode" "$consumer"
+  -package cabol.common,cabol.cps,cabol.uplc -linkpkg -o "$bytecode" "$consumer"
 bytecode_output="$(run_bounded "$bytecode")"
 echo "Bytecode consumer output: $bytecode_output"
 test "$bytecode_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
 
 echo "Compiling and linking external native consumer..."
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlopt \
-  -package cabol.common,cabol.uplc -linkpkg -o "$native" "$consumer"
+  -package cabol.common,cabol.cps,cabol.uplc -linkpkg -o "$native" "$consumer"
 native_output="$(run_bounded "$native")"
 echo "Native consumer output: $native_output"
 test "$native_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
@@ -172,7 +194,7 @@ run_bounded cp -- "$mutated_meta" "$meta"
 mutation_log="$workdir/mutated-meta-link.log"
 mutation_status=0
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
-  -package cabol.common,cabol.uplc -linkpkg -o "$workdir/mutated.byte" "$consumer" \
+  -package cabol.common,cabol.cps,cabol.uplc -linkpkg -o "$workdir/mutated.byte" "$consumer" \
   > "$mutation_log" 2>&1 || mutation_status=$?
 echo "Mutated META bytecode link exit: $mutation_status"
 test "$mutation_status" -gt 0
@@ -182,4 +204,4 @@ grep -Eq 'Digestif|digestif' "$mutation_log"
 run_bounded cp -- "$meta_backup" "$meta"
 meta_backup=""
 
-echo 'CABOL common/UPLC findlib bytecode/native link check passed.'
+echo 'CABOL common/CPS/UPLC findlib bytecode/native link check passed.'

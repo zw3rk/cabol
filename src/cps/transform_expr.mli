@@ -1,0 +1,69 @@
+(** Explicit compatibility interface for {!module:Transform_expr}. *)
+
+module Error = Transform_error
+module Utils = Transform_utils
+val fresh_var : string -> Cps_ast.var
+val fresh_cont : string -> Cps_ast.cont
+val mk_var : Cps_ast.var -> Cps_ast.term
+val mk_value : Cps_ast.value -> Cps_ast.term
+val is_empty_literal_operand : Cabol_common.Ast.operand -> bool
+val same_ident : string -> string -> bool
+val bind_primop :
+  Cps_ast.primop ->
+  Cps_ast.term list ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val select_from_cached_fields :
+  Cps_ast.term -> int list -> Cps_ast.term
+val cached_linkage_field_access :
+  Transform_context.context ->
+  Field_resolver.resolution_result -> Cps_ast.term option
+val field_access_from_result :
+  Transform_context.context ->
+  Field_resolver.resolution_result -> Cps_ast.term
+type occurs_shape = OccursList | OccursMap | OccursMap2
+val classify_occurs_group :
+  Transform_context.context -> string -> occurs_shape
+val generate_numeric_extraction :
+  Cps_ast.term -> int -> int -> Cps_ast.term
+val find_pic :
+  Transform_context.context ->
+  string -> Cabol_common.Ast.picture_string option
+val transform_identifier :
+  Transform_context.context ->
+  Cabol_common.Ast.identifier -> Cps_ast.term
+val transform_operand :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cps_ast.term
+val transform_arith_op :
+  Cabol_common.Ast.arithmetic_op -> Cps_ast.primop
+val is_linkage_field_expr :
+  Transform_context.context ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> bool
+val is_bytestring_expr :
+  Transform_context.context ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> bool
+val is_txoutref_data_expr :
+  Transform_context.context ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> bool
+val maybe_unwrap_int :
+  bool ->
+  Cps_ast.var ->
+  (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+val maybe_unwrap_bs :
+  bool ->
+  Cps_ast.var ->
+  (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+val lift_operand_to_data :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cps_ast.term
+val transform_arith_expr :
+  Transform_context.context ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  Cps_ast.term
+val cond_contains_walker :
+  Transform_context.context ->
+  Cabol_common.Ast.identifier ->
+  Cps_ast.term -> Cps_ast.term
+val transform_condition :
+  Transform_context.context ->
+  Cabol_common.Ast.condition Cabol_common.Ast.node -> Cps_ast.term

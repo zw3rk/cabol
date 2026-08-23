@@ -1,0 +1,364 @@
+(** Explicit compatibility interface for {!module:Transform_v3_helpers}. *)
+
+module Utils = Transform_utils
+val fresh_var : string -> Cps_ast.var
+val fresh_cont : string -> Cps_ast.cont
+val bind_primop :
+  Cps_ast.primop ->
+  Cps_ast.term list ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val validate_exact_list :
+  from_var:Cps_ast.var ->
+  expected:int ->
+  reject:string -> Cps_ast.term -> Cps_ast.term
+val validate_exact_list_with_fields :
+  from_var:Cps_ast.var ->
+  expected:int ->
+  fields:(int * Cps_ast.var) list ->
+  reject:string -> Cps_ast.term -> Cps_ast.term
+val access_field_at :
+  Cps_ast.var ->
+  int ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val find_txinfo_var : Transform_context.context -> string
+val unpack_constr_fields :
+  Cps_ast.var ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val extract_txinfo_field :
+  Cps_ast.var ->
+  int ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val txinfo_field_data_cache_var : int -> string
+val txinfo_field_list_cache_var : int -> string
+val cached_txinfo_field :
+  Transform_context.context ->
+  int -> Transform_context.txinfo_field_cache option
+val cached_txinfo_list :
+  Transform_context.context ->
+  int -> Transform_context.txinfo_list_cache option
+val extract_txinfo_field_cached :
+  Transform_context.context ->
+  Cps_ast.var ->
+  int ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val cached_indexed_value_pair_list :
+  Transform_context.context ->
+  int -> int -> Transform_context.indexed_value_pair_cache option
+val cached_indexed_txout_fields :
+  Transform_context.context ->
+  int -> int -> Transform_context.indexed_txout_fields_cache option
+val with_txinfo_list_field :
+  Transform_context.context ->
+  Cps_ast.var ->
+  int ->
+  Cps_ast.var ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val construct_script_credential :
+  Cps_ast.var ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val cached_script_credential :
+  Transform_context.context ->
+  Cps_ast.term ->
+  Transform_context.script_credential_cache option
+val replace_var_ref :
+  Cps_ast.var ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val with_script_credential :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  hash_var:Cps_ast.var ->
+  script_cred:Cps_ast.var ->
+  Cps_ast.term -> Cps_ast.term
+val script_credential_equals :
+  Cps_ast.var ->
+  Cps_ast.var ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val with_ada_data :
+  Transform_context.context ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val txinfo_field_is_cache_candidate : int -> int -> bool
+val txinfo_field_is_list_cache_candidate : int -> bool
+val count_signatures_in_lookup :
+  Transform_context.context ->
+  (Cps_ast.term * Cps_ast.term) list ->
+  Cps_ast.term
+val find_field_index :
+  ('a * 'b * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  string -> int option
+val txinfo_occurs_bound :
+  ('a * 'b * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  int -> Cabol_common.Ast.integer option
+val linkage_occurs_bound_by_name :
+  ('a * 'b * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  string list -> Cabol_common.Ast.integer option
+val output_value_map_bounds :
+  ('a * 'b * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  (Cabol_common.Ast.integer * Cabol_common.Ast.integer) option
+val input_value_map_bounds :
+  ('a * 'b * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  (Cabol_common.Ast.integer * Cabol_common.Ast.integer) option
+val mint_value_map_bounds :
+  ('a * 'b * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  (Cabol_common.Ast.integer * Cabol_common.Ast.integer) option
+val txinfo_field_caches_for_linkage_records :
+  ('a * 'b * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  Transform_context.txinfo_field_cache list
+val txinfo_list_caches_for_field_caches :
+  Transform_context.txinfo_field_cache list ->
+  Transform_context.txinfo_list_cache list
+val with_iter_list :
+  Transform_context.context ->
+  Cabol_common.Ast.identifier ->
+  (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+val bind_pair_lookup :
+  Cps_ast.var ->
+  Cps_ast.term ->
+  Cps_ast.var ->
+  Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+val value_of_asset_lookup :
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term ->
+  Cps_ast.term -> Cps_ast.term
+val bounded_value_of_asset_lookup :
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term ->
+  policy_limit:int ->
+  token_limit:int -> Cps_ast.term -> Cps_ast.term
+val bounded_asset_lookup_key :
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term ->
+  policy_limit:'a ->
+  token_limit:'b ->
+  (Cps_ast.var * Cps_ast.var * 'a * 'b) option
+val cached_bounded_asset_lookup_fn :
+  Transform_context.context ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term ->
+  policy_limit:int ->
+  token_limit:int ->
+  Transform_context.bounded_asset_lookup_fn_cache option
+val bounded_value_of_asset_lookup_lambda :
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term ->
+  policy_limit:int -> token_limit:int -> Cps_ast.term
+val bounded_or_cached_value_of_asset_lookup :
+  Transform_context.context ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term ->
+  policy_limit:int ->
+  token_limit:int -> Cps_ast.term -> Cps_ast.term
+val lovelace_of_value_pairs_lookup :
+  ada_data_term:Cps_ast.term ->
+  Cps_ast.term -> Cps_ast.term
+val outputs_txout_fields_uncached :
+  Transform_context.context -> int -> Cps_ast.term
+val outputs_txout_fields :
+  Transform_context.context -> int -> Cps_ast.term
+val outputs_value_pair_list_uncached :
+  Transform_context.context -> int -> Cps_ast.term
+val outputs_value_pair_list :
+  Transform_context.context -> int -> Cps_ast.term
+val output_lovelace_value_at_index_lookup :
+  Transform_context.context -> int -> Cps_ast.term
+val output_asset_value_at_index_lookup :
+  Transform_context.context ->
+  int ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val inputs_txout_fields_uncached :
+  Transform_context.context -> int -> Cps_ast.term
+val inputs_txout_fields :
+  Transform_context.context -> int -> Cps_ast.term
+val inputs_value_pair_list_uncached :
+  Transform_context.context -> int -> Cps_ast.term
+val inputs_value_pair_list :
+  Transform_context.context -> int -> Cps_ast.term
+val indexed_value_pair_list_uncached :
+  Transform_context.context -> int -> int -> Cps_ast.term
+val indexed_txout_fields_uncached :
+  Transform_context.context -> int -> int -> Cps_ast.term
+val input_lovelace_value_at_index_lookup :
+  Transform_context.context -> int -> Cps_ast.term
+val input_asset_value_at_index_lookup :
+  Transform_context.context ->
+  int ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val mint_value_pair_list :
+  Transform_context.context -> Cps_ast.term
+val mint_asset_value_lookup :
+  Transform_context.context ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val value_paid_to_pubkey_lookup :
+  Transform_context.context ->
+  pkh_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val bounded_count_inputs_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> int -> Cps_ast.term
+val bounded_inputs_at_script_count_is_limit_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> int -> Cps_ast.term
+val input_zero_at_script_exact_one_guard_with_fields :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  fields_var:Cps_ast.var ->
+  success_term:Cps_ast.term ->
+  failure_term:Cps_ast.term -> Cps_ast.term
+val bounded_inputs_at_script_count_equals_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  expected:int -> int -> Cps_ast.term
+val bounded_two_inputs_at_script_count_one_status_lookup :
+  Transform_context.context ->
+  first_hash_data_term:Cps_ast.term ->
+  second_hash_data_term:Cps_ast.term -> Cps_ast.term
+val bounded_two_inputs_at_script_count_one_value_status_lookup :
+  Transform_context.context ->
+  first_hash_data_term:Cps_ast.term ->
+  second_hash_data_term:Cps_ast.term ->
+  value_for_first:bool ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term ->
+  expected:int -> Cps_ast.term
+val count_inputs_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> Cps_ast.term
+val sum_input_value_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val bounded_sum_input_lovelace_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> int -> Cps_ast.term
+val bounded_sum_input_value_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> int -> Cps_ast.term
+val bound_effective_endpoint :
+  bound_fields:Cps_ast.var ->
+  prefix:string ->
+  value_var:Cps_ast.var ->
+  dir:int ->
+  (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+val valid_from_lookup :
+  Transform_context.context -> Cps_ast.term
+val valid_to_lookup :
+  Transform_context.context -> Cps_ast.term
+val value_spent_of_asset_lookup :
+  Transform_context.context ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val bounded_read_input_datum_field_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  field_idx:int ->
+  unwrap_op:Cps_ast.primop option -> int -> Cps_ast.term
+val read_input_datum_field_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  field_idx:int ->
+  unwrap_op:Cps_ast.primop option -> Cps_ast.term
+val bounded_read_reference_input_datum_field_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  field_idx:int ->
+  unwrap_op:Cps_ast.primop option -> int -> Cps_ast.term
+val read_reference_input_datum_field_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  field_idx:int ->
+  unwrap_op:Cps_ast.primop option -> Cps_ast.term
+val bounded_count_outputs_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> int -> Cps_ast.term
+val count_outputs_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> Cps_ast.term
+val bounded_outputs_at_script_count_is_limit_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> int -> Cps_ast.term
+val output_zero_at_script_exact_one_guard_with_fields :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  fields_var:Cps_ast.var ->
+  success_term:Cps_ast.term ->
+  failure_term:Cps_ast.term -> Cps_ast.term
+val bounded_outputs_at_script_count_equals_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  expected:int -> int -> Cps_ast.term
+val bounded_count_outputs_at_address_lovelace_at_least_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term ->
+  minimum_term:Cps_ast.term -> int -> Cps_ast.term
+val count_outputs_at_address_lovelace_at_least_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term ->
+  minimum_term:Cps_ast.term -> Cps_ast.term
+val bounded_outputs_at_address_lovelace_at_least_exists_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term ->
+  minimum_term:Cps_ast.term -> int -> Cps_ast.term
+val count_inputs_at_address_lovelace_at_least_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term ->
+  minimum_term:Cps_ast.term -> Cps_ast.term
+val sum_output_value_at_address_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val bounded_sum_output_value_at_address_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> int -> Cps_ast.term
+val sum_output_lovelace_at_address_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term -> Cps_ast.term
+val bounded_sum_output_lovelace_at_address_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term -> int -> Cps_ast.term
+val sum_input_value_at_address_lookup :
+  Transform_context.context ->
+  address_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val sum_output_value_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val bounded_sum_output_lovelace_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> int -> Cps_ast.term
+val bounded_single_output_lovelace_at_script_equals_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  expected_term:Cps_ast.term -> int -> Cps_ast.term
+val bounded_sum_output_value_at_script_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> int -> Cps_ast.term
+val bounded_outputs_at_script_count_one_value_status_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term ->
+  expected:int -> int -> Cps_ast.term
+val bounded_read_output_datum_field_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  field_idx:int ->
+  unwrap_op:Cps_ast.primop option -> int -> Cps_ast.term
+val read_output_datum_field_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  field_idx:int ->
+  unwrap_op:Cps_ast.primop option -> Cps_ast.term
