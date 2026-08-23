@@ -243,9 +243,12 @@ Status markers:
   remote URL and explicit push permission, add it, push all required refs, and
   verify fetchability. The verified local bundle is a safety net, not an
   off-machine remote. The refreshed complete
-  `../cabol-full-backup-20260824.bundle` passes `git bundle verify` and pins
-  `master` at `8733b536` together with the four preserved Midnight heads and
-  their archive/qualification tags.
+  `../cabol-full-backup-20260824-fd17ec6a.bundle` passes
+  `git bundle verify` and pins `master` at `fd17ec6a` together with the four
+  preserved Midnight heads and their archive/qualification tags. Its SHA-256
+  is `102092818e2fa3df3684084ee6c086a3c7a8660d28bf88d9edf4d461b3a657f7`.
+  A fetch into an empty bare repository reconstructed current `master`, all
+  four Midnight heads, and all four disposition tags exactly.
 - [x] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
