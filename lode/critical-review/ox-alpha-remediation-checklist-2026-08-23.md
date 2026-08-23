@@ -173,7 +173,17 @@ Status markers:
   the bounded product gate, plus approval to narrow the installed inferred
   API. The measured repository API is one abstract proof-profile type plus 20
   generator/scaffold functions; the proposed `.mli` hides the hundreds of
-  inferred lowering helpers while preserving every in-repository caller.
+  inferred lowering helpers while preserving every in-repository caller. The
+  current `BLASTER_LAKE_PREP_CEK=1` result is performance/proof-closure
+  evidence only. No independent differential currently proves each
+  specialized `applied_*.prop` equal to direct upstream
+  `cekExecuteProgram`/`runSteps`, and
+  `scripts/test_blaster_prep_cek_patch.sh` checks worklist structure only.
+  Keep PREP_CEK experimental and non-default. Qualification requires a green
+  upstream-oracle differential, a killed semantic mutant, and the exact
+  bounded 24-case profile/cap matrix. Those finite tests are not a universal
+  equivalence proof, so explicit user approval is still required. Installed-
+  API narrowing approval is separate.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
   UPLC and sourcemap goldens. Codegen now resolves source names through an
@@ -247,8 +257,9 @@ Status markers:
   `git bundle verify` and pins `master` at `fd17ec6a` together with the four
   preserved Midnight heads and their archive/qualification tags. Its SHA-256
   is `102092818e2fa3df3684084ee6c086a3c7a8660d28bf88d9edf4d461b3a657f7`.
-  A fetch into an empty bare repository reconstructed current `master`, all
-  four Midnight heads, and all four disposition tags exactly.
+  A fetch into an empty bare repository reconstructed that bundled `master`,
+  all four Midnight heads, and all four disposition tags exactly. Later local
+  remediation commits are not represented by this checkpoint bundle.
 - [x] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
