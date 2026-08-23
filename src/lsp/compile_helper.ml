@@ -746,34 +746,22 @@ let compile_to_uplc ~filename content : (ok, error) result =
     if program.environment.node.compiler_target <> Cabol_common.Ast.CardanoUplcV3
     then Error (Target_error cardano_required_error)
     else begin
-      (* Reset global counters so two LSP requests in the same session
-         produce identical names. Matches [Cabol.reset_all_counters].
-         [compile_from_cps] also resets; transform still needs a clean
-         slate for [fresh_var_locs] before we snapshot them. *)
-      Cabol_cps.Transform_utils.reset_var_counter ();
-      Cabol_uplc.Uplc_ast.reset_names ();
-      Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
+      (* The shared compiler-state lock serializes AST-to-CPS reset/location
+         capture against the backend's UPLC/span/name reset and compilation. *)
       (try
-         let cps_prog = Cabol_cps.Transform.transform_program program in
+         let cps_prog, synthetic_loc_map =
+           Cabol_cps.Transform.transform_program_with_locations program
+         in
          let field_info =
            Cabol_cps.Field_analysis.analyze_program program cps_prog
          in
-         (* Same split decl/use loc map + synthetic names as CLI (GAP-L10).
-            Snapshot before [compile_from_cps] clears [fresh_var_locs]. *)
+         (* Same split declaration/use map + owned synthetic snapshot as CLI. *)
          let decl_locs, use_locs =
            Cabol_cps.Add_locations_enhanced.build_split_loc_map program
          in
-         let synthetic_loc_map =
-           Hashtbl.fold
-             (fun k v acc -> (k, v) :: acc)
-             Cabol_cps.Transform_utils.fresh_var_locs []
-         in
          let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
          let use_site_names =
-           let from_use = List.map fst use_locs in
-           Hashtbl.fold
-             (fun k _ acc -> k :: acc)
-             Cabol_cps.Transform_utils.fresh_var_locs from_use
+           List.map fst use_locs @ List.map fst synthetic_loc_map
          in
          let source_map_locs : Cabol_backend.Backend_input.source_map_locs =
            {

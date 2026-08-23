@@ -215,7 +215,11 @@ type term =
   second frontends should **prefer primops** and avoid `TSelect`.
 
 CABOL→CPS: `Transform.transform_program : Ast.program → Cps_ast.program`
-(large, CABOL-specific: preamble, SELECT, MOVE, INSPECT, etc.).
+(large, CABOL-specific: preamble, SELECT, MOVE, INSPECT, etc.). Source-map
+callers use `transform_program_with_locations`, which returns an owned
+synthetic-location snapshot. The CABOL transform and `compile_from_cps` share
+one process-wide lock because their name supplies remain mutable; public
+source compilation is Domain-safe by serialization, not parallel execution.
 
 ### 4.3 UPLC IR (`cabol.uplc` / `src/uplc/uplc_ast.mli`)
 

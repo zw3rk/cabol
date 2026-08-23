@@ -226,15 +226,12 @@ let compile c =
         | paragraph :: _ -> paragraph.loc
         | [] -> program.procedure.loc
       in
-      let cps = Cabol_cps.Transform.transform_program program in
+      let cps, synthetic_loc_map =
+        Cabol_cps.Transform.transform_program_with_locations program
+      in
       let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
       let decl_locs, use_locs =
         Cabol_cps.Add_locations_enhanced.build_split_loc_map program
-      in
-      let synthetic_loc_map =
-        Hashtbl.fold
-          (fun name loc acc -> (name, loc) :: acc)
-          Cabol_cps.Transform_utils.fresh_var_locs []
       in
       let synthetic_names = List.map fst synthetic_loc_map in
       let source_map_locs =

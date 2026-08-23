@@ -2,13 +2,6 @@
 
 open Cli_args
 
-(** Reset all global counters per file so batch output is deterministic
-    and matches standalone [cabol compile]. *)
-let reset_all_counters () =
-  Cabol_cps.Transform_utils.reset_var_counter ();
-  Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
-  Cabol_uplc.Uplc_ast.reset_names ()
-
 let chop_extension_or_identity path =
   try Filename.chop_extension path with Invalid_argument _ -> path
 
@@ -65,28 +58,18 @@ let validate_for_batch file program =
         print_type_warnings (Cabol_validation.Type_checker.check_program program);
         Ok ())
 
-let build_source_map_locs ~program ~output_file :
+let build_source_map_locs ~program ~synthetic_loc_map ~output_file :
     Cabol_backend.Backend_input.source_map_locs =
   let decl_locs, use_locs =
     Cabol_cps.Add_locations_enhanced.build_split_loc_map program
   in
-  let synthetic_loc_map =
-    Hashtbl.fold
-      (fun k v acc -> (k, v) :: acc)
-      Cabol_cps.Transform_utils.fresh_var_locs []
-  in
   let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
-  let use_site_names =
-    let from_use = List.map fst use_locs in
-    Hashtbl.fold
-      (fun k _ acc -> k :: acc)
-      Cabol_cps.Transform_utils.fresh_var_locs from_use
-  in
+  let use_site_names = List.map fst use_locs @ List.map fst synthetic_loc_map in
   { loc_map; use_locs; use_site_names; output_file }
 
 let compile_cardano_file (opts : compile_options) file output_file program =
-  let cps_prog =
-    try Cabol_cps.Transform.transform_program program with
+  let cps_prog, synthetic_loc_map =
+    try Cabol_cps.Transform.transform_program_with_locations program with
     | Cabol_cps.Transform_error.Error err ->
         Printf.eprintf "CPS transformation error in %s: %s\n" file
           (Cabol_cps.Transform_error.to_string err);
@@ -97,7 +80,7 @@ let compile_cardano_file (opts : compile_options) file output_file program =
   in
   let source_map_locs =
     if opts.source_map then
-      Some (build_source_map_locs ~program ~output_file)
+      Some (build_source_map_locs ~program ~synthetic_loc_map ~output_file)
     else None
   in
   let input : Cabol_backend.Backend_input.t =
@@ -197,7 +180,6 @@ let compile_file_to (compile_opts : compile_options) file output_file =
   in
 
   try
-    reset_all_counters ();
     match Cabol_parser.Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
     | Ok program -> (
         match validate_for_batch file program with

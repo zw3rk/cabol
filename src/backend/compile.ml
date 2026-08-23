@@ -21,13 +21,11 @@ type compile_outcome = {
 (** Name/span supplies remain process-global today
     ([Transform_utils.var_counter], [Uplc_ast.name_counter],
     [Span_tree_enhanced.span_counter]). True per-call supplies need a
-    CPS/UPLC threading redesign. Interim safety: one [Mutex] serializes
-    every [compile_from_cps] body so concurrent calls cannot interleave
-    [reset] with [fresh_*] increments mid-flight.
+    CPS/UPLC threading redesign. Interim safety: the shared compiler-state
+    lock serializes every [compile_from_cps] body and every AST-to-CPS
+    transform so a reset cannot interleave with [fresh_*] increments.
 
     See [lode/language-family/m2/glm-wave3/NAME-SUPPLY-IMPL.md]. *)
-let compile_mutex = Mutex.create ()
-
 let reset_per_call_state () =
   Transform_utils.reset_var_counter ();
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
@@ -239,7 +237,8 @@ let outcome_ok ~(artifacts : Backend_artifacts.t)
 (* Main entry                                                          *)
 (* ------------------------------------------------------------------ *)
 
-(** Unlocked body of [compile_from_cps]. Caller holds [compile_mutex]. *)
+(** Unlocked body of [compile_from_cps]. Caller holds the shared
+    [Transform_utils] compiler-state lock. *)
 let compile_from_cps_body (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   (* 0–1. Reset process-global name/span counters for this call. *)
@@ -441,7 +440,5 @@ let compile_from_cps (config : Backend_config.t) (input : Backend_input.t)
   (* Serialize concurrent in-process compiles so process-global name
      supplies are not interleaved. Unlock on every exit path (success
      or exception). Full per-call supplies remain a future redesign. *)
-  Mutex.lock compile_mutex;
-  Fun.protect
-    ~finally:(fun () -> Mutex.unlock compile_mutex)
+  Transform_utils.with_compiler_state_lock
     (fun () -> compile_from_cps_body config input)

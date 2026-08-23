@@ -355,6 +355,103 @@ let test_compile_concurrent_mutex_safety _ =
            (String.concat "; " (List.map Diagnostic.to_string a.diagnostics))
            (String.concat "; " (List.map Diagnostic.to_string b.diagnostics)))
 
+let source_pipeline_fixture = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CONCURRENT-SOURCE-PIPELINE.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC 9(5) VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 MINT-TRANSACTION.
+   10 SCR-MINTED FIELD-INDEX MINT OCCURS 2 TIMES.
+      15 SCR-MINTED-POLICY PIC X(28).
+      15 SCR-MINTED-NAME PIC X(32).
+      15 SCR-MINTED-QTY PIC S9(18) USAGE COMP-5.
+05 MINT-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    INSPECT SCR-MINTED TALLYING WS-COUNT
+        FOR ANY ASSET OF CURRENT-POLICY-ID.
+    IF WS-COUNT IS EQUAL TO 1
+       ACCEPT
+    ELSE
+       REJECT
+    END-IF.
+
+END CONTRACT CONCURRENT-SOURCE-PIPELINE.
+|}
+
+let compile_source_pipeline () =
+  let filename = "concurrent_source_pipeline.cabol" in
+  match Cabol_parser.Parse.parse_string ~filename source_pipeline_fixture with
+  | Error error ->
+      assert_failure (Cabol_parser.Parse.format_error error)
+  | Ok program ->
+      let cps, synthetic_loc_map =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let decl_locs, use_locs =
+        Add_locations_enhanced.build_split_loc_map program
+      in
+      let source_map_locs : Backend_input.source_map_locs =
+        {
+          loc_map = use_locs @ synthetic_loc_map @ decl_locs;
+          use_locs;
+          use_site_names =
+            List.map fst use_locs @ List.map fst synthetic_loc_map;
+          output_file = filename ^ ".uplc";
+        }
+      in
+      let input : Backend_input.t =
+        {
+          program = cps;
+          source_files =
+            [ { path = filename; content = Some source_pipeline_fixture } ];
+          field_strategy = Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = Some source_map_locs;
+        }
+      in
+      let config = { (default_config ()) with emit_source_map = true } in
+      Compile.compile_from_cps config input
+
+let test_full_source_pipeline_concurrent_determinism _ =
+  let baseline = compile_source_pipeline () in
+  assert_outcome_invariant ~label:"source pipeline baseline" baseline;
+  let domains = Array.init 8 (fun _ -> Domain.spawn compile_source_pipeline) in
+  let outcomes = Array.map Domain.join domains in
+  Array.iteri
+    (fun index outcome ->
+      assert_outcome_invariant
+        ~label:(Printf.sprintf "source pipeline domain %d" index) outcome;
+      match baseline.artifacts, outcome.artifacts with
+      | Some expected, Some actual ->
+          assert_equal
+            ~msg:(Printf.sprintf "domain %d UPLC identity" index)
+            expected.uplc_text actual.uplc_text;
+          assert_equal
+            ~msg:(Printf.sprintf "domain %d source-map identity" index)
+            expected.source_map_v3 actual.source_map_v3;
+          assert_equal
+            ~msg:(Printf.sprintf "domain %d fingerprint identity" index)
+            expected.build_fingerprint actual.build_fingerprint
+      | _ ->
+          assert_failure
+            (Printf.sprintf "source pipeline domain %d did not compile" index))
+    outcomes
+
 (* -------------------------------------------------------------------------- *)
 (* BE-009 MV — Eval_reference skeleton                                        *)
 (* -------------------------------------------------------------------------- *)
@@ -1953,6 +2050,8 @@ let suite =
          >:: test_compile_interleaved_determinism;
          "compile: concurrent Domain mutex safety"
          >:: test_compile_concurrent_mutex_safety;
+         "compile: full source pipeline concurrent determinism"
+         >:: test_full_source_pipeline_concurrent_determinism;
          "S-Z: positive arbitrary-precision integer reaches textual UPLC"
          >:: test_sz_integer_reaches_textual_uplc;
          "S-Z: negative arbitrary-precision integer reaches textual UPLC"

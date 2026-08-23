@@ -5434,7 +5434,8 @@ let wrap_select_stmts
   ) select_stmts body
 
 (** Main transformation function *)
-let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
+let transform_program_unlocked
+    (prog : Cabol_common.Ast.program) : Cps_ast.program =
   (* Reset fresh name generation. Counters live in Transform_utils;
      the old Cps_ast.{fresh_var,fresh_cont} pool was dead and got
      removed alongside its reset hooks. *)
@@ -5672,3 +5673,24 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     body = v3_body;
     var_encodings;
   }
+
+(** AST-to-CPS transformation still uses the process-global fresh-name and
+    source-location tables in [Transform_utils]. Serialize that complete
+    phase on the same lock as backend compilation, and copy its synthetic
+    location facts before releasing the lock.
+    Callers that emit a source map must use
+    [transform_program_with_locations] instead of reading the mutable table
+    after [transform_program] returns. *)
+let transform_program_with_locations prog =
+  Utils.with_compiler_state_lock
+    (fun () ->
+      let program = transform_program_unlocked prog in
+      let locations =
+        Hashtbl.fold
+          (fun name loc acc -> (name, loc) :: acc)
+          Utils.fresh_var_locs []
+      in
+      (program, locations))
+
+let transform_program prog =
+  fst (transform_program_with_locations prog)

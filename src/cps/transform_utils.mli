@@ -3,6 +3,12 @@
 open Cabol_common.Ast
 open Cps_ast
 
+(** Run an operation while holding the shared compiler-state lock. The
+    source transform and backend use this lock because both reset and consume
+    the same mutable fresh-name state. The callback must not acquire this lock
+    recursively. *)
+val with_compiler_state_lock : (unit -> 'a) -> 'a
+
 (** Generate fresh variable names *)
 val fresh_var : string -> var
 val fresh_cont : string -> cont
@@ -13,11 +19,10 @@ val reset_var_counter : unit -> unit
     [fresh_var_locs] for every synthetic name it mints. *)
 val current_stmt_loc : Cabol_common.Ast.loc option ref
 
-(** Side-table built up during CPS transformation: maps synthetic
-    fresh names to the source location of the statement that produced
-    them. Consumed by the sourcemap layer to give structural CPS
-    terms (lambdas, applications, fix combinators, etc.) a sensible
-    source position. *)
+(** Mutable side-table built during CPS transformation. Source-map callers
+    must consume the owned snapshot from
+    {!Transform.transform_program_with_locations}, not read this table after
+    a transform returns. *)
 val fresh_var_locs : (string, Cabol_common.Ast.loc) Hashtbl.t
 
 (** Names bound to raw Data values by

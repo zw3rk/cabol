@@ -6,6 +6,17 @@
 open Cabol_common.Ast
 open Cps_ast
 
+(** The AST-to-CPS transform and the CPS-to-UPLC backend share the mutable
+    name supply below. Keep both phases on one process-wide lock so a backend
+    reset cannot interleave with a concurrent source transform. *)
+let compiler_state_mutex = Mutex.create ()
+
+let with_compiler_state_lock body =
+  Mutex.lock compiler_state_mutex;
+  Fun.protect
+    ~finally:(fun () -> Mutex.unlock compiler_state_mutex)
+    body
+
 (** Generate fresh variable names *)
 let var_counter = ref 0
 
@@ -16,9 +27,9 @@ let var_counter = ref 0
     back to the statement that produced them. *)
 let current_stmt_loc : Cabol_common.Ast.loc option ref = ref None
 
-(** [name -> loc] side-table populated by [fresh_var]. Read by
-    [cabol.ml] to enrich the AST-derived loc_map with locations for
-    synthetic names that don't exist in the AST.
+(** [name -> loc] side-table populated by [fresh_var]. Copied by
+    [Transform.transform_program_with_locations] to enrich the AST-derived
+    loc_map with locations for synthetic names that don't exist in the AST.
 
     Reset alongside [reset_var_counter] between compilations. *)
 let fresh_var_locs : (string, Cabol_common.Ast.loc) Hashtbl.t =

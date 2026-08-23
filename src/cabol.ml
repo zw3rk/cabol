@@ -201,33 +201,22 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
         Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result);
       if Cabol_midnight.Backend.has_errors result then exit 1 else exit 0
 
-(** Reset all global counters to ensure deterministic output.
-    Without this, running multiple compilations in the same process
-    (e.g. batch mode) would produce divergent variable names. *)
-let reset_all_counters () =
-  Cabol_cps.Transform_utils.reset_var_counter ();
+(** Reset the supplies used by the two legacy direct UPLC routes below.
+    Backend compilation owns and resets these supplies under the shared
+    compiler-state lock. *)
+let reset_direct_uplc_counters () =
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ()
 
-(** Snapshot CABOL loc tables for [Backend_input] *after* AST→CPS and
-    *before* [compile_from_cps] (which clears [fresh_var_locs]). *)
-let build_source_map_locs ~program ~output_file :
+(** Combine the AST location tables with the owned synthetic-location snapshot
+    returned atomically by [Transform.transform_program_with_locations]. *)
+let build_source_map_locs ~program ~synthetic_loc_map ~output_file :
     Cabol_backend.Backend_input.source_map_locs =
   let decl_locs, use_locs =
     Cabol_cps.Add_locations_enhanced.build_split_loc_map program
   in
-  let synthetic_loc_map =
-    Hashtbl.fold
-      (fun k v acc -> (k, v) :: acc)
-      Cabol_cps.Transform_utils.fresh_var_locs []
-  in
   let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
-  let use_site_names =
-    let from_use = List.map fst use_locs in
-    Hashtbl.fold
-      (fun k _ acc -> k :: acc)
-      Cabol_cps.Transform_utils.fresh_var_locs from_use
-  in
+  let use_site_names = List.map fst use_locs @ List.map fst synthetic_loc_map in
   {
     loc_map;
     use_locs;
@@ -266,7 +255,7 @@ let backend_config_of_compile_opts (opts : Cli_args.compile_options) :
   }
 
 let transform_to_cps program =
-  try Cabol_cps.Transform.transform_program program with
+  try Cabol_cps.Transform.transform_program_with_locations program with
   | Cabol_cps.Transform_error.Error err ->
       Printf.eprintf "CPS transformation error: %s\n"
         (Cabol_cps.Transform_error.to_string err);
@@ -278,7 +267,7 @@ let transform_to_cps program =
 
 (** Cardano UPLC via [Cabol_backend.Compile.compile_from_cps] (Phase D). *)
 let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
-  let cps_prog = transform_to_cps program in
+  let cps_prog, synthetic_loc_map = transform_to_cps program in
   (* Field analysis needs the CABOL AST. Analyze on the post-transform
      program; [compile_from_cps] applies CPS opt once (avoid pre-opt
      here so we do not double-run / double-log the optimizer). Extra
@@ -292,7 +281,9 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
   in
   let source_map_locs =
     if opts.source_map then
-      Some (build_source_map_locs ~program ~output_file:output_file_for_map)
+      Some
+        (build_source_map_locs ~program ~synthetic_loc_map
+           ~output_file:output_file_for_map)
     else None
   in
   let input : Cabol_backend.Backend_input.t =
@@ -341,7 +332,6 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
       exit 0
 
 let compile_command (opts : Cli_args.compile_options) =
-  reset_all_counters ();
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
       (* Run semantic validation before compilation *)
@@ -484,7 +474,7 @@ let watch_command (opts : Cli_args.watch_options) =
 
 (** Run command: compile to UPLC, write to a temp file, invoke pluc on it. *)
 let run_command (opts : Cli_args.run_options) =
-  reset_all_counters ();
+  reset_direct_uplc_counters ();
   (* Compile the file to UPLC *)
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Error err ->
@@ -602,7 +592,7 @@ let replay_command (opts : Cli_args.replay_options) =
     exit 1
 
 let blueprint_command (opts : Cli_args.blueprint_options) =
-  reset_all_counters ();
+  reset_direct_uplc_counters ();
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Error err -> Parse.print_error err; exit 1
   | Ok program ->
@@ -746,7 +736,6 @@ let default_source_url () =
 let default_commit_hash () = git_output "rev-parse HEAD"
 
 let cip171_command (opts : Cli_args.cip171_options) =
-  reset_all_counters ();
   match Parse.parse_and_validate_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Error err -> Parse.print_error err; exit 1
   | Ok program ->

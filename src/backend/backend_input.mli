@@ -18,11 +18,11 @@ type source_file = {
 
 (** Precomputed name→loc tables for Source Map v3 emission.
 
-    Built by the frontend after AST→CPS (CABOL uses
-    [Add_locations_enhanced] + [Transform_utils.fresh_var_locs]). When
-    [None], [emit_source_map] still produces a map with empty tables
-    (CPS-span / unlocated). Callers must snapshot locs *before*
-    [compile_from_cps] (which resets [fresh_var_locs]). *)
+    Built by the frontend after AST→CPS (CABOL combines
+    [Add_locations_enhanced] with the owned snapshot returned by
+    [Transform.transform_program_with_locations]). When [None],
+    [emit_source_map] still produces a map with empty tables (CPS-span /
+    unlocated). *)
 type source_map_locs = {
   loc_map : (string * Cabol_common.Ast.loc) list;
   use_locs : (string * Cabol_common.Ast.loc) list;
