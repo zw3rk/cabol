@@ -100,7 +100,7 @@ Status markers:
 
 ## B. Repository and code-quality findings
 
-- [ ] **OX-B01 — module interfaces.** Add or justify the missing public seam
+- [x] **OX-B01 — module interfaces.** Add or justify the missing public seam
   interfaces noted by the review: backend 16/17, weak coverage in
   `cps`/`uplc`/`common`, and no Midnight interfaces. Verification must include
   installed-package consumers and warning-clean builds; do not add empty
@@ -112,24 +112,19 @@ Status markers:
   115 CALL/CPS cases, and all five V3 preamble groups pass. Backend is now
   17/17: the deprecated `Source_map_v3` compatibility module has an explicit
   interface that preserves the reader's type identity, and the clean-install
-  gate links that boundary in bytecode and native modes. Midnight now has
-  exact interfaces at four reviewed seams: CLI summary, compact generation,
-  scalar-field policy, and the frozen official external-contract decision.
-  Their signatures preserve the former inferred API, and the same
-  clean-install gate links `cabol.midnight` from external bytecode and native
-  consumers. The other 15 installed Midnight modules remain open; do not hide
-  or narrow their large inferred surfaces without a separate compatibility
-  review. That review now accounts for all 15 and proves that Dune installs
-  and the generated wrapper re-exports every one. Their inferred signatures
-  total 14,550 lines/540,693 bytes. Five are genuine retained seams:
-  `Midnight_ir`, `Backend`, `Direct_zkir_emit`, `Input_adapter`, and
-  `Replay_file`. The other ten `Direct_zkir_*` stage modules are pipeline
-  detail used outside the library mainly by the LSP preview assembly. The
-  recommended breaking migration adds one `Backend.preview_bundle` facade,
-  migrates the LSP and behavior tests, then makes those ten stage modules
-  private while preserving the complete APIs of the five retained seams.
-  Exact full `.mli` files are the only non-breaking alternative. User
-  approval is required before the recommended removal of installed aliases.
+  gate links that boundary in bytecode and native modes. Midnight is now
+  19/19. The 15 new complete interfaces select the non-breaking alternative:
+  they retain every installed module and exactly preserve the former inferred
+  surfaces. An independent OCaml 5.3 inference comparison matched all 15
+  normalized bodies byte-for-byte (14,550 lines/540,669 bytes). No Midnight
+  implementation or Dune module list changed, and the generated wrapper still
+  has exactly 19 canonical aliases. The private clean-install gate references
+  all 19 modules from external bytecode and native consumers; its poisoned
+  META negative fails as required. `dune build @install`,
+  `make test-common-findlib-link`, `make test-property-midnight`, and
+  `dune build @test/lsp/runtest` pass. The property gate replayed 118 proof
+  artifacts, 18 direct comparisons, and 122 invalid-model artifacts. Evidence:
+  `a0b61932`.
 - [x] **OX-B02 — process-global name supplies.** Backend compilation of an
   already-built CPS program is serialized and has concurrent determinism
   coverage, but source AST-to-CPS transformation happens before that mutex and
@@ -597,11 +592,10 @@ packets can be prepared first.
   `BLASTER_LAKE_PREP_CEK=1` path for use as the bounded product gate, or
   require another semantic-preserving fix for the default CTF-01 `Prepared`
   stall (OX-B03).
-- [ ] Midnight API migration: retain `Midnight_ir`, `Backend`,
-  `Direct_zkir_emit`, `Input_adapter`, and `Replay_file`; add
-  `Backend.preview_bundle`; migrate the LSP; make the ten reviewed
-  `Direct_zkir_*` stage modules private (OX-B01). Exact complete interfaces
-  for all 15 remain the non-breaking alternative.
+- [x] Midnight API migration was avoided through the documented non-breaking
+  alternative: exact complete interfaces now preserve all 15 formerly
+  inferred surfaces, and no installed alias was removed (OX-B01,
+  `a0b61932`).
 - [ ] Fail closed on the seven verified ill-typed core CABOL warning paths
   while retaining intentional compatibility warnings (OX-D03).
 - [ ] CardaLog aggregate boundary: ship an honest tested
