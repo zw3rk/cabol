@@ -2604,3 +2604,194 @@ module Cost_serialization_r4_internal = struct
 end
 
 module Cost_serialization_r4 = Cost_serialization_r4_internal
+
+module Publication_input_d3_internal = struct
+  module R2 = Artifact_receipt_r2
+  module R3 = Retained_vector_r3
+  module R4 = Cost_serialization_r4
+
+  type error_code =
+    | Receipt_mismatch
+    | Generation_mismatch
+    | Missing_r4_fact
+    | Duplicate_r4_fact
+    | Unexpected_r4_fact
+    | Vector_receipt_mismatch
+
+  type d3_input_error = {
+    d3_input_code : error_code;
+    d3_input_message : string;
+  }
+
+  type error = d3_input_error
+
+  let error_code error = error.d3_input_code
+  let error_message error = error.d3_input_message
+
+  let string_of_error_code = function
+    | Receipt_mismatch -> "receipt-mismatch"
+    | Generation_mismatch -> "generation-mismatch"
+    | Missing_r4_fact -> "missing-r4-fact"
+    | Duplicate_r4_fact -> "duplicate-r4-fact"
+    | Unexpected_r4_fact -> "unexpected-r4-fact"
+    | Vector_receipt_mismatch -> "vector-receipt-mismatch"
+
+  let d3_input_error code message =
+    Error { d3_input_code = code; d3_input_message = message }
+
+  let same_generation left right =
+    Sha256_hex.equal (R2.Generation.sha256 left) (R2.Generation.sha256 right)
+    && Bytes.equal
+         (R2.Generation.exact_bytes left)
+         (R2.Generation.exact_bytes right)
+
+  let same_receipt left right =
+    Identity.equal
+      (Route_authority.identity (R2.Accepted.authority left))
+      (Route_authority.identity (R2.Accepted.authority right))
+    && Sha256_hex.equal
+         (R2.Accepted.group_sha256 left)
+         (R2.Accepted.group_sha256 right)
+    && same_generation
+         (R2.Accepted.generation left)
+         (R2.Accepted.generation right)
+
+  let append_u64 buffer value =
+    let value = Int64.of_int value in
+    for index = 0 to 7 do
+      let shift = 56 - (8 * index) in
+      let byte = Int64.logand (Int64.shift_right_logical value shift) 0xffL in
+      Buffer.add_char buffer (Char.chr (Int64.to_int byte))
+    done
+
+  let append_part buffer tag value =
+    append_u64 buffer (String.length tag);
+    Buffer.add_string buffer tag;
+    append_u64 buffer (String.length value);
+    Buffer.add_string buffer value
+
+  let fact_id fact =
+    R3.Vector.id (R4.Accepted.vector fact)
+
+  let sort_facts facts =
+    Array.to_list facts
+    |> List.sort (fun left right ->
+           String.compare
+             (R3.Vector_id.to_string (fact_id left))
+             (R3.Vector_id.to_string (fact_id right)))
+    |> Array.of_list
+
+  let fact_root receipt complete facts =
+    let buffer = Buffer.create 1024 in
+    Buffer.add_string buffer "cabol.family.publication-input-d3/v1\000";
+    append_part buffer "artifact-group-sha256"
+      (Sha256_hex.to_string (R2.Accepted.group_sha256 receipt));
+    append_part buffer "generation-sha256"
+      (Sha256_hex.to_string
+         (R2.Generation.sha256 (R2.Accepted.generation receipt)));
+    append_part buffer "retained-vector-set-sha256"
+      (Sha256_hex.to_string (R3.Complete_set.sha256 complete));
+    Array.iter
+      (fun fact ->
+        let vector = R4.Accepted.vector fact in
+        append_part buffer "vector-id"
+          (R3.Vector_id.to_string (R3.Vector.id vector));
+        append_part buffer "vector-sha256"
+          (Sha256_hex.to_string (R3.Vector.sha256 vector));
+        append_part buffer "r4-sha256"
+          (Sha256_hex.to_string (R4.Accepted.sha256 fact)))
+      facts;
+    Option.get
+      (Sha256_hex.of_string
+         (Cabol_common.Sha256.hex_string (Buffer.contents buffer)))
+
+  type accepted = {
+    accepted_artifact_receipt : R2.Accepted.t;
+    accepted_retained_vectors : R3.Complete_set.t;
+    accepted_r4_facts : R4.Accepted.t array;
+    accepted_fact_root : Sha256_hex.t;
+  }
+
+  module Accepted = struct
+    type t = accepted
+
+    let artifact_receipt value = value.accepted_artifact_receipt
+    let retained_vectors value = value.accepted_retained_vectors
+    let r4_facts value = Array.copy value.accepted_r4_facts
+    let fact_root value = value.accepted_fact_root
+  end
+
+  let seal receipt complete facts =
+    let complete_receipt = R3.Complete_set.artifact_receipt complete in
+    if not (same_receipt receipt complete_receipt) then
+      d3_input_error Receipt_mismatch
+        "the complete R3 set belongs to a different accepted R2 receipt"
+    else
+      let expected = R3.Complete_set.vectors complete in
+      let expected_by_id id =
+        Array.find_opt
+          (fun vector -> R3.Vector_id.equal id (R3.Vector.id vector))
+          expected
+      in
+      let ids =
+        Array.to_list facts
+        |> List.map (fun fact ->
+               R3.Vector_id.to_string (fact_id fact))
+      in
+      if List.length ids <> List.length (List.sort_uniq String.compare ids) then
+        d3_input_error Duplicate_r4_fact
+          "a D3 publication input cannot contain duplicate R4 vector facts"
+      else
+        let rec check index =
+          if index = Array.length facts then Ok ()
+          else
+            let fact = facts.(index) in
+            let actual_vector = R4.Accepted.vector fact in
+            let id = R3.Vector.id actual_vector in
+            match expected_by_id id with
+            | None ->
+                d3_input_error Unexpected_r4_fact
+                  "an R4 fact names a vector outside the complete R3 set"
+            | Some expected_vector ->
+                let actual_receipt =
+                  R3.Vector.artifact_receipt actual_vector
+                in
+                if
+                  not
+                    (same_generation
+                       (R2.Accepted.generation receipt)
+                       (R2.Accepted.generation actual_receipt))
+                then
+                  d3_input_error Generation_mismatch
+                    "an R4 fact belongs to a different artifact generation"
+                else if not (same_receipt receipt actual_receipt) then
+                  d3_input_error Receipt_mismatch
+                    "an R4 fact belongs to a different accepted R2 receipt"
+                else if
+                  not
+                    (Sha256_hex.equal
+                       (R3.Vector.sha256 expected_vector)
+                       (R3.Vector.sha256 actual_vector))
+                then
+                  d3_input_error Vector_receipt_mismatch
+                    "an R4 fact belongs to a substituted R3 vector receipt"
+                else check (index + 1)
+        in
+        match check 0 with
+        | Error error -> Error error
+        | Ok () when Array.length facts < Array.length expected ->
+            d3_input_error Missing_r4_fact
+              "the D3 publication input omits a required R4 vector fact"
+        | Ok () when Array.length facts > Array.length expected ->
+            d3_input_error Unexpected_r4_fact
+              "the D3 publication input contains too many R4 vector facts"
+        | Ok () ->
+            let sorted = sort_facts facts in
+            Ok
+              { accepted_artifact_receipt = receipt;
+                accepted_retained_vectors = complete;
+                accepted_r4_facts = sorted;
+                accepted_fact_root = fact_root receipt complete sorted }
+end
+
+module Publication_input_d3 = Publication_input_d3_internal

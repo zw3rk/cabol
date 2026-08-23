@@ -535,3 +535,35 @@ module Cost_serialization_r4 : sig
     val sha256 : t -> Sha256_hex.t
   end
 end
+
+(** D3 publication input binds one complete R3 vector set to exactly one
+    accepted R4 cost/serialization fact per vector. It performs no I/O,
+    execution, comparison, route enrollment, or publication. *)
+module Publication_input_d3 : sig
+  type error_code =
+    | Receipt_mismatch
+    | Generation_mismatch
+    | Missing_r4_fact
+    | Duplicate_r4_fact
+    | Unexpected_r4_fact
+    | Vector_receipt_mismatch
+
+  type error
+  val error_code : error -> error_code
+  val error_message : error -> string
+  val string_of_error_code : error_code -> string
+
+  module Accepted : sig
+    type t
+    val artifact_receipt : t -> Artifact_receipt_r2.Accepted.t
+    val retained_vectors : t -> Retained_vector_r3.Complete_set.t
+    val r4_facts : t -> Cost_serialization_r4.Accepted.t array
+    val fact_root : t -> Sha256_hex.t
+  end
+
+  val seal :
+    Artifact_receipt_r2.Accepted.t ->
+    Retained_vector_r3.Complete_set.t ->
+    Cost_serialization_r4.Accepted.t array ->
+    (Accepted.t, error) result
+end

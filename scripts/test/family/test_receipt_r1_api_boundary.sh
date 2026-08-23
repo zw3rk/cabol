@@ -455,6 +455,21 @@ run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
 run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
   -package cabol.family_evidence -c -o "$workdir/r4_api.cmx" "$r4_api_source"
 
+d3_input_api_source="$workdir/d3_input_api.ml"
+printf '%s\n' \
+  'module D3 = Cabol_family_evidence.Publication_input_d3' \
+  'let seal artifact_receipt retained_vectors r4_facts =' \
+  '  D3.seal artifact_receipt retained_vectors r4_facts' \
+  'let inspect (accepted : D3.Accepted.t) =' \
+  '  ignore (D3.Accepted.artifact_receipt accepted);' \
+  '  ignore (D3.Accepted.retained_vectors accepted);' \
+  '  ignore (D3.Accepted.r4_facts accepted);' \
+  '  D3.Accepted.fact_root accepted' > "$d3_input_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
+  -package cabol.family_evidence -c -o "$workdir/d3_input_api.cmo" "$d3_input_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
+  -package cabol.family_evidence -c -o "$workdir/d3_input_api.cmx" "$d3_input_api_source"
+
 r3_nominal_modules=(Vector_id Tool_name Tool_version)
 r3_nominal_count=0
 for ((left_index = 0; left_index < ${#r3_nominal_modules[@]}; left_index++)); do
@@ -680,6 +695,40 @@ for spec in \
 done
 test "$r4_surface_count" = 15
 
+d3_input_surface_count=0
+for spec in \
+  'd3_input_private_module|module _ = Cabol_family_evidence.Publication_input_d3_internal|module|Cabol_family_evidence.Publication_input_d3_internal' \
+  'd3_input_constructor|let _ = Cabol_family_evidence.Publication_input_d3.Accepted.create|value|Cabol_family_evidence.Publication_input_d3.Accepted.create'; do
+  IFS='|' read -r name text kind symbol <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" "$kind" "$symbol"
+  d3_input_surface_count=$((d3_input_surface_count + 1))
+done
+
+for spec in \
+  'd3_input_projection|let project (value : Cabol_family_evidence.Publication_input_d3.Accepted.t) = value.accepted_r4_facts|accepted_r4_facts' \
+  'd3_input_construction|let value : Cabol_family_evidence.Publication_input_d3.Accepted.t = { accepted_r4_facts = Array.empty }|accepted_r4_facts'; do
+  IFS='|' read -r name text field <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" 'record field' "$field"
+  d3_input_surface_count=$((d3_input_surface_count + 1))
+done
+
+source="$workdir/d3_input_reject_r1.ml"
+printf '%s\n' \
+  'let reject (input : Cabol_family_evidence.Receipt_r1.Accepted.t) =' \
+  '  Cabol_family_evidence.Publication_input_d3.seal input' > "$source"
+assert_compile_negative d3_input_reject_r1 "$source"
+assert_type_mismatch_diagnostic d3_input_reject_r1 \
+  Cabol_family_evidence.Receipt_r1.Accepted.t \
+  Cabol_family_evidence.Artifact_receipt_r2.Accepted.t
+d3_input_surface_count=$((d3_input_surface_count + 1))
+test "$d3_input_surface_count" = 5
+
 testable_install_count="$(find "$prefix_real" -type f \( -name '*r1a1*' -o -name '*r2_testable*' -o -name '*testable*' -o -name '*.ml.inc' \) -print | wc -l | tr -d ' ')"
 test "$testable_install_count" = 0
 installed_forbidden="$(find "$family_path" -type f \( -name '*r1a1*' -o -name '*r2_testable*' -o -name '*testable*' -o -name '*.ml.inc' -o -iname '*fixture*.cmi' -o -iname '*fixture*.cma' -o -iname '*fixture*.cmxa' -o -iname '*fixture*.cmxs' \) -print)"
@@ -730,8 +779,8 @@ poison_status=0
 assert_prefix_packages "$poisoned_ocamlpath" || poison_status=$?
 test "$poison_status" = 41
 
-printf 'receipt R1/R2/R3/R4 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d r2-surface=%d r3-nominal=%d r3-surface=%d r4-nominal=%d r4-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
+printf 'receipt R1/R2/R3/R4/D3-input installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d r2-surface=%d r3-nominal=%d r3-surface=%d r4-nominal=%d r4-surface=%d d3-input-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
   "$nominal_count" "$same_type_count" "$alias_count" "$projection_count" \
   "$construction_count" "$create_count" "$surface_count" "$profile_surface_count" \
   "$r2_surface_count" "$r3_nominal_count" "$r3_surface_count" \
-  "$r4_nominal_count" "$r4_surface_count"
+  "$r4_nominal_count" "$r4_surface_count" "$d3_input_surface_count"

@@ -146,6 +146,26 @@
  (modules test_receipt_r4 cabol_family_evidence_r4_testable)
  (libraries cabol.family_evidence ounit2))
 
+; D3 publication-input test seam. It seals complete R2/R3/R4 facts without
+; exposing synthetic authority or constructors through the installed package.
+(rule
+ (target cabol_family_evidence_d3_input_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc
+  receipt_r2_test_seam.ml.inc
+  receipt_r3_test_seam.ml.inc
+  receipt_r4_test_seam.ml.inc
+  receipt_d3_input_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} %{dep:receipt_r2_test_seam.ml.inc} %{dep:receipt_r3_test_seam.ml.inc} %{dep:receipt_r4_test_seam.ml.inc} %{dep:receipt_d3_input_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_d3_input)
+ (modules test_receipt_d3_input cabol_family_evidence_d3_input_testable)
+ (libraries cabol.family_evidence ounit2))
+
 ; Cell evidence emitter: machine facts for the four-level qualification
 ; ladder. Deliberately cannot write `reviewer` / `review_verdict`, so
 ; running it can never promote a cell on its own.
