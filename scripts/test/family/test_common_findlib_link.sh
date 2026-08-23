@@ -40,10 +40,29 @@ test "$fixture_sha256" = 9a6558f53bc4714e3427d6df4a6b0e80cb635bf3013df665463ae07
 run_bounded mkdir -p "$private_root"
 run_bounded sh -c 'git -C "$1" archive --format=tar HEAD | tar -xf - -C "$2"' \
   sh "$repo_root" "$private_root"
+run_bounded cp -- "$repo_root"/src/common/*.ml "$private_root/src/common/"
+run_bounded cp -- "$repo_root"/src/common/*.mli "$private_root/src/common/"
 run_bounded cp -- "$repo_root/src/common/dune" "$private_root/src/common/dune"
 run_bounded cp -- "$fixture_source" "$private_root/dune-project"
 
-printf '%s\n' 'let () = print_endline (Cabol_common.Sha256.hex_string "receipt-findlib-prerequisite")' > "$consumer"
+for public_module in \
+  ast ast_pp ast_printer cip171 cip57 ledger_v3 linkage_role \
+  optimization_level plutus_v3 sha256 type_expansion
+do
+  test -f "$private_root/src/common/${public_module}.mli"
+done
+
+printf '%s\n' \
+  'let () =' \
+  '  ignore Cabol_common.Ast_printer.string_of_program;' \
+  '  ignore Cabol_common.Cip171.default_constructor_id;' \
+  '  ignore (Cabol_common.Cip57.double_cbor_wrap_hex Bytes.empty);' \
+  '  ignore Cabol_common.Linkage_role.empty;' \
+  '  ignore (Cabol_common.Optimization_level.to_string Cabol_common.Optimization_level.default);' \
+  '  ignore Cabol_common.Plutus_v3.TxInfo.mint;' \
+  '  ignore Cabol_common.Type_expansion.expand_program;' \
+  '  print_endline (Cabol_common.Sha256.hex_string "receipt-findlib-prerequisite")' \
+  > "$consumer"
 
 echo 'Building a private copy of the live tree for installation...'
 (

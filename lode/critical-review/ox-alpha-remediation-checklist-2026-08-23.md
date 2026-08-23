@@ -51,7 +51,11 @@ Status markers:
   interfaces noted by the review: backend 16/17, weak coverage in
   `cps`/`uplc`/`common`, and no Midnight interfaces. Verification must include
   installed-package consumers and warning-clean builds; do not add empty
-  ceremonial `.mli` files.
+  ceremonial `.mli` files. Common is now 11/11: all seven formerly inferred
+  interfaces preserve and document their existing API, and the clean-install
+  gate compiles and links consumers against every common module in bytecode
+  and native modes. `dune build @install`, CIP-171, and all 355 CIP-57
+  blueprint cases pass. CPS, UPLC, the backend alias, and Midnight remain open.
 - [x] **OX-B02 — process-global name supplies.** Backend compilation of an
   already-built CPS program is serialized and has concurrent determinism
   coverage, but source AST-to-CPS transformation happens before that mutex and
