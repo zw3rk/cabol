@@ -208,10 +208,21 @@ Status markers:
   equality/CSE ignore the wrapper. A global physical-term side table is not
   acceptable. The core migration must update every CPS walker, make BE-E010
   use the nearest span, and derive the existing per-call name/location snapshot
-  from located CPS. Four bounded frontend work orders now identify every real,
-  synthetic, fabricated, and disabled map route. This cannot land as a green
-  controller-only flip: all four frontend builder consumers and their
-  CPS-shape/map tests must migrate in the same integration window.
+  from located CPS. A fresh audit found that the four previously claimed work
+  orders did not exist. `m8/WO-OX-CPS-LOCATED-SUBSTRATE.md` now freezes a
+  semantically inert controller preparation, and four
+  `m8/WO-OX-{PASCARD,ADABASIC,KARDA,CARDALOG}-CPS-SPANS.md` packets identify
+  the audited real, synthetic, fabricated, and disabled module routes. Phase B
+  of the controller packet freezes the builder, BE-E010, optimized-snapshot,
+  CABOL/batch, merge-policy, and final integration work that FE ACLs cannot
+  own. This cannot land
+  as a green controller-only flip: the installed exhaustive-match source
+  change needs approval, then all four frontend builder consumers and their
+  CPS-shape/map tests must migrate in the same integration window. Explicit
+  frontend tables win per name; derived locations fill only missing names and
+  qualify only when their filename matches an input source path. Synthetic
+  spans never qualify as map evidence. Published map byte changes receive a
+  separate review before golden or example refresh.
 - [ ] **OX-B06 — PasCard post-S1 ceilings.** Re-measure FC01 and restore
   within-ceiling assertions without relaxing a cap by guesswork. The exact
   product route measures pretty/compact/Flat/double-CBOR at
@@ -718,6 +729,14 @@ packets can be prepared first.
   require another semantic-preserving fix for the default CTF-01 `Prepared`
   stall (OX-B03). Approval follows, not replaces, the upstream differential,
   killed mutant, and exact 24-case bounded matrix.
+- [ ] Located CPS compatibility: approve the additive installed
+  `Cps_ast.TLocated` constructor and the resulting source update for external
+  exhaustive matches. Keep `Cps_builder.span` and
+  `Backend_input.source_map_locs` types unchanged; explicit frontend tables
+  win per name; derived entries fill only missing names; only filenames that
+  match an input source qualify; synthetic spans never qualify; empty and
+  disabled map states stay unchanged. Review every published map-byte change
+  before refreshing artifacts (OX-B05).
 - [x] Midnight API migration was avoided through the documented non-breaking
   alternative: exact complete interfaces now preserve all 15 formerly
   inferred surfaces, and no installed alias was removed (OX-B01,
