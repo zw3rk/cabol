@@ -194,18 +194,25 @@ Status markers:
   remote URL and explicit push permission, add it, push all required refs, and
   verify fetchability. The verified local bundle is a safety net, not an
   off-machine remote.
-- [ ] **OX-C02 — Midnight branch disposition.** Review the four unmerged
+- [x] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
   507 commits on ancestry count alone. A commit-by-commit audit recommends
   `feature/midnight-zkir-field-vector-index` at `cc1c81a6`: its coverage is
   equivalent to or stronger than the direct line and every one of the 21
-  integrated-only commits, so none is a port candidate. Fresh-checkout tests
-  on all three historical tips currently fail before property execution
-  because those checkouts lack tracked `dune-project`; a later divergent
-  `f757e94f` records that exact repair. Port and verify that build-root fix on
-  the field line before recording the lineage choice, then preserve the other
-  tips before archive. No branch has been merged, archived, or pushed.
+  integrated-only commits, so none is a port candidate. `2fc58162` ports the
+  exact `dune-project` blob from `f757e94f` to that field line. The warm
+  fresh-checkout `timeout 1200 make test-property-midnight` then passes 118
+  proof replays, 18 direct comparisons, and 343 invalid-profile replays with
+  zero invalid, skipped, unsupported, or generic results. Immutable annotated
+  archive tags now preserve the support (`742fd742`), direct (`5a6c9ab2`), and
+  integrated (`dfc32506`) tips; a qualification tag pins the authoritative
+  field tip (`2fc58162`). The original branch names remain as compatibility
+  refs and no divergent history was merged. The fresh complete
+  `../cabol-full-backup-20260823.bundle` passes `git bundle verify`; an empty
+  bare repository fetched its heads/tags, matched all four pinned tips and
+  current `master`, and passed object-connectivity verification. Off-machine
+  recovery remains separately open under OX-C01.
 - [x] **OX-C03 — frontend worktree isolation.** The missing
   `family/{pascard,adabasic,karda,cardalog}-dev` branches and four documented
   worktrees were restored at `03beba68` with
