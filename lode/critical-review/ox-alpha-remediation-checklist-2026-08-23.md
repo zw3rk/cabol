@@ -82,10 +82,19 @@ Status markers:
   compatibility facade. A 24-project byte-identity gate matches the clean
   pre-split baseline; 473 focused tests, install build, manifest validation,
   status validation, and all 234 shell-generation checks pass. The first
-  cold bounded Lean run reached 248/302 before the 1,200-second outer limit
-  with no CABOL error. Closing this row still needs a successful bounded
-  proof run and approval to narrow the installed inferred API with a small
-  explicit `.mli`.
+  cold bounded Lean run reached 248/302 before the 1,200-second outer limit.
+  After repairing the residual-lemma patch boundary, the formerly failing
+  dependency/Spec build passed 302/302. A fresh full gate then passed all 234
+  shell checks and 18 Lake project calls before CTF-01 `Prepared` stayed
+  active without a new line for 15 minutes; it was stopped under the project
+  stall rule, with no CABOL error. That stop exposed an orphaned Lake process
+  group and empty shared-cache lock. `7accc9ae` adds owner-aware stale-lock
+  recovery, foreground watchdog propagation, and real `SIGTERM` cleanup
+  coverage. Closing this row still needs a successful bounded proof run and
+  approval to narrow the installed inferred API. The measured repository API
+  is one abstract proof-profile type plus 20 generator/scaffold functions;
+  the proposed `.mli` hides the hundreds of inferred lowering helpers while
+  preserving every in-repository caller.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
   UPLC and sourcemap goldens. Codegen now resolves source names through an
