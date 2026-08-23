@@ -561,6 +561,35 @@ test-blaster-ctf-prep-cek-legacy-list-nix: ## Prove CTF cases with legacy DataLi
 	@BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1 \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
+.PHONY: test-blaster-prep-cek-semantics-nix test-blaster-prep-cek-mutation-nix test-blaster-ctf-prep-cek-matrix-unit test-blaster-ctf-prep-cek-matrix-nix
+
+test-blaster-prep-cek-semantics-nix: ## Compare specialized CEK preparation with the pinned upstream CEK
+	@dune build src/cabol.exe
+	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
+	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" \
+	 BLASTER_LAKE_TIMEOUT_SECONDS=$${BLASTER_LAKE_TIMEOUT_SECONDS:-300} \
+	 ./scripts/test_blaster_prep_cek_semantics.sh
+
+test-blaster-prep-cek-mutation-nix: ## Require the CEK oracle to kill a subtraction-to-addition mutant
+	@dune build src/cabol.exe
+	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
+	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" \
+	 BLASTER_LAKE_TIMEOUT_SECONDS=$${BLASTER_LAKE_TIMEOUT_SECONDS:-300} \
+	 ./scripts/test_blaster_prep_cek_mutation.sh
+
+test-blaster-ctf-prep-cek-matrix-unit: ## Check all 24 prepared-CEK profiles and caps without running Lake
+	@./scripts/test_blaster_ctf_prep_cek_matrix_unit.sh
+
+test-blaster-ctf-prep-cek-matrix-nix: ## Run the exact bounded 24-case prepared-CEK product matrix
+	@dune build src/cabol.exe
+	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
+	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" \
+	 ./scripts/run_lake_timeout.sh $${BLASTER_CTF_MATRIX_TIMEOUT_SECONDS:-43200} -- \
+	 ./scripts/test_blaster_ctf_prep_cek_matrix.sh
+
 test-blaster-ctf-01-nix: ## Prove CTF-01 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-01-sell-nft \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix

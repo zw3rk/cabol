@@ -55,6 +55,8 @@ Environment:
                                   with BLASTER_LAKE_PREP_TRACE and
                                   BLASTER_LAKE_PREP_CHECKPOINT_CHUNK.
                                   Also enables the Blaster match fast path.
+  BLASTER_LAKE_PREP_CEK_PATCH    Test-only path override for the specialized
+                                  CEK patch. Requires BLASTER_LAKE_PREP_CEK=1.
   BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1
                                   With BLASTER_LAKE_PREP_CEK=1, keep symbolic
                                   DataList/PairDataList head/tail/null prep as
@@ -705,7 +707,7 @@ patch_prep_cek() {
   local workspace=$1
   local pkg="$workspace/.lake/packages/PlutusCore"
   local prep="$pkg/PlutusCore/UPLC/PreProcess.lean"
-  local patch="$REPO_ROOT/scripts/blaster_prep_cek.patch"
+  local patch="${BLASTER_LAKE_PREP_CEK_PATCH:-$REPO_ROOT/scripts/blaster_prep_cek.patch}"
 
   if ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
     return 0
