@@ -86,7 +86,11 @@ do
   test -f "$private_root/src/backend/${public_module}.mli"
 done
 for public_module in \
-  cli_summary compact_gen field_policy official_external_contract
+  backend cli_summary compact_gen direct_zkir_boundary direct_zkir_comparison \
+  direct_zkir_draft direct_zkir_emit direct_zkir_encoder_input direct_zkir_plan \
+  direct_zkir_raw_artifact direct_zkir_raw_encoder direct_zkir_raw_preview \
+  direct_zkir_raw_text direct_zkir_wire_program field_policy input_adapter \
+  midnight_ir official_external_contract replay_file
 do
   test -f "$private_root/src/midnight/${public_module}.mli"
 done
@@ -122,8 +126,23 @@ printf '%s\n' \
   '  ignore Cabol_backend.Source_map_v3_reader.decode;' \
   '  ignore Cabol_midnight.Cli_summary.to_string;' \
   '  ignore Cabol_midnight.Compact_gen.render;' \
+  '  ignore Cabol_midnight.Backend.midnight_abi_version;' \
+  '  ignore Cabol_midnight.Direct_zkir_boundary.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_comparison.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_draft.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_emit.official_format_unimplemented;' \
+  '  ignore Cabol_midnight.Direct_zkir_encoder_input.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_plan.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_raw_artifact.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_raw_encoder.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_raw_preview.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_raw_text.string_list_json;' \
+  '  ignore Cabol_midnight.Direct_zkir_wire_program.string_list_json;' \
   '  ignore (Cabol_midnight.Field_policy.decimal_string_in_scalar_field_range "0");' \
+  '  ignore Cabol_midnight.Input_adapter.string_of_failure_phase;' \
+  '  ignore Cabol_midnight.Midnight_ir.map_write_operation_to_string;' \
   '  ignore Cabol_midnight.Official_external_contract.decision_json;' \
+  '  ignore Cabol_midnight.Replay_file.artifact_kind_to_string;' \
   '  print_endline (Cabol_common.Sha256.hex_string "receipt-findlib-prerequisite")' \
   > "$consumer"
 
