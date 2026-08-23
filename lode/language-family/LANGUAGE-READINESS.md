@@ -54,10 +54,10 @@ the deadline **from the datum** (CLI-baked values cross-validated with loud
 warnings), aligned `narrowing.from_field` with `Ledger_v3` indices, taught the
 reference evaluator `&/`, `|/`, `sha256'`, accepted trailing `%`/`//` comments
 in vector legs, and documented `karda eval` exit 3 on Unsupported.
-Qualification remains **L0 for exactly one reason — no independent source
-review** (see Qualification state above); no cell may be promoted from
-TABLE-shaped evidence. Historical process forensics (R4 GLM transport
-failure, rejected R2 source):
+Qualification advanced to **L3 on 2026-08-23** after independent `ox-alpha`
+source review; no cell may be promoted from TABLE-shaped evidence, and L4
+still requires real publication facts. Historical process forensics (R4 GLM
+transport failure, rejected R2 source):
 `lode/critical-review/karda-no-table-r4-2026-08-14/README.md`.
 
 ### Qualification state (2026-08-19; promoted 2026-08-23)

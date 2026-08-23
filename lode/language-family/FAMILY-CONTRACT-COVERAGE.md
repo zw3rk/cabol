@@ -20,7 +20,7 @@ Declared implementation levels are derived from recorded evidence, not asserted:
 
 ## Karda boundary
 
-R5 retired the tabular dialect. The public Karda route -- library and CLI -- rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 has a Karda source again: the tabular one was removed and replaced by the array-language empty and-reduction.
+R5 retired the tabular dialect. The public Karda route -- library and CLI -- rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 has a canonical Karda source again: a 0-of-1 threshold written as immutable array bindings, signer projection/membership, integer conversion, reduction, and `count >= 0`. It is purpose-gated and performs a real on-chain decision.
 
 ## Declared cells
 

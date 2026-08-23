@@ -157,5 +157,5 @@ normal-parser/AST pipeline claim. The route remains privileged line handling.
 - Census: 32 cells (L3×32); sources: 134; Aiken references: 15.
 - Shared corpus per language: PasCard 18, AdaBasic 18, Karda 18, CardaLog 18 (equal by gate); showcases 37/10/2/5.
 - Semantic kernel: 76 semantic cases + 54 derived ABI cases.
-- Acceptance boundary: source census only. No source review, compilation, artifact, or promotion claim.
+- Qualification boundary: declared implementation levels are evidence-derived (36 L3). Independent source review, compilation, artifact, and vector facts are recorded. L4 remains blocked on validated publication facts.
 <!-- C32-GENERATED-END -->

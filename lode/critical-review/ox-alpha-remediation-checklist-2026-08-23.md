@@ -98,12 +98,13 @@ Status markers:
   remove it or add it to the generating/checking golden contract.
 - [ ] **OX-C07 — other pre-existing dirt.** Classify every other untracked
   path before the final clean-tree audit. Do not delete unrelated user work.
-- [ ] **OX-C08 — stale generated readiness claims.** Update the coverage
+- [x] **OX-C08 — stale generated readiness claims.** Update the coverage
   generator first, then regenerate status/spec documents that still say all
   cells are L0 or lack source review. Correct the stale Karda FC00 description
   at the same source. Verify generated-file identity and require a search for
   contradictory `L0`/`0/32`/`no source review` claims to return only dated
-  history.
+  history. Closed by the evidence-derived generated block, the corrected
+  Karda metadata, and the coverage self-test/generated/audit gates.
 
 ## D. CABOL core boundaries
 

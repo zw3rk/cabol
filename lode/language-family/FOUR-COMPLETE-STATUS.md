@@ -20,9 +20,9 @@
 > and the earlier
 > [`karda-no-table-r5-2026-08-14`](../critical-review/karda-no-table-r5-2026-08-14/README.md).
 >
-> Karda contract cells still do **not** advance: FC00 × Karda now has no source
-> at all, because its only one was tabular and was removed rather than replaced
-> by a placeholder. All 32 cells remain L0.
+> **Superseded 2026-08-17/23:** FC00 × Karda has a canonical array-language
+> source, and the independent review has promoted all 32 cells to L3. This
+> paragraph records the short post-R5 gap; it is not the current state.
 >
 > Therefore the historical `done` rows below do not claim current 32-cell
 > contract coverage.
@@ -68,7 +68,7 @@ Measured today:
 | Contracts the vector suite actually discriminates | 8/8 | pinned list in the same test |
 | Shared corpus per language | 18/18/18/18 | census, `SHARED-CORPUS-UNEQUAL` |
 | Language showcases (legitimately unequal) | 37/10/5/2 | census `showcase_by_language` |
-| Cells promoted above L0 | **0/32** | `derive_level` |
+| Cells promoted above L0 | **32/32 at L3** (0/32 in the 2026-08-18 snapshot) | `derive_level` |
 
 The gap between the third row and the last is the whole remaining story. The
 substance of L2 (owned route) and L3 (shared semantics) is machine-checked for
