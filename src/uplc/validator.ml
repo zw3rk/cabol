@@ -22,11 +22,36 @@ type validation_error =
   | InvalidForceTarget of string
   | InvalidDelayContent of string
   | DuplicateVariableBinding of name
+  | DuplicateBinderUnique of unique * name * name
   | InvalidBooleanConstant of string
 
 type validation_result = 
   | Valid
   | Invalid of validation_error list
+
+module UniqueMap = Map.Make (Int)
+
+(** Every named lambda binder must own one program-global unique. Variables
+    may repeat that unique as occurrences, but a second binder may not. *)
+let validate_binder_uniques term =
+  let rec walk seen = function
+    | Lambda ((Name (_, unique) as name), body) ->
+        let seen, errors =
+          match UniqueMap.find_opt unique seen with
+          | Some first ->
+              (seen, [ DuplicateBinderUnique (unique, first, name) ])
+          | None -> (UniqueMap.add unique name seen, [])
+        in
+        let seen, body_errors = walk seen body in
+        (seen, errors @ body_errors)
+    | Lambda (DeBruijn _, body) | Delay body | Force body -> walk seen body
+    | Apply (f, x) ->
+        let seen, f_errors = walk seen f in
+        let seen, x_errors = walk seen x in
+        (seen, f_errors @ x_errors)
+    | Var _ | Constant _ | Error | Builtin _ -> (seen, [])
+  in
+  snd (walk UniqueMap.empty term)
 
 (** Get expected arity for builtins *)
 let builtin_arity = function
@@ -106,10 +131,7 @@ let builtin_arity = function
 (** Check if a name is bound in the environment *)
 let is_bound env name =
   match name with
-  | Name (s, _) -> List.exists (fun n -> 
-      match n with 
-      | Name (s', _) -> s = s' 
-      | _ -> false) env
+  | Name _ -> List.mem name env
   | DeBruijn idx -> idx >= 0 && idx < List.length env
 
 (** Validate well-formedness of a term *)
@@ -275,11 +297,14 @@ let validate_version (major, minor, patch) =
 (** Main validation function *)
 let validate_program prog =
   let version_errors = validate_version prog.version in
+  let unique_errors = validate_binder_uniques prog.term in
   let term_errors = validate_term [] 0 prog.term in
   let builtin_errors = validate_builtin_apps prog.term in
   let type_errors = validate_constant_types prog.term in
   
-  let all_errors = version_errors @ term_errors @ builtin_errors @ type_errors in
+  let all_errors =
+    version_errors @ unique_errors @ term_errors @ builtin_errors @ type_errors
+  in
   
   if all_errors = [] then Valid
   else Invalid all_errors
@@ -310,6 +335,9 @@ let string_of_validation_error = function
       Printf.sprintf "Invalid delay: %s" msg
   | DuplicateVariableBinding name ->
       Printf.sprintf "Duplicate variable binding: %s" (string_of_name name)
+  | DuplicateBinderUnique (unique, first, duplicate) ->
+      Printf.sprintf "Binder unique %d is reused by %s and %s" unique
+        (string_of_name first) (string_of_name duplicate)
   | InvalidBooleanConstant msg ->
       Printf.sprintf "Invalid boolean constant: %s" msg
 

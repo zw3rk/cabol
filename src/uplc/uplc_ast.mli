@@ -213,6 +213,9 @@ val fresh_name : string -> name
 
 val reset_names : unit -> unit
 
+val textual_name : name -> string
+(** Render a binder or occurrence for textual UPLC. *)
+
 val string_of_name : name -> string
 (** Convert name to string for debugging *)
 

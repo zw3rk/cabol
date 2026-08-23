@@ -219,6 +219,12 @@ let fresh_name prefix =
 
 let reset_names () = name_counter := 0
 
+(** Render a name for textual UPLC. Named binders include their unique so
+    distinct internal binders cannot collapse to one textual identifier. *)
+let textual_name = function
+  | DeBruijn i -> Printf.sprintf "!%d" i
+  | Name (s, u) -> Printf.sprintf "%s_%d" s u
+
 (** Convert name to string for debugging *)
 let string_of_name = function
   | DeBruijn i -> Printf.sprintf "_%d" i

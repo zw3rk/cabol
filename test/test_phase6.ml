@@ -177,6 +177,155 @@ let test_optimizer_still_inlines_multi_use_total_bindings _ =
     "small multi-use total binding should still inline"
     (not (has_lambda_named "small-total" optimized))
 
+let test_identity_optimizer_matches_exact_unique _ =
+  let open Cabol_uplc.Uplc_ast in
+  let binder = Name ("same", 1) in
+  let other = Name ("same", 2) in
+  let argument = Constant (Integer (Z.of_int 42)) in
+  let term = Apply (Lambda (binder, Var other), argument) in
+  assert_equal
+    ~msg:"same display text must not turn a different unique into identity"
+    term
+    (Cabol_uplc.Optimize.optimize_identity_applications term)
+
+let test_beta_reduction_matches_exact_unique _ =
+  let open Cabol_uplc.Uplc_ast in
+  let binder = Name ("same", 1) in
+  let free = Name ("same", 2) in
+  let argument = Constant (Integer (Z.of_int 42)) in
+  let term =
+    Apply (Lambda (binder, Apply (Var binder, Var free)), argument)
+  in
+  assert_equal
+    ~msg:"beta reduction must leave the distinct free unique unchanged"
+    (Apply (argument, Var free))
+    (Cabol_uplc.Optimize.beta_reduce term)
+
+let test_cse_distinguishes_free_uniques _ =
+  let open Cabol_uplc.Uplc_ast in
+  let left = Apply (Var (Name ("free", 1)), Constant Unit) in
+  let right = Apply (Var (Name ("free", 2)), Constant Unit) in
+  assert_bool "CSE must not conflate distinct free uniques"
+    (Cabol_uplc.Cse.compare_term
+       (Cabol_uplc.Cse.normalize_term left)
+       (Cabol_uplc.Cse.normalize_term right)
+    <> 0)
+
+let test_cse_preserves_bound_alpha_equivalence _ =
+  let open Cabol_uplc.Uplc_ast in
+  let left_name = Name ("left", 1) in
+  let right_name = Name ("right", 99) in
+  let left = Lambda (left_name, Apply (Var left_name, Constant Unit)) in
+  let right = Lambda (right_name, Apply (Var right_name, Constant Unit)) in
+  assert_equal ~msg:"CSE must retain alpha-equivalence for bound names" 0
+    (Cabol_uplc.Cse.compare_term
+       (Cabol_uplc.Cse.normalize_term left)
+       (Cabol_uplc.Cse.normalize_term right))
+
+let test_list_helper_binders_have_global_uniques _ =
+  let open Cabol_uplc.Uplc_ast in
+  reset_names ();
+  let term =
+    Cabol_uplc.List_helpers.generate_list_contains
+      (Constant (Data (I Z.zero)))
+      (Constant (List (TyData, [])))
+  in
+  assert_equal ~msg:"list helper binders must have program-global uniques" []
+    (Cabol_uplc.Validator.validate_binder_uniques term)
+
+let test_codegen_assigns_distinct_shadow_binders _ =
+  let open Cabol_cps.Cps_ast in
+  let open Cabol_uplc.Uplc_ast in
+  let cps =
+    TLet
+      ( "shadow",
+        TValue (VInt 1),
+        TLet ("shadow", TValue (VInt 2), TVar "shadow") )
+  in
+  match Cabol_uplc.Codegen_textual.generate cps with
+  | Apply
+      ( Lambda
+          ( outer,
+            Apply (Lambda (inner, Var occurrence), Constant (Integer inner_n)) ),
+        Constant (Integer outer_n) ) ->
+      assert_equal (Z.of_int 1) outer_n;
+      assert_equal (Z.of_int 2) inner_n;
+      assert_bool "shadowed binders must have distinct uniques" (outer <> inner);
+      assert_equal ~msg:"the occurrence must resolve to the inner binder"
+        inner occurrence
+  | term ->
+      assert_failure
+        ("unexpected generated shadow term: "
+        ^ Cabol_uplc.Uplc_pp.string_of_term term)
+
+let test_uplc_validator_matches_named_uniques _ =
+  let open Cabol_uplc.Uplc_ast in
+  let program =
+    mk_program (Lambda (Name ("x", 1), Var (Name ("x", 2))))
+  in
+  match Cabol_uplc.Validator.validate_program program with
+  | Cabol_uplc.Validator.Invalid _ -> ()
+  | Cabol_uplc.Validator.Valid ->
+      assert_failure "same text with a different unique must be free"
+
+let test_structural_validator_matches_named_uniques _ =
+  let open Cabol_uplc.Uplc_ast in
+  let result =
+    Cabol_uplc.Structural_validator.validate_structure
+      (Lambda (Name ("x", 1), Var (Name ("x", 2))))
+  in
+  assert_bool "same text with a different unique must be structurally free"
+    (result.errors <> [])
+
+let test_uplc_printer_preserves_named_uniques _ =
+  let open Cabol_uplc.Uplc_ast in
+  let first = Cabol_uplc.Uplc_pp.string_of_term (Var (Name ("x", 1))) in
+  let second = Cabol_uplc.Uplc_pp.string_of_term (Var (Name ("x", 2))) in
+  assert_bool "textual UPLC names must distinguish uniques" (first <> second)
+
+let test_uplc_validator_rejects_reused_binder_unique _ =
+  let open Cabol_uplc.Uplc_ast in
+  let first = Name ("first", 7) in
+  let second = Name ("second", 7) in
+  let program =
+    mk_program
+      (Apply
+         ( Lambda (first, Var first),
+           Lambda (second, Var second) ))
+  in
+  match Cabol_uplc.Validator.validate_program program with
+  | Cabol_uplc.Validator.Invalid _ ->
+      let structural =
+        Cabol_uplc.Structural_validator.validate_program_structure program
+      in
+      assert_bool "structural validation must reject a reused binder unique"
+        (structural.errors <> [])
+  | Cabol_uplc.Validator.Valid ->
+      assert_failure "a named binder unique may occur on only one binder"
+
+let test_uplc_validator_checks_builtin_arity _ =
+  let open Cabol_uplc.Uplc_ast in
+  let integer n = Constant (Integer (Z.of_int n)) in
+  let partial = mk_program (Apply (Builtin AddInteger, integer 1)) in
+  let oversaturated =
+    mk_program
+      (Apply
+         (Apply (Apply (Builtin AddInteger, integer 1), integer 2), integer 3))
+  in
+  assert_equal Cabol_uplc.Validator.Valid
+    (Cabol_uplc.Validator.validate_program partial);
+  match Cabol_uplc.Validator.validate_program oversaturated with
+  | Cabol_uplc.Validator.Invalid errors ->
+      assert_bool "over-application must report builtin arity"
+        (List.exists
+           (function
+             | Cabol_uplc.Validator.InvalidBuiltinArity
+                 (AddInteger, 2, 3) -> true
+             | _ -> false)
+           errors)
+  | Cabol_uplc.Validator.Valid ->
+      assert_failure "an over-applied builtin must be invalid"
+
 let test_no_parser_conflicts _ =
   (* This test passes if the parser was built without conflicts - 
      the fact that we can parse anything means no conflicts *)
@@ -215,6 +364,28 @@ let suite =
     >:: test_optimizer_still_inlines_single_use_non_total_bindings;
     "test_optimizer_still_inlines_multi_use_total_bindings"
     >:: test_optimizer_still_inlines_multi_use_total_bindings;
+    "test_identity_optimizer_matches_exact_unique"
+    >:: test_identity_optimizer_matches_exact_unique;
+    "test_beta_reduction_matches_exact_unique"
+    >:: test_beta_reduction_matches_exact_unique;
+    "test_cse_distinguishes_free_uniques"
+    >:: test_cse_distinguishes_free_uniques;
+    "test_cse_preserves_bound_alpha_equivalence"
+    >:: test_cse_preserves_bound_alpha_equivalence;
+    "test_list_helper_binders_have_global_uniques"
+    >:: test_list_helper_binders_have_global_uniques;
+    "test_codegen_assigns_distinct_shadow_binders"
+    >:: test_codegen_assigns_distinct_shadow_binders;
+    "test_uplc_validator_matches_named_uniques"
+    >:: test_uplc_validator_matches_named_uniques;
+    "test_structural_validator_matches_named_uniques"
+    >:: test_structural_validator_matches_named_uniques;
+    "test_uplc_printer_preserves_named_uniques"
+    >:: test_uplc_printer_preserves_named_uniques;
+    "test_uplc_validator_rejects_reused_binder_unique"
+    >:: test_uplc_validator_rejects_reused_binder_unique;
+    "test_uplc_validator_checks_builtin_arity"
+    >:: test_uplc_validator_checks_builtin_arity;
     "test_no_parser_conflicts" >:: test_no_parser_conflicts;
   ]
 

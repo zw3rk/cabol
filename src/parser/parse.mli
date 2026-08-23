@@ -25,6 +25,7 @@ exception ParseError of parse_error
 
 val parse_string : ?filename:string -> string -> parse_result
 (** Parse a string containing CABOL source code.
+    Calls are Domain-safe by serialization while lexer state remains global.
     @param filename optional filename for error reporting (default: "<string>")
     @param source the CABOL source code
     @return Ok with parsed program or Error with parse error *)
@@ -37,6 +38,7 @@ val parse_file : ?copy_dirs:string list -> string -> parse_result
 
 val parse_file_raw : string -> parse_result
 (** Parse a file containing CABOL source code without preprocessing.
+    Calls are Domain-safe by serialization while lexer state remains global.
     @param filename path to the CABOL source file
     @return Ok with parsed program or Error with parse error *)
 

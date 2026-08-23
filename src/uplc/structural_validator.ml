@@ -13,6 +13,7 @@ open Uplc_ast
 type structural_issue =
   | UnusedBinding of name
   | FreeVariable of name  (* Unbound variable — always a compiler bug *)
+  | DuplicateBinderUnique of unique * name * name
   | RedundantForceDelay
   | InefficientPattern of string
   | MissingErrorHandler of string
@@ -30,6 +31,28 @@ type structural_result = {
   errors: structural_issue list;
   warnings: structural_issue list;
 }
+
+module UniqueMap = Map.Make (Int)
+
+let find_duplicate_binder_uniques term =
+  let rec walk seen = function
+    | Lambda ((Name (_, unique) as name), body) ->
+        let seen, issues =
+          match UniqueMap.find_opt unique seen with
+          | Some first ->
+              (seen, [ DuplicateBinderUnique (unique, first, name) ])
+          | None -> (UniqueMap.add unique name seen, [])
+        in
+        let seen, body_issues = walk seen body in
+        (seen, issues @ body_issues)
+    | Lambda (DeBruijn _, body) | Delay body | Force body -> walk seen body
+    | Apply (f, x) ->
+        let seen, f_issues = walk seen f in
+        let seen, x_issues = walk seen x in
+        (seen, f_issues @ x_issues)
+    | Var _ | Constant _ | Error | Builtin _ -> (seen, [])
+  in
+  snd (walk UniqueMap.empty term)
 
 (** Check for unused bindings *)
 let find_unused_bindings term =
@@ -61,16 +84,10 @@ let find_unused_bindings term =
 (** Detect free (unbound) variables — a free variable in generated UPLC
     is always a compiler bug, so this is classified as SevError. *)
 let find_free_variables term =
-  let names_equal a b =
-    match (a, b) with
-    | Name (s1, _), Name (s2, _) -> s1 = s2
-    | DeBruijn i1, DeBruijn i2 -> i1 = i2
-    | _ -> false
-  in
   let rec check env term =
     match term with
     | Var name ->
-        if List.exists (names_equal name) env then []
+        if List.mem name env then []
         else [FreeVariable name]
     | Lambda (name, body) -> check (name :: env) body
     | Apply (f, x) -> check env f @ check env x
@@ -248,6 +265,7 @@ let validate_structure term =
   
   (* Collect all issues — free variable check first (most critical) *)
   let issues = issues @ find_free_variables term in
+  let issues = issues @ find_duplicate_binder_uniques term in
   let issues = issues @ find_unused_bindings term in
   let issues = issues @ find_redundant_force_delay term in
   let issues = issues @ check_nesting_depth term in
@@ -263,6 +281,7 @@ let validate_structure term =
     match issue with
     | UnusedBinding _ -> Warning
     | FreeVariable _ -> SevError
+    | DuplicateBinderUnique _ -> SevError
     | RedundantForceDelay -> Warning
     | InefficientPattern _ -> Warning
     | DeepNesting _ -> Warning
@@ -284,6 +303,9 @@ let string_of_structural_issue = function
       Printf.sprintf "Unused binding: %s" (string_of_name name)
   | FreeVariable name ->
       Printf.sprintf "Free variable (compiler bug): %s" (string_of_name name)
+  | DuplicateBinderUnique (unique, first, duplicate) ->
+      Printf.sprintf "Binder unique %d is reused by %s and %s" unique
+        (string_of_name first) (string_of_name duplicate)
   | RedundantForceDelay ->
       "Redundant force-delay pattern (can be simplified)"
   | InefficientPattern desc ->

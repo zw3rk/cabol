@@ -11,7 +11,7 @@ open Uplc_ast
     wrappers persisted into the final UPLC. Adding Delay/Force
     recursion lets the rewrite reach those positions. *)
 let rec optimize_identity_applications = function
-  | Apply (Lambda (Name (param, _), Var (Name (var, _))), arg) when param = var ->
+  | Apply (Lambda (param, Var var), arg) when param = var ->
       (* Identity application: (λx.x) arg → arg *)
       optimize_identity_applications arg
   | Apply (f, arg) ->
@@ -48,6 +48,23 @@ let rec uplc_subst n replacement = function
   | Force t -> Force (uplc_subst n replacement t)
   | t -> t  (* Constant, Error, Builtin — no variables *)
 
+(** Exact-unique substitution used by optimizer passes. The public
+    string-based helper remains for compatibility, but compiler rewrites must
+    never conflate two binders that share display text. *)
+let rec uplc_subst_name target replacement = function
+  | Var name when name = target -> replacement
+  | Var _ as var -> var
+  | Lambda (name, body) when name = target -> Lambda (name, body)
+  | Lambda (name, body) ->
+      Lambda (name, uplc_subst_name target replacement body)
+  | Apply (f, x) ->
+      Apply
+        ( uplc_subst_name target replacement f,
+          uplc_subst_name target replacement x )
+  | Delay term -> Delay (uplc_subst_name target replacement term)
+  | Force term -> Force (uplc_subst_name target replacement term)
+  | term -> term
+
 (** Count name occurrences in a term (needed for safe beta reduction). *)
 let rec count_name_uses name = function
   | Var n -> if n = name then 1 else 0
@@ -58,6 +75,18 @@ let rec count_name_uses name = function
   | _ -> 0
 
 module SSet = Set.Make (String)
+
+module ExactNameSet = Set.Make (struct
+  type t = name
+  let compare = Stdlib.compare
+end)
+
+let rec free_name_set = function
+  | Var name -> ExactNameSet.singleton name
+  | Lambda (name, body) -> ExactNameSet.remove name (free_name_set body)
+  | Apply (f, x) -> ExactNameSet.union (free_name_set f) (free_name_set x)
+  | Delay term | Force term -> free_name_set term
+  | Constant _ | Error | Builtin _ -> ExactNameSet.empty
 
 (** Free (term) variable names of a UPLC term, by string. Substitution
     and capture analysis below key on the string name (DeBruijn binders
@@ -100,6 +129,26 @@ let uplc_would_capture name replacement term =
     cannot capture a free variable of [replacement] under a binder. *)
 let subst_is_safe name replacement body =
   not (uplc_would_capture name replacement body)
+
+let uplc_would_capture_name target replacement term =
+  let free = free_name_set replacement in
+  if ExactNameSet.is_empty free then false
+  else
+    let rec walk under_free_binder = function
+      | Var name -> name = target && under_free_binder
+      | Lambda (name, body) ->
+          name <> target
+          && walk
+               (under_free_binder || ExactNameSet.mem name free)
+               body
+      | Apply (f, x) -> walk under_free_binder f || walk under_free_binder x
+      | Delay body | Force body -> walk under_free_binder body
+      | Constant _ | Error | Builtin _ -> false
+    in
+    walk false term
+
+let subst_name_is_safe target replacement body =
+  not (uplc_would_capture_name target replacement body)
 
 (** Builtins that abort the script when applied to out-of-domain
     arguments (empty list, wrong Data tag, division by zero, malformed
@@ -148,6 +197,12 @@ let rec occurs_strict name = function
   | Force t -> occurs_strict name t
   | Delay _ | Lambda _ | Var (DeBruijn _) | Constant _ | Error | Builtin _ -> false
 
+let rec occurs_strict_name target = function
+  | Var name -> name = target
+  | Apply (f, x) -> occurs_strict_name target f || occurs_strict_name target x
+  | Force term -> occurs_strict_name target term
+  | Delay _ | Lambda _ | Constant _ | Error | Builtin _ -> false
+
 (** Compute the weight (node count) of a UPLC term.
     Used by beta_reduce to decide whether inlining multi-use arguments
     is profitable. *)
@@ -180,10 +235,6 @@ let rec beta_reduce = function
       let body' = beta_reduce body in
       let arg' = beta_reduce arg in
       let uses = count_name_uses name body' in
-      let var_name = match name with
-        | Name (n, _) -> n
-        | DeBruijn _ -> failwith "Beta reduction not supported for De Bruijn indices"
-      in
       (* Soundness gates (in addition to the size-profitability check):
          - Strictness: in strict UPLC the argument is evaluated eagerly
            before the body runs. Inlining can move it under a Delay
@@ -192,17 +243,17 @@ let rec beta_reduce = function
            script aborts, so only inline a non-total arg when at least
            one use is strict (always evaluated), which keeps the
            evaluation unconditional.
-         - Capture: uplc_subst does not alpha-rename, so refuse to
+         - Capture: exact-name substitution does not alpha-rename, so refuse to
            substitute when it would capture a free variable of arg'. *)
       let arg_is_total = is_total arg' in
-      let strictness_ok = arg_is_total || occurs_strict var_name body' in
-      if uses >= 1 && strictness_ok && subst_is_safe var_name arg' body' then
+      let strictness_ok = arg_is_total || occurs_strict_name name body' in
+      if uses >= 1 && strictness_ok && subst_name_is_safe name arg' body' then
         let w = term_weight arg' in
         if uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses) then
           (* Inline: either single use or small enough arg that
              duplication is cheaper than the let-binding overhead.
              Don't recurse into the result — the fixpoint loop handles it. *)
-          uplc_subst var_name arg' body'
+          uplc_subst_name name arg' body'
         else
           Apply (Lambda (name, body'), arg')
       else
@@ -350,22 +401,9 @@ let rec constant_fold = function
   | term -> term
 
 (** Free variables in a UPLC term — needed for eta reduction safety check. *)
-module NameSet = Set.Make(struct
-  type t = name
-  let compare a b = match (a, b) with
-    | Name (s1, _), Name (s2, _) -> String.compare s1 s2
-    | DeBruijn i1, DeBruijn i2 -> Int.compare i1 i2
-    | Name _, DeBruijn _ -> -1
-    | DeBruijn _, Name _ -> 1
-end)
+module NameSet = ExactNameSet
 
-let rec free_vars_set = function
-  | Var n -> NameSet.singleton n
-  | Lambda (n, body) -> NameSet.remove n (free_vars_set body)
-  | Apply (f, x) -> NameSet.union (free_vars_set f) (free_vars_set x)
-  | Delay t -> free_vars_set t
-  | Force t -> free_vars_set t
-  | Constant _ | Error | Builtin _ -> NameSet.empty
+let free_vars_set = free_name_set
 
 (** Check if a term is a UPLC value (won't diverge when evaluated).
     In strict UPLC, eta reduction Lambda(x, Apply(f, Var x)) → f is only
@@ -435,13 +473,23 @@ let share_z_combinator term =
   let count = count_z_combinators term in
   if count <= 1 then term  (* No sharing needed *)
   else
-    let z_name = Name ("Z", 0) in
+    let z_name = fresh_name "Z" in
     let z_def =
-      let f = Name ("f", 0) and x = Name ("x", 0) and v = Name ("v", 0) in
+      let f = fresh_name "f" in
+      let x1 = fresh_name "x" in
+      let v1 = fresh_name "v" in
+      let x2 = fresh_name "x" in
+      let v2 = fresh_name "v" in
       Lambda (f,
         Apply (
-          Lambda (x, Apply (Var f, Lambda (v, Apply (Apply (Var x, Var x), Var v)))),
-          Lambda (x, Apply (Var f, Lambda (v, Apply (Apply (Var x, Var x), Var v))))))
+          Lambda
+            (x1,
+             Apply
+               (Var f, Lambda (v1, Apply (Apply (Var x1, Var x1), Var v1)))),
+          Lambda
+            (x2,
+             Apply
+               (Var f, Lambda (v2, Apply (Apply (Var x2, Var x2), Var v2))))))
     in
     let body' = replace_z_combinator z_name term in
     Apply (Lambda (z_name, body'), z_def)
@@ -579,7 +627,7 @@ let share_forced_builtins term =
         | Force (Builtin b) -> string_of_builtin b
         | _ -> Printf.sprintf "fb%d" !counter
       in
-      let name = Name (Printf.sprintf "f_%s" builtin_str, 0) in
+      let name = fresh_name (Printf.sprintf "f_%s" builtin_str) in
       incr counter;
       name_map := BuiltinMap.add fb_term name !name_map;
       bindings := (name, fb_term) :: !bindings

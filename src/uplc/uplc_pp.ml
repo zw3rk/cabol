@@ -15,10 +15,7 @@ let hex_of_bytes bytes =
 
 (** Pretty-print a name *)
 let pp_name ppf = function
-  | DeBruijn i -> fprintf ppf "!%d" i
-  | Name (s, _u) ->
-      (* For textual UPLC, we must keep the full name to avoid clashes *)
-      fprintf ppf "%s" s
+  | name -> fprintf ppf "%s" (textual_name name)
 
 (** Pretty-print a builtin type *)
 let rec pp_builtin_type ppf = function

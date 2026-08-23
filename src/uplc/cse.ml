@@ -27,11 +27,7 @@ open Uplc_ast
     variables. *)
 module NameSet = Set.Make(struct
   type t = name
-  let compare a b = match (a, b) with
-    | Name (s1, _), Name (s2, _) -> String.compare s1 s2
-    | DeBruijn i1, DeBruijn i2 -> Int.compare i1 i2
-    | Name _, DeBruijn _ -> -1
-    | DeBruijn _, Name _ -> 1
+  let compare = Stdlib.compare
 end)
 
 let rec free_vars = function
@@ -43,12 +39,14 @@ let rec free_vars = function
   | Constant _ | Error | Builtin _ -> NameSet.empty
 
 (** Structural comparison for UPLC terms — used as Map key.
-    Compares names by string only (ignoring unique IDs) for CSE purposes,
-    since structurally identical code should be shared regardless of
-    the fresh name counter's state. *)
+    Free named variables compare by both display text and unique. Bound names
+    become canonical DeBruijn names in [normalize_term], so alpha-equivalent
+    terms still compare equal without conflating distinct free variables. *)
 let rec compare_term a b =
   match (a, b) with
-  | Var (Name (s1, _)), Var (Name (s2, _)) -> String.compare s1 s2
+  | Var (Name (s1, u1)), Var (Name (s2, u2)) ->
+      let by_text = String.compare s1 s2 in
+      if by_text <> 0 then by_text else Int.compare u1 u2
   | Var (DeBruijn i1), Var (DeBruijn i2) -> Int.compare i1 i2
   | Var (Name _), Var (DeBruijn _) -> -1
   | Var (DeBruijn _), Var (Name _) -> 1
@@ -59,9 +57,10 @@ let rec compare_term a b =
   | Builtin _, _ -> -1 | _, Builtin _ -> 1
   | Error, Error -> 0
   | Error, _ -> -1 | _, Error -> 1
-  | Lambda (Name (s1, _), b1), Lambda (Name (s2, _), b2) ->
-      let c = String.compare s1 s2 in
-      if c <> 0 then c else compare_term b1 b2
+  | Lambda (Name (s1, u1), b1), Lambda (Name (s2, u2), b2) ->
+      let by_text = String.compare s1 s2 in
+      let by_name = if by_text <> 0 then by_text else Int.compare u1 u2 in
+      if by_name <> 0 then by_name else compare_term b1 b2
   | Lambda (DeBruijn i1, b1), Lambda (DeBruijn i2, b2) ->
       let c = Int.compare i1 i2 in
       if c <> 0 then c else compare_term b1 b2
@@ -164,15 +163,15 @@ let rec has_subterm haystack needle =
 let normalize_term term =
   let counter = ref 0 in
   let rec go env = function
-    | Var (Name (s, _)) ->
-        (match List.assoc_opt s env with
-         | Some canonical -> Var (Name (canonical, 0))
-         | None -> Var (Name (s, 0)))
+    | Var (Name _ as name) ->
+        (match List.assoc_opt name env with
+         | Some canonical -> Var (DeBruijn canonical)
+         | None -> Var name)
     | Var (DeBruijn i) -> Var (DeBruijn i)
-    | Lambda (Name (s, _), body) ->
-        let canonical = Printf.sprintf "_%d" !counter in
+    | Lambda ((Name _ as name), body) ->
+        let canonical = !counter in
         incr counter;
-        Lambda (Name (canonical, 0), go ((s, canonical) :: env) body)
+        Lambda (DeBruijn canonical, go ((name, canonical) :: env) body)
     | Lambda (db, body) -> Lambda (db, go env body)
     | Apply (f, x) -> Apply (go env f, go env x)
     | Delay t -> Delay (go env t)
@@ -280,7 +279,7 @@ let apply_cse term =
     let name_map = ref TermMap.empty in
     let counter = ref 0 in
     TermMap.iter (fun norm (_count, orig) ->
-      let name = Name (Printf.sprintf "cse_%d" !counter, 0) in
+      let name = fresh_name (Printf.sprintf "cse_%d" !counter) in
       incr counter;
       name_map := TermMap.add norm name !name_map;
       bindings := (name, orig) :: !bindings

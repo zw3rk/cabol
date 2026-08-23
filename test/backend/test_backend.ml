@@ -79,13 +79,13 @@ let compile_sz_integer z =
 
 let test_sz_integer_reaches_textual_uplc _ =
   assert_equal
-    ("(program 1.1.0\n(lam ctx (con integer " ^ sz_positive_text ^ ")))"
+    ("(program 1.1.0\n(lam ctx_0 (con integer " ^ sz_positive_text ^ ")))"
     )
     (compile_sz_integer sz_positive)
 
 let test_sz_negative_integer_reaches_textual_uplc _ =
   assert_equal
-    ("(program 1.1.0\n(lam ctx (con integer " ^ sz_negative_text ^ ")))"
+    ("(program 1.1.0\n(lam ctx_0 (con integer " ^ sz_negative_text ^ ")))"
     )
     (compile_sz_integer sz_negative)
 
@@ -121,7 +121,7 @@ let test_sz_legacy_vint_output_is_frozen _ =
   let config = { (default_config ()) with pretty = false } in
   match (Compile.compile_from_cps config (make_input program)).artifacts with
   | Some artifacts ->
-      assert_equal "(program 1.1.0\n(lam ctx (con integer 7)))"
+      assert_equal "(program 1.1.0\n(lam ctx_0 (con integer 7)))"
         artifacts.uplc_text
   | None -> assert_failure "legacy VInt compile failed"
 
@@ -1408,7 +1408,9 @@ let test_w11_cost_envelope _ =
      11,183). New cap = measurement + ~10%. *)
   let cap_vesting_claim = 12_300 in
   let cap_vesting_refund = 3_000 in
-  let cap_signer_count_2_of_3 = 6_300 in
+  (* Global binder uniques are now retained in textual UPLC. This changes
+     rendered character count only; measured 6,416, cap = +10%. *)
+  let cap_signer_count_2_of_3 = 7_060 in
   (* S1 rebased with the validity/paid legs' real-shape walks: measured
      36,678; cap = +10%.
      S1 validation re-pin (2026-08-22): the W6-003 paid leg now dedups

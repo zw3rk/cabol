@@ -20,6 +20,15 @@ and parse_error = {
 exception ParseError of parse_error
 (** Exception for parse errors *)
 
+(** [Lexer] still keeps its picture/string/token state in module globals.
+    Serialize complete parses until that state is moved into a per-lexbuf
+    value. This makes the public parser safe for concurrent Domain callers. *)
+let parse_mutex = Mutex.create ()
+
+let with_parse_lock f =
+  Mutex.lock parse_mutex;
+  Fun.protect ~finally:(fun () -> Mutex.unlock parse_mutex) f
+
 (** Convert lexer position to line/column *)
 let position_info pos =
   let line = pos.Lexing.pos_lnum in
@@ -60,76 +69,79 @@ let make_error ?diagnostic_code filename pos message =
 
 (** Parse a string containing CABOL source code *)
 let parse_string ?(filename = "<string>") source =
-  let lexbuf = Lexer.from_string filename source in
-  try
-    let program = Parser.program Lexer.next_token lexbuf in
-    Ok program
-  with
-  | Lexer.LexError (msg, pos) ->
-      Error
-        (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR" filename pos
-           ("Lexical error: " ^ msg))
-  | Parser.Error ->
-      let pos = lexbuf.Lexing.lex_curr_p in
-      let _line_start = pos.pos_bol in
-      let _current_pos = pos.pos_cnum in
-      let source_line = 
-        try
-          (* Try to extract the current line from source *)
-          let lines = String.split_on_char '\n' source in
-          List.nth lines (pos.pos_lnum - 1)
-        with _ -> ""
-      in
-      let enhanced_msg =
-        Syntax_helper.format_syntax_error filename pos "Syntax error"
-          source_line
-      in
-      Error
-        (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
-           enhanced_msg)
-  | Failure msg -> Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
-  | e ->
-      let pos = lexbuf.Lexing.lex_curr_p in
-      Error
-        (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
-           ("Unexpected error: " ^ Printexc.to_string e))
+  with_parse_lock (fun () ->
+    let lexbuf = Lexer.from_string filename source in
+    try
+      let program = Parser.program Lexer.next_token lexbuf in
+      Ok program
+    with
+    | Lexer.LexError (msg, pos) ->
+        Error
+          (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR" filename pos
+             ("Lexical error: " ^ msg))
+    | Parser.Error ->
+        let pos = lexbuf.Lexing.lex_curr_p in
+        let _line_start = pos.pos_bol in
+        let _current_pos = pos.pos_cnum in
+        let source_line =
+          try
+            (* Try to extract the current line from source *)
+            let lines = String.split_on_char '\n' source in
+            List.nth lines (pos.pos_lnum - 1)
+          with _ -> ""
+        in
+        let enhanced_msg =
+          Syntax_helper.format_syntax_error filename pos "Syntax error"
+            source_line
+        in
+        Error
+          (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
+             enhanced_msg)
+    | Failure msg -> Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
+    | e ->
+        let pos = lexbuf.Lexing.lex_curr_p in
+        Error
+          (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
+             ("Unexpected error: " ^ Printexc.to_string e)))
 
 (** Parse a file containing CABOL source code (without preprocessing) *)
 let parse_file_raw filename =
   try
     let channel = open_in filename in
-    let lexbuf = Lexer.from_channel filename channel in
     let result =
-      try
-        let program = Parser.program Lexer.next_token lexbuf in
-        Ok program
-      with
-      | Lexer.LexError (msg, pos) ->
-          Error
-            (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR" filename pos
-               ("Lexical error: " ^ msg))
-      | Parser.Error ->
-          let pos = lexbuf.Lexing.lex_curr_p in
-          (* Read the source line from file for better error reporting *)
-          let source_line = 
-            try
-              seek_in channel (pos.pos_bol);
-              input_line channel
-            with _ -> ""
-          in
-          let enhanced_msg =
-            Syntax_helper.format_syntax_error filename pos "Syntax error"
-              source_line
-          in
-          Error
-            (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
-               enhanced_msg)
-      | Failure msg -> Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
-      | e ->
-          let pos = lexbuf.Lexing.lex_curr_p in
-          Error
-            (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
-               ("Unexpected error: " ^ Printexc.to_string e))
+      with_parse_lock (fun () ->
+        let lexbuf = Lexer.from_channel filename channel in
+        try
+          let program = Parser.program Lexer.next_token lexbuf in
+          Ok program
+        with
+        | Lexer.LexError (msg, pos) ->
+            Error
+              (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR" filename pos
+                 ("Lexical error: " ^ msg))
+        | Parser.Error ->
+            let pos = lexbuf.Lexing.lex_curr_p in
+            (* Read the source line from file for better error reporting *)
+            let source_line =
+              try
+                seek_in channel (pos.pos_bol);
+                input_line channel
+              with _ -> ""
+            in
+            let enhanced_msg =
+              Syntax_helper.format_syntax_error filename pos "Syntax error"
+                source_line
+            in
+            Error
+              (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
+                 enhanced_msg)
+        | Failure msg ->
+            Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
+        | e ->
+            let pos = lexbuf.Lexing.lex_curr_p in
+            Error
+              (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
+                 ("Unexpected error: " ^ Printexc.to_string e)))
     in
     close_in channel;
     result

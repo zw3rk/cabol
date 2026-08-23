@@ -3,16 +3,25 @@
 val optimize_identity_applications : Uplc_ast.term -> Uplc_ast.term
 val is_name_used : Uplc_ast.name -> Uplc_ast.term -> bool
 val uplc_subst : string -> Uplc_ast.term -> Uplc_ast.term -> Uplc_ast.term
+val uplc_subst_name :
+  Uplc_ast.name -> Uplc_ast.term -> Uplc_ast.term -> Uplc_ast.term
 val count_name_uses : Uplc_ast.name -> Uplc_ast.term -> int
 
 module SSet : Set.S with type elt = String.t
+module ExactNameSet : Set.S with type elt = Uplc_ast.name
 
+val free_name_set : Uplc_ast.term -> ExactNameSet.t
 val free_var_names : Uplc_ast.term -> SSet.t
 val uplc_would_capture : string -> Uplc_ast.term -> Uplc_ast.term -> bool
 val subst_is_safe : string -> Uplc_ast.term -> Uplc_ast.term -> bool
+val uplc_would_capture_name :
+  Uplc_ast.name -> Uplc_ast.term -> Uplc_ast.term -> bool
+val subst_name_is_safe :
+  Uplc_ast.name -> Uplc_ast.term -> Uplc_ast.term -> bool
 val builtin_may_fail : Uplc_ast.default_fun -> bool
 val is_total : Uplc_ast.term -> bool
 val occurs_strict : string -> Uplc_ast.term -> bool
+val occurs_strict_name : Uplc_ast.name -> Uplc_ast.term -> bool
 val term_weight : Uplc_ast.term -> int
 val is_inline_profitable : weight:int -> uses:int -> bool
 val beta_reduce : Uplc_ast.term -> Uplc_ast.term

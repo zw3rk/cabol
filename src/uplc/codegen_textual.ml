@@ -33,21 +33,53 @@ let rec extract_field_path term =
 module Env = struct
   type t = {
     conts : (string * term) list; (* Maps continuation names to UPLC terms *)
+    vars : (string * name) list; (* Maps CPS variables to exact UPLC binders *)
     field_info : field_info; (* Field position information from field_analysis *)
   }
 
-  let empty = { conts = []; field_info = empty_field_info }
+  let empty = { conts = []; vars = []; field_info = empty_field_info }
 
   let bind_cont k cont_term env =
     { env with conts = (k, cont_term) :: env.conts }
 
   let with_field_info fi env = { env with field_info = fi }
 
+  let bind_var source_name uplc_name env =
+    { env with vars = (source_name, uplc_name) :: env.vars }
+
+  let lookup_var source_name env =
+    match List.assoc_opt source_name env.vars with
+    | Some name -> name
+    | None -> failwith (Printf.sprintf "Unbound CPS variable: %s" source_name)
+
   let lookup_cont k env =
     match List.assoc_opt k env.conts with
     | Some term -> term
-    | None -> failwith (Printf.sprintf "Unbound continuation: %s" k)
+      | None -> failwith (Printf.sprintf "Unbound continuation: %s" k)
 end
+
+let fresh_cps_name source_name = fresh_name (sanitize_name source_name)
+
+(** Copy a term while assigning fresh uniques to its binders. Continuation
+    terms are substituted at each application site, so sharing their original
+    binder uniques would otherwise create duplicate binders in the program. *)
+let alpha_freshen term =
+  let rec go bindings = function
+    | Var name ->
+        Var (Option.value ~default:name (List.assoc_opt name bindings))
+    | Lambda (name, body) ->
+        let fresh =
+          match name with
+          | Name (text, _) -> fresh_name text
+          | DeBruijn index -> DeBruijn index
+        in
+        Lambda (fresh, go ((name, fresh) :: bindings) body)
+    | Apply (f, x) -> Apply (go bindings f, go bindings x)
+    | Delay body -> Delay (go bindings body)
+    | Force body -> Force (go bindings body)
+    | (Constant _ | Error | Builtin _) as leaf -> leaf
+  in
+  go [] term
 
 (** Number of Force applications needed for polymorphic UPLC builtins.
     Monomorphic builtins (all types concrete) need 0. Polymorphic builtins
@@ -176,52 +208,65 @@ let generate_value _env = function
              Unlike the Y combinator (which uses Delay/Force), the Z combinator
              wraps self-application in a lambda, deferring evaluation until called.
              This means recursive calls via `self` work directly without Force. *)
-          let f = "f" and x = "x" and v = "v" in
+          let f = fresh_name "f" in
+          let x1 = fresh_name "x" in
+          let v1 = fresh_name "v" in
+          let x2 = fresh_name "x" in
+          let v2 = fresh_name "v" in
           Lambda
-            ( Name (f, 0),
+            ( f,
               Apply
                 ( Lambda
-                    ( Name (x, 0),
+                    ( x1,
                       Apply
-                        ( Var (Name (f, 0)),
+                        ( Var f,
                           Lambda
-                            ( Name (v, 0),
+                            ( v1,
                               Apply
-                                ( Apply (Var (Name (x, 0)), Var (Name (x, 0))),
-                                  Var (Name (v, 0)) ) ) ) ),
+                                ( Apply (Var x1, Var x1),
+                                  Var v1 ) ) ) ),
                   Lambda
-                    ( Name (x, 0),
+                    ( x2,
                       Apply
-                        ( Var (Name (f, 0)),
+                        ( Var f,
                           Lambda
-                            ( Name (v, 0),
+                            ( v2,
                               Apply
-                                ( Apply (Var (Name (x, 0)), Var (Name (x, 0))),
-                                  Var (Name (v, 0)) ) ) ) ) ) )
+                                ( Apply (Var x2, Var x2),
+                                  Var v2 ) ) ) ) ) )
       | "lambda" ->
           (* Identity function that just returns its argument *)
           (* This is used as a marker in the CPS, we handle it specially *)
-          Lambda (Name ("x", 0), Var (Name ("x", 0)))
+          let x = fresh_name "x" in
+          Lambda (x, Var x)
       | _ -> failwith (Printf.sprintf "Builtin %s not yet mapped" name))
 
 (** Generate UPLC term from CPS term *)
 let rec generate_term env = function
   | TValue v -> generate_value env v
   | TVar x ->
-      (* Use the variable name directly for textual output, sanitized *)
-      Var (Name (sanitize_name x, 0))
+      Var (Env.lookup_var x env)
   | TLet (x, t1, t2) ->
       (* Let binding becomes lambda application: (λx. t2) t1 *)
       let t1_term = generate_term env t1 in
-      let t2_term = generate_term env t2 in
-      Apply (Lambda (Name (sanitize_name x, 0), t2_term), t1_term)
+      let name = fresh_cps_name x in
+      let t2_term = generate_term (Env.bind_var x name env) t2 in
+      Apply (Lambda (name, t2_term), t1_term)
   | TLetCont (k, params, cont_body, body) ->
       (* Continuation binding - create a lambda for the continuation *)
+      let param_bindings =
+        List.map (fun param -> (param, fresh_cps_name param)) params
+      in
+      let cont_env =
+        List.fold_left
+          (fun current (param, name) -> Env.bind_var param name current)
+          env param_bindings
+      in
       let cont_lambda =
         List.fold_right
-          (fun param acc -> Lambda (Name (sanitize_name param, 0), acc))
-          params
-          (generate_term env cont_body)
+          (fun (_, name) acc -> Lambda (name, acc))
+          param_bindings
+          (generate_term cont_env cont_body)
       in
       let env' = Env.bind_cont k cont_lambda env in
       generate_term env' body
@@ -232,7 +277,8 @@ let rec generate_term env = function
           (* Transform (builtin:lambda param body) into Lambda.
              Sanitize the parameter name consistently with TVar references
              so the binder and uses agree (e.g., "I" → "I_v" everywhere). *)
-          Lambda (Name (sanitize_name param, 0), generate_term env body)
+          let name = fresh_cps_name param in
+          Lambda (name, generate_term (Env.bind_var param name env) body)
       | _ ->
           (* Normal function application *)
           let f_term = generate_term env f in
@@ -240,7 +286,7 @@ let rec generate_term env = function
           List.fold_left (fun acc arg -> Apply (acc, arg)) f_term args_terms)
   | TContApp (k, args) ->
       (* Continuation application *)
-      let cont_term = Env.lookup_cont k env in
+      let cont_term = alpha_freshen (Env.lookup_cont k env) in
       let args_terms = List.map (generate_term env) args in
       List.fold_left (fun acc arg -> Apply (acc, arg)) cont_term args_terms
   | TPrimApp (op, args, k) -> (
@@ -280,7 +326,7 @@ let rec generate_term env = function
          compiler bug we want loud — silent fallback would hide
          a stage-N regression behind a runtime "always returns
          unit" symptom. *)
-      let cont_term = Env.lookup_cont k env in
+      let cont_term = alpha_freshen (Env.lookup_cont k env) in
       Apply (cont_term, result))
   | TIf (cond, then_branch, else_branch) ->
       (* If-then-else using Force/Delay for laziness.
@@ -377,35 +423,41 @@ let generate_program_with_field_info field_info cps_term =
 let generate_validator_program params body =
   let version = plutus_v3_uplc_version in
   (* Plutus V3 validators use UPLC version 1.1.0. *)
-  (* Use the actual parameters as provided *)
-  let validator_params = params in
-  (* Generate the body. Codegen reads names directly (no de Bruijn env),
-     so no per-parameter environment binding is needed. *)
-  let body_term = generate_term Env.empty body in
-  (* Wrap body in lambdas for each parameter *)
-  let rec wrap_params params body_term =
-    match params with
-    | [] -> body_term
-    | p :: rest -> Lambda (Name (sanitize_name p, 0), wrap_params rest body_term)
+  let validator_params =
+    List.map (fun param -> (param, fresh_cps_name param)) params
   in
-  let validator_term = wrap_params validator_params body_term in
+  let init_env =
+    List.fold_left
+      (fun env (param, name) -> Env.bind_var param name env)
+      Env.empty validator_params
+  in
+  let body_term = generate_term init_env body in
+  (* Wrap body in lambdas for each parameter *)
+  let validator_term =
+    List.fold_right
+      (fun (_, name) nested -> Lambda (name, nested))
+      validator_params body_term
+  in
   { version; term = validator_term }
 
 let generate_validator_program_with_field_info field_info params body =
   let version = plutus_v3_uplc_version in
   (* Plutus V3 validators use UPLC version 1.1.0. *)
-  (* Use the actual parameters as provided *)
-  let validator_params = params in
-  (* Initial environment carries the field info; parameters need no
-     per-name binding (codegen reads names directly). *)
-  let init_env = Env.with_field_info field_info Env.empty in
+  let validator_params =
+    List.map (fun param -> (param, fresh_cps_name param)) params
+  in
+  let init_env =
+    List.fold_left
+      (fun env (param, name) -> Env.bind_var param name env)
+      (Env.with_field_info field_info Env.empty)
+      validator_params
+  in
   (* Generate the body with proper environment *)
   let body_term = generate_term init_env body in
   (* Wrap body in lambdas for each parameter *)
-  let rec wrap_params params body_term =
-    match params with
-    | [] -> body_term
-    | p :: rest -> Lambda (Name (sanitize_name p, 0), wrap_params rest body_term)
+  let validator_term =
+    List.fold_right
+      (fun (_, name) nested -> Lambda (name, nested))
+      validator_params body_term
   in
-  let validator_term = wrap_params validator_params body_term in
   { version; term = validator_term }

@@ -238,14 +238,14 @@ let end_span ctx span =
 (** Pretty-print term *)
 let rec pp_term ctx term =
   match term with
-  | Var (Name (s, _)) ->
+  | Var ((Name (s, _) as name)) ->
       let loc, kind = var_loc_and_kind ctx s in
       let span = start_span ctx ~source_loc:loc ~loc_kind:kind (Variable s) in
-      emit ctx s;
+      emit ctx (textual_name name);
       end_span ctx span;
       span
 
-  | Lambda (Name (s, _), body) ->
+  | Lambda ((Name (s, _) as name), body) ->
       let span = start_span ctx (Expression "lambda") in
       emit ctx "(lam ";
 
@@ -255,7 +255,7 @@ let rec pp_term ctx term =
       let param_span =
         start_span ctx ~source_loc:param_loc ~loc_kind:param_kind (Variable s)
       in
-      emit ctx s;
+      emit ctx (textual_name name);
       end_span ctx param_span;
 
       (* Pretty mode: drop the body onto a new indented line. Flat
@@ -265,14 +265,14 @@ let rec pp_term ctx term =
           newline_indent ctx;
           (* Body - check for GOBACK pattern *)
           (match body with
-           | Var (Name (s2, _)) when s = s2 ->
+           | Var ((Name (s2, _) as occurrence)) when name = occurrence ->
                if is_goback_return ctx s2 then
                  let goback_loc = find_loc ctx "GOBACK RETURNING" in
                  let goback_span =
                    start_span ctx ~source_loc:goback_loc
                      (Expression "GOBACK RETURNING")
                  in
-                 emit ctx s2;
+                 emit ctx (textual_name occurrence);
                  end_span ctx goback_span
                else
                  let _ = pp_term ctx body in ()
@@ -280,20 +280,36 @@ let rec pp_term ctx term =
       else begin
         emit ctx " ";
         (match body with
-         | Var (Name (s2, _)) when s = s2 ->
+         | Var ((Name (s2, _) as occurrence)) when name = occurrence ->
              if is_goback_return ctx s2 then
                let goback_loc = find_loc ctx "GOBACK RETURNING" in
                let goback_span =
                  start_span ctx ~source_loc:goback_loc
                    (Expression "GOBACK RETURNING")
                in
-               emit ctx s2;
+               emit ctx (textual_name occurrence);
                end_span ctx goback_span
              else
                let _ = pp_term ctx body in ()
          | _ -> let _ = pp_term ctx body in ())
       end;
 
+      emit ctx ")";
+      end_span ctx span;
+      span
+
+  | Var (DeBruijn _ as name) ->
+      let span = start_span ctx (Expression "debruijn variable") in
+      emit ctx (textual_name name);
+      end_span ctx span;
+      span
+
+  | Lambda ((DeBruijn _ as name), body) ->
+      let span = start_span ctx (Expression "debruijn lambda") in
+      emit ctx "(lam ";
+      emit ctx (textual_name name);
+      emit ctx " ";
+      let _ = pp_term ctx body in
       emit ctx ")";
       end_span ctx span;
       span

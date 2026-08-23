@@ -11,14 +11,20 @@ val extract_field_path :
 module Env : sig
   type t = {
     conts : (string * Uplc_ast.term) list;
+    vars : (string * Uplc_ast.name) list;
     field_info : Cabol_cps.Field_analysis.field_info;
   }
 
   val empty : t
   val bind_cont : string -> Uplc_ast.term -> t -> t
   val with_field_info : Cabol_cps.Field_analysis.field_info -> t -> t
+  val bind_var : string -> Uplc_ast.name -> t -> t
+  val lookup_var : string -> t -> Uplc_ast.name
   val lookup_cont : string -> t -> Uplc_ast.term
 end
+
+val fresh_cps_name : string -> Uplc_ast.name
+val alpha_freshen : Uplc_ast.term -> Uplc_ast.term
 
 val builtin_force_count : Uplc_ast.default_fun -> int
 val force_builtin : Uplc_ast.default_fun -> Uplc_ast.term

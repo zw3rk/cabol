@@ -3,6 +3,8 @@
 type structural_issue =
   | UnusedBinding of Uplc_ast.name
   | FreeVariable of Uplc_ast.name
+  | DuplicateBinderUnique of
+      Uplc_ast.unique * Uplc_ast.name * Uplc_ast.name
   | RedundantForceDelay
   | InefficientPattern of string
   | MissingErrorHandler of string
@@ -23,6 +25,7 @@ type structural_result = {
 
 val find_unused_bindings : Uplc_ast.term -> structural_issue list
 val find_free_variables : Uplc_ast.term -> structural_issue list
+val find_duplicate_binder_uniques : Uplc_ast.term -> structural_issue list
 val find_redundant_force_delay : Uplc_ast.term -> structural_issue list
 val check_nesting_depth : Uplc_ast.term -> structural_issue list
 val check_large_constants : Uplc_ast.term -> structural_issue list

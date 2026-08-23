@@ -13,20 +13,26 @@ let force n builtin =
 
 (** Z combinator: λf.(λx.f(λv.x x v))(λx.f(λv.x x v))
     Strict fixed-point combinator suitable for UPLC (no Delay/Force). *)
-let z_combinator =
-  let f = Name ("f", 0) and x = Name ("x", 0) and v = Name ("v", 0) in
+let z_combinator () =
+  let f = fresh_name "f" in
+  let x1 = fresh_name "x" in
+  let v1 = fresh_name "v" in
+  let x2 = fresh_name "x" in
+  let v2 = fresh_name "v" in
   Lambda (f,
     Apply (
-      Lambda (x, Apply (Var f, Lambda (v, Apply (Apply (Var x, Var x), Var v)))),
-      Lambda (x, Apply (Var f, Lambda (v, Apply (Apply (Var x, Var x), Var v))))))
+      Lambda
+        (x1, Apply (Var f, Lambda (v1, Apply (Apply (Var x1, Var x1), Var v1)))),
+      Lambda
+        (x2, Apply (Var f, Lambda (v2, Apply (Apply (Var x2, Var x2), Var v2))))))
 
 (** Generate UPLC code for list contains operation.
     Checks if an element is in a list using recursive traversal with
     EqualsData comparison. *)
 let generate_list_contains elem_term list_term =
-  let rec_var = Name ("contains_rec", 0) in
-  let elem_var = Name ("elem", 0) in
-  let list_var = Name ("lst", 0) in
+  let rec_var = fresh_name "contains_rec" in
+  let elem_var = fresh_name "elem" in
+  let list_var = fresh_name "lst" in
 
   (* \elem lst ->
      if (null lst) false
@@ -47,7 +53,7 @@ let generate_list_contains elem_term list_term =
           Apply (force 1 TailList, Var list_var))))))))
   in
 
-  let rec_func = Apply (z_combinator,
+  let rec_func = Apply (z_combinator (),
     Lambda (rec_var,
       Lambda (elem_var,
         Lambda (list_var, rec_body))))
@@ -57,9 +63,9 @@ let generate_list_contains elem_term list_term =
 (** Generate UPLC code for list nth operation.
     Gets the nth element of a list (0-indexed). *)
 let generate_list_nth index_term list_term =
-  let rec_var = Name ("nth_rec", 0) in
-  let idx_var = Name ("idx", 0) in
-  let list_var = Name ("lst", 0) in
+  let rec_var = fresh_name "nth_rec" in
+  let idx_var = fresh_name "idx" in
+  let list_var = fresh_name "lst" in
 
   (* \idx lst ->
      if (null lst) error
@@ -81,7 +87,7 @@ let generate_list_nth index_term list_term =
           Apply (force 1 TailList, Var list_var))))))))
   in
 
-  let rec_func = Apply (z_combinator,
+  let rec_func = Apply (z_combinator (),
     Lambda (rec_var,
       Lambda (idx_var,
         Lambda (list_var, rec_body))))
@@ -91,9 +97,9 @@ let generate_list_nth index_term list_term =
 (** Generate UPLC code for list length operation.
     Counts elements using tail-recursive accumulator. *)
 let generate_list_length list_term =
-  let rec_var = Name ("length_rec", 0) in
-  let list_var = Name ("lst", 0) in
-  let acc_var = Name ("acc", 0) in
+  let rec_var = fresh_name "length_rec" in
+  let list_var = fresh_name "lst" in
+  let acc_var = fresh_name "acc" in
 
   (* \lst acc ->
      if (null lst) acc
@@ -109,7 +115,7 @@ let generate_list_length list_term =
           Constant (Integer Z.one))))))
   in
 
-  let rec_func = Apply (z_combinator,
+  let rec_func = Apply (z_combinator (),
     Lambda (rec_var,
       Lambda (list_var,
         Lambda (acc_var, rec_body))))

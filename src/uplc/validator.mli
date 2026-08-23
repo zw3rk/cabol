@@ -12,11 +12,14 @@ type validation_error =
   | InvalidForceTarget of string
   | InvalidDelayContent of string
   | DuplicateVariableBinding of Uplc_ast.name
+  | DuplicateBinderUnique of
+      Uplc_ast.unique * Uplc_ast.name * Uplc_ast.name
   | InvalidBooleanConstant of string
 
 type validation_result = Valid | Invalid of validation_error list
 
 val builtin_arity : Uplc_ast.default_fun -> int
+val validate_binder_uniques : Uplc_ast.term -> validation_error list
 val is_bound : Uplc_ast.name list -> Uplc_ast.name -> bool
 
 val validate_term :

@@ -2830,8 +2830,11 @@ let assert_artifacts_equal (first : Backend_artifacts.t)
 let test_decoded_context_3b_paid _ =
   let fragment = decoded_paid_fragment () in
   let arts, locs = assert_artifacts fragment "decoded-paid-3b.uplc" in
-  (* S1 rebased: measured 200,207/86,957/35,782; caps = +10%. *)
-  assert_size_triple_le "3B paid decode-once" arts 220_000 96_000 45_000;
+  (* S1 rebased: measured 200,207/86,957/35,782; caps = +10%.
+     Binder-identity hardening retains uniques in textual names. The compact
+     artifact now measures 96,937 characters; its re-pinned cap is +10%.
+     The pretty and source-map caps remain unchanged. *)
+  assert_size_triple_le "3B paid decode-once" arts 220_000 106_700 45_000;
   let expected_generated = expected_decoded_3b_paid_generated () in
   assert_exact_names expected_generated locs.use_site_names;
   assert_exact_names expected_generated (List.map fst locs.use_locs);
