@@ -662,7 +662,7 @@
     ]
   ],
   "inventory_assertion": {
-    "aiken_total": 10,
+    "aiken_total": 15,
     "cabol_total": 8,
     "cell_total": 32,
     "equality_group_total": 7,
@@ -763,6 +763,28 @@
     ],
     [
       "aiken-06",
+      "comparison/examples/aiken/gift_multi.ak",
+      3979,
+      "e2821a6ae2c8be307dce5bc0160e95040f03b35399102975f20abcd41746e870",
+      null,
+      "observed",
+      "tracked comparison inventory",
+      "unqualified",
+      "census-only"
+    ],
+    [
+      "aiken-07",
+      "comparison/examples/aiken/gift_oneshot.ak",
+      1284,
+      "4599965a994a2dd8995623dbf53de851de76ed7694273144a611874e473f7676",
+      null,
+      "observed",
+      "tracked comparison inventory",
+      "unqualified",
+      "census-only"
+    ],
+    [
+      "aiken-08",
       "comparison/examples/aiken/hello_world.ak",
       672,
       "6b7803e5ef47c5fd0c03f4b97f67bfd579b7edbf6ddefe7907361fd73a75cbd7",
@@ -773,7 +795,7 @@
       "census-only"
     ],
     [
-      "aiken-07",
+      "aiken-09",
       "comparison/examples/aiken/multisig.ak",
       705,
       "897c5ec2400157f7cb226357de9d775a0a6e5badcefc19d631277328c78d6313",
@@ -784,7 +806,7 @@
       "census-only"
     ],
     [
-      "aiken-08",
+      "aiken-10",
       "comparison/examples/aiken/nft_minting.ak",
       1066,
       "dcdb3437682f8ff907ef4da139a9c74ad3912aa9ec2619eeccd0c92db009464d",
@@ -795,10 +817,43 @@
       "census-only"
     ],
     [
-      "aiken-09",
+      "aiken-11",
+      "comparison/examples/aiken/simple_spend.ak",
+      2741,
+      "f6cbb7711ea0f8171b633cfdfff82fc448ffc09da3545b9f1af2c14dc2d46355",
+      null,
+      "observed",
+      "tracked comparison inventory",
+      "unqualified",
+      "census-only"
+    ],
+    [
+      "aiken-12",
       "comparison/examples/aiken/vesting.ak",
       980,
       "7ee22124b25bccc7b59c12acacfe2b8b2e9a05c2759da38283e3744dbcbe5c3e",
+      null,
+      "observed",
+      "tracked comparison inventory",
+      "unqualified",
+      "census-only"
+    ],
+    [
+      "aiken-13",
+      "comparison/test-project/validators/hello_world.ak",
+      672,
+      "6b7803e5ef47c5fd0c03f4b97f67bfd579b7edbf6ddefe7907361fd73a75cbd7",
+      null,
+      "observed",
+      "tracked comparison inventory",
+      "unqualified",
+      "census-only"
+    ],
+    [
+      "aiken-14",
+      "comparison/test-project/validators/placeholder.ak",
+      1214,
+      "b14e25a5429b4decd14974561a146beb1b432f16d5bda9a135f035761b14a7b1",
       null,
       "observed",
       "tracked comparison inventory",
@@ -1260,8 +1315,8 @@
     [
       "source-026",
       "examples/cardalog/vault_host_fold.clog",
-      267,
-      "ff2bb496ea4d111e3fc7a233828e1cd0fa47c4973085689b2a8810fd27869d0f",
+      384,
+      "3fe13404e683b13310fe2b71cb81786982acf6eb737d4f360242fb05cacd2b82",
       "showcase",
       null,
       [],
@@ -1363,7 +1418,7 @@
       "source-032",
       "examples/family/contracts/FC00-always-accept/karda/port.karda",
       1047,
-      "02e828d844b84cbb49808804b8e84b499a297097d7c674dd10dd9afaf1bb9ab8",
+      "ec8704bc22ca4dcc8dd6fe4ad357f018efe69253e620f416c967daed16074048",
       "frontend",
       "FC00",
       [
@@ -1532,7 +1587,7 @@
       "source-041",
       "examples/family/contracts/FC01-vesting/karda/claim.karda",
       991,
-      "99078968fa39313db34051a4cdf53cadb7cd75eaece8e0ba597f1965372bac46",
+      "2a0be3ea726a053a686c213ef3def24511c87fd5d385b35c3e966ba50556581c",
       "frontend",
       "FC01",
       [
@@ -1700,7 +1755,7 @@
       "source-050",
       "examples/family/contracts/FC02-hello-owner/karda/port.karda",
       583,
-      "a79ffab5401db3eec5f7816bd7d52d6c11f0e6178e9e38773da41589a9f4c1dd",
+      "199c0c33d6b8b96f18a925a361aa8a129585b237bd6ad5250332c21f863e55eb",
       "frontend",
       "FC02",
       [
@@ -1790,7 +1845,7 @@
       "source-055",
       "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
       1485,
-      "5652fd0dfb9f553ea9abc8a6ddd8c46955edce5f39beff76a2d1ad9f6371364f",
+      "347d78dced1c4225ad3701e528958f8f761f718a9b94bf89de11b05a84a13b84",
       "frontend",
       "FC03",
       [
@@ -1880,7 +1935,7 @@
       "source-060",
       "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
       1086,
-      "1dcafdae1709e301166ec4063bad95c4621696527e8d97c52f3681d6d84ecac1",
+      "31de5ee5d5fd5033a1715d47af50e0bf13aedb8d0aadd96bc5fcf9d64ff0df45",
       "frontend",
       "FC04",
       [
@@ -2006,7 +2061,7 @@
       "source-067",
       "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
       655,
-      "48dfc45dd290a53be5c259860a4e331ddacbef42cade552492075ccc0250f50d",
+      "e59526ade57031fb04649a62defffdd89902dbc486e9a26cbdb5be250fb99ac2",
       "frontend",
       "FC05",
       [
@@ -2133,7 +2188,7 @@
       "source-074",
       "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
       694,
-      "d16178bdeecb85b2dc1a0d3195fc8812cb0b5eac24b3a2ea303a9839849c67b3",
+      "b61ce4adc1394a97c84b11e5685e7025e311ec287c02ff57a15dd95b18897ce2",
       "frontend",
       "FC06",
       [
@@ -2223,7 +2278,7 @@
       "source-079",
       "examples/family/contracts/FC07-gift-simple/karda/port.karda",
       919,
-      "cdd5f133bf74caeb0a392f8fcd3a538b0e9dc43ed95dd15a6d040a038c0260df",
+      "6127cbe0f093e65b14a5d6c7c82ede90dfbed09811a27623c515751625172693",
       "frontend",
       "FC07",
       [
@@ -2338,8 +2393,8 @@
     [
       "source-086",
       "examples/karda/vault_fixture_residual.karda",
-      225,
-      "5941ca78236b1cb11bbd0fb9631e992000028ffc475af8065f46de41a1b182a8",
+      309,
+      "4ce5247028d1f4b67dadfd55e1cdb6029352367ba677494fee4cdfa23c0168ff",
       "frontend",
       null,
       [],
@@ -2914,8 +2969,8 @@
     [
       "source-122",
       "examples/pascard/vault_fixture_residual.pascard",
-      341,
-      "d44ccbf89d2406b2401dc4e461eaae4f5f6518934cfa630c795fbe87f5187633",
+      468,
+      "65d601963625d684fd7a2c274be02d2d077b1ba00a949f9e1428b830b4f5e6fd",
       "frontend",
       null,
       [],

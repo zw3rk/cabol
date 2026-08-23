@@ -464,7 +464,7 @@
             },
             "stderr": {
               "mode": "exact",
-              "value": "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_a_1_0\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"
+              "value": "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\ninfo: [BE-OPT-FORCE] residual artifact without source map forces optimization O3 (requested O1): constant residuals fold only at O3+, and O3 rewrites bindings a source map refers to \u2014 mapped routes are exempt\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_a_1_0\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"
             },
             "expected_files": [
               "{artifact}"
@@ -570,7 +570,7 @@
             },
             "stderr": {
               "mode": "exact",
-              "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 82 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 87 (consider optimizing)\n"
+              "value": "CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 136 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 239 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 43 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 69 (consider optimizing)\n"
             },
             "expected_files": [
               "{artifact}"
@@ -578,8 +578,8 @@
           },
           "artifact": {
             "path": "{artifact}",
-            "length": 11101,
-            "sha256": "a2ed9166be4aa27a2f36fc3d6d86d2cd09c3f025e36cdfd14aaa164429ac003f"
+            "length": 48116,
+            "sha256": "e7e682ceb0b257d32bd3c749861930e1d73c365b997de8b2e4717aef28bad69d"
           },
           "version_command": {
             "argv": [
@@ -2615,7 +2615,7 @@
               "value": {
                 "path": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
                 "bytes": 1485,
-                "sha256": "5652fd0dfb9f553ea9abc8a6ddd8c46955edce5f39beff76a2d1ad9f6371364f"
+                "sha256": "347d78dced1c4225ad3701e528958f8f761f718a9b94bf89de11b05a84a13b84"
               }
             },
             "pretty_uplc": {
