@@ -4,7 +4,7 @@ This report is generated from the compact census and checker-owned semantic law.
 
 ## Boundary
 
-Declared implementation levels are derived from recorded evidence, not asserted: 36 L0. Every level above L0 requires an independent review entry in `test/family/cell_review.json`; the census cannot raise one on its own.
+Declared implementation levels are derived from recorded evidence, not asserted: 36 L3. Every level above L0 requires an independent review entry in `test/family/cell_review.json`; the census cannot raise one on its own.
 
 ## Inventory
 
@@ -24,8 +24,8 @@ R5 retired the tabular dialect. The public Karda route -- library and CLI -- rej
 
 ## Declared cells
 
-- 32 implementations at L0: no accepted source review.
-- 4 implementations at L0: no accepted source review (cancel).
+- 32 implementations at L3: publication facts missing.
+- 4 implementations at L3: publication facts missing (cancel).
 
 Machine facts recorded for 44 sources: 44 reach their policy through a route that rejects malformed and semantically invalid input with a located diagnostic, and each carries an artifact digest and 12 vector outcomes checked against the policy the census owns.
 

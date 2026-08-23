@@ -60,7 +60,7 @@ TABLE-shaped evidence. Historical process forensics (R4 GLM transport
 failure, rejected R2 source):
 `lode/critical-review/karda-no-table-r4-2026-08-14/README.md`.
 
-### Qualification state (2026-08-19)
+### Qualification state (2026-08-19; promoted 2026-08-23)
 
 Cell levels are now derived from recorded evidence rather than asserted.
 `test/family/emit_cell_evidence.ml` compiles all 44 family sources through
@@ -70,18 +70,25 @@ semantically invalid input with a location; the census recomputes the source
 digests, joins the observations against expectations it owns, and calls
 `derive_level`. `make test` refreshes and audits this.
 
-All 36 declared implementations sit at **L0 for exactly one reason: no
-independent source review**. Every other fact the ladder asks for holds --
-with a review entry recorded in `test/family/cell_review.json`, all 36 derive
-**L3**, capped below L4 only by publication facts. That is pinned in the
-census self-test, together with the requirement that a `self` reviewer must
-not promote anything.
+**2026-08-23 — first independent source review performed and recorded**
+(`test/family/cell_review.json`, reviewer `ox-alpha`; method and findings:
+[`critical-review/ox-alpha-full-codebase-and-family-review-2026-08-23.md`](../critical-review/ox-alpha-full-codebase-and-family-review-2026-08-23.md)).
+All 36 declared implementations now derive **L3**: owned located route,
+checker probe, artifact digest, adapter pin, full vector agreement, and an
+independent PASS sign-off per source stem. They are capped below L4 by
+exactly one thing — **publication facts do not exist yet** (`l4_facts` is
+deliberately absent everywhere). No cell may advance past L3 without those
+publication facts, and any byte-level change to a reviewed source, policy,
+vector set, artifact or route drops the affected cells back to L0 until they
+are reviewed again.
 
-Two consequences worth naming. Reaching L3 is no longer an engineering task;
-it is a review task, and it is the same blocker as the Karda R5 process
-clause. And the previous L0 claim was never a measurement, so it could not
-have caught a cell declared above its evidence -- it can now, and the gate
-names the cell and both levels when it fails.
+The review itself was not a rubber stamp: it found and landed (same day)
+a real substrate defect — `with_datum_field` never branched on the Maybe
+tag, so a Spending output without an inline datum crashed evaluation
+(`headList: empty list`) instead of failing closed; every earlier no-datum
+test had rejected in an earlier leg and never reached the walk — plus stale
+family-census and sample-parity pins left behind by the R5/S1 waves (details
+in `lode/GAPS.md`).
 
 ### Adversarial-review fix wave (2026-08-21/22, branch `fix/adv0821`)
 
@@ -309,6 +316,25 @@ or senior-review law. GLM dispatch helpers remain available at
 
 ## Session log
 
+- 2026-08-23 (ox-alpha independent review): all 36 declared family
+  implementations promoted L0→**L3** under signed review entries in
+  `test/family/cell_review.json` (L4 blocked only on publication facts).
+  Review findings fixed same day: (1) CRITICAL — `with_datum_field` had no
+  Maybe-tag branch; a no-inline-datum Spending output crashed evaluation
+  instead of failing closed (FC01's old no-datum test rejected in an earlier
+  leg, masking it); fixed with a tag branch to the reject continuation,
+  regression-pinned by the native-identity harness and Karda FC05 claim
+  fixtures. (2) The native-identity harness predated S3 — its FC05 claim
+  context now carries the Just teaching datum and asserts no-datum fail
+  closed. (3) Family census was red at HEAD: 11 manifest source digests
+  stale from R5/example rewrites, five tracked Aiken files missing from the
+  reference inventory (comparison fold `443483967`), pinned census constants
+  replaced with computed ones, evidence refreshed. (4) Sample-parity record
+  refreshed against live behavior (FC03 Karda exact_source sha, CardaLog/
+  Karda stderr now including the S7 BE-OPT-FORCE line, Karda artifact
+  digest). (5) `test/adabasic/test_a4g_fc05_residual` v3 name pin lacked the
+  five S1 tag-check value binders (pre-existing failure at HEAD) —
+  regenerated.
 - 2026-08-22 (adversarial-review fix wave, branch `fix/adv0821`): S1 residual
   ScriptContext walks migrated to real Plutus V3 ledger shapes with
   ledger-shaped `Sc_fixture` fixtures and canonical TxInfo signatory indices;

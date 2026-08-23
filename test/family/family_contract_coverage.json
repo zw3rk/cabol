@@ -8,194 +8,194 @@
     [
       "FC00",
       "PasCard",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
       "AdaBasic",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
       "Karda",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
       "CardaLog",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
       "PasCard",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
       "AdaBasic",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
       "Karda",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
       "CardaLog",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
       "PasCard",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
       "AdaBasic",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
       "Karda",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
       "CardaLog",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC03",
       "PasCard",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC03",
       "AdaBasic",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC03",
       "Karda",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC03",
       "CardaLog",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "PasCard",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "AdaBasic",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "Karda",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "CardaLog",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC05",
       "PasCard",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC05",
       "AdaBasic",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC05",
       "Karda",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC05",
       "CardaLog",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "PasCard",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "AdaBasic",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "Karda",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "CardaLog",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "PasCard",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "AdaBasic",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "Karda",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "CardaLog",
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ]
   ],
   "columns": {
@@ -320,8 +320,8 @@
       [
         "source-025"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
@@ -330,16 +330,16 @@
       [
         "source-022"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
       "Karda",
       "always-accept",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
@@ -348,8 +348,8 @@
       [
         "source-023"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
@@ -360,8 +360,8 @@
         "source-037",
         "source-038"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
@@ -372,8 +372,8 @@
         "source-037",
         "source-038"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
@@ -384,8 +384,8 @@
         "source-028",
         "source-029"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
@@ -396,24 +396,24 @@
         "source-028",
         "source-029"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
       "Karda",
       "claim",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
       "Karda",
       "refund",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
@@ -424,8 +424,8 @@
         "source-031",
         "source-032"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC01",
@@ -436,8 +436,8 @@
         "source-031",
         "source-032"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
@@ -446,8 +446,8 @@
       [
         "source-043"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
@@ -456,16 +456,16 @@
       [
         "source-040"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
       "Karda",
       "hello-owner",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
@@ -474,8 +474,8 @@
       [
         "source-041"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC03",
@@ -484,8 +484,8 @@
       [
         "source-048"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC03",
@@ -494,8 +494,8 @@
       [
         "source-045"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC03",
@@ -504,8 +504,8 @@
       [
         "source-047"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC03",
@@ -514,40 +514,40 @@
       [
         "source-046"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "PasCard",
       "nft-mint-one-shot",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "AdaBasic",
       "nft-mint-one-shot",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "Karda",
       "nft-mint-one-shot",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "CardaLog",
       "nft-mint-one-shot",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC05",
@@ -557,8 +557,8 @@
         "source-057",
         "source-058"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC05",
@@ -568,16 +568,16 @@
         "source-051",
         "source-052"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC05",
       "Karda",
       "vault-claim-cancel",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC05",
@@ -587,40 +587,40 @@
         "source-053",
         "source-054"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "PasCard",
       "htlc-hashlock",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "AdaBasic",
       "htlc-hashlock",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "Karda",
       "htlc-hashlock",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "CardaLog",
       "htlc-hashlock",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
@@ -629,8 +629,8 @@
       [
         "source-064"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
@@ -639,16 +639,16 @@
       [
         "source-061"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "Karda",
       "gift-simple",
       [],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
@@ -657,8 +657,8 @@
       [
         "source-062"
       ],
-      "L0",
-      "census-only"
+      "L3",
+      "reviewed ox-alpha 2026-08-23"
     ]
   ],
   "inventory_assertion": {

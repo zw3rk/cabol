@@ -1,3 +1,53 @@
+## 2026-08-23 ox-alpha independent review findings — RESOLVED (same day)
+
+The first independent source review of the family qualification ladder
+(reviewer `ox-alpha`; report:
+`lode/critical-review/ox-alpha-full-codebase-and-family-review-2026-08-23.md`)
+found the following; all fixed and gate-verified at HEAD on 2026-08-23.
+
+- **R-1 (HIGH) — `with_datum_field` had no Maybe-tag branch.** The shared
+  residual fragment decoded ScriptInfo's `Maybe Datum` by unconditionally
+  heading its fields, so a Spending output **without an inline datum** — a
+  legitimate ledger shape — crashed evaluation (`headList: empty list`)
+  instead of failing closed to the leg's reject. Every earlier no-datum test
+  passed for the wrong reason: an earlier leg (payment/signer) rejected
+  before the datum walk was reached, so the walk itself was never exercised.
+  Found via `make test-family-native-identity` (Karda FC05 claim accept),
+  which is run only by `make`, not `dune runtest`. Fixed in
+  `src/backend/residual_sc_fragment.ml` (tag branch → reject);
+  regression-pinned by a no-datum claim context in
+  `test/family/test_native_identity.ml`.
+- **R-2 (MEDIUM) — native-identity Karda FC05 fixture predated S3.** The
+  harness built claim contexts with `Nothing` datum while the live FC05
+  residual reads the deadline from the datum. Claim contexts now carry the
+  four-field Just teaching datum; cancel keeps `Nothing` (its source ignores
+  the datum).
+- **R-3 (MEDIUM) — family census red at HEAD.** `--audit` failed
+  SOURCE-DIGEST: eleven manifest source pins were stale (nine R5 Karda port
+  rewrites, three example updates), and five tracked Aiken files from the
+  comparison fold (`443483967`) were missing from the reference inventory.
+  Pins refreshed mechanically; hardcoded census constants (aiken count,
+  declared-level summaries, completeness distribution) replaced with
+  computed values so they cannot silently rot again; cell evidence
+  regenerated at HEAD.
+- **R-4 (LOW) — sample-parity record stale against HEAD behavior.**
+  `language_sample_parity.json`: FC03 Karda `exact_source` sha pre-R5;
+  CardaLog/Karda pinned compile stderr predating the S7 `BE-OPT-FORCE`
+  disclosure line; one Karda artifact digest drifted after R5/S1. Refreshed
+  from live command runs.
+- **R-5 (LOW) — AdaBasic FC05 residual v3 name pin stale since S1.**
+  `test/adabasic/test_a4g_fc05_residual.ml` failed at HEAD (pre-existing):
+  its "exact public Source Map v3 names" pin lacked the five S1 tag-check
+  value binders (`paid_cred_script`,
+  `paid_projection_{addr,txout}_tag{,_ok}`). Regenerated.
+
+Outcome: all 36 declared family implementations promoted L0→L3 under signed
+independent review (`test/family/cell_review.json`); L4 blocked only on
+publication facts. Still failing, documented and untouched:
+`test/equivalence` nft_minting ×2 (pluc-vs-fixture drift, failing at base
+`44348396`), and the `test-language-sample-parity-self-test` wrapper's
+expected-RED exit (unchanged behavior).
+
 ## 2026-08-21/22 adversarial-review findings S1–S8 — RESOLVED (branch `fix/adv0821`)
 
 The six-agent adversarial deep review

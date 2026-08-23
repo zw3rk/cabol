@@ -38,6 +38,16 @@
 
 ## Coverage snapshot — 2026-08-18, recomputed from live HEAD
 
+> **2026-08-23 addendum:** the L0 promotion blocker recorded below has been
+> resolved. An independent source review (reviewer `ox-alpha`, entries in
+> `test/family/cell_review.json`, method and findings in
+> [`../critical-review/ox-alpha-full-codebase-and-family-review-2026-08-23.md`](../critical-review/ox-alpha-full-codebase-and-family-review-2026-08-23.md))
+> signed all 40 consulted source stems; all **32 cells now derive L3**
+> (declared and machine-derived), capped below L4 only by publication facts.
+> The review also fixed a real substrate defect the snapshot's tests had
+> missed (`with_datum_field` Maybe-tag branch) and refreshed the stale
+> census/parity pins listed in that document.
+
 The 2026-08-14 goal's opening inventory is stale; these are the live numbers.
 Corrections first, so the stale text is not read as current:
 
