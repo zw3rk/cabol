@@ -407,10 +407,16 @@ Status markers:
   implementation waits on the blocked lane together with OX-E05.
 - [ ] **OX-E07 — property/fuzz negative corpus.** Exercise the shipped public
   parser/checker/compiler with malformed variants, bounds, mixed purposes,
-  and runtime opposite-verdict mutations. Persist deterministic seeds.
+  and runtime opposite-verdict mutations. Persist deterministic seeds. The
+  current `test_parse_error_corpus` is a useful static list of at least 50
+  strings, but it is not generated property/fuzz coverage. The bounded lane
+  contract is `m8/WO-OX-PASCARD-PROPERTY-FUZZ.md`.
 - [ ] **OX-E08 — external audit pack.** Finish the PasCard audit freeze with
   reproducible commands, exact source/artifact roots, reviewed residual
-  boundaries, and independent sign-off.
+  boundaries, and independent sign-off. The current W5 freeze is explicitly
+  not an external audit and still contains stale/copied `K / q / APL`
+  wording. Preparation is frozen in `m8/WO-OX-PASCARD-AUDIT-PACK.md`; closure
+  still requires a user-named reviewer outside the author workstream.
 - [ ] **OX-E09 — surface/default sprawl.** Prepare the measured default-v2
   compatibility packet. Switch or retire old defaults only after explicit
   approval and complete compatibility gates. The packet now proves the
@@ -499,22 +505,62 @@ Status markers:
 - [x] **OX-G03 — canonical FC00 source.** The family cell now has an idiomatic
   array source through the public typed route (`39a4f5206`); the empty
   reduction route also has direct positive/negative tests.
-- [ ] **OX-G04 — generic canonical expression lowering.** Replace the
-  FC01/FC03/FC05-only recognizer ceiling with typed lowering for the declared
-  canonical expression grammar. Preserve exact specializations only as
-  optimizations after semantic lowering.
-- [ ] **OX-G05 — apply-at-depth `.`.** Implement the declared K/q depth-apply
-  operation in parsing, typed shape checks, lowering, source maps, and
-  opposite-verdict tests.
+- [ ] **OX-G04 — generic canonical expression lowering.** Replace the exact
+  FC specializations plus separate family-policy recognizers with typed
+  lowering for the declared canonical expression grammar. Preserve exact
+  specializations only as optimizations after semantic lowering. This is not
+  an ordinary lane fix:
+  the accepted K-P2 plan requires a product decision between today's exact-
+  specialization scope and the 12–24 week keyed-array programme before large
+  implementation. Today `Generic_each`, `Scan`, and `Alignment` fail typed
+  checking; lookup has reference semantics but no Array IR; SHA-256/Boolean
+  reductions fail IR; and whole-program lowering is tied to FC03 names. If the
+  keyed-array scope is approved, start with one non-specialized checked
+  Boolean-binding DAG and an independent reference/generic differential; then
+  separately compare reference/generic/specialized behavior on existing FC
+  programs. Do not claim the whole row closed from that first slice.
+- [ ] **OX-G05 — apply-at-depth `.`.** Specify, then implement, the reserved
+  `.` operation in parsing, typed shape checks, lowering, source maps, and
+  opposite-verdict tests. `.` is only a reserved spelling today;
+  no AST node, depth/rank semantics, supported-function set, precedence,
+  relationship to `'`, bounds, cost rule, or `.z`/`.Q` policy is frozen. Keep
+  contiguous `a.b` rejected by default; changing it needs separate breaking
+  approval. A reviewed semantic design must precede implementation, and GLM
+  must not infer full q semantics.
 - [ ] **OX-G06 — bulk array cost path.** Close the recorded KARD-2 library
   exit with retained on-chain array residuals and actual PluC CPU/memory facts;
-  host-prepared tables do not qualify.
+  host-prepared tables do not qualify. Current public array builders close
+  OCaml lists/rows into the artifact, including the row-shaped W15 path; they
+  are not runtime-retained arrays. `KARD-2-LIBRARY-EXIT.md` says the bar is met
+  while readiness says costed bulk kernels are absent. Reconcile that contract
+  and approve the runtime ABI/maximum bound/keyed-array scope first. The
+  smallest honest product slice is one live ScriptContext output-Value sum,
+  one artifact over multiple array lengths, reference/IR/UPLC agreement, real
+  PluC CPU/memory at 0/1/max, and controlled pre-PluC rejection at max+1.
 - [ ] **OX-G07 — serializer/CLI follow-ons.** Unify the serializer process
   boundary, truthful live-context eval/cost, package naming/cleanup, and map
-  output policy under bounded argv execution.
+  output policy under bounded argv execution. Split this dependency chain:
+  shell-free supervised process/cost parsing; locked staged publication with
+  reported-failure rollback and two-producer coherence (not crash atomicity);
+  logical output/map provenance; additive `eval|cost --fixture`; then a
+  separate naming/version/default decision. Existing tooling drops stderr and
+  descendants, permits a raised timeout, while Array Core still uses
+  `Sys.command`; UPLC/map publication can mix generations; no-output UPLC is
+  contaminated by a status stamp; live maps name `source.uplc` rather than the
+  real `-o`; legacy eval/cost apply dummy Unit and missing PluC exits zero.
+  Compatible process/rollback work may proceed. Stamp stream placement, map-
+  byte changes, package/executable/version/default changes require approval.
 - [ ] **OX-G08 — FC00 honesty stamp.** Give the no-decision FC00 route a stamp
   that distinguishes a real purpose-gated residual from policies with
   business decisions; update CLI, receipts, and census evidence together.
+  FC00's 0-of-1 meaning is already approved and tested. Keep the shared
+  exhaustive backend mode as `Residual`; do not add a fourth constructor.
+  Recommended Karda-specific class/spelling is `No_business_decision` and
+  `stamp=[RESIDUAL-SC:NO-BUSINESS-DECISION] ok`, derived only from the checked
+  zero-threshold plan. The exact public spelling and stream need approval.
+  FE classification, controller census/cell evidence, and later enrolled route
+  receipts are separate slices; production receipt authority is still empty,
+  and this row cannot close until an accepted route receipt is enrolled.
 - [x] **OX-G09 — ASCII v1 and no tacit trains.** Explicit Karda v1 scope,
   tested without claiming APL glyph or full q compatibility.
 - [x] **OX-G10 — no CardaSQL.** The retired tabular language is a separate
@@ -543,7 +589,10 @@ Status markers:
   for other rich Count/Sum source, and stamp every flagship/native plan,
   manifest, CLI record, receipt, and public document as
   `bounded-specialization`. Generic checked-Horn retained lowering is the
-  larger alternative and needs separately frozen Count and Sum subsets.
+  larger alternative and needs separately frozen Count and Sum subsets. The
+  bounded alternative also needs a frozen refusal code, exact JSON/CLI stamp,
+  and a path-preserving located public seam; GLM must not choose them. Work
+  order: `m8/WO-OX-CARDALOG-BOUNDED-SPECIALIZATION.md`.
 - [x] **OX-H04 — output modes.** Checked `Out` modes and their determinism
   rules already have direct typed-Horn coverage. Preserve those tests.
 - [ ] **OX-H05 — comparisons.** Add the reviewed comparison family beyond
@@ -552,7 +601,8 @@ Status markers:
   huge and negative `Z.t`, unground, wrong-type, and forged-evidence cases.
   The smallest coherent extension found in the legacy inventory is
   `=`, `<>`, `<`, `>`, `<=`, `>=`; operator spelling still needs approval
-  before the CardaLog lane adds the missing four without aliases.
+  before the CardaLog lane adds the missing four without aliases. Work order:
+  `m8/WO-OX-CARDALOG-COMPARISONS.md`.
 - [x] **OX-H06 — no multi-stratum on-chain engine.** This is a deliberate
   totality boundary. Host saturation plus bounded residual specialization is
   the declared architecture.
@@ -567,7 +617,14 @@ Status markers:
   `reference_changed || retained_changed`. It retains alpha/permutation/NAF/
   bound/duplicate/determinism coverage. The current 11-case bounded-auth suite
   passes, but this property and its required fresh independent review do not
-  exist yet.
+  exist yet. The prepared `m6/WO-CARDALOG-LC3D-PROPERTY-CLOSURE-LUNA.md`
+  follows the live policy: input tables are not universally capped at eight;
+  the derived eligible relation and runtime signers are. Nine total allow
+  facts with one denied overlap and eight eligible rows is an admitted
+  positive, while more than eight eligible rows rejects with `CLOG-E2615`.
+  It also requires separate reference and retained mutant sensitivity with
+  explicit mutant expectations; `reference_changed || retained_changed` is
+  forbidden.
 - [ ] **OX-H09 — CardaLog LSP.** Complete CLOG-6 beyond CLI-only behavior, or
   obtain explicit acceptance of the deferment under OX-D05. The current audit
   confirms there is no CardaLog LSP integration and that readiness already
@@ -579,13 +636,22 @@ Status markers:
   cannot self-sign them. Closure first needs a named independent reviewer and
   a frozen evidence protocol for written semantics, each retained path's
   PluC cost/join cardinality, fuzz/adversarial cases, and observational versus
-  enforced cost policy. The audit freeze's 114-case count is stale; the lane
-  now passes 514 OUnit cases across 20 suites and all 12 examples.
+  enforced cost policy. The audit freeze's 114-case count and old surface
+  claims are stale and must be recomputed rather than copied; the embedded
+  version must be re-derived and may honestly remain `0.0.0`. The static
+  layout is now 20 suites and 12 examples. Evidence preparation is frozen in
+  `m8/WO-OX-CARDALOG-AUDIT-EVIDENCE.md`, but all eight boxes remain external-
+  reviewer work.
 - [x] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
   cyclic terms, and unbounded DFS remain tested non-goals.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
+  The strengthened `m8/WO-OX-CARDALOG-REAL-VALUE-WALK.md` freezes one-artifact
+  opposite verdicts, unrelated-asset behavior, duplicate-output bag semantics,
+  exact evaluator classes, and two-level Map structure. It proposes an
+  approval-gated rejection of the formerly accepted teaching shape; that
+  approval is not assumed.
 
   The required CardaLog GLM lane attempt on 2026-08-23 produced no commit:
   the provider reported limit error 1310 until 2026-08-26 16:38:30. The
@@ -650,7 +716,8 @@ packets can be prepared first.
 - [ ] Blaster proof qualification: approve a trust review of the green
   `BLASTER_LAKE_PREP_CEK=1` path for use as the bounded product gate, or
   require another semantic-preserving fix for the default CTF-01 `Prepared`
-  stall (OX-B03).
+  stall (OX-B03). Approval follows, not replaces, the upstream differential,
+  killed mutant, and exact 24-case bounded matrix.
 - [x] Midnight API migration was avoided through the documented non-breaking
   alternative: exact complete interfaces now preserve all 15 formerly
   inferred surfaces, and no installed alias was removed (OX-B01,
@@ -660,11 +727,35 @@ packets can be prepared first.
 - [ ] CardaLog aggregate boundary: ship an honest tested
   `bounded-specialization` refusal for other rich Count/Sum programs, or fund
   a generic retained checked-Horn compiler (OX-H03/OX-I02). Recommendation:
-  preserve the declared bounded-specialization/no-on-chain-engine design.
+  preserve the declared bounded-specialization/no-on-chain-engine design,
+  freeze `bounded-specialization`, `CLOG-E2801`, an additive located path, the
+  exact JSON key and v1-addition/version-bump policy, and the exact CLI success
+  text plus stdout/stderr stream.
 - [ ] CardaLog comparison spelling. Recommendation: freeze exactly
   `=`, `<>`, `<`, `>`, `<=`, `>=` without aliases (OX-H05).
-- [ ] Accept the documented multi-year frontend-LSP deferment, or start the
-  shared multi-language LSP programme before CardaLog work (OX-D05/OX-H09).
+- [ ] Confirm that the H12 real-Value repair may intentionally reject the
+  former publicly reachable `Teaching_constr` input shape (OX-H12).
+- [ ] Karda product identity: retain exact specialization, or fund the full
+  keyed-array retained programme. G04/G06 cannot be dispatched as generic
+  completion until this is explicit. If funded, freeze the runtime source/ABI
+  and maximum retained-array bound too (OX-G04/OX-G06).
+- [ ] Freeze Karda apply-at-depth syntax, precedence, rank/depth semantics,
+  supported functions, bounds/costs, relationship to `'`, `.z`/`.Q`, and
+  contiguous `a.b` compatibility before implementation (OX-G05).
+- [ ] Approve Karda's exact no-business-decision public stamp and stream.
+  Recommendation: keep backend mode `Residual` and add the Karda-specific
+  `stamp=[RESIDUAL-SC:NO-BUSINESS-DECISION] ok` (OX-G08).
+- [ ] Freeze Karda CLI/artifact compatibility choices: status stream
+  placement; actual-`-o` source-map provenance and its map-byte change; and
+  package/executable/version/default policy. Process containment, reported-
+  failure rollback, and additive `--fixture` routes do not need this approval
+  (OX-G07).
+- [ ] For frontend LSPs, choose: (1) a conservative four-binary document-local
+  beachhead, (2) FE-owned located route-aware semantic APIs and full parity,
+  or (3) the documented multi-year deferment. Recommendation for an
+  unqualified closure: option 2 (OX-D05/OX-H09).
+- [ ] Name an independent PasCard reviewer outside the author workstream after
+  its final correctness/property slices (OX-E08).
 - [ ] Name an independent CardaLog reviewer and approve the external evidence
   protocol before CLOG-7 sign-off (OX-H10).
 - [ ] Any explicit acceptance that a report-listed missing capability remains
