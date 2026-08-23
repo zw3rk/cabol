@@ -3,6 +3,13 @@
 
 set -e
 
+SCOPE=${1:-all}
+if [[ "$SCOPE" != "all" && "$SCOPE" != "--examples-only" \
+    && "$SCOPE" != "--goldens-only" ]]; then
+    echo "usage: $0 [--examples-only|--goldens-only]" >&2
+    exit 2
+fi
+
 # Colors for output
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -79,37 +86,54 @@ update_sourcemap_both() {
     fi
 }
 
-# Update sourcemaps in test/golden/sourcemaps — both variants
-echo -e "\n${BLUE}Updating golden test sourcemaps (single + pretty)...${NC}"
-for cabol in test/golden/sourcemaps/*/*.cabol; do
-    if [[ -f "$cabol" ]]; then
-        update_sourcemap_both "$cabol"
-    fi
-done
+if [[ "$SCOPE" == "all" || "$SCOPE" == "--goldens-only" ]]; then
+    # Update sourcemaps in test/golden/sourcemaps — both variants
+    echo -e "\n${BLUE}Updating golden test sourcemaps (single + pretty)...${NC}"
+    for cabol in test/golden/sourcemaps/*/*.cabol; do
+        if [[ -f "$cabol" ]]; then
+            update_sourcemap_both "$cabol"
+        fi
+    done
 
-# Update sourcemaps in test/contracts
-echo -e "\n${BLUE}Updating test contract sourcemaps...${NC}"
-for cabol in test/contracts/*.cabol; do
-    if [[ -f "$cabol" ]]; then
-        update_sourcemap "$cabol"
-    fi
-done
+fi
 
-# Update sourcemaps in examples
-echo -e "\n${BLUE}Updating example sourcemaps...${NC}"
-for cabol in examples/**/*.cabol; do
-    if [[ -f "$cabol" ]]; then
-        update_sourcemap "$cabol"
-    fi
-done
+if [[ "$SCOPE" == "all" ]]; then
+    # Update sourcemaps in test/contracts
+    echo -e "\n${BLUE}Updating test contract sourcemaps...${NC}"
+    for cabol in test/contracts/*.cabol; do
+        if [[ -f "$cabol" ]]; then
+            update_sourcemap "$cabol"
+        fi
+    done
+fi
 
-# Update sourcemaps in test root
-echo -e "\n${BLUE}Updating other test sourcemaps...${NC}"
-for cabol in test/*.cabol; do
-    if [[ -f "$cabol" ]]; then
-        update_sourcemap "$cabol"
-    fi
-done
+if [[ "$SCOPE" == "all" || "$SCOPE" == "--examples-only" ]]; then
+    # Update the complete published example artifact set. Source-only family
+    # and Midnight examples are intentionally excluded: publication is
+    # defined by a tracked adjacent .uplc artifact, and Midnight emits a
+    # multi-file directory.
+    echo -e "\n${BLUE}Updating published example sourcemaps...${NC}"
+    while IFS= read -r uplc; do
+        cabol="${uplc%.uplc}.cabol"
+        if [[ ! -f "$cabol" ]]; then
+            echo -e "${RED}✗${NC} Missing source for published artifact: $uplc"
+            FAILED=$((FAILED + 1))
+            TOTAL=$((TOTAL + 1))
+        else
+            update_sourcemap "$cabol"
+        fi
+    done < <(git ls-files | sed -n '/^examples\/.*\.uplc$/p' | sort)
+fi
+
+if [[ "$SCOPE" == "all" ]]; then
+    # Update sourcemaps in test root
+    echo -e "\n${BLUE}Updating other test sourcemaps...${NC}"
+    for cabol in test/*.cabol; do
+        if [[ -f "$cabol" ]]; then
+            update_sourcemap "$cabol"
+        fi
+    done
+fi
 
 # Summary
 echo -e "\n${BLUE}Summary:${NC}"
