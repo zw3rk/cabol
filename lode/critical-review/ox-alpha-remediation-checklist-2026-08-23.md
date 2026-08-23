@@ -60,13 +60,18 @@ Status markers:
   across-run generation, and returns an opaque reproducibility result without
   publication or cross-language byte-equality claims. D1 now provides the
   sealed, non-executing manifest/path/argv planner over the closed R1 registry
-  (`7efc46f5`). Its 57-case focused gate covers exact diagnostics, recursive
+  (`7efc46f5`). Its 58-case focused gate covers exact diagnostics, recursive
   inventory, stale snapshots, accepted-profile binding, one-time PATH
   resolution, and identity-checked private artifact reservations; the install
   scan exposes only the fixed public facade, and production authority remains
-  empty. A cleared-context trust-boundary review passed. Real L4 remains open
-  because the R5 decision, D2 process supervision, D3 atomic publication, real
-  route enrollment, and census promotion do not exist yet.
+  empty. D2 adds the bounded process supervisor over accepted D1 plans
+  (`3b4d4319`): direct `posix_spawn`, exact argv/environment/cwd, binary output
+  limits, typed exit-policy classification, HUP/INT/TERM normalization,
+  retained leader identity through descendant cleanup, and descriptor-anchored
+  fail-closed release. Its 33-case focused gate, bytecode/native installed API
+  boundary, and cleared-context trust-boundary review pass. Real L4 remains
+  open because the R5 decision, D3 atomic publication and receipt binding,
+  real route enrollment, and census promotion do not exist yet.
 
 ## B. Repository and code-quality findings
 
