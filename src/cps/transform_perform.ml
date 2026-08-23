@@ -252,9 +252,11 @@ let transform_perform_thru ctx from_para to_para =
     LINKAGE accumulators (WS variables) pass through unchanged. *)
 let make_accumulator_init ctx acc =
   let raw = Transform_expr.transform_identifier ctx acc in
+  let is_local = List.mem_assoc acc ctx.local_overrides in
   let is_linkage =
-    Field_resolver.find_field_hierarchical
-      ctx.linkage_records ctx.linkage_param_names acc <> None
+    not is_local
+    && Field_resolver.find_field_hierarchical
+         ctx.linkage_records ctx.linkage_param_names acc <> None
   in
   if not is_linkage then raw
   else

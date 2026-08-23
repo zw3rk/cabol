@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # O3 optimization correctness tests.
 #
-# Compiles integration-tested contracts at O3, then runs the same pluc
-# integration test suite against the O3 output. If every test that passes
-# at O1 also passes at O3, the optimizations are semantics-preserving.
+# Compiles the source-backed contracts used by integration sections 1--30 at
+# O3, then runs those sections against only the fresh O3 output. The full
+# integration suite has a separate gate and also compiles later fixtures.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -39,6 +39,7 @@ CONTRACTS=(
   builtin_extras_test
   wide_integer_test
   compute_reject_guard_test
+  evaluate_fallthrough_test
   amm_demo
   value_of_asset_test
   assert_at_script_test
@@ -75,4 +76,5 @@ echo "Running integration tests against O3 output..."
 echo ""
 
 export GOLDEN_DIR="$TMPDIR"
+export PLUC_TEST_STOP_AFTER=30
 exec "$(dirname "$0")/test_pluc_integration.sh"

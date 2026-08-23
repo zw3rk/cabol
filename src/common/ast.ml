@@ -461,8 +461,8 @@ and reference_input_filter =
 type script_purpose =
   | Spending   (* ScriptInfo Constr 1: spending validator *)
   | Minting    (* ScriptInfo Constr 0: minting policy *)
-  | Certifying (* ScriptInfo Constr 2: certificate validator *)
-  | Rewarding  (* ScriptInfo Constr 3: reward-withdrawal validator *)
+  | Certifying (* ScriptInfo Constr 3: certificate validator *)
+  | Rewarding  (* ScriptInfo Constr 2: reward-withdrawal validator *)
   | Voting     (* ScriptInfo Constr 4: Conway voting validator *)
   | Proposing  (* ScriptInfo Constr 5: Conway proposing validator *)
 

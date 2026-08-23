@@ -7656,6 +7656,57 @@ END CONTRACT test-unbounded-read-reference-input-datum-field-data.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_nested_perform_keeps_linkage_accumulator_unwrapped_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-nested-perform-linkage-accumulator.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 LOOP-DATUM.
+   15 MAX-COUNT PIC 9(10).
+   15 TOTAL PIC 9(10).
+
+PROCEDURE DIVISION.
+    MAIN.
+        PERFORM VARYING I FROM 1 BY 1 UNTIL I > MAX-COUNT
+            ADD I TO TOTAL
+        END-PERFORM.
+        PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+            PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+                ADD J TO TOTAL
+            END-PERFORM
+        END-PERFORM.
+        ACCEPT.
+
+END CONTRACT test-nested-perform-linkage-accumulator.
+|} in
+  match
+    Parse.parse_string ~filename:"test_nested_perform_linkage_accumulator.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:
+          "nested PERFORM must not decode an already-unwrapped linkage accumulator"
+        2
+        (count_user_primop Cps_ast.PUnIData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -7877,6 +7928,8 @@ let suite =
       test_read_reference_input_datum_field_data_uses_bounded_reference_inputs_cps;
     "test_read_reference_input_datum_field_data_without_bounds_keeps_recursive_cps" >::
       test_read_reference_input_datum_field_data_without_bounds_keeps_recursive_cps;
+    "test_nested_perform_keeps_linkage_accumulator_unwrapped_cps" >::
+      test_nested_perform_keeps_linkage_accumulator_unwrapped_cps;
   ]
 
 let () =

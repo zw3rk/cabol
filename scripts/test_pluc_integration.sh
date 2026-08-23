@@ -19,11 +19,55 @@ SKIP=0
 # lines to build a regression table.
 RECORD_COST="${RECORD_COST:-0}"
 
+# Reuse an active project dev shell. Re-entering the same flake for each of
+# the later generated fixtures is unnecessary and can stall Nix evaluation on
+# a dirty artifact-review tree. Outside a dev shell, preserve the reproducible
+# `nix develop -c` path.
+dev_run() {
+  if [[ -n "${IN_NIX_SHELL:-}" ]]; then
+    "$@"
+  else
+    nix develop -c "$@"
+  fi
+}
+
+# Plutus encodes the Bool in an Interval Bound as constructor Data, never as
+# a one-byte bytestring.  Keep this check beside the hand-written contexts so
+# a copied legacy `B #00` / `B #01` closure fails before any contract runs.
+assert_canonical_interval_closures() {
+  local legacy
+  legacy=$(grep -nE ', B #0[01]\]' "$0" || true)
+  if [[ -n "$legacy" ]]; then
+    echo "Non-canonical Plutus interval closure(s); use Constr 0 [] or Constr 1 []:" >&2
+    echo "$legacy" >&2
+    exit 1
+  fi
+}
+
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[0;33m'
 NC='\033[0m'
+
+finish_tests() {
+  echo ""
+  echo "================================"
+  local total=$((PASS + FAIL + SKIP))
+  echo -e "Results: ${GREEN}$PASS passed${NC}, ${RED}$FAIL failed${NC}, ${YELLOW}$SKIP skipped${NC} (total $total)"
+
+  if [ "$FAIL" -gt 0 ]; then
+    exit 1
+  fi
+  exit 0
+}
+
+finish_if_requested() {
+  local section="$1"
+  if [[ "${PLUC_TEST_STOP_AFTER:-}" == "$section" ]]; then
+    finish_tests
+  fi
+}
 
 # --- Mock V3 ScriptContext builders ---
 
@@ -31,7 +75,7 @@ NC='\033[0m'
 # Args: $1=signatories $2=valid_range $3=outputs $4=mint
 build_txinfo() {
   local sigs="${1:-List []}"
-  local vrange="${2:-Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]}"
+  local vrange="${2:-Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]}"
   local outputs="${3:-List []}"
   local mint="${4:-Map []}"
   echo "Constr 0 [List [], List [], $outputs, I 0, $mint, List [], Map [], $vrange, $sigs, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
@@ -129,6 +173,8 @@ if ! command -v "$PLUC" &>/dev/null; then
   exit 1
 fi
 
+assert_canonical_interval_closures
+
 echo "Running pluc integration tests..."
 echo ""
 
@@ -156,7 +202,7 @@ DEADLINE="I 1000"
 VESTING_DATUM="Constr 0 [$BENEFICIARY, $DEADLINE]"
 
 # 4a: Valid — beneficiary signed, time after deadline
-VRANGE_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+VRANGE_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 TXINFO_OK=$(build_txinfo "List [$BENEFICIARY]" "$VRANGE_AFTER")
 CTX_OK=$(build_spending_ctx "$VESTING_DATUM" "$TXINFO_OK")
 run_test "valid: beneficiary signed, time after deadline" "$GOLDEN_DIR/vesting.uplc" "$CTX_OK" true
@@ -172,7 +218,7 @@ CTX_NO_SIG=$(build_spending_ctx "$VESTING_DATUM" "$TXINFO_NO_SIG")
 run_test "invalid: no signatories" "$GOLDEN_DIR/vesting.uplc" "$CTX_NO_SIG" false
 
 # 4d: Invalid — time before deadline
-VRANGE_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 2 [], B #01]]"
+VRANGE_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 TXINFO_EARLY=$(build_txinfo "List [$BENEFICIARY]" "$VRANGE_BEFORE")
 CTX_EARLY=$(build_spending_ctx "$VESTING_DATUM" "$TXINFO_EARLY")
 run_test "invalid: time before deadline" "$GOLDEN_DIR/vesting.uplc" "$CTX_EARLY" false
@@ -183,7 +229,7 @@ echo "5. time_validation_test"
 # Datum: DEADLINE=1000, START-TIME=500 → COMPUTE EXPIRY = 500 + 31536000 = 31536500
 # Valid range: lower=1500 (> DEADLINE=1000), upper=31536499 (< EXPIRY=31536500)
 TIME_DATUM="Constr 0 [I 1000, I 500]"
-VRANGE_MID="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 31536499], B #01]]"
+VRANGE_MID="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 31536499], Constr 1 []]]"
 TXINFO_TIME=$(build_txinfo "List []" "$VRANGE_MID")
 CTX_TIME=$(build_spending_ctx "$TIME_DATUM" "$TXINFO_TIME")
 run_test "valid: time after deadline and before expiry" "$GOLDEN_DIR/time_validation_test.uplc" "$CTX_TIME" true
@@ -259,11 +305,12 @@ run_test "invalid: quantity is 5" "$GOLDEN_DIR/nft-mint.uplc" "$CTX_NFT_QTY" fal
 
 # --- Test 9: array_assign_test (WS-OCCURS init + static array write) ---
 # Initialises NUMS = [0,0,0] in working storage, writes 42 to NUMS(1),
-# reads it back, compares against EXPECTED. The ctx datum is unused;
-# we pass a minimal placeholder.
+# reads it back, compares against EXPECTED. The datum is unused, but the V3
+# preamble still requires a canonical ScriptContext and TxInfo shape.
 echo ""
 echo "9. array_assign_test (MOVE TO array element, WS-OCCURS init)"
-ARR_CTX="(con data (Constr 0 [Constr 0 [], Constr 0 [], Constr 0 []]))"
+ARR_TXINFO=$(build_txinfo)
+ARR_CTX=$(build_spending_ctx "Constr 0 []" "$ARR_TXINFO")
 run_test "WS-array write/read round-trip" "$GOLDEN_DIR/array_assign_test.uplc" "$ARR_CTX" true
 
 # --- Test 10: array_assign_dynamic_test (dynamic-index write via fix combinator) ---
@@ -468,7 +515,7 @@ echo "28. value_of_asset_test (multi-asset map lookup)"
 VAL_MAP_V="Map [(B #4141, Map [(B #4e31, I 100), (B #4e32, I 50)]), (B #4242, Map [(B #4d31, I 7)])]"
 DUMMY_ADDR_V="Constr 0 [Constr 0 [B #00], Constr 1 []]"
 TXOUT_V="Constr 0 [$DUMMY_ADDR_V, $VAL_MAP_V, Constr 0 [], Constr 1 []]"
-TXI_V="Constr 0 [List [], List [], List [$TXOUT_V], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+TXI_V="Constr 0 [List [], List [], List [$TXOUT_V], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
 CTX_V="(con data (Constr 0 [$TXI_V, Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 0]]]]))"
 run_test "valid: all five lookups produce expected amounts" "$GOLDEN_DIR/value_of_asset_test.uplc" "$CTX_V" true
 
@@ -482,7 +529,7 @@ DIFF_ADDR_AS="Constr 0 [Constr 1 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc
 mk_ctx_as () {
   local addr="$1"
   local tx="Constr 0 [$addr, Map [], Constr 0 [], Constr 1 []]"
-  local txi="Constr 0 [List [], List [], List [$tx], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [$tx], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   echo "(con data (Constr 0 [$txi, Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 0]]]]))"
 }
 run_test "valid: script credential matches"          "$GOLDEN_DIR/assert_at_script_test.uplc" "$(mk_ctx_as "$SCRIPT_ADDR_AS")" true
@@ -506,7 +553,7 @@ POOL_DATUM_S2="Constr 2 [Constr 0 [I 1100, I 1819]]"
 POOL_OUT_S2="Constr 0 [$SCRIPT_ADDR_S2, $POOL_VAL_S2, $POOL_DATUM_S2, Constr 1 []]"
 mk_ctx_s2 () {
   local pool="$1"
-  local txi="Constr 0 [List [], List [], List [$USER_OUT_S2, $pool], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [$USER_OUT_S2, $pool], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   echo "(con data (Constr 0 [$txi, $REDEEMER_S2, Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$DATUM_S2]]]))"
 }
 run_test "valid: A→B swap, pool stays at script with new value+datum" "$GOLDEN_DIR/amm_stage2.uplc" "$(mk_ctx_s2 "$POOL_OUT_S2")" true
@@ -524,6 +571,8 @@ run_test "invalid: pool value (A) tampered"           "$GOLDEN_DIR/amm_stage2.up
 POOL_DATUM_BAD="Constr 2 [Constr 0 [I 1099, I 1819]]"
 POOL_BADDAT="Constr 0 [$SCRIPT_ADDR_S2, $POOL_VAL_S2, $POOL_DATUM_BAD, Constr 1 []]"
 run_test "invalid: pool datum tampered"               "$GOLDEN_DIR/amm_stage2.uplc" "$(mk_ctx_s2 "$POOL_BADDAT")" false
+
+finish_if_requested 30
 
 # --- Test 31: lp_token_policy (LP-token minting policy) ---
 # Companion to amm_stage2: validates that an LP-token mint matches a
@@ -547,7 +596,7 @@ MINT_LP_OK="Map [(B #${POL_LP}, Map [(B #${NAME_LP}, I 10)])]"
 mk_ctx_lp () {
   local mint="$1"
   local pool_out="$2"
-  local txi="Constr 0 [List [], List [], List [$USER_OUT_LP, $pool_out], I 0, $mint, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [$USER_OUT_LP, $pool_out], I 0, $mint, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   echo "(con data (Constr 0 [$txi, $REDEEMER_LP, Constr 0 [B #${POL_LP}]]))"
 }
 run_test "valid: mint delta=10 matches redeemer; pool output correct" "$GOLDEN_DIR/lp_token_policy.uplc" "$(mk_ctx_lp "$MINT_LP_OK" "$POOL_OUT_LP")" true
@@ -584,7 +633,7 @@ mk_ri_ctx () {
   local price="$2"
   local datum_inner="Constr 0 [I 7, I ${price}, I 1000]"
   local _unused="$datum_inner"  # kept for grep visibility
-  local txi="Constr 0 [List [], ${ri_list}, List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], ${ri_list}, List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
 }
@@ -632,7 +681,7 @@ build_oracle_ctx () {
   local datum="$1"; local redeemer="$2"; local out_addr="$3"
   local out_datum="$4"
   local txout="Constr 0 [${out_addr}, Map [], ${out_datum}, Constr 1 []]"
-  local txi="Constr 0 [List [], List [], List [${txout}], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [${txout}], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -664,7 +713,7 @@ ORACLE_FEED_TXOUT="Constr 0 [${FEED_SCRIPT_ADDR}, Map [], Constr 2 [Constr 0 [I 
 ORACLE_FEED_TXIN="Constr 0 [Constr 0 [B #aabb, I 0], ${ORACLE_FEED_TXOUT}]"
 build_consumer_ctx () {
   local datum="$1"; local sigs="$2"; local refs="$3"
-  local txi="Constr 0 [List [], ${refs}, List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], ${refs}, List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
 }
@@ -714,7 +763,7 @@ build_cdp_output () {
 build_cdp_ctx () {
   local datum="$1"; local redeemer="$2"; local out="$3"
   local sigs="$4"; local refs="$5"; local mint="${6:-Map []}"
-  local txi="Constr 0 [List [], ${refs}, List [${out}], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], ${refs}, List [${out}], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -857,7 +906,7 @@ build_txininfo () {
 }
 build_txia_ctx () {
   local inputs="$1"
-  local txi="Constr 0 [${inputs}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [${inputs}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
 }
@@ -890,7 +939,7 @@ build_order_redeemer () { echo "Constr 0 [I $1]"; }
 build_order_ctx () {
   local datum="$1"; local redeemer="$2"; local sigs="$3"
   local inputs="$4"; local upper_bound_extended="$5"
-  local vr="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [${upper_bound_extended}, B #01]]"
+  local vr="Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [${upper_bound_extended}, Constr 1 []]]"
   local txi="Constr 0 [${inputs}, List [], List [], I 0, Map [], List [], Map [], ${vr}, ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
@@ -914,7 +963,7 @@ build_owner_payout () {
 build_order_ctx_with_outputs () {
   local datum="$1"; local redeemer="$2"; local sigs="$3"
   local inputs="$4"; local outputs="$5"; local upper="$6"
-  local vr="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [${upper}, B #01]]"
+  local vr="Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [${upper}, Constr 1 []]]"
   local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], ${vr}, ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
@@ -952,7 +1001,7 @@ IUSD_VAULT_TXIN="Constr 0 [Constr 0 [B #aabb, I 0], Constr 0 [${IUSD_VAULT_ADDR}
 IUSD_USER_TXIN="Constr 0 [Constr 0 [B #ccdd, I 0], Constr 0 [${PUBKEY_ADDR_RI}, Map [], Constr 0 [], Constr 1 []]]"
 build_iusd_ctx () {
   local inputs="$1"
-  local txi="Constr 0 [${inputs}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [${inputs}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 0 [B #${IUSD_POLICY_ID}]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
 }
@@ -998,7 +1047,7 @@ build_bp_output () {
 }
 build_bp_ctx () {
   local datum="$1"; local redeemer="$2"; local inputs="$3"; local outputs="$4"
-  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1061,11 +1110,11 @@ SIGS_VOTER="List [B #${PROP_VOTER}]"
 SIGS_NONE="List []"
 
 # Validity ranges.
-VR_BEFORE_VD="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 1 [I 999], B #01]]"
-VR_AFTER_VD="Constr 0 [Constr 0 [Constr 1 [I 1001], B #01], Constr 0 [Constr 2 [], B #01]]"
-VR_BEFORE_EA="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 1900], B #01]]"
-VR_IN_EXEC="Constr 0 [Constr 0 [Constr 1 [I 2001], B #01], Constr 0 [Constr 1 [I 2999], B #01]]"
-VR_AFTER_EB="Constr 0 [Constr 0 [Constr 1 [I 3001], B #01], Constr 0 [Constr 1 [I 3500], B #01]]"
+VR_BEFORE_VD="Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 999], Constr 1 []]]"
+VR_AFTER_VD="Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+VR_BEFORE_EA="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1900], Constr 1 []]]"
+VR_IN_EXEC="Constr 0 [Constr 0 [Constr 1 [I 2001], Constr 1 []], Constr 0 [Constr 1 [I 2999], Constr 1 []]]"
+VR_AFTER_EB="Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 3500], Constr 1 []]]"
 
 # Mint maps for VOTE scenarios.
 MINT_VRP_OK="Map [(B #${PROP_VRP_POLICY}, Map [(B #${PROP_VRP_NAME}, I 1)])]"
@@ -1182,7 +1231,7 @@ build_mkt_output () {
 }
 build_mkt_ctx () {
   local datum="$1"; local redeemer="$2"; local sigs="$3"; local outputs="$4"
-  local txi="Constr 0 [List [], List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1231,7 +1280,7 @@ build_ln_ctx () {
   local expected="$1"; local payload="$2"
   local datum="Constr 0 [B #${expected}]"
   local redeemer="Constr 0 [B #${payload}]"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1263,7 +1312,7 @@ build_vrp_mint () {
 }
 build_vrp_ctx () {
   local mint="$1"; local sigs="$2"
-  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 0 [B #${VRP_POLICY_ID}]"
   echo "(con data (Constr 0 [${txi}, $(build_vrp_redeemer), ${si}]))"
 }
@@ -1292,7 +1341,7 @@ echo "44. hex_literal_test (x\"…\" hex literals)"
 build_hex_ctx () {
   local prefix_hex="$1"
   local datum="Constr 0 [B #${prefix_hex}]"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
 }
@@ -1321,7 +1370,7 @@ mint_cip68 () {
 }
 build_cip68_ctx () {
   local mint="$1"
-  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 0 [B #${CIP68_POLICY_ID}]"
   echo "(con data (Constr 0 [${txi}, $(build_cip68_redeemer), ${si}]))"
 }
@@ -1363,7 +1412,7 @@ build_meta_output () {
 }
 build_meta_ctx () {
   local datum="$1"; local output="$2"; local sigs="$3"
-  local txi="Constr 0 [List [], List [], List [${output}], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [${output}], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
 }
@@ -1409,7 +1458,7 @@ build_vaa_mint () {
 }
 build_vaa_ctx () {
   local redeemer="$1"; local mint="$2"
-  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1458,7 +1507,7 @@ echo ""
 echo "48. vaa_nullifier_policy (per-payload replay NFT)"
 build_vrn_ctx () {
   local mint="$1"; local digest="$2"
-  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 0 [B #${VAA_NULL_POLICY}]"
   local red="Constr 0 [B #${digest}]"
   echo "(con data (Constr 0 [${txi}, ${red}, ${si}]))"
@@ -1480,7 +1529,7 @@ echo "49. bls_pairing_smoke (BLS12-381 pairing builtins)"
 build_bls_ctx () {
   local a="$1"; local b="$2"
   local redeemer="Constr 0 [I ${a}, I ${b}]"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1505,7 +1554,7 @@ SK_BAD_SIG="00000000000000000000000000000000000000000000000000000000000000000000
 build_sk_ctx () {
   local msg="$1"; local sig="$2"
   local red="Constr 0 [B #${msg}, B #${sig}]"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, ${red}, ${si}]))"
 }
@@ -1525,7 +1574,7 @@ SN_BAD_SIG="00000000000000000000000000000000000000000000000000000000000000000000
 build_sn_ctx () {
   local msg="$1"; local sig="$2"
   local red="Constr 0 [B #${msg}, B #${sig}]"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, ${red}, ${si}]))"
 }
@@ -1576,7 +1625,7 @@ build_m68_output () {
 build_m68_ctx () {
   local datum="$1"; local redeemer="$2"; local sigs="$3"
   local refs="$4"; local outputs="$5"
-  local txi="Constr 0 [List [], ${refs}, ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], ${refs}, ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1632,7 +1681,7 @@ AGG_MSG_TAMPERED="00000000000000000000000000000000000000000000000000000000000000
 build_agg_ctx () {
   local msg="$1"; local sig="$2"
   local red="Constr 0 [B #${msg}, B #${sig}]"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, ${red}, ${si}]))"
 }
@@ -1665,7 +1714,7 @@ build_skvaa_mint () {
 }
 build_skvaa_ctx () {
   local redeemer="$1"; local mint="$2"
-  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1778,7 +1827,7 @@ build_bp5_output () {
 }
 build_bp5_ctx () {
   local datum="$1"; local redeemer="$2"; local inputs="$3"; local outputs="$4"
-  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1851,7 +1900,7 @@ TW_PAY_OK="Constr 0 [${TW_RECIPIENT_ADDR}, Map [(B #${TW_POLICY_T}, Map [(B #${T
 TW_PAY_UNDER="Constr 0 [${TW_RECIPIENT_ADDR}, Map [(B #${TW_POLICY_T}, Map [(B #${TW_NAME_T}, I 4000)])], Constr 0 [], Constr 1 []]"
 build_tw_ctx () {
   local datum="$1"; local redeemer="$2"; local inputs="$3"; local outputs="$4"; local outref="$5"
-  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [${outref}, Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1899,7 +1948,7 @@ build_g16_redeemer () {
 }
 build_g16_ctx () {
   local redeemer="$1"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1929,7 +1978,7 @@ CB_SIG_OK="2690cf156a3408b7f397b8be0ba1aac76300964a0f32080379352a3bb69bd7bd27d65
 CB_SIG_BAD="11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
 build_cb_ctx () {
   local redeemer="$1"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -1947,7 +1996,7 @@ run_test "invalid: bad signature trips the bare-form REJECT"             "$GOLDE
 echo ""
 echo "60. exit_perform_test (real EXIT PERFORM termination)"
 build_ep_ctx () {
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], ${si}]))"
 }
@@ -1961,7 +2010,7 @@ echo ""
 echo "61. elsif_chain_test (CABOL ELSIF extension)"
 build_elsif_ctx () {
   local x="$1"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I ${x}]]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], ${si}]))"
 }
@@ -1983,7 +2032,7 @@ echo ""
 echo "62. compute_multi_target_test (COMPUTE A B C = expr)"
 build_cmt_ctx () {
   local expected="$1"
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I ${expected}]]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], ${si}]))"
 }
@@ -2003,7 +2052,7 @@ run_test "invalid: expected=43 → primary target mismatch"                "$GOL
 echo ""
 echo "63. perform_post_loop_test (PERFORM mutations persist post-loop)"
 build_ppl_ctx () {
-  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], ${si}]))"
 }
@@ -2071,7 +2120,7 @@ run_test "invalid: LIMIT=10, SUM_init=5 → Σ=60 ≠ 55"                     "$
 echo ""
 echo "66. hash_preimage (HTLC atomic swap end-to-end)"
 mkdir -p test/golden 2>/dev/null
-nix develop -c dune exec --no-build cabol -- compile examples/complex/hash_preimage.cabol -o test/golden/hash_preimage.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/hash_preimage.cabol -o test/golden/hash_preimage.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 HP_RECIP="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 HP_SENDER="34343434343434343434343434343434343434343434343434343434"
 HP_HASH="e0e77a507412b120f6ede61f62295b1a7b2ff19d3dcc8f7253e51663470c888e"
@@ -2080,13 +2129,13 @@ HP_WRONG_PRE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 HP_DATUM="Constr 0 [B #${HP_RECIP}, B #${HP_SENDER}, B #${HP_HASH}, I 100]"
 build_hp_ctx () {
   local action_hex="$1"; local preimage="$2"; local sigs="$3"
-  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]}"
+  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]}"
   local redeemer="Constr 0 [B #${action_hex}, B #${preimage}]"
   local txi=$(build_txinfo "$sigs" "$vrange")
   build_spending_ctx "$HP_DATUM" "$txi" "$redeemer"
 }
 # action ASCII bytes: CLAIM = 434c41494d, REFUND = 524546554e44
-HP_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 200], B #01], Constr 0 [Constr 2 [], B #01]]"
+HP_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 200], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 
 run_test "valid: CLAIM correct preimage + recipient signs"               "$GOLDEN_DIR/hash_preimage.uplc" \
   "$(build_hp_ctx "434c41494d" "${HP_PREIMAGE}" "List [B #${HP_RECIP}]")" true
@@ -2102,7 +2151,7 @@ run_test "invalid: REFUND before deadline"                               "$GOLDE
 # --- Test 67: hello_world (simplest pattern: message + signature) ---
 echo ""
 echo "67. hello_world (Aiken-canonical message+sig validator)"
-nix develop -c dune exec --no-build cabol -- compile examples/aiken/hello_world.cabol -o test/golden/hello_world.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/aiken/hello_world.cabol -o test/golden/hello_world.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 HW_OWNER="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 HW_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 HW_DATUM="Constr 0 [B #${HW_OWNER}]"
@@ -2124,12 +2173,12 @@ run_test "invalid: correct message but owner not signed"                  "$GOLD
 # --- Test 68: aiken/vesting (time-locked vesting) ---
 echo ""
 echo "68. aiken/vesting (beneficiary signature + deadline)"
-nix develop -c dune exec --no-build cabol -- compile examples/aiken/vesting.cabol -o test/golden/aiken_vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/aiken/vesting.cabol -o test/golden/aiken_vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 AV_BENE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 AV_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 AV_DATUM="Constr 0 [B #${AV_BENE}, I 1000]"
-AV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
-AV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 2 [], B #01]]"
+AV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+AV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 build_av_ctx () {
   local sigs="$1"; local vrange="$2"
   local txi=$(build_txinfo "$sigs" "$vrange")
@@ -2145,15 +2194,15 @@ run_test "invalid: before deadline + beneficiary signed"                  "$GOLD
 # --- Test 69: escrow_arbitration (3-action dispatch + arbiter) ---
 echo ""
 echo "69. escrow_arbitration (multi-party with dispute resolution)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/escrow_arbitration.cabol -o test/golden/escrow_arbitration.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/escrow_arbitration.cabol -o test/golden/escrow_arbitration.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 EA_SELLER="11111111111111111111111111111111111111111111111111111111"
 EA_BUYER="22222222222222222222222222222222222222222222222222222222"
 EA_ARB="33333333333333333333333333333333333333333333333333333333"
 EA_DATUM="Constr 0 [B #${EA_SELLER}, B #${EA_BUYER}, B #${EA_ARB}, I 1000]"
-EA_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+EA_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 build_ea_ctx () {
   local action="$1"; local decision="$2"; local sigs="$3"
-  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]}"
+  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]}"
   local redeemer="Constr 0 [B #${action}, B #${decision}]"
   local txi=$(build_txinfo "$sigs" "$vrange")
   build_spending_ctx "$EA_DATUM" "$txi" "$redeemer"
@@ -2180,7 +2229,7 @@ run_test "invalid: ARBITRATE with bogus decision"                         "$GOLD
 #   - scalus/hello_validator: message-equals + VALIDATE SIGNATURE
 echo ""
 echo "70. opshin/gift (preamble VALIDATE SIGNATURE)"
-nix develop -c dune exec --no-build cabol -- compile examples/opshin/gift.cabol -o test/golden/opshin_gift.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/opshin/gift.cabol -o test/golden/opshin_gift.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 GIFT_BENE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 GIFT_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 GIFT_DATUM="Constr 0 [B #${GIFT_BENE}]"
@@ -2196,7 +2245,7 @@ run_test "invalid: stranger signs"                                       "$GOLDE
 
 echo ""
 echo "71. plutarch/gift (SIGNATORIES CONTAINS — via #159)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutarch/gift.cabol -o test/golden/plutarch_gift.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutarch/gift.cabol -o test/golden/plutarch_gift.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 run_test "valid: beneficiary in signatories list"                        "$GOLDEN_DIR/plutarch_gift.uplc" \
   "$(build_gift_ctx "List [B #${GIFT_BENE}]")" true
 run_test "invalid: beneficiary absent"                                   "$GOLDEN_DIR/plutarch_gift.uplc" \
@@ -2206,10 +2255,10 @@ run_test "invalid: empty signatory list"                                 "$GOLDE
 
 echo ""
 echo "72. plutarch/vesting (CONTAINS + VALIDATE TIME-RANGE)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutarch/vesting.cabol -o test/golden/plutarch_vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutarch/vesting.cabol -o test/golden/plutarch_vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PV_DATUM="Constr 0 [B #${GIFT_BENE}, I 1000]"
-PV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
-PV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 2 [], B #01]]"
+PV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+PV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 build_pv_ctx () {
   local sigs="$1"; local vrange="$2"
   local txi=$(build_txinfo "$sigs" "$vrange")
@@ -2224,7 +2273,7 @@ run_test "invalid: after deadline but beneficiary absent"                "$GOLDE
 
 echo ""
 echo "73. scalus/hello_validator (message + signature)"
-nix develop -c dune exec --no-build cabol -- compile examples/scalus/hello_validator.cabol -o test/golden/scalus_hello.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/scalus/hello_validator.cabol -o test/golden/scalus_hello.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 SH_OWNER="44444444444444444444444444444444444444444444444444444444"
 SH_MSG_GOOD="48656c6c6f2c2043617264616e6f21"  # "Hello, Cardano!" = 15 bytes
 SH_MSG_BAD="48656c6c6f2c20576f726c6421"        # "Hello, World!" = 13 bytes
@@ -2245,7 +2294,7 @@ run_test "invalid: correct message but owner absent"                     "$GOLDE
 # --- Tests 74-75: aiken/multisig + opshin/multisig (N-of-M wallets) ---
 echo ""
 echo "74. aiken/multisig (5-signer datum, dynamic threshold)"
-nix develop -c dune exec --no-build cabol -- compile examples/aiken/multisig.cabol -o test/golden/aiken_multisig.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/aiken/multisig.cabol -o test/golden/aiken_multisig.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 AM_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 AM_B="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 AM_C="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -2265,7 +2314,7 @@ run_test "invalid: 2 of 5 signers, threshold=3"                          "$GOLDE
 
 echo ""
 echo "75. opshin/multisig (7-signer datum, dynamic threshold)"
-nix develop -c dune exec --no-build cabol -- compile examples/opshin/multisig.cabol -o test/golden/opshin_multisig.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/opshin/multisig.cabol -o test/golden/opshin_multisig.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 OM_PAD="00000000000000000000000000000000000000000000000000000000"
 OM_DATUM_T2="Constr 0 [List [B #${AM_A}, B #${AM_B}, B #${AM_C}, B #${AM_D}, B #${AM_E}, B #${OM_PAD}, B #${OM_PAD}], I 2]"
 build_om_ctx () {
@@ -2285,8 +2334,8 @@ echo "76-78. plutustx/vesting + pluts/vesting + scalus/vesting_validator"
 VV_BENE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 VV_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 VV_DATUM="Constr 0 [B #${VV_BENE}, I 1000]"
-VV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
-VV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 2 [], B #01]]"
+VV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+VV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 build_vv_ctx () {
   local sigs="$1"; local vrange="$2"
   build_spending_ctx "$VV_DATUM" "$(build_txinfo "$sigs" "$vrange")"
@@ -2304,7 +2353,7 @@ done
 # --- Tests 79-80: pluts/multisig + plutustx/multi_sig ---
 echo ""
 echo "79. pluts/multisig (5-signer datum)"
-nix develop -c dune exec --no-build cabol -- compile examples/pluts/multisig.cabol -o test/golden/pluts_multisig.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/pluts/multisig.cabol -o test/golden/pluts_multisig.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PM_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 PM_B="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 PM_C="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -2321,7 +2370,7 @@ run_test "invalid: 1 of 5 signers, threshold=2"                          "$GOLDE
 
 echo ""
 echo "80. plutustx/multi_sig (3-signer datum)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutustx/multi_sig.cabol -o test/golden/plutustx_multi_sig.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutustx/multi_sig.cabol -o test/golden/plutustx_multi_sig.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PXM_DATUM_T2="Constr 0 [List [B #${PM_A}, B #${PM_B}, B #${PM_C}], I 2]"
 build_pxm_ctx () {
   build_spending_ctx "$PXM_DATUM_T2" "$(build_txinfo "$1")"
@@ -2336,7 +2385,7 @@ run_test "invalid: 1 of 3 signers, threshold=2"                          "$GOLDE
 # --- Test 81: pluts/hello_pluts (polite message + signature) ---
 echo ""
 echo "81. pluts/hello_pluts (message + signature from redeemer)"
-nix develop -c dune exec --no-build cabol -- compile examples/pluts/hello_pluts.cabol -o test/golden/pluts_hello.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/pluts/hello_pluts.cabol -o test/golden/pluts_hello.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PHP_OWNER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 PHP_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 PHP_MSG_GOOD="48656c6c6f20706c752d7473"  # "Hello plu-ts" = 12 bytes
@@ -2356,12 +2405,12 @@ run_test "invalid: owner not signed"                                     "$GOLDE
 # --- Test 82: opshin/vesting (vesting + fee payment via value-paid-to-pubkey) ---
 echo ""
 echo "82. opshin/vesting (vesting + fee paid to FEE-PKH)"
-nix develop -c dune exec --no-build cabol -- compile examples/opshin/vesting.cabol -o test/golden/opshin_vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/opshin/vesting.cabol -o test/golden/opshin_vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 OV_BENE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 OV_FEE_PKH="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 OV_FEE_ADDR="Constr 0 [Constr 0 [B #${OV_FEE_PKH}], Constr 1 []]"
 OV_DATUM="Constr 0 [B #${OV_BENE}, I 1000, B #${OV_FEE_PKH}, I 1000000]"
-OV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+OV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 build_ov_output () {
   local amount="$1"
   echo "Constr 0 [${OV_FEE_ADDR}, Map [(B #, Map [(B #, I ${amount})])], Constr 0 [], Constr 1 []]"
@@ -2386,7 +2435,7 @@ run_test "invalid: no fee output at all"                                 "$GOLDE
 # codegen EqualsByteString for VByteString patterns.
 echo ""
 echo "83. plutustx/oracle (UPDATE + USE action dispatch)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutustx/oracle.cabol -o test/golden/plutustx_oracle.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutustx/oracle.cabol -o test/golden/plutustx_oracle.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PO_OWNER="11111111111111111111111111111111111111111111111111111111"
 PO_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 PO_DATUM="Constr 0 [I 100, I 1000, B #${PO_OWNER}]"
@@ -2410,17 +2459,17 @@ run_test "invalid: bogus action"                                         "$GOLDE
 # --- Test 84: scalus/htlc_contract (HTLC swap; production rewrite) ---
 echo ""
 echo "84. scalus/htlc_contract (HTLC atomic swap)"
-nix develop -c dune exec --no-build cabol -- compile examples/scalus/htlc_contract.cabol -o test/golden/scalus_htlc.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/scalus/htlc_contract.cabol -o test/golden/scalus_htlc.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 SH_SELLER="11111111111111111111111111111111111111111111111111111111"
 SH_BUYER="22222222222222222222222222222222222222222222222222222222"
 SH_PREIMAGE="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 SH_HASH="e0e77a507412b120f6ede61f62295b1a7b2ff19d3dcc8f7253e51663470c888e"
 SH_BAD_PRE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 SH_DATUM="Constr 0 [B #${SH_SELLER}, B #${SH_BUYER}, B #${SH_HASH}, I 1000]"
-SH_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+SH_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 build_sh_ctx () {
   local action_hex="$1"; local preimage="$2"; local sigs="$3"
-  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]}"
+  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]}"
   local r="Constr 0 [B #${action_hex}, B #${preimage}]"
   build_spending_ctx "$SH_DATUM" "$(build_txinfo "$sigs" "$vrange")" "$r"
 }
@@ -2436,7 +2485,7 @@ run_test "invalid: REFUND before deadline"                               "$GOLDE
 # --- Test 85: scalus/preimage_validator (sha256 + exactly-one-sig) ---
 echo ""
 echo "85. scalus/preimage_validator (sha256 + exactly-one-sig)"
-nix develop -c dune exec --no-build cabol -- compile examples/scalus/preimage_validator.cabol -o test/golden/scalus_preimage.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/scalus/preimage_validator.cabol -o test/golden/scalus_preimage.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 SPV_SIGNER="11111111111111111111111111111111111111111111111111111111"
 SPV_DATUM="Constr 0 [B #${SH_HASH}]"
 build_spv_ctx () {
@@ -2458,7 +2507,7 @@ run_test "invalid: 2 sigs"                                               "$GOLDE
 # Requester must be in the authorized set + must have signed the tx.
 echo ""
 echo "86. complex/treasury (DAO treasury — WITHDRAW + APPROVE)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/treasury.cabol -o test/golden/treasury.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/treasury.cabol -o test/golden/treasury.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 TR_S1="11111111111111111111111111111111111111111111111111111111"
 TR_S2="22222222222222222222222222222222222222222222222222222222"
 TR_S3="33333333333333333333333333333333333333333333333333333333"
@@ -2485,14 +2534,14 @@ run_test "invalid: APPROVE only 2 of 5 sign (below threshold)"           "$GOLDE
 # --- Test 87: defi-staking-example (STAKE/UNSTAKE/CLAIM dispatch) ---
 echo ""
 echo "87. defi-staking-example (3-endpoint staking validator)"
-nix develop -c dune exec --no-build cabol -- compile examples/defi-staking-example.cabol -o test/golden/defi_staking.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/defi-staking-example.cabol -o test/golden/defi_staking.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 # Datum: STAKED=2000, MIN=1000, STAKE-TIMESTAMP=500, LOCK-PERIOD=1000, PENDING-REWARDS=100
 DS_DATUM="Constr 0 [I 2000, I 1000, I 500, I 1000, I 100]"
 DS_DATUM_LOW="Constr 0 [I 500, I 1000, I 500, I 1000, I 100]"
 DS_DATUM_NOREWARD="Constr 0 [I 2000, I 1000, I 500, I 1000, I 0]"
-DS_VR_PAST="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
-DS_VR_EARLY="Constr 0 [Constr 0 [Constr 1 [I 800], B #01], Constr 0 [Constr 2 [], B #01]]"
-DS_VR_DEFAULT="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]"
+DS_VR_PAST="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+DS_VR_EARLY="Constr 0 [Constr 0 [Constr 1 [I 800], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+DS_VR_DEFAULT="Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 build_ds_ctx () {
   local action="$1"; local vrange="${2:-$DS_VR_DEFAULT}"; local datum="${3:-$DS_DATUM}"
   build_spending_ctx "$datum" "$(build_txinfo "List []" "$vrange")" "Constr 0 [I ${action}]"
@@ -2513,13 +2562,13 @@ run_test "invalid: CLAIM with 0 pending rewards"                         "$GOLDE
 # --- Test 88: complex/token_faucet (rate-limited claim) ---
 echo ""
 echo "88. complex/token_faucet (cooldown + payout amount)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/token_faucet.cabol -o test/golden/token_faucet.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/token_faucet.cabol -o test/golden/token_faucet.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 TF_CLAIMANT="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 # datum: CLAIM-AMOUNT=100, COOLDOWN-PERIOD=1000, LAST-CLAIM-TIME=500
 TF_DATUM="Constr 0 [I 100, I 1000, I 500]"
 # tx validity range entirely AFTER last+cooldown=1500 → past cooldown
-TF_VR_PAST="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
-TF_VR_EARLY="Constr 0 [Constr 0 [Constr 1 [I 800], B #01], Constr 0 [Constr 2 [], B #01]]"
+TF_VR_PAST="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+TF_VR_EARLY="Constr 0 [Constr 0 [Constr 1 [I 800], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 # payout output: 100 ada lovelace (adaPolicy = empty bs, adaName = empty bs)
 TF_PAYOUT_OK="Constr 0 [Constr 0 [Constr 0 [B #${TF_CLAIMANT}], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]"
 TF_PAYOUT_LOW="Constr 0 [Constr 0 [Constr 0 [B #${TF_CLAIMANT}], Constr 1 []], Map [(B #, Map [(B #, I 50)])], Constr 0 [], Constr 1 []]"
@@ -2541,7 +2590,7 @@ run_test "invalid: claimant did not sign"                                "$GOLDE
 # --- Test 89: complex/token_voting (CREATE/VOTE/TALLY governance) ---
 echo ""
 echo "89. complex/token_voting (proposal lifecycle)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/token_voting.cabol -o test/golden/token_voting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/token_voting.cabol -o test/golden/token_voting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 TV_PROPOSER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 TV_VOTER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 # datum: proposer, quorum=5, deadline=1000, yes=0, no=0, status=ACTIVE
@@ -2550,8 +2599,8 @@ TV_DATUM_BADINIT="Constr 0 [B #${TV_PROPOSER}, I 5, I 1000, I 1, I 0, I 0]"
 TV_DATUM_VOTED="Constr 0 [B #${TV_PROPOSER}, I 5, I 1000, I 3, I 2, I 0]"
 TV_DATUM_LOW="Constr 0 [B #${TV_PROPOSER}, I 5, I 1000, I 1, I 1, I 0]"
 # VOTE needs upper bound Finite ≤ deadline → here upper=500 < 1000
-TV_VR_BEFORE="Constr 0 [Constr 0 [Constr 0 [], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
-TV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+TV_VR_BEFORE="Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 1 []]]"
+TV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 build_tv_ctx () {
   local action="$1"; local claimed="${2:-0}"; local sigs="$3"; local vrange="${4:-$TV_VR_BEFORE}"; local datum="${5:-$TV_DATUM_FRESH}"
   build_spending_ctx "$datum" "$(build_txinfo "$sigs" "$vrange")" "Constr 0 [I ${action}, I ${claimed}]"
@@ -2602,7 +2651,7 @@ mk_nft_ctx () {
 # --- Test 90: aiken/nft_minting (one-shot) ---
 echo ""
 echo "90. aiken/nft_minting (one-shot via auth UTxO)"
-nix develop -c dune exec --no-build cabol -- compile examples/aiken/nft_minting.cabol -o examples/aiken/nft_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/aiken/nft_minting.cabol -o examples/aiken/nft_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 AIKEN_AUTH="#a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
 run_test "valid: auth UTxO spent, one NFT qty=1"   "examples/aiken/nft_minting.uplc" \
   "$(mk_nft_ctx "$AIKEN_AUTH" 0 "$NFT_MINT_OK")" true
@@ -2612,7 +2661,7 @@ run_test "invalid: wrong auth UTxO"                "examples/aiken/nft_minting.u
 # --- Test 91: opshin/nft_minting (one-shot) ---
 echo ""
 echo "91. opshin/nft_minting (one-shot via auth UTxO)"
-nix develop -c dune exec --no-build cabol -- compile examples/opshin/nft_minting.cabol -o examples/opshin/nft_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/opshin/nft_minting.cabol -o examples/opshin/nft_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 OPSHIN_AUTH="#0123456789abcdef0123456789abcdef0123456789abcdef01234567"
 run_test "valid: auth UTxO #1 spent"               "examples/opshin/nft_minting.uplc" \
   "$(mk_nft_ctx "$OPSHIN_AUTH" 1 "$NFT_MINT_OK")" true
@@ -2622,7 +2671,7 @@ run_test "invalid: wrong auth output index"        "examples/opshin/nft_minting.
 # --- Test 92: plutarch/nft_minting (bounded mint, cap 5) ---
 echo ""
 echo "92. plutarch/nft_minting (bounded, cap 5 distinct, qty 1)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutarch/nft_minting.cabol -o examples/plutarch/nft_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutarch/nft_minting.cabol -o examples/plutarch/nft_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PLUTARCH_AUTH="#feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface"
 run_test "valid: 1 asset, qty 1"                   "examples/plutarch/nft_minting.uplc" \
   "$(mk_nft_ctx "$PLUTARCH_AUTH" 2 "$NFT_MINT_OK")" true
@@ -2632,7 +2681,7 @@ run_test "invalid: qty 5 violates NFT semantics"   "examples/plutarch/nft_mintin
 # --- Test 93: pluts/nft_minting (MINT / BURN actions) ---
 echo ""
 echo "93. pluts/nft_minting (MINT=0 / BURN=1 dispatch)"
-nix develop -c dune exec --no-build cabol -- compile examples/pluts/nft_minting.cabol -o examples/pluts/nft_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/pluts/nft_minting.cabol -o examples/pluts/nft_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PLUTS_AUTH="#abcdef0123456789abcdef0123456789abcdef0123456789abcdef01"
 run_test "valid: MINT(0) with auth + qty 1"        "examples/pluts/nft_minting.uplc" \
   "$(mk_nft_ctx "$PLUTS_AUTH" 3 "$NFT_MINT_OK" "Constr 0 [I 0]")" true
@@ -2644,7 +2693,7 @@ run_test "invalid: BURN(1) with qty 1"             "examples/pluts/nft_minting.u
 # --- Test 94: plutustx/token_minting (owner-signed fungible) ---
 echo ""
 echo "94. plutustx/token_minting (owner-signed fungible)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutustx/token_minting.cabol -o examples/plutustx/token_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutustx/token_minting.cabol -o examples/plutustx/token_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 TOK_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 mk_tok_ctx () {
   local mint="$1"; local redeemer="$2"; local sigs="${3:-List []}"
@@ -2662,7 +2711,7 @@ run_test "invalid: MINT(0) without owner sig"      "examples/plutustx/token_mint
 # --- Test 95: nft-minting-example (MINT/BURN/UPDATE) ---
 echo ""
 echo "95. nft-minting-example (3-action policy)"
-nix develop -c dune exec --no-build cabol -- compile examples/nft-minting-example.cabol -o examples/nft-minting-example.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/nft-minting-example.cabol -o examples/nft-minting-example.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 NFT_EX_AUTH="#1234567890123456789012345678901234567890123456789012345678901234"
 run_test "valid: MINT(0) with auth + qty 1"        "examples/nft-minting-example.uplc" \
   "$(mk_nft_ctx "$NFT_EX_AUTH" 0 "$NFT_MINT_OK" "Constr 0 [I 0]")" true
@@ -2674,7 +2723,7 @@ run_test "invalid: UPDATE(2) endpoint disabled"    "examples/nft-minting-example
 # --- Test 96: plutarch/stake_validator (owner-locked treasury) ---
 echo ""
 echo "96. plutarch/stake_validator (owner-locked UTxO)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutarch/stake_validator.cabol -o examples/plutarch/stake_validator.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutarch/stake_validator.cabol -o examples/plutarch/stake_validator.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 SV_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 SV_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 SV_DATUM="Constr 0 [B #${SV_OWNER}]"
@@ -2686,12 +2735,12 @@ run_test "invalid: stranger signs"                           "examples/plutarch/
 # --- Test 97: plutarch/multi_validator (CLAIM / CANCEL dispatch) ---
 echo ""
 echo "97. plutarch/multi_validator (CLAIM=0 / CANCEL=1)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutarch/multi_validator.cabol -o examples/plutarch/multi_validator.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutarch/multi_validator.cabol -o examples/plutarch/multi_validator.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 MV_SELLER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 MV_BENEF="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 MV_DATUM="Constr 0 [B #${MV_SELLER}, B #${MV_BENEF}, I 1000]"
-MV_VR_BEFORE="Constr 0 [Constr 0 [Constr 0 [], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
-MV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+MV_VR_BEFORE="Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 1 []]]"
+MV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 run_test "valid: CLAIM by BENEFICIARY after unlock"          "examples/plutarch/multi_validator.uplc" \
   "$(build_spending_ctx "$MV_DATUM" "$(build_txinfo "List [B #${MV_BENEF}]" "$MV_VR_AFTER")" "Constr 0 [I 0]")" true
 run_test "invalid: CLAIM before unlock"                      "examples/plutarch/multi_validator.uplc" \
@@ -2704,7 +2753,7 @@ run_test "invalid: CANCEL by BENEFICIARY (must be SELLER)"   "examples/plutarch/
 # --- Test 98: plutustx/auction (English auction BID/CLOSE) ---
 echo ""
 echo "98. plutustx/auction (BID=0 / CLOSE=1 dispatch)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutustx/auction.cabol -o examples/plutustx/auction.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutustx/auction.cabol -o examples/plutustx/auction.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 AU_SELLER="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 AU_BIDDER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 # Datum: seller, deadline=1000, min-bid=100, current high-bidder + high-bid=200
@@ -2725,7 +2774,7 @@ run_test "invalid: CLOSE without SELLER signature"           "examples/plutustx/
 # --- Test 99: opshin/oracle (rate-limited UPDATE / READ) ---
 echo ""
 echo "99. opshin/oracle (signature-auth + rate limit)"
-nix develop -c dune exec --no-build cabol -- compile examples/opshin/oracle.cabol -o examples/opshin/oracle.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/opshin/oracle.cabol -o examples/opshin/oracle.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 OR_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 OR_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 # DATUM: owner, current=100, last-updated=1000, min-gap=60
@@ -2744,7 +2793,7 @@ run_test "valid: READ (no owner sig required)"                "examples/opshin/o
 # --- Test 100: pluts/oracle (bounded UPDATE / READ) ---
 echo ""
 echo "100. pluts/oracle (signature-auth + value bounds)"
-nix develop -c dune exec --no-build cabol -- compile examples/pluts/oracle.cabol -o examples/pluts/oracle.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/pluts/oracle.cabol -o examples/pluts/oracle.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 # DATUM: owner, current=100, last-updated=1000, min=80, max=120
 OR_DATUM_PL="Constr 0 [B #${OR_OWNER}, I 100, I 1000, I 80, I 120]"
 run_test "valid: UPDATE 110 inside bounds"                    "examples/pluts/oracle.uplc" \
@@ -2759,7 +2808,7 @@ run_test "valid: READ"                                        "examples/pluts/or
 # --- Test 101: aiken/fortuna (PoW commitment validator) ---
 echo ""
 echo "101. aiken/fortuna (SHA-256 nonce commitment)"
-nix develop -c dune exec --no-build cabol -- compile examples/aiken/fortuna.cabol -o examples/aiken/fortuna.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/aiken/fortuna.cabol -o examples/aiken/fortuna.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 FT_NONCE="0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"
 FT_PROOF=$(printf "%s" "$FT_NONCE" | xxd -r -p | sha256sum | awk '{print $1}')
 FT_WRONG_PROOF="ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
@@ -2775,14 +2824,14 @@ run_test "invalid: nonce unchanged from previous block"       "examples/aiken/fo
 # --- Test 102: complex/vesting_cliff (two-stage cliff vesting) ---
 echo ""
 echo "102. complex/vesting_cliff (CLIFF / END tier release)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/vesting_cliff.cabol -o examples/complex/vesting_cliff.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/vesting_cliff.cabol -o examples/complex/vesting_cliff.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 VC_BEN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 VC_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 # datum: beneficiary, cliff=1000, end=2000, cliff-amount=250, full-amount=1000
 VC_DATUM="Constr 0 [B #${VC_BEN}, I 1000, I 2000, I 250, I 1000]"
-VC_VR_PRE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 800], B #01]]"
-VC_VR_MID="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 1800], B #01]]"
-VC_VR_POST="Constr 0 [Constr 0 [Constr 1 [I 2500], B #01], Constr 0 [Constr 2 [], B #01]]"
+VC_VR_PRE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 800], Constr 1 []]]"
+VC_VR_MID="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]]"
+VC_VR_POST="Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 run_test "invalid: any claim before cliff"                    "examples/complex/vesting_cliff.uplc" \
   "$(build_spending_ctx "$VC_DATUM" "$(build_txinfo "List [B #${VC_BEN}]" "$VC_VR_PRE")" "Constr 0 [I 100]")" false
 run_test "valid: between cliff/end, claim ≤ CLIFF-AMOUNT"     "examples/complex/vesting_cliff.uplc" \
@@ -2805,13 +2854,13 @@ run_test "invalid: wrong signer (not beneficiary)"            "examples/complex/
 ECO_BEN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 ECO_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 ECO_DATUM="Constr 0 [B #${ECO_BEN}, I 1000]"
-ECO_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
-ECO_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 800], B #01]]"
+ECO_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+ECO_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 800], Constr 1 []]]"
 
 # --- Test 103: pluts/vesting ---
 echo ""
 echo "103. pluts/vesting (beneficiary sig + deadline)"
-nix develop -c dune exec --no-build cabol -- compile examples/pluts/vesting.cabol -o examples/pluts/vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/pluts/vesting.cabol -o examples/pluts/vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 run_test "valid: BEN signs, tx after deadline"               "examples/pluts/vesting.uplc" \
   "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_AFTER")" "Constr 0 []")" true
 run_test "invalid: tx before deadline"                       "examples/pluts/vesting.uplc" \
@@ -2822,7 +2871,7 @@ run_test "invalid: stranger signs"                           "examples/pluts/ves
 # --- Test 104: plutustx/vesting ---
 echo ""
 echo "104. plutustx/vesting (beneficiary sig + deadline)"
-nix develop -c dune exec --no-build cabol -- compile examples/plutustx/vesting.cabol -o examples/plutustx/vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/plutustx/vesting.cabol -o examples/plutustx/vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 run_test "valid: BEN signs, tx after deadline"               "examples/plutustx/vesting.uplc" \
   "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_AFTER")" "Constr 0 []")" true
 run_test "invalid: tx before deadline"                       "examples/plutustx/vesting.uplc" \
@@ -2833,7 +2882,7 @@ run_test "invalid: stranger signs"                           "examples/plutustx/
 # --- Test 105: scalus/vesting_validator ---
 echo ""
 echo "105. scalus/vesting_validator (beneficiary sig + deadline)"
-nix develop -c dune exec --no-build cabol -- compile examples/scalus/vesting_validator.cabol -o examples/scalus/vesting_validator.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/scalus/vesting_validator.cabol -o examples/scalus/vesting_validator.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 run_test "valid: BEN signs, tx after deadline"               "examples/scalus/vesting_validator.uplc" \
   "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_AFTER")" "Constr 0 []")" true
 run_test "invalid: tx before deadline"                       "examples/scalus/vesting_validator.uplc" \
@@ -2844,7 +2893,7 @@ run_test "invalid: stranger signs"                           "examples/scalus/ve
 # --- Test 106: scalus/token_minting (WS-PKH compile-time auth) ---
 echo ""
 echo "106. scalus/token_minting (compile-time auth + MINT/BURN)"
-nix develop -c dune exec --no-build cabol -- compile examples/scalus/token_minting.cabol -o examples/scalus/token_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/scalus/token_minting.cabol -o examples/scalus/token_minting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 SC_MINTER="deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
 SC_STRANGER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 SC_MINT_POS="Map [(B $NFT_POLICY, Map [(B $NFT_NAME, I 10)])]"
@@ -2867,7 +2916,7 @@ run_test "invalid: BURN(1) with positive quantity"          "examples/scalus/tok
 # --- Test 107: complex/nft_gated_treasury (NFT-authority spend gate) ---
 echo ""
 echo "107. complex/nft_gated_treasury (value-spent-of-asset gate)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/nft_gated_treasury.cabol -o examples/complex/nft_gated_treasury.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/nft_gated_treasury.cabol -o examples/complex/nft_gated_treasury.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 NGT_POLICY="cafebabecafebabecafebabecafebabecafebabecafebabecafebabe"
 NGT_NAME="deadbeef"
 NGT_DATUM="Constr 0 [B #${NGT_POLICY}, B #${NGT_NAME}]"
@@ -2888,12 +2937,12 @@ run_test "invalid: authority NFT absent from inputs"         "examples/complex/n
 # --- Test 108: complex/linear_vesting (tx-valid-from interpolation) ---
 echo ""
 echo "108. complex/linear_vesting (linear interpolation via tx-valid-from)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/linear_vesting.cabol -o examples/complex/linear_vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/linear_vesting.cabol -o examples/complex/linear_vesting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 LV_BEN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 LV_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 # datum: beneficiary, total=1000, cliff=1000, end=2000
 LV_DATUM="Constr 0 [B #${LV_BEN}, I 1000, I 1000, I 2000]"
-mk_lv_vr() { echo "Constr 0 [Constr 0 [Constr 1 [I $1], B #01], Constr 0 [Constr 2 [], B #01]]"; }
+mk_lv_vr() { echo "Constr 0 [Constr 0 [Constr 1 [I $1], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"; }
 run_test "invalid: before cliff (now=500)"                    "examples/complex/linear_vesting.uplc" \
   "$(build_spending_ctx "$LV_DATUM" "$(build_txinfo "List [B #${LV_BEN}]" "$(mk_lv_vr 500)")" "Constr 0 [I 100]")" false
 run_test "valid: mid-vest (now=1500), withdraw 400 ≤ 500"    "examples/complex/linear_vesting.uplc" \
@@ -2919,7 +2968,7 @@ run_test "invalid: wrong signer"                              "examples/complex/
 # "valid" run that we expect to PASS in CI:
 echo ""
 echo "109. negative_literal_test (lexer signed-literal regression guard)"
-nix develop -c dune exec --no-build cabol -- compile test/contracts/negative_literal_test.cabol -o test/golden/negative_literal_test.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile test/contracts/negative_literal_test.cabol -o test/golden/negative_literal_test.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 # Empty datum + dummy context — only R-VAL gates the only runtime check.
 NL_DATUM="Constr 0 []"
 run_test "valid: R-VAL = -1 (every constant-folded assertion holds)" \
@@ -2952,7 +3001,7 @@ run_test "invalid: R-VAL = -2 trips redeemer != -1 reject" \
 # deposit, over-withdraw, duplicate pool output).
 echo ""
 echo "110. complex/amm_pool (constant-product AMM)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/amm_pool.cabol -o examples/complex/amm_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/amm_pool.cabol -o examples/complex/amm_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 AMM_HASH="abababababababababababababababababababababababababababab"
 AMM_POL_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 AMM_NAME_A="5441"
@@ -2976,7 +3025,7 @@ amm_pool_out () {
 }
 AMM_POOL_IN=$(amm_pool_in "$AMM_DATUM_INIT" 1000 2000)
 amm_ti () {
-  echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
 }
 amm_ctx () {
   echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$AMM_POOL_REF, Constr 0 [$AMM_DATUM_INIT]]]))"
@@ -3077,7 +3126,7 @@ run_test "invalid: duplicate pool output (count > 1)" \
 # The pool spending validator enforces the mint delta separately.
 echo ""
 echo "111. complex/amm_lp_mint (LP minting policy)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/amm_lp_mint.cabol -o examples/complex/amm_lp_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/amm_lp_mint.cabol -o examples/complex/amm_lp_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 LP_ANY_DATUM="Constr 0 []"
 LP_POOL_IN="Constr 0 [$AMM_POOL_REF, Constr 0 [$AMM_SCRIPT_ADDR, Map [], Constr 2 [$LP_ANY_DATUM], Constr 1 []]]"
 LP_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
@@ -3097,7 +3146,7 @@ run_test "invalid: LP mint without pool spend" \
 # --- Test 112: complex/auction_english (ascending-bid auction) ---
 echo ""
 echo "112. complex/auction_english (English auction state machine)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/auction_english.cabol -o examples/complex/auction_english.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/auction_english.cabol -o examples/complex/auction_english.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 EN_HASH="abababababababababababababababababababababababababababcd"
 EN_SELLER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 EN_BIDDER1="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -3117,8 +3166,8 @@ en_au_out () { local addr="${3:-$EN_SCRIPT_ADDR}"; echo "Constr 0 [$addr, Map [(
 en_user_out () { local addr="$1"; local lov="$2"; local q="${3:-0}"; if [ "$q" = "0" ]; then echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; else echo "Constr 0 [$addr, Map [(B #${EN_POL_X}, Map [(B #${EN_NAME_X}, I ${q})]), (B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; fi; }
 en_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, Map [], List [], Map [], ${4}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 en_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$EN_REF, Constr 0 [$3]]]))"; }
-EN_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 600], B #01]]"
-EN_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 2 [], B #01]]"
+EN_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 600], Constr 1 []]]"
+EN_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 EN_IN_FRESH=$(en_au_in "$EN_DATUM_FRESH" 0)
 EN_IN_BID=$(en_au_in "$EN_DATUM_HAS_BID" 150)
 EN_DATUM_AFTER1=$(en_au_datum "$EN_BIDDER1" 150)
@@ -3166,7 +3215,7 @@ run_test "invalid: CLOSE-WIN seller underpaid" "examples/complex/auction_english
 # --- Test 113: complex/auction_dutch (descending-price auction) ---
 echo ""
 echo "113. complex/auction_dutch (Dutch auction linear price decay)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/auction_dutch.cabol -o examples/complex/auction_dutch.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/auction_dutch.cabol -o examples/complex/auction_dutch.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 DT_HASH="abababababababababababababababababababababababababcdef01"
 DT_SELLER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 DT_BUYER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -3181,11 +3230,11 @@ DT_IN="Constr 0 [$DT_REF, Constr 0 [$DT_SCRIPT_ADDR, Map [(B #${DT_POL_X}, Map [
 dt_user_out () { local addr="$1"; local lov="$2"; local q="${3:-0}"; if [ "$q" = "0" ]; then echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; else echo "Constr 0 [$addr, Map [(B #${DT_POL_X}, Map [(B #${DT_NAME_X}, I ${q})]), (B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; fi; }
 dt_ti () { echo "Constr 0 [List [$DT_IN], List [], ${1}, I 0, Map [], List [], Map [], ${3}, ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 dt_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$DT_REF, Constr 0 [$DT_DATUM]]]))"; }
-DT_VR_START="Constr 0 [Constr 0 [Constr 1 [I 1000], B #01], Constr 0 [Constr 1 [I 1010], B #01]]"
-DT_VR_MID="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 1510], B #01]]"
-DT_VR_END="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 1 [I 2010], B #01]]"
-DT_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2500], B #01], Constr 0 [Constr 2 [], B #01]]"
-DT_VR_PRE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 510], B #01]]"
+DT_VR_START="Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1010], Constr 1 []]]"
+DT_VR_MID="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1510], Constr 1 []]]"
+DT_VR_END="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 2010], Constr 1 []]]"
+DT_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
+DT_VR_PRE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 510], Constr 1 []]]"
 DT_BUYER_OUT=$(dt_user_out "$DT_BUYER_ADDR" 0 1)
 DT_SELLER_BACK=$(dt_user_out "$DT_SELLER_ADDR" 0 1)
 
@@ -3213,7 +3262,7 @@ run_test "invalid: BUY but buyer received no asset" "examples/complex/auction_du
 # --- Test 114: complex/djed_pool (algorithmic stablecoin) ---
 echo ""
 echo "114. complex/djed_pool (DJED-style algorithmic stablecoin)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/djed_pool.cabol -o examples/complex/djed_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/djed_pool.cabol -o examples/complex/djed_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 DJ_HASH="abababababababababababababababababababababababababcdeffe"
 DJ_POL_SC="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 DJ_NAME_SC="5343"
@@ -3226,7 +3275,7 @@ DJ_DATUM_INIT=$(dj_datum 1000000000 100 100)
 DJ_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
 dj_in () { echo "Constr 0 [$DJ_REF, Constr 0 [$DJ_SCRIPT_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]]"; }
 dj_out () { local addr="${3:-$DJ_SCRIPT_ADDR}"; echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
-dj_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+dj_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 dj_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$DJ_REF, Constr 0 [$DJ_DATUM_INIT]]]))"; }
 DJ_IN_INIT=$(dj_in "$DJ_DATUM_INIT" 1000000000)
 DJ_OUT_MINT_SC=$(dj_out "$(dj_datum 1020000000 110 100)" 1020000000)
@@ -3278,7 +3327,7 @@ run_test "invalid: MINT-RC 1000 breaches MAX ratio" "examples/complex/djed_pool.
 # --- Test 115: complex/nft_marketplace (JPG-style NFT listing) ---
 echo ""
 echo "115. complex/nft_marketplace (NFT listing + royalty + market fee)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/nft_marketplace.cabol -o examples/complex/nft_marketplace.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/nft_marketplace.cabol -o examples/complex/nft_marketplace.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 NM_HASH="abababababababababababababababababababababababcafe1111"
 NM_SELLER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 NM_ROYALTY="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -3295,7 +3344,7 @@ NM_DATUM="Constr 0 [B #${NM_SELLER}, B #${NM_POL_X}, B #${NM_NAME_X}, I 10000, B
 NM_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
 NM_IN="Constr 0 [$NM_REF, Constr 0 [$NM_SCRIPT_ADDR, Map [(B #${NM_POL_X}, Map [(B #${NM_NAME_X}, I 1)])], Constr 2 [${NM_DATUM}], Constr 1 []]]"
 nm_user_out () { local addr="$1"; local lov="$2"; local q="${3:-0}"; if [ "$q" = "0" ]; then echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; else echo "Constr 0 [$addr, Map [(B #${NM_POL_X}, Map [(B #${NM_NAME_X}, I ${q})]), (B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; fi; }
-nm_ti () { echo "Constr 0 [List [$NM_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+nm_ti () { echo "Constr 0 [List [$NM_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 nm_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$NM_REF, Constr 0 [$NM_DATUM]]]))"; }
 NM_SELLER_OUT=$(nm_user_out "$NM_SELLER_ADDR" 9300)
 NM_ROYALTY_OUT=$(nm_user_out "$NM_ROYALTY_ADDR" 500)
@@ -3333,7 +3382,7 @@ run_test "invalid: UPDATE tampers royalty BPS (500→100)" "examples/complex/nft
 # --- Test 116: complex/name_registry (ENS-style name registry) ---
 echo ""
 echo "116. complex/name_registry (ENS-style name registry)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/name_registry.cabol -o examples/complex/name_registry.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/name_registry.cabol -o examples/complex/name_registry.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 NR_HASH="abababababababababababababababababababababcafe11111111"
 NR_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 NR_NEW_OWNER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -3357,8 +3406,8 @@ nr_out () { local d="$1"; echo "Constr 0 [$NR_SCRIPT_ADDR, Map [(B #, Map [(B #,
 nr_pay () { local addr="$1"; local lov="$2"; echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; }
 nr_ti () { echo "Constr 0 [List [$NR_IN], List [], ${1}, I 0, Map [], List [], Map [], ${3}, ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 nr_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$NR_REF, Constr 0 [$NR_DATUM]]]))"; }
-NR_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 5000], B #01], Constr 0 [Constr 1 [I 5500], B #01]]"
-NR_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 20000], B #01], Constr 0 [Constr 2 [], B #01]]"
+NR_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 1 []], Constr 0 [Constr 1 [I 5500], Constr 1 []]]"
+NR_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 20000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 NR_FEE=$(nr_pay "$NR_AUTH_ADDR" 1000000)
 NR_FEE_LOW=$(nr_pay "$NR_AUTH_ADDR" 500000)
 DATUM_RENEW=$(nr_datum "$NR_OWNER" "$NR_NEW_EXPIRY" "$NR_RESOLVED")
@@ -3401,7 +3450,7 @@ run_test "invalid: RECLAIM without fee paid" "examples/complex/name_registry.upl
 # health check + partial liquidation.
 echo ""
 echo "117. complex/lending_position (Morpho-style oracle-priced CDP)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/lending_position.cabol -o examples/complex/lending_position.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/lending_position.cabol -o examples/complex/lending_position.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 LP_HASH="abababababababababababababababababababababcafe22222222"
 LP_ORACLE_HASH="0123456789abcdef0123456789abcdef0123456789abcdef01234567"
 LP_BORROWER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -3424,7 +3473,7 @@ lp_pay_lov () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0
 lp_pay_coll () { local addr="$1"; local q="$2"; echo "Constr 0 [$addr, Map [(B #${LP_POL}, Map [(B #${LP_NAME}, I ${q})])], Constr 0 [], Constr 1 []]"; }
 lp_ti () { echo "Constr 0 [List [$LP_IN], ${2}, ${1}, I 0, Map [], List [], Map [], ${4}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 lp_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$LP_REF, Constr 0 [$LP_DATUM]]]))"; }
-LP_VR="Constr 0 [Constr 0 [Constr 1 [I 10000000], B #01], Constr 0 [Constr 1 [I 10001000], B #01]]"
+LP_VR="Constr 0 [Constr 0 [Constr 1 [I 10000000], Constr 1 []], Constr 0 [Constr 1 [I 10001000], Constr 1 []]]"
 LP_ORACLE_100=$(lp_oracle_in 100)
 LP_ORACLE_5=$(lp_oracle_in 5)
 LP_ORACLE_0=$(lp_oracle_in 0)
@@ -3469,7 +3518,7 @@ run_test "invalid: ADD-COLLATERAL with DELTA=0" "examples/complex/lending_positi
 # --- Test 118: complex/prediction_market (CTF binary outcome) ---
 echo ""
 echo "118. complex/prediction_market (binary outcome CTF + oracle resolution)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/prediction_market.cabol -o examples/complex/prediction_market.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/prediction_market.cabol -o examples/complex/prediction_market.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PM_HASH="abababababababababababababababababababababcafe33333333"
 PM_ORACLE_HASH="0123456789abcdef0123456789abcdef0123456789abcdef01234567"
 PM_OUTCOME_POL="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -3491,8 +3540,8 @@ pm_run () {
   local ti="Constr 0 [List [$input], ${refs}, ${outs}, I 0, ${mint}, List [], Map [], ${vr}, List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   echo "(con data (Constr 0 [${ti}, ${r}, Constr 1 [$PM_REF, Constr 0 [$d]]]))"
 }
-PM_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 100], B #01], Constr 0 [Constr 1 [I 200], B #01]]"
-PM_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 6000], B #01], Constr 0 [Constr 1 [I 7000], B #01]]"
+PM_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 1 []]]"
+PM_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 1 [I 7000], Constr 1 []]]"
 PM_DATUM_INIT=$(pm_datum 1000 1000 1000 0)
 PM_DATUM_YES=$(pm_datum 1000 1000 1000 1)
 PM_DATUM_NO=$(pm_datum 1000 1000 1000 2)
@@ -3552,14 +3601,14 @@ run_test "invalid: market redirected to user wallet" "examples/complex/predictio
 # --- Test 119: complex/prediction_market_outcome_mint (companion policy) ---
 echo ""
 echo "119. complex/prediction_market_outcome_mint (delegated outcome mint)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/prediction_market_outcome_mint.cabol -o examples/complex/prediction_market_outcome_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/prediction_market_outcome_mint.cabol -o examples/complex/prediction_market_outcome_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PM_OM_ANY_DATUM="Constr 0 []"
 PM_OM_MARKET_IN="Constr 0 [$PM_REF, Constr 0 [$PM_SCRIPT_ADDR, Map [], Constr 2 [$PM_OM_ANY_DATUM], Constr 1 []]]"
 PM_OM_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
 PM_OM_USER_ADDR_DUMMY="Constr 0 [Constr 0 [B #00], Constr 1 []]"
 PM_OM_USER_IN="Constr 0 [$PM_OM_USER_REF, Constr 0 [$PM_OM_USER_ADDR_DUMMY, Map [], Constr 0 [], Constr 1 []]]"
 PM_OM_MINT="Map [(B #${PM_OUTCOME_POL}, Map [(B #${PM_YES_NAME}, I 10)])]"
-pm_om_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+pm_om_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 pm_om_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${PM_OUTCOME_POL}]]))"; }
 run_test "valid: mint outcome tokens with market spend" "examples/complex/prediction_market_outcome_mint.uplc" \
   "$(pm_om_ctx "$(pm_om_ti "List [$PM_OM_MARKET_IN]" "$PM_OM_MINT")")" true
@@ -3569,7 +3618,7 @@ run_test "invalid: mint outcome tokens without market spend" "examples/complex/p
 # --- Test 120: complex/curve_stableswap (StableSwap-2 with inequality form) ---
 echo ""
 echo "120. complex/curve_stableswap (Curve invariant — inequality form)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/curve_stableswap.cabol -o examples/complex/curve_stableswap.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/curve_stableswap.cabol -o examples/complex/curve_stableswap.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CV_HASH="abababababababababababababababababababababcafe44444444"
 CV_POL_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 CV_NAME_A="5441"
@@ -3584,7 +3633,7 @@ CV_DATUM_INIT=$(cv_datum 100 100)
 CV_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
 CV_IN="Constr 0 [$CV_REF, Constr 0 [$CV_SCRIPT_ADDR, Map [(B #${CV_POL_A}, Map [(B #${CV_NAME_A}, I 100)]), (B #${CV_POL_B}, Map [(B #${CV_NAME_B}, I 100)])], Constr 2 [${CV_DATUM_INIT}], Constr 1 []]]"
 cv_out () { local d="$1"; local ra="$2"; local rb="$3"; local addr="${4:-$CV_SCRIPT_ADDR}"; echo "Constr 0 [$addr, Map [(B #${CV_POL_A}, Map [(B #${CV_NAME_A}, I ${ra})]), (B #${CV_POL_B}, Map [(B #${CV_NAME_B}, I ${rb})])], Constr 2 [${d}], Constr 1 []]"; }
-cv_ti () { echo "Constr 0 [List [$CV_IN], List [], ${1}, I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cv_ti () { echo "Constr 0 [List [$CV_IN], List [], ${1}, I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cv_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CV_REF, Constr 0 [$CV_DATUM_INIT]]]))"; }
 CV_OUT_SWAP=$(cv_out "$(cv_datum 110 92)" 110 92)
 CV_OUT_SWAP_BA=$(cv_out "$(cv_datum 92 110)" 92 110)
@@ -3614,7 +3663,7 @@ run_test "invalid: SWAP A→B AMOUNT-IN=0" "examples/complex/curve_stableswap.up
 # --- Test 121: complex/opyn_covered_call (covered call option) ---
 echo ""
 echo "121. complex/opyn_covered_call (WRITE / EXERCISE / REDEEM-EXPIRED)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/opyn_covered_call.cabol -o examples/complex/opyn_covered_call.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/opyn_covered_call.cabol -o examples/complex/opyn_covered_call.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 OP_HASH="abababababababababababababababababababababcafe55555555"
 OP_WRITER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 OP_EXERCISER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -3636,8 +3685,8 @@ op_pay_strike () { echo "Constr 0 [${1}, Map [(B #${OP_STRIKE_POL}, Map [(B #${O
 op_pay_under () { echo "Constr 0 [${1}, Map [(B #${OP_UNDERLYING_POL}, Map [(B #${OP_UNDERLYING_NAME}, I ${2})])], Constr 0 [], Constr 1 []]"; }
 op_ti () { echo "Constr 0 [List [$OP_IN], List [], ${1}, I 0, ${2}, List [], Map [], ${4}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 op_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$OP_REF, Constr 0 [$OP_DATUM_INIT]]]))"; }
-OP_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 600], B #01]]"
-OP_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 2 [], B #01]]"
+OP_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 600], Constr 1 []]]"
+OP_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
 OP_OUT_WRITE=$(op_out "$(op_datum 15 15)" 15)
 OP_OUT_EX=$(op_out "$(op_datum 6 6)" 6)
 OP_WRITER_PAY=$(op_pay_strike "$OP_WRITER_ADDR" 400)
@@ -3674,13 +3723,13 @@ run_test "invalid: EXERCISE 4 but only burn 2 oTokens" "examples/complex/opyn_co
 # --- Test 122: complex/opyn_otoken_mint (companion oToken policy) ---
 echo ""
 echo "122. complex/opyn_otoken_mint (delegated oToken mint)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/opyn_otoken_mint.cabol -o examples/complex/opyn_otoken_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/opyn_otoken_mint.cabol -o examples/complex/opyn_otoken_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 OP_OM_ANY_DATUM="Constr 0 []"
 OP_OM_POSITION_IN="Constr 0 [$OP_REF, Constr 0 [$OP_SCRIPT_ADDR, Map [], Constr 2 [$OP_OM_ANY_DATUM], Constr 1 []]]"
 OP_OM_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
 OP_OM_USER_IN="Constr 0 [$OP_OM_USER_REF, Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [], Constr 0 [], Constr 1 []]]"
 OP_OM_MINT="Map [(B #${OP_OTOKEN_POL}, Map [(B #${OP_OTOKEN_NAME}, I 10)])]"
-op_om_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+op_om_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 op_om_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${OP_OTOKEN_POL}]]))"; }
 run_test "valid: oToken mint with position spent" "examples/complex/opyn_otoken_mint.uplc" \
   "$(op_om_ctx "$(op_om_ti "List [$OP_OM_POSITION_IN]" "$OP_OM_MINT")")" true
@@ -3690,7 +3739,7 @@ run_test "invalid: oToken mint without position spent" "examples/complex/opyn_ot
 # --- Test 123: complex/permissioned_token_control (USDC-style roles) ---
 echo ""
 echo "123. complex/permissioned_token_control (issuer/master/minter + quota + pause)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/permissioned_token_control.cabol -o examples/complex/permissioned_token_control.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/permissioned_token_control.cabol -o examples/complex/permissioned_token_control.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PT_HASH="abababababababababababababababababababababcafe66666666"
 PT_ISSUER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 PT_MASTER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -3709,7 +3758,7 @@ PT_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I
 PT_IN_INIT="Constr 0 [$PT_REF, Constr 0 [$PT_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${PT_DATUM_INIT}], Constr 1 []]]"
 PT_IN_PAUSED="Constr 0 [$PT_REF, Constr 0 [$PT_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${PT_DATUM_PAUSED}], Constr 1 []]]"
 pt_out () { echo "Constr 0 [$PT_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${1}], Constr 1 []]"; }
-pt_ti () { echo "Constr 0 [List [${1}], List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+pt_ti () { echo "Constr 0 [List [${1}], List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 pt_ctx () { echo "(con data (Constr 0 [${2}, ${3}, Constr 1 [$PT_REF, Constr 0 [$1]]]))"; }
 PT_MINT_500="Map [(B #${PT_TOKEN_POL}, Map [(B #${PT_TOKEN_NAME}, I 500)])]"
 PT_MINT_300="Map [(B #${PT_TOKEN_POL}, Map [(B #${PT_TOKEN_NAME}, I 300)])]"
@@ -3754,12 +3803,12 @@ run_test "invalid: ROTATE-MASTER-MINTER without issuer signature" "examples/comp
 # --- Test 124: complex/permissioned_token_mint (delegated mint + permissionless burn) ---
 echo ""
 echo "124. complex/permissioned_token_mint (control-gated mint, free burn)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/permissioned_token_mint.cabol -o examples/complex/permissioned_token_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/permissioned_token_mint.cabol -o examples/complex/permissioned_token_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 PT_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
 PT_USER_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
 PT_USER_IN="Constr 0 [$PT_USER_REF, Constr 0 [$PT_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
 PT_BURN_100="Map [(B #${PT_TOKEN_POL}, Map [(B #${PT_TOKEN_NAME}, I -100)])]"
-pt_mint_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+pt_mint_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 pt_mint_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${PT_TOKEN_POL}]]))"; }
 run_test "valid: positive mint with control UTxO spent" "examples/complex/permissioned_token_mint.uplc" \
   "$(pt_mint_ctx "$(pt_mint_ti "List [$PT_IN_INIT]" "$PT_MINT_500")")" true
@@ -3771,7 +3820,7 @@ run_test "valid: burn -100 unconditional (no control spend)" "examples/complex/p
 # --- Test 125: complex/centrifuge_tranche_pool (waterfall structured-credit pool) ---
 echo ""
 echo "125. complex/centrifuge_tranche_pool (senior/junior waterfall + NAV)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/centrifuge_tranche_pool.cabol -o examples/complex/centrifuge_tranche_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/centrifuge_tranche_pool.cabol -o examples/complex/centrifuge_tranche_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CF_HASH="abababababababababababababababababababababcafe77777777"
 CF_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 CF_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
@@ -3788,7 +3837,7 @@ cf_out () { local addr="${3:-$CF_SCRIPT_ADDR}"; echo "Constr 0 [$addr, Map [(B #
 cf_run () {
   local id="$1"; local ib="$2"; local outs="$3"; local mint="$4"; local sigs="$5"; local r="$6"
   local input=$(cf_in "$id" "$ib")
-  local ti="Constr 0 [List [$input], List [], ${outs}, I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local ti="Constr 0 [List [$input], List [], ${outs}, I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   echo "(con data (Constr 0 [${ti}, ${r}, Constr 1 [$CF_REF, Constr 0 [$id]]]))"
 }
 CF_INIT=$(cf_datum 1000 500 500)
@@ -3839,11 +3888,11 @@ run_test "invalid: DEPOSIT-SR with ghost JR mint" "examples/complex/centrifuge_t
 # --- Test 126: complex/centrifuge_tranche_mint (combined SR+JR mint policy) ---
 echo ""
 echo "126. complex/centrifuge_tranche_mint (delegated SR/JR mint)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/centrifuge_tranche_mint.cabol -o examples/complex/centrifuge_tranche_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/centrifuge_tranche_mint.cabol -o examples/complex/centrifuge_tranche_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CF_M_INPUT=$(cf_in "$CF_INIT" 1000)
 CF_M_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
 CF_M_USER_IN="Constr 0 [$CF_M_USER_REF, Constr 0 [$CF_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
-cf_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cf_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cf_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${CF_SR_POL}]]))"; }
 run_test "valid: tranche mint with pool UTxO spent" "examples/complex/centrifuge_tranche_mint.uplc" \
   "$(cf_m_ctx "$(cf_m_ti "List [$CF_M_INPUT]" "$CF_MINT_SR_P100")")" true
@@ -3853,7 +3902,7 @@ run_test "invalid: tranche mint without pool spend" "examples/complex/centrifuge
 # --- Test 127: complex/compliance_registry (ERC-3643 Merkle whitelist) ---
 echo ""
 echo "127. complex/compliance_registry (Merkle-rooted approved holders)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/compliance_registry.cabol -o examples/complex/compliance_registry.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/compliance_registry.cabol -o examples/complex/compliance_registry.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CR_HASH="abababababababababababababababababababababcafe88888888"
 CR_ISSUER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 CR_HOLDER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -3876,7 +3925,7 @@ CR_DATUM_NEW="Constr 0 [B #${CR_ISSUER}, B #${CR_NEW_ROOT}, B #${CR_TOKEN_POL}, 
 CR_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
 CR_IN="Constr 0 [$CR_REF, Constr 0 [$CR_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${CR_DATUM_INIT}], Constr 1 []]]"
 cr_out () { echo "Constr 0 [$CR_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${1}], Constr 1 []]"; }
-cr_ti () { echo "Constr 0 [List [$CR_IN], List [], ${1}, I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cr_ti () { echo "Constr 0 [List [$CR_IN], List [], ${1}, I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cr_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CR_REF, Constr 0 [$CR_DATUM_INIT]]]))"; }
 CR_RED_VALID="Constr 0 [I 0, B #${CR_HOLDER}, B #${CR_SIBLING_0}, I 0, B #${CR_SIBLING_1}, I 0, B #${CR_SIBLING_2}, I 0, B #${CR_SIBLING_3}, I 0, I 100, B #${CR_NULL_HASH}]"
 CR_RED_INTRUDER="Constr 0 [I 0, B #${CR_OTHER}, B #${CR_SIBLING_0}, I 0, B #${CR_SIBLING_1}, I 0, B #${CR_SIBLING_2}, I 0, B #${CR_SIBLING_3}, I 0, I 100, B #${CR_NULL_HASH}]"
@@ -3909,12 +3958,12 @@ run_test "invalid: ATTEST with wrong direction bit at level 0" "examples/complex
 # --- Test 128: complex/compliance_registry_mint (delegated permissioned mint) ---
 echo ""
 echo "128. complex/compliance_registry_mint (control-gated mint, free burn)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/compliance_registry_mint.cabol -o examples/complex/compliance_registry_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/compliance_registry_mint.cabol -o examples/complex/compliance_registry_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CR_M_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
 CR_M_USER_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
 CR_M_USER_IN="Constr 0 [$CR_M_USER_REF, Constr 0 [$CR_M_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
 CR_M_BURN_50="Map [(B #${CR_TOKEN_POL}, Map [(B #${CR_TOKEN_NAME}, I -50)])]"
-cr_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cr_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cr_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${CR_TOKEN_POL}]]))"; }
 run_test "valid: positive mint with registry UTxO spent" "examples/complex/compliance_registry_mint.uplc" \
   "$(cr_m_ctx "$(cr_m_ti "List [$CR_IN]" "$CR_MINT_100")")" true
@@ -3926,7 +3975,7 @@ run_test "valid: burn -50 unconditional (no registry spend)" "examples/complex/c
 # --- Test 129: complex/gmx_perp (GMX-style stripped perpetual) ---
 echo ""
 echo "129. complex/gmx_perp (oracle-priced perp position, LONG + SHORT)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/gmx_perp.cabol -o examples/complex/gmx_perp.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/gmx_perp.cabol -o examples/complex/gmx_perp.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 GP_HASH="abababababababababababababababababababababcafe55555555"
 GP_ORACLE_HASH="0123456789abcdef0123456789abcdef0123456789abcdef01234567"
 GP_TRADER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -3946,7 +3995,7 @@ gp_in () { echo "Constr 0 [$GP_REF, Constr 0 [$GP_SCRIPT_ADDR, Map [(B #, Map [(
 GP_ORACLE_REF="Constr 0 [B #deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef, I 0]"
 gp_oracle_in () { echo "Constr 0 [$GP_ORACLE_REF, Constr 0 [$GP_ORACLE_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I ${1}]], Constr 1 []]]"; }
 gp_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
-gp_ti () { local in=$(gp_in "$1"); echo "Constr 0 [List [$in], ${4}, ${2}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+gp_ti () { local in=$(gp_in "$1"); echo "Constr 0 [List [$in], ${4}, ${2}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 gp_ctx () { echo "(con data (Constr 0 [${2}, ${3}, Constr 1 [$GP_REF, Constr 0 [$1]]]))"; }
 
 GP_O110=$(gp_oracle_in 110)
@@ -4010,7 +4059,7 @@ run_test "invalid: no oracle reference input present"               "examples/co
 # apk and must be rejected by the on-chain pairing.
 echo ""
 echo "130. complex/lido_oracle (BLS aggregate-sig oracle committee)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/lido_oracle.cabol -o examples/complex/lido_oracle.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/lido_oracle.cabol -o examples/complex/lido_oracle.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 LO_HASH="abababababababababababababababababababababcafe66666666"
 LO_ADMIN="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 LO_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -4028,7 +4077,7 @@ LO_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I
 LO_DATUM="Constr 0 [B #${LO_ADMIN}, B #${LO_APK}, B #${LO_Z32}, I 5]"
 LO_IN="Constr 0 [$LO_REF, Constr 0 [$LO_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${LO_DATUM}], Constr 1 []]]"
 lo_out () { echo "Constr 0 [$LO_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${1}], Constr 1 []]"; }
-lo_ti () { echo "Constr 0 [List [$LO_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lo_ti () { echo "Constr 0 [List [$LO_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 lo_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$LO_REF, Constr 0 [$LO_DATUM]]]))"; }
 LO_DATUM_POST="Constr 0 [B #${LO_ADMIN}, B #${LO_APK}, B #${LO_SHA_MSG}, I 6]"
 LO_DATUM_POST_BAD_DIGEST="Constr 0 [B #${LO_ADMIN}, B #${LO_APK}, B #${LO_Z32}, I 6]"
@@ -4080,7 +4129,7 @@ run_test "invalid: ROTATE-COMMITTEE silently bumps report-count" "examples/compl
 echo ""
 echo "131. complex/cardano_lst_pool (NAV pool, DEPOSIT/WITHDRAW/ABSORB)"
 for f in cardano_lst_pool cardano_lst_mint cardano_lst_reward cardano_lst_cert; do
-  nix develop -c dune exec --no-build cabol -- compile examples/complex/$f.cabol -o examples/complex/$f.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+  dev_run dune exec --no-build cabol -- compile examples/complex/$f.cabol -o examples/complex/$f.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 done
 LST_HASH="abababababababababababababababababababababcafe99999999"
 LST_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -4094,7 +4143,7 @@ lst_in () { echo "Constr 0 [$LST_REF, Constr 0 [$LST_ADDR, Map [(B #, Map [(B #,
 lst_out () { echo "Constr 0 [$LST_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
 lst_mint () { echo "Map [(B #${LST_POLICY}, Map [(B #${LST_NAME}, I ${1})])]"; }
 LST_MINT_NONE="Map []"
-lst_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lst_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 lst_ctx () { echo "(con data (Constr 0 [${2}, ${3}, Constr 1 [$LST_REF, Constr 0 [$1]]]))"; }
 
 # Genesis deposit (1:1 anchor)
@@ -4157,7 +4206,7 @@ LST_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000c
 LST_USER_ADDR="Constr 0 [Constr 0 [B #${LST_OTHER}], Constr 1 []]"
 LST_USER_IN="Constr 0 [$LST_USER_REF, Constr 0 [$LST_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
 LST_POOL_IN="Constr 0 [$LST_REF, Constr 0 [$LST_ADDR, Map [(B #, Map [(B #, I 11000000)])], Constr 2 [$LST_D2], Constr 1 []]]"
-lst_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lst_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 lst_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${LST_POLICY}]]))"; }
 
 run_test "valid: LST mint with pool spend" "examples/complex/cardano_lst_mint.uplc" \
@@ -4171,8 +4220,8 @@ run_test "invalid: LST mint without pool spend" "examples/complex/cardano_lst_mi
 echo ""
 echo "133. complex/cardano_lst_reward (reward absorption requires pool spend)"
 LST_REW_CRED="Constr 1 [B #${LST_HASH}]"
-lst_r_ti () { echo "Constr 0 [${1}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
-lst_r_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 3 [$LST_REW_CRED]]))"; }
+lst_r_ti () { echo "Constr 0 [${1}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lst_r_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 2 [$LST_REW_CRED]]))"; }
 
 run_test "valid: reward withdrawal with pool spend" "examples/complex/cardano_lst_reward.uplc" \
   "$(lst_r_ctx "$(lst_r_ti "List [$LST_POOL_IN]")")" true
@@ -4184,8 +4233,8 @@ echo ""
 echo "134. complex/cardano_lst_cert (delegation cert validator, admin-signed)"
 LST_CERT_RED="Constr 0 [B #${LST_ADMIN}]"
 LST_CERT_BODY="Constr 0 [Constr 0 [B #${LST_HASH}]]"
-lst_c_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
-lst_c_ctx () { echo "(con data (Constr 0 [${1}, $LST_CERT_RED, Constr 2 [I 0, $LST_CERT_BODY]]))"; }
+lst_c_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lst_c_ctx () { echo "(con data (Constr 0 [${1}, $LST_CERT_RED, Constr 3 [I 0, $LST_CERT_BODY]]))"; }
 
 run_test "valid: delegation cert with admin signature" "examples/complex/cardano_lst_cert.uplc" \
   "$(lst_c_ctx "$(lst_c_ti "List [B #${LST_ADMIN}]")")" true
@@ -4201,22 +4250,22 @@ run_test "invalid: delegation cert signed by non-admin" "examples/complex/cardan
 # SENDER can REFUND after DEADLINE if no preimage was ever revealed.
 echo ""
 echo "135. complex/htlc_swap (hash-locked + time-locked atomic swap)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/htlc_swap.cabol -o examples/complex/htlc_swap.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/htlc_swap.cabol -o examples/complex/htlc_swap.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 HTLC_SENDER="11111111111111111111111111111111111111111111111111111111"
 HTLC_RECEIVER="22222222222222222222222222222222222222222222222222222222"
 HTLC_OTHER="33333333333333333333333333333333333333333333333333333333"
 HTLC_PREIMAGE="73656372657400000000000000000000000000000000000000000000000000ff"
 HTLC_WRONG="73656372657400000000000000000000000000000000000000000000000000fe"
-HTLC_HASH=$(nix develop -c python3 -c "import hashlib; print(hashlib.sha256(bytes.fromhex('${HTLC_PREIMAGE}')).hexdigest())" 2>&1 | tail -1)
+HTLC_HASH=$(dev_run python3 -c "import hashlib; print(hashlib.sha256(bytes.fromhex('${HTLC_PREIMAGE}')).hexdigest())" 2>&1 | tail -1)
 HTLC_DEADLINE=1000
 HTLC_SCRIPT_HASH="abababababababababababababababababababababcafe11111111"
 HTLC_ADDR="Constr 0 [Constr 1 [B #${HTLC_SCRIPT_HASH}], Constr 1 []]"
 HTLC_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
 HTLC_DATUM="Constr 0 [B #${HTLC_SENDER}, B #${HTLC_RECEIVER}, B #${HTLC_HASH}, I ${HTLC_DEADLINE}]"
 HTLC_IN="Constr 0 [$HTLC_REF, Constr 0 [$HTLC_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HTLC_DATUM}], Constr 1 []]]"
-HTLC_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
-HTLC_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 2000], B #01]]"
-HTLC_VR_SPANS="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 1500], B #01]]"
+HTLC_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 1 []]]"
+HTLC_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]]"
+HTLC_VR_SPANS="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]]"
 htlc_ti () { echo "Constr 0 [List [$HTLC_IN], List [], List [], I 0, Map [], List [], Map [], ${1}, ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 htlc_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$HTLC_REF, Constr 0 [$HTLC_DATUM]]]))"; }
 HTLC_RED_CLAIM="Constr 0 [I 0, B #${HTLC_PREIMAGE}]"
@@ -4247,7 +4296,7 @@ run_test "invalid: REFUND without sender signature" "examples/complex/htlc_swap.
 # admin update propagates everywhere without touching user UTxOs.
 echo ""
 echo "136. complex/cip68_reference (admin-only metadata updates)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/cip68_reference.cabol -o examples/complex/cip68_reference.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/cip68_reference.cabol -o examples/complex/cip68_reference.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CIP_HASH="abababababababababababababababababababababcafeaaaaaaaa"
 CIP_POLICY="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 CIP_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -4267,7 +4316,7 @@ CIP_IN_REF="Constr 0 [$CIP_REF, Constr 0 [$CIP_ADDR, Map [(B #${CIP_POLICY}, Map
 CIP_OUT_REF="Constr 0 [$CIP_ADDR, Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I 1)])], Constr 2 [$CIP_DATUM_NEW], Constr 1 []]"
 CIP_OUT_REF_BV="Constr 0 [$CIP_ADDR, Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I 1)])], Constr 2 [$CIP_DATUM_BAD_VER], Constr 1 []]"
 CIP_RED_UPDATE="Constr 0 [I 0, B #${CIP_NAME_NEW}, B #${CIP_IMG_NEW}]"
-cip_ref_ti () { echo "Constr 0 [List [$CIP_IN_REF], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cip_ref_ti () { echo "Constr 0 [List [$CIP_IN_REF], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cip_ref_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CIP_REF, Constr 0 [$CIP_DATUM_OLD]]]))"; }
 
 run_test "valid: UPDATE-METADATA admin signs (version bump)" "examples/complex/cip68_reference.uplc" \
@@ -4281,7 +4330,7 @@ run_test "invalid: UPDATE-METADATA no continuing reference output" "examples/com
 
 echo ""
 echo "137. complex/cip68_mint (reference + user token pair policy)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/cip68_mint.cabol -o examples/complex/cip68_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/cip68_mint.cabol -o examples/complex/cip68_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CIP_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
 CIP_USER_ADDR="Constr 0 [Constr 0 [B #${CIP_OTHER}], Constr 1 []]"
 CIP_USER_IN="Constr 0 [$CIP_USER_REF, Constr 0 [$CIP_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
@@ -4291,7 +4340,7 @@ CIP_MINT_USER_BURN="Map [(B #${CIP_POLICY}, Map [(B #${CIP_USER_NAME}, I -1)])]"
 CIP_MINT_REF_BURN="Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I -1)])]"
 CIP_RED_MINT="Constr 0 [I 0]"
 CIP_RED_BURN="Constr 0 [I 1]"
-cip_m_ti () { echo "Constr 0 [List [$CIP_USER_IN], List [], List [], I 0, ${1}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cip_m_ti () { echo "Constr 0 [List [$CIP_USER_IN], List [], List [], I 0, ${1}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cip_m_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 0 [B #${CIP_POLICY}]]))"; }
 
 run_test "valid: MINT-PAIR (one reference + one user)" "examples/complex/cip68_mint.uplc" \
@@ -4311,7 +4360,7 @@ run_test "invalid: BURN-USER attempts to burn reference token" "examples/complex
 # Wormhole / LayerZero attester / Axelar TSS designs).
 echo ""
 echo "138. complex/bridge_attest (Wormhole-style N-of-N ed25519)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/bridge_attest.cabol -o examples/complex/bridge_attest.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/bridge_attest.cabol -o examples/complex/bridge_attest.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 BR_HASH="abababababababababababababababababababababcafebbbbbbbb"
 BR_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 BR_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -4338,7 +4387,7 @@ BR_DATUM_ATT_BAD_T="Constr 0 [B #${BR_ADMIN}, I 1, B #${BR_GK0}, B #${BR_GK1}, B
 BR_DATUM_ATT_BAD_N="Constr 0 [B #${BR_ADMIN}, I 2, B #${BR_GK0}, B #${BR_GK1}, B #${BR_GK2}, B #${BR_MSG_SHA}, I 99]"
 BR_IN="Constr 0 [$BR_REF, Constr 0 [$BR_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${BR_DATUM_INIT}], Constr 1 []]]"
 br_out () { echo "Constr 0 [$BR_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${1}], Constr 1 []]"; }
-br_ti () { echo "Constr 0 [List [$BR_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+br_ti () { echo "Constr 0 [List [$BR_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 br_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$BR_REF, Constr 0 [$BR_DATUM_INIT]]]))"; }
 BR_OUT_ATT=$(br_out "$BR_DATUM_ATT")
 BR_OUT_ROT=$(br_out "$BR_DATUM_ROT")
@@ -4381,7 +4430,7 @@ run_test "invalid: ROTATE-GUARDIANS with threshold=0" "examples/complex/bridge_a
 # --- Test 139: bridge_mint (positive mint gated on bridge spend) ---
 echo ""
 echo "139. complex/bridge_mint (gated on bridge UTxO spend)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/bridge_mint.cabol -o examples/complex/bridge_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/bridge_mint.cabol -o examples/complex/bridge_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 BR_BT_POLICY="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 BR_BT_NAME="4254"  # "BT"
 BR_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
@@ -4389,7 +4438,7 @@ BR_USER_ADDR="Constr 0 [Constr 0 [B #${BR_OTHER}], Constr 1 []]"
 BR_USER_IN="Constr 0 [$BR_USER_REF, Constr 0 [$BR_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
 BR_MINT_POS="Map [(B #${BR_BT_POLICY}, Map [(B #${BR_BT_NAME}, I 1000)])]"
 BR_BURN_NEG="Map [(B #${BR_BT_POLICY}, Map [(B #${BR_BT_NAME}, I -500)])]"
-br_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+br_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 br_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${BR_BT_POLICY}]]))"; }
 
 run_test "valid: bridge mint 1000 with bridge UTxO spend" "examples/complex/bridge_mint.uplc" \
@@ -4402,7 +4451,7 @@ run_test "valid: bridge burn -500 unconditional" "examples/complex/bridge_mint.u
 # --- Test 140: complex/conway_dao_voting (DRep VotingScript) ---
 echo ""
 echo "140. complex/conway_dao_voting (token-gated Conway DRep vote)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/conway_dao_voting.cabol -o examples/complex/conway_dao_voting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/conway_dao_voting.cabol -o examples/complex/conway_dao_voting.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 DREP_HASH="abababababababababababababababababababababcafecccccccccc"
 GOV_POLICY="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 GOV_NAME="474f5654"
@@ -4411,7 +4460,7 @@ GOV_INPUT_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000
 GOV_INPUT_ADDR="Constr 0 [Constr 0 [B #${GOV_USER_PKH}], Constr 1 []]"
 GOV_INPUT_WITH="Constr 0 [$GOV_INPUT_REF, Constr 0 [$GOV_INPUT_ADDR, Map [(B #${GOV_POLICY}, Map [(B #${GOV_NAME}, I 1)])], Constr 0 [], Constr 1 []]]"
 GOV_INPUT_WITHOUT="Constr 0 [$GOV_INPUT_REF, Constr 0 [$GOV_INPUT_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]"
-gov_ti () { echo "Constr 0 [List [$1], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+gov_ti () { echo "Constr 0 [List [$1], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 GOV_VOTER="Constr 2 [Constr 1 [B #${DREP_HASH}]]"
 GOV_RED="Constr 0 [B #${GOV_POLICY}, B #${GOV_NAME}]"
 gov_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 4 [$GOV_VOTER]]))"; }
@@ -4430,7 +4479,7 @@ run_test "invalid: DRep vote without controlling token" "examples/complex/conway
 # (sum of arithmetic progression).
 echo ""
 echo "141. complex/bonding_curve_sale (linear curve BUY + SELL)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/bonding_curve_sale.cabol -o examples/complex/bonding_curve_sale.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/bonding_curve_sale.cabol -o examples/complex/bonding_curve_sale.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 BC_HASH="abababababababababababababababababababababcafedddddddd"
 BC_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 BC_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -4446,7 +4495,7 @@ BC_IN_10="Constr 0 [$BC_REF, Constr 0 [$BC_ADDR, Map [(B #, Map [(B #, I 10045)]
 BC_IN_15="Constr 0 [$BC_REF, Constr 0 [$BC_ADDR, Map [(B #, Map [(B #, I 15105)])], Constr 2 [${BC_DATUM_15}], Constr 1 []]]"
 bc_out () { echo "Constr 0 [$BC_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
 bc_mint () { echo "Map [(B #${BC_POL}, Map [(B #${BC_NAME}, I ${1})])]"; }
-bc_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+bc_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 bc_ctx_buy () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$BC_REF, Constr 0 [$BC_DATUM_10]]]))"; }
 bc_ctx_sell () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$BC_REF, Constr 0 [$BC_DATUM_15]]]))"; }
 
@@ -4471,11 +4520,11 @@ run_test "invalid: SELL exceeds outstanding supply" "examples/complex/bonding_cu
 # --- Test 142: bonding_curve_mint ---
 echo ""
 echo "142. complex/bonding_curve_mint (gated on pool spend)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/bonding_curve_mint.cabol -o examples/complex/bonding_curve_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/bonding_curve_mint.cabol -o examples/complex/bonding_curve_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 BC_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
 BC_USER_ADDR="Constr 0 [Constr 0 [B #${BC_OTHER}], Constr 1 []]"
 BC_USER_IN="Constr 0 [$BC_USER_REF, Constr 0 [$BC_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
-bc_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+bc_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 bc_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${BC_POL}]]))"; }
 
 run_test "valid: token mint with pool UTxO spend" "examples/complex/bonding_curve_mint.uplc" \
@@ -4494,7 +4543,7 @@ run_test "invalid: token mint without pool spend" "examples/complex/bonding_curv
 # off-scope for the demo.
 echo ""
 echo "143. complex/hydra_channel (Hydra-style 3-party CLOSE/CONTEST/FANOUT)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/hydra_channel.cabol -o examples/complex/hydra_channel.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/hydra_channel.cabol -o examples/complex/hydra_channel.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 HY_HASH="abababababababababababababababababababababcafeeeeeeeeeee"
 HY_ID="11223344556677889900aabbccddeeff11223344556677889900aabb"
 HY_PK0="b533d8ad9fcfbdde0b481c1b334ddc3c53412fd614564e7e5afd020368d382c3"
@@ -4519,9 +4568,9 @@ HY_IN_OPEN="Constr 0 [$HY_REF, Constr 0 [$HY_ADDR, Map [(B #, Map [(B #, I 50000
 HY_IN_CLOSED="Constr 0 [$HY_REF, Constr 0 [$HY_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HY_DATUM_CLOSED_V1}], Constr 1 []]]"
 HY_OUT_V1="Constr 0 [$HY_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HY_DATUM_CLOSED_V1}], Constr 1 []]"
 HY_OUT_V2="Constr 0 [$HY_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HY_DATUM_CLOSED_V2}], Constr 1 []]"
-HY_VR_CLOSE="Constr 0 [Constr 0 [Constr 1 [I 400], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
-HY_VR_CONTEST="Constr 0 [Constr 0 [Constr 1 [I 550], B #01], Constr 0 [Constr 1 [I 599], B #01]]"
-HY_VR_FANOUT="Constr 0 [Constr 0 [Constr 1 [I 601], B #01], Constr 0 [Constr 1 [I 700], B #01]]"
+HY_VR_CLOSE="Constr 0 [Constr 0 [Constr 1 [I 400], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 1 []]]"
+HY_VR_CONTEST="Constr 0 [Constr 0 [Constr 1 [I 550], Constr 1 []], Constr 0 [Constr 1 [I 599], Constr 1 []]]"
+HY_VR_FANOUT="Constr 0 [Constr 0 [Constr 1 [I 601], Constr 1 []], Constr 0 [Constr 1 [I 700], Constr 1 []]]"
 hy_ti_open () { echo "Constr 0 [List [$HY_IN_OPEN], List [], ${1}, I 0, Map [], List [], Map [], ${2}, List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 hy_ti_closed () { echo "Constr 0 [List [$HY_IN_CLOSED], List [], ${1}, I 0, Map [], List [], Map [], ${2}, List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 hy_ctx_open () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$HY_REF, Constr 0 [$HY_DATUM_OPEN]]]))"; }
@@ -4557,7 +4606,7 @@ run_test "invalid: CONTEST after CONTEST-DEADLINE closed" "examples/complex/hydr
 # atomic UTxO model handles it).
 echo ""
 echo "144. complex/flash_loan_pool (atomic flash loan + admin withdraw)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/flash_loan_pool.cabol -o examples/complex/flash_loan_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/flash_loan_pool.cabol -o examples/complex/flash_loan_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 FL_HASH="abababababababababababababababababababababcafefff1000100"
 FL_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 FL_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -4570,7 +4619,7 @@ FL_DATUM_NOFEE_OUT="Constr 0 [B #${FL_ADMIN}, I 30, I 1000000]"
 FL_DATUM_TOOBIG_OUT="Constr 0 [B #${FL_ADMIN}, I 30, I 1006000]"
 FL_IN="Constr 0 [$FL_REF, Constr 0 [$FL_ADDR, Map [(B #, Map [(B #, I 1000000)])], Constr 2 [${FL_DATUM_INIT}], Constr 1 []]]"
 fl_out () { echo "Constr 0 [$FL_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
-fl_ti () { echo "Constr 0 [List [$FL_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+fl_ti () { echo "Constr 0 [List [$FL_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 fl_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$FL_REF, Constr 0 [$FL_DATUM_INIT]]]))"; }
 FL_OUT_FLASH=$(fl_out "$FL_DATUM_FLASHED" 1000030)
 FL_OUT_WD=$(fl_out "$FL_DATUM_WD" 500000)
@@ -4608,7 +4657,7 @@ run_test "invalid: WITHDRAW amount exceeds pool" "examples/complex/flash_loan_po
 # (hash-locked).
 echo ""
 echo "145. complex/joint_escrow (2-party joint custody + timeout)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/joint_escrow.cabol -o examples/complex/joint_escrow.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/joint_escrow.cabol -o examples/complex/joint_escrow.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 JE_HASH="abababababababababababababababababababababcafe00000ab1"
 JE_SEND="11111111111111111111111111111111111111111111111111111111"
 JE_RECV="22222222222222222222222222222222222222222222222222222222"
@@ -4622,8 +4671,8 @@ JE_IN="Constr 0 [$JE_REF, Constr 0 [$JE_ADDR, Map [(B #, Map [(B #, I 5000000)])
 je_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
 JE_OUT_R=$(je_pay "$JE_RECV_ADDR" 5000000)
 JE_OUT_S=$(je_pay "$JE_SEND_ADDR" 5000000)
-JE_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 100], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
-JE_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 2000], B #01]]"
+JE_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 1 []]]"
+JE_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]]"
 je_ti () { echo "Constr 0 [List [$JE_IN], List [], ${1}, I 0, Map [], List [], Map [], ${2}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 je_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$JE_REF, Constr 0 [$JE_DATUM]]]))"; }
 JE_RED_REL="Constr 0 [I 0]"
@@ -4656,7 +4705,7 @@ run_test "invalid: TIMEOUT-REFUND without sender signature" "examples/complex/jo
 # the schedule is period-discrete and there is a cancel escape.
 echo ""
 echo "146. complex/subscription (recurring payment + cancel)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/subscription.cabol -o examples/complex/subscription.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/subscription.cabol -o examples/complex/subscription.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 S_HASH="abababababababababababababababababababababcafe55ab15001f"
 S_PROV="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 S_SUBR="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -4675,9 +4724,9 @@ s_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], 
 S_OUT_CLAIM=$(s_out "$S_DATUM_AFTER" 400)
 S_PAY_PROV=$(s_pay "$S_PROV_ADDR" 100)
 S_PAY_SUBR=$(s_pay "$S_SUBR_ADDR" 500)
-S_VR_2P="Constr 0 [Constr 0 [Constr 1 [I 1200], B #01], Constr 0 [Constr 1 [I 1250], B #01]]"
-S_VR_15="Constr 0 [Constr 0 [Constr 1 [I 1150], B #01], Constr 0 [Constr 1 [I 1200], B #01]]"
-S_VR_ANY="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 1 [I 9999], B #01]]"
+S_VR_2P="Constr 0 [Constr 0 [Constr 1 [I 1200], Constr 1 []], Constr 0 [Constr 1 [I 1250], Constr 1 []]]"
+S_VR_15="Constr 0 [Constr 0 [Constr 1 [I 1150], Constr 1 []], Constr 0 [Constr 1 [I 1200], Constr 1 []]]"
+S_VR_ANY="Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 9999], Constr 1 []]]"
 s_ti () { echo "Constr 0 [List [$S_IN], List [], ${1}, I 0, Map [], List [], Map [], ${2}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 s_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$S_REF, Constr 0 [$S_DATUM_INIT]]]))"; }
 S_RED_C2="Constr 0 [I 0, I 2]"
@@ -4712,7 +4761,7 @@ run_test "invalid: CANCEL without paying subscriber" "examples/complex/subscript
 # validator's price + hard-cap checks run in the same tx.
 echo ""
 echo "147. complex/crowdsale_pool (time-bounded fixed-price sale)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/crowdsale_pool.cabol -o examples/complex/crowdsale_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/crowdsale_pool.cabol -o examples/complex/crowdsale_pool.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CS_HASH="abababababababababababababababababababababcafe5011550100"
 CS_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 CS_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -4732,9 +4781,9 @@ cs_mint () { echo "Map [(B #${CS_TOK_POL}, Map [(B #${CS_TOK_NAME}, I ${1})])]";
 CS_MINT_NONE="Map []"
 CS_OUT_CONT=$(cs_out "$CS_DATUM_AFTER" 5000)
 CS_PAY_5K=$(cs_pay "$CS_ADMIN_ADDR" 5000)
-CS_VR_IN="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 1600], B #01]]"
-CS_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 800], B #01]]"
-CS_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2500], B #01], Constr 0 [Constr 1 [I 2600], B #01]]"
+CS_VR_IN="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 1 []]]"
+CS_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 800], Constr 1 []]]"
+CS_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 1 [I 2600], Constr 1 []]]"
 cs_ti_init () { echo "Constr 0 [List [$CS_IN_INIT], List [], ${1}, I 0, ${2}, List [], Map [], ${3}, ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cs_ti_end () { echo "Constr 0 [List [$CS_IN_END], List [], ${1}, I 0, ${2}, List [], Map [], ${3}, ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cs_ctx_init () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CS_REF, Constr 0 [$CS_DATUM_INIT]]]))"; }
@@ -4763,11 +4812,11 @@ run_test "invalid: WITHDRAW without admin signature" "examples/complex/crowdsale
 
 echo ""
 echo "148. complex/crowdsale_mint (mint gated by pool spend)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/crowdsale_mint.cabol -o examples/complex/crowdsale_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/crowdsale_mint.cabol -o examples/complex/crowdsale_mint.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CS_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
 CS_USER_ADDR="Constr 0 [Constr 0 [B #${CS_OTHER}], Constr 1 []]"
 CS_USER_IN="Constr 0 [$CS_USER_REF, Constr 0 [$CS_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
-cs_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cs_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cs_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${CS_TOK_POL}]]))"; }
 
 run_test "valid: crowdsale mint with pool UTxO spent" "examples/complex/crowdsale_mint.uplc" \
@@ -4785,7 +4834,7 @@ run_test "invalid: crowdsale mint without pool spend" "examples/complex/crowdsal
 # retired keys can be replaced without tearing down the vault.
 echo ""
 echo "149. complex/multisig_rotation (threshold-spend + key rotation)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/multisig_rotation.cabol -o examples/complex/multisig_rotation.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/multisig_rotation.cabol -o examples/complex/multisig_rotation.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 MR_HASH="abababababababababababababababababababababcafe111111ab17"
 MR_S0="11111111111111111111111111111111111111111111111111111111"
 MR_S1="22222222222222222222222222222222222222222222222222222222"
@@ -4811,7 +4860,7 @@ MR_OUT_R=$(mr_out "$MR_DATUM_ROT" 10000000)
 MR_OUT_T0=$(mr_out "$MR_DATUM_ROT_T0" 10000000)
 MR_OUT_SNEAK=$(mr_out "$MR_DATUM_SPEND_SNEAK" 9000000)
 MR_PAY=$(mr_pay "$MR_RECV_ADDR" 1000000)
-mr_ti () { echo "Constr 0 [List [$MR_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+mr_ti () { echo "Constr 0 [List [$MR_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 mr_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$MR_REF, Constr 0 [$MR_DATUM_INIT]]]))"; }
 MR_RED_SPEND="Constr 0 [I 0, I 1, I 1, I 0, I 1000000, B #${MR_RECV}, B #${MR_Z28}, B #${MR_Z28}, B #${MR_Z28}, I 0]"
 MR_RED_SPEND_LOW="Constr 0 [I 0, I 1, I 0, I 0, I 1000000, B #${MR_RECV}, B #${MR_Z28}, B #${MR_Z28}, B #${MR_Z28}, I 0]"
@@ -4846,14 +4895,14 @@ run_test "invalid: SPEND silently rotates signers in continuing datum" "examples
 # check on the Constr tag.
 echo ""
 echo "150. complex/conway_dao_propose (Conway ProposingScript + Data destructuring)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/conway_dao_propose.cabol -o examples/complex/conway_dao_propose.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/conway_dao_propose.cabol -o examples/complex/conway_dao_propose.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CDP_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 CDP_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 CDP_PROP_OK="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CDP_ADMIN}], Constr 1 []], Constr 2 [Map [], Constr 0 [B #aabb]]]"
 CDP_PROP_LOW="Constr 0 [I 500000, Constr 0 [Constr 0 [B #${CDP_ADMIN}], Constr 1 []], Constr 2 [Map [], Constr 0 [B #aabb]]]"
 CDP_PROP_BAD_TAG="Constr 5 [I 2000000, Constr 0 [Constr 0 [B #${CDP_ADMIN}], Constr 1 []], Constr 2 [Map [], Constr 0 [B #aabb]]]"
 CDP_PROP_WRONG_ACTION="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CDP_ADMIN}], Constr 1 []], Constr 6 []]"
-cdp_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cdp_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 cdp_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [B #${CDP_ADMIN}], Constr 5 [I 0, ${2}]]))"; }
 CDP_SIG_A="List [B #${CDP_ADMIN}]"
 CDP_SIG_O="List [B #${CDP_OTHER}]"
@@ -4878,7 +4927,7 @@ run_test "invalid: GovAction is InfoAction not TreasuryWithdrawals" "examples/co
 # proposing treasury withdrawals would need.
 echo ""
 echo "151. complex/conway_treasury_propose (Conway TreasuryWithdrawals proposer with Map iteration)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/conway_treasury_propose.cabol -o examples/complex/conway_treasury_propose.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/conway_treasury_propose.cabol -o examples/complex/conway_treasury_propose.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 CTP_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 CTP_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 CTP_RA1="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -4895,7 +4944,7 @@ CTP_GOV_AGG="Constr 2 [$CTP_WITHDRAW_AGG, Constr 1 []]"
 CTP_PROP_AGG="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr 1 []], $CTP_GOV_AGG]"
 CTP_PROP_INFO="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr 1 []], Constr 6 []]"
 CTP_PROP_LOW="Constr 0 [I 500000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr 1 []], $CTP_GOV_OK]"
-ctp_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+ctp_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
 ctp_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [B #${CTP_ADMIN}], Constr 5 [I 0, ${2}]]))"; }
 CTP_SIG_A="List [B #${CTP_ADMIN}]"
 CTP_SIG_O="List [B #${CTP_OTHER}]"
@@ -4923,17 +4972,17 @@ run_test "invalid: proposal without admin signature" "examples/complex/conway_tr
 # Each arm rebinds the matching fields with PIC-driven unwrap.
 echo ""
 echo "152. complex/multi_shape_vault (EVALUATE MATCHING pattern match over Constr arms)"
-nix develop -c dune exec --no-build cabol -- compile examples/complex/multi_shape_vault.cabol -o examples/complex/multi_shape_vault.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
+dev_run dune exec --no-build cabol -- compile examples/complex/multi_shape_vault.cabol -o examples/complex/multi_shape_vault.uplc -O ${OPT_LEVEL:-1} >/dev/null 2>&1
 MSV_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 MSV_RECV="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 MSV_ADMIN="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 MSV_OTHER="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 MSV_PRE="73656372657400000000000000000000000000000000000000000000000000ff"
-MSV_DIG=$(nix develop -c python3 -c "import hashlib; print(hashlib.sha256(bytes.fromhex('${MSV_PRE}')).hexdigest())" 2>&1 | tail -1)
+MSV_DIG=$(dev_run python3 -c "import hashlib; print(hashlib.sha256(bytes.fromhex('${MSV_PRE}')).hexdigest())" 2>&1 | tail -1)
 MSV_WRONG_DIG="0000000000000000000000000000000000000000000000000000000000000001"
 MSV_REF='Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]'
 MSV_ADDR='Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []]'
-MSV_VR='Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 600], B #01]]'
+MSV_VR='Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 600], Constr 1 []]]'
 MSV_D_TL_UN="Constr 0 [B #${MSV_OWNER}, I 100]"
 MSV_D_TL_LK="Constr 0 [B #${MSV_OWNER}, I 9999]"
 MSV_D_HL_OK="Constr 1 [B #${MSV_RECV}, B #${MSV_DIG}]"
@@ -4966,12 +5015,4 @@ run_test "invalid: REVOKE without admin signature" "examples/complex/multi_shape
 run_test "invalid: unrecognised Constr 5 (WHEN OTHER reject)" "examples/complex/multi_shape_vault.uplc" \
   "$(msv_ctx "$MSV_D_UNK" "$MSV_S_NIL" "$MSV_ZERO_PRE")" false
 
-# --- Summary ---
-echo ""
-echo "================================"
-TOTAL=$((PASS + FAIL + SKIP))
-echo -e "Results: ${GREEN}$PASS passed${NC}, ${RED}$FAIL failed${NC}, ${YELLOW}$SKIP skipped${NC} (total $TOTAL)"
-
-if [ "$FAIL" -gt 0 ]; then
-  exit 1
-fi
+finish_tests
