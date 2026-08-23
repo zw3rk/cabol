@@ -43,6 +43,9 @@ run_bounded sh -c 'git -C "$1" archive --format=tar HEAD | tar -xf - -C "$2"' \
 run_bounded cp -- "$repo_root"/src/common/*.ml "$private_root/src/common/"
 run_bounded cp -- "$repo_root"/src/common/*.mli "$private_root/src/common/"
 run_bounded cp -- "$repo_root/src/common/dune" "$private_root/src/common/dune"
+run_bounded cp -- "$repo_root"/src/uplc/*.ml "$private_root/src/uplc/"
+run_bounded cp -- "$repo_root"/src/uplc/*.mli "$private_root/src/uplc/"
+run_bounded cp -- "$repo_root/src/uplc/dune" "$private_root/src/uplc/dune"
 run_bounded cp -- "$fixture_source" "$private_root/dune-project"
 
 for public_module in \
@@ -50,6 +53,13 @@ for public_module in \
   optimization_level plutus_v3 sha256 type_expansion
 do
   test -f "$private_root/src/common/${public_module}.mli"
+done
+for public_module in \
+  codegen_textual cse list_helpers optimize position_tracker \
+  source_map_v3_writer span_final_complete span_flatten_stack \
+  span_tree_enhanced structural_validator uplc_ast uplc_pp validator vlq_encoder
+do
+  test -f "$private_root/src/uplc/${public_module}.mli"
 done
 
 printf '%s\n' \
@@ -61,6 +71,13 @@ printf '%s\n' \
   '  ignore (Cabol_common.Optimization_level.to_string Cabol_common.Optimization_level.default);' \
   '  ignore Cabol_common.Plutus_v3.TxInfo.mint;' \
   '  ignore Cabol_common.Type_expansion.expand_program;' \
+  '  let unit_term = Cabol_uplc.Uplc_ast.Constant Cabol_uplc.Uplc_ast.Unit in' \
+  '  let unit_program = Cabol_uplc.Uplc_ast.mk_program ~version:(1, 1, 0) unit_term in' \
+  '  ignore Cabol_uplc.Codegen_textual.plutus_v3_uplc_version;' \
+  '  ignore (Cabol_uplc.Cse.apply_cse unit_term);' \
+  '  ignore (Cabol_uplc.Optimize.optimize_at_level Cabol_common.Optimization_level.O1 unit_term);' \
+  '  ignore (Cabol_uplc.Structural_validator.validate_program_structure unit_program);' \
+  '  ignore (Cabol_uplc.Validator.validate_program unit_program);' \
   '  print_endline (Cabol_common.Sha256.hex_string "receipt-findlib-prerequisite")' \
   > "$consumer"
 
@@ -121,14 +138,14 @@ test "$ambient_common_real" != "$common_real"
 
 echo "Compiling and linking external bytecode consumer..."
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
-  -package cabol.common -linkpkg -o "$bytecode" "$consumer"
+  -package cabol.common,cabol.uplc -linkpkg -o "$bytecode" "$consumer"
 bytecode_output="$(run_bounded "$bytecode")"
 echo "Bytecode consumer output: $bytecode_output"
 test "$bytecode_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
 
 echo "Compiling and linking external native consumer..."
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlopt \
-  -package cabol.common -linkpkg -o "$native" "$consumer"
+  -package cabol.common,cabol.uplc -linkpkg -o "$native" "$consumer"
 native_output="$(run_bounded "$native")"
 echo "Native consumer output: $native_output"
 test "$native_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
@@ -155,7 +172,7 @@ run_bounded cp -- "$mutated_meta" "$meta"
 mutation_log="$workdir/mutated-meta-link.log"
 mutation_status=0
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
-  -package cabol.common -linkpkg -o "$workdir/mutated.byte" "$consumer" \
+  -package cabol.common,cabol.uplc -linkpkg -o "$workdir/mutated.byte" "$consumer" \
   > "$mutation_log" 2>&1 || mutation_status=$?
 echo "Mutated META bytecode link exit: $mutation_status"
 test "$mutation_status" -gt 0
@@ -165,4 +182,4 @@ grep -Eq 'Digestif|digestif' "$mutation_log"
 run_bounded cp -- "$meta_backup" "$meta"
 meta_backup=""
 
-echo 'cabol.common findlib bytecode/native link check passed.'
+echo 'CABOL common/UPLC findlib bytecode/native link check passed.'
