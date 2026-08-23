@@ -183,13 +183,30 @@ fi
 
 manifest_tmp=$(mktemp -d)
 WS_LOCKDIR=""
+release_ws_lock() {
+  local owner=""
+  local owner_file=""
+  [ -n "${WS_LOCKDIR:-}" ] || return 0
+  owner_file="$WS_LOCKDIR/owner"
+  if [ -f "$owner_file" ]; then
+    IFS= read -r owner < "$owner_file" || true
+  fi
+  # Delete only a lock acquired by this runner. The empty-owner case covers a
+  # signal between atomic directory creation and owner-file publication.
+  if [ -z "$owner" ] || [ "$owner" = "$$" ]; then
+    rm -f -- "$owner_file"
+    rmdir "$WS_LOCKDIR" 2>/dev/null || true
+  fi
+  WS_LOCKDIR=""
+}
 cleanup() {
   rm -rf "$manifest_tmp"
-  # Release the shared-workspace lock if we still hold it (e.g. on abnormal exit).
-  [ -n "${WS_LOCKDIR:-}" ] && rmdir "$WS_LOCKDIR" 2>/dev/null
+  release_ws_lock
   return 0
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 manifest_targets_file="$manifest_tmp/build-targets"
 manifest_allowed_targets_file="$manifest_tmp/allowed-targets"
@@ -334,7 +351,9 @@ run_lake() {
   fi
 
   if command -v timeout >/dev/null 2>&1; then
-    if timeout "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"; then
+    # Keep the watchdog and Lake in this runner's foreground process group so
+    # an outer SIGINT/SIGTERM cannot orphan an inner proof build.
+    if timeout --foreground "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"; then
       status=0
     else
       status=$?
@@ -9321,7 +9340,45 @@ sha256_16() {
 # callers that share a workspace; serial callers acquire immediately.
 ws_lock() {
   local lockdir=$1 waited=0
+  local owner="" stale=""
   while ! mkdir "$lockdir" 2>/dev/null; do
+    owner=""
+    if [ -f "$lockdir/owner" ]; then
+      IFS= read -r owner < "$lockdir/owner" || true
+    fi
+    stale=0
+    case "$owner" in
+      ''|*[!0-9]*)
+        # A new owner publishes immediately. Recover an ownerless/corrupt lock
+        # only after a grace period, which also handles locks from old runners.
+        if "$PYTHON3" - "$lockdir" <<'PY'
+import os
+import sys
+import time
+
+try:
+    age = time.time() - os.stat(sys.argv[1]).st_mtime
+except OSError:
+    raise SystemExit(1)
+raise SystemExit(0 if age >= 30 else 1)
+PY
+        then
+          stale=1
+        fi
+        ;;
+      *)
+        if ! kill -0 "$owner" 2>/dev/null; then
+          stale=1
+        fi
+        ;;
+    esac
+    if [ "$stale" -eq 1 ]; then
+      local stale_dir="$lockdir.stale.$$"
+      if mv "$lockdir" "$stale_dir" 2>/dev/null; then
+        rm -rf -- "$stale_dir"
+        continue
+      fi
+    fi
     sleep 1; waited=$((waited + 1))
     if [ "$waited" -ge 1800 ]; then
       echo -e "${RED}timed out waiting for Blaster workspace lock:${NC} $lockdir" >&2
@@ -9329,10 +9386,13 @@ ws_lock() {
     fi
   done
   WS_LOCKDIR=$lockdir
+  if ! printf '%s\n' "$$" > "$lockdir/owner"; then
+    release_ws_lock
+    return 1
+  fi
 }
 ws_unlock() {
-  [ -n "${WS_LOCKDIR:-}" ] && rmdir "$WS_LOCKDIR" 2>/dev/null
-  WS_LOCKDIR=""
+  release_ws_lock
 }
 
 build_in_project() {
