@@ -39,7 +39,11 @@ Status markers:
   sealed typed receipt, bounded public commands, atomic receipt-last
   publication, serial/eight-worker/clean-build identity, path and race
   negatives, retained-artifact vectors, and honest tool/cost state. A truthy
-  placeholder does not qualify.
+  placeholder does not qualify. The census now fails closed at L3 for every
+  untyped `l4_facts` object; the former one-key-placeholder promotion has a
+  red/green regression (`2ca0cdcd`). Real L4 remains open because R1
+  authenticates identity only, accepts no route profiles, and no typed
+  Stage-4 publication validator exists yet.
 
 ## B. Repository and code-quality findings
 
@@ -48,13 +52,17 @@ Status markers:
   `cps`/`uplc`/`common`, and no Midnight interfaces. Verification must include
   installed-package consumers and warning-clean builds; do not add empty
   ceremonial `.mli` files.
-- [ ] **OX-B02 — process-global name supplies.** Backend compilation of an
+- [x] **OX-B02 — process-global name supplies.** Backend compilation of an
   already-built CPS program is serialized and has concurrent determinism
   coverage, but source AST-to-CPS transformation happens before that mutex and
   still resets shared state. Add a concurrent full source-to-UPLC regression,
   then either serialize the complete public source pipeline or replace the
   globals with compilation-local state. Document the public thread-safety
-  contract.
+  contract. The AST transform and backend now use one shared compiler-state
+  lock, source-map callers receive an owned location snapshot, and an
+  eight-Domain source-to-UPLC/map/fingerprint identity test passes together
+  with the full backend, V3 preamble, and LSP compile-helper suites
+  (`30ecb5cc`).
 - [ ] **OX-B03 — `blaster_gen.ml` monolith.** Split the 15,756-line generator
   behind a reviewed interface without changing generated proof projects.
   Verify focused generator goldens plus the bounded full Blaster gate.
@@ -70,9 +78,11 @@ Status markers:
   compatibility diff, re-home live semantic coverage, obtain the required
   breaking-change approval, then remove or deliberately retain the public
   teaching library.
-- [ ] **OX-B08 — NFT minting equivalence.** Fix both pre-existing
+- [x] **OX-B08 — NFT minting equivalence.** Fix both pre-existing
   `test/equivalence` failures. Pin an accept and each reject gate against the
   same current Aiken and CABOL policy; do not weaken or bless the drift.
+  `513ec587` makes cached projections honor `FIELD-INDEX`; the focused V3
+  regression and all 15 CABOL/Aiken equivalence tests pass.
 
 ## C. Git safety and worktree hygiene
 
@@ -88,16 +98,31 @@ Status markers:
   `family/{pascard,adabasic,karda,cardalog}-dev` branches and four documented
   worktrees were restored at `03beba68` with
   `m3/scripts/setup-fe-worktrees.sh`.
-- [ ] **OX-C04 — generated `examples/**/*.uplc.map` dirt.** Establish and
+- [x] **OX-C04 — generated `examples/**/*.uplc.map` dirt.** Establish and
   test the artifact policy, then ignore or publish generated maps
-  consistently without hiding tracked goldens.
-- [ ] **OX-C05 — `implementer/` dirt.** Preserve any cited evidence, move
+  consistently without hiding tracked goldens. Published examples are now
+  exactly the 83 tracked adjacent `.uplc`/`.uplc.map` pairs. The update target
+  regenerates that complete set, and `test-example-sourcemaps` proves every
+  map is tracked, names its artifact, parses as JSON, and is byte/structure
+  identical to a clean rebuild. All 93 example sources compile. Golden maps
+  remain a separate immutable contract and pass all 86 layout variants.
+- [x] **OX-C05 — `implementer/` dirt.** Preserve any cited evidence, move
   durable records to tracked dossiers if required, and ignore or remove only
-  disposable logs.
-- [ ] **OX-C06 — stale `tiny.uplc.desc.golden`.** Prove it is redundant, then
+  disposable logs. The 33 logs cited by Wave 8–11 status records now live in
+  `lode/critical-review/family-waves-8-11-evidence-2026-08-08/`, and every
+  citation points there. The remaining uncited local scratch stays untouched
+  and `/implementer/` is ignored.
+- [x] **OX-C06 — stale `tiny.uplc.desc.golden`.** Prove it is redundant, then
   remove it or add it to the generating/checking golden contract.
-- [ ] **OX-C07 — other pre-existing dirt.** Classify every other untracked
+  The untracked file was byte-identical to tracked `tiny.uplc.desc` (SHA-256
+  prefix `0296a63b`), had no references, and was outside the golden harness;
+  it has been removed from the working tree.
+- [x] **OX-C07 — other pre-existing dirt.** Classify every other untracked
   path before the final clean-tree audit. Do not delete unrelated user work.
+  The Midnight `.midnight/` directory is reproducible multi-file compiler
+  output and is now ignored. The untracked goal prompt and external-review /
+  failed-dispatch records under `lode/` are durable project evidence and are
+  preserved verbatim as tracked files. No unrelated content was deleted.
 - [x] **OX-C08 — stale generated readiness claims.** Update the coverage
   generator first, then regenerate status/spec documents that still say all
   cells are L0 or lack source review. Correct the stale Karda FC00 description
@@ -137,6 +162,10 @@ Status markers:
 - [ ] **OX-E05 — legacy teaching-Value walk.** Port the test-only T12 output
   walk to real nested-map Value data, with malformed and teaching-shape
   negatives.
+  The required PasCard GLM lane attempt on 2026-08-23 produced no commit: the
+  provider reported limit error 1310 until 2026-08-26 16:38:30. Its unchanged
+  baseline also exposed a separate Menhir `parser.conflicts` write-permission
+  failure under `timeout 1200 make test-pascard`; this row remains open.
 - [ ] **OX-E06 — FC01 size ceiling.** Same closure as OX-B06, owned by the
   PasCard lane.
 - [ ] **OX-E07 — property/fuzz negative corpus.** Exercise the shipped public
@@ -174,10 +203,14 @@ Status markers:
   `9296b7963`, but close this only after exact regressions cover legal
   `row:`/`constraint:` bindings and a digit-leading credential such as
   `ASSERT 0011ff IN SIGNERS` through the public routes.
+  The required Karda GLM lane attempt on 2026-08-23 produced no commit: the
+  provider reported limit error 1310 until 2026-08-26 16:38:30. The unchanged
+  lane still passes `timeout 1200 make test-karda`; this row remains open.
 - [ ] **OX-G02 — consistent `KARD-E1008`.** The shared gate exists in
   `bbe1dc332`, but exact public CLI regressions must still pin the tabular
   diagnostic for `compile --flagship`, `plan`, and `audit-normalize`, in
   addition to `compile`, `eval`, and `cost`.
+  The same blocked Karda lane attempt added none of these route pins.
 - [x] **OX-G03 — canonical FC00 source.** The family cell now has an idiomatic
   array source through the public typed route (`39a4f5206`); the empty
   reduction route also has direct positive/negative tests.
@@ -241,6 +274,11 @@ Status markers:
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
 
+  The required CardaLog GLM lane attempt on 2026-08-23 produced no commit:
+  the provider reported limit error 1310 until 2026-08-26 16:38:30. The
+  unchanged lane passes `timeout 1200 make test-cardalog`; this row remains
+  open.
+
 ## I. Cross-cutting risks and completion audit
 
 - [ ] **OX-I01 — surface-generation compatibility tax.** Resolve PasCard and
@@ -253,7 +291,11 @@ Status markers:
 - [ ] **OX-I03 — all suite failures.** The final supported test matrix has no
   unexplained or accepted-red product test. Expected-red self-tests must be
   wrappers that prove the underlying detector, not listed as product
-  failures.
+  failures. The corrected fresh-compile V3 corpus passes all 686 PluC cases at
+  both O1 and O3, with identical verdicts, and the bounded O3 wrapper passes
+  its exact 52-case scope. This row remains open because the unchanged
+  PasCard lane gate currently fails when Menhir cannot write
+  `src/pascard/parser.conflicts`; the final supported matrix has not run clean.
 - [ ] **OX-I04 — final requirement audit.** Re-read the source review and this
   checklist against live HEAD. For every row record the exact command, exit,
   artifact/review evidence, and commit. Run `git diff --check`, the full
