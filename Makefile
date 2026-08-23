@@ -167,8 +167,8 @@ test-driver-d1: ## Run D1 manifest, discovery, and path-planning tests
 	@timeout 1200 dune build test/family_driver/test_driver_d1.exe
 	@timeout 1200 dune exec test/family_driver/test_driver_d1.exe -- -runner sequential
 	@timeout 1200 dune build @install
-	@! rg --files _build/install/default/lib/cabol/family_driver | rg 'driver_d1_core'
-	@! rg -a -n 'test\.compile|Test_profiles|Driver_d1_core_testable' _build/install/default/lib/cabol/family_driver
+	@! rg -L -uu --files _build/install/default/lib/cabol/family_driver | rg 'driver_d1_core'
+	@! rg -L -uu -a -n 'test\.compile|Test_profiles|Driver_d1_core_testable' _build/install/default/lib/cabol/family_driver
 
 test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/008a/009a)
 	@echo "Running kernel tests (test/kernel)..."
