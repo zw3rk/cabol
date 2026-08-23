@@ -2,8 +2,9 @@
 
 **Updated:** 2026-08-06  
 **Purpose:** Representative CABOL contracts compiled through the shared
-`compile_from_cps` backend must remain Class A (UPLC byte-identical to
-`CABOL_LEGACY_COMPILE=1`) for the family fixture set.
+`compile_from_cps` backend must produce byte-identical UPLC on repeated builds
+for the family fixture set. The removed `CABOL_LEGACY_COMPILE` route is not a
+comparison leg.
 
 ## Fixture set (C00–C06 thematic mapping)
 
@@ -18,7 +19,8 @@
 | C06-assert-mint | Minted value assert | `test/contracts/assert_minted_value_test.cabol` |
 
 These are **existing monorepo contracts** used as family-fixture stand-ins
-until dedicated C01–C06 CABOL ports land. Gate: Class A UPLC identity.
+until dedicated C01–C06 CABOL ports land. Gate: backend repeat-build UPLC
+identity.
 
 ## How to run
 

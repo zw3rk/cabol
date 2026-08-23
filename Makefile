@@ -281,8 +281,8 @@ check-language-sample-parity-generated: ## Check generated sample parity Markdow
 	@timeout 1200 python3 scripts/test/family/check_language_sample_parity.py --check-generated
 
 .PHONY: test-class-a-family
-test-class-a-family: ## Class A UPLC identity on CABOL family fixture set (M4)
-	@echo "Running Class A family fixtures (backend ≡ legacy)..."
+test-class-a-family: ## Repeat-build UPLC identity on CABOL family fixtures (M4)
+	@echo "Running CABOL family fixture repeat-build identity..."
 	@bash lode/language-family/m4/scripts/class-a-family-fixtures.sh \
 		"$${CLASS_A_OUT:-.scratch/class-a-family}"
 

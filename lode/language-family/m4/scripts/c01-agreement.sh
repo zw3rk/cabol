@@ -2,7 +2,7 @@
 # S-036 / ADR-036: C01 accept+reject observational agreement PasCard ↔ CABOL.
 #
 # Both sides are *executed*:
-#   - CABOL: Class A compile identity + BE-009 Eval_reference via
+#   - CABOL: repeat-build identity + BE-009 Eval_reference via
 #     test/family/test_c01_agreement.ml
 #   - PasCard: same OUnit harness calls eval_with_sc_fixture +
 #     Eval_reference.evaluate_validator on shared teaching fixtures
@@ -29,34 +29,34 @@ echo "Shared vectors: test/family/shared/c01_teaching_vectors.md"
 echo "OUT=$OUT"
 echo
 
-# --- 1) CABOL Class A on dedicated accept/reject ---
+# --- 1) CABOL repeat-build identity on dedicated accept/reject ---
 ACC="test/family/cabol/c01_vesting_shape.cabol"
 REJ="test/family/cabol/c01_vesting_reject.cabol"
 
-compile_class_a() {
+compile_repeat_identity() {
   local src=$1 base=$2
-  local be="$OUT/${base}.backend.uplc"
-  local leg="$OUT/${base}.legacy.uplc"
-  echo "--- Class A $src ---"
-  if ! dune exec -- cabol compile "$src" -o "$be" >/dev/null 2>"$OUT/${base}.backend.err"; then
-    bad "backend compile $base"
-    tail -5 "$OUT/${base}.backend.err" || true
+  local first="$OUT/${base}.backend-first.uplc"
+  local repeat="$OUT/${base}.backend-repeat.uplc"
+  echo "--- Backend repeat identity $src ---"
+  if ! dune exec -- cabol compile "$src" -o "$first" >/dev/null 2>"$OUT/${base}.backend-first.err"; then
+    bad "first backend compile $base"
+    tail -5 "$OUT/${base}.backend-first.err" || true
     return 1
   fi
-  if ! CABOL_LEGACY_COMPILE=1 dune exec -- cabol compile "$src" -o "$leg" \
-    >/dev/null 2>"$OUT/${base}.legacy.err"; then
-    bad "legacy compile $base"
+  if ! dune exec -- cabol compile "$src" -o "$repeat" \
+    >/dev/null 2>"$OUT/${base}.backend-repeat.err"; then
+    bad "repeat backend compile $base"
     return 1
   fi
-  if ! cmp -s "$be" "$leg"; then
-    bad "Class A differs $base"
+  if ! cmp -s "$first" "$repeat"; then
+    bad "backend repeat differs $base"
     return 1
   fi
-  ok "Class A $base bytes=$(wc -c <"$be" | tr -d ' ')"
+  ok "backend repeat identity $base bytes=$(wc -c <"$first" | tr -d ' ')"
 }
 
-compile_class_a "$ACC" "c01_accept" || true
-compile_class_a "$REJ" "c01_reject" || true
+compile_repeat_identity "$ACC" "c01_accept" || true
+compile_repeat_identity "$REJ" "c01_reject" || true
 
 # --- 2) Observational BE-009 agreement OUnit (both languages) ---
 echo
@@ -144,7 +144,7 @@ echo "  PRODUCT residual SC (DEF-001 / X1): CABOL Residual_c01 on Sc_fixture Dat
 echo "    → evaluate_validator_with_data accept/reject (redeemer+lovelace)"
 echo "  Peer residual: PasCard three-axis + AdaBasic lovelace/A1 on shared fixtures"
 echo "  Teaching parallel only: host-IF c01_vesting_*.cabol (not residual SC product path)"
-echo "  Class A / observational host-IF still exercised above for teaching parity"
+echo "  Backend repeat identity / observational host-IF still exercised above"
 echo
 echo "=== summary pass=$pass fail=$fail ==="
 [[ "$fail" -eq 0 ]]

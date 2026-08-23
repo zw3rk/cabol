@@ -506,14 +506,16 @@ as a withdrawn stub rather than deleted so numbering stays stable; the
 empty-input keccak256 vector is now pinned alongside "abc" in
 `test/backend/test_backend.ml`.
 
-### DEBT-SUB5: lode m4 scripts still set CABOL_LEGACY_COMPILE=1
+### DEBT-SUB5: lode m4 scripts still set CABOL_LEGACY_COMPILE=1 — RESOLVED 2026-08-23
 
 `lode/language-family/m4/scripts/class-a-family-fixtures.sh` and
 `c01-agreement.sh` set `CABOL_LEGACY_COMPILE=1` for their "legacy" legs.
-The env var was removed with the legacy pipeline (commit cfeb090f) and is
-now inert: those legs silently produce backend artifacts under the old
-names. Re-point the scripts at the backend pipeline (or drop the legacy
-legs) — lode/ was out of scope for the substrate lane.
+The env var was removed with the legacy pipeline (commit cfeb090f), so those
+legs silently produced backend artifacts under old names. The active M4
+scripts now compile the backend twice, label the check as repeat-build
+identity, and compare those outputs. The family fixture note and Make target
+use the same honest name. Historical evidence still describes the route that
+existed when that evidence was captured.
 
 ### DEBT-SUB6: FE lanes still reference the Source_map_v3 alias
 

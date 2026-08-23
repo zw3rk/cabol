@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Class A on dedicated test/family/cabol C00–C06 fixtures.
+# Repeat-build identity on dedicated test/family/cabol C00–C06 fixtures.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 cd "$ROOT"
@@ -20,23 +20,23 @@ FIXTURES=(
 EXPECTED=${#FIXTURES[@]}
 pass=0
 fail=0
-echo "=== Class A dedicated family C00–C06 + C01 reject ==="
+echo "=== CABOL backend repeat-build identity: family C00–C06 + C01 reject ==="
 for f in "${FIXTURES[@]}"; do
   base=$(basename "$f" .cabol)
-  be="$OUT/${base}.backend.uplc"
-  leg="$OUT/${base}.legacy.uplc"
+  first="$OUT/${base}.backend-first.uplc"
+  repeat="$OUT/${base}.backend-repeat.uplc"
   echo "--- $f ---"
-  if ! dune exec -- cabol compile "$f" -o "$be" >/dev/null 2>"$OUT/${base}.backend.err"; then
-    echo "FAIL backend compile"; tail -3 "$OUT/${base}.backend.err"; fail=$((fail+1)); continue
+  if ! dune exec -- cabol compile "$f" -o "$first" >/dev/null 2>"$OUT/${base}.backend-first.err"; then
+    echo "FAIL first backend compile"; tail -3 "$OUT/${base}.backend-first.err"; fail=$((fail+1)); continue
   fi
-  if ! CABOL_LEGACY_COMPILE=1 dune exec -- cabol compile "$f" -o "$leg" >/dev/null 2>"$OUT/${base}.legacy.err"; then
-    echo "FAIL legacy compile"; tail -3 "$OUT/${base}.legacy.err"; fail=$((fail+1)); continue
+  if ! dune exec -- cabol compile "$f" -o "$repeat" >/dev/null 2>"$OUT/${base}.backend-repeat.err"; then
+    echo "FAIL repeat backend compile"; tail -3 "$OUT/${base}.backend-repeat.err"; fail=$((fail+1)); continue
   fi
-  if cmp -s "$be" "$leg"; then
-    echo "OK Class A ($base) bytes=$(wc -c <"$be")"
+  if cmp -s "$first" "$repeat"; then
+    echo "OK backend repeat identity ($base) bytes=$(wc -c <"$first")"
     pass=$((pass+1))
   else
-    echo "FAIL Class A differs ($base)"; fail=$((fail+1))
+    echo "FAIL backend repeat differs ($base)"; fail=$((fail+1))
   fi
 done
 echo "=== summary pass=$pass fail=$fail expected=$EXPECTED ==="
