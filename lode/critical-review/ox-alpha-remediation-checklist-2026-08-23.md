@@ -58,9 +58,15 @@ Status markers:
   smallest contract compares two complete same-route runs, requires exactly
   one accepted R4 fact per retained R3 vector, compares every fact except the
   across-run generation, and returns an opaque reproducibility result without
-  publication or cross-language byte-equality claims. Real L4 remains open
-  because that R5 decision, D1-D3 atomic publication, real route enrollment,
-  and census promotion do not exist yet.
+  publication or cross-language byte-equality claims. D1 now provides the
+  sealed, non-executing manifest/path/argv planner over the closed R1 registry
+  (`7efc46f5`). Its 57-case focused gate covers exact diagnostics, recursive
+  inventory, stale snapshots, accepted-profile binding, one-time PATH
+  resolution, and identity-checked private artifact reservations; the install
+  scan exposes only the fixed public facade, and production authority remains
+  empty. A cleared-context trust-boundary review passed. Real L4 remains open
+  because the R5 decision, D2 process supervision, D3 atomic publication, real
+  route enrollment, and census promotion do not exist yet.
 
 ## B. Repository and code-quality findings
 
