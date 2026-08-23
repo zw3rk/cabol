@@ -183,6 +183,28 @@ fi
 
 manifest_tmp=$(mktemp -d)
 WS_LOCKDIR=""
+ACTIVE_LAKE_WATCHDOG_PID=""
+
+terminate_active_lake() {
+  local watchdog_pid="${ACTIVE_LAKE_WATCHDOG_PID:-}"
+  local _=""
+  [ -n "$watchdog_pid" ] || return 0
+
+  # A non-foreground GNU timeout owns a dedicated process group. Terminate
+  # that whole group so Lake's Lean/clang grandchildren cannot outlive an
+  # outer SIGINT/SIGTERM. Fall back to the watchdog PID only for timeout
+  # implementations that do not create the group.
+  kill -TERM -- "-$watchdog_pid" 2>/dev/null || \
+    kill -TERM "$watchdog_pid" 2>/dev/null || true
+  for _ in $(seq 1 20); do
+    kill -0 "$watchdog_pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  kill -KILL -- "-$watchdog_pid" 2>/dev/null || true
+  wait "$watchdog_pid" 2>/dev/null || true
+  ACTIVE_LAKE_WATCHDOG_PID=""
+}
+
 release_ws_lock() {
   local owner=""
   local owner_file=""
@@ -200,6 +222,7 @@ release_ws_lock() {
   WS_LOCKDIR=""
 }
 cleanup() {
+  terminate_active_lake
   rm -rf "$manifest_tmp"
   release_ws_lock
   return 0
@@ -351,13 +374,24 @@ run_lake() {
   fi
 
   if command -v timeout >/dev/null 2>&1; then
-    # Keep the watchdog and Lake in this runner's foreground process group so
-    # an outer SIGINT/SIGTERM cannot orphan an inner proof build.
-    if timeout --foreground "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"; then
+    # GNU timeout's default mode creates a process group and signals the full
+    # Lake tree at the wall-clock bound. Track that watchdog so the EXIT trap
+    # can also terminate the group when this runner receives SIGINT/SIGTERM.
+    timeout -k 5s "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@" &
+    ACTIVE_LAKE_WATCHDOG_PID=$!
+    # [build_in_project] and [build_in_shared_workspace] run in subshells.
+    # Install handlers here because Bash resets inherited caught traps in a
+    # subshell. The handler owns the watchdog PID in this same shell.
+    trap 'terminate_active_lake; exit 130' INT
+    trap 'terminate_active_lake; exit 143' TERM
+    if wait "$ACTIVE_LAKE_WATCHDOG_PID"; then
       status=0
     else
       status=$?
     fi
+    ACTIVE_LAKE_WATCHDOG_PID=""
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     if [ "$status" -eq 124 ]; then
       echo -e "${RED}Blaster Lake ${label} timed out after ${BLASTER_LAKE_TIMEOUT_SECONDS}s:${NC} $*" >&2
     fi

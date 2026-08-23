@@ -61,10 +61,12 @@ if [ "${1:-}" = "update" ]; then
 fi
 if [ "${FAKE_LAKE_BLOCK:-0}" = "1" ]; then
   pgid=$(ps -o pgid= -p $$ | tr -d '[:space:]')
-  printf '%s %s\n' "$$" "$pgid" > "$FAKE_LAKE_READY"
+  sleep 300 &
+  child_pid=$!
+  printf '%s %s %s\n' "$$" "$pgid" "$child_pid" > "$FAKE_LAKE_READY"
   trap 'exit 143' TERM
   trap 'exit 130' INT
-  while :; do sleep 1; done
+  wait "$child_pid"
 fi
 exit 0
 SH
@@ -115,6 +117,36 @@ if [ "$ownerless_status" -ne 0 ]; then
 fi
 [ ! -e "$lockdir" ] || fail "ownerless workspace lock remained after success"
 
+timeout_cache="$tmpdir/timeout-cache"
+timeout_ready="$tmpdir/fake-lake-timeout.ready"
+timeout_status=0
+BLASTER_LAKE_WORKSPACE_CACHE="$timeout_cache" \
+BLASTER_LAKE_TIMEOUT_SECONDS=1 \
+FAKE_LAKE_BLOCK=1 \
+FAKE_LAKE_READY="$timeout_ready" \
+LAKE="$fake_lake" \
+python3 -c \
+  'import os, sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' \
+  "$RUNNER" "$project" CabolBlaster.Spec \
+  >"$tmpdir/timeout.out" 2>&1 || timeout_status=$?
+[ "$timeout_status" -eq 124 ] || {
+  cat "$tmpdir/timeout.out" >&2
+  fail "runner returned $timeout_status instead of 124 on Lake timeout"
+}
+[ -s "$timeout_ready" ] || fail "timed Lake command did not start"
+read -r _ fake_pgid timeout_child_pid < "$timeout_ready"
+for _ in $(seq 1 30); do
+  kill -0 "$timeout_child_pid" 2>/dev/null || break
+  sleep 0.1
+done
+if kill -0 "$timeout_child_pid" 2>/dev/null; then
+  fail "Lake timeout left grandchild $timeout_child_pid alive"
+fi
+fake_pgid=""
+timeout_lock=$(find "$timeout_cache" -mindepth 1 -maxdepth 1 -type d \
+  -name 'ws-*.lock' -print)
+[ -z "$timeout_lock" ] || fail "workspace lock remained after Lake timeout"
+
 signal_cache="$tmpdir/signal-cache"
 ready="$tmpdir/fake-lake.ready"
 BLASTER_LAKE_WORKSPACE_CACHE="$signal_cache" \
@@ -134,7 +166,7 @@ for _ in $(seq 1 100); do
   sleep 0.1
 done
 [ -s "$ready" ] || fail "blocking fake Lake command did not start"
-read -r _ fake_pgid < "$ready"
+read -r _ fake_pgid signal_child_pid < "$ready"
 
 signal_lock=$(find "$signal_cache" -mindepth 1 -maxdepth 1 -type d \
   -name 'ws-*.lock' -print)
@@ -153,11 +185,18 @@ fi
 signal_status=0
 wait "$signal_pid" || signal_status=$?
 signal_pid=""
-fake_pgid=""
 case "$signal_status" in
   130|143) ;;
   *) fail "runner returned unexpected signal status $signal_status" ;;
 esac
+for _ in $(seq 1 30); do
+  kill -0 "$signal_child_pid" 2>/dev/null || break
+  sleep 0.1
+done
+if kill -0 "$signal_child_pid" 2>/dev/null; then
+  fail "outer SIGTERM left Lake grandchild $signal_child_pid alive"
+fi
+fake_pgid=""
 [ ! -e "$signal_lock" ] || fail "workspace lock remained after SIGTERM"
 
 echo "Blaster shared-workspace lock recovery and signal cleanup passed."
