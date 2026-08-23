@@ -51,9 +51,16 @@ Status markers:
   typed measured/uncosted/unavailable CPU-memory facts, ledger-era and
   cost-model identity, tool provenance, and observed/unavailable raw Flat,
   validated Flat, and double-CBOR states to the accepted R3 vector
-  (`ef53c149`); its 11 focused and installed opacity tests pass. Real L4
-  remains open because R5 comparison, D1-D3 atomic publication, real route
-  enrollment, and census promotion do not exist yet.
+  (`ef53c149`). `eb6b1d14` corrects that first increment against the frozen
+  law: every uncosted/unavailable cost or serialization state now requires and
+  digest-binds a nonempty opaque reason; 13 focused R4 cases and all installed
+  opacity tests pass. R5 is paused for a product decision. The recommended
+  smallest contract compares two complete same-route runs, requires exactly
+  one accepted R4 fact per retained R3 vector, compares every fact except the
+  across-run generation, and returns an opaque reproducibility result without
+  publication or cross-language byte-equality claims. Real L4 remains open
+  because that R5 decision, D1-D3 atomic publication, real route enrollment,
+  and census promotion do not exist yet.
 
 ## B. Repository and code-quality findings
 
