@@ -281,7 +281,14 @@ Status markers:
   builds pass. This does not qualify as live-chain evidence: a Conway
   transaction does not embed ScriptContext. Closure still needs an authorized
   named transaction, its resolved input/reference UTxOs and time/protocol
-  trace, official ledger derivation, and an independent decoder.
+  trace, official ledger derivation, and an independent decoder. A current
+  official-source audit confirms that the Conway
+  [translation golden](https://github.com/IntersectMBO/cardano-ledger/blob/bbf77221512003c3ed45ce409d47356aefe325df/eras/conway/impl/golden/translations.cbor)
+  is generated from QuickCheck `TranslatableGen` values, while the official
+  [Plutus V3 node tests](https://github.com/IntersectMBO/cardano-node-tests/blob/e1275f9d4efac35a6ac4ea8f50189bf329c9c769/cardano_node_tests/tests/tests_plutus_v3/test_mint_build.py)
+  construct and submit transactions against an active cluster. Neither source
+  supplies a checked-in live raw-transaction/resolved-UTxO/protocol trace
+  bundle, so using either alone would not close this row.
 - [ ] **OX-D05 — per-language editor tooling.** Define the shared LSP seam and
   deliver language-aware diagnostics/navigation for the frontend routes, or
   obtain explicit acceptance of the multi-year deferment. CABOL-only LSP
