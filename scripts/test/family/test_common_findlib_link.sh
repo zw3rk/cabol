@@ -51,6 +51,8 @@ run_bounded cp -- "$repo_root"/src/uplc/*.mli "$private_root/src/uplc/"
 run_bounded cp -- "$repo_root/src/uplc/dune" "$private_root/src/uplc/dune"
 run_bounded cp -- "$repo_root"/src/backend/*.mli "$private_root/src/backend/"
 run_bounded cp -- "$repo_root/src/backend/dune" "$private_root/src/backend/dune"
+run_bounded cp -- "$repo_root"/src/midnight/*.mli "$private_root/src/midnight/"
+run_bounded cp -- "$repo_root/src/midnight/dune" "$private_root/src/midnight/dune"
 run_bounded cp -- "$fixture_source" "$private_root/dune-project"
 
 for public_module in \
@@ -83,6 +85,10 @@ for public_module in \
 do
   test -f "$private_root/src/backend/${public_module}.mli"
 done
+for public_module in cli_summary field_policy official_external_contract
+do
+  test -f "$private_root/src/midnight/${public_module}.mli"
+done
 
 printf '%s\n' \
   'let () =' \
@@ -113,6 +119,9 @@ printf '%s\n' \
   '  let (_ : Cabol_backend.Source_map_v3.decoded -> Cabol_backend.Source_map_v3_reader.decoded) = Fun.id in' \
   '  ignore Cabol_backend.Source_map_v3.decode;' \
   '  ignore Cabol_backend.Source_map_v3_reader.decode;' \
+  '  ignore Cabol_midnight.Cli_summary.to_string;' \
+  '  ignore (Cabol_midnight.Field_policy.decimal_string_in_scalar_field_range "0");' \
+  '  ignore Cabol_midnight.Official_external_contract.decision_json;' \
   '  print_endline (Cabol_common.Sha256.hex_string "receipt-findlib-prerequisite")' \
   > "$consumer"
 
@@ -173,14 +182,14 @@ test "$ambient_common_real" != "$common_real"
 
 echo "Compiling and linking external bytecode consumer..."
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
-  -package cabol.common,cabol.cps,cabol.uplc,cabol.backend -linkpkg -o "$bytecode" "$consumer"
+  -package cabol.common,cabol.cps,cabol.uplc,cabol.backend,cabol.midnight -linkpkg -o "$bytecode" "$consumer"
 bytecode_output="$(run_bounded "$bytecode")"
 echo "Bytecode consumer output: $bytecode_output"
 test "$bytecode_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
 
 echo "Compiling and linking external native consumer..."
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlopt \
-  -package cabol.common,cabol.cps,cabol.uplc,cabol.backend -linkpkg -o "$native" "$consumer"
+  -package cabol.common,cabol.cps,cabol.uplc,cabol.backend,cabol.midnight -linkpkg -o "$native" "$consumer"
 native_output="$(run_bounded "$native")"
 echo "Native consumer output: $native_output"
 test "$native_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
@@ -207,7 +216,7 @@ run_bounded cp -- "$mutated_meta" "$meta"
 mutation_log="$workdir/mutated-meta-link.log"
 mutation_status=0
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
-  -package cabol.common,cabol.cps,cabol.uplc,cabol.backend -linkpkg -o "$workdir/mutated.byte" "$consumer" \
+  -package cabol.common,cabol.cps,cabol.uplc,cabol.backend,cabol.midnight -linkpkg -o "$workdir/mutated.byte" "$consumer" \
   > "$mutation_log" 2>&1 || mutation_status=$?
 echo "Mutated META bytecode link exit: $mutation_status"
 test "$mutation_status" -gt 0
@@ -217,4 +226,4 @@ grep -Eq 'Digestif|digestif' "$mutation_log"
 run_bounded cp -- "$meta_backup" "$meta"
 meta_backup=""
 
-echo 'CABOL common/CPS/UPLC/backend findlib bytecode/native link check passed.'
+echo 'CABOL common/CPS/UPLC/backend/Midnight findlib bytecode/native link check passed.'

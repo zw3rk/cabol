@@ -59,8 +59,13 @@ Status markers:
   115 CALL/CPS cases, and all five V3 preamble groups pass. Backend is now
   17/17: the deprecated `Source_map_v3` compatibility module has an explicit
   interface that preserves the reader's type identity, and the clean-install
-  gate links that boundary in bytecode and native modes. Midnight remains
-  open.
+  gate links that boundary in bytecode and native modes. Midnight now has
+  exact interfaces at three small genuine seams: CLI summary, scalar-field
+  policy, and the frozen official external-contract decision. Their
+  signatures preserve the former inferred API, and the same clean-install
+  gate links `cabol.midnight` from external bytecode and native consumers.
+  The other 16 installed Midnight modules remain open; do not hide or narrow
+  their large inferred surfaces without a separate compatibility review.
 - [x] **OX-B02 — process-global name supplies.** Backend compilation of an
   already-built CPS program is serialized and has concurrent determinism
   coverage, but source AST-to-CPS transformation happens before that mutex and
@@ -197,7 +202,17 @@ Status markers:
 - [ ] **OX-D04 — live-chain conformance corpus.** Add Cardano-serialized V3
   ScriptContext fixtures for every field shape used by CABOL and the four
   frontend residual routes. Cross-check decode and verdict behavior with an
-  independent ledger implementation.
+  independent ledger implementation. The synthetic prerequisite is repaired
+  in `83a2c668`: TxInfo fields 4/6/9/10/12 use Map containers, the transaction
+  id and optional treasury/donation fields use their canonical outer shapes,
+  malformed fixture decodes fail closed, and both the fixture API and tests
+  identify the corpus as synthetic. The ledger descriptor now records
+  canonical interval bounds and two-field TxInInfo. The 9-case ledger suite,
+  69-case kernel gate, three backend suites, and all four frontend library
+  builds pass. This does not qualify as live-chain evidence: a Conway
+  transaction does not embed ScriptContext. Closure still needs an authorized
+  named transaction, its resolved input/reference UTxOs and time/protocol
+  trace, official ledger derivation, and an independent decoder.
 - [ ] **OX-D05 — per-language editor tooling.** Define the shared LSP seam and
   deliver language-aware diagnostics/navigation for the frontend routes, or
   obtain explicit acceptance of the multi-year deferment. CABOL-only LSP
