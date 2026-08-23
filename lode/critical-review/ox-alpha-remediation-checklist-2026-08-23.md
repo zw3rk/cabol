@@ -68,10 +68,21 @@ Status markers:
   (`3b4d4319`): direct `posix_spawn`, exact argv/environment/cwd, binary output
   limits, typed exit-policy classification, HUP/INT/TERM normalization,
   retained leader identity through descendant cleanup, and descriptor-anchored
-  fail-closed release. Its 33-case focused gate, bytecode/native installed API
-  boundary, and cleared-context trust-boundary review pass. Real L4 remains
-  open because the R5 decision, D3 atomic publication and receipt binding,
-  real route enrollment, and census promotion do not exist yet.
+  fail-closed release. D2 now also consumes each run into an opaque immutable
+  output snapshot before release (`e3b10402`): exact presence, path, bytes,
+  length, and SHA-256 for every typed artifact; bounded per-file and combined
+  reads through nonblocking no-follow descriptors; before/after identity
+  checks; and typed cleanup. Its 45-case focused gate covers both artifacts,
+  mixed absence, serial and two-worker route association, exact caps, FIFO and
+  symlink races, all snapshot I/O faults, and short/grow/same-length mutations.
+  The bytecode/native installed API boundary and two cleared-context
+  trust-boundary reviews pass. `Publication_input_d3` seals one accepted R2,
+  one complete R3 set, and exactly one accepted R4 fact per vector into an
+  opaque canonical publication-input root (`91e1aeea`); its 10-case gate pins
+  the exact v1 digest and rejects missing, duplicate, extra, borrowed,
+  cross-receipt, and cross-generation facts. Real L4 remains open because the
+  R5 decision, D3 atomic receipt-last publisher, real route enrollment, and
+  census promotion do not exist yet.
 
 ## B. Repository and code-quality findings
 
