@@ -318,7 +318,17 @@ Status markers:
   boundaries, and independent sign-off.
 - [ ] **OX-E09 — surface/default sprawl.** Prepare the measured default-v2
   compatibility packet. Switch or retire old defaults only after explicit
-  approval and complete compatibility gates.
+  approval and complete compatibility gates. The packet now proves the
+  no-flag route equals explicit v1 for exits, stdout, stderr, output bytes,
+  and output absence across all 43 top-level examples and 19 fixtures. Of
+  those 62 sources, 56 current successes would fail after a v2 default flip;
+  only one source accepts both surfaces and it emits different scripts. On
+  that source v2 increases pretty UPLC by 339.3%, compact text by 1,133.3%,
+  Flat by 64.9%, CPU by 34.7%, and memory by 65.9%; map/error behavior also
+  changes. V2 remains a Spending-only FC01/FC03/FC05 recognizer, `check` and
+  `parse` have no v2 selector, and current cost/blueprint/version records do
+  not identify the surface. The recommended decision is to retain v1 as the
+  no-flag and supported long-term surface, with v2 explicit opt-in.
 
 ## F. AdaBasic findings
 
@@ -469,7 +479,9 @@ packets can be prepared first.
 - [ ] AdaBasic public API removal versus supported teaching-library retention
   (OX-B07/OX-F03). Recommendation: remove the three dead installed modules
   after re-homing live semantic coverage in the same lane change.
-- [ ] PasCard default-v2 migration (OX-E09).
+- [ ] PasCard default-v2 migration (OX-E09). Recommendation: retain v1 as the
+  no-flag and supported long-term surface; keep bounded v2 as explicit
+  opt-in.
 - [ ] AdaBasic canonical-default migration and mandatory `END IF`
   (OX-F04/OX-F05). Recommendations: defer the default switch until complete
   additive namespaces and compatibility gates exist; retain optional `END IF`
