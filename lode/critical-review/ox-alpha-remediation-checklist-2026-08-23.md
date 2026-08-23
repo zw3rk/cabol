@@ -41,9 +41,19 @@ Status markers:
   negatives, retained-artifact vectors, and honest tool/cost state. A truthy
   placeholder does not qualify. The census now fails closed at L3 for every
   untyped `l4_facts` object; the former one-key-placeholder promotion has a
-  red/green regression (`2ca0cdcd`). Real L4 remains open because R1
-  authenticates identity only, accepts no route profiles, and no typed
-  Stage-4 publication validator exists yet.
+  red/green regression (`2ca0cdcd`). R2 now seals exact same-generation
+  source, invalid source/diagnostic, pretty/compact UPLC, map, fingerprint,
+  and optional blueprint identities on an accepted R1/R1A1 route
+  (`00a5f127`). R3 seals retained input/context bytes, purpose/route/tool
+  identity, strict outcome classes, and exact complete sets for the frozen
+  FC01/FC03/FC05/native-showcase cardinalities (`7387f5d1`). Installed opacity
+  and bytecode/native consumer controls pass for both layers. R4 now binds
+  typed measured/uncosted/unavailable CPU-memory facts, ledger-era and
+  cost-model identity, tool provenance, and observed/unavailable raw Flat,
+  validated Flat, and double-CBOR states to the accepted R3 vector
+  (`ef53c149`); its 11 focused and installed opacity tests pass. Real L4
+  remains open because R5 comparison, D1-D3 atomic publication, real route
+  enrollment, and census promotion do not exist yet.
 
 ## B. Repository and code-quality findings
 
@@ -60,12 +70,13 @@ Status markers:
   17/17: the deprecated `Source_map_v3` compatibility module has an explicit
   interface that preserves the reader's type identity, and the clean-install
   gate links that boundary in bytecode and native modes. Midnight now has
-  exact interfaces at three small genuine seams: CLI summary, scalar-field
-  policy, and the frozen official external-contract decision. Their
-  signatures preserve the former inferred API, and the same clean-install
-  gate links `cabol.midnight` from external bytecode and native consumers.
-  The other 16 installed Midnight modules remain open; do not hide or narrow
-  their large inferred surfaces without a separate compatibility review.
+  exact interfaces at four reviewed seams: CLI summary, compact generation,
+  scalar-field policy, and the frozen official external-contract decision.
+  Their signatures preserve the former inferred API, and the same
+  clean-install gate links `cabol.midnight` from external bytecode and native
+  consumers. The other 15 installed Midnight modules remain open; do not hide
+  or narrow their large inferred surfaces without a separate compatibility
+  review.
 - [x] **OX-B02 — process-global name supplies.** Backend compilation of an
   already-built CPS program is serialized and has concurrent determinism
   coverage, but source AST-to-CPS transformation happens before that mutex and
@@ -94,11 +105,19 @@ Status markers:
   active without a new line for 15 minutes; it was stopped under the project
   stall rule, with no CABOL error. That stop exposed an orphaned Lake process
   group and empty shared-cache lock. `7accc9ae` adds owner-aware stale-lock
-  recovery, foreground watchdog propagation, and real `SIGTERM` cleanup
-  coverage. Closing this row still needs a successful bounded proof run and
-  approval to narrow the installed inferred API. The measured repository API
-  is one abstract proof-profile type plus 20 generator/scaffold functions;
-  the proposed `.mli` hides the hundreds of inferred lowering helpers while
+  recovery and lock cleanup. A clean focused CTF-01 retry then reached 245/303
+  dependency jobs at its 900-second bound and proved that foreground timeout
+  still orphaned a compiler grandchild. `a67042a3` gives each Lake invocation
+  an owned watchdog process group; regressions now prove both inner timeout
+  and outer `SIGTERM` kill a long-lived grandchild and release the lock. The
+  warmed bounded retry with `BLASTER_LAKE_PREP_CEK=1` completed Prepared in
+  8.5s, Obligations in 7.9s, Theorems in 126s with two `✅ Valid` results, and
+  Diagnostics in 8.8s. The successful log SHA-256 is
+  `56da9c71aa5c7ba8fd95324e4ec27139de30a135fbe18907db0d76081320d0cb`.
+  Closing this row still needs one green default product full gate and approval
+  to narrow the installed inferred API. The measured repository API is one
+  abstract proof-profile type plus 20 generator/scaffold functions; the
+  proposed `.mli` hides the hundreds of inferred lowering helpers while
   preserving every in-repository caller.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
@@ -117,7 +136,17 @@ Status markers:
   cross-language equivalence gates pass.
 - [ ] **OX-B05 — CPS/source spans (`DEBT-SUB2`).** Carry locations through
   `Cps_ast` and `cps_builder`; replace synthetic frontend spans with real
-  source spans. Verify every frontend sourcemap route.
+  source spans. Verify every frontend sourcemap route. The reviewed compatible
+  representation is an additive transparent
+  `TLocated of Cabol_common.Ast.loc * term`; raw constructors remain explicitly
+  unlocated, optimizers preserve or inherit locations, and semantic
+  equality/CSE ignore the wrapper. A global physical-term side table is not
+  acceptable. The core migration must update every CPS walker, make BE-E010
+  use the nearest span, and derive the existing per-call name/location snapshot
+  from located CPS. Four bounded frontend work orders now identify every real,
+  synthetic, fabricated, and disabled map route. This cannot land as a green
+  controller-only flip: all four frontend builder consumers and their
+  CPS-shape/map tests must migrate in the same integration window.
 - [ ] **OX-B06 — PasCard post-S1 ceilings.** Re-measure FC01 and restore
   within-ceiling assertions without relaxing a cap by guesswork.
 - [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Prepare the
@@ -143,7 +172,15 @@ Status markers:
 - [ ] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
-  507 commits on ancestry count alone.
+  507 commits on ancestry count alone. A commit-by-commit audit recommends
+  `feature/midnight-zkir-field-vector-index` at `cc1c81a6`: its coverage is
+  equivalent to or stronger than the direct line and every one of the 21
+  integrated-only commits, so none is a port candidate. Fresh-checkout tests
+  on all three historical tips currently fail before property execution
+  because those checkouts lack tracked `dune-project`; a later divergent
+  `f757e94f` records that exact repair. Port and verify that build-root fix on
+  the field line before recording the lineage choice, then preserve the other
+  tips before archive. No branch has been merged, archived, or pushed.
 - [x] **OX-C03 — frontend worktree isolation.** The missing
   `family/{pascard,adabasic,karda,cardalog}-dev` branches and four documented
   worktrees were restored at `03beba68` with
@@ -233,8 +270,12 @@ Status markers:
   negatives.
   The required PasCard GLM lane attempt on 2026-08-23 produced no commit: the
   provider reported limit error 1310 until 2026-08-26 16:38:30. Its unchanged
-  baseline also exposed a separate Menhir `parser.conflicts` write-permission
-  failure under `timeout 1200 make test-pascard`; this row remains open.
+  baseline also exposed a separate Menhir generated-output collision under
+  `timeout 1200 make test-pascard`: tracked `src/pascard/parser.conflicts` is
+  copied read-only into the build tree, then `--explain --force` tries to
+  rewrite it. A clean isolated build reproduces the same failure. The lane
+  must remove that generated artifact from versioned source before its product
+  gate can qualify; this row remains open.
 - [ ] **OX-E06 — FC01 size ceiling.** Same closure as OX-B06, owned by the
   PasCard lane.
 - [ ] **OX-E07 — property/fuzz negative corpus.** Exercise the shipped public
@@ -363,7 +404,8 @@ Status markers:
   failures. The corrected fresh-compile V3 corpus passes all 686 PluC cases at
   both O1 and O3, with identical verdicts, and the bounded O3 wrapper passes
   its exact 52-case scope. This row remains open because the unchanged
-  PasCard lane gate currently fails when Menhir cannot write
+  PasCard lane gate reproducibly fails in a clean isolated build when forced
+  Menhir generation collides with the tracked read-only
   `src/pascard/parser.conflicts`; the final supported matrix has not run clean.
 - [ ] **OX-I04 — final requirement audit.** Re-read the source review and this
   checklist against live HEAD. For every row record the exact command, exit,
