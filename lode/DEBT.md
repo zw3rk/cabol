@@ -531,7 +531,10 @@ existed when that evidence was captured.
 `Cabol_backend.Source_map_v3` is now a pure include-alias over
 `Source_map_v3_reader` (commit 310976f8) so FE packages keep compiling
 while other lanes own their files. FE code and tests should migrate to
-`Cabol_backend.Source_map_v3_reader`; drop the alias afterwards.
+`Cabol_backend.Source_map_v3_reader`; drop the alias afterwards. The alias has
+an explicit compatibility interface, and the clean-install findlib test proves
+in bytecode and native modes that its public types remain identical to the
+reader while this migration is open.
 
 ### DEBT-SUB7: residual_sc_fragment teaching ABI (incl. valid_range) unchanged — RESOLVED 2026-08-22
 

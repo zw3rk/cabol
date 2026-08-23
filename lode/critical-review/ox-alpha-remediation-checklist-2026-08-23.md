@@ -56,8 +56,11 @@ Status markers:
   existing APIs. The clean-install gate compiles and links consumers against
   all three packages in bytecode and native modes. `dune build @install`,
   CIP-171, all 355 CIP-57 blueprint cases, Phase 6, backend, CPS transform,
-  115 CALL/CPS cases, and all five V3 preamble groups pass. The backend alias
-  and Midnight remain open.
+  115 CALL/CPS cases, and all five V3 preamble groups pass. Backend is now
+  17/17: the deprecated `Source_map_v3` compatibility module has an explicit
+  interface that preserves the reader's type identity, and the clean-install
+  gate links that boundary in bytecode and native modes. Midnight remains
+  open.
 - [x] **OX-B02 — process-global name supplies.** Backend compilation of an
   already-built CPS program is serialized and has concurrent determinism
   coverage, but source AST-to-CPS transformation happens before that mutex and

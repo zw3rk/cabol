@@ -149,7 +149,7 @@ test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
 	@echo "Running backend tests (test/backend)..."
 	@dune build @test/backend/runtest --force
 
-test-common-findlib-link: ## Verify installed common/CPS/UPLC APIs with external consumers
+test-common-findlib-link: ## Verify installed common/CPS/UPLC/backend APIs externally
 	@timeout 600 bash scripts/test/family/test_common_findlib_link.sh
 
 test-receipt-r1: ## Run strict typed receipt identity tests
