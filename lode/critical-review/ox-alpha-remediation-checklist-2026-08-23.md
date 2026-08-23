@@ -175,7 +175,16 @@ Status markers:
   on-chain execution has no formatted-output surface.
 - [ ] **OX-D03 — warnings-only type checker.** Decide and document the stable
   error boundary, then promote unsafe cases to located errors without turning
-  valid compatibility warnings into breaking failures without approval.
+  valid compatibility warnings into breaking failures without approval. A
+  bounded public-compiler audit proved that seven current warning paths emit
+  ill-typed UPLC while returning success: alpha/group/raw-Data arithmetic,
+  both numeric/alpha `MOVE` directions, `COMPUTE` into `PIC X`, and `SET` with
+  a `PIC X` index. Examples include `addInteger 1 #41424344` and integer/data
+  operands passed to `equalsByteString`/`equalsInteger`. None of 448 tracked
+  CABOL sources emits a `TYPE*` warning, but external warning-accepted sources
+  would break. Approval is required before the shared compile/run/CPS/
+  blueprint/batch/LSP boundary makes these located errors. Naming, data-style,
+  procedure, and linkage compatibility diagnostics remain warnings.
 - [ ] **OX-D04 — live-chain conformance corpus.** Add Cardano-serialized V3
   ScriptContext fixtures for every field shape used by CABOL and the four
   frontend residual routes. Cross-check decode and verdict behavior with an
@@ -351,5 +360,7 @@ packets can be prepared first.
 - [ ] AdaBasic canonical-default migration and mandatory `END IF`
   (OX-F04/OX-F05).
 - [ ] Blaster installed API narrowing to a small explicit `.mli` (OX-B03).
+- [ ] Fail closed on the seven verified ill-typed core CABOL warning paths
+  while retaining intentional compatibility warnings (OX-D03).
 - [ ] Any explicit acceptance that a report-listed missing capability remains
   outside the final product boundary instead of being implemented.
