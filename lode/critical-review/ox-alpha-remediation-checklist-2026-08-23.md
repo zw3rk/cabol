@@ -159,7 +159,15 @@ Status markers:
 - [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Prepare the
   compatibility diff, re-home live semantic coverage, obtain the required
   breaking-change approval, then remove or deliberately retain the public
-  teaching library.
+  teaching library. The read-only compatibility census identifies 2,072
+  product-dead source lines in `Basic_signer_residual`,
+  `Basic_vesting_residual`, and `Basic_signer_envelope`; no product CLI route
+  calls them. Removal would also delete four dedicated teaching-wedge test
+  files after their live checker, membership, FC01/FC03/FC05, map,
+  determinism, and cost-parser coverage moves to the retained routes. The
+  recommended decision is removal with that coverage re-homed in the same
+  AdaBasic-lane change. Approval is still required because all three modules
+  are installed through the public facade today.
 - [x] **OX-B08 — NFT minting equivalence.** Fix both pre-existing
   `test/equivalence` failures. Pin an accept and each reject gate against the
   same current Aiken and CABOL policy; do not weaken or bless the drift.
@@ -303,12 +311,26 @@ Status markers:
 - [x] **OX-F02 — no imports, packages, floats, or unbounded loops.** These are
   deliberate on-chain v1 scope limits, not implemented features.
 - [ ] **OX-F03 — dead teaching wedges.** Same decision and implementation as
-  OX-B07, owned by the AdaBasic lane.
+  OX-B07, owned by the AdaBasic lane. The compatibility packet accounts for
+  all code callers and preserves the live `Basic_signer_runtime` and
+  `Basic_fc01/03/05_residual` surfaces; the recommended decision is removal.
 - [ ] **OX-F04 — canonical default.** Prepare the exact affected-source,
   command, diagnostic, and artifact compatibility packet; obtain approval
-  before changing the ordinary `compile/check/eval/cost` default.
+  before changing the ordinary `compile/check/eval/cost` default. The packet
+  finds 14/14 shipped legacy examples pass ordinary `check` and 0/14 pass the
+  canonical `contract format` route. It also records incompatible flags,
+  artifact bundles, diagnostics, output records, and exits. The recommended
+  decision is to defer the switch until additive `program
+  compile/check/eval/cost/parse/format/explain` and `contract parse` routes
+  exist with exact compatibility tests; only `program compile` exists now.
 - [ ] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility
-  packet and obtain approval before rejecting legacy optional forms.
+  packet and obtain approval before rejecting legacy optional forms. The
+  packet finds one shipped source and five registered compatibility cases
+  omit the terminator. Terse and terminated forms compile to the same 41-byte
+  text, SHA-256, CPU 16,100, memory 200, host-fold mode, and stamp. Canonical
+  syntax already requires `END IF`. The recommended decision is to retain
+  optional legacy termination and normalize it in formatting; a stricter
+  style can be an opt-in lint.
 - [ ] **OX-F06 — VB-style query surface.** Either implement the reviewed
   bounded array/query subset through typed IR and on-chain residuals, or
   obtain explicit acceptance that the design-only note stays outside the
@@ -428,10 +450,13 @@ packets can be prepared first.
 
 - [ ] Remote URL and explicit permission to push the required refs (OX-C01).
 - [ ] AdaBasic public API removal versus supported teaching-library retention
-  (OX-B07/OX-F03).
+  (OX-B07/OX-F03). Recommendation: remove the three dead installed modules
+  after re-homing live semantic coverage in the same lane change.
 - [ ] PasCard default-v2 migration (OX-E09).
 - [ ] AdaBasic canonical-default migration and mandatory `END IF`
-  (OX-F04/OX-F05).
+  (OX-F04/OX-F05). Recommendations: defer the default switch until complete
+  additive namespaces and compatibility gates exist; retain optional `END IF`
+  on the legacy surface because canonical syntax is already strict.
 - [ ] Blaster installed API narrowing to a small explicit `.mli` (OX-B03).
 - [ ] Fail closed on the seven verified ill-typed core CABOL warning paths
   while retaining intentional compatibility warnings (OX-D03).
