@@ -1,0 +1,663 @@
+open OUnit2
+
+module Profiles = Test_profiles
+module D1 = Profiles.Driver
+module D2 = Driver_d2_core_testable.Make (Profiles.D1)
+
+external process_group : unit -> int = "cabol_family_driver_process_group"
+
+let counter = ref 0
+
+let fresh_temp () =
+  incr counter;
+  let marker = Filename.temp_file (Printf.sprintf "cabol-d2-%d-" !counter) ".tmp" in
+  Sys.remove marker;
+  Unix.mkdir marker 0o700;
+  Unix.realpath marker
+
+let rec remove_tree path =
+  try
+    match (Unix.lstat path).Unix.st_kind with
+    | Unix.S_DIR ->
+        let directory = Unix.opendir path in
+        let names =
+          Fun.protect ~finally:(fun () -> Unix.closedir directory) (fun () ->
+              let rec loop names =
+                try
+                  let name = Unix.readdir directory in
+                  if String.equal name "." || String.equal name ".." then loop names
+                  else loop (name :: names)
+                with End_of_file -> names
+              in
+              loop [])
+        in
+        List.iter (fun name -> remove_tree (Filename.concat path name)) names;
+        Unix.rmdir path
+    | _ -> Unix.unlink path
+  with Unix.Unix_error (Unix.ENOENT, _, _) -> ()
+
+let with_temp action =
+  let root = fresh_temp () in
+  Fun.protect ~finally:(fun () -> remove_tree root) (fun () -> action root)
+
+let mkdir path = Unix.mkdir path 0o700
+
+let write ?(mode=0o600) path value =
+  let channel = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out channel)
+    (fun () -> output_string channel value);
+  Unix.chmod path mode
+
+let copy_executable source destination =
+  let input_channel = open_in_bin source in
+  let output_channel = open_out_bin destination in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr input_channel; close_out_noerr output_channel)
+    (fun () ->
+      let buffer = Bytes.create 65536 in
+      let rec loop () =
+        match input input_channel buffer 0 (Bytes.length buffer) with
+        | 0 -> ()
+        | count -> output output_channel buffer 0 count; loop ()
+      in
+      loop ());
+  Unix.chmod destination 0o700
+
+let manifest records =
+  let tokens = "cabol.family.driver-manifest" :: "1"
+               :: string_of_int (List.length records) :: List.concat records in
+  String.concat "\000" tokens ^ "\000"
+
+let discover id basis path suffix = ["discover-root"; id; basis; path; suffix]
+let case id class_name root path = ["case"; id; class_name; root; path]
+let route id case_id profile = ["route"; id; case_id; profile]
+
+type fixture = {
+  root : string;
+  discover : string;
+  artifacts : string;
+  bin : string;
+  manifest_path : string;
+}
+
+let helper_path () =
+  let path = Filename.concat (Filename.dirname Sys.executable_name) "d2_helper.exe" in
+  Unix.realpath path
+
+let fixture root =
+  let make leaf = let path = Filename.concat root leaf in mkdir path; path in
+  let discover = make "discover" and artifacts = make "artifacts"
+  and bin = make "bin" in
+  let tool = Filename.concat bin "tool" in
+  let helper = helper_path () in
+  copy_executable helper tool;
+  { root; discover; artifacts; bin; manifest_path=Filename.concat root "manifest.bin" }
+
+let prepare fixture specifications =
+  let cases = ref [] and routes = ref [] in
+  List.iteri (fun index (name, command) ->
+      let case_id = Printf.sprintf "c%03d" index in
+      let route_id = Printf.sprintf "r%03d" index in
+      write (Filename.concat fixture.discover name) command;
+      cases := !cases @ [case case_id "positive" "sources" name];
+      routes := !routes @ [route route_id case_id "test.compile"])
+    specifications;
+  let records = discover "sources" "cwd-relative" "discover" ".pascard"
+                :: (!cases @ !routes) in
+  write fixture.manifest_path (manifest records);
+  match D1.prepare_internal ~cwd:fixture.root ~path_value:"bin"
+          ~manifest_path:"manifest.bin" ~artifact_parent:"artifacts" () with
+  | Ok plan -> plan
+  | Error value ->
+      assert_failure (D1.error_code value ^ ": " ^ D1.error_message value)
+
+let policy ?(wall=1.0) ?(cap=4096) ?(grace=0.05) ?(settle=0.5)
+    ?(descendant=0.03) () =
+  { Driver_d2_core_testable.wall_seconds=wall;
+    output_bytes=cap;
+    term_grace_seconds=grace;
+    group_settle_seconds=settle;
+    descendant_settle_seconds=descendant }
+
+let assert_error_at expected_code expected_location = function
+  | Ok _ -> assert_failure ("expected error " ^ expected_code)
+  | Error value ->
+      assert_equal ~msg:(D2.error_message value) ~printer:Fun.id
+        expected_code (D2.error_code value);
+      assert_equal ~msg:(D2.error_message value) ~printer:Fun.id
+        expected_location (D2.error_location value)
+
+let get_ok = function
+  | Ok value -> value
+  | Error value -> assert_failure (D2.error_code value ^ ": " ^ D2.error_message value)
+
+let only_observation run = List.hd (D2.Run.observations run)
+
+let assert_group_absent pid =
+  try
+    Unix.kill (-pid) 0;
+    assert_failure (Printf.sprintf "process group %d still exists" pid)
+  with Unix.Unix_error (Unix.ESRCH, _, _) -> ()
+
+let wait_for_file path =
+  let deadline = Unix.gettimeofday () +. 5.0 in
+  let rec loop () =
+    if Sys.file_exists path then ()
+    else if Unix.gettimeofday () >= deadline then
+      assert_failure ("timed out waiting for " ^ path)
+    else begin ignore (Unix.select [] [] [] 0.01); loop () end
+  in
+  loop ()
+
+let read path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in channel)
+    (fun () -> really_input_string channel (in_channel_length channel))
+
+let test_public_surface_exists _ =
+  ignore Cabol_family_driver.Driver_d2.execute;
+  ignore Cabol_family_driver.Driver_d2.normalized_exit;
+  assert_bool "D2 facade is linked" true
+
+let test_success_bytes_outputs_and_release _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["space ; $name.pascard", "success"] in
+  let artifact_root = D1.artifact_root plan in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let observation = only_observation run in
+  assert_equal (D2.Exited 0) (D2.Observation.status observation);
+  assert_equal D2.Success (D2.Observation.disposition observation);
+  assert_equal (Bytes.of_string "\000\255") (D2.Observation.stdout observation);
+  assert_equal (Bytes.create 0) (D2.Observation.stderr observation);
+  let outputs = D2.Observation.outputs observation in
+  assert_equal 2 (Array.length outputs);
+  assert_equal Driver_d1_core_testable.Uplc (D2.Output.kind outputs.(0));
+  assert_equal "(program 1.1.0 (con unit))\n" (read (D2.Output.path outputs.(0)));
+  let copy = D2.Observation.stdout observation in
+  Bytes.set copy 0 'x';
+  assert_equal '\000' (Bytes.get (D2.Observation.stdout observation) 0);
+  (match D2.Run.release run with Ok () -> () | Error value -> assert_failure (D2.error_message value));
+  assert_bool "release removed the private root" (not (Sys.file_exists artifact_root));
+  assert_error_at "run-already-released" "artifact-root" (D2.Run.release run)
+
+let test_exit_policy_dominates_output _ =
+  List.iter (fun (status, expected) ->
+      with_temp @@ fun root ->
+      let fixture = fixture root in
+      let plan = prepare fixture ["case.pascard", "exit " ^ string_of_int status] in
+      let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+      let observation = only_observation run in
+      assert_equal (D2.Exited status) (D2.Observation.status observation);
+      assert_equal expected (D2.Observation.disposition observation);
+      assert_equal (Bytes.of_string "misleading-success\n")
+        (D2.Observation.stdout observation);
+      ignore (D2.Run.release run))
+    [0, D2.Success; 1, D2.Controlled_reject;
+     2, D2.Evidence_error; 7, D2.Evidence_error]
+
+let test_raw_non_utf8_capture _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "raw"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let observation = only_observation run in
+  assert_equal (Bytes.of_string "\000\255") (D2.Observation.stdout observation);
+  assert_equal (Bytes.of_string "\254") (D2.Observation.stderr observation);
+  ignore (D2.Run.release run)
+
+let cap_case command cap expected = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", command] in
+  let artifact_root = D1.artifact_root plan in
+  match expected, D2.execute_with ~policy:(policy ~cap ()) plan with
+  | `Pass, Ok run -> ignore (D2.Run.release run)
+  | `Pass, Error value -> assert_failure (D2.error_message value)
+  | `Fail, (Error _ as result) ->
+      assert_error_at "output-limit" "r000" result;
+      assert_bool "overflow cleanup removed root" (not (Sys.file_exists artifact_root))
+  | `Fail, Ok _ -> assert_failure "cap+1 unexpectedly passed"
+
+let test_output_caps _ =
+  cap_case "emit-stdout 8" 8 `Pass;
+  cap_case "emit-stdout 9" 8 `Fail;
+  cap_case "emit-stderr 8" 8 `Pass;
+  cap_case "emit-stderr 9" 8 `Fail;
+  cap_case "emit-both 4 4" 8 `Pass;
+  cap_case "emit-both 4 5" 8 `Fail
+
+let timeout_case mode _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let pid_path = Filename.concat root "child.pid" in
+  let plan = prepare fixture ["case.pascard", "hold " ^ pid_path ^ " " ^ mode] in
+  let artifact_root = D1.artifact_root plan in
+  let result = D2.execute_with ~policy:(policy ~wall:2.0 ()) plan in
+  assert_error_at "route-timeout" "r000" result;
+  wait_for_file pid_path;
+  assert_group_absent (int_of_string (read pid_path));
+  assert_bool "timeout cleanup removed root" (not (Sys.file_exists artifact_root))
+
+let test_descendant_outlives_child _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let pid_path = Filename.concat root "child.pid" in
+  let plan = prepare fixture ["case.pascard", "grandchild " ^ pid_path] in
+  let artifact_root = D1.artifact_root plan in
+  let result = D2.execute_with ~policy:(policy ()) plan in
+  assert_error_at "descendant-outlived-child" "r000" result;
+  wait_for_file pid_path;
+  assert_group_absent (int_of_string (read pid_path));
+  assert_bool "descendant cleanup removed root" (not (Sys.file_exists artifact_root))
+
+let test_parallel_jobs_preserve_order _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let barrier = Filename.concat root "barrier" in
+  mkdir barrier;
+  let specifications =
+    List.init 8 (fun index ->
+        let name = Printf.sprintf "case-%d.pascard" index in
+        let command = Printf.sprintf "barrier %s 8 ready-%d" barrier index in
+        name, command)
+  in
+  let plan = prepare fixture specifications in
+  let run = D2.execute_with ~jobs:8 ~policy:(policy ~wall:2.0 ()) plan |> get_ok in
+  let route_ids =
+    D2.Run.observations run
+    |> List.map (fun observation ->
+        D2.Observation.entry observation |> D1.entry_route_id)
+  in
+  assert_equal (List.init 8 (Printf.sprintf "r%03d")) route_ids;
+  ignore (D2.Run.release run)
+
+let test_jobs_bounds _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "exit 0"] in
+  assert_error_at "invalid-jobs" "jobs" (D2.execute_with ~jobs:0 plan);
+  assert_error_at "invalid-jobs" "jobs" (D2.execute_with ~jobs:9 plan);
+  ignore (D1.release_unstarted plan)
+
+let test_exact_argv_no_shell _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let name = "space ; $(touch PWNED) $name.pascard" in
+  let plan = prepare fixture [name, "argv"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let argv = D2.Observation.stdout (only_observation run)
+             |> Bytes.to_string |> String.split_on_char '\000' in
+  assert_equal (D1.entries plan |> List.hd |> D1.entry_argv |> Array.to_list) argv;
+  assert_bool "shell metacharacters were not interpreted"
+    (not (Sys.file_exists (Filename.concat fixture.root "PWNED")));
+  ignore (D2.Run.release run)
+
+let observation_for root command =
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", command] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  (plan, run, only_observation run)
+
+let test_cwd_stdin_and_session_identity _ =
+  with_temp (fun root ->
+      let plan, run, observation = observation_for root "cwd" in
+      assert_equal root (D2.Observation.stdout observation |> Bytes.to_string);
+      ignore (D2.Run.release run);
+      ignore plan);
+  with_temp (fun root ->
+      let _, run, observation = observation_for root "stdin-eof" in
+      assert_equal "0" (D2.Observation.stdout observation |> Bytes.to_string);
+      ignore (D2.Run.release run));
+  with_temp (fun root ->
+      let _, run, observation = observation_for root "identity" in
+      let values = D2.Observation.stdout observation |> Bytes.to_string
+                   |> String.split_on_char ' ' |> List.map int_of_string in
+      (match values with
+       | [pid; group; session] ->
+           assert_equal pid group;
+           assert_equal pid session;
+           assert_bool "child group differs from supervisor group"
+             (group <> process_group ())
+       | _ -> assert_failure "malformed helper identity");
+      ignore (D2.Run.release run))
+
+let test_child_signal_is_evidence_error _ = with_temp @@ fun root ->
+  let _, run, observation = observation_for root "self-term" in
+  assert_equal (D2.Signaled Sys.sigterm) (D2.Observation.status observation);
+  assert_equal D2.Evidence_error (D2.Observation.disposition observation);
+  ignore (D2.Run.release run)
+
+let test_empty_plan_and_policy_bounds _ =
+  with_temp (fun root ->
+      let fixture = fixture root in
+      let plan = prepare fixture [] in
+      assert_error_at "empty-plan" "plan" (D2.execute_with plan);
+      ignore (D1.release_unstarted plan));
+  with_temp (fun root ->
+      let fixture = fixture root in
+      let plan = prepare fixture ["case.pascard", "exit 0"] in
+      let bad = { (policy ()) with wall_seconds=Float.nan } in
+      assert_error_at "invalid-policy" "policy" (D2.execute_with ~policy:bad plan);
+      ignore (D1.release_unstarted plan))
+
+let fault_case hooks expected_code expected_location = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "exit 0"] in
+  let artifact_root = D1.artifact_root plan in
+  assert_error_at expected_code expected_location
+    (D2.execute_with ~hooks ~policy:(policy ()) plan);
+  assert_bool "fault cleanup removed root" (not (Sys.file_exists artifact_root))
+
+let test_spawn_and_child_setup_faults _ =
+  fault_case { Driver_d2_core_testable.no_hooks with spawn_pipe_failure=(fun _ -> true) }
+    "spawn-pipe-failed" "r000";
+  fault_case { Driver_d2_core_testable.no_hooks with spawn_fork_failure=(fun _ -> true) }
+    "spawn-fork-failed" "r000";
+  let spawned = ref None in
+  fault_case
+    { Driver_d2_core_testable.no_hooks with
+      after_spawn=(fun _ pid -> spawned := Some pid; failwith "injected after-spawn failure") }
+    "after-spawn-hook-failed" "r000";
+  (match !spawned with
+   | None -> assert_failure "after-spawn hook did not observe the gated child"
+   | Some pid -> assert_group_absent pid);
+  List.iter (fun fault ->
+      fault_case { Driver_d2_core_testable.no_hooks with child_fault=(fun _ -> fault) }
+        "child-setup-failed" "r000")
+    [Driver_d2_core_testable.Child_setsid_failure;
+     Driver_d2_core_testable.Child_chdir_failure;
+     Driver_d2_core_testable.Child_redirect_failure;
+     Driver_d2_core_testable.Child_exec_failure]
+
+let one_shot predicate =
+  let fired = ref false in
+  fun args ->
+    if not !fired && predicate args then begin fired := true; true end else false
+
+let test_poll_faults _ =
+  fault_case { Driver_d2_core_testable.no_hooks with select_failure=one_shot (fun () -> true) }
+    "select-failed" "supervisor";
+  let read_once = ref false in
+  fault_case { Driver_d2_core_testable.no_hooks with
+               read_failure=(fun _ stream ->
+                   if not !read_once && stream = `Stdout then begin read_once := true; true end
+                   else false) }
+    "output-read-failed" "r000";
+  fault_case { Driver_d2_core_testable.no_hooks with wait_failure=one_shot (fun _ -> true) }
+    "wait-failed" "r000"
+
+let test_early_supervisor_failure_cleans_spawned_descendants _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let pid_path = Filename.concat root "child.pid" in
+  let plan = prepare fixture ["case.pascard", "grandchild " ^ pid_path] in
+  let artifact_root = D1.artifact_root plan in
+  let first = ref true in
+  let hooks =
+    { Driver_d2_core_testable.no_hooks with
+      select_failure=(fun () ->
+          if !first then begin
+            first := false;
+            ignore (Unix.select [] [] [] 0.5);
+            true
+          end else false) }
+  in
+  assert_error_at "select-failed" "supervisor"
+    (D2.execute_with ~hooks ~policy:(policy ()) plan);
+  wait_for_file pid_path;
+  let leader = int_of_string (read pid_path) in
+  (try
+     Unix.kill (-leader) 0;
+     Unix.kill (-leader) Sys.sigkill;
+     ignore (Unix.select [] [] [] 0.05);
+     assert_failure "spawned descendant escaped early supervisor cleanup"
+   with Unix.Unix_error (Unix.ESRCH, _, _) -> ());
+  assert_bool "early failure cleanup removed root" (not (Sys.file_exists artifact_root))
+
+let test_plan_double_claim _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "exit 0"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  assert_error_at "plan-already-claimed" "artifact-root"
+    (D2.execute_with ~policy:(policy ()) plan);
+  ignore (D2.Run.release run)
+
+let test_release_detects_output_replacement _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let output = only_observation run |> D2.Observation.outputs |> fun values -> values.(0) in
+  Unix.unlink (D2.Output.path output);
+  write (D2.Output.path output) "replacement";
+  assert_error_at "output-changed-before-release" "artifact-root" (D2.Run.release run)
+
+let test_release_identity_and_residue_guards _ =
+  let mutation expected_code expected_location mutate = with_temp @@ fun root ->
+    let fixture = fixture root in
+    let plan = prepare fixture ["case.pascard", "success"] in
+    let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+    mutate plan run;
+    assert_error_at expected_code (expected_location plan run) (D2.Run.release run)
+  in
+  mutation "artifact-route-unexpected-content" (fun _ _ -> "r000")
+    (fun plan _ ->
+       let route = D1.entries plan |> List.hd |> D1.entry_artifact_directory in
+       write (Filename.concat route "late.tmp") "residue");
+  mutation "claim-changed" (fun _ _ -> "artifact-root")
+    (fun plan _ ->
+       let marker = Filename.concat (D1.artifact_root plan) ".cabol-driver-d2-claim" in
+       Unix.unlink marker;
+       write marker "replacement");
+  mutation "route-directory-changed" (fun _ _ -> "r000")
+    (fun plan _ ->
+       let route = D1.entries plan |> List.hd |> D1.entry_artifact_directory in
+       Unix.rename route (route ^ ".saved");
+       Unix.mkdir route 0o700);
+  mutation "artifact-root-changed" (fun _ _ -> "artifact-root")
+    (fun plan _ ->
+       let artifact_root = D1.artifact_root plan in
+       Unix.rename artifact_root (artifact_root ^ ".saved");
+       Unix.mkdir artifact_root 0o700)
+
+let test_unexpected_and_symlink_outputs_fail_closed _ =
+  List.iter (fun (command, expected, location) ->
+      with_temp @@ fun root ->
+      let fixture = fixture root in
+      let plan = prepare fixture ["case.pascard", command] in
+      let artifact_root = D1.artifact_root plan in
+      let expected_location = location plan in
+      assert_error_at expected expected_location
+        (D2.execute_with ~policy:(policy ()) plan);
+      assert_bool "unsafe residue is preserved for inspection" (Sys.file_exists artifact_root))
+    ["unexpected", "artifact-route-unexpected-content", (fun _ -> "r000");
+     "symlink-output", "output-not-regular",
+       (fun plan -> D1.entries plan |> List.hd |> D1.entry_outputs |> fun values -> snd values.(0))]
+
+let run_signal_probe root _signal =
+  let fixture = fixture root in
+  let pid_path = Filename.concat root "child.pid" in
+  let plan = prepare fixture ["case.pascard", "hold " ^ pid_path ^ " ignore"] in
+  write (Filename.concat root "artifact-root") (D1.artifact_root plan);
+  match D2.execute_with ~policy:(policy ~wall:10.0 ()) plan with
+  | Error value ->
+      (match D2.normalized_exit value with
+       | Some status -> Unix._exit status
+       | None -> Unix._exit 89)
+  | Ok _ -> Unix._exit 88
+
+let signal_probe_test signal expected _ = with_temp @@ fun root ->
+  match Unix.fork () with
+  | 0 -> run_signal_probe root signal
+  | supervisor ->
+      let pid_path = Filename.concat root "child.pid" in
+      wait_for_file pid_path;
+      Unix.kill supervisor signal;
+      let _, status = Unix.waitpid [] supervisor in
+      let printer = function
+        | Unix.WEXITED value -> Printf.sprintf "WEXITED %d" value
+        | Unix.WSIGNALED value -> Printf.sprintf "WSIGNALED %d" value
+        | Unix.WSTOPPED value -> Printf.sprintf "WSTOPPED %d" value
+      in
+      assert_equal ~printer (Unix.WEXITED expected) status;
+      assert_group_absent (int_of_string (read pid_path));
+      let artifact_root = read (Filename.concat root "artifact-root") in
+      assert_bool "signal cleanup removed root" (not (Sys.file_exists artifact_root))
+
+type signal_phase =
+  | Before_claim
+  | After_claim
+  | Before_spawn
+  | After_spawn
+  | Before_layout
+
+let run_hook_signal_probe root phase =
+  let fixture = fixture root in
+  let command = if phase = Before_layout then "exit 0" else "sleep 5000" in
+  let plan = prepare fixture ["case.pascard", command] in
+  write (Filename.concat root "artifact-root") (D1.artifact_root plan);
+  let send () = Unix.kill (Unix.getpid ()) Sys.sigterm in
+  let hooks = match phase with
+    | Before_claim -> { Driver_d2_core_testable.no_hooks with before_claim=send }
+    | After_claim -> { Driver_d2_core_testable.no_hooks with after_claim=(fun _ -> send ()) }
+    | Before_spawn -> { Driver_d2_core_testable.no_hooks with before_spawn=(fun _ -> send ()) }
+    | After_spawn ->
+        { Driver_d2_core_testable.no_hooks with
+          after_spawn=(fun _ pid ->
+              write (Filename.concat root "child.pid") (string_of_int pid);
+              send ()) }
+    | Before_layout ->
+        { Driver_d2_core_testable.no_hooks with before_layout_capture=send }
+  in
+  match D2.execute_with ~hooks ~policy:(policy ~wall:10.0 ()) plan with
+  | Error value ->
+      (match D2.normalized_exit value with Some status -> Unix._exit status | None -> Unix._exit 86)
+  | Ok _ -> Unix._exit 85
+
+let hook_signal_test phase _ = with_temp @@ fun root ->
+  match Unix.fork () with
+  | 0 -> run_hook_signal_probe root phase
+  | child ->
+      let _, status = Unix.waitpid [] child in
+      assert_equal (Unix.WEXITED 143) status;
+      let artifact_path = Filename.concat root "artifact-root" in
+      wait_for_file artifact_path;
+      let artifact_root = read artifact_path in
+      assert_bool "boundary signal cleanup removed root" (not (Sys.file_exists artifact_root));
+      let pid_path = Filename.concat root "child.pid" in
+      if Sys.file_exists pid_path then assert_group_absent (int_of_string (read pid_path))
+
+let run_parallel_signal_probe root =
+  let fixture = fixture root in
+  let specifications =
+    List.init 8 (fun index ->
+        let pid_path = Filename.concat root (Printf.sprintf "child-%d.pid" index) in
+        Printf.sprintf "case-%d.pascard" index, "hold " ^ pid_path ^ " ignore")
+  in
+  let plan = prepare fixture specifications in
+  write (Filename.concat root "artifact-root") (D1.artifact_root plan);
+  match D2.execute_with ~jobs:8 ~policy:(policy ~wall:10.0 ()) plan with
+  | Error value ->
+      (match D2.normalized_exit value with Some status -> Unix._exit status | None -> Unix._exit 84)
+  | Ok _ -> Unix._exit 83
+
+let test_parallel_signal_cleanup _ = with_temp @@ fun root ->
+  match Unix.fork () with
+  | 0 -> run_parallel_signal_probe root
+  | supervisor ->
+      let pid_paths = List.init 8 (fun index ->
+          Filename.concat root (Printf.sprintf "child-%d.pid" index)) in
+      List.iter wait_for_file pid_paths;
+      Unix.kill supervisor Sys.sigterm;
+      let _, status = Unix.waitpid [] supervisor in
+      assert_equal (Unix.WEXITED 143) status;
+      List.iter (fun path -> assert_group_absent (int_of_string (read path))) pid_paths;
+      let artifact_root = read (Filename.concat root "artifact-root") in
+      assert_bool "parallel signal cleanup removed root" (not (Sys.file_exists artifact_root))
+
+let test_handler_restoration _ = with_temp @@ fun root ->
+  match Unix.fork () with
+  | 0 ->
+      let seen = ref false in
+      let prior = Sys.signal Sys.sighup (Sys.Signal_handle (fun _ -> seen := true)) in
+      let fixture = fixture root in
+      let plan = prepare fixture ["case.pascard", "exit 0"] in
+      let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+      ignore (D2.Run.release run);
+      Unix.kill (Unix.getpid ()) Sys.sighup;
+      ignore (Unix.select [] [] [] 0.02);
+      ignore (Sys.set_signal Sys.sighup prior);
+      Unix._exit (if !seen then 0 else 87)
+  | child ->
+      let _, status = Unix.waitpid [] child in
+      assert_equal (Unix.WEXITED 0) status
+
+let run_preblocked_signal_probe root =
+  ignore (Unix.sigprocmask Unix.SIG_BLOCK [Sys.sigterm]);
+  let fixture = fixture root in
+  let pid_path = Filename.concat root "child.pid" in
+  let plan = prepare fixture ["case.pascard", "hold " ^ pid_path ^ " ignore"] in
+  write (Filename.concat root "artifact-root") (D1.artifact_root plan);
+  let result = D2.execute_with ~policy:(policy ~wall:2.0 ()) plan in
+  let mask = Unix.sigprocmask Unix.SIG_BLOCK [] in
+  write (Filename.concat root "restored-mask")
+    (if List.mem Sys.sigterm mask then "blocked" else "unblocked");
+  match result with
+  | Error value ->
+      (match D2.normalized_exit value with Some status -> Unix._exit status | None -> Unix._exit 89)
+  | Ok _ -> Unix._exit 88
+
+let test_preblocked_signal_is_normalized_and_mask_restored _ = with_temp @@ fun root ->
+  match Unix.fork () with
+  | 0 -> run_preblocked_signal_probe root
+  | supervisor ->
+      let pid_path = Filename.concat root "child.pid" in
+      wait_for_file pid_path;
+      Unix.kill supervisor Sys.sigterm;
+      let _, status = Unix.waitpid [] supervisor in
+      assert_equal (Unix.WEXITED 143) status;
+      assert_equal "blocked" (read (Filename.concat root "restored-mask"));
+      assert_group_absent (int_of_string (read pid_path));
+      let artifact_root = read (Filename.concat root "artifact-root") in
+      assert_bool "preblocked signal cleanup removed root"
+        (not (Sys.file_exists artifact_root))
+
+let test_execute_after_domain_spawn _ =
+  let domain = Domain.spawn (fun () -> 42) in
+  assert_equal 42 (Domain.join domain);
+  with_temp @@ fun root ->
+  let _, run, observation = observation_for root "exit 0" in
+  assert_equal (D2.Exited 0) (D2.Observation.status observation);
+  ignore (D2.Run.release run)
+
+let suite =
+  "driver-d2" >::: [
+    "public surface exists" >:: test_public_surface_exists;
+    "success bytes outputs and release" >:: test_success_bytes_outputs_and_release;
+    "exit policy dominates output" >:: test_exit_policy_dominates_output;
+    "raw non-UTF8 capture" >:: test_raw_non_utf8_capture;
+    "output caps" >:: test_output_caps;
+    "timeout cooperative TERM" >:: timeout_case "cooperate";
+    "timeout TERM ignoring KILL" >:: timeout_case "ignore";
+    "descendant outlives child" >:: test_descendant_outlives_child;
+    "parallel jobs preserve order" >:: test_parallel_jobs_preserve_order;
+    "jobs bounds" >:: test_jobs_bounds;
+    "exact argv no shell" >:: test_exact_argv_no_shell;
+    "cwd stdin and session identity" >:: test_cwd_stdin_and_session_identity;
+    "child signal is evidence error" >:: test_child_signal_is_evidence_error;
+    "empty plan and policy bounds" >:: test_empty_plan_and_policy_bounds;
+    "spawn and setup faults" >:: test_spawn_and_child_setup_faults;
+    "poll faults" >:: test_poll_faults;
+    "early failure kills descendants" >::
+      test_early_supervisor_failure_cleans_spawned_descendants;
+    "plan double claim" >:: test_plan_double_claim;
+    "release detects output replacement" >:: test_release_detects_output_replacement;
+    "release identity and residue guards" >:: test_release_identity_and_residue_guards;
+    "unsafe outputs fail closed" >:: test_unexpected_and_symlink_outputs_fail_closed;
+    "SIGHUP normalization" >:: signal_probe_test Sys.sighup 129;
+    "SIGINT normalization" >:: signal_probe_test Sys.sigint 130;
+    "SIGTERM normalization" >:: signal_probe_test Sys.sigterm 143;
+    "signal before claim" >:: hook_signal_test Before_claim;
+    "signal after claim" >:: hook_signal_test After_claim;
+    "signal before spawn" >:: hook_signal_test Before_spawn;
+    "signal after spawn" >:: hook_signal_test After_spawn;
+    "signal before layout capture" >:: hook_signal_test Before_layout;
+    "parallel signal cleanup" >:: test_parallel_signal_cleanup;
+    "handler restoration" >:: test_handler_restoration;
+    "preblocked signal normalization and restore" >::
+      test_preblocked_signal_is_normalized_and_mask_restored;
+    "execute after Domain.spawn" >:: test_execute_after_domain_spawn;
+  ]
+
+let () = run_test_tt_main suite

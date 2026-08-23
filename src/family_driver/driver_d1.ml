@@ -37,8 +37,27 @@ module Production_authority = struct
         Some Driver_d1_core.Private_output
     | _ -> None
 
+  let artifact_kind = function
+    | R1.Uplc -> Driver_d1_core.Uplc
+    | R1.Compact_uplc -> Driver_d1_core.Compact_uplc
+    | R1.Source_map -> Driver_d1_core.Source_map
+    | R1.Fingerprint -> Driver_d1_core.Fingerprint
+    | R1.Blueprint -> Driver_d1_core.Blueprint
+    | R1.Flat -> Driver_d1_core.Flat
+    | R1.Double_cbor -> Driver_d1_core.Double_cbor
+
+  let slot_output_kind slot =
+    match R1.Slot.direction slot with
+    | R1.Output (R1.Artifact_output kind) -> Some (artifact_kind kind)
+    | R1.Input _ -> None
+
   let slot_cardinality = R1.Slot.exact_cardinality
   let output_leaf = R1.Slot.output_leaf
+  let classify_exit authority status =
+    match R1.Exit_policy.classify (R1.exit_policy authority) status with
+    | R1.Success -> Driver_d1_core.Success
+    | R1.Controlled_reject -> Driver_d1_core.Controlled_reject
+    | R1.Evidence_error -> Driver_d1_core.Evidence_error
   let executable_token authority = R1.Template.executable_token (R1.template authority)
   let option_of_result = function Ok value -> Some value | Error _ -> None
   let case_source_binding slot path = option_of_result (R1.Binding.case_source slot ~absolute_path:path)
@@ -58,6 +77,34 @@ module Core = Driver_d1_core.Make (Production_authority)
 
 type error = Core.error
 
+type artifact_kind = R1.artifact_kind =
+  | Uplc
+  | Compact_uplc
+  | Source_map
+  | Fingerprint
+  | Blueprint
+  | Flat
+  | Double_cbor
+
+type exit_disposition = R1.exit_disposition =
+  | Success
+  | Controlled_reject
+  | Evidence_error
+
+let public_artifact_kind = function
+  | Driver_d1_core.Uplc -> Uplc
+  | Driver_d1_core.Compact_uplc -> Compact_uplc
+  | Driver_d1_core.Source_map -> Source_map
+  | Driver_d1_core.Fingerprint -> Fingerprint
+  | Driver_d1_core.Blueprint -> Blueprint
+  | Driver_d1_core.Flat -> Flat
+  | Driver_d1_core.Double_cbor -> Double_cbor
+
+let public_disposition = function
+  | Driver_d1_core.Success -> Success
+  | Driver_d1_core.Controlled_reject -> Controlled_reject
+  | Driver_d1_core.Evidence_error -> Evidence_error
+
 module Entry = struct
   type t = Core.entry
   let route_id = Core.entry_route_id
@@ -66,12 +113,19 @@ module Entry = struct
   let route_profile_id = Core.entry_profile_id
   let argv = Core.entry_argv
   let logical_source = Core.entry_logical_source
+  let artifact_directory = Core.entry_artifact_directory
+  let outputs entry =
+    Core.entry_outputs entry
+    |> Array.map (fun (kind, path) -> (public_artifact_kind kind, path))
+  let classify_exit entry status =
+    Core.entry_classify_exit entry status |> public_disposition
 end
 
 module Plan = struct
   type t = Core.plan
   let entries = Core.entries
   let artifact_root = Core.artifact_root
+  let invocation_directory = Core.invocation_directory
   let revalidate = Core.revalidate
   let release_unstarted = Core.release_unstarted
 end

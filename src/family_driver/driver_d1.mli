@@ -1,3 +1,17 @@
+type artifact_kind = Cabol_family_evidence.Route_profile_d1.artifact_kind =
+  | Uplc
+  | Compact_uplc
+  | Source_map
+  | Fingerprint
+  | Blueprint
+  | Flat
+  | Double_cbor
+
+type exit_disposition = Cabol_family_evidence.Route_profile_d1.exit_disposition =
+  | Success
+  | Controlled_reject
+  | Evidence_error
+
 module Entry : sig
   type t
 
@@ -9,6 +23,12 @@ module Entry : sig
   (* Returns a defensive copy of the complete accepted argv. The executable
      token is the absolute path resolved from the captured invocation context. *)
   val logical_source : t -> string
+  (* The private directory reserved by D1 for this route. *)
+  val artifact_directory : t -> string
+  (* Returns a defensive copy of the accepted typed output destinations. *)
+  val outputs : t -> (artifact_kind * string) array
+  (* Applies only the accepted R1 exit policy. It does not parse output. *)
+  val classify_exit : t -> int -> exit_disposition
 end
 
 type error
@@ -18,6 +38,8 @@ module Plan : sig
 
   val entries : t -> Entry.t list
   val artifact_root : t -> string
+  (* The absolute initial invocation directory captured by [prepare]. *)
+  val invocation_directory : t -> string
   val revalidate : t -> (unit, error) result
   (* Rejects sequential changes to the captured manifest, inputs, source
      inventory, or private empty layout. This check does not prove freedom

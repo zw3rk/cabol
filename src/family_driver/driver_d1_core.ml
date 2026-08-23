@@ -8,6 +8,16 @@ let max_path_depth = 64
 
 type case_class = [ `Positive | `Negative | `Invalid ]
 type slot_kind = Case_source | Root_relative_file | Whole_tokens | Private_output
+type artifact_kind =
+  | Uplc
+  | Compact_uplc
+  | Source_map
+  | Fingerprint
+  | Blueprint
+  | Flat
+  | Double_cbor
+
+type exit_disposition = Success | Controlled_reject | Evidence_error
 
 type root_id = Root_id of string
 type case_id = Case_id of string
@@ -35,8 +45,10 @@ module type AUTHORITY = sig
   val profile_digest : authority -> string
   val slot_id : slot -> slot_id option
   val slot_kind : slot -> slot_kind option
+  val slot_output_kind : slot -> artifact_kind option
   val slot_cardinality : slot -> int
   val output_leaf : slot -> string option
+  val classify_exit : authority -> int -> exit_disposition
   val executable_token : authority -> string
   val case_source_binding : slot -> string -> binding option
   val root_file_binding : slot -> string -> binding option
@@ -768,6 +780,7 @@ let no_hooks = {
 
 module Make (A : AUTHORITY) = struct
   type nonrec error = error
+  type nonrec artifact_kind = artifact_kind
   let error_code = error_code
   let error_location = error_location
   let error_message = error_message
@@ -783,6 +796,8 @@ module Make (A : AUTHORITY) = struct
     entry_resolved_executable : string;
     entry_argv : string array;
     entry_logical_source : string;
+    entry_artifact_directory : string;
+    entry_outputs : (artifact_kind * string) array;
   }
 
   type plan = {
@@ -794,6 +809,7 @@ module Make (A : AUTHORITY) = struct
     file_snapshots : snapshot list;
     discover_roots : root list;
     expected_inventory : (root_id * string list) list;
+    invocation_directory : string;
     hooks : hooks;
     mutable released : bool;
   }
@@ -1134,6 +1150,16 @@ module Make (A : AUTHORITY) = struct
                     else if kind <> Whole_tokens && cardinality <> 1 then
                       error "invalid-profile-cardinality" route_text (slot_id_text slot_id)
                     else
+                      let* () = match kind, A.slot_output_kind slot with
+                        | Private_output, Some _ -> Ok ()
+                        | Private_output, None ->
+                            error "invalid-profile-slot-contract" route_text
+                              "output slot has no artifact kind"
+                        | (Case_source | Root_relative_file | Whole_tokens), None -> Ok ()
+                        | (Case_source | Root_relative_file | Whole_tokens), Some _ ->
+                            error "invalid-profile-slot-contract" route_text
+                              "input slot has an output artifact kind"
+                      in
                       let* () = match kind with
                         | Private_output ->
                             (match A.output_leaf slot with
@@ -1154,9 +1180,11 @@ module Make (A : AUTHORITY) = struct
               let* () = validate_slots 0 in
               let route_files = List.filter (fun item -> item.file_route_id = route.route_id) manifest.file_bindings in
               let route_args = List.filter (fun item -> item.arg_route_id = route.route_id) manifest.arg_bindings in
-              let* bindings =
-                let rec slot_bindings index reversed =
-                  if index = Array.length slots then Ok (Array.of_list (List.rev reversed))
+              let* (bindings, outputs) =
+                let rec slot_bindings index reversed_bindings reversed_outputs =
+                  if index = Array.length slots then
+                    Ok (Array.of_list (List.rev reversed_bindings),
+                        Array.of_list (List.rev reversed_outputs))
                   else
                     let slot = slots.(index) in
                     let* slot_id = match A.slot_id slot with
@@ -1164,14 +1192,14 @@ module Make (A : AUTHORITY) = struct
                       | None -> error "invalid-profile-slot-id" route_text "accepted profile has an invalid slot ID" in
                     let slot_text = slot_id_text slot_id in
                     let fail code detail = error code (route_text ^ "." ^ slot_text) detail in
-                    let* binding =
+                    let* (binding, output) =
                       match A.slot_kind slot with
                       | None -> fail "invalid-profile-slot-contract" "unsupported direction/path-policy pair"
                       | Some Case_source ->
                           if List.exists (fun item -> item.file_slot_id = slot_id) route_files
                              || List.exists (fun item -> item.arg_slot_id = slot_id) route_args
                           then fail "unexpected-binding" "case source is derived from the case"
-                          else (match A.case_source_binding slot source_path with Some value -> Ok value | None -> fail "binding-rejected" source_path)
+                          else (match A.case_source_binding slot source_path with Some value -> Ok (value, None) | None -> fail "binding-rejected" source_path)
                       | Some Root_relative_file ->
                           let matches = List.filter (fun item -> item.file_slot_id = slot_id) route_files in
                           if List.length matches <> A.slot_cardinality slot then fail "binding-cardinality" "wrong file binding cardinality"
@@ -1180,7 +1208,7 @@ module Make (A : AUTHORITY) = struct
                               | [item] ->
                                   let root = Option.get (find_root manifest item.input_root_id) in
                                   let path = Filename.concat root.physical_path item.input_relative in
-                                  (match A.root_file_binding slot path with Some value -> Ok value | None -> fail "binding-rejected" path)
+                                  (match A.root_file_binding slot path with Some value -> Ok (value, None) | None -> fail "binding-rejected" path)
                               | _ -> fail "unsupported-file-cardinality" "file slot cardinality must be one")
                       | Some Whole_tokens ->
                           if List.exists (fun item -> item.file_slot_id = slot_id) route_files then fail "unexpected-binding" "file supplied for token slot"
@@ -1193,7 +1221,7 @@ module Make (A : AUTHORITY) = struct
                                          matches (List.init expected Fun.id))
                             then fail "binding-cardinality" "wrong argument ordinals"
                             else let tokens = Array.of_list (List.map (fun item -> item.token) matches) in
-                              (match A.whole_tokens_binding slot tokens with Some value -> Ok value | None -> fail "binding-rejected" "whole tokens rejected")
+                              (match A.whole_tokens_binding slot tokens with Some value -> Ok (value, None) | None -> fail "binding-rejected" "whole tokens rejected")
                       | Some Private_output ->
                           if List.exists (fun item -> item.file_slot_id = slot_id) route_files
                              || List.exists (fun item -> item.arg_slot_id = slot_id) route_args
@@ -1203,11 +1231,15 @@ module Make (A : AUTHORITY) = struct
                               | Some leaf when not (canonical_relative_path leaf) || String.contains leaf '/' -> fail "invalid-output-leaf" leaf
                               | Some leaf ->
                                   let path = Filename.concat route_dir leaf in
-                                  (match A.private_output_binding slot path with Some value -> Ok value | None -> fail "binding-rejected" path))
+                                  (match A.private_output_binding slot path, A.slot_output_kind slot with
+                                   | Some value, Some kind -> Ok (value, Some (kind, path))
+                                   | Some _, None -> fail "invalid-profile-slot-contract" "output slot has no artifact kind"
+                                   | None, _ -> fail "binding-rejected" path))
                     in
-                    slot_bindings (index + 1) (binding :: reversed)
+                    slot_bindings (index + 1) (binding :: reversed_bindings)
+                      (match output with None -> reversed_outputs | Some output -> output :: reversed_outputs)
                 in
-                slot_bindings 0 []
+                slot_bindings 0 [] []
               in
               let consumed_file item = Hashtbl.mem known_slots item.file_slot_id in
               let consumed_arg item = Hashtbl.mem known_slots item.arg_slot_id in
@@ -1234,7 +1266,9 @@ module Make (A : AUTHORITY) = struct
                                   entry_bare_argv=bare_argv;
                                   entry_resolved_executable=executable;
                                   entry_argv=argv;
-                                  entry_logical_source=root_id_text case.discover_root_id ^ ":" ^ case.source_relative } in
+                                  entry_logical_source=root_id_text case.discover_root_id ^ ":" ^ case.source_relative;
+                                  entry_artifact_directory=route_dir;
+                                  entry_outputs=outputs } in
                     build (entry :: accumulated) rest
         in
         build [] manifest.routes
@@ -1245,7 +1279,8 @@ module Make (A : AUTHORITY) = struct
           let plan = { plan_entries=entries; artifact_root; root_identity; route_identities;
                        manifest_snapshot; file_snapshots;
                        discover_roots=List.filter (fun root -> match root.root_kind with Discover _ -> true | Input -> false) manifest.roots;
-                       expected_inventory=inventories; hooks; released=false } in
+                       expected_inventory=inventories; invocation_directory=cwd;
+                       hooks; released=false } in
           (match validate_plan plan with
            | Ok () -> Ok plan
            | Error primary -> cleanup primary)
@@ -1266,6 +1301,10 @@ module Make (A : AUTHORITY) = struct
   let entry_profile_id entry = entry.entry_profile_id
   let entry_argv entry = Array.copy entry.entry_argv
   let entry_logical_source entry = entry.entry_logical_source
+  let entry_artifact_directory entry = entry.entry_artifact_directory
+  let entry_outputs entry = Array.copy entry.entry_outputs
+  let entry_classify_exit entry status = A.classify_exit entry.entry_accepted_authority status
+  let invocation_directory plan = plan.invocation_directory
 
   let revalidate plan =
     if plan.released then error "plan-released" "artifact-root" "plan was released"

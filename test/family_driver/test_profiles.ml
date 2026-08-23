@@ -7,6 +7,7 @@ type profile_id = Profile_id of string
 type slot = {
   id : string;
   kind : Core.slot_kind option;
+  output_kind : Core.artifact_kind option;
   cardinality : int;
   leaf : string option;
 }
@@ -21,23 +22,29 @@ type authority = {
   template : template_token array;
   executable : string;
   digest : string;
+  exits : (int * Core.exit_disposition) list;
 }
 
 type binding = { slot : slot; values : string array }
 type invocation = string array
 
-let source id = { id; kind=Some Core.Case_source; cardinality=1; leaf=None }
-let file id = { id; kind=Some Core.Root_relative_file; cardinality=1; leaf=None }
-let args id count = { id; kind=Some Core.Whole_tokens; cardinality=count; leaf=None }
-let output id leaf = { id; kind=Some Core.Private_output; cardinality=1; leaf=Some leaf }
+let source id = { id; kind=Some Core.Case_source; output_kind=None; cardinality=1; leaf=None }
+let file id = { id; kind=Some Core.Root_relative_file; output_kind=None; cardinality=1; leaf=None }
+let args id count = { id; kind=Some Core.Whole_tokens; output_kind=None; cardinality=count; leaf=None }
+let output ?(kind=Core.Uplc) id leaf =
+  { id; kind=Some Core.Private_output; output_kind=Some kind;
+    cardinality=1; leaf=Some leaf }
+
+let exits =
+  [ 0, Core.Success; 1, Core.Controlled_reject; 2, Core.Evidence_error ]
 
 let compile =
   let source = source "source" and uplc = output "uplc" "contract.uplc"
-  and map = output "map" "contract.uplc.map" in
+  and map = output ~kind:Core.Source_map "map" "contract.uplc.map" in
   { id=Profile_id "test.compile"; suffix=".pascard";
     cases=[`Positive; `Negative; `Invalid]; slots=[|source; uplc; map|];
     executable="tool";
-    digest=String.make 64 '1';
+    digest=String.make 64 '1'; exits;
     template=[|Fixed "tool"; Fixed "contract"; Fixed "compile";
               Fixed "--validator"; Fixed "Vesting"; Fixed "--source";
               Bound "source"; Fixed "--out"; Bound "uplc";
@@ -47,7 +54,7 @@ let flagship =
   let source = source "source" and uplc = output "uplc" "flagship.uplc" in
   { id=Profile_id "test.flagship"; suffix=".karda";
     cases=[`Positive; `Negative]; slots=[|source; uplc|]; executable="tool";
-    digest=String.make 64 '2';
+    digest=String.make 64 '2'; exits;
     template=[|Fixed "tool"; Fixed "compile"; Fixed "--flagship";
               Fixed "fc03"; Bound "source"; Fixed "-o"; Bound "uplc"|] }
 
@@ -55,7 +62,7 @@ let native =
   let source = source "source" and fixture = file "fixture" in
   { id=Profile_id "test.native"; suffix=".clog";
     cases=[`Positive; `Negative]; slots=[|source; fixture|]; executable="tool";
-    digest=String.make 64 '3';
+    digest=String.make 64 '3'; exits;
     template=[|Fixed "tool"; Fixed "--native"; Fixed "bounded-auth";
               Fixed "eval"; Bound "source"; Fixed "--fixture";
               Bound "fixture"|] }
@@ -64,13 +71,13 @@ let arguments =
   let source = source "source" and arguments = args "arguments" 2 in
   { id=Profile_id "test.arguments"; suffix=".abas";
     cases=[`Positive]; slots=[|source; arguments|]; executable="tool";
-    digest=String.make 64 '4';
+    digest=String.make 64 '4'; exits;
     template=[|Fixed "tool"; Fixed "program"; Fixed "check"; Bound "source";
               Fixed "--argument"; Bound "arguments"|] }
 
 let simple_profile id digest slots template =
   { id=Profile_id id; suffix=".pascard"; cases=[`Positive]; slots;
-    template; executable="tool"; digest }
+    template; executable="tool"; digest; exits }
 
 let collision =
   let source = source "source" and left = output "left" "same.uplc"
@@ -103,6 +110,12 @@ let bad_leaf =
   simple_profile "test.bad-leaf" (String.make 64 '9') [|source; output|]
     [|Fixed "tool"; Bound "source"; Bound "uplc"|]
 
+let bad_output_kind =
+  let source = source "source" in
+  let output = { (output "uplc" "out.uplc") with output_kind=None } in
+  simple_profile "test.bad-output-kind" (String.make 64 'd') [|source; output|]
+    [|Fixed "tool"; Bound "source"; Bound "uplc"|]
+
 let bad_digest =
   let source = source "source" in
   simple_profile "test.bad-digest" "not-a-sha256" [|source|]
@@ -120,7 +133,7 @@ let duplicate_slot =
 
 let profiles = [compile; flagship; native; arguments; collision; bad_contract;
                 bad_slot_id; bad_cardinality; bad_leaf; bad_digest;
-                bad_argv_nul; duplicate_slot; zero_cardinality]
+                bad_argv_nul; duplicate_slot; zero_cardinality; bad_output_kind]
 
 module Authority = struct
   type nonrec profile_id = profile_id
@@ -148,8 +161,13 @@ module Authority = struct
     Core.require_slot_id "invalid-profile-slot-id" "profile.slot" slot.id
     |> Result.to_option
   let slot_kind (slot : slot) = slot.kind
+  let slot_output_kind (slot : slot) = slot.output_kind
   let slot_cardinality (slot : slot) = slot.cardinality
   let output_leaf (slot : slot) = slot.leaf
+  let classify_exit profile status =
+    match List.assoc_opt status profile.exits with
+    | Some value -> value
+    | None -> Core.Evidence_error
   let executable_token profile = profile.executable
 
   let bind expected slot values =
@@ -184,3 +202,32 @@ module Authority = struct
 end
 
 module Driver = Core.Make (Authority)
+
+module D1 = struct
+  type artifact_kind = Core.artifact_kind
+  type exit_disposition = Core.exit_disposition =
+    | Success
+    | Controlled_reject
+    | Evidence_error
+  type error = Driver.error
+
+  module Entry = struct
+    type t = Driver.entry
+    let route_id = Driver.entry_route_id
+    let argv = Driver.entry_argv
+    let artifact_directory = Driver.entry_artifact_directory
+    let outputs = Driver.entry_outputs
+    let classify_exit = Driver.entry_classify_exit
+  end
+
+  module Plan = struct
+    type t = Driver.plan
+    let entries = Driver.entries
+    let artifact_root = Driver.artifact_root
+    let invocation_directory = Driver.invocation_directory
+    let revalidate = Driver.revalidate
+  end
+
+  let error_code = Driver.error_code
+  let error_message = Driver.error_message
+end

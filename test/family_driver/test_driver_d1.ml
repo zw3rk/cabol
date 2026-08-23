@@ -529,6 +529,7 @@ let test_profile_contract_errors _ =
   mutation "invalid-profile-cardinality" "test.bad-cardinality";
   mutation "invalid-profile-cardinality" "test.zero-cardinality";
   mutation "invalid-output-leaf" "test.bad-leaf";
+  mutation "invalid-profile-slot-contract" "test.bad-output-kind";
   mutation "invalid-profile-digest" "test.bad-digest";
   mutation "nul-argv-token" "test.bad-argv-nul";
   mutation "duplicate-profile-slot" "test.duplicate-slot"
@@ -1027,6 +1028,25 @@ let test_no_legacy_artifact_path _ = with_temp @@ fun root ->
         (not (List.mem forbidden tokens));
       ignore (Driver.release_unstarted plan)
 
+let test_execution_views_are_authority_derived _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  write (Filename.concat fixture.discover "ok.pascard") "program";
+  match prepare fixture (basic_records "ok.pascard") with
+  | Error value -> assert_failure (Driver.error_message value)
+  | Ok plan ->
+      assert_equal fixture.root (Driver.invocation_directory plan);
+      let entry = List.hd (Driver.entries plan) in
+      let route_dir = Filename.concat (Driver.artifact_root plan) "r1" in
+      assert_equal route_dir (Driver.entry_artifact_directory entry);
+      assert_equal
+        [ (Core.Uplc, Filename.concat route_dir "contract.uplc");
+          (Core.Source_map, Filename.concat route_dir "contract.uplc.map") ]
+        (Array.to_list (Driver.entry_outputs entry));
+      assert_equal Core.Success (Driver.entry_classify_exit entry 0);
+      assert_equal Core.Controlled_reject (Driver.entry_classify_exit entry 1);
+      assert_equal Core.Evidence_error (Driver.entry_classify_exit entry 7);
+      ignore (Driver.release_unstarted plan)
+
 let suite =
   "driver-d1" >::: [
     "private core seam exists" >:: test_core_seam_exists;
@@ -1086,6 +1106,7 @@ let suite =
     "matching device node" >:: test_matching_device_node;
     "unexpected artifact symlink" >:: test_unexpected_artifact_symlink;
     "no legacy artifact path" >:: test_no_legacy_artifact_path;
+    "execution views are authority derived" >:: test_execution_views_are_authority_derived;
   ]
 
 let () = run_test_tt_main suite

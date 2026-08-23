@@ -1,0 +1,145 @@
+external process_group : unit -> int = "cabol_family_driver_process_group"
+external session_id : unit -> int = "cabol_family_driver_session_id"
+
+let find_after flag =
+  let rec loop index =
+    if index + 1 >= Array.length Sys.argv then None
+    else if String.equal Sys.argv.(index) flag then Some Sys.argv.(index + 1)
+    else loop (index + 1)
+  in
+  loop 1
+
+let read_file path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in channel) (fun () ->
+      really_input_string channel (in_channel_length channel))
+
+let write_file path contents =
+  let channel = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out channel) (fun () ->
+      output_string channel contents)
+
+let write_repeated channel character count =
+  let chunk = Bytes.make 4096 character in
+  let rec loop remaining =
+    if remaining > 0 then begin
+      let amount = min remaining (Bytes.length chunk) in
+      output channel chunk 0 amount;
+      flush channel;
+      loop (remaining - amount)
+    end
+  in
+  loop count
+
+let sleep_seconds seconds =
+  let rec loop remaining =
+    if remaining > 0.0 then
+      let started = Unix.gettimeofday () in
+      try ignore (Unix.select [] [] [] remaining) with
+      | Unix.Unix_error (Unix.EINTR, _, _) ->
+          loop (remaining -. (Unix.gettimeofday () -. started))
+  in
+  loop seconds
+
+let wait_for_count directory expected =
+  let deadline = Unix.gettimeofday () +. 5.0 in
+  let rec loop () =
+    let count = Array.length (Sys.readdir directory) in
+    if count >= expected then ()
+    else if Unix.gettimeofday () >= deadline then Unix._exit 98
+    else begin sleep_seconds 0.01; loop () end
+  in
+  loop ()
+
+let create_outputs () =
+  Option.iter (fun path -> write_file path "(program 1.1.0 (con unit))\n")
+    (find_after "--out");
+  Option.iter (fun path -> write_file path "{\"version\":1}\n")
+    (find_after "--map")
+
+let words value =
+  value |> String.trim |> String.split_on_char ' '
+  |> List.filter (fun word -> not (String.equal word ""))
+
+let int value = try int_of_string value with Failure _ -> Unix._exit 97
+
+let run command =
+  match words command with
+  | ["success"] ->
+      output_char stdout '\000';
+      output_char stdout '\255';
+      flush stdout;
+      create_outputs ();
+      0
+  | ["exit"; status] ->
+      output_string stdout "misleading-success\n";
+      flush stdout;
+      int status
+  | ["raw"] ->
+      output_char stdout '\000';
+      output_char stdout '\255';
+      output_char stderr '\254';
+      flush stdout;
+      flush stderr;
+      0
+  | ["emit-stdout"; count] -> write_repeated stdout 'o' (int count); 0
+  | ["emit-stderr"; count] -> write_repeated stderr 'e' (int count); 0
+  | ["emit-both"; left; right] ->
+      write_repeated stdout 'o' (int left);
+      write_repeated stderr 'e' (int right);
+      0
+  | ["sleep"; milliseconds] ->
+      sleep_seconds (float (int milliseconds) /. 1000.0);
+      0
+  | ["hold"; pid_path; mode] ->
+      write_file pid_path (string_of_int (Unix.getpid ()));
+      if String.equal mode "ignore" then
+        ignore (Sys.set_signal Sys.sigterm Sys.Signal_ignore)
+      else
+        ignore (Sys.set_signal Sys.sigterm
+                  (Sys.Signal_handle (fun _ -> Unix._exit 0)));
+      while true do sleep_seconds 1.0 done
+  | ["grandchild"; pid_path] ->
+      write_file pid_path (string_of_int (Unix.getpid ()));
+      (match Unix.fork () with
+       | 0 -> while true do sleep_seconds 1.0 done
+       | _ -> 0)
+  | ["barrier"; directory; count; name] ->
+      write_file (Filename.concat directory name) "ready";
+      wait_for_count directory (int count);
+      0
+  | ["argv"] ->
+      Array.iteri (fun index token ->
+          if index > 0 then output_char stdout '\000';
+          output_string stdout token) Sys.argv;
+      flush stdout;
+      0
+  | ["cwd"] -> output_string stdout (Unix.getcwd ()); flush stdout; 0
+  | ["stdin-eof"] ->
+      let buffer = Bytes.create 1 in
+      let count = Unix.read Unix.stdin buffer 0 1 in
+      output_string stdout (string_of_int count);
+      flush stdout;
+      0
+  | ["identity"] ->
+      Printf.fprintf stdout "%d %d %d" (Unix.getpid ()) (process_group ()) (session_id ());
+      flush stdout;
+      0
+  | ["self-term"] ->
+      Unix.kill (Unix.getpid ()) Sys.sigterm;
+      sleep_seconds 1.0;
+      94
+  | ["unexpected"] ->
+      let route = find_after "--out" |> Option.get |> Filename.dirname in
+      write_file (Filename.concat route "undeclared.tmp") "residue";
+      0
+  | ["symlink-output"] ->
+      let path = find_after "--out" |> Option.get in
+      Unix.symlink "/dev/null" path;
+      0
+  | _ -> 96
+
+let () =
+  match find_after "--source" with
+  | None -> Unix._exit 95
+  | Some source -> Unix._exit (run (read_file source))
