@@ -183,7 +183,23 @@ Status markers:
   upstream-oracle differential, a killed semantic mutant, and the exact
   bounded 24-case profile/cap matrix. Those finite tests are not a universal
   equivalence proof, so explicit user approval is still required. Installed-
-  API narrowing approval is separate.
+  API narrowing approval is separate. `527b1047`, `4597858e`, and `e45b22bf`
+  now supply the reviewed qualification substrate: an exact generated
+  24-source census (25 builtins, eight term forms, 34 coverage cells), 34 base
+  upstream-CEK exec/prop differentials, 12 live legacy-list profile cells,
+  13 named semantic-mutant families, and a sealed 24-row product matrix. A
+  cleared trust review confirms that the public gates cannot be bypassed with
+  a spoofed recursive `MAKE`, all legacy-profile consumers share one
+  non-vacuous production transformer, the census derives each fixture row
+  from generated UPLC, and mutation accepts only exit 1 with the exact first
+  named Lean theorem failure. The no-Lake qualification, matrix, and census
+  gates pass. The 43,200-second product watchdog is an independent
+  fail-closed global bound; the matrix's 1,200/3,600-second values remain
+  per-Lake-command limits. The direct semantic build reached green content
+  for all 34+12 cells and a direct replay killed all 13 mutants, but the first
+  official semantic Make run timed out in Nix setup before Lean. The official
+  semantic gate, official mutation gate, and real 24-project product matrix
+  have not yet passed and are not claimed. This row remains open.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
   UPLC and sourcemap goldens. Codegen now resolves source names through an
@@ -585,7 +601,24 @@ Status markers:
   accepted S-02 canonical-Spending substrate, and remains a separate additive
   slice. Two-producer coherence here means two cooperating producers for the
   same canonical UPLC/map pair; it does not claim single-versus-pair or
-  overlapping-pair coherence.
+  overlapping-pair coherence. The controller G07S substrate landed in
+  `01061243` and its cleared-review hardening in `ebcc2d5b`. It provides one
+  shared C11 implementation behind `Secure_os`, shell-free contained argv
+  execution, and descriptor-pinned publication primitives; D2 and D3 now use
+  that same implementation. The hardened focused suites pass 10/10, 12/12,
+  and 12/12; D1 passes 58/58, D2 45/45, D3 23/23, the backend and install
+  gates pass, and fresh bytecode/native clients plus non-vacuous installed
+  object scans expose no private core, test factory, or duplicate legacy C
+  symbol. Strict C11 syntax and Clang analysis pass. A cleared security review
+  verifies lock-inode validation before mutation, no-follow/nonblocking FIFO
+  handling, post-lock identity, typed cleanup-fault propagation, and the
+  raw-NUL versus publication-canonical path split. One G07S contract issue
+  remains: the implementation supervises the initial process group, while the
+  work order and public API exclude only `setsid`. Explicit approval is needed
+  to state the exact boundary: a descendant that deliberately calls
+  `setpgid`, `setpgrp`, `setsid`, daemonizes, or otherwise leaves the initial
+  process group is outside the containment claim. G07A/G07B must not start
+  until that wording is accepted and the G07S tip is re-pinned.
 - [ ] **OX-G08 — FC00 honesty stamp.** Give the no-decision FC00 route a stamp
   that distinguishes a real purpose-gated residual from policies with
   business decisions; update CLI, receipts, and census evidence together.
@@ -794,6 +827,11 @@ packets can be prepared first.
   package/executable/version/default policy. Process containment, reported-
   failure rollback, and additive `--fixture` routes do not need this approval
   (OX-G07).
+- [ ] Confirm the exact G07 contained-process threat boundary: ordinary
+  descendants stay in and are supervised through the initial private process
+  group; deliberate `setpgid`, `setpgrp`, `setsid`, daemonization, or any
+  equivalent escape from that process group is outside the containment claim.
+  Cross-platform whole-session containment is not claimed (OX-G07).
 - [ ] For frontend LSPs, choose: (1) a conservative four-binary document-local
   beachhead, (2) FE-owned located route-aware semantic APIs and full parity,
   or (3) the documented multi-year deferment. Recommendation for an
