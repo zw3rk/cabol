@@ -18,7 +18,7 @@ datalist-null	term:Apply,term:Const,term:Force,term:Builtin,builtin:nullList
 datalist-tail	term:Apply,term:Const,term:Force,term:Builtin,builtin:tailList
 delay-force	term:Const,term:Delay,term:Force
 error	term:Error
-if-boolean	term:Apply,term:Const,term:Force,term:Builtin,builtin:ifThenElse
+if-boolean	term:Apply,term:Const,term:Force,term:Builtin,builtin:equalsInteger,builtin:ifThenElse
 integer-add	term:Apply,term:Const,term:Builtin,builtin:addInteger
 integer-equals	term:Apply,term:Const,term:Builtin,builtin:equalsInteger
 integer-less-than-equals	term:Apply,term:Const,term:Builtin,builtin:lessThanEqualsInteger

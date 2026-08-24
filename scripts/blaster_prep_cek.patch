@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1390 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1391 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -819,6 +819,7 @@ index ddbaa30..ebe6ed2 100644
 +  if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.IfThenElse && args.size == 3 then
 +    match (← cabolConstBoolOfValue? args[2]!) with
 +    | some cond =>
++        let cond ← if !cond.hasFVar && !cond.hasMVar && !cond.hasLooseBVars then whnf cond else pure cond
 +        match cabolBoolLit? cond with
 +        | some true => cabolCekNext remaining (cabolMkStateReturn stack args[1]!)
 +        | some false => cabolCekNext remaining (cabolMkStateReturn stack args[0]!)

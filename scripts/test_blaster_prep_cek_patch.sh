@@ -36,6 +36,7 @@ assert_contains '+            work := .run onTrue :: .run onFalse :: .join condi
 assert_contains '+            | onFalse :: onTrue :: remainingResults =>'
 assert_contains '+                results := cabolMkStateIte condition onTrue onFalse :: remainingResults'
 assert_contains '+    return .done (cabolMkDataCaseState dWhnf onConstr err1 err2 err3 err4)'
+assert_contains '+        let cond ← if !cond.hasFVar && !cond.hasMVar && !cond.hasLooseBVars then whnf cond else pure cond'
 
 # Linear CEK transitions use actions. The five remaining calls are scoped
 # symbolic Data branch bodies, which each enter the iterative evaluator.

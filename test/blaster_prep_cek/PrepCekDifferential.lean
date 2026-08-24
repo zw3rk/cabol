@@ -1,4 +1,5 @@
 import PlutusCore.UPLC
+import Lean
 
 namespace CabolBlaster.PrepCekDifferential
 
@@ -38,6 +39,31 @@ def uniPositive : Data := .I 7
 def uniWrong : Data := .B "integer"
 def unbPositive : Data := .B "bytes"
 def unbWrong : Data := .I 7
+
+open Lean Elab Command
+
+private def isClosedBoolIf (e : Expr) : Bool :=
+  if e.getAppFn.constName? == some ``PlutusCore.Bool.ifThenElse then
+    let args := e.getAppArgs
+    if args.size == 4 then
+      let cond := args[1]!
+      !cond.hasFVar && !cond.hasMVar && !cond.hasLooseBVars
+    else false
+  else false
+
+elab "#assert_no_closed_bool_if" n:ident : command => do
+  let env ← getEnv
+  let some ci := env.find? n.getId
+    | throwError "unknown declaration {n.getId}"
+  let some v := ci.value?
+    | throwError "declaration has no value"
+  let args := v.getAppArgs
+  if args.size != 3 then
+    throwError "expected applied structure constructor, got {args.size} arguments"
+  let prop := args[1]!
+  match prop.find? isClosedBoolIf with
+  | some _ => throwError "prepared prop retains a closed Bool.ifThenElse"
+  | none => pure ()
 
 #import_uplc programCore PlutusV3 textual "artifacts/prep_cek/core-lam-app-var-const.uplc"
 #prep_uplc appliedCore programCore noInputs 128
@@ -87,6 +113,7 @@ theorem cell_three_param_order_prop_eq_oracle :
 
 #import_uplc programIfBoolean PlutusV3 textual "artifacts/prep_cek/if-boolean.uplc"
 #prep_uplc appliedIfBoolean programIfBoolean noInputs 128
+#assert_no_closed_bool_if appliedIfBoolean
 
 theorem cell_if_boolean_exec_eq_oracle :
     appliedIfBoolean.exec () = directRunSteps programIfBoolean [] 128 := by
