@@ -53,10 +53,11 @@ added = "\n".join(
 print(len(re.findall(r"\bcabolRunCek\s+remaining\b", added)))
 PY
 )
-[[ "$transition_calls" == 9 ]] || fail "unexpected scoped CEK call count: $transition_calls"
-assert_contains '+              return some (← mkLetFVars #[continueNil, continueSingleton, continueDoubleton, continueMultiple] matched)'
-assert_contains '(mkApp2 continueSingleton tag field))'
-assert_contains '(mkApp3 continueDoubleton tag field second))'
-assert_contains '(mkApp5 continueMultiple tag field second third remainingFields))'
+[[ "$transition_calls" == 10 ]] || fail "unexpected scoped CEK call count: $transition_calls"
+assert_contains '+              return some (← mkLetFVars usedContinuations matched)'
+assert_contains '+                            (mkApp2 continueSingleton tag field)'
+assert_contains '+                                (mkApp3 continueDoubleton tag field second)'
+assert_contains '+                                (mkApp5 continueMultiple tag field second third remainingFields)'
+assert_contains '+        return some (← runKnownPair tag fields)'
 
 printf '✓ specialized CEK patch uses an explicit worklist trampoline\n'

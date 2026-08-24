@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1527 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1598 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -115,6 +115,20 @@ index ddbaa30..ebe6ed2 100644
 +  if cabolIsHead e ``Bool.true then some true
 +  else if cabolIsHead e ``Bool.false then some false
 +  else none
++
++partial def cabolInstantiateLambdaArgs? (fn : Expr) : List Expr → Option Expr
++  | [] => some fn
++  | arg :: rest =>
++      match fn with
++      | .lam _ _ body _ => cabolInstantiateLambdaArgs? (body.instantiate1 arg) rest
++      | _ => none
++
++partial def cabolLambdaBody? (fn : Expr) : Nat → Option Expr
++  | 0 => some fn
++  | Nat.succ remaining =>
++      match fn with
++      | .lam _ _ body _ => cabolLambdaBody? body remaining
++      | _ => none
 +
 +def cabolMkListNil (α : Expr) : Expr :=
 +  mkApp (mkConst ``List.nil [levelZero]) α
@@ -1199,6 +1213,33 @@ index ddbaa30..ebe6ed2 100644
 +      let singletonType ← inferType singletonContinuation
 +      let doubletonType ← inferType doubletonContinuation
 +      let multipleType ← inferType multipleContinuation
++      let runKnownPair (tag fields : Expr) : TermElabM Expr := do
++        let pair := cabolMkProd constType constType
++          (cabolMkConstInteger tag) (cabolMkConstDataList fields)
++        cabolRunCek remaining
++          (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++      let specializeGuardedAlternative?
++          (continuation : Expr) (arguments : Array Expr)
++          (tag fields : Expr) : TermElabM (Option Expr) := do
++        let some openBody := cabolLambdaBody? continuation arguments.size
++          | return none
++        if (cabolIte? openBody).isNone then
++          return none
++        let some selected := cabolInstantiateLambdaArgs? continuation arguments.toList
++          | return none
++        let selected ←
++          match cabolIte? selected with
++          | none => pure selected
++          | some (condition, onTrue, onFalse) => do
++              if condition.hasFVar || condition.hasMVar || condition.hasLooseBVars then
++                return none
++              let condition ← whnf condition
++              let some decision := cabolBoolLit? condition | return none
++              pure (if decision then onTrue else onFalse)
++        let selected ← whnf selected
++        if selected == cabolMkStateError then
++          return some selected
++        return some (← runKnownPair tag fields)
 +      Meta.withLetDecl `continueNil nilType nilContinuation fun continueNil =>
 +        Meta.withLetDecl `continueSingleton singletonType singletonContinuation fun continueSingleton =>
 +          Meta.withLetDecl `continueDoubleton doubletonType doubletonContinuation fun continueDoubleton =>
@@ -1215,26 +1256,56 @@ index ddbaa30..ebe6ed2 100644
 +                    return none
 +                  let tag ← cabolArg! body 0
 +                  match ← cabolListViewOf (← cabolArg! body 1) with
-+                  | .nil => return some (← mkLambdaFVars xs (mkApp continueNil tag))
++                  | .nil =>
++                      let fields := cabolMkListNil dataType
++                      let specialized? ← specializeGuardedAlternative? nilContinuation
++                        #[tag] tag fields
++                      let result := specialized?.getD (mkApp continueNil tag)
++                      return some (← mkLambdaFVars xs result)
 +                  | .cons field fields =>
 +                      match ← cabolListViewOf fields with
 +                      | .nil =>
-+                          return some (← mkLambdaFVars xs (mkApp2 continueSingleton tag field))
++                          let fields := cabolMkListCons dataType field
++                            (cabolMkListNil dataType)
++                          let specialized? ← specializeGuardedAlternative?
++                            singletonContinuation #[tag, field] tag fields
++                          let result := specialized?.getD
++                            (mkApp2 continueSingleton tag field)
++                          return some (← mkLambdaFVars xs result)
 +                      | .cons second rest =>
 +                          match ← cabolListViewOf rest with
 +                          | .nil =>
-+                              return some (← mkLambdaFVars xs
-+                                (mkApp3 continueDoubleton tag field second))
++                              let fields := cabolMkListCons dataType field
++                                (cabolMkListCons dataType second
++                                  (cabolMkListNil dataType))
++                              let specialized? ← specializeGuardedAlternative?
++                                doubletonContinuation #[tag, field, second] tag fields
++                              let result := specialized?.getD
++                                (mkApp3 continueDoubleton tag field second)
++                              return some (← mkLambdaFVars xs result)
 +                          | .cons third remainingFields =>
-+                              return some (← mkLambdaFVars xs
-+                                (mkApp5 continueMultiple tag field second third remainingFields))
++                              let fields := cabolMkListCons dataType field
++                                (cabolMkListCons dataType second
++                                  (cabolMkListCons dataType third remainingFields))
++                              let specialized? ← specializeGuardedAlternative?
++                                multipleContinuation
++                                  #[tag, field, second, third, remainingFields]
++                                  tag fields
++                              let result := specialized?.getD
++                                (mkApp5 continueMultiple tag field second third remainingFields)
++                              return some (← mkLambdaFVars xs result)
 +                          | .unknown _ => return none
 +                      | .unknown _ => return none
 +                  | .unknown _ => return none
 +                let some alt := alt? | return none
 +                transformed := transformed.set! altPos alt
 +              let matched := mkAppN fn transformed
-+              return some (← mkLetFVars #[continueNil, continueSingleton, continueDoubleton, continueMultiple] matched)
++              let mut usedContinuations := #[]
++              for continuation in
++                  #[continueNil, continueSingleton, continueDoubleton, continueMultiple] do
++                if (matched.find? fun e => e == continuation).isSome then
++                  usedContinuations := usedContinuations.push continuation
++              return some (← mkLetFVars usedContinuations matched)
 +    match ← distributeMatch? with
 +    | some result => return .done result
 +    | none => pure ()
@@ -1530,11 +1601,11 @@ index ddbaa30..ebe6ed2 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1566,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1637,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1671 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1742 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram
