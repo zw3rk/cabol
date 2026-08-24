@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1469 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1527 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -1110,7 +1110,9 @@ index ddbaa30..ebe6ed2 100644
 +      if args.size != matcherInfo.arity then
 +        return none
 +      let mut needsNil := false
-+      let mut needsCons := false
++      let mut needsSingleton := false
++      let mut needsDoubleton := false
++      let mut needsMultiple := false
 +      for altOffset in [:matcherInfo.numAlts] do
 +        let altPos := matcherInfo.getFirstAltPos + altOffset
 +        let shape? ← Meta.lambdaTelescope (← Meta.etaExpand args[altPos]!) fun _ body => do
@@ -1118,13 +1120,23 @@ index ddbaa30..ebe6ed2 100644
 +          if !cabolIsHead body ``PlutusCore.Data.Data.Constr then
 +            return none
 +          match ← cabolListViewOf (← cabolArg! body 1) with
-+          | .nil => return some false
-+          | .cons _ _ => return some true
++          | .nil => return some 0
++          | .cons _ fields =>
++              match ← cabolListViewOf fields with
++              | .nil => return some 1
++              | .cons _ rest =>
++                  match ← cabolListViewOf rest with
++                  | .nil => return some 2
++                  | .cons _ _ => return some 3
++                  | .unknown _ => return none
++              | .unknown _ => return none
 +          | .unknown _ => return none
 +        match shape? with
-+        | none => return none
-+        | some false => needsNil := true
-+        | some true => needsCons := true
++        | some 0 => needsNil := true
++        | some 1 => needsSingleton := true
++        | some 2 => needsDoubleton := true
++        | some 3 => needsMultiple := true
++        | _ => return none
 +      -- Share the prepared CEK tail by list shape instead of copying it into
 +      -- every matcher alternative. This keeps large ScriptInfo matches small.
 +      let integerType := Lean.mkConst ``PlutusCore.Integer.Integer
@@ -1141,42 +1153,88 @@ index ddbaa30..ebe6ed2 100644
 +        else
 +          pure cabolMkStateError
 +        mkLambdaFVars #[i] result
-+      let consContinuation ← Meta.withLocalDeclD `i integerType fun i =>
++      let singletonContinuation ← Meta.withLocalDeclD `i integerType fun i =>
 +        Meta.withLocalDeclD `field dataType fun field =>
-+          Meta.withLocalDeclD `fields dataListType fun fields => do
-+            let result ← if needsCons then do
++          do
++            let result ← if needsSingleton then do
 +              let pair := cabolMkProd constType constType
 +                (cabolMkConstInteger i)
-+                (cabolMkConstDataList (cabolMkListCons dataType field fields))
++                (cabolMkConstDataList
++                  (cabolMkListCons dataType field (cabolMkListNil dataType)))
 +              cabolRunCek remaining
 +                (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
 +            else
 +              pure cabolMkStateError
-+            mkLambdaFVars #[i, field, fields] result
++            mkLambdaFVars #[i, field] result
++      let doubletonContinuation ← Meta.withLocalDeclD `i integerType fun i =>
++        Meta.withLocalDeclD `first dataType fun first =>
++          Meta.withLocalDeclD `second dataType fun second => do
++            let result ← if needsDoubleton then do
++              let values := cabolMkListCons dataType first
++                (cabolMkListCons dataType second (cabolMkListNil dataType))
++              let pair := cabolMkProd constType constType
++                (cabolMkConstInteger i) (cabolMkConstDataList values)
++              cabolRunCek remaining
++                (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++            else
++              pure cabolMkStateError
++            mkLambdaFVars #[i, first, second] result
++      let multipleContinuation ← Meta.withLocalDeclD `i integerType fun i =>
++        Meta.withLocalDeclD `first dataType fun first =>
++          Meta.withLocalDeclD `second dataType fun second =>
++            Meta.withLocalDeclD `third dataType fun third =>
++              Meta.withLocalDeclD `fields dataListType fun fields => do
++                let result ← if needsMultiple then do
++                  let values := cabolMkListCons dataType first
++                    (cabolMkListCons dataType second
++                      (cabolMkListCons dataType third fields))
++                  let pair := cabolMkProd constType constType
++                    (cabolMkConstInteger i) (cabolMkConstDataList values)
++                  cabolRunCek remaining
++                    (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++                else
++                  pure cabolMkStateError
++                mkLambdaFVars #[i, first, second, third, fields] result
 +      let nilType ← inferType nilContinuation
-+      let consType ← inferType consContinuation
++      let singletonType ← inferType singletonContinuation
++      let doubletonType ← inferType doubletonContinuation
++      let multipleType ← inferType multipleContinuation
 +      Meta.withLetDecl `continueNil nilType nilContinuation fun continueNil =>
-+        Meta.withLetDecl `continueCons consType consContinuation fun continueCons => do
-+          let motivePos := matcherInfo.getMotivePos
-+          let motive ← Meta.lambdaTelescope (← Meta.etaExpand args[motivePos]!) fun xs _ =>
-+            mkLambdaFVars xs (mkConst ``PlutusCore.UPLC.CekMachine.State)
-+          let mut transformed := args.set! motivePos motive
-+          for altOffset in [:matcherInfo.numAlts] do
-+            let altPos := matcherInfo.getFirstAltPos + altOffset
-+            let alt? ← Meta.lambdaTelescope (← Meta.etaExpand args[altPos]!) fun xs body => do
-+              let body ← whnf body
-+              if !cabolIsHead body ``PlutusCore.Data.Data.Constr then
-+                return none
-+              let tag ← cabolArg! body 0
-+              match ← cabolListViewOf (← cabolArg! body 1) with
-+              | .nil => return some (← mkLambdaFVars xs (mkApp continueNil tag))
-+              | .cons field fields =>
-+                  return some (← mkLambdaFVars xs (mkApp3 continueCons tag field fields))
-+              | .unknown _ => return none
-+            let some alt := alt? | return none
-+            transformed := transformed.set! altPos alt
-+          let matched := mkAppN fn transformed
-+          return some (← mkLetFVars #[continueNil, continueCons] matched)
++        Meta.withLetDecl `continueSingleton singletonType singletonContinuation fun continueSingleton =>
++          Meta.withLetDecl `continueDoubleton doubletonType doubletonContinuation fun continueDoubleton =>
++            Meta.withLetDecl `continueMultiple multipleType multipleContinuation fun continueMultiple => do
++              let motivePos := matcherInfo.getMotivePos
++              let motive ← Meta.lambdaTelescope (← Meta.etaExpand args[motivePos]!) fun xs _ =>
++                mkLambdaFVars xs (mkConst ``PlutusCore.UPLC.CekMachine.State)
++              let mut transformed := args.set! motivePos motive
++              for altOffset in [:matcherInfo.numAlts] do
++                let altPos := matcherInfo.getFirstAltPos + altOffset
++                let alt? ← Meta.lambdaTelescope (← Meta.etaExpand args[altPos]!) fun xs body => do
++                  let body ← whnf body
++                  if !cabolIsHead body ``PlutusCore.Data.Data.Constr then
++                    return none
++                  let tag ← cabolArg! body 0
++                  match ← cabolListViewOf (← cabolArg! body 1) with
++                  | .nil => return some (← mkLambdaFVars xs (mkApp continueNil tag))
++                  | .cons field fields =>
++                      match ← cabolListViewOf fields with
++                      | .nil =>
++                          return some (← mkLambdaFVars xs (mkApp2 continueSingleton tag field))
++                      | .cons second rest =>
++                          match ← cabolListViewOf rest with
++                          | .nil =>
++                              return some (← mkLambdaFVars xs
++                                (mkApp3 continueDoubleton tag field second))
++                          | .cons third remainingFields =>
++                              return some (← mkLambdaFVars xs
++                                (mkApp5 continueMultiple tag field second third remainingFields))
++                          | .unknown _ => return none
++                      | .unknown _ => return none
++                  | .unknown _ => return none
++                let some alt := alt? | return none
++                transformed := transformed.set! altPos alt
++              let matched := mkAppN fn transformed
++              return some (← mkLetFVars #[continueNil, continueSingleton, continueDoubleton, continueMultiple] matched)
 +    match ← distributeMatch? with
 +    | some result => return .done result
 +    | none => pure ()
@@ -1472,11 +1530,11 @@ index ddbaa30..ebe6ed2 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1508,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1566,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1613 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1671 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram

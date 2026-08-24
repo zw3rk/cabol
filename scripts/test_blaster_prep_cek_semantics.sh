@@ -50,18 +50,22 @@ done
 [ -r "$PROFILE_TRANSFORMER" ] || fail "missing production legacy profile transformer"
 [ "$(find "$FIXTURE_ROOT/fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 34 ] ||
   fail "base semantic gate requires exactly 34 UPLC fixtures"
-[ "$(find "$FIXTURE_ROOT/symbolic_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 1 ] ||
-  fail "symbolic-data semantic gate requires exactly one UPLC fixture"
+[ "$(find "$FIXTURE_ROOT/symbolic_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 4 ] ||
+  fail "symbolic-data semantic gate requires exactly four UPLC fixtures"
 [ "$(find "$FIXTURE_ROOT/legacy_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 6 ] ||
   fail "legacy semantic gate requires exactly six symbolic UPLC fixtures"
 [ "$(grep -Ec '^theorem cell_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 34 ] ||
   fail "base semantic gate requires exactly 34 named exec theorems"
 [ "$(grep -Ec '^theorem cell_.*_prop_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 34 ] ||
   fail "base semantic gate requires exactly 34 named prop theorems"
-[ "$(grep -Ec '^theorem cell_symbolic_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 1 ] ||
-  fail "symbolic-data semantic gate requires exactly one named exec theorem"
-[ "$(grep -Ec '^theorem cell_symbolic_.*_prop_eq_oracle' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 1 ] ||
-  fail "symbolic-data semantic gate requires exactly one named prop theorem"
+[ "$(grep -Ec '^theorem cell_symbolic_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 5 ] ||
+  fail "symbolic-data semantic gate requires exactly five named exec theorems"
+[ "$(grep -Ec '^theorem cell_symbolic_.*_prop_eq_oracle' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 5 ] ||
+  fail "symbolic-data semantic gate requires exactly five named prop theorems"
+[ "$(grep -Ec '^#assert_shared_shape_continuations appliedSymbolicUnConstr' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 3 ] ||
+  fail "symbolic-data semantic gate requires three shared-continuation checks"
+[ "$(grep -Ec '^#assert_symbolic_data_fallback appliedSymbolicUnConstrFallback' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 1 ] ||
+  fail "symbolic-data semantic gate requires the mixed-alternative fallback check"
 [ "$(grep -Ec '^theorem legacy_(datalist|pairdatalist)_(head|tail|null)_exec_eq_oracle' "$FIXTURE_ROOT/LegacyDifferential.lean")" -eq 6 ] ||
   fail "legacy semantic gate requires exactly six named exec theorems"
 [ "$(grep -Ec '^theorem legacy_(datalist|pairdatalist)_(head|tail|null)_prop_eq_oracle' "$FIXTURE_ROOT/LegacyDifferential.lean")" -eq 6 ] ||
@@ -189,4 +193,4 @@ for profile in full data-only; do
   )
 done
 
-printf '✓ 34 base, 1 symbolic-data, and 12 legacy-profile prepared-CEK cells match the independent upstream CEK oracle\n'
+printf '✓ 34 base, 5 symbolic-data, and 12 legacy-profile prepared-CEK cells match the independent upstream CEK oracle\n'
