@@ -208,13 +208,16 @@ Status markers:
   fail-closed global bound; the matrix's 1,200/3,600-second values remain
   per-Lake-command limits. The direct semantic build reached green content
   for all 34+12 cells and a direct replay killed all 13 mutants, but the first
-  official semantic Make run timed out in Nix setup before Lean. The official
-  semantic gate, official mutation gate, and real 24-project product matrix
+  official semantic Make run timed out in Nix setup before Lean. A later clean
+  run of the exact `make test-blaster-prep-cek-semantics-nix` target at
+  `2bede74c` passed in about 48.5 seconds and proved 34 base, seven
+  symbolic-data, and 12 legacy-profile cells against the independent upstream
+  CEK oracle. The official mutation gate and real 24-project product matrix
   have not yet passed and are not claimed. `546263a2`, `ce203686`, and
   `2bede74c` then added independently reviewed symbolic-data specialization.
-  The focused semantic gate now proves 34 base, seven symbolic-data, and 12
-  legacy-profile cells against the upstream CEK oracle. The arbitrary-tail
-  and continuation-sharing mutants are killed. `ebb6821c` and `7b7156e5`
+  The focused semantic gate proves the same 34+7+12 boundary. The
+  arbitrary-tail and continuation-sharing mutants are killed. `ebb6821c` and
+  `7b7156e5`
   separately make Valid proof receipts bind canonical live artifacts,
   dependency trees, the current flake proof tool, and the proof log; the old
   149-second CTF-02 receipt is therefore legacy-unsealed and is not a current
