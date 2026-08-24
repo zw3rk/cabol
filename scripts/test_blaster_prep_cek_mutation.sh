@@ -97,20 +97,26 @@ run_mutant() {
   local profile=$3
   local target=$4
   local theorem=$5
+  local expected_error=$6
   local mutant_patch="$workdir/$mutant.patch"
   local log="$workdir/$mutant.log"
+  local fixture
 
   case "$target" in
     CabolBlaster.PrepCekDifferential)
-      grep -qF "theorem $theorem" "$FIXTURE_ROOT/PrepCekDifferential.lean" ||
-        fail "$mutant names missing base theorem: $theorem"
+      fixture="$FIXTURE_ROOT/PrepCekDifferential.lean"
       ;;
     CabolBlaster.LegacyDifferential)
-      grep -qF "theorem $theorem" "$FIXTURE_ROOT/LegacyDifferential.lean" ||
-        fail "$mutant names missing legacy theorem: $theorem"
+      fixture="$FIXTURE_ROOT/LegacyDifferential.lean"
       ;;
     *) fail "$mutant has forbidden target: $target" ;;
   esac
+  grep -qF "theorem $theorem" "$fixture" ||
+    fail "$mutant names missing oracle theorem: $theorem"
+  if [ "$expected_error" != "$theorem" ]; then
+    [ "$(grep -Fc "fail \"$expected_error\"" "$fixture")" -eq 1 ] ||
+      fail "$mutant names a missing or ambiguous split-case failure: $expected_error"
+  fi
 
   cp "$upstream_prep" "$prep"
   case "$kind" in
@@ -139,7 +145,7 @@ run_mutant() {
 
   grep -qF 'cabolOptimizePrepSpecialized' "$prep" ||
     fail "$mutant did not reach specialized preparation source: $mutant"
-  printf '[mutation] %-34s -> %s\n' "$mutant" "$theorem" >&2
+  printf '[mutation] %-34s -> %s\n' "$mutant" "$expected_error" >&2
   set +e
   (
     cd "$project"
@@ -149,17 +155,18 @@ run_mutant() {
   status=$?
   set -e
 
-  if ! "$RESULT_CHECKER" "$status" "$target" "$theorem" "$log"; then
+  if ! "$RESULT_CHECKER" "$status" "$target" "$expected_error" "$log"; then
     sed -n '1,260p' "$log" >&2
     fail "semantic mutant did not end in a verified named Lean theorem failure: $mutant"
   fi
-  printf '✓ killed %-34s at %s\n' "$mutant" "$theorem"
+  printf '✓ killed %-34s at %s\n' "$mutant" "$expected_error"
 }
 
-while IFS=$'\t' read -r mutant kind profile target theorem extra; do
+while IFS=$'\t' read -r mutant kind profile target theorem expected_error extra; do
   [ -n "$mutant" ] || continue
   [ -z "${extra:-}" ] || fail "mutant row has extra fields: $mutant"
-  run_mutant "$mutant" "$kind" "$profile" "$target" "$theorem"
+  [ -n "${expected_error:-}" ] || fail "mutant row lacks an expected Lean error: $mutant"
+  run_mutant "$mutant" "$kind" "$profile" "$target" "$theorem" "$expected_error"
 done < "$FIXTURE_ROOT/mutants.tsv"
 
 printf '✓ all 13 prepared-CEK semantic mutant families reached and failed their named oracle theorems\n'
