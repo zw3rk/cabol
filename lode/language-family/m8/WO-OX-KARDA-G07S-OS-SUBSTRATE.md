@@ -44,10 +44,21 @@ artifact, receipt, registry, or default.
 - `test/backend/test_publication_fs.ml` (new)
 - `test/family_driver/test_driver_d2.ml`
 - `test/family_driver/test_driver_d3.ml`
+- `test/family_driver/d2_helper.ml`
+- `test/family_driver/dune`
 - `scripts/test/family/test_common_findlib_link.sh`
+- `scripts/test/family/test_driver_d2_api_boundary.sh`
+- `scripts/test/family/test_driver_d3_api_boundary.sh`
 - `Makefile` only to expose a documented focused controller target
 
 Stop for a new review before any other path changes.
+
+The controller authorized the four test-boundary paths above after the first
+implementation proved that a complete move deletes the obsolete installed
+family-driver C source. The helper must call the shared `Secure_os` API, and
+the two installed-boundary gates must pin the freshly measured resolved file
+set. This is not authority to weaken their full symlink-following scans or
+negative clients.
 
 ## Frozen process contract
 
