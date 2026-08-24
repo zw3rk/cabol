@@ -297,10 +297,10 @@ Status markers:
   remote URL and explicit push permission, add it, push all required refs, and
   verify fetchability. The verified local bundle is a safety net, not an
   off-machine remote. The current complete local checkpoint is
-  `../cabol-full-backup-20260824-e1bf40f3.bundle` (36,630,076 bytes, SHA-256
-  `ff9db3d6a05f4d6f87a4e34e1eb930ad4b24ee10e9e662cf91a31cfa9dfe04ee`).
+  `../cabol-full-backup-20260824-2bede74c.bundle` (36,682,035 bytes, SHA-256
+  `67a24d3b82ef16eff060380e1aa93ce6245cf633ac6317e03f7bdf6d55e85888`).
   `git bundle verify` reports complete history and pins `master` at
-  `e1bf40f3`, all four clean family lanes at `f1153f91`, the four preserved
+  `2bede74c`, all four clean family lanes at `f1153f91`, the four preserved
   Midnight heads, the other local compatibility branches, all five tags, and
   the local stash. A fetch into an empty bare repository reconstructed all 12
   branch heads, five tags, and the stash exactly; `git fsck --full` returned 0
