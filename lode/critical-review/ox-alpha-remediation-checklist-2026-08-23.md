@@ -186,17 +186,16 @@ Status markers:
   API. The measured repository API is one abstract proof-profile type plus 20
   generator/scaffold functions; the proposed `.mli` hides the hundreds of
   inferred lowering helpers while preserving every in-repository caller. The
-  current `BLASTER_LAKE_PREP_CEK=1` result is performance/proof-closure
-  evidence only. No independent differential currently proves each
-  specialized `applied_*.prop` equal to direct upstream
+  original `BLASTER_LAKE_PREP_CEK=1` result was performance/proof-closure
+  evidence only: it had no independent differential from direct upstream
   `cekExecuteProgram`/`runSteps`, and
-  `scripts/test_blaster_prep_cek_patch.sh` checks worklist structure only.
+  `scripts/test_blaster_prep_cek_patch.sh` checked worklist structure only.
   Keep PREP_CEK experimental and non-default. Qualification requires a green
-  upstream-oracle differential, a killed semantic mutant, and the exact
+  upstream-oracle differential, killed semantic mutants, and the exact
   bounded 24-case profile/cap matrix. Those finite tests are not a universal
   equivalence proof, so explicit user approval is still required. Installed-
   API narrowing approval is separate. `527b1047`, `4597858e`, and `e45b22bf`
-  now supply the reviewed qualification substrate: an exact generated
+  supply the reviewed qualification substrate: an exact generated
   24-source census (25 builtins, eight term forms, 34 coverage cells), 34 base
   upstream-CEK exec/prop differentials, 12 live legacy-list profile cells,
   13 named semantic-mutant families, and a sealed 24-row product matrix. A
@@ -211,7 +210,32 @@ Status markers:
   for all 34+12 cells and a direct replay killed all 13 mutants, but the first
   official semantic Make run timed out in Nix setup before Lean. The official
   semantic gate, official mutation gate, and real 24-project product matrix
-  have not yet passed and are not claimed. This row remains open.
+  have not yet passed and are not claimed. `546263a2`, `ce203686`, and
+  `2bede74c` then added independently reviewed symbolic-data specialization.
+  The focused semantic gate now proves 34 base, seven symbolic-data, and 12
+  legacy-profile cells against the upstream CEK oracle. The arbitrary-tail
+  and continuation-sharing mutants are killed. `ebb6821c` and `7b7156e5`
+  separately make Valid proof receipts bind canonical live artifacts,
+  dependency trees, the current flake proof tool, and the proof log; the old
+  149-second CTF-02 receipt is therefore legacy-unsealed and is not a current
+  source/configuration baseline.
+
+  A fresh current-source CTF-02 run now generates and builds Prepared, but
+  Theorems remains active without a result past the stall window. Exact
+  inspection finds one prepared `cabolRunDataListOpResidual` whose 13,351-node
+  raw CEK stack implements the signer-count/nonempty guard. The full prepared
+  proposition has 13,441 raw expression nodes but only 926 unique DAG nodes.
+  Six generated goals (two redeemer-list shapes times three nonempty signer
+  shapes) are structurally valid. Each bounded optimizer-only probe exhausts
+  its transition budget before SMT, so raising the 10-second solver timeout
+  or the 1,200-second product cap is not an accepted fix. Three bounded
+  prototypes were rejected: whole-expression simplification was a no-op; a
+  guarded-branch shortcut reduced the proposition to 2,703 raw nodes but
+  still timed out; and a narrow nonempty-list residual hook was not reached
+  before the optimizer exhausted its budget. The next discriminating seam is
+  a focused CTF-02-shaped regression that bounds raw prepared shape and
+  optimizer transitions, followed by a compact, semantic-preserving
+  representation of the shared signer guard. This row remains open.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
   UPLC and sourcemap goldens. Codegen now resolves source names through an
