@@ -10,6 +10,8 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 FIXTURE_ROOT="$REPO_ROOT/test/blaster_prep_cek"
 BASE_PATCH="$SCRIPT_DIR/blaster_prep_cek.patch"
+PROFILE_TRANSFORMER="$SCRIPT_DIR/apply_blaster_prep_cek_legacy_profile.py"
+RESULT_CHECKER="$SCRIPT_DIR/check_blaster_prep_cek_mutant_result.sh"
 CABOL="$REPO_ROOT/_build/default/src/cabol.exe"
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 MUTANT_LAKE_SECONDS=300
@@ -45,6 +47,8 @@ done
 [ -r "$BASE_PATCH" ] || fail "specialized CEK patch is not readable: $BASE_PATCH"
 [ -r "$FIXTURE_ROOT/mutants.tsv" ] || fail "missing exact mutant manifest"
 [ -r "$FIXTURE_ROOT/mutate_prep.py" ] || fail "missing fixed mutation helper"
+[ -r "$PROFILE_TRANSFORMER" ] || fail "missing production legacy profile transformer"
+[ -x "$RESULT_CHECKER" ] || fail "missing strict mutant-result checker"
 [ "$(awk 'NF { count++ } END { print count + 0 }' "$FIXTURE_ROOT/mutants.tsv")" -eq 13 ] ||
   fail "mutation gate requires exactly 13 mutant families"
 [ "$(cut -f1 "$FIXTURE_ROOT/mutants.tsv" | sort -u | wc -l | tr -d ' ')" -eq 13 ] ||
@@ -127,7 +131,7 @@ run_mutant() {
         fail "committed base patch did not apply before legacy mutant: $mutant"
       fi
       (cd "$plutus_core" && git apply --unidiff-zero "$BASE_PATCH")
-      python3 "$FIXTURE_ROOT/apply_legacy_profile.py" "$profile" "$prep"
+      python3 "$PROFILE_TRANSFORMER" "$profile" "$prep"
       python3 "$FIXTURE_ROOT/mutate_prep.py" legacy "$mutant" "$prep" "$prep"
       ;;
     *) fail "$mutant has forbidden kind: $kind" ;;
@@ -145,29 +149,9 @@ run_mutant() {
   status=$?
   set -e
 
-  if [ "$status" -eq 0 ]; then
+  if ! "$RESULT_CHECKER" "$status" "$target" "$theorem" "$log"; then
     sed -n '1,260p' "$log" >&2
-    fail "semantic mutant survived its named oracle theorem: $mutant"
-  fi
-  grep -Fq -- '[cabol-prep-cek] specialized fuel=128' "$log" || {
-    sed -n '1,260p' "$log" >&2
-    fail "semantic mutant did not reach specialized CEK preparation: $mutant"
-  }
-  grep -Fq -- "$theorem" "$log" || {
-    sed -n '1,260p' "$log" >&2
-    fail "semantic mutant failed before its named theorem: $mutant -> $theorem"
-  }
-  first_named_failure=$(grep -m1 -E '^error: .*: (cell_|legacy_)' "$log" || true)
-  case "$first_named_failure" in
-    *"$theorem"*) ;;
-    *)
-      sed -n '1,260p' "$log" >&2
-      fail "semantic mutant first failed an unrelated theorem: $mutant"
-      ;;
-  esac
-  if grep -Eq 'patch did not apply|unknown (constant|identifier)|unexpected token|invalid field' "$log"; then
-    sed -n '1,260p' "$log" >&2
-    fail "semantic mutant died from a structural failure: $mutant"
+    fail "semantic mutant did not end in a verified named Lean theorem failure: $mutant"
   fi
   printf '✓ killed %-34s at %s\n' "$mutant" "$theorem"
 }

@@ -790,6 +790,7 @@ PY
 patch_prep_cek_legacy_list_cases() {
   local workspace=$1
   local prep="$workspace/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
+  local profile=full
 
   if ! truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES:-0}"; then
     return 0
@@ -806,113 +807,27 @@ patch_prep_cek_legacy_list_cases() {
     echo "set BLASTER_LAKE_PREP_CEK=1 for fresh generated projects" >&2
     return 1
   fi
-  # DATA_ONLY: skip PairDataList case-state (bank-04: full pair case prep deep-recurses;
-  # DataList-only still removes cabolRunDataListOpResidual CEK stacks).
-  local data_only=0
   if truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES_DATA_ONLY:-0}"; then
-    data_only=1
+    profile=data-only
   fi
 
   local data_done=0 pair_done=0
   grep -qF "return .done (cabolMkDataListCaseState xs onCons onNil)" "$prep" && data_done=1
   grep -qF "return .done (cabolMkPairDataListCaseState xs onCons onNil)" "$prep" && pair_done=1
-  if [ "$data_done" = "1" ] && { [ "$data_only" = "1" ] || [ "$pair_done" = "1" ]; }; then
-    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present (data_only=${data_only}):${NC} $prep" >&2
+  if [ "$data_done" = "1" ] &&
+     { [ "$profile" = "data-only" ] || [ "$pair_done" = "1" ]; }; then
+    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present (profile=${profile}):${NC} $prep" >&2
     return 0
   fi
 
-  "$PYTHON3" - "$prep" "$data_only" <<'PY'
-import pathlib
-import sys
+  if ! "$PYTHON3" \
+      "$REPO_ROOT/scripts/apply_blaster_prep_cek_legacy_profile.py" \
+      "$profile" "$prep"; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES; production profile transformation failed:${NC} $prep" >&2
+    return 1
+  fi
 
-path = pathlib.Path(sys.argv[1])
-data_only = sys.argv[2] == "1"
-text = path.read_text()
-
-def replace_once(src: str, old: str, new: str, label: str) -> str:
-    if old not in src:
-        if new.strip() in src or new.split("return ", 1)[-1].split("\n", 1)[0] in src:
-            return src  # already applied
-        raise SystemExit(f"legacy list-case prep patch anchor missing: {label}")
-    return src.replace(old, new, 1)
-
-data_old = """  | .unknown xs =>
-      let some opCode := cabolListOpCode? op
-        | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
-      return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)
-"""
-# Deep case branches (CTF-06/07/09): full cabolRunCek of both arms.
-# Shallow (bank-04 DATA_ONLY): residual continueValue only — avoids exponential
-# prep blowup (measured 24MB deep → ~1MB shallow on bank-04).
-data_new_deep = """  | .unknown xs =>
-      let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
-        Meta.withLocalDeclD `t (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun t => do
-          let body ←
-            if op == "head" then
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
-            else if op == "tail" then
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
-            else
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
-          mkLambdaFVars #[h, t] body
-      let onNil ←
-        if op == "null" then
-          cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
-        else
-          pure cabolMkStateError
-      return .done (cabolMkDataListCaseState xs onCons onNil)
-"""
-data_new_shallow = """  | .unknown xs =>
-      let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
-        Meta.withLocalDeclD `t (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun t => do
-          let body :=
-            if op == "head" then
-              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstData h))
-            else if op == "tail" then
-              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstDataList t))
-            else
-              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false)))
-          mkLambdaFVars #[h, t] body
-      let onNil :=
-        if op == "null" then
-          cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true)))
-        else
-          cabolMkStateError
-      return .done (cabolMkDataListCaseState xs onCons onNil)
-"""
-data_new = data_new_shallow if data_only else data_new_deep
-pair_old = """  | .unknown xs =>
-      let some opCode := cabolListOpCode? op
-        | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
-      return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)
-"""
-pair_new = """  | .unknown xs =>
-      let pairType := cabolDataPairType
-      let onCons ← Meta.withLocalDeclD `h pairType fun h =>
-        Meta.withLocalDeclD `t (cabolMkListType pairType) fun t => do
-          let body ←
-            if op == "head" then
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
-            else if op == "tail" then
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
-            else
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
-          mkLambdaFVars #[h, t] body
-      let onNil ←
-        if op == "null" then
-          cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
-        else
-          pure cabolMkStateError
-      return .done (cabolMkPairDataListCaseState xs onCons onNil)
-"""
-
-text = replace_once(text, data_old, data_new, "DataList unknown branch")
-if not data_only:
-    text = replace_once(text, pair_old, pair_new, "PairDataList unknown branch")
-path.write_text(text)
-PY
-
-  if [ "$data_only" = "1" ]; then
+  if [ "$profile" = "data-only" ]; then
     echo -e "${YELLOW}enabled #prep_uplc legacy DataList-only SHALLOW case preparation (continueValue branches; Pair residual kept):${NC} $prep" >&2
   else
     echo -e "${YELLOW}enabled #prep_uplc legacy DataList/PairDataList case preparation:${NC} $prep" >&2

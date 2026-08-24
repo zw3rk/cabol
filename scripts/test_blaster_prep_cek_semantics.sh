@@ -10,6 +10,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 FIXTURE_ROOT="$REPO_ROOT/test/blaster_prep_cek"
 PATCH="$SCRIPT_DIR/blaster_prep_cek.patch"
+PROFILE_TRANSFORMER="$SCRIPT_DIR/apply_blaster_prep_cek_legacy_profile.py"
 CABOL="$REPO_ROOT/_build/default/src/cabol.exe"
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 SEMANTIC_LAKE_SECONDS=900
@@ -45,7 +46,7 @@ done
 [ -r "$PATCH" ] || fail "specialized CEK patch is not readable: $PATCH"
 [ -r "$FIXTURE_ROOT/PrepCekDifferential.lean" ] || fail "missing Lean differential module"
 [ -r "$FIXTURE_ROOT/LegacyDifferential.lean" ] || fail "missing legacy Lean differential module"
-[ -r "$FIXTURE_ROOT/apply_legacy_profile.py" ] || fail "missing fixed legacy profile transformer"
+[ -r "$PROFILE_TRANSFORMER" ] || fail "missing production legacy profile transformer"
 [ "$(find "$FIXTURE_ROOT/fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 34 ] ||
   fail "base semantic gate requires exactly 34 UPLC fixtures"
 [ "$(find "$FIXTURE_ROOT/legacy_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 6 ] ||
@@ -140,7 +141,7 @@ cp "$prep" "$base_prep"
 
 for profile in full data-only; do
   cp "$base_prep" "$prep"
-  python3 "$FIXTURE_ROOT/apply_legacy_profile.py" "$profile" "$prep"
+  python3 "$PROFILE_TRANSFORMER" "$profile" "$prep"
   case "$profile" in
     full)
       grep -qF 'cabolMkDataListCaseState xs onCons onNil' "$prep" ||

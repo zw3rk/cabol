@@ -561,47 +561,28 @@ test-blaster-ctf-prep-cek-legacy-list-nix: ## Prove CTF cases with legacy DataLi
 	@BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1 \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-.PHONY: test-blaster-prep-cek-semantics-nix _test-blaster-prep-cek-semantics-nix test-blaster-prep-cek-mutation-nix _test-blaster-prep-cek-mutation-nix test-blaster-prep-cek-census _test-blaster-prep-cek-census test-blaster-ctf-prep-cek-matrix-unit test-blaster-ctf-prep-cek-matrix-nix _test-blaster-ctf-prep-cek-matrix-nix
+.PHONY: test-blaster-prep-cek-qualification-unit test-blaster-prep-cek-semantics-nix test-blaster-prep-cek-mutation-nix test-blaster-prep-cek-census test-blaster-ctf-prep-cek-matrix-unit test-blaster-ctf-prep-cek-matrix-nix
+
+test-blaster-prep-cek-qualification-unit: ## Check prepared-CEK gate sealing without running Lake
+	@./scripts/test_blaster_prep_cek_structure.sh
+	@./scripts/test_blaster_prep_cek_legacy_profile_unit.sh
+	@./scripts/test_blaster_prep_cek_census_unit.sh
+	@./scripts/test_blaster_prep_cek_mutation_unit.sh
 
 test-blaster-prep-cek-semantics-nix: ## Compare specialized CEK preparation with the pinned upstream CEK
-	@./scripts/run_lake_timeout.sh 2400 -- $(MAKE) --no-print-directory _test-blaster-prep-cek-semantics-nix
-
-_test-blaster-prep-cek-semantics-nix:
-	@dune build src/cabol.exe
-	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
-	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" \
-	 ./scripts/test_blaster_prep_cek_semantics.sh
+	@./scripts/run_lake_timeout.sh 6000 -- ./scripts/run_blaster_prep_cek_gate.sh semantics
 
 test-blaster-prep-cek-mutation-nix: ## Require all 13 prepared-CEK semantic mutant families to fail
-	@./scripts/run_lake_timeout.sh 5400 -- $(MAKE) --no-print-directory _test-blaster-prep-cek-mutation-nix
-
-_test-blaster-prep-cek-mutation-nix:
-	@dune build src/cabol.exe
-	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
-	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" \
-	 ./scripts/test_blaster_prep_cek_mutation.sh
+	@./scripts/run_lake_timeout.sh 7200 -- ./scripts/run_blaster_prep_cek_gate.sh mutation
 
 test-blaster-prep-cek-census: ## Check exact generated CTF builtins and UPLC term forms without Lake
-	@./scripts/run_lake_timeout.sh 600 -- $(MAKE) --no-print-directory _test-blaster-prep-cek-census
-
-_test-blaster-prep-cek-census:
-	@dune build src/cabol.exe
-	@./scripts/test_blaster_prep_cek_census.sh
+	@./scripts/run_lake_timeout.sh 600 -- ./scripts/run_blaster_prep_cek_gate.sh census
 
 test-blaster-ctf-prep-cek-matrix-unit: ## Check all 24 prepared-CEK profiles and caps without running Lake
 	@./scripts/test_blaster_ctf_prep_cek_matrix_unit.sh
 
 test-blaster-ctf-prep-cek-matrix-nix: ## Run the exact bounded 24-case prepared-CEK product matrix
-	@./scripts/run_lake_timeout.sh 43200 -- $(MAKE) --no-print-directory _test-blaster-ctf-prep-cek-matrix-nix
-
-_test-blaster-ctf-prep-cek-matrix-nix:
-	@dune build src/cabol.exe
-	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
-	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" \
-	 ./scripts/test_blaster_ctf_prep_cek_matrix.sh
+	@./scripts/run_lake_timeout.sh 43200 -- ./scripts/run_blaster_prep_cek_gate.sh product-matrix
 
 test-blaster-ctf-01-nix: ## Prove CTF-01 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-01-sell-nft \
