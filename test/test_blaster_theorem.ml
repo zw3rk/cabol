@@ -16120,6 +16120,35 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
   assert_contains lean
     "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    dsimp\n    blaster (timeout: 10)"
 
+let test_generated_ctf02_theorem_scopes_range_and_signatory_splits _ =
+  let source_path = "contracts/ctf_02_vesting_defect.cabol" in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/ctf_02_vesting_defect.single-cbor.hex"
+  in
+  assert_contains lean "try cases txInfoValidRange";
+  assert_contains lean "try cases rangeUpperEnd";
+  assert_not_contains lean "hSource2 hSource3 hValidContext25";
+  assert_not_contains lean "hSource1 hValidContext22";
+  assert_not_contains lean "at hSource2 hSource3 ⊢";
+  assert_not_contains lean "try rename_i sig1 sigRest1";
+  assert_contains lean
+    "try simp [cabolValidityRangeStartBefore, cabolValidityRangeEndAfter, cabolFiniteLowerBoundStartFromData, cabolFiniteUpperBoundEndFromData] at hSource2 hSource3";
+  assert_occurs_before lean
+    "try cases rangeUpperEnd"
+    "try simp [cabolValidityRangeStartBefore, cabolValidityRangeEndAfter, cabolFiniteLowerBoundStartFromData, cabolFiniteUpperBoundEndFromData] at hSource2 hSource3";
+  assert_contains lean
+    "try rcases txInfoSignatories with _ | ⟨sig0, sigRest0⟩";
+  assert_contains lean
+    "try rcases sigRest0 with _ | ⟨sig1, sigRest1⟩";
+  assert_contains lean
+    "try rcases sigRest1 with _ | ⟨_, _⟩";
+  assert_contains lean
+    "try simp [cabolTxSignedByBounded, cabolDataListContainsBounded, cabolBoolHolds, CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData] at hSource1"
+
 let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   let source_path =
     "contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol"
@@ -23710,6 +23739,8 @@ let suite =
       test_unconditional_accept_skips_occurs_structural_splits;
     "generated_ctf01_theorem_splits_source_datum" >::
       test_generated_ctf01_theorem_splits_source_datum;
+    "generated_ctf02_theorem_scopes_range_and_signatory_splits" >::
+      test_generated_ctf02_theorem_scopes_range_and_signatory_splits;
     "generated_ctf06_theorem_has_singleton_context_splits" >::
       test_generated_ctf06_theorem_has_singleton_context_splits;
     "generated_ctf07_theorem_destructures_records_in_all_goals" >::
