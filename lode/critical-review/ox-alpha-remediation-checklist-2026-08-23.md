@@ -494,10 +494,16 @@ Status markers:
   syntax already requires `END IF`. The recommended decision is to retain
   optional legacy termination and normalize it in formatting; a stricter
   style can be an opt-in lint.
-- [ ] **OX-F06 — VB-style query surface.** Either implement the reviewed
-  bounded array/query subset through typed IR and on-chain residuals, or
-  obtain explicit acceptance that the design-only note stays outside the
-  product scope.
+- [x] **OX-F06 — VB-style query surface.** The reviewed bounded array/query
+  subset remains an explicitly accepted deferred design, not an AdaBasic v1
+  product claim. The governing note records the user's 2026-08-08 direction
+  to keep it out of Waves 8, 9, and 10; the Wave 8, Wave 9, and Wave 10 goals
+  repeat that boundary and route current AdaBasic products through the shipped
+  bounded `FOR EACH`/residual forms instead. No parser, typed-IR, or residual
+  capability is inferred from the illustrative LINQ syntax. Reopening
+  `ABAS-LINQ-001` through `ABAS-LINQ-005` is a separately scheduled future
+  product decision, with the existing linear-only/refused-form contract as its
+  starting point.
 - [ ] **OX-F07 — retro BASIC control flow.** `GOTO`, numbered-line control
   flow, `ON ERROR RESUME NEXT`, implicit Variant semantics, runtime I/O, and
   unbounded loops remain deliberate non-goals of the structured, typed,
