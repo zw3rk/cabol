@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1391 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1469 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -1102,6 +1102,84 @@ index ddbaa30..ebe6ed2 100644
 +          cabolIsHead dWhnf ``PlutusCore.Data.Data.B then
 +    cabolSelectedError remaining "unConstrData on non-Constr data" dWhnf
 +  else
++    let distributeMatch? : TermElabM (Option Expr) := do
++      let fn := dWhnf.getAppFn
++      let some fnName := fn.constName? | return none
++      let some matcherInfo ← getMatcherInfo? fnName | return none
++      let args := dWhnf.getAppArgs
++      if args.size != matcherInfo.arity then
++        return none
++      let mut needsNil := false
++      let mut needsCons := false
++      for altOffset in [:matcherInfo.numAlts] do
++        let altPos := matcherInfo.getFirstAltPos + altOffset
++        let shape? ← Meta.lambdaTelescope (← Meta.etaExpand args[altPos]!) fun _ body => do
++          let body ← whnf body
++          if !cabolIsHead body ``PlutusCore.Data.Data.Constr then
++            return none
++          match ← cabolListViewOf (← cabolArg! body 1) with
++          | .nil => return some false
++          | .cons _ _ => return some true
++          | .unknown _ => return none
++        match shape? with
++        | none => return none
++        | some false => needsNil := true
++        | some true => needsCons := true
++      -- Share the prepared CEK tail by list shape instead of copying it into
++      -- every matcher alternative. This keeps large ScriptInfo matches small.
++      let integerType := Lean.mkConst ``PlutusCore.Integer.Integer
++      let dataType := Lean.mkConst ``PlutusCore.Data.Data
++      let dataListType := cabolMkListType dataType
++      let constType := Lean.mkConst ``PlutusCore.UPLC.Term.Const
++      let nilContinuation ← Meta.withLocalDeclD `i integerType fun i => do
++        let result ← if needsNil then do
++          let fields := cabolMkListNil dataType
++          let pair := cabolMkProd constType constType
++            (cabolMkConstInteger i) (cabolMkConstDataList fields)
++          cabolRunCek remaining
++            (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++        else
++          pure cabolMkStateError
++        mkLambdaFVars #[i] result
++      let consContinuation ← Meta.withLocalDeclD `i integerType fun i =>
++        Meta.withLocalDeclD `field dataType fun field =>
++          Meta.withLocalDeclD `fields dataListType fun fields => do
++            let result ← if needsCons then do
++              let pair := cabolMkProd constType constType
++                (cabolMkConstInteger i)
++                (cabolMkConstDataList (cabolMkListCons dataType field fields))
++              cabolRunCek remaining
++                (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++            else
++              pure cabolMkStateError
++            mkLambdaFVars #[i, field, fields] result
++      let nilType ← inferType nilContinuation
++      let consType ← inferType consContinuation
++      Meta.withLetDecl `continueNil nilType nilContinuation fun continueNil =>
++        Meta.withLetDecl `continueCons consType consContinuation fun continueCons => do
++          let motivePos := matcherInfo.getMotivePos
++          let motive ← Meta.lambdaTelescope (← Meta.etaExpand args[motivePos]!) fun xs _ =>
++            mkLambdaFVars xs (mkConst ``PlutusCore.UPLC.CekMachine.State)
++          let mut transformed := args.set! motivePos motive
++          for altOffset in [:matcherInfo.numAlts] do
++            let altPos := matcherInfo.getFirstAltPos + altOffset
++            let alt? ← Meta.lambdaTelescope (← Meta.etaExpand args[altPos]!) fun xs body => do
++              let body ← whnf body
++              if !cabolIsHead body ``PlutusCore.Data.Data.Constr then
++                return none
++              let tag ← cabolArg! body 0
++              match ← cabolListViewOf (← cabolArg! body 1) with
++              | .nil => return some (← mkLambdaFVars xs (mkApp continueNil tag))
++              | .cons field fields =>
++                  return some (← mkLambdaFVars xs (mkApp3 continueCons tag field fields))
++              | .unknown _ => return none
++            let some alt := alt? | return none
++            transformed := transformed.set! altPos alt
++          let matched := mkAppN fn transformed
++          return some (← mkLetFVars #[continueNil, continueCons] matched)
++    match ← distributeMatch? with
++    | some result => return .done result
++    | none => pure ()
 +    let onConstr ← Meta.withLocalDeclD `i (mkConst ``PlutusCore.Integer.Integer) fun i =>
 +      Meta.withLocalDeclD `xs (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun xs => do
 +        let pair := cabolMkProd (mkConst ``PlutusCore.UPLC.Term.Const) (mkConst ``PlutusCore.UPLC.Term.Const)
@@ -1394,11 +1472,11 @@ index ddbaa30..ebe6ed2 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1430,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1508,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1535 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1613 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram

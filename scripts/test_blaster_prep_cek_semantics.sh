@@ -45,16 +45,23 @@ done
 [ -x "$LAKE" ] || fail "lake executable is not executable: $LAKE"
 [ -r "$PATCH" ] || fail "specialized CEK patch is not readable: $PATCH"
 [ -r "$FIXTURE_ROOT/PrepCekDifferential.lean" ] || fail "missing Lean differential module"
+[ -r "$FIXTURE_ROOT/PrepCekSymbolicData.lean" ] || fail "missing symbolic-data differential module"
 [ -r "$FIXTURE_ROOT/LegacyDifferential.lean" ] || fail "missing legacy Lean differential module"
 [ -r "$PROFILE_TRANSFORMER" ] || fail "missing production legacy profile transformer"
 [ "$(find "$FIXTURE_ROOT/fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 34 ] ||
   fail "base semantic gate requires exactly 34 UPLC fixtures"
+[ "$(find "$FIXTURE_ROOT/symbolic_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 1 ] ||
+  fail "symbolic-data semantic gate requires exactly one UPLC fixture"
 [ "$(find "$FIXTURE_ROOT/legacy_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 6 ] ||
   fail "legacy semantic gate requires exactly six symbolic UPLC fixtures"
 [ "$(grep -Ec '^theorem cell_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 34 ] ||
   fail "base semantic gate requires exactly 34 named exec theorems"
 [ "$(grep -Ec '^theorem cell_.*_prop_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 34 ] ||
   fail "base semantic gate requires exactly 34 named prop theorems"
+[ "$(grep -Ec '^theorem cell_symbolic_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 1 ] ||
+  fail "symbolic-data semantic gate requires exactly one named exec theorem"
+[ "$(grep -Ec '^theorem cell_symbolic_.*_prop_eq_oracle' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 1 ] ||
+  fail "symbolic-data semantic gate requires exactly one named prop theorem"
 [ "$(grep -Ec '^theorem legacy_(datalist|pairdatalist)_(head|tail|null)_exec_eq_oracle' "$FIXTURE_ROOT/LegacyDifferential.lean")" -eq 6 ] ||
   fail "legacy semantic gate requires exactly six named exec theorems"
 [ "$(grep -Ec '^theorem legacy_(datalist|pairdatalist)_(head|tail|null)_prop_eq_oracle' "$FIXTURE_ROOT/LegacyDifferential.lean")" -eq 6 ] ||
@@ -62,7 +69,9 @@ done
 [ "$(grep -Ec '^theorem legacy_datalist_null_(nil|cons)_prop_eq_oracle' "$FIXTURE_ROOT/LegacyDifferential.lean")" -eq 2 ] ||
   fail "legacy semantic gate requires exact nil and cons DataList null witnesses"
 if grep -Eq '(^|[^[:alnum:]_])(sorry|axiom)([^[:alnum:]_]|$)' \
-    "$FIXTURE_ROOT/PrepCekDifferential.lean" "$FIXTURE_ROOT/LegacyDifferential.lean"; then
+    "$FIXTURE_ROOT/PrepCekDifferential.lean" \
+    "$FIXTURE_ROOT/PrepCekSymbolicData.lean" \
+    "$FIXTURE_ROOT/LegacyDifferential.lean"; then
   fail "semantic differential must not contain sorry or axioms"
 fi
 python3 - "$FIXTURE_ROOT/PrepCekDifferential.lean" <<'PY'
@@ -106,10 +115,15 @@ uplc="$workdir/blaster_true_theorem_test.uplc"
 
 cp "$FIXTURE_ROOT/PrepCekDifferential.lean" \
   "$project/CabolBlaster/PrepCekDifferential.lean"
+cp "$FIXTURE_ROOT/PrepCekSymbolicData.lean" \
+  "$project/CabolBlaster/PrepCekSymbolicData.lean"
 cp "$FIXTURE_ROOT/LegacyDifferential.lean" \
   "$project/CabolBlaster/LegacyDifferential.lean"
 mkdir -p "$project/artifacts/prep_cek"
 cp "$FIXTURE_ROOT"/fixtures/*.uplc "$project/artifacts/prep_cek/"
+mkdir -p "$project/artifacts/prep_cek_symbolic"
+cp "$FIXTURE_ROOT"/symbolic_fixtures/*.uplc \
+  "$project/artifacts/prep_cek_symbolic/"
 mkdir -p "$project/artifacts/prep_cek_legacy"
 cp "$FIXTURE_ROOT"/legacy_fixtures/*.uplc "$project/artifacts/prep_cek_legacy/"
 
@@ -137,6 +151,13 @@ cp "$prep" "$base_prep"
   "$REPO_ROOT/scripts/run_lake_timeout.sh" \
     "$SEMANTIC_LAKE_SECONDS" -- \
     "$LAKE" build CabolBlaster.PrepCekDifferential
+)
+
+(
+  cd "$project"
+  "$REPO_ROOT/scripts/run_lake_timeout.sh" \
+    "$SEMANTIC_LAKE_SECONDS" -- \
+    "$LAKE" build CabolBlaster.PrepCekSymbolicData
 )
 
 for profile in full data-only; do
@@ -168,4 +189,4 @@ for profile in full data-only; do
   )
 done
 
-printf '✓ 34 base and 12 legacy-profile prepared-CEK cells match the independent upstream CEK oracle\n'
+printf '✓ 34 base, 1 symbolic-data, and 12 legacy-profile prepared-CEK cells match the independent upstream CEK oracle\n'
