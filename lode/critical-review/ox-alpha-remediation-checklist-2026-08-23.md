@@ -97,6 +97,18 @@ Status markers:
   trust review and `make test-driver-d3` from a clean local clone pass. This is
   still substrate-only: D3 copies the sealed R2 invalid diagnostic but does
   not parse it from D2 output, and it makes no real-registry or L4 claim.
+  A follow-up audit proved that this cannot be repaired by guessing at current
+  human stderr: R1A1 records no diagnostic channel or encoding, D1 forbids
+  free-form expected stdout/stderr, R2 seals a four-coordinate span, D2 keeps
+  command bytes opaque, the shared human formatter omits the end line and
+  column, and frontend CLIs use several incompatible renderings. The
+  recommended additive contract is one family-wide machine diagnostic mode:
+  invalid-route stdout is empty and stderr is exactly one bounded UTF-8 JSON
+  value plus LF, with a closed `cabol.family.diagnostic/v1` schema containing
+  the exact code and all four span coordinates. D3 then rejects missing,
+  extra, duplicate, wrong-channel, wrong-code, and wrong-span observations
+  before staging. This output/CLI contract needs explicit approval and
+  frontend route support; no parser was invented and no L4 claim was made.
 
 ## B. Repository and code-quality findings
 
@@ -284,14 +296,16 @@ Status markers:
 - [ ] **OX-C01 — off-machine remote.** No remote is configured. Obtain the
   remote URL and explicit push permission, add it, push all required refs, and
   verify fetchability. The verified local bundle is a safety net, not an
-  off-machine remote. The refreshed complete
-  `../cabol-full-backup-20260824-fd17ec6a.bundle` passes
-  `git bundle verify` and pins `master` at `fd17ec6a` together with the four
-  preserved Midnight heads and their archive/qualification tags. Its SHA-256
-  is `102092818e2fa3df3684084ee6c086a3c7a8660d28bf88d9edf4d461b3a657f7`.
-  A fetch into an empty bare repository reconstructed that bundled `master`,
-  all four Midnight heads, and all four disposition tags exactly. Later local
-  remediation commits are not represented by this checkpoint bundle.
+  off-machine remote. The current complete local checkpoint is
+  `../cabol-full-backup-20260824-e1bf40f3.bundle` (36,630,076 bytes, SHA-256
+  `ff9db3d6a05f4d6f87a4e34e1eb930ad4b24ee10e9e662cf91a31cfa9dfe04ee`).
+  `git bundle verify` reports complete history and pins `master` at
+  `e1bf40f3`, all four clean family lanes at `f1153f91`, the four preserved
+  Midnight heads, the other local compatibility branches, all five tags, and
+  the local stash. A fetch into an empty bare repository reconstructed all 12
+  branch heads, five tags, and the stash exactly; `git fsck --full` returned 0
+  and a final connectivity check stayed green. This refreshed local safety
+  net still does not satisfy off-machine recovery.
 - [x] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
@@ -767,6 +781,13 @@ packets can be prepared first.
   all facts except the across-run generation, return opaque
   `Reproducible.t`, and keep publication/cross-language equality out of R5
   (OX-A07).
+- [ ] Family invalid-diagnostic observation protocol. Recommendation: add an
+  explicit machine-output mode whose invalid-route stdout is empty and whose
+  stderr is exactly one bounded `cabol.family.diagnostic/v1` JSON record plus
+  LF, with a closed schema for code and full start/end span. Bind that mode to
+  accepted route profiles and make D3 compare it with sealed R2 before
+  publication. Do not parse the current mixed human formats or add free-form
+  expected output to D1 (OX-A07).
 - [ ] Live-chain corpus authority: nominate a named Conway transaction and
   provide or authorize capture of its raw transaction, resolved input and
   reference UTxOs, slot/time, protocol parameters, and official-ledger
