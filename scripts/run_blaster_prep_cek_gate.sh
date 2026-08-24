@@ -42,5 +42,6 @@ esac
 exec env \
   PATH="$tools/bin:$PATH" \
   BLASTER_NIX_DEPS="$deps" \
+  BLASTER_NIX_PROOF_TOOLS="$tools" \
   LAKE="$tools/bin/lake" \
   "$gate"

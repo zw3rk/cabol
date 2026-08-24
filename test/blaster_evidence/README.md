@@ -14,6 +14,16 @@ the prior Theorems object before the build. Only a successful fresh build emits
 one `CABOL_BLASTER_COMPLETION_V1` terminal record. Both records are canonical,
 bounded, single-line JSON.
 
+Evidence-bearing runs accept only the exact immutable
+`.#blaster-proof-tools` Nix output resolved from the current `flake.nix` and
+`flake.lock`. The seal includes that output path, the resolved Lake path and
+binary digest, and both flake-file digests. An arbitrary `lake` found on
+`PATH`, or an arbitrary `LAKE` override, cannot emit evidence. The official
+Make targets pass `BLASTER_NIX_PROOF_TOOLS` and `LAKE=$TOOLS/bin/lake` together.
+For the prebuilt dependency closure, Lake's path-lock `vendor/<package>` trees
+are hashed directly and bound to the sole revision authority in the generated
+manifest; no synthetic second revision field is trusted.
+
 The receipt writer parses both records from the same retained log. It derives
 `Valid` from the eligible runner completion and a zero runner exit; `--result`
 is only a checked expectation. A timeout, falsification, or error is stored

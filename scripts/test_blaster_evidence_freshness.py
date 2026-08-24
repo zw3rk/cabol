@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import functools
 import importlib.util
 import json
 import os
@@ -20,6 +21,16 @@ import blaster_provenance
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@functools.cache
+def official_proof_tool() -> tuple[Path, dict]:
+    root = blaster_provenance.current_official_proof_tools(SCRIPT_DIR.parent)
+    return root, blaster_provenance.resolve_official_proof_tool(
+        repo=SCRIPT_DIR.parent,
+        proof_tools_root=root,
+        lake_path=root / "bin/lake",
+    )
 
 
 def load_status_module():
@@ -169,24 +180,53 @@ class EvidenceFixture:
         (self.project / "manifest.json").write_text(
             json.dumps(manifest) + "\n", encoding="utf-8"
         )
+        self.proof_tools_root, self.proof_tool_identity = official_proof_tool()
 
-    def provenance(self) -> dict:
+    def provenance(self, *, prep: bool = True) -> dict:
         return blaster_provenance.build_provenance(
             project_dir=self.project,
             repo=self.root,
-            prep_cek_patch=self.patch,
+            prep_cek_patch=self.patch if prep else None,
+            proof_tool_identity=self.proof_tool_identity,
         )
 
-    def completion(self, provenance: dict, *, tool_mode: str = "ambient") -> dict:
+    def completion(self, provenance: dict) -> dict:
         self.olean.parent.mkdir(parents=True, exist_ok=True)
         self.olean.write_bytes(b"fresh theorem object\n")
         return blaster_provenance.build_completion(
             project_dir=self.project,
             repo=self.root,
             prep_cek_patch=self.patch,
+            proof_tool_identity=self.proof_tool_identity,
             provenance_digest_value=blaster_provenance.provenance_digest(provenance),
             targets=["CabolBlaster.Theorems"],
-            tool_mode=tool_mode,
+        )
+
+    def use_path_lock(self) -> None:
+        vendor = self.project / "vendor"
+        vendor.mkdir()
+        lock = json.loads(self.lock.read_text(encoding="utf-8"))
+        for package in lock["packages"]:
+            name = package["name"]
+            source = self.project / ".lake/packages" / name
+            destination = vendor / name
+            source.rename(destination)
+            package.clear()
+            package.update(
+                {
+                    "type": "path",
+                    "scope": "",
+                    "name": name,
+                    "manifestFile": "lake-manifest.json",
+                    "inherited": False,
+                    "dir": f"vendor/{name}",
+                    "configFile": "lakefile.lean",
+                }
+            )
+        self.lock.write_text(json.dumps(lock) + "\n", encoding="utf-8")
+        self.non_prep_dependency = self.project / "vendor/PlutusCore/Source.lean"
+        self.prep_target = (
+            self.project / "vendor/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
         )
 
     def log(self, provenance: dict, completion: dict | None = None) -> Path:
@@ -275,6 +315,29 @@ class BlasterEvidenceFreshnessTests(unittest.TestCase):
             ):
                 fixture.provenance()
 
+    def test_vendor_path_lock_is_bound_to_manifest_pins_and_tree_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = EvidenceFixture(Path(directory))
+            fixture.prep_target.write_text("def basePrep := true\n", encoding="utf-8")
+            fixture.use_path_lock()
+            provenance = fixture.provenance(prep=False)
+            trees = {tree["name"]: tree for tree in provenance["dependencies"]["trees"]}
+            self.assertEqual("path", trees["Blaster"]["lockType"])
+            self.assertEqual("Lean-blaster", trees["Blaster"]["declaredName"])
+            self.assertEqual("1" * 40, trees["Blaster"]["rev"])
+            self.assertRegex(trees["Blaster"]["path"], r"vendor/Blaster$")
+            blaster_provenance.verify_live_provenance(provenance, repo=fixture.root)
+
+            fixture.non_prep_dependency.write_text(
+                "changed vendored source\n", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(
+                blaster_provenance.ProvenanceError, "dependency tree"
+            ):
+                blaster_provenance.verify_live_provenance(
+                    provenance, repo=fixture.root
+                )
+
     def test_log_records_are_canonical_single_line_bounded_strict_utf8(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             fixture = EvidenceFixture(Path(directory))
@@ -360,21 +423,23 @@ class BlasterEvidenceFreshnessTests(unittest.TestCase):
             self.assertNotEqual(0, lied_about_exit.returncode)
             self.assertIn("runner exit", lied_about_exit.stderr)
 
-    def test_override_tool_is_never_evidence_eligible(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            fixture = EvidenceFixture(Path(directory))
-            provenance = fixture.provenance()
-            completion = fixture.completion(provenance, tool_mode="override-test")
-            log = fixture.log(provenance, completion)
-            rejected = fixture.writer(log, declared="Valid", runner_exit=0)
-            self.assertNotEqual(0, rejected.returncode)
-            self.assertIn("ineligible", rejected.stderr)
+    def test_official_nix_tool_identity_and_make_wiring_are_accepted(self) -> None:
+        root, identity = official_proof_tool()
+        self.assertEqual("nix-flake", identity["authority"])
+        self.assertEqual(str(root), identity["proofToolsPath"])
+        self.assertEqual(str(root / "bin/lake"), identity["lakePath"])
+        blaster_provenance.verify_live_proof_tool(identity)
+        makefile = (SCRIPT_DIR.parent / "Makefile").read_text(encoding="utf-8")
+        self.assertIn(
+            'BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake"',
+            makefile,
+        )
 
     def test_fake_lake_echo_cannot_create_terminal_proof_completion(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             fixture = EvidenceFixture(Path(directory))
             fixture.prep_target.write_text("def basePrep := true\n", encoding="utf-8")
-            fake_lake = fixture.root / "fake-lake"
+            fake_lake = fixture.root / "lake"
             fake_lake.write_text(
                 "#!/bin/sh\n"
                 "set -eu\n"
@@ -386,30 +451,47 @@ class BlasterEvidenceFreshnessTests(unittest.TestCase):
                 encoding="utf-8",
             )
             fake_lake.chmod(0o755)
-            env = dict(
+            base_env = dict(
                 os.environ,
-                LAKE=str(fake_lake),
                 BLASTER_LAKE_REUSE="0",
                 BLASTER_LAKE_PRODUCT_OPT="0",
                 BLASTER_LAKE_PRODUCT_BRIDGES="0",
                 BLASTER_LAKE_TIMEOUT_SECONDS="5",
+                BLASTER_NIX_PROOF_TOOLS=str(fixture.proof_tools_root),
             )
-            run = subprocess.run(
-                [
-                    "bash",
-                    str(SCRIPT_DIR / "run_blaster_manifest.sh"),
-                    str(fixture.project),
-                    "CabolBlaster.Theorems",
-                ],
-                env=env,
+            command = [
+                "bash",
+                str(SCRIPT_DIR / "run_blaster_manifest.sh"),
+                str(fixture.project),
+                "CabolBlaster.Theorems",
+            ]
+            explicit_env = dict(base_env, LAKE=str(fake_lake))
+            explicit = subprocess.run(
+                command,
+                env=explicit_env,
                 text=True,
                 capture_output=True,
                 timeout=30,
             )
-            self.assertNotEqual(0, run.returncode)
-            self.assertIn("fake-lake-build", run.stdout)
-            self.assertNotIn(blaster_provenance.COMPLETION_PREFIX, run.stdout)
-            self.assertIn("fresh Theorems object", run.stderr)
+            self.assertNotEqual(0, explicit.returncode)
+            self.assertNotIn("fake-lake-build", explicit.stdout)
+            self.assertNotIn(blaster_provenance.COMPLETION_PREFIX, explicit.stdout)
+            self.assertIn("pinned Nix", explicit.stderr)
+
+            path_env = dict(base_env)
+            path_env.pop("LAKE", None)
+            path_env["PATH"] = f"{fixture.root}:{path_env['PATH']}"
+            via_path = subprocess.run(
+                command,
+                env=path_env,
+                text=True,
+                capture_output=True,
+                timeout=30,
+            )
+            self.assertNotEqual(0, via_path.returncode)
+            self.assertNotIn("fake-lake-build", via_path.stdout)
+            self.assertNotIn(blaster_provenance.COMPLETION_PREFIX, via_path.stdout)
+            self.assertIn("pinned Nix", via_path.stderr)
 
     def test_status_requires_same_live_log_and_all_sealed_files(self) -> None:
         status = load_status_module()

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
 import re
 import stat
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -41,6 +43,11 @@ LEAN_SOURCE_FIELDS = (
     "diagnostics",
     "optimize",
 )
+DECLARED_PACKAGE_NAMES = {
+    "Lean-blaster": "Blaster",
+    "PlutusCoreBlaster": "PlutusCore",
+    "CardanoLedgerApiBlaster": "CardanoLedgerApi",
+}
 TREE_EXCLUDED_DIRECTORIES = frozenset(
     {
         ".git",
@@ -309,7 +316,7 @@ def _normalized_git_url(value: str) -> str:
     return value[:-4] if value.endswith(".git") else value
 
 
-def _lock_packages(lock: Any, declared: dict[str, dict[str, str]]) -> tuple[str, list[dict[str, str]]]:
+def _lock_packages(lock: Any, declared: dict[str, dict[str, str]]) -> list[dict[str, str]]:
     if not isinstance(lock, dict):
         raise ProvenanceError("lake-manifest.json must be an object")
     packages_dir = lock.get("packagesDir")
@@ -320,48 +327,80 @@ def _lock_packages(lock: Any, declared: dict[str, dict[str, str]]) -> tuple[str,
         raise ProvenanceError("lake-manifest packagesDir escapes the project")
     if not isinstance(packages, list) or not packages or len(packages) > 128:
         raise ProvenanceError("lake-manifest packages must be a bounded non-empty list")
-    locked: list[dict[str, str]] = []
+    if set(declared) != set(DECLARED_PACKAGE_NAMES):
+        raise ProvenanceError("manifest dependency names do not match the pinned package set")
+    locked_by_name: dict[str, dict[str, Any]] = {}
     names: set[str] = set()
     for raw in packages:
         if not isinstance(raw, dict):
             raise ProvenanceError("lake-manifest package entry must be an object")
-        name, url, revision = raw.get("name"), raw.get("url"), raw.get("rev")
+        name = raw.get("name")
         if (
             not isinstance(name, str)
             or not name
             or "/" in name
             or name in {".", ".."}
-            or not isinstance(url, str)
-            or not url
-            or not isinstance(revision, str)
-            or HEX_REVISION.fullmatch(revision) is None
         ):
-            raise ProvenanceError("lake-manifest package name/url/revision is malformed")
+            raise ProvenanceError("lake-manifest package name is malformed")
         if name in names:
             raise ProvenanceError(f"lake-manifest duplicate package name: {name}")
         names.add(name)
-        input_revision = raw.get("inputRev")
-        if input_revision is not None and input_revision != revision:
-            raise ProvenanceError(
-                f"lake lock input revision differs from resolved revision for {name}"
-            )
-        locked.append({"name": name, "url": url, "rev": revision})
+        locked_by_name[name] = raw
 
+    expected_names = set(DECLARED_PACKAGE_NAMES.values())
+    if names != expected_names:
+        raise ProvenanceError("lake lock package set does not match manifest-declared pins")
+
+    locked: list[dict[str, str]] = []
     for declared_name, expected in declared.items():
-        matches = [
-            item
-            for item in locked
-            if _normalized_git_url(item["url"]) == _normalized_git_url(expected["url"])
-        ]
-        if len(matches) != 1:
+        package_name = DECLARED_PACKAGE_NAMES[declared_name]
+        raw = locked_by_name[package_name]
+        lock_type = raw.get("type")
+        if lock_type == "git":
+            url, revision = raw.get("url"), raw.get("rev")
+            if not isinstance(url, str) or not url:
+                raise ProvenanceError(f"lake git lock URL is malformed for {package_name}")
+            if not isinstance(revision, str) or HEX_REVISION.fullmatch(revision) is None:
+                raise ProvenanceError(f"lake git lock revision is malformed for {package_name}")
+            if _normalized_git_url(url) != _normalized_git_url(expected["url"]):
+                raise ProvenanceError(
+                    f"lake lock URL mismatch for declared dependency {declared_name}"
+                )
+            if revision != expected["rev"]:
+                raise ProvenanceError(
+                    f"lake lock revision mismatch for declared dependency {declared_name}"
+                )
+            input_revision = raw.get("inputRev")
+            if input_revision is not None and input_revision != revision:
+                raise ProvenanceError(
+                    f"lake lock input revision differs from resolved revision for {package_name}"
+                )
+            tree_relative = Path(packages_dir) / package_name
+        elif lock_type == "path":
+            directory = raw.get("dir")
+            if (
+                not isinstance(directory, str)
+                or not directory
+                or Path(directory).is_absolute()
+                or ".." in Path(directory).parts
+            ):
+                raise ProvenanceError(f"lake path lock directory is unsafe for {package_name}")
+            tree_relative = Path(directory)
+        else:
             raise ProvenanceError(
-                f"lake lock does not uniquely contain declared dependency {declared_name}"
+                f"lake lock type is unsupported for {package_name}: {lock_type!r}"
             )
-        if matches[0]["rev"] != expected["rev"]:
-            raise ProvenanceError(
-                f"lake lock revision mismatch for declared dependency {declared_name}"
-            )
-    return packages_dir, sorted(locked, key=lambda item: item["name"])
+        locked.append(
+            {
+                "declaredName": declared_name,
+                "name": package_name,
+                "lockType": lock_type,
+                "url": expected["url"],
+                "rev": expected["rev"],
+                "treeRelative": tree_relative.as_posix(),
+            }
+        )
+    return sorted(locked, key=lambda item: item["name"])
 
 
 def _tree_digest(root: Path) -> dict[str, int | str]:
@@ -436,6 +475,159 @@ def _file_record(path: Path, repo: Path) -> dict[str, str]:
     return {"path": _stored_path(path, repo), "sha256": sha256_file(path)}
 
 
+def _absolute_file_record(path: Path) -> dict[str, str]:
+    path = _required_file(path.resolve(), str(path))
+    return {"path": str(path), "sha256": sha256_file(path)}
+
+
+@functools.lru_cache(maxsize=8)
+def _current_proof_tools_output(repo_text: str) -> Path:
+    repo = Path(repo_text).resolve(strict=True)
+    nix = Path("/nix/var/nix/profiles/default/bin/nix")
+    if not nix.is_file():
+        raise ProvenanceError(
+            "pinned Nix proof tools require /nix/var/nix/profiles/default/bin/nix"
+        )
+    try:
+        result = subprocess.run(
+            [str(nix), "path-info", f"{repo}#blaster-proof-tools"],
+            text=True,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ProvenanceError(f"cannot resolve pinned Nix proof tools: {exc}") from exc
+    paths = [line for line in result.stdout.splitlines() if line]
+    if result.returncode != 0 or len(paths) != 1:
+        detail = result.stderr.strip()
+        raise ProvenanceError(
+            f"cannot resolve pinned Nix proof tools from the current flake: {detail}"
+        )
+    output = Path(paths[0])
+    if (
+        not output.is_dir()
+        or output.parent != Path("/nix/store")
+        or not output.name.endswith("-cabol-blaster-proof-tools")
+    ):
+        raise ProvenanceError("current flake returned an unsafe proof-tools output")
+    return output
+
+
+def current_official_proof_tools(repo: Path) -> Path:
+    return _current_proof_tools_output(str(repo.resolve(strict=True)))
+
+
+def resolve_official_proof_tool(
+    *, repo: Path, proof_tools_root: Path, lake_path: Path
+) -> dict[str, Any]:
+    """Resolve and bind the exact current-flake Nix proof tool identity."""
+    repo = repo.resolve(strict=True)
+    expected = current_official_proof_tools(repo)
+    try:
+        supplied_root = proof_tools_root.resolve(strict=True)
+    except OSError as exc:
+        raise ProvenanceError(
+            f"proof tools are not the current pinned Nix flake output: {proof_tools_root}"
+        ) from exc
+    if supplied_root != expected:
+        raise ProvenanceError(
+            f"proof tools are not the current pinned Nix flake output: {supplied_root}"
+        )
+    expected_lake = supplied_root / "bin/lake"
+    if lake_path.absolute() != expected_lake or not expected_lake.is_file():
+        raise ProvenanceError(
+            f"Lake is not the current pinned Nix proof tool: {lake_path}"
+        )
+    try:
+        resolved_lake = expected_lake.resolve(strict=True)
+    except OSError as exc:
+        raise ProvenanceError("current pinned Nix Lake is missing") from exc
+    if len(resolved_lake.parents) < 3 or resolved_lake.parents[2] != Path("/nix/store"):
+        raise ProvenanceError("pinned Lake does not resolve to a Nix store package")
+    identity: dict[str, Any] = {
+        "authority": "nix-flake",
+        "proofToolsPath": str(supplied_root),
+        "lakePath": str(expected_lake),
+        "lakeResolvedPath": str(resolved_lake),
+        "lakeSha256": sha256_file(resolved_lake),
+        "flakeNix": _absolute_file_record(repo / "flake.nix"),
+        "flakeLock": _absolute_file_record(repo / "flake.lock"),
+    }
+    validate_proof_tool(identity)
+    return identity
+
+
+def validate_proof_tool(identity: Any) -> dict[str, Any]:
+    record = _expect_keys(
+        identity,
+        {
+            "authority",
+            "proofToolsPath",
+            "lakePath",
+            "lakeResolvedPath",
+            "lakeSha256",
+            "flakeNix",
+            "flakeLock",
+        },
+        "proofTool",
+    )
+    if record["authority"] != "nix-flake":
+        raise ProvenanceError("malformed proof tool authority")
+    for field in ("proofToolsPath", "lakePath", "lakeResolvedPath"):
+        value = _validate_bounded_string(record[field], f"proofTool.{field}")
+        if not Path(value).is_absolute():
+            raise ProvenanceError(f"malformed proof tool path: {field}")
+    root = Path(record["proofToolsPath"])
+    if (
+        root.parent != Path("/nix/store")
+        or not root.name.endswith("-cabol-blaster-proof-tools")
+        or Path(record["lakePath"]) != root / "bin/lake"
+        or len(Path(record["lakeResolvedPath"]).parents) < 3
+        or Path(record["lakeResolvedPath"]).parents[2] != Path("/nix/store")
+    ):
+        raise ProvenanceError("malformed pinned Nix proof tool paths")
+    _validate_hash(record["lakeSha256"], "proofTool.lakeSha256")
+    _validate_file_record(record["flakeNix"], "proofTool.flakeNix")
+    _validate_file_record(record["flakeLock"], "proofTool.flakeLock")
+    flake_nix = Path(record["flakeNix"]["path"])
+    flake_lock = Path(record["flakeLock"]["path"])
+    if (
+        not flake_nix.is_absolute()
+        or not flake_lock.is_absolute()
+        or flake_nix.name != "flake.nix"
+        or flake_lock != flake_nix.parent / "flake.lock"
+    ):
+        raise ProvenanceError("malformed proof tool flake authority paths")
+    return record
+
+
+def proof_tool_digest(identity: Any) -> str:
+    return sha256_json(validate_proof_tool(identity))
+
+
+def verify_live_proof_tool(identity: Any, *, repo: Path | None = None) -> dict[str, Any]:
+    record = validate_proof_tool(identity)
+    root = Path(record["proofToolsPath"])
+    lake = Path(record["lakePath"])
+    resolved = Path(record["lakeResolvedPath"])
+    try:
+        live_lake = lake.resolve(strict=True)
+    except OSError as exc:
+        raise ProvenanceError("sealed pinned Nix proof tool is missing") from exc
+    if not root.is_dir() or live_lake != resolved:
+        raise ProvenanceError("sealed pinned Nix proof tool is missing or changed")
+    if not resolved.is_file() or resolved.is_symlink() or sha256_file(resolved) != record["lakeSha256"]:
+        raise ProvenanceError("sealed pinned Lake binary is missing or changed")
+    verification_root = repo.resolve(strict=True) if repo is not None else Path.cwd().resolve()
+    _verify_file(record["flakeNix"], verification_root, "proofTool.flakeNix")
+    _verify_file(record["flakeLock"], verification_root, "proofTool.flakeLock")
+    current = current_official_proof_tools(Path(record["flakeNix"]["path"]).parent)
+    if root != current:
+        raise ProvenanceError("sealed proof tool is not the current pinned Nix flake output")
+    return record
+
+
 def _load_generated_manifest(project: Path) -> tuple[Path, dict[str, Any]]:
     manifest_path = _required_file(project / "manifest.json", "manifest")
     manifest = load_bounded_json_file(
@@ -452,11 +644,16 @@ def _load_generated_manifest(project: Path) -> tuple[Path, dict[str, Any]]:
 
 
 def build_provenance(
-    *, project_dir: Path, repo: Path, prep_cek_patch: Path | None
+    *,
+    project_dir: Path,
+    repo: Path,
+    prep_cek_patch: Path | None,
+    proof_tool_identity: Any,
 ) -> dict[str, Any]:
     """Hash the complete generated proof input after dependency patching."""
     project = project_dir.resolve(strict=True)
     repo = repo.resolve(strict=True)
+    proof_tool = verify_live_proof_tool(proof_tool_identity, repo=repo)
     manifest_path, manifest = _load_generated_manifest(project)
     source_record = manifest.get("source")
     artifacts_record = manifest.get("artifacts")
@@ -502,25 +699,26 @@ def build_provenance(
         max_depth=24,
         max_nodes=50_000,
     )
-    packages_dir, locked = _lock_packages(lock, declared)
-    package_root = (project / packages_dir).resolve()
-    try:
-        package_root.relative_to(project)
-    except ValueError as exc:
-        raise ProvenanceError("lake-manifest packagesDir escapes the project") from exc
+    locked = _lock_packages(lock, declared)
     trees: list[dict[str, Any]] = []
+    package_paths: dict[str, Path] = {}
     for package in locked:
-        tree_path = package_root / package["name"]
+        tree_path = (project / package["treeRelative"]).resolve()
+        try:
+            tree_path.relative_to(project)
+        except ValueError as exc:
+            raise ProvenanceError("lake lock dependency tree escapes the project") from exc
+        package_paths[package["name"]] = tree_path
         tree = _tree_digest(tree_path)
         trees.append(
             {
-                **package,
+                **{key: value for key, value in package.items() if key != "treeRelative"},
                 "path": _stored_path(tree_path, repo),
                 **tree,
             }
         )
 
-    prep_target = project / ".lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
+    prep_target = package_paths["PlutusCore"] / "PlutusCore/UPLC/PreProcess.lean"
     if prep_cek_patch is None:
         if prep_target.is_file() and "cabolOptimizePrepSpecialized" in prep_target.read_text(
             encoding="utf-8", errors="replace"
@@ -554,6 +752,7 @@ def build_provenance(
             "leanToolchain": _file_record(toolchain, repo),
             "lakeManifest": _file_record(lock_path, repo),
         },
+        "proofTool": proof_tool,
         "prepCekPatch": prep,
         "dependencies": {
             "declared": declared,
@@ -600,7 +799,7 @@ def validate_provenance(provenance: Any) -> dict[str, Any]:
         provenance,
         {
             "schema", "phase", "source", "projectManifest", "artifacts",
-            "leanSources", "buildInputs", "prepCekPatch", "dependencies",
+            "leanSources", "buildInputs", "proofTool", "prepCekPatch", "dependencies",
         },
         "provenance",
     )
@@ -622,6 +821,7 @@ def validate_provenance(provenance: Any) -> dict[str, Any]:
     )
     for name, value in build_inputs.items():
         _validate_file_record(value, f"buildInputs.{name}")
+    validate_proof_tool(record["proofTool"])
 
     prep = record["prepCekPatch"]
     if prep != {"state": "absent"}:
@@ -650,24 +850,41 @@ def validate_provenance(provenance: Any) -> dict[str, Any]:
     if not isinstance(trees, list) or not trees or len(trees) > 128:
         raise ProvenanceError("malformed provenance stamp: dependency trees")
     prior_name = ""
+    sealed_names: set[str] = set()
     for index, tree in enumerate(trees):
         item = _expect_keys(
-            tree, {"name", "url", "rev", "path", "sha256", "fileCount", "byteCount"},
+            tree,
+            {
+                "declaredName", "name", "lockType", "url", "rev", "path",
+                "sha256", "fileCount", "byteCount",
+            },
             f"dependencies.trees[{index}]",
         )
         name = _validate_bounded_string(item["name"], "dependency tree name", 256)
         if name <= prior_name:
             raise ProvenanceError("malformed provenance stamp: dependency trees not uniquely sorted")
         prior_name = name
+        sealed_names.add(name)
+        declared_name = _validate_bounded_string(
+            item["declaredName"], "declared dependency name", 256
+        )
+        if DECLARED_PACKAGE_NAMES.get(declared_name) != name:
+            raise ProvenanceError("malformed provenance stamp: dependency name binding")
+        if item["lockType"] not in {"git", "path"}:
+            raise ProvenanceError("malformed provenance stamp: dependency lock type")
         _validate_bounded_string(item["url"], "dependency tree url", 2048)
         if not isinstance(item["rev"], str) or HEX_REVISION.fullmatch(item["rev"]) is None:
             raise ProvenanceError("malformed provenance stamp: dependency tree revision")
+        if declared.get(declared_name) != {"url": item["url"], "rev": item["rev"]}:
+            raise ProvenanceError("malformed provenance stamp: dependency pin binding")
         _validate_bounded_string(item["path"], "dependency tree path")
         _validate_hash(item["sha256"], "dependency tree hash")
         for count_field, maximum in (("fileCount", MAX_TREE_FILES), ("byteCount", MAX_TREE_BYTES)):
             count = item[count_field]
             if type(count) is not int or count < 0 or count > maximum:
                 raise ProvenanceError(f"malformed provenance stamp: dependency {count_field}")
+    if sealed_names != set(DECLARED_PACKAGE_NAMES.values()):
+        raise ProvenanceError("malformed provenance stamp: incomplete dependency trees")
     _validate_hash(dependencies["treeSetDigest"], "dependencies.treeSetDigest")
     if dependencies["treeSetDigest"] != sha256_json(
         {"policy": TREE_POLICY, "trees": trees}
@@ -704,6 +921,7 @@ def verify_live_provenance(provenance: Any, *, repo: Path) -> dict[str, Any]:
         _verify_file(value, repo, f"leanSources.{name}")
     for name, value in record["buildInputs"].items():
         _verify_file(value, repo, f"buildInputs.{name}")
+    verify_live_proof_tool(record["proofTool"], repo=repo)
     prep = record["prepCekPatch"]
     if prep["state"] == "applied":
         _verify_file({"path": prep["path"], "sha256": prep["sha256"]}, repo, "prepCekPatch")
@@ -739,16 +957,19 @@ def build_completion(
     project_dir: Path,
     repo: Path,
     prep_cek_patch: Path | None,
+    proof_tool_identity: Any,
     provenance_digest_value: str,
     targets: list[str],
-    tool_mode: str,
 ) -> dict[str, Any]:
     project = project_dir.resolve(strict=True)
     repo = repo.resolve(strict=True)
     if HEX_SHA256.fullmatch(provenance_digest_value) is None:
         raise ProvenanceError("completion provenance digest is malformed")
     provenance = build_provenance(
-        project_dir=project, repo=repo, prep_cek_patch=prep_cek_patch
+        project_dir=project,
+        repo=repo,
+        prep_cek_patch=prep_cek_patch,
+        proof_tool_identity=proof_tool_identity,
     )
     if provenance_digest(provenance) != provenance_digest_value:
         raise ProvenanceError("proof inputs changed after provenance stamp")
@@ -763,16 +984,14 @@ def build_completion(
     theorem_object = _required_file(
         _theorem_object_path(project, provenance, repo), "fresh Theorems object"
     )
-    eligible = tool_mode in {"ambient", "nix-flake"}
-    if tool_mode not in {"ambient", "nix-flake", "override-test"}:
-        raise ProvenanceError("completion tool mode is unsupported")
     completion: dict[str, Any] = {
         "schema": COMPLETION_SCHEMA,
         "phase": "terminal-proof",
         "outcome": "Valid",
         "runnerExit": 0,
-        "evidenceEligible": eligible,
-        "toolMode": tool_mode,
+        "evidenceEligible": True,
+        "toolMode": "nix-flake",
+        "proofToolDigest": proof_tool_digest(provenance["proofTool"]),
         "provenanceDigest": provenance_digest_value,
         "targets": targets,
         "theoremObject": _file_record(theorem_object, repo),
@@ -787,7 +1006,7 @@ def validate_completion(completion: Any) -> dict[str, Any]:
         completion,
         {
             "schema", "phase", "outcome", "runnerExit", "evidenceEligible",
-            "toolMode", "provenanceDigest", "targets", "theoremObject",
+            "toolMode", "proofToolDigest", "provenanceDigest", "targets", "theoremObject",
         },
         "completion",
     )
@@ -798,11 +1017,12 @@ def validate_completion(completion: Any) -> dict[str, Any]:
         or type(record["runnerExit"]) is not int
         or record["runnerExit"] != 0
         or type(record["evidenceEligible"]) is not bool
-        or record["toolMode"] not in {"ambient", "nix-flake", "override-test"}
+        or record["toolMode"] != "nix-flake"
     ):
         raise ProvenanceError("malformed proof completion outcome")
-    if record["evidenceEligible"] != (record["toolMode"] in {"ambient", "nix-flake"}):
+    if record["evidenceEligible"] is not True:
         raise ProvenanceError("malformed proof completion eligibility")
+    _validate_hash(record["proofToolDigest"], "completion.proofToolDigest")
     _validate_hash(record["provenanceDigest"], "completion.provenanceDigest")
     targets = record["targets"]
     if (
@@ -825,8 +1045,8 @@ def verify_live_completion(
     completion: Any, *, provenance: Any, repo: Path
 ) -> dict[str, Any]:
     record = validate_completion(completion)
-    if not record["evidenceEligible"]:
-        raise ProvenanceError("proof completion is ineligible: override test tool")
+    if record["proofToolDigest"] != proof_tool_digest(provenance["proofTool"]):
+        raise ProvenanceError("completion proof tool identity mismatch")
     if record["provenanceDigest"] != provenance_digest(provenance):
         raise ProvenanceError("completion provenance digest mismatch")
     _verify_file(record["theoremObject"], repo.resolve(strict=True), "completion.theoremObject")
@@ -979,25 +1199,47 @@ def main() -> int:
     emit.add_argument("--repo", required=True, type=Path)
     emit.add_argument("--prep-cek-patch", type=Path)
     emit.add_argument("--digest-file", type=Path)
+    emit.add_argument("--proof-tool-identity", required=True, type=Path)
     complete = subparsers.add_parser("complete", help="Emit terminal proof completion")
     complete.add_argument("--project-dir", required=True, type=Path)
     complete.add_argument("--repo", required=True, type=Path)
     complete.add_argument("--prep-cek-patch", type=Path)
     complete.add_argument("--provenance-digest", required=True)
+    complete.add_argument("--proof-tool-identity", required=True, type=Path)
     complete.add_argument("--target", action="append", required=True)
-    complete.add_argument(
-        "--tool-mode", choices=["ambient", "nix-flake", "override-test"], required=True
+    resolve_tool = subparsers.add_parser(
+        "resolve-tool", help="Resolve current-flake pinned proof tool identity"
     )
+    resolve_tool.add_argument("--repo", required=True, type=Path)
+    resolve_tool.add_argument("--proof-tools-root", required=True, type=Path)
+    resolve_tool.add_argument("--lake", required=True, type=Path)
+    resolve_tool.add_argument("--output", required=True, type=Path)
     verify = subparsers.add_parser("verify-log", help="Parse and live-check one proof log")
     verify.add_argument("--log", required=True, type=Path)
     verify.add_argument("--repo", required=True, type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "resolve-tool":
+            identity = resolve_official_proof_tool(
+                repo=args.repo,
+                proof_tools_root=args.proof_tools_root,
+                lake_path=args.lake,
+            )
+            args.output.write_text(canonical_json(identity) + "\n", encoding="ascii")
+            print(proof_tool_digest(identity))
+            return 0
+        proof_tool = None
+        if args.command in {"emit", "complete"}:
+            proof_tool = load_bounded_json_file(
+                args.proof_tool_identity, purpose="proof tool identity"
+            )
+            verify_live_proof_tool(proof_tool, repo=args.repo)
         if args.command == "emit":
             provenance = build_provenance(
                 project_dir=args.project_dir,
                 repo=args.repo,
                 prep_cek_patch=args.prep_cek_patch,
+                proof_tool_identity=proof_tool,
             )
             if args.digest_file is not None:
                 args.digest_file.write_text(provenance_digest(provenance) + "\n", encoding="ascii")
@@ -1009,9 +1251,9 @@ def main() -> int:
                         project_dir=args.project_dir,
                         repo=args.repo,
                         prep_cek_patch=args.prep_cek_patch,
+                        proof_tool_identity=proof_tool,
                         provenance_digest_value=args.provenance_digest,
                         targets=args.target,
-                        tool_mode=args.tool_mode,
                     )
                 )
             )

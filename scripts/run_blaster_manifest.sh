@@ -99,9 +99,14 @@ Environment:
                                   Do not print the nix fallback notice.
   BLASTER_ALLOW_EXTRA_TARGETS=1  Allow target overrides not declared
                                   by the manifest.
-  USE_NIX_LAKE=1                 Run Lake through the repository flake
-                                  even when ambient lake is on PATH.
-  LAKE                           Lake executable override.
+  USE_NIX_LAKE=1                 Run developer targets through the repository
+                                  flake even when ambient lake is on PATH.
+                                  This indirect mode is not evidence-eligible.
+  LAKE                           Lake executable selection. For evidence it
+                                  must be $BLASTER_NIX_PROOF_TOOLS/bin/lake.
+  BLASTER_NIX_PROOF_TOOLS        Exact `.#blaster-proof-tools` Nix output.
+                                  Required for evidence-bearing Theorems runs;
+                                  LAKE must equal $root/bin/lake.
 EOF
 }
 
@@ -329,14 +334,9 @@ if [ "$#" -gt 0 ] && \
 fi
 
 BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
-lake_override_supplied=0
-if [ -n "${LAKE:-}" ]; then
-  lake_override_supplied=1
-fi
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 LAKE_CMD=()
 force_nix_lake=0
-proof_tool_mode=ambient
 if [ "${USE_NIX_LAKE:-0}" = "1" ] || [ "${USE_NIX_LAKE:-0}" = "true" ]; then
   force_nix_lake=1
 fi
@@ -349,7 +349,6 @@ elif [ "$force_nix_lake" -eq 1 ]; then
     exit 1
   fi
   LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
-  proof_tool_mode=nix-flake
   if [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "1" ] && \
      [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "true" ]; then
     echo -e "${YELLOW}using flake dev shell for Blaster Lake via USE_NIX_LAKE${NC}" >&2
@@ -360,12 +359,8 @@ elif [ -n "$LAKE" ]; then
     exit 1
   fi
   LAKE_CMD=("$LAKE")
-  if [ "$lake_override_supplied" -eq 1 ]; then
-    proof_tool_mode=override-test
-  fi
 elif command -v nix >/dev/null 2>&1; then
   LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
-  proof_tool_mode=nix-flake
   if [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "1" ] && \
      [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "true" ]; then
     echo -e "${YELLOW}lake not found on PATH; using flake dev shell via nix develop${NC}" >&2
@@ -452,11 +447,26 @@ emit_blaster_provenance_stamp() {
     --project-dir "$workspace"
     --repo "$REPO_ROOT"
     --digest-file "$manifest_tmp/provenance-digest"
+    --proof-tool-identity "$manifest_tmp/proof-tool.json"
   )
   if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
     command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
   fi
   "${command[@]}"
+}
+
+resolve_blaster_proof_tool() {
+  [ "$provenance_required" -eq 1 ] || return 0
+  if [ -z "${BLASTER_NIX_PROOF_TOOLS:-}" ]; then
+    echo -e "${RED}evidence-bearing Theorems requires the current pinned Nix proof tools${NC}" >&2
+    echo "Set BLASTER_NIX_PROOF_TOOLS to: nix build .#blaster-proof-tools --no-link --print-out-paths" >&2
+    return 1
+  fi
+  "$PYTHON3" "$SCRIPT_DIR/blaster_provenance.py" resolve-tool \
+    --repo "$REPO_ROOT" \
+    --proof-tools-root "$BLASTER_NIX_PROOF_TOOLS" \
+    --lake "$LAKE" \
+    --output "$manifest_tmp/proof-tool.json" >/dev/null
 }
 
 remove_prior_theorem_object() {
@@ -483,7 +493,7 @@ emit_blaster_completion() {
     --project-dir "$workspace"
     --repo "$REPO_ROOT"
     --provenance-digest "$digest"
-    --tool-mode "$proof_tool_mode"
+    --proof-tool-identity "$manifest_tmp/proof-tool.json"
   )
   if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
     command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
@@ -9542,6 +9552,10 @@ NIXLAKE
   ws_unlock
   return "$rc"
 }
+
+if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ]; then
+  resolve_blaster_proof_tool
+fi
 
 reuse=${BLASTER_LAKE_REUSE:-1}
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \

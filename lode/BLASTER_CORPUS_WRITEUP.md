@@ -13,9 +13,11 @@ stale historical evidence for the current corpus.
 fresh v2 receipts must seal canonical pre-build and terminal-completion records
 from the same bounded log. The seal covers the current source, all generated
 artifacts and Lean inputs, root build/toolchain files, and every locked
-dependency source tree after patching. A Lake override is test-only and cannot
-produce eligible evidence. Refreshing a legacy top-level hash does not make old
-evidence current.
+dependency source tree after patching. Only the exact current-flake Nix proof
+tools are eligible; arbitrary PATH tools and LAKE overrides are rejected. Nix
+vendor path locks bind their final tree bytes to the generated manifest's pins
+without introducing a second revision authority. Refreshing a legacy top-level
+hash does not make old evidence current.
 **Original close date:** 2026-08-06. **Current revalidation:** 2026-08-23.
 
 For each contract this document answers:

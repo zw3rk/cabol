@@ -527,7 +527,7 @@ test-blaster-nix: ## Prove Blaster theorems reusing nix-built Lean deps and proo
 	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" REQUIRE_LAKE=1 ./scripts/test_blaster.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" REQUIRE_LAKE=1 ./scripts/test_blaster.sh
 
 test-blaster-smoke-strict: ## Prove the generated Blaster smoke theorem, using nix develop if needed
 	@dune build src/cabol.exe
@@ -538,7 +538,7 @@ test-blaster-smoke-strict-nix: ## Prove strict Blaster smoke selectors reusing n
 	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_smoke_strict.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_smoke_strict.sh
 
 test-blaster-ctf-strict: ## Prove Cardano CTF CABOL defect theorems; set BLASTER_CTF_CASES for focused runs
 	@dune build src/cabol.exe
@@ -549,7 +549,7 @@ test-blaster-ctf-nix: ## Prove CTF defect theorems reusing nix-built Lean deps a
 	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
 test-blaster-ctf-prep-cek-nix: ## Prove CTF cases with local Blaster CEK/proof fast paths
 	@BLASTER_LAKE_REUSE=0 \
@@ -694,7 +694,7 @@ test-blaster-ctf-obligations-nix: ## Build CTF Spec/Obligations reusing nix-buil
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
 	 BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
 test-blaster-ctf-optimize: ## Build CTF Blaster only-optimize diagnostics; set BLASTER_CTF_CASES/WORKDIR for focused runs
 	@dune build src/cabol.exe
@@ -706,7 +706,7 @@ test-blaster-ctf-optimize-nix: ## Build CTF only-optimize diagnostics reusing ni
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
 	 BLASTER_CTF_TARGETS=CabolBlaster.Optimize \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
 test-blaster-ctf-driver: ## Validate Cardano CTF strict driver controls without Lake
 	@./scripts/test_blaster_ctf_strict_driver.sh

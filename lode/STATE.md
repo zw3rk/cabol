@@ -53,7 +53,9 @@
   also requires a fresh Theorems object and the eligible runner's terminal
   completion record from the same bounded log. It seals every manifest proof
   input and each post-patch dependency source tree. Failed attempts are archived
-  separately and never overwrite the canonical Valid receipt.
+  separately and never overwrite the canonical Valid receipt. Evidence accepts
+  only the exact current-flake Nix proof-tools output. Nix vendor path locks are
+  sealed as final source trees bound to the manifest-declared pins.
 - **Midnight/ZKIR:** in-progress second compiler target (condensed status
   below).
 
