@@ -235,9 +235,12 @@ Status markers:
   prototypes were rejected: whole-expression simplification was a no-op; a
   guarded-branch shortcut reduced the proposition to 2,703 raw nodes but
   still timed out; and a narrow nonempty-list residual hook was not reached
-  before the optimizer exhausted its budget. The next discriminating seam is
-  a focused CTF-02-shaped regression that bounds raw prepared shape and
-  optimizer transitions, followed by a compact, semantic-preserving
+  before the optimizer exhausted its budget. Moving the existing
+  success-state simplifier to the application root and then to a telescoped
+  pre-`Optimize.main` root also left the same six cases at exactly 5,000
+  transitions; neither hook reached the nested state. The next discriminating
+  seam is a focused CTF-02-shaped regression that bounds raw prepared shape
+  and optimizer transitions, followed by a compact, semantic-preserving
   representation of the shared signer guard. This row remains open.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
