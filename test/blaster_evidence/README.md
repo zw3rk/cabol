@@ -6,17 +6,27 @@ not operational attack content).
 
 New receipts use `schemaVersion: 2` and `evidenceFormat: proof-run-v2`. A
 proof-bearing manifest run writes exactly one `CABOL_BLASTER_PROVENANCE_V1` JSON
-stamp to the log after generation and dependency resolution, before the proof
-build. The stamp seals the current CABOL source, generated UPLC and single-CBOR,
-generated `Theorems.lean`, PREP_CEK patch state, dependency revisions, and Lake
-lock digest. The receipt writer parses that same log and verifies every retained
-file before it writes the sealed provenance.
+stamp after generation, dependency resolution, and all local patches. It seals
+the current CABOL source; every generated artifact and Lean module referenced
+by the manifest; root Lake/toolchain inputs; PREP_CEK state; the Lake lock; and
+the bounded source-tree digest of every locked dependency. The runner removes
+the prior Theorems object before the build. Only a successful fresh build emits
+one `CABOL_BLASTER_COMPLETION_V1` terminal record. Both records are canonical,
+bounded, single-line JSON.
+
+The receipt writer parses both records from the same retained log. It derives
+`Valid` from the eligible runner completion and a zero runner exit; `--result`
+is only a checked expectation. A timeout, falsification, or error is stored
+under `attempts/<fixture-id>/` and never replaces the canonical receipt. Before
+a new Valid receipt is atomically published, the old canonical receipt is
+archived by its content hash under `archive/<fixture-id>/`.
 
 Write receipts with:
 
 ```bash
 python3 scripts/write_blaster_evidence_receipt.py <fixture-id> \
-  --result Valid --log path/to.log --wall-clock-seconds 412
+  --result Valid --runner-exit 0 \
+  --log path/to.log --wall-clock-seconds 412
 python3 scripts/blaster_status.py --write
 ```
 

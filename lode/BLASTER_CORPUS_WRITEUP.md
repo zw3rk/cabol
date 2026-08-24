@@ -10,9 +10,12 @@ stale historical evidence for the current corpus.
 **Local audit:** `make audit-cardano-ctf` / `scripts/audit_cardano_ctf_corpus.sh`
 (requires Invariant-0 marker + one `predicates-imply-accepts` theorem per file).  
 **Evidence:** `test/blaster_evidence/<id>.json` records the former Valid runs;
-fresh v2 receipts must seal the post-generation proof-log provenance for the
-current source and generated artifacts. Refreshing a legacy top-level hash does
-not make old evidence current.
+fresh v2 receipts must seal canonical pre-build and terminal-completion records
+from the same bounded log. The seal covers the current source, all generated
+artifacts and Lean inputs, root build/toolchain files, and every locked
+dependency source tree after patching. A Lake override is test-only and cannot
+produce eligible evidence. Refreshing a legacy top-level hash does not make old
+evidence current.
 **Original close date:** 2026-08-06. **Current revalidation:** 2026-08-23.
 
 For each contract this document answers:

@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from datetime import datetime, timezone
@@ -769,8 +770,13 @@ def load_receipt(fixture_id: str) -> dict | None:
     if not path.is_file():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
+        receipt = blaster_provenance.load_bounded_json_file(
+            path, purpose=f"evidence receipt {path.name}"
+        )
+        if not isinstance(receipt, dict):
+            raise blaster_provenance.ProvenanceError("receipt root is not an object")
+        return receipt
+    except blaster_provenance.ProvenanceError as e:
         die(f"bad receipt {path}: {e}")
 
 
@@ -786,6 +792,8 @@ def _receipt_log_path(receipt: dict, repo: Path) -> Path | None:
     if not isinstance(value, str) or not value:
         return None
     path = Path(value)
+    if not path.is_absolute() and ".." in path.parts:
+        return None
     return path if path.is_absolute() else repo / path
 
 
@@ -805,7 +813,12 @@ def classify_receipt_evidence(
         current_hash = file_hash_if(cabol_path)
         claimed_hash = receipt.get("cabolHash")
         if claimed_hash and current_hash and claimed_hash != current_hash:
-            return ReceiptEvidence("stale", "legacy-unsealed", "legacy source hash mismatch", digest)
+            return ReceiptEvidence(
+                "stale",
+                "legacy-unsealed",
+                "legacy-unsealed receipt: source hash mismatch",
+                digest,
+            )
         return ReceiptEvidence(
             "legacy-unsealed",
             "legacy-unsealed",
@@ -823,11 +836,49 @@ def classify_receipt_evidence(
         )
 
     provenance = receipt.get("sealedProvenance")
+    completion = receipt.get("sealedCompletion")
     sealed_digest = receipt.get("sealedProvenanceDigest")
+    completion_digest = receipt.get("sealedCompletionDigest")
     log_digest = receipt.get("logDigest")
+    required_fields = {
+        "schemaVersion", "evidenceFormat", "id", "result", "runnerExit",
+        "cabol", "cabolHash", "wallClockSeconds", "logPath", "logDigest",
+        "digest", "sealedProvenanceDigest", "sealedProvenance",
+        "sealedCompletionDigest", "sealedCompletion", "recordedAt", "note",
+        "formalMethodsOnly",
+    }
+    wall_clock = receipt.get("wallClockSeconds")
     if (
-        not isinstance(sealed_digest, str)
+        set(receipt) != required_fields
+        or receipt.get("result") != "Valid"
+        or type(receipt.get("runnerExit")) is not int
+        or receipt.get("runnerExit") != 0
+        or receipt.get("formalMethodsOnly") is not True
+        or not isinstance(receipt.get("id"), str)
+        or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,127}", receipt["id"])
+        or not isinstance(receipt.get("cabol"), str)
+        or not receipt["cabol"]
+        or ".." in Path(receipt["cabol"]).parts
+        or not isinstance(receipt.get("cabolHash"), str)
+        or blaster_provenance.HEX_SHA256.fullmatch(receipt["cabolHash"]) is None
+        or (
+            wall_clock is not None
+            and (
+                not isinstance(wall_clock, (int, float))
+                or isinstance(wall_clock, bool)
+                or not math.isfinite(wall_clock)
+                or wall_clock < 0
+            )
+        )
+        or not isinstance(receipt.get("recordedAt"), str)
+        or re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", receipt["recordedAt"])
+        is None
+        or not isinstance(receipt.get("note"), str)
+        or len(receipt["note"].encode("utf-8")) > 4096
+        or not isinstance(sealed_digest, str)
         or blaster_provenance.HEX_SHA256.fullmatch(sealed_digest) is None
+        or not isinstance(completion_digest, str)
+        or blaster_provenance.HEX_SHA256.fullmatch(completion_digest) is None
         or not isinstance(log_digest, str)
         or blaster_provenance.HEX_SHA256.fullmatch(log_digest) is None
         or receipt.get("digest") != log_digest
@@ -843,8 +894,11 @@ def classify_receipt_evidence(
     try:
         if blaster_provenance.provenance_digest(provenance) != sealed_digest:
             raise blaster_provenance.ProvenanceError("sealed provenance digest mismatch")
-        blaster_provenance.verify_live_provenance(
-            provenance, repo=repo, require_generated=False
+        if blaster_provenance.completion_digest(completion) != completion_digest:
+            raise blaster_provenance.ProvenanceError("sealed completion digest mismatch")
+        blaster_provenance.verify_live_provenance(provenance, repo=repo)
+        blaster_provenance.verify_live_completion(
+            completion, provenance=provenance, repo=repo
         )
         stamped_path = Path(provenance["source"]["path"])
         if not stamped_path.is_absolute():
@@ -857,16 +911,28 @@ def classify_receipt_evidence(
             raise blaster_provenance.ProvenanceError(
                 "top-level source hash differs from sealed provenance"
             )
-        if log_path.is_file():
-            if sha256_file(log_path) != log_digest:
-                raise blaster_provenance.ProvenanceError("proof log digest mismatch")
-            if blaster_provenance.parse_log_stamp(log_path) != provenance:
-                raise blaster_provenance.ProvenanceError(
-                    "proof log stamp differs from sealed provenance"
-                )
+        if not log_path.is_file():
+            raise blaster_provenance.ProvenanceError("sealed proof log is missing")
+        if blaster_provenance.sha256_bounded_file(
+            log_path,
+            max_bytes=blaster_provenance.MAX_LOG_BYTES,
+            purpose="proof log",
+        ) != log_digest:
+            raise blaster_provenance.ProvenanceError("proof log digest mismatch")
+        log_provenance, log_completion = blaster_provenance.parse_proof_log(
+            log_path, require_completion=True
+        )
+        if log_provenance != provenance:
+            raise blaster_provenance.ProvenanceError(
+                "proof log stamp differs from sealed provenance"
+            )
+        if log_completion != completion:
+            raise blaster_provenance.ProvenanceError(
+                "proof log completion differs from sealed completion"
+            )
     except (OSError, blaster_provenance.ProvenanceError) as exc:
         return ReceiptEvidence("stale", "sealed-v2", str(exc), None)
-    return ReceiptEvidence(str(result), "sealed-v2", None, digest)
+    return ReceiptEvidence("Valid", "sealed-v2", None, digest)
 
 
 def file_hash_if(path: Path) -> str | None:
@@ -932,12 +998,14 @@ def classify_row(meta: dict) -> dict:
     wall = None
     evidence_digest = None
     evidence_reason = None
+    evidence_format = "none"
     if receipt:
         wall = receipt.get("wallClockSeconds")
         classified = classify_receipt_evidence(receipt, cabol_path)
         result = classified.result
         evidence_digest = classified.digest
         evidence_reason = classified.reason
+        evidence_format = classified.evidence_format
 
     # Derive productClosed.
     # productPath alone now carries direct|refinement; the old overloaded
@@ -1010,6 +1078,7 @@ def classify_row(meta: dict) -> dict:
         "pinHash": pin_hash,
         "wallClockSeconds": wall,
         "evidenceDigest": evidence_digest,
+        "evidenceFormat": evidence_format,
         "openReasons": reasons,
     }
     if fid == "bank-09-twin-bank":
@@ -1497,17 +1566,11 @@ def self_test() -> int:
     return 0
 
 
-def check_drift() -> int:
-    """Fail if committed status JSON disagrees with regeneration."""
-    reg = build_registry()
-    if not STATUS_JSON.is_file():
-        die("status JSON missing; run --write first")
-    old = json.loads(STATUS_JSON.read_text(encoding="utf-8"))
-    # Compare fixture classifications ignoring generatedAt
-    def slim(r: dict) -> dict:
-        return {
-            k: r[k]
-            for k in (
+def _drift_fixture_projection(row: dict) -> dict:
+    """Return every durable classification field checked for registry drift."""
+    return {
+        key: row[key]
+        for key in (
                 "id",
                 "productPath",
                 "result",
@@ -1522,15 +1585,25 @@ def check_drift() -> int:
                 "pinHash",
                 "cabolHash",
                 "evidenceDigest",
+                "evidenceFormat",
+                "openReasons",
                 "freeLeafStatus",
                 "universalLiftRebuild",
                 "architectureEvidence",
-            )
-            if k in r
-        }
+        )
+        if key in row
+    }
 
-    old_f = {r["id"]: slim(r) for r in old.get("fixtures", [])}
-    new_f = {r["id"]: slim(r) for r in reg["fixtures"]}
+
+def check_drift() -> int:
+    """Fail if committed status JSON disagrees with regeneration."""
+    reg = build_registry()
+    if not STATUS_JSON.is_file():
+        die("status JSON missing; run --write first")
+    old = json.loads(STATUS_JSON.read_text(encoding="utf-8"))
+
+    old_f = {r["id"]: _drift_fixture_projection(r) for r in old.get("fixtures", [])}
+    new_f = {r["id"]: _drift_fixture_projection(r) for r in reg["fixtures"]}
     if old_f != new_f:
         print("FAIL: BLASTER_STATUS.json out of date vs regeneration", file=sys.stderr)
         for fid in sorted(set(old_f) | set(new_f)):

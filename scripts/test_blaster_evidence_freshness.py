@@ -13,7 +13,6 @@ import unittest
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import blaster_provenance
@@ -34,184 +33,353 @@ def load_status_module():
 
 
 class EvidenceFixture:
+    dependency_specs = {
+        "Lean-blaster": ("Blaster", "1" * 40),
+        "PlutusCoreBlaster": ("PlutusCore", "2" * 40),
+        "CardanoLedgerApiBlaster": ("CardanoLedgerApi", "3" * 40),
+    }
+
     def __init__(self, root: Path) -> None:
         self.root = root
         self.source = root / "test/contracts/example.cabol"
         self.project = root / "generated/example.blaster"
-        self.uplc = self.project / "artifacts/example.uplc"
-        self.cbor = self.project / "artifacts/example.single-cbor.hex"
-        self.theorems = self.project / "CabolBlaster/Theorems.lean"
-        self.lock = self.project / "lake-manifest.json"
         self.patch = root / "scripts/blaster_prep_cek.patch"
-        for directory in (
-            self.source.parent,
-            self.uplc.parent,
-            self.theorems.parent,
-            self.patch.parent,
-        ):
-            directory.mkdir(parents=True, exist_ok=True)
+        self.log_path = root / "proof.log"
+        self.olean = (
+            self.project / ".lake/build/lib/lean/CabolBlaster/Theorems.olean"
+        )
+        self.source.parent.mkdir(parents=True)
+        self.project.mkdir(parents=True)
+        self.patch.parent.mkdir(parents=True)
         self.source.write_text("IDENTIFICATION DIVISION.\n", encoding="utf-8")
-        self.uplc.write_text("(program 1.1.0 (con unit ()))\n", encoding="utf-8")
-        self.cbor.write_text("4d01000033222220051200120011\n", encoding="utf-8")
-        self.theorems.write_text("theorem product : True := by trivial\n", encoding="utf-8")
-        self.lock.write_text('{"packages":[]}\n', encoding="utf-8")
-        self.patch.write_text("diff --git a/PreProcess.lean b/PreProcess.lean\n", encoding="utf-8")
-        manifest = {
-            "source": {"filename": str(self.source)},
-            "artifacts": {
-                "uplc": "artifacts/example.uplc",
-                "singleCborHex": "artifacts/example.single-cbor.hex",
-            },
-            "lean": {
-                "theorems": "CabolBlaster/Theorems.lean",
-                "buildTargets": ["CabolBlaster.Theorems"],
-            },
-            "blasterDependencies": {
-                "Lean-blaster": {
-                    "url": "https://example.invalid/Lean-blaster",
-                    "rev": "1" * 40,
-                },
-                "PlutusCoreBlaster": {
-                    "url": "https://example.invalid/PlutusCoreBlaster",
-                    "rev": "2" * 40,
-                },
-            },
-        }
-        (self.project / "manifest.json").write_text(
-            json.dumps(manifest), encoding="utf-8"
+        self.patch.write_text(
+            "diff --git a/PreProcess.lean b/PreProcess.lean\n", encoding="utf-8"
         )
 
-    def provenance(self) -> dict:
-        prep_target = (
+        self.artifacts: dict[str, Path] = {}
+        for name, suffix in {
+            "uplc": ".uplc",
+            "flat": ".flat",
+            "singleCborHex": ".single-cbor.hex",
+        }.items():
+            path = self.project / f"artifacts/example{suffix}"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"{name} bytes\n", encoding="utf-8")
+            self.artifacts[name] = path
+
+        self.lean_sources: dict[str, Path] = {}
+        for key, relative in {
+            "root": "CabolBlaster.lean",
+            "spec": "CabolBlaster/Spec.lean",
+            "prepared": "CabolBlaster/Prepared.lean",
+            "obligations": "CabolBlaster/Obligations.lean",
+            "theorems": "CabolBlaster/Theorems.lean",
+            "diagnostics": "CabolBlaster/Diagnostics.lean",
+            "optimize": "CabolBlaster/Optimize.lean",
+        }.items():
+            path = self.project / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"def {key}Input := true\n", encoding="utf-8")
+            self.lean_sources[key] = path
+
+        (self.project / "lakefile.lean").write_text(
+            "import Lake\nopen Lake DSL\n", encoding="utf-8"
+        )
+        (self.project / "lean-toolchain").write_text(
+            "leanprover/lean4:v4.24.0\n", encoding="utf-8"
+        )
+
+        declared = {}
+        locked = []
+        for manifest_name, (package_name, revision) in self.dependency_specs.items():
+            url = f"https://example.invalid/{manifest_name}"
+            declared[manifest_name] = {"url": url, "rev": revision}
+            locked.append(
+                {
+                    "url": url,
+                    "type": "git",
+                    "subDir": None,
+                    "scope": "",
+                    "rev": revision,
+                    "name": package_name,
+                    "manifestFile": "lake-manifest.json",
+                    "inputRev": revision,
+                    "inherited": False,
+                    "configFile": "lakefile.lean",
+                }
+            )
+            package = self.project / ".lake/packages" / package_name
+            package.mkdir(parents=True)
+            (package / "lakefile.lean").write_text(
+                f"-- {package_name} source\n", encoding="utf-8"
+            )
+            (package / "Source.lean").write_text(
+                f"def {package_name}Source := true\n", encoding="utf-8"
+            )
+        self.non_prep_dependency = (
+            self.project / ".lake/packages/PlutusCore/Source.lean"
+        )
+        self.prep_target = (
             self.project
             / ".lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
         )
-        prep_target.parent.mkdir(parents=True, exist_ok=True)
-        prep_target.write_text(
+        self.prep_target.parent.mkdir(parents=True)
+        self.prep_target.write_text(
             "def cabolOptimizePrepSpecialized := true\n", encoding="utf-8"
         )
+
+        self.lock = self.project / "lake-manifest.json"
+        self.lock.write_text(
+            json.dumps(
+                {
+                    "version": "1.1.0",
+                    "packagesDir": ".lake/packages",
+                    "packages": locked,
+                    "name": "cabol_blaster",
+                    "lakeDir": ".lake",
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        manifest = {
+            "source": {"filename": str(self.source)},
+            "artifacts": {
+                key: str(path.relative_to(self.project))
+                for key, path in self.artifacts.items()
+            },
+            "lean": {
+                "toolchain": "leanprover/lean4:v4.24.0",
+                **{
+                    key: str(path.relative_to(self.project))
+                    for key, path in self.lean_sources.items()
+                },
+                "rootTarget": "CabolBlaster",
+                "buildTargets": [
+                    "CabolBlaster.Spec",
+                    "CabolBlaster.Prepared",
+                    "CabolBlaster.Obligations",
+                    "CabolBlaster.Theorems",
+                    "CabolBlaster.Diagnostics",
+                    "CabolBlaster.Optimize",
+                ],
+            },
+            "blasterDependencies": declared,
+        }
+        (self.project / "manifest.json").write_text(
+            json.dumps(manifest) + "\n", encoding="utf-8"
+        )
+
+    def provenance(self) -> dict:
         return blaster_provenance.build_provenance(
             project_dir=self.project,
             repo=self.root,
             prep_cek_patch=self.patch,
         )
 
-    def log(self, *stamps: dict) -> Path:
-        path = self.root / "proof.log"
-        lines = ["generation complete"]
-        lines.extend(blaster_provenance.format_stamp(stamp) for stamp in stamps)
-        lines.append("Build completed successfully")
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        return path
+    def completion(self, provenance: dict, *, tool_mode: str = "ambient") -> dict:
+        self.olean.parent.mkdir(parents=True, exist_ok=True)
+        self.olean.write_bytes(b"fresh theorem object\n")
+        return blaster_provenance.build_completion(
+            project_dir=self.project,
+            repo=self.root,
+            prep_cek_patch=self.patch,
+            provenance_digest_value=blaster_provenance.provenance_digest(provenance),
+            targets=["CabolBlaster.Theorems"],
+            tool_mode=tool_mode,
+        )
+
+    def log(self, provenance: dict, completion: dict | None = None) -> Path:
+        lines = [
+            "generation complete",
+            blaster_provenance.format_stamp(provenance),
+            "[305/305] Built CabolBlaster.Theorems",
+        ]
+        if completion is not None:
+            lines.append(blaster_provenance.format_completion(completion))
+        self.log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return self.log_path
+
+    def writer(self, log: Path, *, declared: str = "Valid", runner_exit: int = 0):
+        env = dict(os.environ, CABOL_BLASTER_REPO_ROOT=str(self.root))
+        return subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT_DIR / "write_blaster_evidence_receipt.py"),
+                "example",
+                "--result",
+                declared,
+                "--runner-exit",
+                str(runner_exit),
+                "--log",
+                str(log),
+                "--cabol",
+                str(self.source),
+            ],
+            env=env,
+            text=True,
+            capture_output=True,
+        )
 
 
 class BlasterEvidenceFreshnessTests(unittest.TestCase):
-    def test_stamp_binds_generated_inputs_and_dependency_lock(self) -> None:
+    def test_stamp_seals_every_generated_input_and_final_dependency_trees(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             fixture = EvidenceFixture(Path(directory))
             provenance = fixture.provenance()
-            self.assertEqual(sha256(fixture.source), provenance["source"]["sha256"])
-            self.assertEqual(sha256(fixture.uplc), provenance["artifacts"]["uplc"]["sha256"])
+            self.assertEqual(set(fixture.artifacts), set(provenance["artifacts"]))
+            self.assertEqual(set(fixture.lean_sources), set(provenance["leanSources"]))
             self.assertEqual(
-                sha256(fixture.cbor),
-                provenance["artifacts"]["singleCborHex"]["sha256"],
+                {"lakefile", "leanToolchain", "lakeManifest"},
+                set(provenance["buildInputs"]),
             )
             self.assertEqual(
-                sha256(fixture.theorems), provenance["theorems"]["sha256"]
+                {"Blaster", "CardanoLedgerApi", "PlutusCore"},
+                {record["name"] for record in provenance["dependencies"]["trees"]},
             )
-            self.assertEqual("applied", provenance["prepCekPatch"]["state"])
-            self.assertEqual(sha256(fixture.patch), provenance["prepCekPatch"]["sha256"])
-            self.assertRegex(provenance["prepCekPatch"]["targetPath"], "PreProcess.lean$")
             self.assertEqual(
-                sha256(fixture.lock), provenance["dependencies"]["lockSha256"]
+                "reject", provenance["dependencies"]["treePolicy"]["symlinks"]
             )
-            blaster_provenance.verify_live_provenance(
-                provenance, repo=fixture.root, require_generated=True
+            self.assertIn(
+                ".git",
+                provenance["dependencies"]["treePolicy"]["excludedDirectories"],
             )
+            self.assertIn(
+                ".olean",
+                provenance["dependencies"]["treePolicy"]["excludedSuffixes"],
+            )
+            blaster_provenance.verify_live_provenance(provenance, repo=fixture.root)
 
-    def test_log_stamp_is_exactly_one_strict_json_record(self) -> None:
+            fixture.non_prep_dependency.write_text(
+                "mutated after provenance stamp\n", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(
+                blaster_provenance.ProvenanceError, "dependency tree"
+            ):
+                blaster_provenance.verify_live_provenance(
+                    provenance, repo=fixture.root
+                )
+            with self.assertRaisesRegex(
+                blaster_provenance.ProvenanceError, "proof inputs changed"
+            ):
+                fixture.completion(provenance)
+
+    def test_lock_must_match_every_declared_dependency_revision(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = EvidenceFixture(Path(directory))
+            lock = json.loads(fixture.lock.read_text(encoding="utf-8"))
+            lock["packages"][0]["rev"] = "f" * 40
+            fixture.lock.write_text(json.dumps(lock) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(
+                blaster_provenance.ProvenanceError, "lock.*revision"
+            ):
+                fixture.provenance()
+
+    def test_log_records_are_canonical_single_line_bounded_strict_utf8(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             fixture = EvidenceFixture(Path(directory))
             provenance = fixture.provenance()
             log = fixture.log(provenance)
             self.assertEqual(provenance, blaster_provenance.parse_log_stamp(log))
 
-            missing = fixture.root / "missing.log"
-            missing.write_text("Build completed successfully\n", encoding="utf-8")
-            with self.assertRaisesRegex(blaster_provenance.ProvenanceError, "missing"):
-                blaster_provenance.parse_log_stamp(missing)
+            noncanonical = fixture.root / "noncanonical.log"
+            noncanonical.write_text(
+                blaster_provenance.STAMP_PREFIX + json.dumps(provenance) + "\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(
+                blaster_provenance.ProvenanceError, "canonical"
+            ):
+                blaster_provenance.parse_log_stamp(noncanonical)
 
-            duplicate = fixture.log(provenance, provenance)
+            huge = fixture.root / "huge.log"
+            huge.write_text(
+                blaster_provenance.STAMP_PREFIX
+                + '{"field":"'
+                + ("x" * (2 * 1024 * 1024))
+                + '"}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(blaster_provenance.ProvenanceError, "size"):
+                blaster_provenance.parse_log_stamp(huge)
+
+            too_deep = json.loads(json.dumps(provenance))
+            nested: object = "leaf"
+            for _ in range(blaster_provenance.MAX_JSON_DEPTH + 2):
+                nested = [nested]
+            too_deep["source"]["path"] = nested
+            deep_log = fixture.root / "deep.log"
+            deep_log.write_text(
+                blaster_provenance.STAMP_PREFIX
+                + blaster_provenance.canonical_json(too_deep)
+                + "\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(blaster_provenance.ProvenanceError, "depth"):
+                blaster_provenance.parse_log_stamp(deep_log)
+
+            invalid_utf8 = fixture.root / "invalid-utf8.log"
+            invalid_utf8.write_bytes(b"ordinary\n\xff\n")
+            with self.assertRaisesRegex(blaster_provenance.ProvenanceError, "UTF-8"):
+                blaster_provenance.parse_log_stamp(invalid_utf8)
+
+            duplicate = fixture.root / "duplicate.log"
+            stamp = blaster_provenance.format_stamp(provenance)
+            duplicate.write_text(stamp + "\n" + stamp + "\n", encoding="utf-8")
             with self.assertRaisesRegex(blaster_provenance.ProvenanceError, "duplicate"):
                 blaster_provenance.parse_log_stamp(duplicate)
 
-            malformed = fixture.root / "malformed.log"
-            malformed.write_text(
-                blaster_provenance.STAMP_PREFIX + "{broken}\n", encoding="utf-8"
-            )
-            with self.assertRaisesRegex(blaster_provenance.ProvenanceError, "malformed"):
-                blaster_provenance.parse_log_stamp(malformed)
+            completion = fixture.completion(provenance)
+            completion["runnerExit"] = False
+            with self.assertRaisesRegex(
+                blaster_provenance.ProvenanceError, "outcome"
+            ):
+                blaster_provenance.validate_completion(completion)
 
-    def test_writer_seals_stamp_and_rejects_live_artifact_mismatch(self) -> None:
+    def test_valid_is_derived_from_same_log_completion_not_caller(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             fixture = EvidenceFixture(Path(directory))
-            log = fixture.log(fixture.provenance())
-            env = dict(os.environ, CABOL_BLASTER_REPO_ROOT=str(fixture.root))
-            command = [
-                sys.executable,
-                str(SCRIPT_DIR / "write_blaster_evidence_receipt.py"),
-                "example",
-                "--result",
-                "Valid",
-                "--log",
-                str(log),
-                "--cabol",
-                str(fixture.source),
-            ]
-            written = subprocess.run(command, env=env, text=True, capture_output=True)
+            provenance = fixture.provenance()
+            fake_success = fixture.log(provenance)
+            rejected = fixture.writer(fake_success, declared="Valid", runner_exit=0)
+            self.assertNotEqual(0, rejected.returncode)
+            self.assertIn("completion", rejected.stderr)
+
+            completion = fixture.completion(provenance)
+            valid_log = fixture.log(provenance, completion)
+            written = fixture.writer(valid_log, declared="Valid", runner_exit=0)
             self.assertEqual(0, written.returncode, written.stderr)
             receipt_path = fixture.root / "test/blaster_evidence/example.json"
             receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-            self.assertEqual(2, receipt["schemaVersion"])
-            self.assertEqual("proof-run-v2", receipt["evidenceFormat"])
-            self.assertEqual(fixture.provenance(), receipt["sealedProvenance"])
+            self.assertEqual("Valid", receipt["result"])
+            self.assertEqual(completion, receipt["sealedCompletion"])
 
-            bad_logs = {
-                "missing": "Build completed successfully\n",
-                "malformed": blaster_provenance.STAMP_PREFIX + "{broken}\n",
-                "duplicate": (
-                    blaster_provenance.format_stamp(fixture.provenance())
-                    + "\n"
-                    + blaster_provenance.format_stamp(fixture.provenance())
-                    + "\n"
-                ),
-            }
-            for expected, content in bad_logs.items():
-                bad_log = fixture.root / f"{expected}.log"
-                bad_log.write_text(content, encoding="utf-8")
-                bad_command = list(command)
-                bad_command[bad_command.index(str(log))] = str(bad_log)
-                rejected_log = subprocess.run(
-                    bad_command, env=env, text=True, capture_output=True
-                )
-                self.assertNotEqual(0, rejected_log.returncode)
-                self.assertIn(expected, rejected_log.stderr)
+            lied_about_exit = fixture.writer(
+                valid_log, declared="Valid", runner_exit=12
+            )
+            self.assertNotEqual(0, lied_about_exit.returncode)
+            self.assertIn("runner exit", lied_about_exit.stderr)
 
-            fixture.uplc.write_text("changed generated UPLC\n", encoding="utf-8")
-            rejected = subprocess.run(command, env=env, text=True, capture_output=True)
-            self.assertNotEqual(0, rejected.returncode)
-            self.assertIn("generated artifact hash mismatch", rejected.stderr)
-
-    def test_manifest_runner_emits_one_stamp_between_update_and_build(self) -> None:
+    def test_override_tool_is_never_evidence_eligible(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             fixture = EvidenceFixture(Path(directory))
+            provenance = fixture.provenance()
+            completion = fixture.completion(provenance, tool_mode="override-test")
+            log = fixture.log(provenance, completion)
+            rejected = fixture.writer(log, declared="Valid", runner_exit=0)
+            self.assertNotEqual(0, rejected.returncode)
+            self.assertIn("ineligible", rejected.stderr)
+
+    def test_fake_lake_echo_cannot_create_terminal_proof_completion(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = EvidenceFixture(Path(directory))
+            fixture.prep_target.write_text("def basePrep := true\n", encoding="utf-8")
             fake_lake = fixture.root / "fake-lake"
             fake_lake.write_text(
                 "#!/bin/sh\n"
                 "set -eu\n"
                 "case \"$1\" in\n"
-                "  update) printf '%s\\n' '{\"packages\":[]}' > lake-manifest.json; "
-                "echo fake-lake-update ;;\n"
+                "  update) echo fake-lake-update ;;\n"
                 "  build) echo fake-lake-build \"$2\" ;;\n"
                 "  *) exit 2 ;;\n"
                 "esac\n",
@@ -238,39 +406,55 @@ class BlasterEvidenceFreshnessTests(unittest.TestCase):
                 capture_output=True,
                 timeout=30,
             )
-            self.assertEqual(0, run.returncode, run.stderr)
-            log = fixture.root / "runner.log"
-            log.write_text(run.stdout + run.stderr, encoding="utf-8")
-            provenance = blaster_provenance.parse_log_stamp(log)
-            self.assertEqual("absent", provenance["prepCekPatch"]["state"])
-            self.assertLess(run.stdout.index("fake-lake-update"), run.stdout.index("CABOL_BLASTER_PROVENANCE_V1"))
-            self.assertLess(run.stdout.index("CABOL_BLASTER_PROVENANCE_V1"), run.stdout.index("fake-lake-build"))
+            self.assertNotEqual(0, run.returncode)
+            self.assertIn("fake-lake-build", run.stdout)
+            self.assertNotIn(blaster_provenance.COMPLETION_PREFIX, run.stdout)
+            self.assertIn("fresh Theorems object", run.stderr)
+
+    def test_status_requires_same_live_log_and_all_sealed_files(self) -> None:
+        status = load_status_module()
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = EvidenceFixture(Path(directory))
+            provenance = fixture.provenance()
+            completion = fixture.completion(provenance)
+            log = fixture.log(provenance, completion)
+            written = fixture.writer(log)
+            self.assertEqual(0, written.returncode, written.stderr)
+            receipt = json.loads(
+                (fixture.root / "test/blaster_evidence/example.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            positive = status.classify_receipt_evidence(
+                receipt, fixture.source, repo=fixture.root
+            )
+            self.assertEqual("Valid", positive.result)
+
+            log.unlink()
+            missing_log = status.classify_receipt_evidence(
+                receipt, fixture.source, repo=fixture.root
+            )
+            self.assertEqual("stale", missing_log.result)
+            self.assertIn("log", missing_log.reason)
+
+            fixture.log(provenance, completion)
+            fixture.artifacts["flat"].unlink()
+            missing_artifact = status.classify_receipt_evidence(
+                receipt, fixture.source, repo=fixture.root
+            )
+            self.assertEqual("stale", missing_artifact.result)
+            self.assertIn("missing", missing_artifact.reason)
 
     def test_changed_source_stays_stale_after_top_level_hash_refresh(self) -> None:
         status = load_status_module()
         with tempfile.TemporaryDirectory() as directory:
             fixture = EvidenceFixture(Path(directory))
             provenance = fixture.provenance()
-            log = fixture.log(provenance)
-            log_digest = sha256(log)
-            receipt = {
-                "schemaVersion": 2,
-                "evidenceFormat": "proof-run-v2",
-                "result": "Valid",
-                "cabolHash": provenance["source"]["sha256"],
-                "digest": log_digest,
-                "logPath": str(log),
-                "logDigest": log_digest,
-                "sealedProvenanceDigest": blaster_provenance.provenance_digest(
-                    provenance
-                ),
-                "sealedProvenance": provenance,
-            }
-            positive = status.classify_receipt_evidence(
-                receipt, fixture.source, repo=fixture.root
-            )
-            self.assertEqual("Valid", positive.result)
-            self.assertEqual("sealed-v2", positive.evidence_format)
+            completion = fixture.completion(provenance)
+            log = fixture.log(provenance, completion)
+            self.assertEqual(0, fixture.writer(log).returncode)
+            receipt_path = fixture.root / "test/blaster_evidence/example.json"
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
 
             fixture.source.write_text("changed source after old Valid log\n", encoding="utf-8")
             receipt["cabolHash"] = sha256(fixture.source)  # Reproduce 6bbe67b.
@@ -278,9 +462,68 @@ class BlasterEvidenceFreshnessTests(unittest.TestCase):
                 receipt, fixture.source, repo=fixture.root
             )
             self.assertEqual("stale", negative.result)
-            self.assertEqual("sealed provenance source hash mismatch", negative.reason)
+            self.assertEqual(
+                "sealed provenance source hash mismatch", negative.reason
+            )
 
-    def test_legacy_receipt_is_explicitly_unsealed_even_when_hash_matches(self) -> None:
+    def test_failed_attempt_is_archived_without_overwriting_canonical_receipt(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = EvidenceFixture(Path(directory))
+            canonical = fixture.root / "test/blaster_evidence/example.json"
+            canonical.parent.mkdir(parents=True)
+            old_bytes = b'{"old":"canonical-valid"}\n'
+            canonical.write_bytes(old_bytes)
+            provenance = fixture.provenance()
+            timeout_log = fixture.log(provenance)
+            with timeout_log.open("a", encoding="utf-8") as handle:
+                handle.write("Blaster Lake build timed out after 5s\n")
+            recorded = fixture.writer(
+                timeout_log, declared="timeout", runner_exit=124
+            )
+            self.assertEqual(0, recorded.returncode, recorded.stderr)
+            self.assertEqual(old_bytes, canonical.read_bytes())
+            attempts = list(
+                (canonical.parent / "attempts/example").glob("*.json")
+            )
+            self.assertEqual(1, len(attempts))
+            self.assertEqual("timeout", json.loads(attempts[0].read_text())["result"])
+
+    def test_valid_atomic_publish_archives_prior_receipt_by_content_hash(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = EvidenceFixture(Path(directory))
+            canonical = fixture.root / "test/blaster_evidence/example.json"
+            canonical.parent.mkdir(parents=True)
+            old_bytes = b'{"old":"receipt"}\n'
+            canonical.write_bytes(old_bytes)
+            provenance = fixture.provenance()
+            log = fixture.log(provenance, fixture.completion(provenance))
+            written = fixture.writer(log)
+            self.assertEqual(0, written.returncode, written.stderr)
+            archived = (
+                canonical.parent
+                / "archive/example"
+                / f"{hashlib.sha256(old_bytes).hexdigest()}.json"
+            )
+            self.assertEqual(old_bytes, archived.read_bytes())
+            self.assertEqual("Valid", json.loads(canonical.read_text())["result"])
+
+    def test_receipt_loader_rejects_duplicates_and_oversized_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            duplicate = root / "duplicate.json"
+            duplicate.write_text('{"result":"Valid","result":"error"}\n')
+            with self.assertRaisesRegex(blaster_provenance.ProvenanceError, "duplicate"):
+                blaster_provenance.load_bounded_json_file(
+                    duplicate, purpose="evidence receipt"
+                )
+            oversized = root / "oversized.json"
+            oversized.write_text(json.dumps({"note": "x" * (2 * 1024 * 1024)}))
+            with self.assertRaisesRegex(blaster_provenance.ProvenanceError, "size"):
+                blaster_provenance.load_bounded_json_file(
+                    oversized, purpose="evidence receipt"
+                )
+
+    def test_legacy_receipt_and_drift_projection_are_honest(self) -> None:
         status = load_status_module()
         with tempfile.TemporaryDirectory() as directory:
             fixture = EvidenceFixture(Path(directory))
@@ -293,17 +536,19 @@ class BlasterEvidenceFreshnessTests(unittest.TestCase):
                 legacy, fixture.source, repo=fixture.root
             )
             self.assertEqual("legacy-unsealed", classified.result)
-            self.assertEqual("legacy-unsealed", classified.evidence_format)
-
-            malformed_v2 = {
-                "schemaVersion": 2,
-                "evidenceFormat": "proof-run-v2",
-                "result": "Valid",
-            }
-            rejected = status.classify_receipt_evidence(
-                malformed_v2, fixture.source, repo=fixture.root
+            projected = status._drift_fixture_projection(
+                {
+                    "id": "example",
+                    "result": "stale",
+                    "evidenceFormat": "legacy-unsealed",
+                    "openReasons": ["legacy receipt has no sealed provenance"],
+                }
             )
-            self.assertEqual("invalid-evidence", rejected.result)
+            self.assertEqual("legacy-unsealed", projected["evidenceFormat"])
+            self.assertEqual(
+                ["legacy receipt has no sealed provenance"],
+                projected["openReasons"],
+            )
 
 
 if __name__ == "__main__":

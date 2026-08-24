@@ -1,6 +1,6 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-08-23T10:44:38Z` — **do not hand-edit**.
+Generated: `2026-08-24T06:36:05Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 0**.
@@ -55,30 +55,30 @@ a product gate.
 
 ## Open residual rows
 
-- `ctf-01-sell-nft`: result=stale
-- `ctf-02-vesting`: result=stale
-- `ctf-03-multisig-treasury`: result=stale
-- `ctf-04-tipjar`: result=stale
-- `ctf-05-purchase-offer`: result=stale
-- `ctf-06-tipjar-v2`: result=stale
-- `ctf-07-multisig-treasury-v2`: result=stale
-- `ctf-08-lending`: result=stale
-- `ctf-09-multisig-treasury-v3`: result=stale
-- `ctf-10-king-of-cardano`: result=stale
-- `bank-00-core-invariant`: result=stale
-- `bank-01-deposit`: result=stale
-- `bank-02-mutual-exclusion`: result=stale
-- `bank-03-increase-balance`: result=stale
-- `bank-04-lifecycle`: result=stale
-- `bank-05-misconfiguration`: result=stale
-- `bank-06-free-mint`: result=stale
-- `bank-07-no-mint-no-problem`: result=stale
-- `bank-08-self-collision`: result=stale
-- `bank-09-twin-bank`: result=stale
-- `bank-10-transfer`: result=stale
-- `bank-11-cheques`: result=stale
-- `bank-12-free-pass`: result=stale
-- `bank-13-almost-there`: result=stale
+- `ctf-01-sell-nft`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-02-vesting`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-03-multisig-treasury`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-04-tipjar`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-05-purchase-offer`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-06-tipjar-v2`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-07-multisig-treasury-v2`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-08-lending`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-09-multisig-treasury-v3`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `ctf-10-king-of-cardano`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-00-core-invariant`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-01-deposit`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-02-mutual-exclusion`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-03-increase-balance`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-04-lifecycle`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-05-misconfiguration`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-06-free-mint`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-07-no-mint-no-problem`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-08-self-collision`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-09-twin-bank`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-10-transfer`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-11-cheques`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-12-free-pass`: legacy-unsealed receipt: source hash mismatch, result=stale
+- `bank-13-almost-there`: legacy-unsealed receipt: source hash mismatch, result=stale
 
 ## Residual strength (REJECT-count proxy)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run Lake targets listed in a generated CABOL Blaster manifest.
-# A real run emits one machine-readable post-generation provenance stamp after
-# dependency resolution and local patching, immediately before proof targets.
+# A real proof run emits one post-patch provenance stamp before Lake and one
+# terminal completion record only after a fresh Theorems object is produced.
 #
 # Usage:
 #   scripts/run_blaster_manifest.sh path/to/blaster-project
@@ -300,22 +300,12 @@ if [ "${#targets[@]}" -eq 0 ]; then
   exit 1
 fi
 
-# Only proof-bearing invocations need evidence provenance. Focused Spec,
-# Prepared, Diagnostics, and Optimize developer builds do not create receipts.
-# A selected non-build target is the manifest root (or an explicitly allowed
-# extra target), so treat it as proof-bearing too.
+# Only an explicit Theorems build can create proof evidence. Focused modules,
+# root convenience targets, and explicitly allowed extra targets cannot.
 provenance_required=0
 for target in "${targets[@]}"; do
-  declared_build_target=0
-  for declared in "${manifest_targets[@]}"; do
-    if [ "$target" = "$declared" ]; then
-      declared_build_target=1
-      break
-    fi
-  done
   case "$target" in
     *.Theorems) provenance_required=1 ;;
-    *) [ "$declared_build_target" -eq 1 ] || provenance_required=1 ;;
   esac
 done
 
@@ -339,9 +329,14 @@ if [ "$#" -gt 0 ] && \
 fi
 
 BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
+lake_override_supplied=0
+if [ -n "${LAKE:-}" ]; then
+  lake_override_supplied=1
+fi
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 LAKE_CMD=()
 force_nix_lake=0
+proof_tool_mode=ambient
 if [ "${USE_NIX_LAKE:-0}" = "1" ] || [ "${USE_NIX_LAKE:-0}" = "true" ]; then
   force_nix_lake=1
 fi
@@ -354,6 +349,7 @@ elif [ "$force_nix_lake" -eq 1 ]; then
     exit 1
   fi
   LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
+  proof_tool_mode=nix-flake
   if [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "1" ] && \
      [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "true" ]; then
     echo -e "${YELLOW}using flake dev shell for Blaster Lake via USE_NIX_LAKE${NC}" >&2
@@ -364,8 +360,12 @@ elif [ -n "$LAKE" ]; then
     exit 1
   fi
   LAKE_CMD=("$LAKE")
+  if [ "$lake_override_supplied" -eq 1 ]; then
+    proof_tool_mode=override-test
+  fi
 elif command -v nix >/dev/null 2>&1; then
   LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
+  proof_tool_mode=nix-flake
   if [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "1" ] && \
      [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "true" ]; then
     echo -e "${YELLOW}lake not found on PATH; using flake dev shell via nix develop${NC}" >&2
@@ -451,11 +451,55 @@ emit_blaster_provenance_stamp() {
     "$PYTHON3" "$SCRIPT_DIR/blaster_provenance.py" emit
     --project-dir "$workspace"
     --repo "$REPO_ROOT"
+    --digest-file "$manifest_tmp/provenance-digest"
   )
   if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
     command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
   fi
   "${command[@]}"
+}
+
+remove_prior_theorem_object() {
+  local workspace=$1
+  [ "$provenance_required" -eq 1 ] || return 0
+  rm -f -- \
+    "$workspace/.lake/build/lib/lean/CabolBlaster/Theorems.olean" \
+    "$workspace/.lake/build/lib/lean/CabolBlaster/Theorems.ilean"
+}
+
+emit_blaster_completion() {
+  local workspace=$1
+  local digest=""
+  local command=()
+  local target=""
+  [ "$provenance_required" -eq 1 ] || return 0
+  if [ ! -s "$manifest_tmp/provenance-digest" ]; then
+    echo -e "${RED}missing pre-build Blaster provenance digest${NC}" >&2
+    return 1
+  fi
+  IFS= read -r digest < "$manifest_tmp/provenance-digest"
+  command=(
+    "$PYTHON3" "$SCRIPT_DIR/blaster_provenance.py" complete
+    --project-dir "$workspace"
+    --repo "$REPO_ROOT"
+    --provenance-digest "$digest"
+    --tool-mode "$proof_tool_mode"
+  )
+  if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
+  fi
+  for target in "${targets[@]}"; do
+    command+=(--target "$target")
+  done
+  "${command[@]}"
+}
+
+finish_blaster_run() {
+  local workspace=$1
+  echo -e "${GREEN}✓ Blaster manifest Lake targets complete:${NC} ${targets[*]}"
+  if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ]; then
+    emit_blaster_completion "$workspace"
+  fi
 }
 
 patch_prep_trace() {
@@ -9394,6 +9438,7 @@ build_in_project() {
     patch_match_fastpath "$project_dir"
     patch_proof_fastpath "$project_dir"
     patch_smt_compat "$project_dir"
+    remove_prior_theorem_object "$project_dir"
     if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
        [ "$provenance_required" -eq 1 ]; then
       emit_blaster_provenance_stamp "$project_dir"
@@ -9401,6 +9446,7 @@ build_in_project() {
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
+    finish_blaster_run "$project_dir"
   )
 }
 
@@ -9484,12 +9530,14 @@ NIXLAKE
     patch_match_fastpath "$ws"
     patch_proof_fastpath "$ws"
     patch_smt_compat "$ws"
+    remove_prior_theorem_object "$ws"
     if [ "$provenance_required" -eq 1 ]; then
       emit_blaster_provenance_stamp "$ws"
     fi
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done
+    finish_blaster_run "$ws"
   ) || rc=$?
   ws_unlock
   return "$rc"
@@ -9517,5 +9565,3 @@ elif [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; then
 else
   build_in_project
 fi
-
-echo -e "${GREEN}✓ Blaster manifest Lake targets complete:${NC} ${targets[*]}"

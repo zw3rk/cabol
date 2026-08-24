@@ -49,7 +49,11 @@
   receipts bind older CABOL source hashes and predate the sealed v2 proof-log
   provenance boundary. The machine registry classifies them as stale historical
   evidence. Editing a legacy top-level `cabolHash` cannot make one current; only
-  a fresh stamped proof run can create a current receipt.
+  a fresh stamped proof run can create a current receipt. A current v2 receipt
+  also requires a fresh Theorems object and the eligible runner's terminal
+  completion record from the same bounded log. It seals every manifest proof
+  input and each post-patch dependency source tree. Failed attempts are archived
+  separately and never overwrite the canonical Valid receipt.
 - **Midnight/ZKIR:** in-progress second compiler target (condensed status
   below).
 

@@ -1,18 +1,77 @@
 #!/usr/bin/env python3
-"""Build, parse, and verify post-generation Blaster provenance stamps."""
+"""Build, parse, and verify bounded Blaster proof provenance records."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import re
+import stat
 import sys
 from pathlib import Path
 from typing import Any
 
 STAMP_PREFIX = "CABOL_BLASTER_PROVENANCE_V1 "
 STAMP_SCHEMA = "cabol.blaster.provenance/v1"
+COMPLETION_PREFIX = "CABOL_BLASTER_COMPLETION_V1 "
+COMPLETION_SCHEMA = "cabol.blaster.proof-completion/v1"
 HEX_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+HEX_REVISION = re.compile(r"[0-9a-f]{40}\Z")
+
+MAX_LOG_BYTES = 64 * 1024 * 1024
+MAX_LOG_LINE_BYTES = 4 * 1024 * 1024
+MAX_RECORD_LINE_BYTES = 64 * 1024
+MAX_JSON_FILE_BYTES = 256 * 1024
+MAX_MANIFEST_BYTES = 8 * 1024 * 1024
+MAX_JSON_DEPTH = 12
+MAX_JSON_NODES = 1024
+MAX_JSON_STRING_BYTES = 4096
+MAX_TREE_FILES = 100_000
+MAX_TREE_BYTES = 256 * 1024 * 1024
+MAX_TREE_FILE_BYTES = 64 * 1024 * 1024
+MAX_PATH_BYTES = 4096
+
+LEAN_SOURCE_FIELDS = (
+    "root",
+    "spec",
+    "prepared",
+    "obligations",
+    "theorems",
+    "diagnostics",
+    "optimize",
+)
+TREE_EXCLUDED_DIRECTORIES = frozenset(
+    {
+        ".git",
+        ".lake",
+        ".cache",
+        ".direnv",
+        ".build",
+        "_build",
+        "build",
+        "dist",
+        "result",
+        "__pycache__",
+    }
+)
+TREE_EXCLUDED_SUFFIXES = (
+    ".olean",
+    ".ilean",
+    ".o",
+    ".a",
+    ".so",
+    ".dylib",
+    ".dll",
+    ".trace",
+    ".pyc",
+)
+TREE_POLICY = {
+    "schema": "cabol.blaster.dependency-tree/v1",
+    "excludedDirectories": sorted(TREE_EXCLUDED_DIRECTORIES),
+    "excludedSuffixes": list(TREE_EXCLUDED_SUFFIXES),
+    "symlinks": "reject",
+}
 
 
 class ProvenanceError(ValueError):
@@ -27,46 +86,168 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def sha256_bounded_file(path: Path, *, max_bytes: int, purpose: str) -> str:
+    digest = hashlib.sha256()
+    total = 0
+    try:
+        mode = path.lstat().st_mode
+        if not stat.S_ISREG(mode) or path.is_symlink():
+            raise ProvenanceError(f"{purpose} is not a regular file")
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ProvenanceError(f"{purpose} exceeds file size limit")
+                digest.update(chunk)
+    except OSError as exc:
+        raise ProvenanceError(f"cannot read {purpose}: {exc}") from exc
+    return digest.hexdigest()
+
+
 def canonical_json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
 def sha256_json(value: Any) -> str:
-    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+    return hashlib.sha256(canonical_json(value).encode("ascii")).hexdigest()
 
 
 def _strict_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
         if key in result:
-            raise ProvenanceError(f"malformed provenance stamp: duplicate JSON key {key!r}")
+            raise ProvenanceError(f"duplicate JSON key {key!r}")
         result[key] = value
     return result
 
 
+def _check_json_bounds(
+    value: Any,
+    *,
+    purpose: str,
+    max_depth: int = MAX_JSON_DEPTH,
+    max_nodes: int = MAX_JSON_NODES,
+    max_string_bytes: int = MAX_JSON_STRING_BYTES,
+) -> None:
+    nodes = 0
+
+    def visit(item: Any, depth: int) -> None:
+        nonlocal nodes
+        nodes += 1
+        if nodes > max_nodes:
+            raise ProvenanceError(f"{purpose} exceeds JSON node count limit")
+        if depth > max_depth:
+            raise ProvenanceError(f"{purpose} exceeds JSON depth limit")
+        if item is None or isinstance(item, (bool, int, float)):
+            return
+        if isinstance(item, str):
+            if len(item.encode("utf-8")) > max_string_bytes:
+                raise ProvenanceError(f"{purpose} JSON string exceeds size limit")
+            return
+        if isinstance(item, list):
+            if len(item) > 128:
+                raise ProvenanceError(f"{purpose} JSON list exceeds count limit")
+            for child in item:
+                visit(child, depth + 1)
+            return
+        if isinstance(item, dict):
+            if len(item) > 128:
+                raise ProvenanceError(f"{purpose} JSON object exceeds field count limit")
+            for key, child in item.items():
+                if not isinstance(key, str):
+                    raise ProvenanceError(f"{purpose} JSON key is not a string")
+                visit(key, depth + 1)
+                visit(child, depth + 1)
+            return
+        raise ProvenanceError(f"{purpose} has unsupported JSON type {type(item).__name__}")
+
+    visit(value, 0)
+
+
+def _decode_json(text: str, *, purpose: str, canonical: bool) -> Any:
+    try:
+        value = json.loads(text, object_pairs_hook=_strict_object)
+    except ProvenanceError:
+        raise
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise ProvenanceError(f"malformed {purpose}: {exc}") from exc
+    _check_json_bounds(value, purpose=purpose)
+    if canonical and text != canonical_json(value):
+        raise ProvenanceError(f"{purpose} is not canonical single-line JSON")
+    return value
+
+
+def load_bounded_json_file(
+    path: Path,
+    *,
+    purpose: str,
+    max_bytes: int = MAX_JSON_FILE_BYTES,
+    max_depth: int = MAX_JSON_DEPTH,
+    max_nodes: int = MAX_JSON_NODES,
+    max_string_bytes: int = MAX_JSON_STRING_BYTES,
+) -> Any:
+    try:
+        metadata = path.lstat()
+        if not stat.S_ISREG(metadata.st_mode) or path.is_symlink():
+            raise ProvenanceError(f"{purpose} is not a regular file")
+        size = metadata.st_size
+        if size > max_bytes:
+            raise ProvenanceError(f"{purpose} exceeds file size limit")
+        with path.open("rb") as handle:
+            data = handle.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ProvenanceError(f"{purpose} exceeds file size limit")
+    except OSError as exc:
+        raise ProvenanceError(f"cannot read {purpose}: {exc}") from exc
+    try:
+        text = data.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as exc:
+        raise ProvenanceError(f"{purpose} is not strict UTF-8") from exc
+    try:
+        value = json.loads(text, object_pairs_hook=_strict_object)
+    except ProvenanceError:
+        raise
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise ProvenanceError(f"malformed {purpose}: {exc}") from exc
+    _check_json_bounds(
+        value,
+        purpose=purpose,
+        max_depth=max_depth,
+        max_nodes=max_nodes,
+        max_string_bytes=max_string_bytes,
+    )
+    return value
+
+
 def _stored_path(path: Path, repo: Path) -> str:
     resolved = path.resolve(strict=True)
+    value: str
     try:
-        return resolved.relative_to(repo.resolve(strict=True)).as_posix()
+        value = resolved.relative_to(repo.resolve(strict=True)).as_posix()
     except ValueError:
-        return str(resolved)
+        value = str(resolved)
+    if len(value.encode("utf-8")) > MAX_PATH_BYTES:
+        raise ProvenanceError("stored provenance path exceeds size limit")
+    return value
 
 
 def _resolve_stored_path(value: Any, repo: Path, field: str) -> Path:
-    if not isinstance(value, str) or not value:
-        raise ProvenanceError(f"malformed provenance stamp: {field} must be a path")
+    if (
+        not isinstance(value, str)
+        or not value
+        or len(value.encode("utf-8")) > MAX_PATH_BYTES
+    ):
+        raise ProvenanceError(f"malformed provenance stamp: {field} must be a bounded path")
     path = Path(value)
     if not path.is_absolute():
         if ".." in path.parts:
-            raise ProvenanceError(
-                f"malformed provenance stamp: {field} escapes the repository"
-            )
+            raise ProvenanceError(f"malformed provenance stamp: {field} escapes the repository")
         path = repo / path
     return path
 
 
 def _required_file(path: Path, field: str) -> Path:
-    if not path.is_file():
+    if not path.is_file() or path.is_symlink():
         raise ProvenanceError(f"missing generated provenance input: {field}: {path}")
     return path
 
@@ -93,15 +274,15 @@ def _manifest_source(project: Path, repo: Path, value: Any) -> Path:
         return _required_file(candidate.resolve(), "source.filename")
     repo_candidate = (repo / candidate).resolve()
     if repo_candidate.is_file():
-        return repo_candidate
+        return _required_file(repo_candidate, "source.filename")
     return _required_file((project / candidate).resolve(), "source.filename")
 
 
 def _manifest_dependencies(value: Any) -> dict[str, dict[str, str]]:
-    if not isinstance(value, dict) or not value:
-        raise ProvenanceError("manifest blasterDependencies must be a non-empty object")
+    if not isinstance(value, dict) or not value or len(value) > 32:
+        raise ProvenanceError("manifest blasterDependencies must be a bounded non-empty object")
     revisions: dict[str, dict[str, str]] = {}
-    for name, record in value.items():
+    for name, record in sorted(value.items()):
         if not isinstance(name, str) or not name or not isinstance(record, dict):
             raise ProvenanceError("manifest blasterDependencies contains a malformed entry")
         if set(record) != {"url", "rev"}:
@@ -113,60 +294,238 @@ def _manifest_dependencies(value: Any) -> dict[str, dict[str, str]]:
         if (
             not isinstance(url, str)
             or not url
+            or len(url.encode("utf-8")) > 2048
             or not isinstance(revision, str)
-            or re.fullmatch(r"[0-9a-f]{40}", revision) is None
+            or HEX_REVISION.fullmatch(revision) is None
         ):
             raise ProvenanceError(
-                f"manifest blasterDependencies.{name} requires url and a 40-hex rev"
+                f"manifest blasterDependencies.{name} requires a bounded url and 40-hex rev"
             )
         revisions[name] = {"url": url, "rev": revision}
     return revisions
 
 
+def _normalized_git_url(value: str) -> str:
+    return value[:-4] if value.endswith(".git") else value
+
+
+def _lock_packages(lock: Any, declared: dict[str, dict[str, str]]) -> tuple[str, list[dict[str, str]]]:
+    if not isinstance(lock, dict):
+        raise ProvenanceError("lake-manifest.json must be an object")
+    packages_dir = lock.get("packagesDir")
+    packages = lock.get("packages")
+    if not isinstance(packages_dir, str) or not packages_dir or Path(packages_dir).is_absolute():
+        raise ProvenanceError("lake-manifest packagesDir must be project-relative")
+    if ".." in Path(packages_dir).parts:
+        raise ProvenanceError("lake-manifest packagesDir escapes the project")
+    if not isinstance(packages, list) or not packages or len(packages) > 128:
+        raise ProvenanceError("lake-manifest packages must be a bounded non-empty list")
+    locked: list[dict[str, str]] = []
+    names: set[str] = set()
+    for raw in packages:
+        if not isinstance(raw, dict):
+            raise ProvenanceError("lake-manifest package entry must be an object")
+        name, url, revision = raw.get("name"), raw.get("url"), raw.get("rev")
+        if (
+            not isinstance(name, str)
+            or not name
+            or "/" in name
+            or name in {".", ".."}
+            or not isinstance(url, str)
+            or not url
+            or not isinstance(revision, str)
+            or HEX_REVISION.fullmatch(revision) is None
+        ):
+            raise ProvenanceError("lake-manifest package name/url/revision is malformed")
+        if name in names:
+            raise ProvenanceError(f"lake-manifest duplicate package name: {name}")
+        names.add(name)
+        input_revision = raw.get("inputRev")
+        if input_revision is not None and input_revision != revision:
+            raise ProvenanceError(
+                f"lake lock input revision differs from resolved revision for {name}"
+            )
+        locked.append({"name": name, "url": url, "rev": revision})
+
+    for declared_name, expected in declared.items():
+        matches = [
+            item
+            for item in locked
+            if _normalized_git_url(item["url"]) == _normalized_git_url(expected["url"])
+        ]
+        if len(matches) != 1:
+            raise ProvenanceError(
+                f"lake lock does not uniquely contain declared dependency {declared_name}"
+            )
+        if matches[0]["rev"] != expected["rev"]:
+            raise ProvenanceError(
+                f"lake lock revision mismatch for declared dependency {declared_name}"
+            )
+    return packages_dir, sorted(locked, key=lambda item: item["name"])
+
+
+def _tree_digest(root: Path) -> dict[str, int | str]:
+    if not root.is_dir() or root.is_symlink():
+        raise ProvenanceError(f"dependency tree is missing or unsafe: {root}")
+    digest = hashlib.sha256(b"CABOL_BLASTER_DEPENDENCY_TREE_V1\0")
+    file_count = 0
+    byte_count = 0
+    stack = [root]
+    while stack:
+        directory = stack.pop()
+        try:
+            entries = sorted(os.scandir(directory), key=lambda entry: entry.name)
+        except OSError as exc:
+            raise ProvenanceError(f"cannot scan dependency tree {directory}: {exc}") from exc
+        child_directories: list[Path] = []
+        for entry in entries:
+            path = Path(entry.path)
+            relative = path.relative_to(root).as_posix()
+            encoded_path = relative.encode("utf-8")
+            if not encoded_path or len(encoded_path) > MAX_PATH_BYTES:
+                raise ProvenanceError("dependency tree path exceeds size limit")
+            try:
+                mode = entry.stat(follow_symlinks=False).st_mode
+            except OSError as exc:
+                raise ProvenanceError(f"cannot stat dependency tree entry {path}: {exc}") from exc
+            if stat.S_ISDIR(mode):
+                if entry.name not in TREE_EXCLUDED_DIRECTORIES:
+                    child_directories.append(path)
+                continue
+            if any(entry.name.endswith(suffix) for suffix in TREE_EXCLUDED_SUFFIXES):
+                continue
+            file_count += 1
+            if file_count > MAX_TREE_FILES:
+                raise ProvenanceError("dependency tree exceeds file count limit")
+            digest.update(len(encoded_path).to_bytes(4, "big"))
+            digest.update(encoded_path)
+            if stat.S_ISLNK(mode):
+                raise ProvenanceError(
+                    f"dependency tree symlink is not sealable: {relative}"
+                )
+            elif stat.S_ISREG(mode):
+                size = entry.stat(follow_symlinks=False).st_size
+                if size > MAX_TREE_FILE_BYTES:
+                    raise ProvenanceError(f"dependency tree file exceeds size limit: {relative}")
+                byte_count += size
+                if byte_count > MAX_TREE_BYTES:
+                    raise ProvenanceError("dependency tree exceeds byte limit")
+                digest.update(b"F")
+                digest.update(size.to_bytes(8, "big"))
+                read_size = 0
+                with path.open("rb") as handle:
+                    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                        read_size += len(chunk)
+                        if read_size > size or read_size > MAX_TREE_FILE_BYTES:
+                            raise ProvenanceError(
+                                f"dependency tree file changed while sealing: {relative}"
+                            )
+                        digest.update(chunk)
+                if read_size != size:
+                    raise ProvenanceError(
+                        f"dependency tree file changed while sealing: {relative}"
+                    )
+            else:
+                raise ProvenanceError(f"dependency tree contains special file: {relative}")
+        stack.extend(reversed(child_directories))
+    return {"sha256": digest.hexdigest(), "fileCount": file_count, "byteCount": byte_count}
+
+
+def _file_record(path: Path, repo: Path) -> dict[str, str]:
+    path = _required_file(path, str(path))
+    return {"path": _stored_path(path, repo), "sha256": sha256_file(path)}
+
+
+def _load_generated_manifest(project: Path) -> tuple[Path, dict[str, Any]]:
+    manifest_path = _required_file(project / "manifest.json", "manifest")
+    manifest = load_bounded_json_file(
+        manifest_path,
+        purpose="generated manifest",
+        max_bytes=MAX_MANIFEST_BYTES,
+        max_depth=32,
+        max_nodes=200_000,
+        max_string_bytes=2 * 1024 * 1024,
+    )
+    if not isinstance(manifest, dict):
+        raise ProvenanceError("generated manifest must be an object")
+    return manifest_path, manifest
+
+
 def build_provenance(
     *, project_dir: Path, repo: Path, prep_cek_patch: Path | None
 ) -> dict[str, Any]:
-    """Hash one complete generated project after dependency resolution."""
+    """Hash the complete generated proof input after dependency patching."""
     project = project_dir.resolve(strict=True)
     repo = repo.resolve(strict=True)
-    manifest_path = _required_file(project / "manifest.json", "manifest")
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ProvenanceError(f"cannot read generated manifest: {exc}") from exc
-    if not isinstance(manifest, dict):
-        raise ProvenanceError("generated manifest must be an object")
-
+    manifest_path, manifest = _load_generated_manifest(project)
     source_record = manifest.get("source")
     artifacts_record = manifest.get("artifacts")
     lean_record = manifest.get("lean")
     if not isinstance(source_record, dict):
         raise ProvenanceError("manifest source must be an object")
-    if not isinstance(artifacts_record, dict):
-        raise ProvenanceError("manifest artifacts must be an object")
+    if not isinstance(artifacts_record, dict) or not artifacts_record:
+        raise ProvenanceError("manifest artifacts must be a non-empty object")
     if not isinstance(lean_record, dict):
         raise ProvenanceError("manifest lean must be an object")
 
     source = _manifest_source(project, repo, source_record.get("filename"))
-    uplc = _project_file(project, artifacts_record.get("uplc"), "artifacts.uplc")
-    single_cbor = _project_file(
-        project, artifacts_record.get("singleCborHex"), "artifacts.singleCborHex"
+    artifacts = {
+        name: _file_record(_project_file(project, value, f"artifacts.{name}"), repo)
+        for name, value in sorted(artifacts_record.items())
+        if isinstance(name, str)
+    }
+    if set(artifacts) != set(artifacts_record):
+        raise ProvenanceError("manifest artifact names must be strings")
+    lean_sources = {
+        name: _file_record(_project_file(project, lean_record.get(name), f"lean.{name}"), repo)
+        for name in LEAN_SOURCE_FIELDS
+    }
+    lakefile = _required_file(project / "lakefile.lean", "lakefile.lean")
+    toolchain = _required_file(project / "lean-toolchain", "lean-toolchain")
+    declared_toolchain = lean_record.get("toolchain")
+    try:
+        live_toolchain = toolchain.read_text(encoding="utf-8", errors="strict").strip()
+    except UnicodeDecodeError as exc:
+        raise ProvenanceError("lean-toolchain is not strict UTF-8") from exc
+    if (
+        not isinstance(declared_toolchain, str)
+        or not declared_toolchain
+        or live_toolchain != declared_toolchain
+    ):
+        raise ProvenanceError("manifest Lean toolchain does not match lean-toolchain")
+    lock_path = _required_file(project / "lake-manifest.json", "lake-manifest.json")
+    declared = _manifest_dependencies(manifest.get("blasterDependencies"))
+    lock = load_bounded_json_file(
+        lock_path,
+        purpose="lake-manifest.json",
+        max_bytes=MAX_MANIFEST_BYTES,
+        max_depth=24,
+        max_nodes=50_000,
     )
-    theorems = _project_file(project, lean_record.get("theorems"), "lean.theorems")
-    lock = _required_file(project / "lake-manifest.json", "lake-manifest.json")
-    revisions = _manifest_dependencies(manifest.get("blasterDependencies"))
-    prep_target = (
-        project
-        / ".lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
-    )
+    packages_dir, locked = _lock_packages(lock, declared)
+    package_root = (project / packages_dir).resolve()
+    try:
+        package_root.relative_to(project)
+    except ValueError as exc:
+        raise ProvenanceError("lake-manifest packagesDir escapes the project") from exc
+    trees: list[dict[str, Any]] = []
+    for package in locked:
+        tree_path = package_root / package["name"]
+        tree = _tree_digest(tree_path)
+        trees.append(
+            {
+                **package,
+                "path": _stored_path(tree_path, repo),
+                **tree,
+            }
+        )
 
+    prep_target = project / ".lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
     if prep_cek_patch is None:
         if prep_target.is_file() and "cabolOptimizePrepSpecialized" in prep_target.read_text(
             encoding="utf-8", errors="replace"
         ):
-            raise ProvenanceError(
-                "PREP_CEK is present in the dependency but the stamped state is absent"
-            )
+            raise ProvenanceError("PREP_CEK is present but the stamped state is absent")
         prep: dict[str, Any] = {"state": "absent"}
     else:
         patch = _required_file(prep_cek_patch.resolve(), "PREP_CEK patch")
@@ -174,9 +533,7 @@ def build_provenance(
         if "cabolOptimizePrepSpecialized" not in prep_target.read_text(
             encoding="utf-8", errors="replace"
         ):
-            raise ProvenanceError(
-                "PREP_CEK patch was requested but is absent from the dependency"
-            )
+            raise ProvenanceError("PREP_CEK patch was requested but is absent from dependency")
         prep = {
             "state": "applied",
             "path": _stored_path(patch, repo),
@@ -187,29 +544,23 @@ def build_provenance(
 
     provenance: dict[str, Any] = {
         "schema": STAMP_SCHEMA,
-        "phase": "post-generation",
-        "source": {"path": _stored_path(source, repo), "sha256": sha256_file(source)},
-        "projectManifest": {
-            "path": _stored_path(manifest_path, repo),
-            "sha256": sha256_file(manifest_path),
-        },
-        "artifacts": {
-            "uplc": {"path": _stored_path(uplc, repo), "sha256": sha256_file(uplc)},
-            "singleCborHex": {
-                "path": _stored_path(single_cbor, repo),
-                "sha256": sha256_file(single_cbor),
-            },
-        },
-        "theorems": {
-            "path": _stored_path(theorems, repo),
-            "sha256": sha256_file(theorems),
+        "phase": "post-generation-post-patch",
+        "source": _file_record(source, repo),
+        "projectManifest": _file_record(manifest_path, repo),
+        "artifacts": artifacts,
+        "leanSources": lean_sources,
+        "buildInputs": {
+            "lakefile": _file_record(lakefile, repo),
+            "leanToolchain": _file_record(toolchain, repo),
+            "lakeManifest": _file_record(lock_path, repo),
         },
         "prepCekPatch": prep,
         "dependencies": {
-            "revisions": revisions,
-            "revisionDigest": sha256_json(revisions),
-            "lockPath": _stored_path(lock, repo),
-            "lockSha256": sha256_file(lock),
+            "declared": declared,
+            "declaredDigest": sha256_json(declared),
+            "treePolicy": TREE_POLICY,
+            "trees": trees,
+            "treeSetDigest": sha256_json({"policy": TREE_POLICY, "trees": trees}),
         },
     }
     validate_provenance(provenance)
@@ -230,77 +581,109 @@ def _validate_hash(value: Any, field: str) -> None:
         raise ProvenanceError(f"malformed provenance stamp: {field} is not SHA-256")
 
 
+def _validate_bounded_string(value: Any, field: str, limit: int = MAX_PATH_BYTES) -> str:
+    if not isinstance(value, str) or not value or len(value.encode("utf-8")) > limit:
+        raise ProvenanceError(f"malformed provenance stamp: {field} is not a bounded string")
+    return value
+
+
 def _validate_file_record(value: Any, field: str) -> dict[str, Any]:
     record = _expect_keys(value, {"path", "sha256"}, field)
-    if not isinstance(record["path"], str) or not record["path"]:
-        raise ProvenanceError(f"malformed provenance stamp: {field}.path")
+    _validate_bounded_string(record["path"], f"{field}.path")
     _validate_hash(record["sha256"], f"{field}.sha256")
     return record
 
 
 def validate_provenance(provenance: Any) -> dict[str, Any]:
+    _check_json_bounds(provenance, purpose="provenance stamp")
     record = _expect_keys(
         provenance,
         {
-            "schema",
-            "phase",
-            "source",
-            "projectManifest",
-            "artifacts",
-            "theorems",
-            "prepCekPatch",
-            "dependencies",
+            "schema", "phase", "source", "projectManifest", "artifacts",
+            "leanSources", "buildInputs", "prepCekPatch", "dependencies",
         },
         "provenance",
     )
-    if record["schema"] != STAMP_SCHEMA or record["phase"] != "post-generation":
+    if record["schema"] != STAMP_SCHEMA or record["phase"] != "post-generation-post-patch":
         raise ProvenanceError("malformed provenance stamp: unsupported schema or phase")
     _validate_file_record(record["source"], "source")
     _validate_file_record(record["projectManifest"], "projectManifest")
-    artifacts = _expect_keys(record["artifacts"], {"uplc", "singleCborHex"}, "artifacts")
-    _validate_file_record(artifacts["uplc"], "artifacts.uplc")
-    _validate_file_record(artifacts["singleCborHex"], "artifacts.singleCborHex")
-    _validate_file_record(record["theorems"], "theorems")
+    artifacts = record["artifacts"]
+    if not isinstance(artifacts, dict) or not artifacts or len(artifacts) > 32:
+        raise ProvenanceError("malformed provenance stamp: artifacts")
+    for name, value in artifacts.items():
+        _validate_bounded_string(name, "artifacts key", 128)
+        _validate_file_record(value, f"artifacts.{name}")
+    lean_sources = _expect_keys(record["leanSources"], set(LEAN_SOURCE_FIELDS), "leanSources")
+    for name in LEAN_SOURCE_FIELDS:
+        _validate_file_record(lean_sources[name], f"leanSources.{name}")
+    build_inputs = _expect_keys(
+        record["buildInputs"], {"lakefile", "leanToolchain", "lakeManifest"}, "buildInputs"
+    )
+    for name, value in build_inputs.items():
+        _validate_file_record(value, f"buildInputs.{name}")
 
     prep = record["prepCekPatch"]
-    if prep == {"state": "absent"}:
-        pass
-    else:
+    if prep != {"state": "absent"}:
         prep = _expect_keys(
-            prep,
-            {"state", "path", "sha256", "targetPath", "targetSha256"},
-            "prepCekPatch",
+            prep, {"state", "path", "sha256", "targetPath", "targetSha256"}, "prepCekPatch"
         )
-        if prep["state"] != "applied" or not isinstance(prep["path"], str) or not prep["path"]:
-            raise ProvenanceError("malformed provenance stamp: prepCekPatch state/path")
+        if prep["state"] != "applied":
+            raise ProvenanceError("malformed provenance stamp: prepCekPatch state")
+        _validate_bounded_string(prep["path"], "prepCekPatch.path")
         _validate_hash(prep["sha256"], "prepCekPatch.sha256")
-        if not isinstance(prep["targetPath"], str) or not prep["targetPath"]:
-            raise ProvenanceError("malformed provenance stamp: prepCekPatch.targetPath")
+        _validate_bounded_string(prep["targetPath"], "prepCekPatch.targetPath")
         _validate_hash(prep["targetSha256"], "prepCekPatch.targetSha256")
 
     dependencies = _expect_keys(
         record["dependencies"],
-        {"revisions", "revisionDigest", "lockPath", "lockSha256"},
+        {"declared", "declaredDigest", "treePolicy", "trees", "treeSetDigest"},
         "dependencies",
     )
-    revisions = _manifest_dependencies(dependencies["revisions"])
-    _validate_hash(dependencies["revisionDigest"], "dependencies.revisionDigest")
-    if dependencies["revisionDigest"] != sha256_json(revisions):
-        raise ProvenanceError("malformed provenance stamp: dependency revision digest mismatch")
-    if not isinstance(dependencies["lockPath"], str) or not dependencies["lockPath"]:
-        raise ProvenanceError("malformed provenance stamp: dependencies.lockPath")
-    _validate_hash(dependencies["lockSha256"], "dependencies.lockSha256")
+    declared = _manifest_dependencies(dependencies["declared"])
+    _validate_hash(dependencies["declaredDigest"], "dependencies.declaredDigest")
+    if dependencies["declaredDigest"] != sha256_json(declared):
+        raise ProvenanceError("malformed provenance stamp: declared dependency digest mismatch")
+    if dependencies["treePolicy"] != TREE_POLICY:
+        raise ProvenanceError("malformed provenance stamp: unsupported dependency tree policy")
+    trees = dependencies["trees"]
+    if not isinstance(trees, list) or not trees or len(trees) > 128:
+        raise ProvenanceError("malformed provenance stamp: dependency trees")
+    prior_name = ""
+    for index, tree in enumerate(trees):
+        item = _expect_keys(
+            tree, {"name", "url", "rev", "path", "sha256", "fileCount", "byteCount"},
+            f"dependencies.trees[{index}]",
+        )
+        name = _validate_bounded_string(item["name"], "dependency tree name", 256)
+        if name <= prior_name:
+            raise ProvenanceError("malformed provenance stamp: dependency trees not uniquely sorted")
+        prior_name = name
+        _validate_bounded_string(item["url"], "dependency tree url", 2048)
+        if not isinstance(item["rev"], str) or HEX_REVISION.fullmatch(item["rev"]) is None:
+            raise ProvenanceError("malformed provenance stamp: dependency tree revision")
+        _validate_bounded_string(item["path"], "dependency tree path")
+        _validate_hash(item["sha256"], "dependency tree hash")
+        for count_field, maximum in (("fileCount", MAX_TREE_FILES), ("byteCount", MAX_TREE_BYTES)):
+            count = item[count_field]
+            if type(count) is not int or count < 0 or count > maximum:
+                raise ProvenanceError(f"malformed provenance stamp: dependency {count_field}")
+    _validate_hash(dependencies["treeSetDigest"], "dependencies.treeSetDigest")
+    if dependencies["treeSetDigest"] != sha256_json(
+        {"policy": TREE_POLICY, "trees": trees}
+    ):
+        raise ProvenanceError("malformed provenance stamp: dependency tree set digest mismatch")
     return record
 
 
-def _verify_file(
-    record: dict[str, Any], repo: Path, field: str, *, required: bool
-) -> None:
+def provenance_digest(provenance: Any) -> str:
+    return sha256_json(validate_provenance(provenance))
+
+
+def _verify_file(record: dict[str, Any], repo: Path, field: str) -> None:
     path = _resolve_stored_path(record["path"], repo, f"{field}.path")
-    if not path.is_file():
-        if required:
-            raise ProvenanceError(f"sealed provenance file is missing: {field}: {path}")
-        return
+    if not path.is_file() or path.is_symlink():
+        raise ProvenanceError(f"sealed provenance file is missing: {field}: {path}")
     if sha256_file(path) != record["sha256"]:
         if field == "source":
             raise ProvenanceError("sealed provenance source hash mismatch")
@@ -309,120 +692,335 @@ def _verify_file(
         raise ProvenanceError(f"sealed provenance hash mismatch: {field}")
 
 
-def verify_live_provenance(
-    provenance: Any, *, repo: Path, require_generated: bool
-) -> dict[str, Any]:
-    """Verify the source always and generated files when required or retained."""
+def verify_live_provenance(provenance: Any, *, repo: Path) -> dict[str, Any]:
+    """Require every sealed proof input to exist and match current bytes."""
     record = validate_provenance(provenance)
     repo = repo.resolve(strict=True)
-    _verify_file(record["source"], repo, "source", required=True)
-    _verify_file(
-        record["projectManifest"], repo, "projectManifest", required=require_generated
-    )
-    _verify_file(
-        record["artifacts"]["uplc"], repo, "artifacts.uplc", required=require_generated
-    )
-    _verify_file(
-        record["artifacts"]["singleCborHex"],
-        repo,
-        "artifacts.singleCborHex",
-        required=require_generated,
-    )
-    _verify_file(record["theorems"], repo, "theorems", required=require_generated)
-
+    _verify_file(record["source"], repo, "source")
+    _verify_file(record["projectManifest"], repo, "projectManifest")
+    for name, value in record["artifacts"].items():
+        _verify_file(value, repo, f"artifacts.{name}")
+    for name, value in record["leanSources"].items():
+        _verify_file(value, repo, f"leanSources.{name}")
+    for name, value in record["buildInputs"].items():
+        _verify_file(value, repo, f"buildInputs.{name}")
     prep = record["prepCekPatch"]
     if prep["state"] == "applied":
-        _verify_file(prep, repo, "prepCekPatch", required=True)
+        _verify_file({"path": prep["path"], "sha256": prep["sha256"]}, repo, "prepCekPatch")
         _verify_file(
             {"path": prep["targetPath"], "sha256": prep["targetSha256"]},
             repo,
             "prepCekPatch.target",
-            required=require_generated,
         )
+    for tree in record["dependencies"]["trees"]:
+        path = _resolve_stored_path(tree["path"], repo, "dependency tree path")
+        actual = _tree_digest(path)
+        expected = {key: tree[key] for key in ("sha256", "fileCount", "byteCount")}
+        if actual != expected:
+            raise ProvenanceError(f"sealed dependency tree mismatch: {tree['name']}")
+    return record
 
-    dependencies = record["dependencies"]
-    lock_record = {
-        "path": dependencies["lockPath"],
-        "sha256": dependencies["lockSha256"],
+
+def _theorem_object_path(project: Path, provenance: dict[str, Any], repo: Path) -> Path:
+    theorem_source = _resolve_stored_path(
+        provenance["leanSources"]["theorems"]["path"], repo, "leanSources.theorems.path"
+    )
+    try:
+        relative = theorem_source.resolve(strict=True).relative_to(project.resolve(strict=True))
+    except ValueError as exc:
+        raise ProvenanceError("theorem source is outside generated project") from exc
+    if relative.suffix != ".lean":
+        raise ProvenanceError("theorem source does not have .lean suffix")
+    return project / ".lake/build/lib/lean" / relative.with_suffix(".olean")
+
+
+def build_completion(
+    *,
+    project_dir: Path,
+    repo: Path,
+    prep_cek_patch: Path | None,
+    provenance_digest_value: str,
+    targets: list[str],
+    tool_mode: str,
+) -> dict[str, Any]:
+    project = project_dir.resolve(strict=True)
+    repo = repo.resolve(strict=True)
+    if HEX_SHA256.fullmatch(provenance_digest_value) is None:
+        raise ProvenanceError("completion provenance digest is malformed")
+    provenance = build_provenance(
+        project_dir=project, repo=repo, prep_cek_patch=prep_cek_patch
+    )
+    if provenance_digest(provenance) != provenance_digest_value:
+        raise ProvenanceError("proof inputs changed after provenance stamp")
+    if (
+        not isinstance(targets, list)
+        or not targets
+        or len(targets) > 32
+        or any(not isinstance(target, str) or not target or len(target) > 256 for target in targets)
+        or not any(target.endswith(".Theorems") for target in targets)
+    ):
+        raise ProvenanceError("completion requires an exact Theorems target")
+    theorem_object = _required_file(
+        _theorem_object_path(project, provenance, repo), "fresh Theorems object"
+    )
+    eligible = tool_mode in {"ambient", "nix-flake"}
+    if tool_mode not in {"ambient", "nix-flake", "override-test"}:
+        raise ProvenanceError("completion tool mode is unsupported")
+    completion: dict[str, Any] = {
+        "schema": COMPLETION_SCHEMA,
+        "phase": "terminal-proof",
+        "outcome": "Valid",
+        "runnerExit": 0,
+        "evidenceEligible": eligible,
+        "toolMode": tool_mode,
+        "provenanceDigest": provenance_digest_value,
+        "targets": targets,
+        "theoremObject": _file_record(theorem_object, repo),
     }
-    _verify_file(lock_record, repo, "dependencies.lock", required=require_generated)
-    if require_generated:
-        manifest_path = _resolve_stored_path(
-            record["projectManifest"]["path"], repo, "projectManifest.path"
-        )
-        patch_path = None
-        if prep["state"] == "applied":
-            patch_path = _resolve_stored_path(
-                prep["path"], repo, "prepCekPatch.path"
-            )
-        rebuilt = build_provenance(
-            project_dir=manifest_path.parent,
-            repo=repo,
-            prep_cek_patch=patch_path,
-        )
-        if rebuilt != record:
-            raise ProvenanceError(
-                "sealed provenance does not match the generated project manifest"
-            )
+    validate_completion(completion)
+    return completion
+
+
+def validate_completion(completion: Any) -> dict[str, Any]:
+    _check_json_bounds(completion, purpose="proof completion")
+    record = _expect_keys(
+        completion,
+        {
+            "schema", "phase", "outcome", "runnerExit", "evidenceEligible",
+            "toolMode", "provenanceDigest", "targets", "theoremObject",
+        },
+        "completion",
+    )
+    if (
+        record["schema"] != COMPLETION_SCHEMA
+        or record["phase"] != "terminal-proof"
+        or record["outcome"] != "Valid"
+        or type(record["runnerExit"]) is not int
+        or record["runnerExit"] != 0
+        or type(record["evidenceEligible"]) is not bool
+        or record["toolMode"] not in {"ambient", "nix-flake", "override-test"}
+    ):
+        raise ProvenanceError("malformed proof completion outcome")
+    if record["evidenceEligible"] != (record["toolMode"] in {"ambient", "nix-flake"}):
+        raise ProvenanceError("malformed proof completion eligibility")
+    _validate_hash(record["provenanceDigest"], "completion.provenanceDigest")
+    targets = record["targets"]
+    if (
+        not isinstance(targets, list)
+        or not targets
+        or len(targets) > 32
+        or any(not isinstance(target, str) or not target or len(target.encode("utf-8")) > 256 for target in targets)
+        or not any(target.endswith(".Theorems") for target in targets)
+    ):
+        raise ProvenanceError("malformed proof completion targets")
+    _validate_file_record(record["theoremObject"], "completion.theoremObject")
+    return record
+
+
+def completion_digest(completion: Any) -> str:
+    return sha256_json(validate_completion(completion))
+
+
+def verify_live_completion(
+    completion: Any, *, provenance: Any, repo: Path
+) -> dict[str, Any]:
+    record = validate_completion(completion)
+    if not record["evidenceEligible"]:
+        raise ProvenanceError("proof completion is ineligible: override test tool")
+    if record["provenanceDigest"] != provenance_digest(provenance):
+        raise ProvenanceError("completion provenance digest mismatch")
+    _verify_file(record["theoremObject"], repo.resolve(strict=True), "completion.theoremObject")
     return record
 
 
 def format_stamp(provenance: Any) -> str:
-    return STAMP_PREFIX + canonical_json(validate_provenance(provenance))
+    line = STAMP_PREFIX + canonical_json(validate_provenance(provenance))
+    if len(line.encode("ascii")) > MAX_RECORD_LINE_BYTES:
+        raise ProvenanceError("provenance stamp exceeds line size limit")
+    return line
+
+
+def format_completion(completion: Any) -> str:
+    line = COMPLETION_PREFIX + canonical_json(validate_completion(completion))
+    if len(line.encode("ascii")) > MAX_RECORD_LINE_BYTES:
+        raise ProvenanceError("proof completion exceeds line size limit")
+    return line
+
+
+def _scan_log_records(log_path: Path) -> tuple[list[str], list[str]]:
+    try:
+        metadata = log_path.lstat()
+        if not stat.S_ISREG(metadata.st_mode) or log_path.is_symlink():
+            raise ProvenanceError("proof log is not a regular file")
+        size = metadata.st_size
+    except OSError as exc:
+        raise ProvenanceError(f"cannot read proof log: {exc}") from exc
+    if size > MAX_LOG_BYTES:
+        raise ProvenanceError("proof log exceeds size limit")
+    stamps: list[str] = []
+    completions: list[str] = []
+    total = 0
+    try:
+        with log_path.open("rb") as handle:
+            while True:
+                raw = handle.readline(MAX_LOG_LINE_BYTES + 1)
+                if not raw:
+                    break
+                total += len(raw)
+                if total > MAX_LOG_BYTES:
+                    raise ProvenanceError("proof log exceeds size limit")
+                if len(raw) > MAX_LOG_LINE_BYTES:
+                    raise ProvenanceError("proof log line exceeds size limit")
+                try:
+                    line = raw.rstrip(b"\r\n").decode("utf-8", errors="strict")
+                except UnicodeDecodeError as exc:
+                    raise ProvenanceError("proof log is not strict UTF-8") from exc
+                for prefix, records in (
+                    (STAMP_PREFIX, stamps), (COMPLETION_PREFIX, completions)
+                ):
+                    if line.startswith(prefix):
+                        if len(raw) > MAX_RECORD_LINE_BYTES:
+                            raise ProvenanceError("proof record line exceeds size limit")
+                        records.append(line[len(prefix):])
+    except OSError as exc:
+        raise ProvenanceError(f"cannot read proof log: {exc}") from exc
+    return stamps, completions
+
+
+def parse_proof_log(
+    log_path: Path, *, require_completion: bool
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    stamps, completions = _scan_log_records(log_path)
+    if not stamps:
+        raise ProvenanceError("missing Blaster provenance stamp in proof log")
+    if len(stamps) != 1:
+        raise ProvenanceError("duplicate Blaster provenance stamps in proof log")
+    provenance = validate_provenance(
+        _decode_json(stamps[0], purpose="Blaster provenance stamp", canonical=True)
+    )
+    if len(completions) > 1:
+        raise ProvenanceError("duplicate Blaster proof completions in proof log")
+    if not completions:
+        if require_completion:
+            raise ProvenanceError("missing Blaster proof completion in proof log")
+        return provenance, None
+    completion = validate_completion(
+        _decode_json(completions[0], purpose="Blaster proof completion", canonical=True)
+    )
+    return provenance, completion
 
 
 def parse_log_stamp(log_path: Path) -> dict[str, Any]:
+    return parse_proof_log(log_path, require_completion=False)[0]
+
+
+def parse_log_completion(log_path: Path) -> dict[str, Any]:
+    completion = parse_proof_log(log_path, require_completion=True)[1]
+    assert completion is not None
+    return completion
+
+
+def derive_failed_log_outcome(log_path: Path, *, runner_exit: int) -> str:
+    """Classify a retained failed run without accepting caller-supplied status."""
+    if type(runner_exit) is not int or runner_exit < 0 or runner_exit > 255:
+        raise ProvenanceError("runner exit must be an integer from 0 through 255")
+    timeout_seen = runner_exit == 124
+    falsified_seen = False
+    total = 0
     try:
-        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        metadata = log_path.lstat()
+        if not stat.S_ISREG(metadata.st_mode) or log_path.is_symlink():
+            raise ProvenanceError("proof log is not a regular file")
+        if metadata.st_size > MAX_LOG_BYTES:
+            raise ProvenanceError("proof log exceeds size limit")
+        with log_path.open("rb") as handle:
+            while True:
+                raw = handle.readline(MAX_LOG_LINE_BYTES + 1)
+                if not raw:
+                    break
+                total += len(raw)
+                if total > MAX_LOG_BYTES or len(raw) > MAX_LOG_LINE_BYTES:
+                    raise ProvenanceError("proof log line or file exceeds size limit")
+                try:
+                    line = raw.decode("utf-8", errors="strict")
+                except UnicodeDecodeError as exc:
+                    raise ProvenanceError("proof log is not strict UTF-8") from exc
+                if any(
+                    marker in line
+                    for marker in (
+                        "Blaster Lake build timed out after",
+                        "Blaster Lake build CabolBlaster.Theorems timed out after",
+                    )
+                ):
+                    timeout_seen = True
+                if any(
+                    marker in line
+                    for marker in (
+                        "❌ Falsified",
+                        "Goal was falsified",
+                        "Tactic `blaster` failed: Goal was falsified",
+                    )
+                ):
+                    falsified_seen = True
     except OSError as exc:
         raise ProvenanceError(f"cannot read proof log: {exc}") from exc
-    stamped = [line[len(STAMP_PREFIX) :] for line in lines if line.startswith(STAMP_PREFIX)]
-    if not stamped:
-        raise ProvenanceError("missing Blaster provenance stamp in proof log")
-    if len(stamped) != 1:
-        raise ProvenanceError("duplicate Blaster provenance stamps in proof log")
-    try:
-        parsed = json.loads(stamped[0], object_pairs_hook=_strict_object)
-    except ProvenanceError:
-        raise
-    except (json.JSONDecodeError, TypeError) as exc:
-        raise ProvenanceError(f"malformed Blaster provenance stamp: {exc}") from exc
-    return validate_provenance(parsed)
-
-
-def provenance_digest(provenance: Any) -> str:
-    return sha256_json(validate_provenance(provenance))
+    if timeout_seen:
+        return "timeout"
+    if falsified_seen:
+        return "Falsified"
+    return "error"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
-    emit = subparsers.add_parser("emit", help="Emit one post-generation stamp")
+    emit = subparsers.add_parser("emit", help="Emit one post-patch provenance stamp")
     emit.add_argument("--project-dir", required=True, type=Path)
     emit.add_argument("--repo", required=True, type=Path)
     emit.add_argument("--prep-cek-patch", type=Path)
-    verify = subparsers.add_parser("verify-log", help="Parse and live-check one log stamp")
+    emit.add_argument("--digest-file", type=Path)
+    complete = subparsers.add_parser("complete", help="Emit terminal proof completion")
+    complete.add_argument("--project-dir", required=True, type=Path)
+    complete.add_argument("--repo", required=True, type=Path)
+    complete.add_argument("--prep-cek-patch", type=Path)
+    complete.add_argument("--provenance-digest", required=True)
+    complete.add_argument("--target", action="append", required=True)
+    complete.add_argument(
+        "--tool-mode", choices=["ambient", "nix-flake", "override-test"], required=True
+    )
+    verify = subparsers.add_parser("verify-log", help="Parse and live-check one proof log")
     verify.add_argument("--log", required=True, type=Path)
     verify.add_argument("--repo", required=True, type=Path)
-    verify.add_argument("--require-generated", action="store_true")
     args = parser.parse_args()
     try:
         if args.command == "emit":
+            provenance = build_provenance(
+                project_dir=args.project_dir,
+                repo=args.repo,
+                prep_cek_patch=args.prep_cek_patch,
+            )
+            if args.digest_file is not None:
+                args.digest_file.write_text(provenance_digest(provenance) + "\n", encoding="ascii")
+            print(format_stamp(provenance))
+        elif args.command == "complete":
             print(
-                format_stamp(
-                    build_provenance(
+                format_completion(
+                    build_completion(
                         project_dir=args.project_dir,
                         repo=args.repo,
                         prep_cek_patch=args.prep_cek_patch,
+                        provenance_digest_value=args.provenance_digest,
+                        targets=args.target,
+                        tool_mode=args.tool_mode,
                     )
                 )
             )
         else:
-            provenance = parse_log_stamp(args.log)
-            verify_live_provenance(
-                provenance, repo=args.repo, require_generated=args.require_generated
-            )
-            print(provenance_digest(provenance))
+            provenance, completion = parse_proof_log(args.log, require_completion=True)
+            verify_live_provenance(provenance, repo=args.repo)
+            assert completion is not None
+            verify_live_completion(completion, provenance=provenance, repo=args.repo)
+            print(completion_digest(completion))
     except ProvenanceError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1

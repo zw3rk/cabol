@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Write a fingerprinted evidence receipt under test/blaster_evidence/<id>.json.
-
-Formal methods only — records Valid/timeout/error for product proof gates.
-"""
+"""Seal a retained Blaster proof run without trusting its caller's result."""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +8,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,47 +18,128 @@ REPO = Path(
     os.environ.get("CABOL_BLASTER_REPO_ROOT", Path(__file__).resolve().parent.parent)
 ).resolve()
 EVIDENCE = REPO / "test" / "blaster_evidence"
+FIXTURE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,127}\Z")
 
 
-def sha256_file(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+def sha256_bytes(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def resolve_cabol(fixture_id: str, override: Path | None) -> Path | None:
+    if override is not None:
+        return override
+    text = (REPO / "scripts" / "cardano_ctf_mappings.sh").read_text(encoding="utf-8")
+    match = re.search(r"cat <<'EOF'\n(.*?)EOF", text, re.S)
+    if match is None:
+        return None
+    for line in match.group(1).splitlines():
+        parts = line.strip().split("|")
+        if len(parts) == 3 and parts[0] == fixture_id:
+            return REPO / "test" / "contracts" / parts[2]
+    return None
+
+
+def stored_path(path: Path) -> str:
+    resolved = path.resolve(strict=True)
+    try:
+        return str(resolved.relative_to(REPO))
+    except ValueError:
+        return str(resolved)
+
+
+def json_bytes(payload: dict) -> bytes:
+    return (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def atomic_publish(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    temporary_path = Path(temporary)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        try:
+            temporary_path.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def publish_content_addressed(path: Path, data: bytes) -> None:
+    if path.exists():
+        if not path.is_file() or path.read_bytes() != data:
+            raise blaster_provenance.ProvenanceError(
+                f"content-address collision at {path}"
+            )
+        return
+    atomic_publish(path, data)
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("fixture_id", help="e.g. bank-00-core-invariant")
-    ap.add_argument("--result", required=True, choices=["Valid", "timeout", "error", "Falsified", "not-run"])
-    ap.add_argument(
-        "--log",
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("fixture_id", help="e.g. bank-00-core-invariant")
+    parser.add_argument(
+        "--result",
         required=True,
-        type=Path,
-        help="Proof log containing exactly one post-generation provenance stamp",
+        choices=["Valid", "timeout", "error", "Falsified", "not-run"],
+        help="Expected result only; the retained log and completion derive it",
     )
-    ap.add_argument("--wall-clock-seconds", type=float, default=None)
-    ap.add_argument("--cabol", type=Path, help="Override cabol source path")
-    ap.add_argument("--note", default="")
-    args = ap.parse_args()
+    parser.add_argument(
+        "--runner-exit",
+        required=True,
+        type=int,
+        help="Exit status returned by the proof runner",
+    )
+    parser.add_argument("--log", required=True, type=Path)
+    parser.add_argument("--wall-clock-seconds", type=float, default=None)
+    parser.add_argument("--cabol", type=Path)
+    parser.add_argument("--note", default="")
+    args = parser.parse_args()
 
-    # Resolve cabol path from mappings
-    cabol = args.cabol
-    if cabol is None:
-        text = (REPO / "scripts" / "cardano_ctf_mappings.sh").read_text()
-        m = re.search(r"cat <<'EOF'\n(.*?)EOF", text, re.S)
-        for line in m.group(1).splitlines():
-            parts = line.strip().split("|")
-            if len(parts) == 3 and parts[0] == args.fixture_id:
-                cabol = REPO / "test" / "contracts" / parts[2]
-                break
+    if FIXTURE_ID.fullmatch(args.fixture_id) is None:
+        print("FAIL: malformed fixture id", file=sys.stderr)
+        return 1
+    if len(args.note.encode("utf-8")) > 4096:
+        print("FAIL: note exceeds size limit", file=sys.stderr)
+        return 1
+    if args.runner_exit < 0 or args.runner_exit > 255:
+        print("FAIL: runner exit must be from 0 through 255", file=sys.stderr)
+        return 1
+    cabol = resolve_cabol(args.fixture_id, args.cabol)
     if cabol is None or not cabol.is_file():
         print(f"FAIL: cannot resolve cabol for {args.fixture_id}", file=sys.stderr)
         return 1
     cabol = cabol.resolve()
 
     try:
-        provenance = blaster_provenance.parse_log_stamp(args.log)
-        blaster_provenance.verify_live_provenance(
-            provenance, repo=REPO, require_generated=True
+        provenance, completion = blaster_provenance.parse_proof_log(
+            args.log, require_completion=False
         )
+        blaster_provenance.verify_live_provenance(provenance, repo=REPO)
+        if completion is not None:
+            if args.runner_exit != 0:
+                raise blaster_provenance.ProvenanceError(
+                    "proof completion conflicts with nonzero runner exit"
+                )
+            blaster_provenance.verify_live_completion(
+                completion, provenance=provenance, repo=REPO
+            )
+            derived_result = "Valid"
+        else:
+            derived_result = blaster_provenance.derive_failed_log_outcome(
+                args.log, runner_exit=args.runner_exit
+            )
+            if args.result == "Valid":
+                raise blaster_provenance.ProvenanceError(
+                    "caller requested Valid but the same log has no proof completion"
+                )
+        if args.result != derived_result:
+            raise blaster_provenance.ProvenanceError(
+                f"caller result {args.result} conflicts with derived {derived_result}"
+            )
     except blaster_provenance.ProvenanceError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
@@ -68,38 +147,83 @@ def main() -> int:
     stamped_source = Path(provenance["source"]["path"])
     if not stamped_source.is_absolute():
         stamped_source = REPO / stamped_source
-    if stamped_source.resolve() != cabol.resolve():
+    if stamped_source.resolve() != cabol:
         print("FAIL: stamped source path does not match receipt CABOL source", file=sys.stderr)
         return 1
 
-    log_digest = sha256_file(args.log)
-    source_digest = provenance["source"]["sha256"]
     try:
-        log_path = str(args.log.resolve().relative_to(REPO))
-    except ValueError:
-        log_path = str(args.log.resolve())
-
-    payload = {
-        "schemaVersion": 2,
-        "evidenceFormat": "proof-run-v2",
+        log_digest = blaster_provenance.sha256_bounded_file(
+            args.log,
+            max_bytes=blaster_provenance.MAX_LOG_BYTES,
+            purpose="proof log",
+        )
+    except blaster_provenance.ProvenanceError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+    recorded_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    common = {
         "id": args.fixture_id,
-        "result": args.result,
+        "result": derived_result,
+        "runnerExit": args.runner_exit,
         "cabol": str(cabol.relative_to(REPO)),
-        "cabolHash": source_digest,
+        "cabolHash": provenance["source"]["sha256"],
         "wallClockSeconds": args.wall_clock_seconds,
-        "logPath": log_path,
+        "logPath": stored_path(args.log),
         "logDigest": log_digest,
         "digest": log_digest,
         "sealedProvenanceDigest": blaster_provenance.provenance_digest(provenance),
         "sealedProvenance": provenance,
-        "recordedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "recordedAt": recorded_at,
         "note": args.note,
         "formalMethodsOnly": True,
     }
     EVIDENCE.mkdir(parents=True, exist_ok=True)
-    out = EVIDENCE / f"{args.fixture_id}.json"
-    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"ok: wrote {out.relative_to(REPO)} result={args.result}")
+    canonical = EVIDENCE / f"{args.fixture_id}.json"
+
+    try:
+        if derived_result == "Valid":
+            assert completion is not None
+            payload = {
+                "schemaVersion": 2,
+                "evidenceFormat": "proof-run-v2",
+                **common,
+                "sealedCompletionDigest": blaster_provenance.completion_digest(
+                    completion
+                ),
+                "sealedCompletion": completion,
+            }
+            if canonical.exists():
+                old = canonical.read_bytes()
+                archive = (
+                    EVIDENCE
+                    / "archive"
+                    / args.fixture_id
+                    / f"{sha256_bytes(old)}.json"
+                )
+                publish_content_addressed(archive, old)
+            atomic_publish(canonical, json_bytes(payload))
+            print(f"ok: atomically wrote {canonical.relative_to(REPO)} result=Valid")
+        else:
+            payload = {
+                "schemaVersion": 1,
+                "evidenceFormat": "proof-attempt-v1",
+                **common,
+            }
+            data = json_bytes(payload)
+            attempt = (
+                EVIDENCE
+                / "attempts"
+                / args.fixture_id
+                / f"{sha256_bytes(data)}.json"
+            )
+            publish_content_addressed(attempt, data)
+            print(
+                f"ok: archived failed attempt {attempt.relative_to(REPO)} "
+                f"result={derived_result}; canonical receipt unchanged"
+            )
+    except (OSError, blaster_provenance.ProvenanceError) as exc:
+        print(f"FAIL: cannot publish evidence receipt: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 
