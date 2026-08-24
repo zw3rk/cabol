@@ -4,12 +4,15 @@
 [Invariant-0/cardano-ctf](https://github.com/Invariant-0/cardano-ctf).  
 **Registry:** `lode/BLASTER_STATUS.json` — **productClosedCount = 0/24**
 (machine-derived; `make test-blaster-status`). All prior proof receipts bind
-older CABOL source hashes and are stale for the current corpus.
+older CABOL source hashes and predate sealed v2 proof-log provenance. They are
+stale historical evidence for the current corpus.
 **Upstream mapping:** `scripts/cardano_ctf_mappings.sh`.  
 **Local audit:** `make audit-cardano-ctf` / `scripts/audit_cardano_ctf_corpus.sh`
 (requires Invariant-0 marker + one `predicates-imply-accepts` theorem per file).  
 **Evidence:** `test/blaster_evidence/<id>.json` records the former Valid runs;
-fresh proof receipts are required for the current source hashes.
+fresh v2 receipts must seal the post-generation proof-log provenance for the
+current source and generated artifacts. Refreshing a legacy top-level hash does
+not make old evidence current.
 **Original close date:** 2026-08-06. **Current revalidation:** 2026-08-23.
 
 For each contract this document answers:

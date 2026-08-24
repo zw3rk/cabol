@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Run Lake targets listed in a generated CABOL Blaster manifest.
+# A real run emits one machine-readable post-generation provenance stamp after
+# dependency resolution and local patching, immediately before proof targets.
 #
 # Usage:
 #   scripts/run_blaster_manifest.sh path/to/blaster-project
@@ -298,6 +300,25 @@ if [ "${#targets[@]}" -eq 0 ]; then
   exit 1
 fi
 
+# Only proof-bearing invocations need evidence provenance. Focused Spec,
+# Prepared, Diagnostics, and Optimize developer builds do not create receipts.
+# A selected non-build target is the manifest root (or an explicitly allowed
+# extra target), so treat it as proof-bearing too.
+provenance_required=0
+for target in "${targets[@]}"; do
+  declared_build_target=0
+  for declared in "${manifest_targets[@]}"; do
+    if [ "$target" = "$declared" ]; then
+      declared_build_target=1
+      break
+    fi
+  done
+  case "$target" in
+    *.Theorems) provenance_required=1 ;;
+    *) [ "$declared_build_target" -eq 1 ] || provenance_required=1 ;;
+  esac
+done
+
 if [ "$#" -gt 0 ] && \
    [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" != "1" ] && \
    [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" != "true" ]; then
@@ -422,6 +443,19 @@ run_lake() {
   echo -e "${RED}timeout not found; refusing unbounded Blaster Lake ${label}${NC}" >&2
   echo "Install GNU coreutils timeout, or set BLASTER_ALLOW_UNBOUNDED_LAKE=1 for investigation only." >&2
   return 127
+}
+
+emit_blaster_provenance_stamp() {
+  local workspace=$1
+  local command=(
+    "$PYTHON3" "$SCRIPT_DIR/blaster_provenance.py" emit
+    --project-dir "$workspace"
+    --repo "$REPO_ROOT"
+  )
+  if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
+  fi
+  "${command[@]}"
 }
 
 patch_prep_trace() {
@@ -9360,6 +9394,10 @@ build_in_project() {
     patch_match_fastpath "$project_dir"
     patch_proof_fastpath "$project_dir"
     patch_smt_compat "$project_dir"
+    if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
+       [ "$provenance_required" -eq 1 ]; then
+      emit_blaster_provenance_stamp "$project_dir"
+    fi
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
@@ -9446,6 +9484,9 @@ NIXLAKE
     patch_match_fastpath "$ws"
     patch_proof_fastpath "$ws"
     patch_smt_compat "$ws"
+    if [ "$provenance_required" -eq 1 ]; then
+      emit_blaster_provenance_stamp "$ws"
+    fi
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done

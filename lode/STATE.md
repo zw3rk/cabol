@@ -46,8 +46,10 @@
   readiness, claim boundaries, and suite counts live in
   `lode/language-family/LANGUAGE-READINESS.md`.
 - **Blaster formal corpus:** 0/24 currently product-closed. All 24 prior proof
-  receipts bind older CABOL source hashes, so the machine-derived registry
-  correctly classifies them as stale until the proof matrix is rebuilt.
+  receipts bind older CABOL source hashes and predate the sealed v2 proof-log
+  provenance boundary. The machine registry classifies them as stale historical
+  evidence. Editing a legacy top-level `cabolHash` cannot make one current; only
+  a fresh stamped proof run can create a current receipt.
 - **Midnight/ZKIR:** in-progress second compiler target (condensed status
   below).
 
@@ -62,8 +64,9 @@
 
 **Honest registry: productClosedCount = 0/24** (2026-08-23). The former
 24/24 result remains valid only for the source hashes named by its 2026-08-06
-receipts. Later source edits changed every corpus fixture, so none of those
-receipts can close the current sources. The seven residual-bank deep proofs
+legacy receipts. Later source edits changed every corpus fixture, and those
+receipts have no sealed post-generation provenance, so none can close the
+current sources. The seven residual-bank deep proofs
 remain pattern evidence, but their product rows are stale too. The status
 registry is **machine-derived** — `lode/BLASTER_STATUS.{json,md}` via
 `make blaster-status`; `make test-blaster-status` checks it without rewriting

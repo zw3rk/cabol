@@ -3,8 +3,10 @@
 # Formal methods: bank_*/ctf_* are proof-corpus fixture IDs only.
 #
 # Runs Make product theorems under prep-CEK + productize (root-cache false).
-# Writes per-fixture logs under SCRATCH and evidence receipts under
-# test/blaster_evidence/ when Valid/timeout/error is observed.
+# Writes per-fixture logs under SCRATCH and sealed v2 evidence receipts under
+# test/blaster_evidence/ when Valid/timeout/error is observed. Receipt writing
+# fails closed unless the same log has exactly one post-generation provenance
+# stamp from run_blaster_manifest.sh.
 #
 # Env:
 #   BLASTER_DIRECT_CASES   comma-separated subset (default: all 17)

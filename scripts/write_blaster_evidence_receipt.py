@@ -8,12 +8,17 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+import blaster_provenance
+
+REPO = Path(
+    os.environ.get("CABOL_BLASTER_REPO_ROOT", Path(__file__).resolve().parent.parent)
+).resolve()
 EVIDENCE = REPO / "test" / "blaster_evidence"
 
 
@@ -21,15 +26,16 @@ def sha256_file(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def sha256_text(s: str) -> str:
-    return hashlib.sha256(s.encode()).hexdigest()
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("fixture_id", help="e.g. bank-00-core-invariant")
     ap.add_argument("--result", required=True, choices=["Valid", "timeout", "error", "Falsified", "not-run"])
-    ap.add_argument("--log", type=Path, help="Path to proof log (hashed into digest)")
+    ap.add_argument(
+        "--log",
+        required=True,
+        type=Path,
+        help="Proof log containing exactly one post-generation provenance stamp",
+    )
     ap.add_argument("--wall-clock-seconds", type=float, default=None)
     ap.add_argument("--cabol", type=Path, help="Override cabol source path")
     ap.add_argument("--note", default="")
@@ -48,19 +54,44 @@ def main() -> int:
     if cabol is None or not cabol.is_file():
         print(f"FAIL: cannot resolve cabol for {args.fixture_id}", file=sys.stderr)
         return 1
+    cabol = cabol.resolve()
 
-    log_digest = None
-    if args.log and args.log.is_file():
-        log_digest = sha256_file(args.log)
+    try:
+        provenance = blaster_provenance.parse_log_stamp(args.log)
+        blaster_provenance.verify_live_provenance(
+            provenance, repo=REPO, require_generated=True
+        )
+    except blaster_provenance.ProvenanceError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+
+    stamped_source = Path(provenance["source"]["path"])
+    if not stamped_source.is_absolute():
+        stamped_source = REPO / stamped_source
+    if stamped_source.resolve() != cabol.resolve():
+        print("FAIL: stamped source path does not match receipt CABOL source", file=sys.stderr)
+        return 1
+
+    log_digest = sha256_file(args.log)
+    source_digest = provenance["source"]["sha256"]
+    try:
+        log_path = str(args.log.resolve().relative_to(REPO))
+    except ValueError:
+        log_path = str(args.log.resolve())
 
     payload = {
+        "schemaVersion": 2,
+        "evidenceFormat": "proof-run-v2",
         "id": args.fixture_id,
         "result": args.result,
         "cabol": str(cabol.relative_to(REPO)),
-        "cabolHash": sha256_file(cabol),
+        "cabolHash": source_digest,
         "wallClockSeconds": args.wall_clock_seconds,
+        "logPath": log_path,
         "logDigest": log_digest,
-        "digest": log_digest or sha256_text(f"{args.fixture_id}:{args.result}:{sha256_file(cabol)}"),
+        "digest": log_digest,
+        "sealedProvenanceDigest": blaster_provenance.provenance_digest(provenance),
+        "sealedProvenance": provenance,
         "recordedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "note": args.note,
         "formalMethodsOnly": True,

@@ -40,6 +40,9 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
+
+import blaster_provenance
 
 REPO = Path(__file__).resolve().parent.parent
 MAPPINGS = REPO / "scripts" / "cardano_ctf_mappings.sh"
@@ -771,6 +774,101 @@ def load_receipt(fixture_id: str) -> dict | None:
         die(f"bad receipt {path}: {e}")
 
 
+class ReceiptEvidence(NamedTuple):
+    result: str
+    evidence_format: str
+    reason: str | None
+    digest: str | None
+
+
+def _receipt_log_path(receipt: dict, repo: Path) -> Path | None:
+    value = receipt.get("logPath")
+    if not isinstance(value, str) or not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else repo / path
+
+
+def classify_receipt_evidence(
+    receipt: dict, cabol_path: Path, *, repo: Path = REPO
+) -> ReceiptEvidence:
+    """Classify one receipt without trusting its mutable top-level source hash.
+
+    Legacy receipts remain historical digest records. They cannot become current
+    merely because somebody refreshes their top-level ``cabolHash``. Version 2
+    receipts instead derive freshness from the source hash sealed into the one
+    post-generation log stamp.
+    """
+    result = receipt.get("result", "not-run")
+    digest = receipt.get("digest") or receipt.get("logDigest")
+    if receipt.get("schemaVersion") is None:
+        current_hash = file_hash_if(cabol_path)
+        claimed_hash = receipt.get("cabolHash")
+        if claimed_hash and current_hash and claimed_hash != current_hash:
+            return ReceiptEvidence("stale", "legacy-unsealed", "legacy source hash mismatch", digest)
+        return ReceiptEvidence(
+            "legacy-unsealed",
+            "legacy-unsealed",
+            "legacy receipt has no sealed proof-run provenance",
+            digest,
+        )
+
+    if (
+        type(receipt.get("schemaVersion")) is not int
+        or receipt.get("schemaVersion") != 2
+        or receipt.get("evidenceFormat") != "proof-run-v2"
+    ):
+        return ReceiptEvidence(
+            "invalid-evidence", "unsupported", "unsupported receipt schema", None
+        )
+
+    provenance = receipt.get("sealedProvenance")
+    sealed_digest = receipt.get("sealedProvenanceDigest")
+    log_digest = receipt.get("logDigest")
+    if (
+        not isinstance(sealed_digest, str)
+        or blaster_provenance.HEX_SHA256.fullmatch(sealed_digest) is None
+        or not isinstance(log_digest, str)
+        or blaster_provenance.HEX_SHA256.fullmatch(log_digest) is None
+        or receipt.get("digest") != log_digest
+    ):
+        return ReceiptEvidence(
+            "invalid-evidence", "sealed-v2", "missing sealed provenance or log digest", None
+        )
+    log_path = _receipt_log_path(receipt, repo)
+    if log_path is None:
+        return ReceiptEvidence(
+            "invalid-evidence", "sealed-v2", "missing proof log path", None
+        )
+    try:
+        if blaster_provenance.provenance_digest(provenance) != sealed_digest:
+            raise blaster_provenance.ProvenanceError("sealed provenance digest mismatch")
+        blaster_provenance.verify_live_provenance(
+            provenance, repo=repo, require_generated=False
+        )
+        stamped_path = Path(provenance["source"]["path"])
+        if not stamped_path.is_absolute():
+            stamped_path = repo / stamped_path
+        if stamped_path.resolve() != cabol_path.resolve():
+            raise blaster_provenance.ProvenanceError(
+                "sealed provenance source path mismatch"
+            )
+        if receipt.get("cabolHash") != provenance["source"]["sha256"]:
+            raise blaster_provenance.ProvenanceError(
+                "top-level source hash differs from sealed provenance"
+            )
+        if log_path.is_file():
+            if sha256_file(log_path) != log_digest:
+                raise blaster_provenance.ProvenanceError("proof log digest mismatch")
+            if blaster_provenance.parse_log_stamp(log_path) != provenance:
+                raise blaster_provenance.ProvenanceError(
+                    "proof log stamp differs from sealed provenance"
+                )
+    except (OSError, blaster_provenance.ProvenanceError) as exc:
+        return ReceiptEvidence("stale", "sealed-v2", str(exc), None)
+    return ReceiptEvidence(str(result), "sealed-v2", None, digest)
+
+
 def file_hash_if(path: Path) -> str | None:
     return sha256_file(path) if path.is_file() else None
 
@@ -833,14 +931,13 @@ def classify_row(meta: dict) -> dict:
     result = "not-run"
     wall = None
     evidence_digest = None
+    evidence_reason = None
     if receipt:
-        result = receipt.get("result", "not-run")
         wall = receipt.get("wallClockSeconds")
-        evidence_digest = receipt.get("digest") or receipt.get("logDigest")
-        # Stale if receipt doesn't match current fixture hash when present
-        rh = receipt.get("cabolHash")
-        if rh and cabol_hash and rh != cabol_hash:
-            result = "stale"
+        classified = classify_receipt_evidence(receipt, cabol_path)
+        result = classified.result
+        evidence_digest = classified.digest
+        evidence_reason = classified.reason
 
     # Derive productClosed.
     # productPath alone now carries direct|refinement; the old overloaded
@@ -848,6 +945,8 @@ def classify_row(meta: dict) -> dict:
     # values and surface via status/openReasons instead.
     product_closed = False
     reasons: list[str] = []
+    if evidence_reason:
+        reasons.append(evidence_reason)
     if pure_accept_blocks:
         reasons.append("pure ACCEPT residual (0 REJECT in PROCEDURE)")
     if product_path == "direct":

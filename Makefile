@@ -752,7 +752,12 @@ blaster-status: ## Regenerate machine-derived lode/BLASTER_STATUS.{json,md}
 	@python3 ./scripts/blaster_status.py --write
 
 test-blaster-status: ## Status registry + anti-fake-close + vacuity + drift
+	@$(MAKE) --no-print-directory test-blaster-evidence-freshness
 	@./scripts/test_blaster_status.sh
+
+.PHONY: test-blaster-evidence-freshness
+test-blaster-evidence-freshness: ## Verify proof-log provenance sealing and stale-source rejection
+	@timeout 120 python3 ./scripts/test_blaster_evidence_freshness.py
 
 test-blaster-universal-lift-rebuild: ## Durable UniversalLift rebuild for residual banks (U1); pass BANKS="01 04" for subset
 	@dune build src/cabol.exe
