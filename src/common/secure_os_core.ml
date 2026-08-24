@@ -247,33 +247,3 @@ module Make (O : sig val operations : operations end) = struct
 
   let close descriptor = protect "close" (fun () -> O.operations.close descriptor)
 end
-
-(* This immutable factory exists only in source copies used by focused tests.
-   The installed [Secure_os] signature does not expose it. *)
-let testing_operations ?(on_call=(fun () -> ())) () =
-  let call value = on_call (); value in
-  { monotonic_seconds=(fun () -> call 0.0);
-    process_group=(fun () -> call 1);
-    session_id=(fun () -> call 1);
-    spawn_session=(fun _ -> call 1);
-    waitid_nohang=(fun _ -> call 0);
-    group_other_count=(fun _ _ -> call 0);
-    open_directory_nofollow=(fun _ -> call Unix.stdin);
-    open_directory_at_nofollow=(fun _ _ -> call Unix.stdin);
-    open_regular_at_nofollow=(fun _ _ -> call Unix.stdin);
-    open_entry_at_nofollow=(fun _ _ -> call Unix.stdin);
-    open_exclusive_regular_at=(fun _ _ _ -> call Unix.stdin);
-    open_lock_at=(fun _ _ _ -> call Unix.stdin);
-    descriptor_info=(fun _ -> call (0,0,0,0,0,0,0,0));
-    entry_info_at=(fun _ _ -> call (0,0,0,0,0,0,0,0));
-    entry_exists_at=(fun _ _ -> call false);
-    list_directory=(fun _ -> call [||]);
-    entry_matches_descriptor=(fun _ _ _ -> call false);
-    unlinkat=(fun _ _ _ -> call ());
-    mkdirat=(fun _ _ _ -> call ());
-    chmod=(fun _ _ -> call ());
-    fsync=(fun _ -> call ());
-    rename_replace_at=(fun _ _ _ _ -> call ());
-    rename_noreplace_at=(fun _ _ _ _ -> call ());
-    close=(fun _ -> call ()) }
-[@@warning "-32"]

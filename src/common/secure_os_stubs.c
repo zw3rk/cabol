@@ -498,11 +498,6 @@ validate_entry_leaf(value leaf_value)
   if (memchr(leaf, '\0', length) != NULL) {
     caml_invalid_argument("Secure_os entry leaf contains NUL");
   }
-  if (length == 0U || memchr(leaf, '/', length) != NULL
-      || (length == 1U && leaf[0] == '.')
-      || (length == 2U && leaf[0] == '.' && leaf[1] == '.')) {
-    caml_invalid_argument("Secure_os entry leaf is not canonical");
-  }
 }
 
 CAMLprim value
@@ -574,27 +569,14 @@ cabol_secure_os_entry_matches_descriptor(value parent_value,
       && (entry.st_mode & S_IFMT) == (opened.st_mode & S_IFMT)));
 }
 
-static int
-publication_leaf_is_valid(const char *leaf, size_t length)
-{
-  return length > 0U && length <= 128U
-      && memchr(leaf, '\0', length) == NULL
-      && memchr(leaf, '/', length) == NULL
-      && !(length == 1U && leaf[0] == '.')
-      && !(length == 2U && leaf[0] == '.' && leaf[1] == '.');
-}
-
 CAMLprim value
 cabol_secure_os_open_directory_at_nofollow(value parent_value,
     value leaf_value)
 {
   CAMLparam2(parent_value, leaf_value);
   const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
   int descriptor;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Driver_d3 directory leaf is not canonical");
-  }
+  validate_entry_leaf(leaf_value);
   descriptor = openat(Int_val(parent_value), leaf,
       O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
   if (descriptor < 0) {
@@ -608,11 +590,8 @@ cabol_secure_os_entry_exists_at(value parent_value, value leaf_value)
 {
   CAMLparam2(parent_value, leaf_value);
   const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
   struct stat entry;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Driver_d3 entry leaf is not canonical");
-  }
+  validate_entry_leaf(leaf_value);
   if (fstatat(Int_val(parent_value), leaf, &entry, AT_SYMLINK_NOFOLLOW) == 0) {
     CAMLreturn(Val_true);
   }
@@ -751,11 +730,8 @@ cabol_secure_os_entry_info_at(value parent_value, value leaf_value)
 {
   CAMLparam2(parent_value, leaf_value);
   const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
   struct stat information;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Secure_os entry leaf is not canonical");
-  }
+  validate_entry_leaf(leaf_value);
   if (fstatat(Int_val(parent_value), leaf, &information,
         AT_SYMLINK_NOFOLLOW) != 0) {
     caml_uerror("fstatat", leaf_value);
@@ -769,11 +745,8 @@ cabol_secure_os_open_exclusive_regular_at_mode(value parent_value,
 {
   CAMLparam3(parent_value, leaf_value, mode_value);
   const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
   int descriptor;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Secure_os file leaf is not canonical");
-  }
+  validate_entry_leaf(leaf_value);
   descriptor = openat(Int_val(parent_value), leaf,
       O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY,
       (mode_t)Int_val(mode_value));
@@ -789,15 +762,22 @@ cabol_secure_os_open_lock_at(value parent_value, value leaf_value,
 {
   CAMLparam3(parent_value, leaf_value, mode_value);
   const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
   int descriptor;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Secure_os lock leaf is not canonical");
-  }
+  struct stat information;
+  int stat_result;
+  int saved_errno;
+  validate_entry_leaf(leaf_value);
   descriptor = openat(Int_val(parent_value), leaf,
-      O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY,
+      O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY,
       (mode_t)Int_val(mode_value));
   if (descriptor < 0) {
+    caml_uerror("openat-lock", leaf_value);
+  }
+  stat_result = fstat(descriptor, &information);
+  if (stat_result != 0 || !S_ISREG(information.st_mode)) {
+    saved_errno = stat_result != 0 ? errno : EINVAL;
+    (void)close(descriptor);
+    errno = saved_errno;
     caml_uerror("openat-lock", leaf_value);
   }
   CAMLreturn(Val_int(descriptor));
@@ -809,10 +789,7 @@ cabol_secure_os_mkdirat_mode(value parent_value, value leaf_value,
 {
   CAMLparam3(parent_value, leaf_value, mode_value);
   const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Secure_os directory leaf is not canonical");
-  }
+  validate_entry_leaf(leaf_value);
   if (mkdirat(Int_val(parent_value), leaf, (mode_t)Int_val(mode_value)) != 0) {
     caml_uerror("mkdirat", leaf_value);
   }
@@ -848,12 +825,8 @@ cabol_secure_os_renameat_replace(value source_parent_value,
       destination_value);
   const char *source = String_val(source_value);
   const char *destination = String_val(destination_value);
-  size_t source_length = (size_t)caml_string_length(source_value);
-  size_t destination_length = (size_t)caml_string_length(destination_value);
-  if (!publication_leaf_is_valid(source, source_length)
-      || !publication_leaf_is_valid(destination, destination_length)) {
-    caml_invalid_argument("Secure_os rename leaf is not canonical");
-  }
+  validate_entry_leaf(source_value);
+  validate_entry_leaf(destination_value);
   if (renameat(Int_val(source_parent_value), source,
         Int_val(destination_parent_value), destination) != 0) {
     caml_uerror("renameat", destination_value);
@@ -870,13 +843,9 @@ cabol_secure_os_renameat_noreplace_between(value source_parent_value,
       destination_value);
   const char *source = String_val(source_value);
   const char *destination = String_val(destination_value);
-  size_t source_length = (size_t)caml_string_length(source_value);
-  size_t destination_length = (size_t)caml_string_length(destination_value);
   int result;
-  if (!publication_leaf_is_valid(source, source_length)
-      || !publication_leaf_is_valid(destination, destination_length)) {
-    caml_invalid_argument("Secure_os rename leaf is not canonical");
-  }
+  validate_entry_leaf(source_value);
+  validate_entry_leaf(destination_value);
 #ifdef __APPLE__
   result = renameatx_np(Int_val(source_parent_value), source,
       Int_val(destination_parent_value), destination, RENAME_EXCL);

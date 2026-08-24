@@ -533,6 +533,24 @@ module Contained_operations = struct
   let signal_group group signal =
     try Unix.kill (-group) signal; Ok () with
     | Unix.Unix_error (Unix.ESRCH, _, _) -> Ok ()
+    | Unix.Unix_error (Unix.EPERM, _, _) as exn ->
+        (* Darwin can return EPERM instead of ESRCH for a process group whose
+           leader is becoming a zombie and which has no other member.  Give
+           that observation a short bound in which to become stable, then
+           accept EPERM only after both facts are proved.  A live or populated
+           group still reports the signal failure to the cleanup core. *)
+        let rec prove_gone remaining =
+          match Cabol_common.Secure_os.wait_nohang_no_reap group,
+                Cabol_common.Secure_os.group_other_count group group with
+          | Ok (Cabol_common.Secure_os.Exited _
+               | Cabol_common.Secure_os.Signaled _), Ok 0 -> true
+          | _ when remaining > 0 ->
+              (try ignore (Unix.select [] [] [] 0.001) with
+               | Unix.Unix_error (Unix.EINTR, _, _) -> ());
+              prove_gone (remaining - 1)
+          | _ -> false
+        in
+        if prove_gone 10 then Ok () else Error (exception_message exn)
     | exn -> Error (exception_message exn)
 
   let reap pid =

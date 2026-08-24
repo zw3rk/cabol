@@ -230,15 +230,18 @@ module Make (O : sig val operations : operations end) = struct
               | Ok count -> Buffer.add_subbytes buffer scratch 0 count; loop (used + count)
             in loop 0)
 
-  let validate_lock_info descriptor =
+  let validate_lock_info ~normalized descriptor =
     match O.operations.descriptor_info descriptor with
     | Error detail -> make_error Filesystem_error "lock-fstat" detail
     | Ok information ->
         if information.Cabol_common.Secure_os.kind <> Cabol_common.Secure_os.Regular
            || information.uid <> O.operations.uid ()
-           || information.mode <> 0o600 || information.nlink <> 1 then
+           || information.nlink <> 1 then
           make_error Identity_error "lock-fstat"
-            "lock must be an owner-only regular inode with one link"
+            "lock must be a same-owner regular inode with one link"
+        else if normalized && information.mode <> 0o600 then
+          make_error Identity_error "lock-fstat"
+            "normalized lock mode is not 0600"
         else Ok ()
 
   let with_lock directory ~leaf ~wait_seconds action =
@@ -263,9 +266,12 @@ module Make (O : sig val operations : operations end) = struct
                   | Error detail -> make_error Cleanup_error "close-lock" detail
                 in
                 let prepared =
-                  match O.operations.chmod descriptor 0o600 with
-                  | Ok () -> validate_lock_info descriptor
-                  | Error detail -> make_error Filesystem_error "lock-fchmod" detail
+                  match validate_lock_info ~normalized:false descriptor with
+                  | Error _ as failure -> failure
+                  | Ok () ->
+                      match O.operations.chmod descriptor 0o600 with
+                      | Error detail -> make_error Filesystem_error "lock-fchmod" detail
+                      | Ok () -> validate_lock_info ~normalized:true descriptor
                 in
                 match prepared with
                 | Error error ->
@@ -289,9 +295,16 @@ module Make (O : sig val operations : operations end) = struct
                                 (make_error Filesystem_error "lock" detail)
                           | Ok true ->
                               let result =
-                                try action () with exn ->
-                                  make_error Filesystem_error "locked-action"
-                                    (Printexc.to_string exn)
+                                match O.operations.entry_matches parent leaf descriptor with
+                                | Error detail ->
+                                    make_error Filesystem_error "lock-entry-identity" detail
+                                | Ok false ->
+                                    make_error Identity_error "lock-entry-identity"
+                                      "directory entry no longer names the locked inode"
+                                | Ok true ->
+                                    (try action () with exn ->
+                                       make_error Filesystem_error "locked-action"
+                                         (Printexc.to_string exn))
                               in
                               finish result
                           | Ok false ->
@@ -311,41 +324,4 @@ module Make (O : sig val operations : operations end) = struct
                                          (make_error Filesystem_error "lock-sleep" detail))
                         in acquire ()))
 
-  let testing_directory descriptor =
-    { directory_fd=descriptor; directory_closed=false }
-  [@@warning "-32"]
-
-  let testing_file descriptor =
-    { file_fd=descriptor; file_closed=false }
-  [@@warning "-32"]
 end
-
-let testing_info =
-  Cabol_common.Secure_os.
-    { kind=Regular; dev=0; ino=0; uid=0; mode=0o600; nlink=1; size=0; gid=0 }
-
-let testing_operations ?(close=(fun _ -> Ok ())) () =
-  { open_directory=(fun _ -> Ok Unix.stdin);
-    open_directory_at=(fun _ _ -> Ok Unix.stdin);
-    open_regular_at=(fun _ _ -> Ok Unix.stdin);
-    create_exclusive=(fun _ _ _ -> Ok Unix.stdin);
-    open_lock=(fun _ _ _ -> Ok Unix.stdin);
-    descriptor_info=(fun _ -> Ok testing_info);
-    entry_info=(fun _ _ -> Ok testing_info);
-    entry_exists=(fun _ _ -> Ok false);
-    entry_matches=(fun _ _ _ -> Ok true);
-    list=(fun _ -> Ok [||]);
-    mkdir=(fun _ _ _ -> Ok ());
-    unlink=(fun _ _ _ -> Ok ());
-    rename_replace=(fun _ _ _ _ -> Ok ());
-    rename_noreplace=(fun _ _ _ _ -> Ok ());
-    chmod=(fun _ _ -> Ok ());
-    fsync=(fun _ -> Ok ()); close;
-    read=(fun _ _ _ _ -> Ok 0);
-    write=(fun _ _ _ length -> Ok length);
-    seek_start=(fun _ -> Ok ());
-    lock_try=(fun _ -> Ok true);
-    unlock=(fun _ -> Ok ());
-    monotonic_seconds=(fun () -> Ok 0.0);
-    sleep=(fun _ -> Ok ()); uid=(fun () -> 0) }
-[@@warning "-32"]

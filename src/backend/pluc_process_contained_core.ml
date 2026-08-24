@@ -244,13 +244,12 @@ module Make (O : sig val operations : operations end) = struct
 
   let cleanup ~term_grace_seconds ~kill_grace_seconds child =
     let first = ref None in
-    let signal_failure = ref None in
     let note message = if !first = None then first := Some message in
     let signal value =
       if not child.group_gone && not child.reaped then
         match O.operations.signal_group child.pid value with
         | Ok () -> ()
-        | Error message -> if !signal_failure = None then signal_failure := Some message
+        | Error message -> note message
     in
     let rec settle deadline =
       (match poll_exit child with Ok () -> () | Error message -> note message);
@@ -286,8 +285,7 @@ module Make (O : sig val operations : operations end) = struct
     child.stderr_open <- false;
     if not child.reaped || not child.group_gone then
       Error (Option.value !first
-               ~default:(Option.value !signal_failure
-                           ~default:"process group did not disappear before cleanup bound"))
+               ~default:"process group did not disappear before cleanup bound")
     else match !first with None -> Ok () | Some message -> Error message
 
   let supervise ~deadline ~output_bytes child =
@@ -308,11 +306,13 @@ module Make (O : sig val operations : operations end) = struct
           in
           (match drain_one true with
            | Error `Limit -> Error `Limit
-           | Error (`Read message | `Close message) -> Error (`Supervision message)
+           | Error (`Read message) -> Error (`Supervision message)
+           | Error (`Close message) -> Error (`Cleanup message)
            | Ok _ ->
                match drain_one false with
                | Error `Limit -> Error `Limit
-               | Error (`Read message | `Close message) -> Error (`Supervision message)
+               | Error (`Read message) -> Error (`Supervision message)
+               | Error (`Close message) -> Error (`Cleanup message)
                | Ok _ ->
                    match poll_exit child with
                    | Error message -> Error (`Supervision message)
@@ -390,8 +390,12 @@ module Make (O : sig val operations : operations end) = struct
             in
             match setup_result with
             | Error message ->
-                ignore (close_all !descriptors);
-                failure_empty Supervision_failed ("pipe setup failed: " ^ message)
+                (match close_all !descriptors with
+                 | None ->
+                     failure_empty Supervision_failed ("pipe setup failed: " ^ message)
+                 | Some cleanup ->
+                     failure_empty Cleanup_failed
+                       ("pipe setup failed: " ^ message ^ "; cleanup failed: " ^ cleanup))
             | Ok (stdout_read, stdout_write, stderr_read, stderr_write) ->
                 let request =
                   { resolved_program; cwd; argv=Array.copy argv;
@@ -402,14 +406,16 @@ module Make (O : sig val operations : operations end) = struct
                 in
                 match O.operations.spawn request with
                 | Error cause ->
-                    ignore (close_all !descriptors);
                     let kind, message = match cause with
                       | `Missing -> Program_missing, "program disappeared before spawn"
                       | `Permission -> Program_not_executable, "program is not executable at spawn"
                       | `Format -> Program_format, "program has no executable format"
                       | `Other message -> Spawn_failed, message
                     in
-                    failure_empty kind message
+                    (match close_all !descriptors with
+                     | None -> failure_empty kind message
+                     | Some cleanup -> failure_empty Cleanup_failed
+                         (message ^ "; cleanup failed: " ^ cleanup))
                 | Ok pid ->
                     let write_close = close_all [stdout_write; stderr_write] in
                     descriptors := [stdout_read; stderr_read];
@@ -423,13 +429,17 @@ module Make (O : sig val operations : operations end) = struct
                     | Some message ->
                         let cleanup_result = cleanup ~term_grace_seconds ~kill_grace_seconds child in
                         (match cleanup_result with
-                         | Ok () -> failure Supervision_failed message child.stdout_buffer child.stderr_buffer
+                         | Ok () -> failure Cleanup_failed message child.stdout_buffer child.stderr_buffer
                          | Error cleanup -> failure Cleanup_failed cleanup child.stdout_buffer child.stderr_buffer)
                     | None ->
                         match O.operations.monotonic_seconds () with
                         | Error message ->
-                            ignore (cleanup ~term_grace_seconds ~kill_grace_seconds child);
-                            failure Supervision_failed message child.stdout_buffer child.stderr_buffer
+                            (match cleanup ~term_grace_seconds ~kill_grace_seconds child with
+                             | Ok () -> failure Supervision_failed message
+                                 child.stdout_buffer child.stderr_buffer
+                             | Error cleanup -> failure Cleanup_failed
+                                 (message ^ "; cleanup failed: " ^ cleanup)
+                                 child.stdout_buffer child.stderr_buffer)
                         | Ok start ->
                             match supervise ~deadline:(start +. wall_seconds) ~output_bytes child with
                             | Ok () ->
@@ -445,6 +455,7 @@ module Make (O : sig val operations : operations end) = struct
                                   | `Timeout -> Timed_out, "wall-clock limit exceeded"
                                   | `Limit -> Output_limit, "combined output limit exceeded"
                                   | `Supervision message -> Supervision_failed, message
+                                  | `Cleanup message -> Cleanup_failed, message
                                 in
                                 match cleanup ~term_grace_seconds ~kill_grace_seconds child with
                                 | Ok () -> failure original_kind original_message
@@ -455,26 +466,3 @@ module Make (O : sig val operations : operations end) = struct
 
   let run_contained = run
 end
-
-let default_stats =
-  { Unix.st_dev=0; st_ino=0; st_kind=Unix.S_REG; st_perm=0o700; st_nlink=1;
-    st_uid=0; st_gid=0; st_rdev=0; st_size=0; st_atime=0.; st_mtime=0.; st_ctime=0. }
-
-(* Immutable uninstalled fake operations for deterministic core tests. *)
-let testing_operations ?(spawn=(fun _ -> Ok 1)) () =
-  { monotonic_seconds=(fun () -> Ok 0.0);
-    realpath=(fun value -> Ok value);
-    stat=(fun _ -> Ok default_stats);
-    executable=(fun _ -> Ok true);
-    pipe=(fun () -> Ok (Unix.stdin, Unix.stdout));
-    set_close_on_exec=(fun _ -> Ok ());
-    set_nonblock=(fun _ -> Ok ());
-    close=(fun _ -> Ok ());
-    spawn;
-    select=(fun _ _ -> Ok []);
-    read=(fun _ _ _ _ -> Error `Again);
-    wait_nohang_no_reap=(fun _ -> Ok Wait_running);
-    group_other_count=(fun _ _ -> Ok 0);
-    signal_group=(fun _ _ -> Ok ());
-    reap=(fun pid -> Ok (pid, Unix.WEXITED 0)) }
-[@@warning "-32"]

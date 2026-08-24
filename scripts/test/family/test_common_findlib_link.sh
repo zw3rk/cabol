@@ -165,6 +165,36 @@ prefix_real="$(cd -- "$prefix" && pwd -P)"
 findlib_path="$prefix_real/lib"
 installed_stublibs="$prefix_real/lib/stublibs"
 test -f "$installed_stublibs/dllcabol_common_stubs.so"
+
+# The private cores are preprocessed into production facade objects.  Public
+# signatures alone cannot prove that test factories were erased from those
+# objects, so scan both OCaml archives/objects and native symbol containers.
+installed_objects="$workdir/installed-objects"
+installed_native_objects="$workdir/installed-native-objects"
+find -L "$prefix_real/lib" -type f \
+  \( -name '*.cma' -o -name '*.cmxa' -o -name '*.cmx' -o -name '*.a' -o -name '*.so' \) \
+  -print | sort > "$installed_objects"
+find -L "$prefix_real/lib" -type f \( -name '*.a' -o -name '*.so' \) \
+  -print | sort > "$installed_native_objects"
+test -s "$installed_objects"
+test -s "$installed_native_objects"
+installed_strings="$workdir/installed-object-strings"
+installed_symbols="$workdir/installed-native-symbols"
+: > "$installed_strings"
+: > "$installed_symbols"
+while IFS= read -r object; do
+  run_bounded strings "$object" >> "$installed_strings"
+done < "$installed_objects"
+while IFS= read -r object; do
+  run_bounded nm -g "$object" >> "$installed_symbols"
+done < "$installed_native_objects"
+test -s "$installed_strings"
+test -s "$installed_symbols"
+if rg -n 'testing_(operations|directory|file)|default_stats|testing_info' \
+    "$installed_strings" "$installed_symbols"; then
+  echo 'a test factory, handle constructor, or fake default was linked into production' >&2
+  exit 1
+fi
 consumer_caml_ld_library_path="$installed_stublibs${CAML_LD_LIBRARY_PATH:+:$CAML_LD_LIBRARY_PATH}"
 system_ocamlpath="$(run_bounded awk -v path="$ambient_ocamlpath" '
   BEGIN {
@@ -270,6 +300,8 @@ if rg -n 'cabol_family_driver_(process_group|session_id)|external[[:space:]]+.*c
   echo 'family driver restored a legacy OS symbol or private external' >&2
   exit 1
 fi
+test "$(rg -U -c 'cabol_secure_os_open_lock_at[\s\S]*?openat\([^;]*O_NONBLOCK[^;]*O_NOCTTY' \
+  "$repo_root/src/common/secure_os_stubs.c")" = 1
 
 mutated_meta="$workdir/META.mutated"
 run_bounded awk '

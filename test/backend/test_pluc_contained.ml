@@ -2,6 +2,28 @@ open OUnit2
 
 module P = Cabol_backend.Pluc_process
 
+let default_stats =
+  { Unix.st_dev=0; st_ino=0; st_kind=Unix.S_REG; st_perm=0o700; st_nlink=1;
+    st_uid=0; st_gid=0; st_rdev=0; st_size=0; st_atime=0.; st_mtime=0.; st_ctime=0. }
+
+let fake_operations ?(spawn=(fun _ -> Ok 1)) () :
+    Pluc_process_contained_core_testable.operations =
+  { monotonic_seconds=(fun () -> Ok 0.0);
+    realpath=(fun value -> Ok value);
+    stat=(fun _ -> Ok default_stats);
+    executable=(fun _ -> Ok true);
+    pipe=(fun () -> Ok (Unix.stdin, Unix.stdout));
+    set_close_on_exec=(fun _ -> Ok ());
+    set_nonblock=(fun _ -> Ok ());
+    close=(fun _ -> Ok ());
+    spawn;
+    select=(fun _ _ -> Ok []);
+    read=(fun _ _ _ _ -> Error `Again);
+    wait_nohang_no_reap=(fun _ -> Ok Pluc_process_contained_core_testable.Wait_running);
+    group_other_count=(fun _ _ -> Ok 0);
+    signal_group=(fun _ _ -> Ok ());
+    reap=(fun pid -> Ok (pid, Unix.WEXITED 0)) }
+
 let counter = ref 0
 
 let fresh_directory () =
@@ -94,7 +116,8 @@ let failure_kind_name = function
 
 let failure expected = function
   | Error value ->
-      assert_equal ~printer:failure_kind_name expected
+      assert_equal ~msg:(P.contained_failure_message value)
+        ~printer:failure_kind_name expected
         (P.contained_failure_kind value);
       value
   | Ok _ -> assert_failure "contained execution unexpectedly succeeded"
@@ -218,7 +241,7 @@ let test_combined_cap _ =
 let test_core_invalid_limit_does_not_spawn _ =
   let spawned = ref false in
   let operations =
-    Pluc_process_contained_core_testable.testing_operations
+    fake_operations
       ~spawn:(fun _ -> spawned := true; Ok 1) ()
   in
   let module T = Pluc_process_contained_core_testable.Make (struct
@@ -301,7 +324,7 @@ let test_core_faults _ =
       ~cwd:"/" ~stdin:T.Dev_null_stdin ~wall_seconds:1.0
       ~term_grace_seconds:0.01 ~kill_grace_seconds:0.01 ~output_bytes:8
   in
-  let base = Pluc_process_contained_core_testable.testing_operations () in
+  let base = fake_operations () in
   let spawn_failure = { base with spawn=(fun _ -> Error (`Other "spawn fault")) } in
   let read_failure =
     { base with
@@ -355,6 +378,111 @@ let test_core_faults _ =
   ignore (value (run_with group_failure));
   assert_bool "group fault point did not run" !group_called
 
+let test_cleanup_fault_classification _ =
+  let run_with operations =
+    let module T = Pluc_process_contained_core_testable.Make (struct
+        let operations = operations
+      end)
+    in
+    T.run ~program:"tool" ~argv:[|"tool"|] ~environment:[|"PATH=/"|]
+      ~cwd:"/" ~stdin:T.Dev_null_stdin ~wall_seconds:1.0
+      ~term_grace_seconds:0.01 ~kill_grace_seconds:0.01 ~output_bytes:8
+  in
+  let assert_cleanup label marker = function
+    | Error failure ->
+        assert_equal ~msg:label Pluc_process_contained_core_testable.Cleanup_failed
+          failure.Pluc_process_contained_core_testable.failure_kind;
+        assert_bool (label ^ " detail")
+          (let message = failure.failure_message in
+           let length = String.length marker in
+           let rec contains offset =
+             offset + length <= String.length message
+             && (String.sub message offset length = marker || contains (offset + 1))
+           in contains 0)
+    | Ok _ -> assert_failure (label ^ " unexpectedly succeeded")
+  in
+  let base = fake_operations () in
+
+  let pipe_calls = ref 0 in
+  let setup_close = { base with
+    pipe=(fun () -> incr pipe_calls;
+        if !pipe_calls = 1 then Ok (Unix.stdin, Unix.stdout)
+        else Error "setup fault");
+    close=(fun _ -> Error "setup cleanup close") }
+  in
+  assert_cleanup "setup cleanup" "setup cleanup close" (run_with setup_close);
+
+  let spawn_close = { base with
+    spawn=(fun _ -> Error (`Other "spawn fault"));
+    close=(fun _ -> Error "spawn cleanup close") }
+  in
+  assert_cleanup "spawn cleanup" "spawn cleanup close" (run_with spawn_close);
+
+  let clock_calls = ref 0 in
+  let close_calls = ref 0 in
+  let initial_clock = { base with
+    monotonic_seconds=(fun () -> incr clock_calls;
+        if !clock_calls = 1 then Error "initial clock fault" else Ok 2.0);
+    close=(fun _ -> incr close_calls;
+        if !close_calls <= 2 then Ok () else Error "clock cleanup close");
+    wait_nohang_no_reap=(fun _ ->
+        Ok (Pluc_process_contained_core_testable.Wait_exited 0)) }
+  in
+  assert_cleanup "initial-clock cleanup" "clock cleanup close" (run_with initial_clock);
+
+  let write_close_calls = ref 0 in
+  let write_close = { base with
+    close=(fun _ -> incr write_close_calls;
+        if !write_close_calls = 1 then Error "write close fault" else Ok ());
+    wait_nohang_no_reap=(fun _ ->
+        Ok (Pluc_process_contained_core_testable.Wait_exited 0)) }
+  in
+  assert_cleanup "post-spawn write close" "write close fault" (run_with write_close);
+
+  let wait_calls = ref 0 in
+  let ticks = ref 0 in
+  let signal_cleanup = { base with
+    monotonic_seconds=(fun () -> incr ticks; Ok (float !ticks));
+    wait_nohang_no_reap=(fun _ -> incr wait_calls;
+        if !wait_calls < 3 then Ok Pluc_process_contained_core_testable.Wait_running
+        else Ok (Pluc_process_contained_core_testable.Wait_exited 0));
+    signal_group=(fun _ _ -> Error "signal cleanup fault") }
+  in
+  assert_cleanup "signal cleanup" "signal cleanup fault" (run_with signal_cleanup);
+
+  let wait_calls = ref 0 in
+  let clock_calls = ref 0 in
+  let settle_cleanup = { base with
+    monotonic_seconds=(fun () -> incr clock_calls;
+        Ok (if !clock_calls = 1 then 0.0 else 2.0));
+    select=(fun descriptors _ ->
+        if descriptors = [] then Error "settle sleep fault" else Ok []);
+    wait_nohang_no_reap=(fun _ -> incr wait_calls;
+        if !wait_calls < 4 then Ok Pluc_process_contained_core_testable.Wait_running
+        else Ok (Pluc_process_contained_core_testable.Wait_exited 0)) }
+  in
+  assert_cleanup "settle cleanup" "settle sleep fault" (run_with settle_cleanup);
+
+  let close_calls = ref 0 in
+  let stream_close = { base with
+    select=(fun descriptors _ -> Ok descriptors);
+    read=(fun _ _ _ _ -> Ok 0);
+    close=(fun _ -> incr close_calls;
+        if !close_calls = 3 then Error "stream close fault" else Ok ());
+    wait_nohang_no_reap=(fun _ ->
+        Ok (Pluc_process_contained_core_testable.Wait_exited 0)) }
+  in
+  assert_cleanup "stream close" "stream close fault" (run_with stream_close);
+
+  let reap_failure = { base with
+    select=(fun descriptors _ -> Ok descriptors);
+    read=(fun _ _ _ _ -> Ok 0);
+    wait_nohang_no_reap=(fun _ ->
+        Ok (Pluc_process_contained_core_testable.Wait_exited 0));
+    reap=(fun _ -> Error "reap cleanup fault") }
+  in
+  assert_cleanup "reap cleanup" "reap cleanup fault" (run_with reap_failure)
+
 let suite =
   "pluc-contained" >::: [
     "domain-exact-request" >:: test_exact_request_after_domain;
@@ -368,6 +496,7 @@ let suite =
     "sibling-survival" >:: test_unrelated_sibling_survives;
     "descriptor-parity" >:: test_descriptor_parity;
     "core-faults" >:: test_core_faults;
+    "cleanup-fault-classification" >:: test_cleanup_fault_classification;
   ]
 
 let () = if helper_mode () then exit 0 else run_test_tt_main suite

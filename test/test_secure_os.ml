@@ -2,6 +2,34 @@ open OUnit2
 
 module S = Cabol_common.Secure_os
 
+let fake_operations ?(on_call=(fun () -> ())) () :
+    Secure_os_core_testable.operations =
+  let call value = on_call (); value in
+  { monotonic_seconds=(fun () -> call 0.0);
+    process_group=(fun () -> call 1);
+    session_id=(fun () -> call 1);
+    spawn_session=(fun _ -> call 1);
+    waitid_nohang=(fun _ -> call 0);
+    group_other_count=(fun _ _ -> call 0);
+    open_directory_nofollow=(fun _ -> call Unix.stdin);
+    open_directory_at_nofollow=(fun _ _ -> call Unix.stdin);
+    open_regular_at_nofollow=(fun _ _ -> call Unix.stdin);
+    open_entry_at_nofollow=(fun _ _ -> call Unix.stdin);
+    open_exclusive_regular_at=(fun _ _ _ -> call Unix.stdin);
+    open_lock_at=(fun _ _ _ -> call Unix.stdin);
+    descriptor_info=(fun _ -> call (0,0,0,0,0,0,0,0));
+    entry_info_at=(fun _ _ -> call (0,0,0,0,0,0,0,0));
+    entry_exists_at=(fun _ _ -> call false);
+    list_directory=(fun _ -> call [||]);
+    entry_matches_descriptor=(fun _ _ _ -> call false);
+    unlinkat=(fun _ _ _ -> call ());
+    mkdirat=(fun _ _ _ -> call ());
+    chmod=(fun _ _ -> call ());
+    fsync=(fun _ -> call ());
+    rename_replace_at=(fun _ _ _ _ -> call ());
+    rename_noreplace_at=(fun _ _ _ _ -> call ());
+    close=(fun _ -> call ()) }
+
 let counter = ref 0
 
 let fresh_directory () =
@@ -111,6 +139,50 @@ let test_special_files_and_symlink_info _ =
             ["fifo"; "link"];
           assert_equal S.Other (ok (S.entry_info_at directory "link")).kind))
 
+let test_raw_leaf_policy_is_nul_only _ =
+  let calls = ref [] in
+  let raw = fake_operations () in
+  let operations =
+    { raw with entry_exists_at=(fun _ leaf -> calls := leaf :: !calls; false) }
+  in
+  let module T = Secure_os_core_testable.Make (struct let operations = operations end) in
+  let accepted =
+    [""; "."; ".."; "nested/value"; String.make 129 'a';
+     String.make 255 'b'; String.make 256 'c']
+  in
+  List.iter (fun leaf -> assert_equal (Ok false) (T.entry_exists_at Unix.stdin leaf)) accepted;
+  (match T.entry_exists_at Unix.stdin "bad\000leaf" with
+   | Error (T.Invalid_input { operation="fstatat"; detail="input contains NUL" }) -> ()
+   | Error error -> assert_failure (T.error_message error)
+   | Ok _ -> assert_failure "raw Secure_os accepted a NUL leaf");
+  assert_equal ~printer:string_of_int (List.length accepted) (List.length !calls)
+
+let test_real_raw_leaf_policy _ =
+  with_directory (fun path ->
+      Unix.mkdir (Filename.concat path "nested") 0o700;
+      let nested_value = Filename.concat path "nested/value" in
+      let channel = open_out_bin nested_value in
+      close_out channel;
+      let directory = ok (S.open_directory_nofollow path) in
+      Fun.protect ~finally:(fun () -> close directory) (fun () ->
+          assert_equal S.Directory (ok (S.entry_info_at directory ".")).kind;
+          assert_equal S.Directory (ok (S.entry_info_at directory "..")).kind;
+          assert_equal S.Directory (ok (S.entry_info_at directory "/")).kind;
+          assert_bool "raw slash path was rejected"
+            (ok (S.entry_exists_at directory "nested/value"));
+          List.iter (fun length ->
+              assert_bool "missing long raw leaf unexpectedly exists"
+                (not (ok (S.entry_exists_at directory (String.make length 'x')))))
+            [129; 255];
+          (match S.entry_exists_at directory (String.make 256 'x') with
+           | Error (S.System_error { cause=Unix.ENAMETOOLONG; _ }) -> ()
+           | Error error -> assert_failure (S.error_message error)
+           | Ok _ -> assert_failure "256-byte raw leaf bypassed the host NAME_MAX");
+          match S.entry_exists_at directory "bad\000leaf" with
+          | Error (S.Invalid_input _) -> ()
+          | Error error -> assert_failure (S.error_message error)
+          | Ok _ -> assert_failure "real Secure_os accepted a NUL leaf"))
+
 let test_wait_observation_does_not_reap _ =
   let pid = Unix.create_process "/usr/bin/true" [|"true"|]
       Unix.stdin Unix.stdout Unix.stderr in
@@ -130,7 +202,7 @@ let test_wait_observation_does_not_reap _ =
 
 let test_core_rejects_nul_before_raw_call _ =
   let called = ref false in
-  let raw = Secure_os_core_testable.testing_operations ~on_call:(fun () -> called := true) () in
+  let raw = fake_operations ~on_call:(fun () -> called := true) () in
   let module T = Secure_os_core_testable.Make (struct let operations = raw end) in
   (match T.open_directory_nofollow "bad\000path" with
    | Error _ -> ()
@@ -138,7 +210,7 @@ let test_core_rejects_nul_before_raw_call _ =
   assert_bool "raw operation ran for rejected NUL" (not !called)
 
 let test_core_close_fault _ =
-  let base = Secure_os_core_testable.testing_operations () in
+  let base = fake_operations () in
   let operations = { base with close=(fun _ -> raise (Unix.Unix_error (Unix.EIO, "close", ""))) } in
   let module T = Secure_os_core_testable.Make (struct let operations = operations end) in
   match T.close Unix.stdin with
@@ -153,6 +225,8 @@ let suite =
     "rename-modes" >:: test_rename_modes;
     "directory-file-ops" >:: test_directory_file_operations;
     "special-files" >:: test_special_files_and_symlink_info;
+    "raw-leaf-policy-core" >:: test_raw_leaf_policy_is_nul_only;
+    "raw-leaf-policy-real" >:: test_real_raw_leaf_policy;
     "wait-nonreaping" >:: test_wait_observation_does_not_reap;
     "core-nul" >:: test_core_rejects_nul_before_raw_call;
     "core-close" >:: test_core_close_fault;
