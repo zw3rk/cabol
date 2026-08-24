@@ -151,42 +151,45 @@ let no_hooks = {
 
 let make_error code location detail = Error { code; location; detail }
 
-external open_directory_nofollow : string -> Unix.file_descr =
-  "cabol_family_driver_open_directory_nofollow"
+let open_directory_nofollow path =
+  Cabol_common.Secure_os.(or_raise (open_directory_nofollow path))
 
-external open_regular_at_nofollow :
-  Unix.file_descr -> string -> Unix.file_descr =
-  "cabol_family_driver_open_regular_at_nofollow"
+let open_regular_at_nofollow directory leaf =
+  Cabol_common.Secure_os.(or_raise (open_regular_at_nofollow directory leaf))
 
-external mkdirat_private : Unix.file_descr -> string -> unit =
-  "cabol_family_driver_mkdirat_private"
+let mkdirat_private directory leaf =
+  Cabol_common.Secure_os.(or_raise (mkdirat directory leaf 0o700))
 
-external open_directory_at_nofollow :
-  Unix.file_descr -> string -> Unix.file_descr =
-  "cabol_family_driver_open_directory_at_nofollow"
+let open_directory_at_nofollow directory leaf =
+  Cabol_common.Secure_os.(or_raise (open_directory_at_nofollow directory leaf))
 
-external open_exclusive_regular_at :
-  Unix.file_descr -> string -> Unix.file_descr =
-  "cabol_family_driver_open_exclusive_regular_at"
+let open_exclusive_regular_at directory leaf =
+  Cabol_common.Secure_os.(or_raise
+      (open_exclusive_regular_at directory leaf 0o600))
 
-external entry_exists_at : Unix.file_descr -> string -> bool =
-  "cabol_family_driver_entry_exists_at"
+let entry_exists_at directory leaf =
+  Cabol_common.Secure_os.(or_raise (entry_exists_at directory leaf))
 
-external entry_kind_at : Unix.file_descr -> string -> int =
-  "cabol_family_driver_entry_kind_at"
+let entry_kind_at directory leaf =
+  match Cabol_common.Secure_os.(or_raise (entry_info_at directory leaf)).kind with
+  | Cabol_common.Secure_os.Regular -> 0
+  | Cabol_common.Secure_os.Directory -> 1
+  | Cabol_common.Secure_os.Other -> 2
 
-external list_directory : Unix.file_descr -> string array =
-  "cabol_family_driver_list_directory"
+let list_directory directory =
+  Cabol_common.Secure_os.(or_raise (list_directory directory))
 
-external entry_matches_descriptor :
-  Unix.file_descr -> string -> Unix.file_descr -> bool =
-  "cabol_family_driver_entry_matches_descriptor"
+let entry_matches_descriptor parent leaf descriptor =
+  Cabol_common.Secure_os.(or_raise
+      (entry_matches_descriptor parent leaf descriptor))
 
-external unlinkat : Unix.file_descr -> string -> bool -> unit =
-  "cabol_family_driver_unlinkat"
+let unlinkat directory leaf directory_flag =
+  Cabol_common.Secure_os.(or_raise
+      (unlinkat directory leaf ~directory:directory_flag))
 
-external renameat_noreplace : Unix.file_descr -> string -> string -> unit =
-  "cabol_family_driver_renameat_noreplace"
+let renameat_noreplace directory source destination =
+  Cabol_common.Secure_os.(or_raise
+      (rename_noreplace_at directory source directory destination))
 
 module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
   type nonrec durability = durability = Durable | Parent_sync_uncertain

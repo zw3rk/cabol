@@ -4,7 +4,8 @@ module Profiles = Test_profiles
 module D1 = Profiles.Driver
 module D2 = Driver_d2_core_testable.Make (Profiles.D1)
 
-external process_group : unit -> int = "cabol_family_driver_process_group"
+let process_group () =
+  Cabol_common.Secure_os.(or_raise (process_group ()))
 
 let counter = ref 0
 

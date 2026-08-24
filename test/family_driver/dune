@@ -27,7 +27,7 @@
 (executable
  (name d2_helper)
  (modules d2_helper)
- (libraries cabol.family_driver unix))
+ (libraries cabol.family_driver cabol.common unix))
 
 (executable
  (name test_driver_d3)

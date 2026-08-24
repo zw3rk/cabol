@@ -112,6 +112,18 @@
  (libraries cabol.common ounit2)
  (modules test_ledger_v3))
 
+; G07S: installed common OS substrate.  The operation-parameterized core is
+; copied only into this test stanza; it is not part of cabol.common.
+(rule
+ (target secure_os_core_testable.ml)
+ (deps ../src/common/secure_os_core.ml)
+ (action (copy %{dep:../src/common/secure_os_core.ml} %{target})))
+
+(test
+ (name test_secure_os)
+ (libraries cabol.common ounit2 unix)
+ (modules test_secure_os secure_os_core_testable))
+
 ; S7: `cabol batch` exit-code honesty — drives the real CLI executable.
 (test
  (name test_batch_cli)

@@ -43,6 +43,7 @@ run_bounded sh -c 'git -C "$1" archive --format=tar HEAD | tar -xf - -C "$2"' \
 run_bounded cp -- "$repo_root"/src/common/*.ml "$private_root/src/common/"
 run_bounded cp -- "$repo_root"/src/common/*.mli "$private_root/src/common/"
 run_bounded cp -- "$repo_root/src/common/dune" "$private_root/src/common/dune"
+run_bounded cp -- "$repo_root/src/common/secure_os_stubs.c" "$private_root/src/common/secure_os_stubs.c"
 run_bounded cp -- "$repo_root"/src/cps/*.ml "$private_root/src/cps/"
 run_bounded cp -- "$repo_root"/src/cps/*.mli "$private_root/src/cps/"
 run_bounded cp -- "$repo_root/src/cps/dune" "$private_root/src/cps/dune"
@@ -50,6 +51,10 @@ run_bounded cp -- "$repo_root"/src/uplc/*.ml "$private_root/src/uplc/"
 run_bounded cp -- "$repo_root"/src/uplc/*.mli "$private_root/src/uplc/"
 run_bounded cp -- "$repo_root/src/uplc/dune" "$private_root/src/uplc/dune"
 run_bounded cp -- "$repo_root"/src/backend/*.mli "$private_root/src/backend/"
+run_bounded cp -- "$repo_root/src/backend/pluc_process.ml" "$private_root/src/backend/pluc_process.ml"
+run_bounded cp -- "$repo_root/src/backend/pluc_process_contained_core.ml" "$private_root/src/backend/pluc_process_contained_core.ml"
+run_bounded cp -- "$repo_root/src/backend/publication_fs.ml" "$private_root/src/backend/publication_fs.ml"
+run_bounded cp -- "$repo_root/src/backend/publication_fs_core.ml" "$private_root/src/backend/publication_fs_core.ml"
 run_bounded cp -- "$repo_root/src/backend/dune" "$private_root/src/backend/dune"
 run_bounded cp -- "$repo_root"/src/midnight/*.mli "$private_root/src/midnight/"
 run_bounded cp -- "$repo_root/src/midnight/dune" "$private_root/src/midnight/dune"
@@ -57,7 +62,7 @@ run_bounded cp -- "$fixture_source" "$private_root/dune-project"
 
 for public_module in \
   ast ast_pp ast_printer cip171 cip57 ledger_v3 linkage_role \
-  optimization_level plutus_v3 sha256 type_expansion
+  optimization_level plutus_v3 secure_os sha256 type_expansion
 do
   test -f "$private_root/src/common/${public_module}.mli"
 done
@@ -79,7 +84,7 @@ do
 done
 for public_module in \
   backend_artifacts backend_config backend_input compile cps_builder diagnostic \
-  eval_reference mock pluc_process purpose_gate residual_c01 residual_line_dsl \
+  eval_reference mock pluc_process publication_fs purpose_gate residual_c01 residual_line_dsl \
   residual_list_rec residual_sc_fragment residual_sc_pred source_map_v3 \
   source_map_v3_reader
 do
@@ -103,6 +108,7 @@ printf '%s\n' \
   '  ignore Cabol_common.Linkage_role.empty;' \
   '  ignore (Cabol_common.Optimization_level.to_string Cabol_common.Optimization_level.default);' \
   '  ignore Cabol_common.Plutus_v3.TxInfo.mint;' \
+  '  ignore (Cabol_common.Secure_os.monotonic_seconds ());' \
   '  ignore Cabol_common.Type_expansion.expand_program;' \
   '  ignore Cabol_cps.Desugar.desugar_program;' \
   '  ignore Cabol_cps.Optimize.optimize_at_level;' \
@@ -124,6 +130,8 @@ printf '%s\n' \
   '  let (_ : Cabol_backend.Source_map_v3.decoded -> Cabol_backend.Source_map_v3_reader.decoded) = Fun.id in' \
   '  ignore Cabol_backend.Source_map_v3.decode;' \
   '  ignore Cabol_backend.Source_map_v3_reader.decode;' \
+  '  ignore Cabol_backend.Pluc_process.contained_failure_message;' \
+  '  ignore Cabol_backend.Publication_fs.error_message;' \
   '  ignore Cabol_midnight.Cli_summary.to_string;' \
   '  ignore Cabol_midnight.Compact_gen.render;' \
   '  ignore Cabol_midnight.Backend.midnight_abi_version;' \
@@ -155,6 +163,9 @@ echo 'Building a private copy of the live tree for installation...'
 
 prefix_real="$(cd -- "$prefix" && pwd -P)"
 findlib_path="$prefix_real/lib"
+installed_stublibs="$prefix_real/lib/stublibs"
+test -f "$installed_stublibs/dllcabol_common_stubs.so"
+consumer_caml_ld_library_path="$installed_stublibs${CAML_LD_LIBRARY_PATH:+:$CAML_LD_LIBRARY_PATH}"
 system_ocamlpath="$(run_bounded awk -v path="$ambient_ocamlpath" '
   BEGIN {
     count = split(path, entries, ":")
@@ -187,7 +198,7 @@ common_requires_line="$(awk '
 test -n "$common_requires_line"
 echo "Installed cabol.common META dependency: $common_requires_line"
 requires="$(printf '%s\n' "$common_requires_line" | awk -F '"' '{print $2}')"
-test "$requires" = digestif.ocaml
+test "$requires" = 'digestif.ocaml unix'
 
 fake_lib="$workdir/fake-ambient/lib"
 fake_common="$fake_lib/cabol"
@@ -202,9 +213,10 @@ esac
 test "$ambient_common_real" != "$common_real"
 
 echo "Compiling and linking external bytecode consumer..."
-run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
+run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" \
+  CAML_LD_LIBRARY_PATH="$consumer_caml_ld_library_path" ocamlfind ocamlc \
   -package cabol.common,cabol.cps,cabol.uplc,cabol.backend,cabol.midnight -linkpkg -o "$bytecode" "$consumer"
-bytecode_output="$(run_bounded "$bytecode")"
+bytecode_output="$(run_bounded env CAML_LD_LIBRARY_PATH="$consumer_caml_ld_library_path" "$bytecode")"
 echo "Bytecode consumer output: $bytecode_output"
 test "$bytecode_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
 
@@ -215,11 +227,55 @@ native_output="$(run_bounded "$native")"
 echo "Native consumer output: $native_output"
 test "$native_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
 
+expect_private_compile_failure() {
+  local name="$1"
+  local expression="$2"
+  local pattern="$3"
+  local source="$workdir/$name.ml"
+  local log="$workdir/$name.log"
+  local status=0
+  printf '%s\n' "let () = ignore ($expression)" > "$source"
+  run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" \
+    CAML_LD_LIBRARY_PATH="$consumer_caml_ld_library_path" ocamlfind ocamlc \
+    -package cabol.common,cabol.backend -c "$source" > "$log" 2>&1 || status=$?
+  test "$status" -gt 0
+  test "$status" -ne 124
+  grep -Eq "$pattern" "$log"
+}
+
+expect_private_compile_failure secure_os_core_negative \
+  'Cabol_common.Secure_os_core.testing_operations ()' \
+  'Unbound module.*Secure_os_core'
+expect_private_compile_failure secure_legacy_spawn_negative \
+  'Cabol_common.Secure_os.spawn_session_legacy' \
+  'Unbound value.*spawn_session_legacy'
+expect_private_compile_failure contained_core_negative \
+  'Cabol_backend.Pluc_process_contained_core.testing_operations ()' \
+  'Unbound module.*Pluc_process_contained_core'
+expect_private_compile_failure publication_core_negative \
+  'Cabol_backend.Publication_fs_core.testing_operations ()' \
+  'Unbound module.*Publication_fs_core'
+expect_private_compile_failure publication_bypass_negative \
+  'Cabol_backend.Publication_fs.testing_directory Unix.stdin' \
+  'Unbound value.*testing_directory'
+
+if test -e "$repo_root/src/family_driver/driver_clock_stubs.c"; then
+  echo 'family driver restored its removed OS translation unit' >&2
+  exit 1
+fi
+if rg -n 'cabol_family_driver_(process_group|session_id)|external[[:space:]]+.*cabol_family_driver_' \
+    "$repo_root/src/common/secure_os_stubs.c" \
+    "$repo_root/src/family_driver/driver_d2_core.ml" \
+    "$repo_root/src/family_driver/driver_d3_core.ml"; then
+  echo 'family driver restored a legacy OS symbol or private external' >&2
+  exit 1
+fi
+
 mutated_meta="$workdir/META.mutated"
 run_bounded awk '
   /^package "common" \(/ { in_common=1; print; next }
   in_common && /^package / { in_common=0 }
-  in_common && /^[[:space:]]*requires[[:space:]]*=[[:space:]]*"digestif\.ocaml"[[:space:]]*$/ {
+  in_common && /^[[:space:]]*requires[[:space:]]*=[[:space:]]*"digestif\.ocaml unix"[[:space:]]*$/ {
     sub(/digestif\.ocaml/, "digestif")
     replacements++
   }
@@ -231,12 +287,13 @@ mutated_requires="$(awk '
   in_common && /^[[:space:]]*requires[[:space:]]*=/ { print; exit }
   in_common && /^package / { exit }
 ' "$mutated_meta" | sed 's/^[[:space:]]*//')"
-test "$mutated_requires" = 'requires = "digestif"'
+test "$mutated_requires" = 'requires = "digestif unix"'
 run_bounded cp -- "$mutated_meta" "$meta"
 
 mutation_log="$workdir/mutated-meta-link.log"
 mutation_status=0
-run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
+run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" \
+  CAML_LD_LIBRARY_PATH="$consumer_caml_ld_library_path" ocamlfind ocamlc \
   -package cabol.common,cabol.cps,cabol.uplc,cabol.backend,cabol.midnight -linkpkg -o "$workdir/mutated.byte" "$consumer" \
   > "$mutation_log" 2>&1 || mutation_status=$?
 echo "Mutated META bytecode link exit: $mutation_status"

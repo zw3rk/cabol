@@ -90,32 +90,40 @@ let production_policy = {
   descendant_settle_seconds=0.05;
 }
 
-external monotonic_seconds : unit -> float =
-  "cabol_family_driver_monotonic_seconds"
+let monotonic_seconds () =
+  Cabol_common.Secure_os.(or_raise (monotonic_seconds ()))
 
-external spawn_session :
-  string -> string array -> string array -> Unix.file_descr array -> int -> int =
-  "cabol_family_driver_spawn_session"
+let spawn_session cwd argv environment descriptors =
+  if Array.length argv = 0 then invalid_arg "Driver_d2 argv is empty";
+  if Array.length descriptors <> 6 then
+    invalid_arg "Driver_d2 descriptor vector has invalid length";
+  Cabol_common.Secure_os.(or_raise
+      (spawn_session
+         { program=argv.(0); cwd; argv; environment;
+           close_descriptors=descriptors;
+           stdout_descriptor=descriptors.(1);
+           stderr_descriptor=descriptors.(3);
+           dev_null_stdin=true }))
 
-external waitid_nohang : int -> int =
-  "cabol_family_driver_waitid_nohang"
+let waitid_nohang pid =
+  Cabol_common.Secure_os.(or_raise (waitid_nohang pid))
 
-external group_other_count : int -> int -> int =
-  "cabol_family_driver_group_other_count"
+let group_other_count group excluded =
+  Cabol_common.Secure_os.(or_raise (group_other_count group excluded))
 
-external open_directory_nofollow : string -> Unix.file_descr =
-  "cabol_family_driver_open_directory_nofollow"
+let open_directory_nofollow path =
+  Cabol_common.Secure_os.(or_raise (open_directory_nofollow path))
 
-external open_regular_at_nofollow :
-  Unix.file_descr -> string -> Unix.file_descr =
-  "cabol_family_driver_open_regular_at_nofollow"
+let open_regular_at_nofollow directory leaf =
+  Cabol_common.Secure_os.(or_raise (open_entry_at_nofollow directory leaf))
 
-external unlinkat : Unix.file_descr -> string -> bool -> unit =
-  "cabol_family_driver_unlinkat"
+let unlinkat directory leaf directory_flag =
+  Cabol_common.Secure_os.(or_raise
+      (unlinkat directory leaf ~directory:directory_flag))
 
-external entry_matches_descriptor :
-  Unix.file_descr -> string -> Unix.file_descr -> bool =
-  "cabol_family_driver_entry_matches_descriptor"
+let entry_matches_descriptor parent leaf descriptor =
+  Cabol_common.Secure_os.(or_raise
+      (entry_matches_descriptor parent leaf descriptor))
 
 module Make (D1 : D1) = struct
   type disposition = D1.exit_disposition =
@@ -979,7 +987,7 @@ module Make (D1 : D1) = struct
               in
               let spawned =
                 protect "spawn-process-failed" route_id (fun () ->
-                    spawn_session cwd argv environment descriptor_vector 0)
+                    spawn_session cwd argv environment descriptor_vector)
               in
               let restored =
                 protect "spawn-mask-restore-failed" route_id (fun () ->

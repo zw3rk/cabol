@@ -1,5 +1,8 @@
-external process_group : unit -> int = "cabol_family_driver_process_group"
-external session_id : unit -> int = "cabol_family_driver_session_id"
+let process_group () =
+  Cabol_common.Secure_os.(or_raise (process_group ()))
+
+let session_id () =
+  Cabol_common.Secure_os.(or_raise (session_id ()))
 
 let find_after flag =
   let rec loop index =

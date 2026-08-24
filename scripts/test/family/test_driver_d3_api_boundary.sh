@@ -39,7 +39,7 @@ test -s "$resolved"
 test -s "$scanned"
 comm -3 "$resolved" "$scanned" > "$workdir/file-difference"
 test ! -s "$workdir/file-difference"
-test "$(wc -l < "$resolved" | tr -d '[:space:]')" = 27
+test "$(wc -l < "$resolved" | tr -d '[:space:]')" = 26
 
 if rg -L -uu --files "$package_real" \
     | rg 'driver_d[123]_core|d2_helper|test_profiles|test_driver_d3'; then
@@ -119,4 +119,4 @@ assert_unbound synthetic \
   'let _ = Test_profiles.publish' \
   'Unbound module "Test_profiles"'
 
-echo "D3 installed API boundary PASS: files=27, bytecode/native=2, negative=8"
+echo "D3 installed API boundary PASS: files=26, bytecode/native=2, negative=8"
