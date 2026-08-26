@@ -76,6 +76,31 @@ zkir compile out/direct-zkir/official/commit.zkir keys/prover.key keys/verifier.
 
 `commit.bzkir` carries the real binary magic `midnight:ir-source[v2-generic]:`.
 
+## Gate 2 — proof-tool lifecycle: FIXED SAME DAY, PASSED
+
+The drift above was fixed in the same slice: CABOL's pinned compile template
+is now the real surface
+`zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>`;
+templates are substituted into argv (pin-template and invocation can no
+longer diverge), retired placeholders are validation errors
+(`compile-command-has-retired-placeholder`), and the tool-owned `.bzkir`
+(`<circuit>.bzkir` beside the promoted text) matches the pre-existing
+delegated-output spec exactly.
+
+Re-run against the real pinned binary:
+
+- Lifecycle: `external-proof-artifacts-generated`, invoked/succeeded true.
+- Trusted outputs (verified official pin):
+  `direct-zkir/official/commit.bzkir`, `commit.prover`, `commit.verifier`.
+- Invocation: exit 0,
+  `"…/zkir" compile …/commit.zkir …/commit.prover …/commit.verifier`.
+- Readiness advanced `blocked-after-official-text-candidate` →
+  `blocked-before-proof-runner-configuration`.
+- Determinism: the gate-generated `commit.bzkir` is byte-identical to the
+  manual run — sha256
+  `915bab14373d456f43ea6196618bf3a6d5220b7df76133b72569fe5b78e3ab66`
+  (91 bytes); prover key 2,811,369 B, verifier key 2,119 B.
+
 ## Gate 3 — proof runner: still blocked upstream
 
 No public `midnight-proof-runner` binary exists in this environment;
@@ -95,12 +120,10 @@ is expected while gates remain incomplete — fail-closed).
 
 ## Required follow-up slice (registered in MIDNIGHT_NEXT.md)
 
-Update the proof-tool command contract to the real 2.1.0 surface:
-3-placeholder template `<official-zkir-text> <prover-key-output>
-<verifier-key-output>`, drop map/ABI placeholders from the *invocation*
-(keep them as validated inputs elsewhere if still required), derive the
-`.bzkir` path from the IR path (`<circuit>.bzkir` next to the promoted text),
-update placeholder validation, evidence rows, tests asserting the old
-template string, and the design-doc contract tables. Only then can a single
-compile flip `officialDirectBackendReadiness` past
-`blocked-after-official-text-candidate`.
+~~Update the proof-tool command contract to the real 2.1.0 surface~~ —
+DONE 2026-08-26 (see revised Gate 2 above). Remaining: the proof-runner
+gate, which stays externally blocked until Midnight publishes an auditable
+public runner matching the pinned
+`midnight-proof-runner prove-and-verify` contract; when one appears,
+re-run `make midnight-official-audit` and expect readiness to advance past
+`blocked-before-proof-runner-configuration`.

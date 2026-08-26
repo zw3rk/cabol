@@ -3459,7 +3459,7 @@ let verified_official_proof_tool_pin () =
     ~binary_tool_name:"zkir"
     ~version_probe_command:"zkir --version"
     ~compile_command:
-      "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+      "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
     ~supported_cli_subcommands:[ "compile" ]
     ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
     ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -3890,27 +3890,28 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
      \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
-     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+     \  bzkir=\"${2%.zkir}.bzkir\"\n\
      \  official_dir=$(dirname \"$2\")\n\
      \  root_dir=$(dirname \"$(dirname \"$official_dir\")\")\n\
      \  circuit=$(basename \"$2\" .zkir)\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
-     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
-     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
-     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+     \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
+     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
+     \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
      \  raw_ref=\"$root_dir/direct-zkir/raw-artifact/$circuit.zkir.experimental\"\n\
      \  if [ -s \"$raw_ref\" ]; then\n\
      \    cp \"$raw_ref\" \"$root_dir/zkir/$circuit.zkir\"\n\
      \  else\n\
      \    printf 'fake-managed-zkir:%s\\n' \"$2\" > \"$root_dir/zkir/$circuit.zkir\"\n\
      \  fi\n\
-     \  cp \"$5\" \"$root_dir/zkir/$circuit.bzkir\"\n\
-     \  cp \"$6\" \"$root_dir/keys/$circuit.prover\"\n\
-     \  cp \"$7\" \"$root_dir/keys/$circuit.verifier\"\n\
-     \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
+     \  cp \"$bzkir\" \"$root_dir/zkir/$circuit.bzkir\"\n\
+     \  cp \"$3\" \"$root_dir/keys/$circuit.prover\"\n\
+     \  cp \"$4\" \"$root_dir/keys/$circuit.verifier\"\n\
+     \  printf 'generated %s %s %s\\n' \"$bzkir\" \"$3\" \"$4\"\n\
      \  exit 0\n\
      fi\n\
-     printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
+     printf 'unexpected proof arguments: %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" >&2\n\
      exit 31\n"
   in
   let post_runner_script =
@@ -4432,15 +4433,16 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
-     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
-     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
-     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
-     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
-     \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+     \  bzkir=\"${2%.zkir}.bzkir\"\n\
+     \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
+     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
+     \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
+     \  printf 'generated %s %s %s\\n' \"$bzkir\" \"$3\" \"$4\"\n\
      \  exit 0\n\
      fi\n\
-     printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
+     printf 'unexpected proof arguments: %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" >&2\n\
      exit 31\n"
   in
   let runner_script =
@@ -9651,7 +9653,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ~binary_tool_name:"zkir"
         ~version_probe_command:"zkir --version"
         ~compile_command:
-          "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+          "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
         ~supported_cli_subcommands:[ "compile" ]
         ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
         ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -10324,8 +10326,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"commandContract": {|} success_manifest;
   assert_contains "external proof lifecycle records compile subcommand"
     {|"compile"|} success_manifest;
-  assert_contains "external proof lifecycle records ABI input"
-    {|"midnight-abi-with-proof-plan"|} success_manifest;
+  assert_contains "external proof lifecycle records official text input"
+    {|"official-zkir-text"|} success_manifest;
+  assert_not_contains
+    "external proof lifecycle drops retired abi cli input"
+    "midnight-abi-with-proof-plan" success_manifest;
   assert_contains "external proof lifecycle records generated artifacts"
     {|"generatedOfficialProofArtifacts": [|} success_manifest;
   assert_contains "external proof lifecycle records generated bzkir"
@@ -10662,7 +10667,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
         ~binary_tool_name:"zkir" ~version_probe_command:"zkir --version"
         ~compile_command:
-          "zkir build <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+          "zkir build <official-zkir-text> <prover-key-output> <verifier-key-output>"
         ~supported_cli_subcommands:[ "compile" ]
         ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
         ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -10728,7 +10733,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
             "ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
           ~binary_tool_name:"zkir" ~version_probe_command:"zkir --version"
           ~compile_command:
-            "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+            "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
           ~supported_cli_subcommands:[ "compile" ]
           ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
           ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -20570,10 +20575,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
-     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
-     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
-     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
+     \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
      \  exit 0\n\
      fi\n\
      exit 31\n"
@@ -23099,7 +23104,7 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "sourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199",
   "binaryToolName": "zkir",
   "versionProbeCommand": "zkir --version",
-  "compileCommand": "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>",
+  "compileCommand": "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>",
   "supportedCliSubcommands": [ "compile" ],
   "acceptedInputExtensions": [ ".zkir", ".zkir.map.json", ".json" ],
   "generatedOutputExtensions": [ ".bzkir", ".prover", ".verifier" ],
@@ -23209,7 +23214,7 @@ let test_midnight_official_proof_tool_pin_validation _ =
       ?(binary_tool_name = "zkir")
       ?(version_probe_command = "zkir --version")
       ?(compile_command =
-        "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>")
+        "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>")
       ?(supported_cli_subcommands = [ "compile" ])
       ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
       ?(generated_output_extensions = [ ".bzkir"; ".prover"; ".verifier" ])
@@ -23348,29 +23353,54 @@ let test_midnight_official_proof_tool_pin_validation _ =
        ~binary_tool_name:"midnight-proof-tool"
        ~version_probe_command:"midnight-proof-tool --version"
        ~compile_command:
-         "midnight-proof-tool compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+         "midnight-proof-tool compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
        ());
   assert_pin_validation_failure
     "proof tool command pin requires compile subcommand"
     "compile-command-must-name-subcommand"
     (selected_proof_tool_command_pin_json
        ~compile_command:
-         "zkir build <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+         "zkir build <official-zkir-text> <prover-key-output> <verifier-key-output>"
        ());
   assert_pin_validation_failure
     "proof tool command pin compile command must name binary tool"
     "compile-command-binary-mismatch"
     (selected_proof_tool_command_pin_json
        ~compile_command:
-         "midnight-proof-tool compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+         "midnight-proof-tool compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
        ());
   assert_pin_validation_failure
-    "proof tool command pin requires source map placeholder"
-    "compile-command-missing-official-zkir-source-map-placeholder"
+    "proof tool command pin rejects retired source map placeholder"
+    "compile-command-has-retired-placeholder"
     (selected_proof_tool_command_pin_json
        ~compile_command:
-         "zkir compile <official-zkir-text> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+         "zkir compile <official-zkir-text> <official-zkir-source-map> <prover-key-output> <verifier-key-output>"
        ());
+  assert_pin_validation_failure
+    "proof tool command pin rejects retired abi placeholder"
+    "compile-command-has-retired-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-text> <contract.midnight-abi.json> <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
+    "proof tool command pin rejects retired binary zkir placeholder"
+    "compile-command-has-retired-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-text> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
+    "proof tool command pin requires prover key placeholder"
+    "compile-command-missing-prover-key-output-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-text> <verifier-key-output>" ());
+  assert_pin_validation_failure
+    "proof tool command pin requires verifier key placeholder"
+    "compile-command-missing-verifier-key-output-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:"zkir compile <official-zkir-text> <prover-key-output>" ());
   assert_pin_validation_failure
     "proof tool command pin requires declared compile subcommand"
     "supported-cli-subcommands-missing-compile"

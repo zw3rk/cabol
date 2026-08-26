@@ -594,7 +594,7 @@ let verified_official_proof_tool_pin () =
     ~binary_tool_name:"zkir"
     ~version_probe_command:"zkir --version"
     ~compile_command:
-      "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+      "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
     ~supported_cli_subcommands:[ "compile" ]
     ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
     ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -641,27 +641,28 @@ let proof_tool_script =
    \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
    \  exit 0\n\
    fi\n\
-   if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+   \  bzkir=\"${2%.zkir}.bzkir\"\n\
    \  official_dir=$(dirname \"$2\")\n\
    \  root_dir=$(dirname \"$(dirname \"$official_dir\")\")\n\
    \  circuit=$(basename \"$2\" .zkir)\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
-   \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
-   \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
-   \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+   \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
+   \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
+   \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
+   \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
    \  raw_ref=\"$root_dir/direct-zkir/raw-artifact/$circuit.zkir.experimental\"\n\
    \  if [ -s \"$raw_ref\" ]; then\n\
    \    cp \"$raw_ref\" \"$root_dir/zkir/$circuit.zkir\"\n\
    \  else\n\
    \    printf 'fake-managed-zkir:%s\\n' \"$2\" > \"$root_dir/zkir/$circuit.zkir\"\n\
    \  fi\n\
-   \  cp \"$5\" \"$root_dir/zkir/$circuit.bzkir\"\n\
-   \  cp \"$6\" \"$root_dir/keys/$circuit.prover\"\n\
-   \  cp \"$7\" \"$root_dir/keys/$circuit.verifier\"\n\
-   \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
+   \  cp \"$bzkir\" \"$root_dir/zkir/$circuit.bzkir\"\n\
+   \  cp \"$3\" \"$root_dir/keys/$circuit.prover\"\n\
+   \  cp \"$4\" \"$root_dir/keys/$circuit.verifier\"\n\
+   \  printf 'generated %s %s %s\\n' \"$bzkir\" \"$3\" \"$4\"\n\
    \  exit 0\n\
    fi\n\
-   printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
+   printf 'unexpected proof arguments: %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" >&2\n\
    exit 31\n"
 
 let proof_runner_script =

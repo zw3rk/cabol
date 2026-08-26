@@ -56,9 +56,8 @@ let () =
           ~source_repository_ref ~binary_tool_name:"zkir"
           ~version_probe_command:"zkir --version"
           ~compile_command:
-            "zkir compile <official-zkir-text> <official-zkir-source-map> \
-             <contract.midnight-abi.json> <binary-zkir-output> \
-             <prover-key-output> <verifier-key-output>"
+            "zkir compile <official-zkir-text> <prover-key-output> \
+             <verifier-key-output>"
           ~supported_cli_subcommands:[ "compile" ]
           ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
           ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]

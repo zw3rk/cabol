@@ -2586,21 +2586,26 @@ let official_proof_tool_pin_failures pin =
           require_command_token command
             "compile-command-missing-official-zkir-text-placeholder"
             "<official-zkir-text>";
-          require_command_token command
-            "compile-command-missing-official-zkir-source-map-placeholder"
-            "<official-zkir-source-map>";
-          require_command_token command
-            "compile-command-missing-midnight-abi-placeholder"
-            "<contract.midnight-abi.json>";
-          require_command_token command
-            "compile-command-missing-binary-zkir-output-placeholder"
-            "<binary-zkir-output>";
+          List.iter
+            (fun retired_placeholder ->
+              if string_contains ~needle:retired_placeholder command then
+                failures :=
+                  "compile-command-has-retired-placeholder" :: !failures)
+            [
+              "<official-zkir-source-map>";
+              "<contract.midnight-abi.json>";
+              "<binary-zkir-output>";
+            ];
           require_command_token command
             "compile-command-missing-prover-key-output-placeholder"
             "<prover-key-output>";
           require_command_token command
             "compile-command-missing-verifier-key-output-placeholder"
-            "<verifier-key-output>");
+            "<verifier-key-output>"
+        (* The pinned upstream zkir 2.1.0 CLI takes exactly
+           `compile <IR_FILE> <PROVER_KEY> <VERIFIER_KEY>`; the binary ZKIR
+           is emitted beside the IR file by the tool itself. Source-map and
+           ABI artifacts are CABOL-owned context, not CLI inputs. *));
       require_list_value "supported-cli-subcommands-missing-compile"
         "compile" pin.proof_tool_supported_cli_subcommands;
       require_list_value "accepted-input-extensions-missing-zkir" ".zkir"
@@ -5621,13 +5626,34 @@ let official_fake_tool_lifecycle_disabled_json =
       ("failures", `List []);
     ]
 
-let official_proof_tool_compile_command ~tool_command ~text_zkir ~source_map
-    ~midnight_abi ~binary_zkir ~prover_key ~verifier_key =
-  Printf.sprintf "%s compile %s %s %s %s %s %s"
-    (Filename.quote tool_command) (Filename.quote text_zkir)
-    (Filename.quote source_map) (Filename.quote midnight_abi)
-    (Filename.quote binary_zkir) (Filename.quote prover_key)
-    (Filename.quote verifier_key)
+let official_proof_tool_default_compile_command =
+  "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
+
+(* Substitute the verified pin template (or the canonical default) with the
+   per-circuit paths. The first token of the template names the tool binary;
+   execution always uses the configured command path. *)
+let official_proof_tool_compile_command ~template ~tool_command
+    ~text_zkir ~prover_key ~verifier_key =
+  let template =
+    if String.trim template <> "" then template
+    else official_proof_tool_default_compile_command
+  in
+  match String.split_on_char ' ' template |> List.filter (fun t -> t <> "") with
+  | [] ->
+      Printf.sprintf "%s compile %s %s %s" (Filename.quote tool_command)
+        (Filename.quote text_zkir) (Filename.quote prover_key)
+        (Filename.quote verifier_key)
+  | _first :: rest ->
+      let substituted =
+        rest
+        |> List.map (function
+             | "<official-zkir-text>" -> Filename.quote text_zkir
+             | "<prover-key-output>" -> Filename.quote prover_key
+             | "<verifier-key-output>" -> Filename.quote verifier_key
+             | token -> token)
+        |> String.concat " "
+      in
+      Printf.sprintf "%s %s" (Filename.quote tool_command) substituted
 
 let json_append fields = function
   | `Assoc base -> `Assoc (base @ fields)
@@ -5820,12 +5846,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
           `String official_serializer_promotion.promotion_status );
         ("serializerReady", `Bool official_serializer_ready);
         ( "requiredInputs",
-          string_list_json
-            [
-              "official-zkir-text";
-              "official-zkir-source-map";
-              "midnight-abi-with-proof-plan";
-            ] );
+          string_list_json [ "official-zkir-text" ] );
         ( "commandContract",
           `Assoc
             [
@@ -5836,12 +5857,12 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                     "<tool>";
                     "compile";
                     "<official-zkir-text>";
-                    "<official-zkir-source-map>";
-                    "<contract.midnight-abi.json>";
-                    "<binary-zkir-output>";
                     "<prover-key-output>";
                     "<verifier-key-output>";
                   ] );
+              ( "binaryZkirOutputPolicy",
+                `String
+                  "tool-writes-<circuit>.bzkir-beside-the-official-text" );
             ] );
         ( "requiredOutputs",
           string_list_json [ "binary-zkir"; "prover-key"; "verifier-key" ]
@@ -5961,36 +5982,15 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
         let circuit_input_failures =
           circuits
           |> List.concat_map (fun circuit ->
-                 let text_zkir =
-                   official_direct_artifact_path circuit "zkir"
-                 in
-                 let source_map =
-                   official_direct_artifact_path circuit "zkir.map.json"
-                 in
+                 let text_zkir = official_direct_artifact_path circuit "zkir" in
                  let full_text_zkir = Filename.concat output_dir text_zkir in
-                 let full_source_map = Filename.concat output_dir source_map in
                  (if Sys.file_exists full_text_zkir then []
                   else [ "official-proof-tool-missing-input:" ^ text_zkir ])
                  @
                  (if artifact_is_nonempty ~output_dir text_zkir then []
-                  else [ "official-proof-tool-empty-input:" ^ text_zkir ])
-                 @
-                 (if Sys.file_exists full_source_map then []
-                  else [ "official-proof-tool-missing-input:" ^ source_map ])
-                 @
-                 (if artifact_is_nonempty ~output_dir source_map then []
-                  else [ "official-proof-tool-empty-input:" ^ source_map ]))
+                  else [ "official-proof-tool-empty-input:" ^ text_zkir ]))
         in
-        let abi_input_failures =
-          if artifact_is_nonempty ~output_dir midnight_abi_artifact_name then
-            []
-          else
-            [
-              "official-proof-tool-missing-or-empty-input:"
-              ^ midnight_abi_artifact_name;
-            ]
-        in
-        let input_failures = circuit_input_failures @ abi_input_failures in
+        let input_failures = circuit_input_failures in
         if input_failures <> [] then
           not_run ~status:"input-preflight-failed"
             ~contract_status:"configured-not-invoked-input-preflight-failed"
@@ -6059,20 +6059,23 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                        official_direct_artifact_path circuit "verifier"
                      in
                      let text_zkir = Filename.concat output_dir rel_text in
-                     let source_map = Filename.concat output_dir rel_map in
-                     let midnight_abi =
-                       Filename.concat output_dir midnight_abi_artifact_name
-                     in
-                     let binary_zkir = Filename.concat output_dir rel_bzkir in
                      let prover_key = Filename.concat output_dir rel_prover in
                      let verifier_key =
                        Filename.concat output_dir rel_verifier
                      in
+                      let pin_template =
+                        match
+                          Option.bind
+                            official_proof_tool_config.tool_contract_pin
+                            (fun pin -> pin.proof_tool_compile_command)
+                        with
+                        | Some template -> template
+                        | None -> ""
+                      in
                      let command_text =
                        official_proof_tool_compile_command
-                         ~tool_command:command ~text_zkir ~source_map
-                         ~midnight_abi ~binary_zkir ~prover_key
-                         ~verifier_key
+                         ~template:pin_template ~tool_command:command
+                         ~text_zkir ~prover_key ~verifier_key
                      in
                      let result = run_captured_shell_command command_text in
                      let ok = result.captured_exit_code = 0 in

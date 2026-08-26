@@ -85,15 +85,17 @@ harnesses.
 `rawZkirEmitted:true` via real tools reproducibly; the proof-runner row loses
 `test-harness-only` status — or records precisely why upstream blocks that.
 
-**2026-08-26 progress (partial):** serializer gate executed against the real
-pinned `zkir` 2.1.0 and PASSED (pin `valid-official-pin`, `mock-compile`
-exit 0, promotion done); proof-tool gate failed on **contract drift** — the
-real CLI is `compile <IR> <prover-key> <verifier-key>` (3 args, `.bzkir`
-written beside the IR), not CABOL's pinned 6-placeholder template; manual
-real compile produced genuine keys + binary ZKIR. Runner still blocked
-upstream. Evidence + digests:
+**2026-08-26 progress (resolved for serializer+proof-tool gates):** the
+contract drift was fixed the same day — pinned template is now
+`zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>`
+with template-substituted invocation and retired-placeholder validation.
+Real-tool re-run: proof-tool lifecycle `external-proof-artifacts-generated`,
+all three delegated artifacts **trusted**, readiness advanced to
+`blocked-before-proof-runner-configuration` (runner remains externally
+blocked upstream). Evidence:
 `lode/critical-review/zkir-real-tool-audit-2026-08-26/EVIDENCE.md`.
-Next: contract-update slice per that document, then re-run this audit.
+Next: watch for a public auditable `midnight-proof-runner`; until then no
+further gate on this chain can flip.
 
 **Risks:** real serializer may reject candidate bytes → fix the writer under
 closed semantics only (never widen by guessing). Runner availability may lag →
