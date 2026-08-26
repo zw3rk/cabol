@@ -97,6 +97,17 @@ test-property-pluc: ## Run pluc-required Cardano structural checks
 	@$(MAKE) --no-print-directory test-pluc-parse
 	@echo "Full pluc accept/reject integration remains in test-pluc-integration / test-o3-correctness."
 
+MIDNIGHT_AUDIT_OUT ?= build/midnight-official-audit
+
+.PHONY: midnight-official-audit
+midnight-official-audit: ## Drive official-direct gates with the real pinned zkir CLI (requires CABOL_MIDNIGHT_OFFICIAL_ZKIR)
+ifndef CABOL_MIDNIGHT_OFFICIAL_ZKIR
+	$(error CABOL_MIDNIGHT_OFFICIAL_ZKIR must point at the pinned zkir binary (ledger-8 b355195, crate 2.1.0))
+endif
+	@mkdir -p "$(MIDNIGHT_AUDIT_OUT)"
+	@dune build src/midnight_audit/
+	@dune exec src/midnight_audit/midnight_official_audit.exe -- test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol "$(MIDNIGHT_AUDIT_OUT)" "$(CABOL_MIDNIGHT_OFFICIAL_ZKIR)" || echo "audit exit=$$? (1 = fail-closed, expected while the proof-runner gate is unavailable)"
+
 test-property-midnight: ## Run Midnight artifact/privacy property checks and retain replay files
 	@echo "Running Midnight property profile..."
 	@echo "Writing replay artifacts to $(PROPERTY_REPLAY_DIR)"
