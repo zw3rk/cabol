@@ -1,0 +1,13 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "VECTOR-BOUNDARY",
+  "backendMode": "official-direct-zkir",
+  "circuit": "run",
+  "entryArguments": [
+    { "compactName": "public_vector", "value": { "bytesHex": "000102030405060708" } }
+  ],
+  "ledgerSnapshots": [],
+  "witnessReturns": []
+}

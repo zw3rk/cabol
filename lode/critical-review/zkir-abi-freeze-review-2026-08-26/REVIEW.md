@@ -3,11 +3,36 @@
 **Date:** 2026-08-26
 **Packet:** `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md:1285-1323`
 ("Phase 1 ABI Freeze Packet", 2026-07-18).
-**Verdict:** **freeze NOT declared.** Four of five packet bullets are
-implemented and machine-checked at HEAD; the golden-fixture matrix is
-materially incomplete, so declaring schema 3 frozen now would violate the
-packet's own "machine-checkable rather than inferred from the current
-emitter" rule. Per-family gaps listed below are the remaining S3 work.
+**Verdict (final, same day):** **FROZEN.** All five packet bullets verified;
+the fixture matrix was completed on 2026-08-26 (nine positive goldens +
+nine malformed replay fixtures with pinned machine failures). Sign-off
+recorded in the design doc ("ABI v1 FREEZE SIGN-OFF (2026-08-26)").
+The interim "not declared" verdict below is preserved for the record.
+
+## Final matrix (2026-08-26)
+
+| Family | Positive | Malformed |
+|---|---|---|
+| exact byte-vector public return | `pure_hash_commitment` ✓ | ✓ bytes-wrong-exact-width |
+| read-only ledger read | `ledger_read_abi` ✓ | ✓ missing ledger snapshots |
+| map-shaped boundary/replay rows | `map_insert_abi` ✓ | ✓ bytes-wrong-exact-width (map key) |
+| witness-backed disclosure | `privacy_bulletin_board` ✓ | ✓ proof-setup missing witness return |
+| scalar public return | `scalar_public_return` ✓ | ✓ integer-out-of-range (Uint<64>) |
+| scalar Field public return | `field_public_return` ✓ | ✓ integer-out-of-range (field modulus) |
+| ledger group-leaf read | `ledger_group_leaf_read` ✓ (`groupPath`) | ✓ snapshot payload shape violation |
+| disclosed scalar ledger write | `disclosed_scalar_ledger_write` ✓ | ✓ integer-out-of-range (negative uint) |
+| vector boundary | `vector_boundary` ✓ | ✓ bytes-wrong-exact-width |
+
+All malformed rejections assert stable
+`official-proof-runner-replay-*:<phase>:<section>:<boundary>` machine codes
+via `Backend.official_replay_input_validation_json`
+(`malformed replay fixtures rejected per family`, test_midnight.ml).
+
+---
+
+## Interim review (earlier the same day, preserved)
+
+**Verdict then:** freeze NOT declared — fixture matrix incomplete.
 
 ## Bullet-by-bullet review
 
@@ -79,12 +104,15 @@ with fix-it, byte/scalar reinterpretation refused, raw map scalarization
 refused). Post-freeze migration rule recorded in the design doc. What is
 missing is negative *fixtures* pinning these refusals at ABI level.
 
-## Decision
+## Decision (superseded same day by the final verdict above)
 
-1. Do **not** stamp schema 3 as frozen today.
+1. ~~Do **not** stamp schema 3 as frozen today.~~ → completed: positives and
+   malformed variants landed; freeze signed off 2026-08-26.
 2. Remaining S3 work (in order): add missing positive families first
    (scalar return, Field return, group-leaf read, disclosed writes, vector),
    then one malformed variant per family, each asserting ABI rows +
    manifest/proof-index projections; then re-run this review and record the
-   dated freeze sign-off in the design doc.
+   dated freeze sign-off in the design doc. → DONE.
 3. No raw ZKIR emission broadening until that sign-off (standing rule).
+   The sign-off now exists; broadening still requires closed semantics per
+   design-doc row 2 and real-serializer validation per shape.

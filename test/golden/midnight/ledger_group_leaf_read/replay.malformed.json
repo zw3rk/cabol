@@ -1,0 +1,13 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "LEDGER-GROUP-LEAF-READ",
+  "backendMode": "official-direct-zkir",
+  "circuit": "read_balance",
+  "entryArguments": [],
+  "ledgerSnapshots": [
+    { "compactName": "account_balance", "value": { "bytesHex": "07" } }
+  ],
+  "witnessReturns": []
+}

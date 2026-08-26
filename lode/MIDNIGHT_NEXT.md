@@ -122,14 +122,14 @@ every later promotion slice.
 
 **Done when:** packet reviewed, all fixtures green, freeze recorded.
 
-**2026-08-26 progress (partial):** bullets 1/2/4 of the packet verified
-compliant at HEAD; bullet 5 declared but fixture-pinning pending. Bullet 3:
-all nine positive golden families now exist and are frozen (five added
-2026-08-26: scalar return, Field return, group-leaf read, disclosed scalar
-write, vector boundary; opt-in regeneration via
-`CABOL_MIDNIGHT_ABI_GOLDEN_WRITE=1`). **Freeze still withheld** — remaining:
-malformed variants per family, then dated sign-off. Full compliance matrix:
+**2026-08-26 progress (RESOLVED):** all five packet bullets verified; the
+fixture matrix was completed the same day — nine positive golden families
+AND nine malformed `replay.malformed.json` fixtures pinned to stable
+`official-proof-runner-replay-*:<phase>:<section>:<boundary>` machine
+failures. **ABI v1 (`cabol-midnight-abi-v1` schema 3) freeze signed off
+2026-08-26** in the design doc. Matrix:
 `lode/critical-review/zkir-abi-freeze-review-2026-08-26/REVIEW.md`.
+S4 (replay/verifier schema finalization) is the next open slice.
 
 ---
 

@@ -44314,6 +44314,80 @@ let test_midnight_disclosed_scalar_ledger_write_abi_matches_golden _ =
 let test_midnight_vector_boundary_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "vector_boundary" "vector_boundary.cabol"
 
+(* Phase-1 ABI freeze packet: one malformed replay-input fixture per boundary
+   family, frozen under test/golden/midnight/<family>/replay.malformed.json.
+   Each must be rejected by the official replay-input validator with the
+   pinned stable machine failure naming that family's boundary contract
+   (phase is encoded in the failure string: input-adapter or proof-setup). *)
+let midnight_malformed_replay_expectations =
+  [
+    ( "scalar_public_return",
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_value"
+    );
+    ( "field_public_return",
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_field"
+    );
+    ( "pure_hash_commitment",
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"
+    );
+    ( "ledger_read_abi",
+      "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:board_status"
+    );
+    ( "ledger_group_leaf_read",
+      "official-proof-runner-replay-missing-integer:input-adapter:ledgerSnapshots:account_balance"
+    );
+    ( "map_insert_abi",
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:account_key"
+    );
+    ( "privacy_bulletin_board",
+      "official-proof-runner-replay-missing-input:proof-setup:witnessReturns:get_local_witness"
+    );
+    ( "disclosed_scalar_ledger_write",
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:new_value"
+    );
+    ( "vector_boundary",
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:public_vector"
+    );
+  ]
+
+let test_midnight_malformed_replay_fixture (family, expected_failure) =
+  let dir = midnight_golden_dir family in
+  let program = parse_midnight_golden family (family ^ ".cabol") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let abi_json =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
+  in
+  let out_dir = make_temp_dir ("cabol_midnight_malformed_" ^ family) in
+  let proof_artifacts_file =
+    Filename.concat out_dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let replay_path =
+    project_file (Filename.concat dir "replay.malformed.json")
+  in
+  let result =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:out_dir ~midnight_abi:abi_json
+      ~proof_artifacts_file ~replay_input_path:(Some replay_path)
+  in
+  if Sys.getenv_opt "CABOL_MIDNIGHT_MALFORMED_PROBE" = Some "1" then
+    print_endline
+      (Printf.sprintf "PROBE %s: status=%s failures=%s" family
+         result.replay_input_status
+         (String.concat " | " result.replay_input_failures));
+  assert_bool
+    (family ^ ": malformed replay input must be rejected")
+    (not result.replay_input_valid);
+  assert_bool
+    (family ^ ": rejection must carry machine failures")
+    (result.replay_input_failures <> []);
+  assert_contains
+    (family ^ ": rejection must pin the family machine failure")
+    expected_failure
+    (String.concat "\n" result.replay_input_failures)
+
 let test_midnight_configured_compact_toolchain_success_manifest _ =
   let program = parse_bulletin_board () in
   let root = make_temp_dir "cabol_midnight_toolchain_test" in
@@ -63032,6 +63106,13 @@ let suite =
          >:: test_midnight_disclosed_scalar_ledger_write_abi_matches_golden;
          "vector boundary ABI matches golden"
          >:: test_midnight_vector_boundary_abi_matches_golden;
+         "malformed replay fixtures rejected per family"
+         >::
+         (fun _ ->
+            List.iter
+              (fun case ->
+                 test_midnight_malformed_replay_fixture case)
+              midnight_malformed_replay_expectations) ;
          "configured compact toolchain success manifest"
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"

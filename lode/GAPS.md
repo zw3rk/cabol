@@ -16,9 +16,11 @@ whole official chain is proven).
   `test-harness-only`. Slice S2.
 - **MZK-J row 3 (HIGH) — replay input + verifier output schemas not frozen.**
   Every later promotion consumes them. Slice S4.
-- **Phase-1 ABI freeze packet (HIGH) — `cabol-midnight-abi-v1` schema 3 not
-  formally reviewed/frozen**; raw ZKIR emission must not broaden until it is
-  (design doc 1285-1323). Slice S3.
+- **Phase-1 ABI freeze packet (HIGH) — RESOLVED 2026-08-26.** Schema 3
+  reviewed and frozen: nine positive goldens + nine malformed replay
+  fixtures with pinned machine failures; sign-off in
+  `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` ("ABI v1 FREEZE SIGN-OFF") and
+  `lode/critical-review/zkir-abi-freeze-review-2026-08-26/REVIEW.md`.
 - **MZK-K row 4 (MEDIUM) — true map membership proof lowering blocked**;
   deliberately not promoted; upstream ledger-v8 sources expose no official
   map/Merkle membership instruction yet — do not invent one. Slice S5.3.

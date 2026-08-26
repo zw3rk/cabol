@@ -1,0 +1,13 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "DISCLOSED-SCALAR-LEDGER-WRITE",
+  "backendMode": "official-direct-zkir",
+  "circuit": "set_counter",
+  "entryArguments": [
+    { "compactName": "new_value", "value": { "integer": "-1" } }
+  ],
+  "ledgerSnapshots": [],
+  "witnessReturns": []
+}

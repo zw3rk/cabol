@@ -108,6 +108,15 @@ readiness reports `blocked-before-proof-artifacts`. This matches the
 `public-runner-contract-evidence-unavailable` / `test-harness-only` evidence
 row (`official_external_contract.ml`). Unchanged by this slice.
 
+2026-08-26 upstream check: Midnight publishes proving capability as the
+HTTP **proof server** (`midnightntwrk/proof-server` Docker image,
+`/check` + `/prove` endpoints, bundled with Ledger releases ≥ 7.0.0) —
+there is still no public CLI matching CABOL's pinned
+`midnight-proof-runner prove-and-verify <abi> <index> <replay-in>
+<proof-out> <verification-out>` command contract. Bridging would be a
+dedicated adapter slice (with its own trust-boundary review); until then
+the final official-direct gate stays externally blocked.
+
 ## Reproduce
 
 ```

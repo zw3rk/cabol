@@ -1,0 +1,15 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "PRIVACY-BULLETIN-BOARD",
+  "backendMode": "official-direct-zkir",
+  "circuit": "post_message",
+  "entryArguments": [
+    { "compactName": "passing_message", "value": { "bytesHex": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddee" } }
+  ],
+  "ledgerSnapshots": [
+    { "compactName": "board_status", "value": { "integer": "0" } }
+  ],
+  "witnessReturns": []
+}

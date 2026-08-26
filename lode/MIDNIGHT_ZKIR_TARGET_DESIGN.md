@@ -1357,6 +1357,24 @@ machine-checkable rather than inferred from the current emitter.
 
 Current implementation status against that path:
 
+### ABI v1 FREEZE SIGN-OFF (2026-08-26)
+
+The Phase-1 freeze packet above is **reviewed and declared frozen** as of
+2026-08-26 for `cabol-midnight-abi-v1` schema 3.
+
+- Fixture matrix complete: nine positive golden families
+  (`pure_hash_commitment`, `ledger_read_abi`, `map_insert_abi`,
+  `privacy_bulletin_board`, `scalar_public_return`, `field_public_return`,
+  `ledger_group_leaf_read`, `disclosed_scalar_ledger_write`,
+  `vector_boundary`) each with a frozen `contract.midnight-abi.json.golden`
+  AND one malformed `replay.malformed.json` pinned to its stable machine
+  failure (`official-proof-runner-replay-*:input-adapter|proof-setup:...`)
+  via the `malformed replay fixtures rejected per family` test.
+- Review dossier: `lode/critical-review/zkir-abi-freeze-review-2026-08-26/`.
+- From this date the compatibility expectations above are in force: later
+  changes require an additive field, a version bump, or an explicit
+  migration note; silent aliases and reinterpretations remain forbidden.
+
 - Done enough to rely on: required target names, strict v1 Midnight
   syntax policy, Compact-managed backend, explicit backend mode enum/CLI,
   experimental direct handoff artifacts, ABI identity fields in
