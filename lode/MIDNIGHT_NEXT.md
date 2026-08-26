@@ -120,6 +120,15 @@ every later promotion slice.
 
 **Done when:** packet reviewed, all fixtures green, freeze recorded.
 
+**2026-08-26 progress (partial):** bullets 1/2/4 of the packet verified
+compliant at HEAD; bullet 5 declared but fixture-pinning pending. Bullet 3
+(fixture matrix) incomplete — 4 positive golden families exist
+(byte-vector return, ledger read, map insert, witness disclosure), zero
+malformed variants; scalar/Field returns, group-leaf read, disclosed writes,
+and vector boundary lack positive goldens too. **Freeze correctly NOT
+declared.** Full compliance matrix + remaining list:
+`lode/critical-review/zkir-abi-freeze-review-2026-08-26/REVIEW.md`.
+
 ---
 
 ## S4 — Replay + verifier output schema finalization (MZK-J, row 3)
