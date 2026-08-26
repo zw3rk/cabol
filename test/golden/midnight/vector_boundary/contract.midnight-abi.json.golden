@@ -1,0 +1,408 @@
+{
+  "format": "cabol-midnight-abi",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "VECTOR-BOUNDARY",
+  "compactContract": "vector_boundary",
+  "abiVersion": "cabol-midnight-abi-v1",
+  "abiSchemaVersion": 3,
+  "backendMode": "compact-managed-zkir",
+  "backendModeStatus": "selected",
+  "effectiveBackendMode": "compact-managed-zkir",
+  "directBackendMode": "experimental-direct-handoff",
+  "officialZkir": false,
+  "rawZkirEmitted": false,
+  "proofSurface": "pure-runtime",
+  "proofSurfaceSummary": {
+    "provableZkirCircuits": [],
+    "impureWitnessRuntimeCircuits": [],
+    "pureRuntimeCircuits": [ "run" ]
+  },
+  "sourceArtifacts": {
+    "midnightIr": "contract.midnight-ir.json",
+    "compact": "contract.compact",
+    "directZkirBoundary": "contract.direct-zkir-boundary.json",
+    "proofArtifactIndex": "contract.proof-artifacts.json",
+    "manifest": "contract.midnight-artifacts.json"
+  },
+  "adapterFailurePhases": {
+    "entryArgument": "input-adapter",
+    "ledgerSnapshot": "input-adapter",
+    "witnessReturn": "proof-setup",
+    "contractReject": "contract-reject",
+    "verifierReject": "verifier-reject"
+  },
+  "contractInterface": {
+    "format": "cabol-midnight-contract-interface",
+    "version": 1,
+    "target": "MIDNIGHT-ZKIR-V1",
+    "contractId": "VECTOR-BOUNDARY",
+    "compactContract": "vector_boundary",
+    "backendMode": "compact-managed-zkir",
+    "directBackendMode": "experimental-direct-handoff",
+    "abiVersion": "cabol-midnight-abi-v1",
+    "abiSchemaVersion": 3,
+    "officialZkir": false,
+    "proofSurface": "pure-runtime",
+    "proofSurfaceSummary": {
+      "provableZkirCircuits": [],
+      "impureWitnessRuntimeCircuits": [],
+      "pureRuntimeCircuits": [ "run" ]
+    },
+    "machineDiagnostics": [],
+    "machineDiagnosticCount": 0,
+    "circuits": [
+      {
+        "sourceName": "RUN",
+        "compactName": "run",
+        "visibility": "exported",
+        "sourceLocation": {
+          "filename": "test/golden/midnight/vector_boundary/vector_boundary.cabol",
+          "line_start": 14,
+          "line_end": 15,
+          "col_start": 0,
+          "col_end": 35
+        },
+        "proofRequired": false,
+        "proofSurface": "pure-runtime",
+        "proofArtifactPolicy": "runtime-only-pure",
+        "returnConvention": "value-return",
+        "publicInputs": [
+          {
+            "role": "public-argument",
+            "sourceName": "PUBLIC-VECTOR",
+            "compactName": "public_vector",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Bytes<8>",
+            "occursCount": null,
+            "picture": "X(8)",
+            "usage": "OCTET-VECTOR",
+            "exactByteLength": 8,
+            "boundaryKind": "bytes",
+            "byteLengthPolicy": "exact",
+            "minimumInteger": null,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "ledgerReads": [],
+        "ledgerWrites": [],
+        "ledgerWriteEvents": [],
+        "witnessCallbacks": [],
+        "witnessReturns": [],
+        "returns": {
+          "returnType": "Bytes<8>",
+          "returnConvention": "value-return",
+          "returnBoundary": {
+            "compactType": "Bytes<8>",
+            "exactByteLength": 8,
+            "boundaryKind": "bytes",
+            "byteLengthPolicy": "max",
+            "minimumInteger": null,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null
+          },
+          "returnStatements": [
+            {
+              "value": {
+                "source": "PUBLIC-VECTOR",
+                "compact": "public_vector"
+              },
+              "returnType": "Bytes<8>",
+              "location": {
+                "filename": "test/golden/midnight/vector_boundary/vector_boundary.cabol",
+                "line_start": 15,
+                "line_end": 15,
+                "col_start": 4,
+                "col_end": 34
+              }
+            }
+          ]
+        },
+        "machineDiagnostics": [],
+        "machineDiagnosticCount": 0,
+        "rejections": [],
+        "sourceMapSpans": [
+          {
+            "kind": "return",
+            "location": {
+              "filename": "test/golden/midnight/vector_boundary/vector_boundary.cabol",
+              "line_start": 15,
+              "line_end": 15,
+              "col_start": 4,
+              "col_end": 34
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "inputAdapterContract": {
+    "format": "cabol-midnight-input-adapter-contract",
+    "version": 1,
+    "target": "MIDNIGHT-ZKIR-V1",
+    "abiVersion": "cabol-midnight-abi-v1",
+    "abiSchemaVersion": 3,
+    "failurePhases": {
+      "entryArguments": "input-adapter",
+      "ledgerSnapshots": "input-adapter",
+      "witnessReturns": "proof-setup"
+    },
+    "diagnosticCodes": {
+      "size": "MIDNIGHT-SIZE-001",
+      "missingOrUnexpectedBoundary": "MIDNIGHT-INPUT-001",
+      "type": "MIDNIGHT-INPUT-002",
+      "rangeOrVectorCount": "MIDNIGHT-INPUT-003",
+      "duplicateBoundary": "MIDNIGHT-INPUT-004"
+    },
+    "normalization": "cobol-and-compact-names-case-insensitive",
+    "circuits": [
+      {
+        "compactName": "run",
+        "proofSurface": "pure-runtime",
+        "proofRequired": false,
+        "entryArguments": [
+          {
+            "inputKind": "entry-argument",
+            "failurePhase": "input-adapter",
+            "required": true,
+            "sourceName": "PUBLIC-VECTOR",
+            "compactName": "public_vector",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Bytes<8>",
+            "occursCount": null,
+            "picture": "X(8)",
+            "usage": "OCTET-VECTOR",
+            "exactByteLength": 8,
+            "boundaryKind": "bytes",
+            "byteLengthPolicy": "exact",
+            "minimumInteger": null,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null,
+            "boundary": {
+              "role": "public-argument",
+              "sourceName": "PUBLIC-VECTOR",
+              "compactName": "public_vector",
+              "storage": "linkage",
+              "groupPath": [],
+              "compactType": "Bytes<8>",
+              "occursCount": null,
+              "picture": "X(8)",
+              "usage": "OCTET-VECTOR",
+              "exactByteLength": 8,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            }
+          }
+        ],
+        "ledgerSnapshots": [],
+        "witnessReturns": []
+      }
+    ]
+  },
+  "declarationAbi": {
+    "version": 3,
+    "abiVersion": "cabol-midnight-abi-v1",
+    "entries": [
+      {
+        "sourceName": "RUN",
+        "compactName": "run",
+        "returnType": "Bytes<8>",
+        "returnExactByteLength": 8,
+        "returnBoundaryKind": "bytes",
+        "returnByteLengthPolicy": "max",
+        "returnMinimumInteger": null,
+        "returnFieldPayloadRequired": false,
+        "returnVectorElementType": null,
+        "returnVectorElementKind": null,
+        "publicArgs": [
+          {
+            "sourceName": "PUBLIC-VECTOR",
+            "compactName": "public_vector",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Bytes<8>",
+            "picture": "X(8)",
+            "usage": "OCTET-VECTOR",
+            "exactByteLength": 8,
+            "boundaryKind": "bytes",
+            "byteLengthPolicy": "exact",
+            "minimumInteger": null,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ]
+      }
+    ],
+    "witnessCallbacks": [],
+    "storage": [
+      {
+        "sourceName": "PUBLIC-VECTOR",
+        "compactName": "public_vector",
+        "storage": "linkage",
+        "groupPath": [],
+        "compactType": "Bytes<8>",
+        "picture": "X(8)",
+        "usage": "OCTET-VECTOR",
+        "exactByteLength": 8,
+        "boundaryKind": "bytes",
+        "byteLengthPolicy": "exact",
+        "minimumInteger": null,
+        "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
+        "mapOf": null,
+        "mapBoundary": null
+      }
+    ]
+  },
+  "proofPlan": {
+    "version": 1,
+    "proofCircuits": [],
+    "proofSurfaceSummary": {
+      "provableZkirCircuits": [],
+      "impureWitnessRuntimeCircuits": [],
+      "pureRuntimeCircuits": [ "run" ]
+    },
+    "circuits": [
+      {
+        "sourceName": "RUN",
+        "compactName": "run",
+        "proofRequired": false,
+        "proofSurface": "pure-runtime",
+        "proofArtifactPolicy": "runtime-only-pure",
+        "publicArgs": [ "public_vector" ],
+        "publicArgBoundaries": [
+          {
+            "role": "public-argument",
+            "sourceName": "PUBLIC-VECTOR",
+            "compactName": "public_vector",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Bytes<8>",
+            "occursCount": null,
+            "picture": "X(8)",
+            "usage": "OCTET-VECTOR",
+            "exactByteLength": 8,
+            "boundaryKind": "bytes",
+            "byteLengthPolicy": "exact",
+            "minimumInteger": null,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "witnessCallbacks": [],
+        "witnessCallbackBoundaries": [],
+        "ledgerReads": [],
+        "ledgerReadBoundaries": [],
+        "ledgerWrites": [],
+        "ledgerWriteBoundaries": [],
+        "ledgerWriteEvents": [],
+        "returnType": "Bytes<8>",
+        "returnExactByteLength": 8,
+        "returnBoundary": {
+          "compactType": "Bytes<8>",
+          "exactByteLength": 8,
+          "boundaryKind": "bytes",
+          "byteLengthPolicy": "max",
+          "minimumInteger": null,
+          "fieldPayloadRequired": false,
+          "vectorElementType": null,
+          "vectorElementKind": null
+        },
+        "localProofInputs": {
+          "version": 1,
+          "entryArguments": [
+            {
+              "inputKind": "entry-argument",
+              "failurePhase": "input-adapter",
+              "required": true,
+              "sourceName": "PUBLIC-VECTOR",
+              "compactName": "public_vector",
+              "storage": "linkage",
+              "groupPath": [],
+              "compactType": "Bytes<8>",
+              "occursCount": null,
+              "picture": "X(8)",
+              "usage": "OCTET-VECTOR",
+              "exactByteLength": 8,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null,
+              "boundary": {
+                "role": "public-argument",
+                "sourceName": "PUBLIC-VECTOR",
+                "compactName": "public_vector",
+                "storage": "linkage",
+                "groupPath": [],
+                "compactType": "Bytes<8>",
+                "occursCount": null,
+                "picture": "X(8)",
+                "usage": "OCTET-VECTOR",
+                "exactByteLength": 8,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "exact",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              }
+            }
+          ],
+          "ledgerSnapshots": [],
+          "witnessReturns": []
+        },
+        "localProofOutputs": {
+          "version": 1,
+          "ledgerWrites": [],
+          "ledgerWriteEvents": [],
+          "returnValue": {
+            "outputKind": "return-value",
+            "producedBy": "proof-circuit",
+            "present": true,
+            "returnType": "Bytes<8>",
+            "returnExactByteLength": 8,
+            "boundary": {
+              "compactType": "Bytes<8>",
+              "exactByteLength": 8,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            }
+          }
+        }
+      }
+    ]
+  }
+}

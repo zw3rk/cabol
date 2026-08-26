@@ -50,16 +50,19 @@ asserting ABI sidecar rows **and** manifest/proof-index projections.
 | read-only ledger read | `ledger_read_abi` ✓ | ✗ |
 | map-shaped boundary/replay rows | `map_insert_abi` ✓ | ✗ |
 | witness-backed disclosure | `privacy_bulletin_board` ✓ | ✗ |
-| scalar public return | ✗ | ✗ |
-| scalar Field public return | ✗ | ✗ |
-| ledger group-leaf read | ✗ | ✗ |
-| disclosed scalar/byte/Field ledger write | ✗ | ✗ |
-| vector boundary | ✗ | ✗ |
+| scalar public return | `scalar_public_return` ✓ (2026-08-26) | ✗ |
+| scalar Field public return | `field_public_return` ✓ (2026-08-26) | ✗ |
+| ledger group-leaf read | `ledger_group_leaf_read` ✓ (2026-08-26; rows carry `groupPath`) | ✗ |
+| disclosed scalar ledger write | `disclosed_scalar_ledger_write` ✓ (2026-08-26) | ✗ |
+| vector boundary | `vector_boundary` ✓ (2026-08-26) | ✗ |
 
-Note: many of these shapes have inline coverage inside
-`test/test_midnight.ml` and generated property scenarios, but the packet
-requires frozen on-disk fixtures whose digests pin the ABI, not inline
-sources that can drift silently.
+2026-08-26 update: the five missing positive families were added and frozen
+(`CABOL_MIDNIGHT_ABI_GOLDEN_WRITE=1` regeneration mode in
+`assert_midnight_abi_golden_matches`; strict compare otherwise). Byte-vector
+disclosed writes are additionally covered positively by the bulletin board
+(`current_message`, `author_public_key`). Remaining for freeze: malformed
+variants for every family (pinning refusals at ABI level), plus a dedicated
+Field disclosed-write positive if desired beyond the scalar one.
 
 ### 4. Error reporting expectations — COMPLIANT
 

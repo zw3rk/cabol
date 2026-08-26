@@ -1,0 +1,435 @@
+{
+  "format": "cabol-midnight-abi",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "LEDGER-GROUP-LEAF-READ",
+  "compactContract": "ledger_group_leaf_read",
+  "abiVersion": "cabol-midnight-abi-v1",
+  "abiSchemaVersion": 3,
+  "backendMode": "compact-managed-zkir",
+  "backendModeStatus": "selected",
+  "effectiveBackendMode": "compact-managed-zkir",
+  "directBackendMode": "experimental-direct-handoff",
+  "officialZkir": false,
+  "rawZkirEmitted": false,
+  "proofSurface": "provable-zkir",
+  "proofSurfaceSummary": {
+    "provableZkirCircuits": [ "read_balance" ],
+    "impureWitnessRuntimeCircuits": [],
+    "pureRuntimeCircuits": []
+  },
+  "sourceArtifacts": {
+    "midnightIr": "contract.midnight-ir.json",
+    "compact": "contract.compact",
+    "directZkirBoundary": "contract.direct-zkir-boundary.json",
+    "proofArtifactIndex": "contract.proof-artifacts.json",
+    "manifest": "contract.midnight-artifacts.json"
+  },
+  "adapterFailurePhases": {
+    "entryArgument": "input-adapter",
+    "ledgerSnapshot": "input-adapter",
+    "witnessReturn": "proof-setup",
+    "contractReject": "contract-reject",
+    "verifierReject": "verifier-reject"
+  },
+  "contractInterface": {
+    "format": "cabol-midnight-contract-interface",
+    "version": 1,
+    "target": "MIDNIGHT-ZKIR-V1",
+    "contractId": "LEDGER-GROUP-LEAF-READ",
+    "compactContract": "ledger_group_leaf_read",
+    "backendMode": "compact-managed-zkir",
+    "directBackendMode": "experimental-direct-handoff",
+    "abiVersion": "cabol-midnight-abi-v1",
+    "abiSchemaVersion": 3,
+    "officialZkir": false,
+    "proofSurface": "provable-zkir",
+    "proofSurfaceSummary": {
+      "provableZkirCircuits": [ "read_balance" ],
+      "impureWitnessRuntimeCircuits": [],
+      "pureRuntimeCircuits": []
+    },
+    "machineDiagnostics": [],
+    "machineDiagnosticCount": 0,
+    "circuits": [
+      {
+        "sourceName": "READ-BALANCE",
+        "compactName": "read_balance",
+        "visibility": "exported",
+        "sourceLocation": {
+          "filename": "test/golden/midnight/ledger_group_leaf_read/ledger_group_leaf_read.cabol",
+          "line_start": 19,
+          "line_end": 21,
+          "col_start": 0,
+          "col_end": 36
+        },
+        "proofRequired": true,
+        "proofSurface": "provable-zkir",
+        "proofArtifactPolicy": "prover-verifier-required",
+        "returnConvention": "value-return",
+        "publicInputs": [],
+        "ledgerReads": [
+          {
+            "role": "ledger-read",
+            "sourceName": "ACCOUNT-BALANCE",
+            "compactName": "account_balance",
+            "storage": "ledger",
+            "groupPath": [ "ACCOUNT-RECORD" ],
+            "compactType": "Uint<64>",
+            "occursCount": null,
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "ledgerWrites": [],
+        "ledgerWriteEvents": [],
+        "witnessCallbacks": [],
+        "witnessReturns": [],
+        "returns": {
+          "returnType": "Uint<64>",
+          "returnConvention": "value-return",
+          "returnBoundary": {
+            "compactType": "Uint<64>",
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null
+          },
+          "returnStatements": [
+            {
+              "value": {
+                "source": "OUTPUT-BALANCE",
+                "compact": "output_balance"
+              },
+              "returnType": "Uint<64>",
+              "location": {
+                "filename": "test/golden/midnight/ledger_group_leaf_read/ledger_group_leaf_read.cabol",
+                "line_start": 21,
+                "line_end": 21,
+                "col_start": 4,
+                "col_end": 35
+              }
+            }
+          ]
+        },
+        "machineDiagnostics": [],
+        "machineDiagnosticCount": 0,
+        "rejections": [],
+        "sourceMapSpans": [
+          {
+            "kind": "assign",
+            "location": {
+              "filename": "test/golden/midnight/ledger_group_leaf_read/ledger_group_leaf_read.cabol",
+              "line_start": 20,
+              "line_end": 20,
+              "col_start": 4,
+              "col_end": 42
+            }
+          },
+          {
+            "kind": "return",
+            "location": {
+              "filename": "test/golden/midnight/ledger_group_leaf_read/ledger_group_leaf_read.cabol",
+              "line_start": 21,
+              "line_end": 21,
+              "col_start": 4,
+              "col_end": 35
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "inputAdapterContract": {
+    "format": "cabol-midnight-input-adapter-contract",
+    "version": 1,
+    "target": "MIDNIGHT-ZKIR-V1",
+    "abiVersion": "cabol-midnight-abi-v1",
+    "abiSchemaVersion": 3,
+    "failurePhases": {
+      "entryArguments": "input-adapter",
+      "ledgerSnapshots": "input-adapter",
+      "witnessReturns": "proof-setup"
+    },
+    "diagnosticCodes": {
+      "size": "MIDNIGHT-SIZE-001",
+      "missingOrUnexpectedBoundary": "MIDNIGHT-INPUT-001",
+      "type": "MIDNIGHT-INPUT-002",
+      "rangeOrVectorCount": "MIDNIGHT-INPUT-003",
+      "duplicateBoundary": "MIDNIGHT-INPUT-004"
+    },
+    "normalization": "cobol-and-compact-names-case-insensitive",
+    "circuits": [
+      {
+        "compactName": "read_balance",
+        "proofSurface": "provable-zkir",
+        "proofRequired": true,
+        "entryArguments": [],
+        "ledgerSnapshots": [
+          {
+            "inputKind": "ledger-snapshot",
+            "failurePhase": "input-adapter",
+            "required": true,
+            "sourceName": "ACCOUNT-BALANCE",
+            "compactName": "account_balance",
+            "storage": "ledger",
+            "groupPath": [ "ACCOUNT-RECORD" ],
+            "compactType": "Uint<64>",
+            "occursCount": null,
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null,
+            "boundary": {
+              "role": "ledger-read",
+              "sourceName": "ACCOUNT-BALANCE",
+              "compactName": "account_balance",
+              "storage": "ledger",
+              "groupPath": [ "ACCOUNT-RECORD" ],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            }
+          }
+        ],
+        "witnessReturns": []
+      }
+    ]
+  },
+  "declarationAbi": {
+    "version": 3,
+    "abiVersion": "cabol-midnight-abi-v1",
+    "entries": [
+      {
+        "sourceName": "READ-BALANCE",
+        "compactName": "read_balance",
+        "returnType": "Uint<64>",
+        "returnExactByteLength": null,
+        "returnBoundaryKind": "uint",
+        "returnByteLengthPolicy": null,
+        "returnMinimumInteger": 0,
+        "returnFieldPayloadRequired": false,
+        "returnVectorElementType": null,
+        "returnVectorElementKind": null,
+        "publicArgs": []
+      }
+    ],
+    "witnessCallbacks": [],
+    "storage": [
+      {
+        "sourceName": "ACCOUNT-OWNER",
+        "compactName": "account_owner",
+        "storage": "ledger",
+        "groupPath": [ "ACCOUNT-RECORD" ],
+        "compactType": "Bytes<32>",
+        "picture": "X(32)",
+        "usage": null,
+        "exactByteLength": 32,
+        "boundaryKind": "bytes",
+        "byteLengthPolicy": "max",
+        "minimumInteger": null,
+        "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
+        "mapOf": null,
+        "mapBoundary": null
+      },
+      {
+        "sourceName": "ACCOUNT-BALANCE",
+        "compactName": "account_balance",
+        "storage": "ledger",
+        "groupPath": [ "ACCOUNT-RECORD" ],
+        "compactType": "Uint<64>",
+        "picture": "9",
+        "usage": null,
+        "exactByteLength": null,
+        "boundaryKind": "uint",
+        "byteLengthPolicy": null,
+        "minimumInteger": 0,
+        "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
+        "mapOf": null,
+        "mapBoundary": null
+      },
+      {
+        "sourceName": "OUTPUT-BALANCE",
+        "compactName": "output_balance",
+        "storage": "linkage",
+        "groupPath": [],
+        "compactType": "Uint<64>",
+        "picture": "9",
+        "usage": null,
+        "exactByteLength": null,
+        "boundaryKind": "uint",
+        "byteLengthPolicy": null,
+        "minimumInteger": 0,
+        "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
+        "mapOf": null,
+        "mapBoundary": null
+      }
+    ]
+  },
+  "proofPlan": {
+    "version": 1,
+    "proofCircuits": [ "read_balance" ],
+    "proofSurfaceSummary": {
+      "provableZkirCircuits": [ "read_balance" ],
+      "impureWitnessRuntimeCircuits": [],
+      "pureRuntimeCircuits": []
+    },
+    "circuits": [
+      {
+        "sourceName": "READ-BALANCE",
+        "compactName": "read_balance",
+        "proofRequired": true,
+        "proofSurface": "provable-zkir",
+        "proofArtifactPolicy": "prover-verifier-required",
+        "publicArgs": [],
+        "publicArgBoundaries": [],
+        "witnessCallbacks": [],
+        "witnessCallbackBoundaries": [],
+        "ledgerReads": [ "account_balance" ],
+        "ledgerReadBoundaries": [
+          {
+            "role": "ledger-read",
+            "sourceName": "ACCOUNT-BALANCE",
+            "compactName": "account_balance",
+            "storage": "ledger",
+            "groupPath": [ "ACCOUNT-RECORD" ],
+            "compactType": "Uint<64>",
+            "occursCount": null,
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "ledgerWrites": [],
+        "ledgerWriteBoundaries": [],
+        "ledgerWriteEvents": [],
+        "returnType": "Uint<64>",
+        "returnExactByteLength": null,
+        "returnBoundary": {
+          "compactType": "Uint<64>",
+          "exactByteLength": null,
+          "boundaryKind": "uint",
+          "byteLengthPolicy": null,
+          "minimumInteger": 0,
+          "fieldPayloadRequired": false,
+          "vectorElementType": null,
+          "vectorElementKind": null
+        },
+        "localProofInputs": {
+          "version": 1,
+          "entryArguments": [],
+          "ledgerSnapshots": [
+            {
+              "inputKind": "ledger-snapshot",
+              "failurePhase": "input-adapter",
+              "required": true,
+              "sourceName": "ACCOUNT-BALANCE",
+              "compactName": "account_balance",
+              "storage": "ledger",
+              "groupPath": [ "ACCOUNT-RECORD" ],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null,
+              "boundary": {
+                "role": "ledger-read",
+                "sourceName": "ACCOUNT-BALANCE",
+                "compactName": "account_balance",
+                "storage": "ledger",
+                "groupPath": [ "ACCOUNT-RECORD" ],
+                "compactType": "Uint<64>",
+                "occursCount": null,
+                "picture": "9",
+                "usage": null,
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              }
+            }
+          ],
+          "witnessReturns": []
+        },
+        "localProofOutputs": {
+          "version": 1,
+          "ledgerWrites": [],
+          "ledgerWriteEvents": [],
+          "returnValue": {
+            "outputKind": "return-value",
+            "producedBy": "proof-circuit",
+            "present": true,
+            "returnType": "Uint<64>",
+            "returnExactByteLength": null,
+            "boundary": {
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            }
+          }
+        }
+      }
+    ]
+  }
+}

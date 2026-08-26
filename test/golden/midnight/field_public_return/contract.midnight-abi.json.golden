@@ -1,0 +1,477 @@
+{
+  "format": "cabol-midnight-abi",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "FIELD-PUBLIC-RETURN",
+  "compactContract": "field_public_return",
+  "abiVersion": "cabol-midnight-abi-v1",
+  "abiSchemaVersion": 3,
+  "backendMode": "compact-managed-zkir",
+  "backendModeStatus": "selected",
+  "effectiveBackendMode": "compact-managed-zkir",
+  "directBackendMode": "experimental-direct-handoff",
+  "officialZkir": false,
+  "rawZkirEmitted": false,
+  "proofSurface": "pure-runtime",
+  "proofSurfaceSummary": {
+    "provableZkirCircuits": [],
+    "impureWitnessRuntimeCircuits": [],
+    "pureRuntimeCircuits": [ "run" ]
+  },
+  "sourceArtifacts": {
+    "midnightIr": "contract.midnight-ir.json",
+    "compact": "contract.compact",
+    "directZkirBoundary": "contract.direct-zkir-boundary.json",
+    "proofArtifactIndex": "contract.proof-artifacts.json",
+    "manifest": "contract.midnight-artifacts.json"
+  },
+  "adapterFailurePhases": {
+    "entryArgument": "input-adapter",
+    "ledgerSnapshot": "input-adapter",
+    "witnessReturn": "proof-setup",
+    "contractReject": "contract-reject",
+    "verifierReject": "verifier-reject"
+  },
+  "contractInterface": {
+    "format": "cabol-midnight-contract-interface",
+    "version": 1,
+    "target": "MIDNIGHT-ZKIR-V1",
+    "contractId": "FIELD-PUBLIC-RETURN",
+    "compactContract": "field_public_return",
+    "backendMode": "compact-managed-zkir",
+    "directBackendMode": "experimental-direct-handoff",
+    "abiVersion": "cabol-midnight-abi-v1",
+    "abiSchemaVersion": 3,
+    "officialZkir": false,
+    "proofSurface": "pure-runtime",
+    "proofSurfaceSummary": {
+      "provableZkirCircuits": [],
+      "impureWitnessRuntimeCircuits": [],
+      "pureRuntimeCircuits": [ "run" ]
+    },
+    "machineDiagnostics": [],
+    "machineDiagnosticCount": 0,
+    "circuits": [
+      {
+        "sourceName": "RUN",
+        "compactName": "run",
+        "visibility": "exported",
+        "sourceLocation": {
+          "filename": "test/golden/midnight/field_public_return/field_public_return.cabol",
+          "line_start": 14,
+          "line_end": 15,
+          "col_start": 0,
+          "col_end": 33
+        },
+        "proofRequired": false,
+        "proofSurface": "pure-runtime",
+        "proofArtifactPolicy": "runtime-only-pure",
+        "returnConvention": "value-return",
+        "publicInputs": [
+          {
+            "role": "public-argument",
+            "sourceName": "INPUT-FIELD",
+            "compactName": "input_field",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Field",
+            "occursCount": null,
+            "picture": "9(78)",
+            "usage": "COMPUTATIONAL-X",
+            "exactByteLength": null,
+            "boundaryKind": "field",
+            "byteLengthPolicy": null,
+            "minimumInteger": null,
+            "fieldPayloadRequired": true,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "fieldPayloadKind": "scalar-field",
+            "fieldPayloadShape": "decimal-integer-string",
+            "fieldRangePolicy": "compact-v1-scalar-field",
+            "fieldMinimumInteger": "0",
+            "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+            "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "ledgerReads": [],
+        "ledgerWrites": [],
+        "ledgerWriteEvents": [],
+        "witnessCallbacks": [],
+        "witnessReturns": [],
+        "returns": {
+          "returnType": "Field",
+          "returnConvention": "value-return",
+          "returnBoundary": {
+            "compactType": "Field",
+            "exactByteLength": null,
+            "boundaryKind": "field",
+            "byteLengthPolicy": null,
+            "minimumInteger": null,
+            "fieldPayloadRequired": true,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "fieldPayloadKind": "scalar-field",
+            "fieldPayloadShape": "decimal-integer-string",
+            "fieldRangePolicy": "compact-v1-scalar-field",
+            "fieldMinimumInteger": "0",
+            "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+            "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
+          },
+          "returnStatements": [
+            {
+              "value": { "source": "INPUT-FIELD", "compact": "input_field" },
+              "returnType": "Field",
+              "location": {
+                "filename": "test/golden/midnight/field_public_return/field_public_return.cabol",
+                "line_start": 15,
+                "line_end": 15,
+                "col_start": 4,
+                "col_end": 32
+              }
+            }
+          ]
+        },
+        "machineDiagnostics": [],
+        "machineDiagnosticCount": 0,
+        "rejections": [],
+        "sourceMapSpans": [
+          {
+            "kind": "return",
+            "location": {
+              "filename": "test/golden/midnight/field_public_return/field_public_return.cabol",
+              "line_start": 15,
+              "line_end": 15,
+              "col_start": 4,
+              "col_end": 32
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "inputAdapterContract": {
+    "format": "cabol-midnight-input-adapter-contract",
+    "version": 1,
+    "target": "MIDNIGHT-ZKIR-V1",
+    "abiVersion": "cabol-midnight-abi-v1",
+    "abiSchemaVersion": 3,
+    "failurePhases": {
+      "entryArguments": "input-adapter",
+      "ledgerSnapshots": "input-adapter",
+      "witnessReturns": "proof-setup"
+    },
+    "diagnosticCodes": {
+      "size": "MIDNIGHT-SIZE-001",
+      "missingOrUnexpectedBoundary": "MIDNIGHT-INPUT-001",
+      "type": "MIDNIGHT-INPUT-002",
+      "rangeOrVectorCount": "MIDNIGHT-INPUT-003",
+      "duplicateBoundary": "MIDNIGHT-INPUT-004"
+    },
+    "normalization": "cobol-and-compact-names-case-insensitive",
+    "circuits": [
+      {
+        "compactName": "run",
+        "proofSurface": "pure-runtime",
+        "proofRequired": false,
+        "entryArguments": [
+          {
+            "inputKind": "entry-argument",
+            "failurePhase": "input-adapter",
+            "required": true,
+            "sourceName": "INPUT-FIELD",
+            "compactName": "input_field",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Field",
+            "occursCount": null,
+            "picture": "9(78)",
+            "usage": "COMPUTATIONAL-X",
+            "exactByteLength": null,
+            "boundaryKind": "field",
+            "byteLengthPolicy": null,
+            "minimumInteger": null,
+            "fieldPayloadRequired": true,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null,
+            "fieldPayloadKind": "scalar-field",
+            "fieldPayloadShape": "decimal-integer-string",
+            "fieldRangePolicy": "compact-v1-scalar-field",
+            "fieldMinimumInteger": "0",
+            "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+            "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+            "boundary": {
+              "role": "public-argument",
+              "sourceName": "INPUT-FIELD",
+              "compactName": "input_field",
+              "storage": "linkage",
+              "groupPath": [],
+              "compactType": "Field",
+              "occursCount": null,
+              "picture": "9(78)",
+              "usage": "COMPUTATIONAL-X",
+              "exactByteLength": null,
+              "boundaryKind": "field",
+              "byteLengthPolicy": null,
+              "minimumInteger": null,
+              "fieldPayloadRequired": true,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "fieldPayloadKind": "scalar-field",
+              "fieldPayloadShape": "decimal-integer-string",
+              "fieldRangePolicy": "compact-v1-scalar-field",
+              "fieldMinimumInteger": "0",
+              "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+              "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+              "mapOf": null,
+              "mapBoundary": null
+            }
+          }
+        ],
+        "ledgerSnapshots": [],
+        "witnessReturns": []
+      }
+    ]
+  },
+  "declarationAbi": {
+    "version": 3,
+    "abiVersion": "cabol-midnight-abi-v1",
+    "entries": [
+      {
+        "sourceName": "RUN",
+        "compactName": "run",
+        "returnType": "Field",
+        "returnExactByteLength": null,
+        "returnBoundaryKind": "field",
+        "returnByteLengthPolicy": null,
+        "returnMinimumInteger": null,
+        "returnFieldPayloadRequired": true,
+        "returnVectorElementType": null,
+        "returnVectorElementKind": null,
+        "returnFieldPayloadKind": "scalar-field",
+        "returnFieldPayloadShape": "decimal-integer-string",
+        "returnFieldRangePolicy": "compact-v1-scalar-field",
+        "returnFieldMinimumInteger": "0",
+        "returnFieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+        "returnFieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+        "publicArgs": [
+          {
+            "sourceName": "INPUT-FIELD",
+            "compactName": "input_field",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Field",
+            "picture": "9(78)",
+            "usage": "COMPUTATIONAL-X",
+            "exactByteLength": null,
+            "boundaryKind": "field",
+            "byteLengthPolicy": null,
+            "minimumInteger": null,
+            "fieldPayloadRequired": true,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "fieldPayloadKind": "scalar-field",
+            "fieldPayloadShape": "decimal-integer-string",
+            "fieldRangePolicy": "compact-v1-scalar-field",
+            "fieldMinimumInteger": "0",
+            "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+            "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ]
+      }
+    ],
+    "witnessCallbacks": [],
+    "storage": [
+      {
+        "sourceName": "INPUT-FIELD",
+        "compactName": "input_field",
+        "storage": "linkage",
+        "groupPath": [],
+        "compactType": "Field",
+        "picture": "9(78)",
+        "usage": "COMPUTATIONAL-X",
+        "exactByteLength": null,
+        "boundaryKind": "field",
+        "byteLengthPolicy": null,
+        "minimumInteger": null,
+        "fieldPayloadRequired": true,
+        "vectorElementType": null,
+        "vectorElementKind": null,
+        "fieldPayloadKind": "scalar-field",
+        "fieldPayloadShape": "decimal-integer-string",
+        "fieldRangePolicy": "compact-v1-scalar-field",
+        "fieldMinimumInteger": "0",
+        "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+        "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+        "mapOf": null,
+        "mapBoundary": null
+      }
+    ]
+  },
+  "proofPlan": {
+    "version": 1,
+    "proofCircuits": [],
+    "proofSurfaceSummary": {
+      "provableZkirCircuits": [],
+      "impureWitnessRuntimeCircuits": [],
+      "pureRuntimeCircuits": [ "run" ]
+    },
+    "circuits": [
+      {
+        "sourceName": "RUN",
+        "compactName": "run",
+        "proofRequired": false,
+        "proofSurface": "pure-runtime",
+        "proofArtifactPolicy": "runtime-only-pure",
+        "publicArgs": [ "input_field" ],
+        "publicArgBoundaries": [
+          {
+            "role": "public-argument",
+            "sourceName": "INPUT-FIELD",
+            "compactName": "input_field",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Field",
+            "occursCount": null,
+            "picture": "9(78)",
+            "usage": "COMPUTATIONAL-X",
+            "exactByteLength": null,
+            "boundaryKind": "field",
+            "byteLengthPolicy": null,
+            "minimumInteger": null,
+            "fieldPayloadRequired": true,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "fieldPayloadKind": "scalar-field",
+            "fieldPayloadShape": "decimal-integer-string",
+            "fieldRangePolicy": "compact-v1-scalar-field",
+            "fieldMinimumInteger": "0",
+            "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+            "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "witnessCallbacks": [],
+        "witnessCallbackBoundaries": [],
+        "ledgerReads": [],
+        "ledgerReadBoundaries": [],
+        "ledgerWrites": [],
+        "ledgerWriteBoundaries": [],
+        "ledgerWriteEvents": [],
+        "returnType": "Field",
+        "returnExactByteLength": null,
+        "returnBoundary": {
+          "compactType": "Field",
+          "exactByteLength": null,
+          "boundaryKind": "field",
+          "byteLengthPolicy": null,
+          "minimumInteger": null,
+          "fieldPayloadRequired": true,
+          "vectorElementType": null,
+          "vectorElementKind": null,
+          "fieldPayloadKind": "scalar-field",
+          "fieldPayloadShape": "decimal-integer-string",
+          "fieldRangePolicy": "compact-v1-scalar-field",
+          "fieldMinimumInteger": "0",
+          "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+          "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
+        },
+        "localProofInputs": {
+          "version": 1,
+          "entryArguments": [
+            {
+              "inputKind": "entry-argument",
+              "failurePhase": "input-adapter",
+              "required": true,
+              "sourceName": "INPUT-FIELD",
+              "compactName": "input_field",
+              "storage": "linkage",
+              "groupPath": [],
+              "compactType": "Field",
+              "occursCount": null,
+              "picture": "9(78)",
+              "usage": "COMPUTATIONAL-X",
+              "exactByteLength": null,
+              "boundaryKind": "field",
+              "byteLengthPolicy": null,
+              "minimumInteger": null,
+              "fieldPayloadRequired": true,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null,
+              "fieldPayloadKind": "scalar-field",
+              "fieldPayloadShape": "decimal-integer-string",
+              "fieldRangePolicy": "compact-v1-scalar-field",
+              "fieldMinimumInteger": "0",
+              "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+              "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+              "boundary": {
+                "role": "public-argument",
+                "sourceName": "INPUT-FIELD",
+                "compactName": "input_field",
+                "storage": "linkage",
+                "groupPath": [],
+                "compactType": "Field",
+                "occursCount": null,
+                "picture": "9(78)",
+                "usage": "COMPUTATIONAL-X",
+                "exactByteLength": null,
+                "boundaryKind": "field",
+                "byteLengthPolicy": null,
+                "minimumInteger": null,
+                "fieldPayloadRequired": true,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "fieldPayloadKind": "scalar-field",
+                "fieldPayloadShape": "decimal-integer-string",
+                "fieldRangePolicy": "compact-v1-scalar-field",
+                "fieldMinimumInteger": "0",
+                "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+                "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+                "mapOf": null,
+                "mapBoundary": null
+              }
+            }
+          ],
+          "ledgerSnapshots": [],
+          "witnessReturns": []
+        },
+        "localProofOutputs": {
+          "version": 1,
+          "ledgerWrites": [],
+          "ledgerWriteEvents": [],
+          "returnValue": {
+            "outputKind": "return-value",
+            "producedBy": "proof-circuit",
+            "present": true,
+            "returnType": "Field",
+            "returnExactByteLength": null,
+            "boundary": {
+              "compactType": "Field",
+              "exactByteLength": null,
+              "boundaryKind": "field",
+              "byteLengthPolicy": null,
+              "minimumInteger": null,
+              "fieldPayloadRequired": true,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "fieldPayloadKind": "scalar-field",
+              "fieldPayloadShape": "decimal-integer-string",
+              "fieldRangePolicy": "compact-v1-scalar-field",
+              "fieldMinimumInteger": "0",
+              "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+              "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

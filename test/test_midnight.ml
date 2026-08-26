@@ -44271,11 +44271,15 @@ let assert_midnight_abi_golden_matches name source_file =
     Cabol_midnight.Backend.midnight_abi
       ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
   in
-  assert_equal
-    (read_file
-       (project_file
-          (Filename.concat dir "contract.midnight-abi.json.golden")))
-    actual_midnight_abi
+  let golden_path =
+    project_file (Filename.concat dir "contract.midnight-abi.json.golden")
+  in
+  (* Opt-in regeneration for the Phase-1 ABI freeze fixture matrix:
+     CABOL_MIDNIGHT_ABI_GOLDEN_WRITE=1 refreshes the frozen bytes before the
+     strict comparison. Review any diff before committing. *)
+  if Sys.getenv_opt "CABOL_MIDNIGHT_ABI_GOLDEN_WRITE" = Some "1" then
+    write_text_file golden_path actual_midnight_abi;
+  assert_equal (read_file golden_path) actual_midnight_abi
 
 let test_midnight_bulletin_board_matches_golden _ =
   assert_midnight_golden_matches "privacy_bulletin_board"
@@ -44290,6 +44294,25 @@ let test_midnight_ledger_read_abi_matches_golden _ =
 
 let test_midnight_map_insert_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "map_insert_abi" "map_insert_abi.cabol"
+
+let test_midnight_scalar_public_return_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "scalar_public_return"
+    "scalar_public_return.cabol"
+
+let test_midnight_field_public_return_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "field_public_return"
+    "field_public_return.cabol"
+
+let test_midnight_ledger_group_leaf_read_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "ledger_group_leaf_read"
+    "ledger_group_leaf_read.cabol"
+
+let test_midnight_disclosed_scalar_ledger_write_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "disclosed_scalar_ledger_write"
+    "disclosed_scalar_ledger_write.cabol"
+
+let test_midnight_vector_boundary_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "vector_boundary" "vector_boundary.cabol"
 
 let test_midnight_configured_compact_toolchain_success_manifest _ =
   let program = parse_bulletin_board () in
@@ -62999,6 +63022,16 @@ let suite =
          >:: test_midnight_ledger_read_abi_matches_golden;
          "map insert ABI matches golden"
          >:: test_midnight_map_insert_abi_matches_golden;
+         "scalar public return ABI matches golden"
+         >:: test_midnight_scalar_public_return_abi_matches_golden;
+         "field public return ABI matches golden"
+         >:: test_midnight_field_public_return_abi_matches_golden;
+         "ledger group-leaf read ABI matches golden"
+         >:: test_midnight_ledger_group_leaf_read_abi_matches_golden;
+         "disclosed scalar ledger write ABI matches golden"
+         >:: test_midnight_disclosed_scalar_ledger_write_abi_matches_golden;
+         "vector boundary ABI matches golden"
+         >:: test_midnight_vector_boundary_abi_matches_golden;
          "configured compact toolchain success manifest"
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"
