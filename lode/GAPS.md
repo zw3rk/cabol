@@ -1,3 +1,48 @@
+## 2026-08-26 Midnight/ZKIR open work mirrored from the design-doc checklist — OPEN
+
+The ZKIR backend state review
+(`lode/critical-review/zkir-backend-state-2026-08-26/REPORT.md`) confirmed
+that all remaining Midnight work lives only inside
+`lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` ("Authoritative Open TODO At HEAD",
+rows 1–12), making it invisible to gap triage. Mirrored here; execution order
+and rationale live in `lode/MIDNIGHT_NEXT.md` (slices S1–S7). All items are
+fail-closed at HEAD (`officialZkir:false`, `rawZkirEmitted:false` unless the
+whole official chain is proven).
+
+- **MZK-F/I/J row 1 (HIGH) — no audited real official-tool execution.**
+  Serializer/proof-tool/proof-runner pins validate shape/provenance only
+  (`trustBoundary: pin-validation-only-until-audited-tool-evidence`,
+  `src/midnight/official_external_contract.ml:95-153`); runner row stays
+  `test-harness-only`. Slice S2.
+- **MZK-J row 3 (HIGH) — replay input + verifier output schemas not frozen.**
+  Every later promotion consumes them. Slice S4.
+- **Phase-1 ABI freeze packet (HIGH) — `cabol-midnight-abi-v1` schema 3 not
+  formally reviewed/frozen**; raw ZKIR emission must not broaden until it is
+  (design doc 1285-1323). Slice S3.
+- **MZK-K row 4 (MEDIUM) — true map membership proof lowering blocked**;
+  deliberately not promoted; upstream ledger-v8 sources expose no official
+  map/Merkle membership instruction yet — do not invent one. Slice S5.3.
+- **MZK-L rows 5/6 (MEDIUM) — disclosed-write/group/map-output promotion
+  partial**; independent real-Compact semantic comparison still open
+  (comparison gate advisory-only, `backend.ml:1474-1476`). Slices S5.1/S6-C5.
+- **MZK-M row 7 (MEDIUM) — full witness/private-input promotion open**
+  (bulletin-board release confidence needs audited Compact/direct comparison).
+  Slice S5.2.
+- **MZK-N/O rows 8/9 (MEDIUM) — machine failure vocabulary and lowerer gap
+  closure** (maps, dynamic loops, string/table/search, branch merges, nested
+  exits). Slice S6.
+- **MZK-P/Q rows 10/11 (LOW) — generated property replay broadening;
+  CLI/LSP artifact navigation + VSCode wiring of `cabol.compileToMidnight`.**
+  Slice S6.
+- **MZK-R row 12 (gate)** — full-support release claim only after all above.
+  Slice S7.
+- **Worktree reconciliation (RESOLVED 2026-08-26).** Divergent Midnight heads
+  inventoried; branch-only session handoffs ported verbatim
+  (`lode/SESSION-2026-08-03.md`, `lode/SESSION-2026-08-04.md`); /tmp audit
+  worktrees removed; branch refs kept as forensic archive; bulk code merge
+  explicitly deferred to a dedicated adapter-port slice. Decision record:
+  `lode/critical-review/midnight-worktree-reconciliation-2026-08-26/DECISION.md`.
+
 ## 2026-08-23 ox-alpha independent review findings — RESOLVED (same day)
 
 The first independent source review of the family qualification ladder

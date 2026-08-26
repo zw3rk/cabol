@@ -17,6 +17,39 @@ source. Positive examples should be rewritten to the v1 forms in this
 document; the old spellings belong only in invalid-profile tests with
 explicit diagnostics.
 
+## Reading guide: normative spec vs dated execution journal (2026-08-26)
+
+This file mixes the normative spec with dated progress journals added over
+time. Read it as two documents:
+
+**Normative spec (stable, cite this):**
+
+- Review Decisions Locked In (line 20)
+- ABI Freeze Phase 1 Plan (line 57)
+- Normative Syntax Contract (line 84)
+- Target Names (line 343)
+- Source Authority and CLI (line 381)
+- Target Compatibility (line 394)
+- Midnight Source Model (line 426)
+- Disclosure Syntax (line 820)
+- Rejection and Diagnostics (line 887)
+- Fixed-Width and Truncation Policy (line 951)
+- Backend Architecture (line 1097)
+- Midnight IR (line 12743)
+- Artifacts (line 13001)
+- References (line 15339)
+
+**Execution checklist + dated journals (historical evidence, do not treat as
+spec):**
+
+- Remaining Work To Full Midnight/ZKIR, including the authoritative open TODO
+  table and every "Current Critical Path TODO" / phase packet dated 2026-07-xx
+  (line 1144–12742). The live mirrored view of this checklist is
+  `lode/GAPS.md` (2026-08-26 entry) and the slice plan is `lode/MIDNIGHT_NEXT.md`.
+- First Golden Contract / Pure-Circuit Golden / Implementation Stages /
+  Test Plan (lines 14658–15338): historical stage records; current truth is
+  the test suite plus `lode/STATE.md`.
+
 ## Review Decisions Locked In
 
 The current design resolves the outstanding CABOL/Midnight syntax
