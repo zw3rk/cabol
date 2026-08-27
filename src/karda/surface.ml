@@ -1185,6 +1185,23 @@ let compile_without_header ?(name = "Karda-surface-residual")
                ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
                ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
                ?digest ~signers:legs.Family_policy.authorized ()
+       | Some legs when legs.Family_policy.deadline_datum ->
+           compile_datum_deadline_legs ~path
+             ~residual_mode:
+               (Option.value ~default:Backend_artifacts.Residual residual_mode)
+             {
+               signers = legs.Family_policy.authorized;
+               valid = None;
+               paid = None;
+               signer_count = None;
+               redeemer_message = None;
+               redeemer_sha256 = None;
+               valid_from_datum = true;
+               mint_one = None;
+               authority = None;
+               vacuous = false;
+               mode = None;
+             }
        | Some legs ->
            let signers = legs.Family_policy.authorized in
            let deadline = legs.Family_policy.deadline in

@@ -911,6 +911,11 @@ let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
       ~filename:(Some "pascard-residual-sc")
       ~residual_mode ~signers ()
 
+let compile_datum_deadline_signers ?(residual_mode = Arts.Residual)
+    ~(signers : string list) () : Cabol_backend.Compile.compile_outcome =
+  compile_datum_deadline ~residual_mode
+    (List.map (fun signer -> Signer signer) signers @ [ Valid_from_datum ])
+
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
   if List.mem Valid_from_datum legs then

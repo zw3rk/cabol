@@ -1,3 +1,5 @@
-% FC01 vesting refund residual SC
-tx_signed_by(cust).
-:- residual_sc.
+% FC01 refund — typed family port (marker: fc01_refund).
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred fc01_refund(payment_key_hash::out) is semidet.
+
+fc01_refund(Pkh) :- tx_signatory(Pkh), Pkh = cust.

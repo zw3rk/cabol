@@ -1,0 +1,7 @@
+# shared_paid_to.pascard — cross-language shared example.
+program SharedPaidTo;
+params Context
+begin
+  require Context.Tx.ValuePaidToAtLeast(ben, 40);
+  accept
+end.

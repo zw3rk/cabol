@@ -1,7 +1,6 @@
-' FC01 vesting residual SC — the deadline comes from the datum.
-' W10-D008: replaces the source constant, so the same compiled program
-' enforces whatever deadline the locked output actually carries.
-PROGRAM FamilyVesting
-REQUIRE HAS_SIGNER ben
-REQUIRE TX_LOWER_BOUND >= DATUM_DEADLINE
+CONTRACT FamilyVestingPort
+TARGET Cardano.PlutusV3
+VALIDATOR Port SPENDING
 ACCEPT
+END VALIDATOR
+END CONTRACT

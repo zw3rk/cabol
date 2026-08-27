@@ -22,6 +22,7 @@ let string_of_error = format_error
 let plan compiled = compiled.plan
 let artifacts compiled = compiled.artifacts
 let metrics compiled = compiled.metrics
+let compile_outcome compiled = compiled.outcome
 let program_text compiled = Cabol_cps.Cps_pp.program_to_string compiled.program
 let source_map_locs compiled = Some compiled.source_map_locs
 let residual_mode compiled =

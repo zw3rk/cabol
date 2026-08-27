@@ -1287,10 +1287,32 @@ let compile_flagship ~input_file flagship =
   | Error message -> Error message
   | Ok compiled -> compile_artifact ~input_file compiled
 
+let compile_surface ~input_file =
+  let source = In_channel.with_open_text input_file In_channel.input_all in
+  let name = Filename.basename input_file in
+  let out = Surface.compile ~name source in
+  match out.Cabol_backend.Compile.artifacts with
+  | None ->
+      Error
+        (String.concat "; "
+           (List.map Cabol_backend.Diagnostic.to_string
+              out.Cabol_backend.Compile.diagnostics))
+  | Some arts ->
+      Ok
+        { uplc_text = arts.uplc_text;
+          compact_uplc =
+            Option.value arts.uplc_compact_text ~default:arts.uplc_text;
+          source_map = Option.value arts.source_map_v3 ~default:"";
+          build_fingerprint = arts.build_fingerprint;
+          residual_mode = arts.residual_mode }
+
 let compile_bounded_auth ~input_file =
-  match prepare_bounded_auth ~input_file with
-  | Error message -> Error message
-  | Ok prepared -> compile_artifact_of_prepared prepared
+  match compile_surface ~input_file with
+  | Ok artifact -> Ok artifact
+  | Error _ -> (
+      match prepare_bounded_auth ~input_file with
+      | Error message -> Error message
+      | Ok prepared -> compile_artifact_of_prepared prepared)
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an

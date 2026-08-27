@@ -49,6 +49,9 @@ let expr_text = function
   | S.Identifier ident -> ident.S.spelling
   | S.Context_redeemer { context; projection; action_type; _ } ->
       context.S.spelling ^ "." ^ projection.S.spelling ^ "." ^ action_type.S.spelling
+  | S.String_literal { value; _ } -> value
+  | S.Datum_field_ref { record; field; _ } ->
+      record.S.spelling ^ ".Datum." ^ field.S.spelling
 
 let path3 context tx field =
   context.S.spelling ^ "." ^ tx.S.spelling ^ "." ^ field.S.spelling
@@ -69,6 +72,16 @@ let requirement_text = function
       Printf.sprintf "CountUnique(%s bounded %s in %s) >= %s"
         (path3 context tx signatories) (Z.to_string runtime_bound)
         set_name.S.spelling (Z.to_string threshold)
+  | S.V2_validity_datum_deadline { context; validity; _ } ->
+      context.S.spelling ^ "." ^ validity.S.spelling ^ ".StartsAtOrAfter(Datum.deadline)"
+  | S.V2_redeemer_message { context; redeemer; message; _ } ->
+      context.S.spelling ^ "." ^ redeemer.S.spelling ^ ".Message(" ^ expr_text message ^ ")"
+  | S.V2_redeemer_sha256 { context; redeemer; digest; _ } ->
+      context.S.spelling ^ "." ^ redeemer.S.spelling ^ ".Sha256(" ^ expr_text digest ^ ")"
+  | S.V2_authority_spent { context; tx; tx_id; index; _ } ->
+      path2 context tx "AuthoritySpent" ^ "(" ^ expr_text tx_id ^ ", " ^ Z.to_string index ^ ")"
+  | S.V2_mints_exactly_one { context; tx; _ } ->
+      path2 context tx "MintsExactlyOne()"
 
 let pretty (program : S.v2_program) =
   let type_lines =
@@ -607,6 +620,12 @@ let v2_predicate_spans = function
       binding_spans context
       @ [ set_value.P.span; set_value.P.typ.P.span; span; runtime_bound_span;
           threshold_span ]
+  | P.V2_validity_datum_deadline { context; span; _ }
+  | P.V2_redeemer_message { context; span; _ }
+  | P.V2_redeemer_sha256 { context; span; _ }
+  | P.V2_authority_spent { context; span; _ }
+  | P.V2_mints_exactly_one { context; span; _ } ->
+      binding_spans context @ [ span ]
 
 let rec v2_statement_spans = function
   | P.V2_accept span -> [ span ]
@@ -658,10 +677,32 @@ let validate_fc05_source_agreement ~filename ~source ~program ~plan =
           "FC05 compile_typed mapped provenance does not agree with supplied source positions"
       else Ok ()
 
-let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source program =
+let is_fc05_case = function
+  | [ P.V2_case _ ] -> true
+  | _ -> false
+
+let use_teaching_route ?purpose (program : P.v2_program) =
+  let _purpose =
+    match program.P.purpose, purpose with
+    | Some p, _ -> Some p
+    | None, Some p -> Some p
+    | None, None -> Some Cabol_kernel.Script_context.Spending
+  in
+  match program.P.purpose with
+  | Some Cabol_kernel.Script_context.Minting -> true
+  | _ -> (
+      match flagship program with
+      | Ok _ -> false
+      | Error _ -> not (is_fc05_case program.P.body))
+
+let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option = None) ?(filename = "<input>") ?output_file ~source program =
+  if use_teaching_route ?purpose program then V2_teaching.compile_typed program
+  else
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
-  let purpose = Option.value purpose ~default:(Some Cabol_kernel.Script_context.Spending) in
-  if purpose <> Some Cabol_kernel.Script_context.Spending then
+  let purpose =
+    Option.value purpose ~default:Cabol_kernel.Script_context.Spending
+  in
+  if purpose <> Cabol_kernel.Script_context.Spending then
     failure "PASC-P5-E013"
       "v2 canonical residuals support only Spending purpose"
   else match F.scope "pascard.v2" with
@@ -774,7 +815,7 @@ let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source 
                    source_files = [ { path = filename; content = Some source } ];
                    field_strategy = B.Backend_input.No_fields;
                    language_id = "pascard"; language_version = version;
-                   purpose;
+                   purpose = Some purpose;
                    source_map_locs = Some source_map_locs }
                in
                let base = Option.value config ~default:(B.Backend_config.default ()) in

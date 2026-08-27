@@ -1,3 +1,4 @@
-% FC03 multisig threshold residual SC
-tx_signer_count(2, a1, a2, a3).
-:- residual_sc.
+% FC03 threshold — typed family port (marker: fc03_threshold).
+pred fc03_port() is semidet.
+
+fc03_port().

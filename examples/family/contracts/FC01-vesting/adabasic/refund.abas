@@ -1,4 +1,6 @@
-' FC01 vesting refund residual SC
-PROGRAM FamilyVestingRefund
-REQUIRE HAS_SIGNER cust
+CONTRACT FamilyVestingRefund
+TARGET Cardano.PlutusV3
+VALIDATOR Refund SPENDING
 ACCEPT
+END VALIDATOR
+END CONTRACT

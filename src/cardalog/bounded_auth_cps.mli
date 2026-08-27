@@ -18,6 +18,8 @@ type artifact_view = {
 
 type compiled
 
+val compile_outcome : compiled -> Cabol_backend.Compile.compile_outcome
+
 val build_program : Bounded_auth_plan.candidate -> (Cabol_cps.Cps_ast.program, error) result
 val lower : Bounded_auth_plan.candidate -> (Cabol_cps.Cps_ast.program, error) result
 val compile : Bounded_auth_plan.candidate -> (compiled, error) result

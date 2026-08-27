@@ -60,12 +60,24 @@ let digest domain payload = sha256 (domain ^ "\x1f" ^ payload)
     One entry per language: the public entry point a user would call, not a
     test-only seam. [Karda] goes through [compile_auto], which is the routed
     surface including the R5 migration guard. *)
+let cardalog_compile source =
+  try Cabol_cardalog.Surface.compile source
+  with Invalid_argument message ->
+    { Compile.artifacts = None;
+      diagnostics =
+        [ Diagnostic.error ~code:"CLOG-CHECK" ~message
+            ~language_id:"cardalog" ~origin:Diagnostic.Domain
+            ~primary:
+              { filename = "probe.clog"; line_start = 1; line_end = 1;
+                col_start = 1; col_end = 1 }
+            () ] }
+
 let shared_languages =
   [ ("PasCard", "pascard", ".pascard",
      fun s -> Cabol_pascard.Pascard.compile_source s);
     ("AdaBasic", "adabasic", ".abas",
      fun s -> Cabol_adabasic.Surface.parse_and_compile s);
-    ("CardaLog", "cardalog", ".clog", fun s -> Cabol_cardalog.Surface.compile s);
+    ("CardaLog", "cardalog", ".clog", cardalog_compile);
     (* [compile_located], not [compile_auto]: the two run the same
        compilation, but only one answers a rejected program with a located
        diagnostic instead of an exception. The ladder measures the route that
@@ -216,6 +228,77 @@ let probe ?(origins = []) compile source =
 
 let garbage_line = "\n@@@ this is not a program @@@\n"
 
+let pascard_line_loc path line col : Diagnostic.loc =
+  { filename = path; line_start = line; line_end = line; col_start = col;
+    col_end = col }
+
+let pascard_span_to_loc (span : Cabol_pascard.Surface_ast.span) : Diagnostic.loc =
+  { filename = span.filename;
+    line_start = span.start_pos.line;
+    line_end = span.end_pos.line;
+    col_start = span.start_pos.column;
+    col_end = span.end_pos.column }
+
+let pascard_parse_outcome source : Compile.compile_outcome =
+  match Cabol_pascard.Canonical_v2.parse ~filename:"probe.pascard" source with
+  | Ok _ -> { Compile.artifacts = None; diagnostics = [] }
+  | Error (Cabol_pascard.Surface_bridge.Parse_error { filename = path; message }) ->
+      { Compile.artifacts = None;
+        diagnostics =
+          [ Diagnostic.error ~code:"PASC-PARSE" ~message
+              ~language_id:"pascard" ~origin:Diagnostic.Parser
+              ~primary:(pascard_line_loc path 1 1)
+              () ] }
+  | Error (Cabol_pascard.Surface_bridge.Diagnostics diagnostics) ->
+      { Compile.artifacts = None;
+        diagnostics =
+          List.map
+            (fun (d : Cabol_pascard.Surface_ast.diagnostic) ->
+              Diagnostic.error ~code:d.code ~message:d.message
+                ~language_id:"pascard" ~origin:Diagnostic.Parser
+                ~primary:(pascard_span_to_loc d.primary) ())
+            diagnostics }
+
+let adabasic_span_to_loc (span : Cabol_adabasic.Syntax.span) : Diagnostic.loc =
+  { filename = span.start.filename;
+    line_start = span.start.line;
+    line_end = span.stop.line;
+    col_start = span.start.column;
+    col_end = span.stop.column }
+
+let adabasic_parse_outcome source : Compile.compile_outcome =
+  match Cabol_adabasic.Syntax_parser.parse ~filename:"probe.abas" source with
+  | Ok _ -> { Compile.artifacts = None; diagnostics = [] }
+  | Error e ->
+      { Compile.artifacts = None;
+        diagnostics =
+          [ Diagnostic.error ~code:e.code ~message:e.message
+              ~language_id:"adabasic" ~origin:Diagnostic.Parser
+              ~primary:(adabasic_span_to_loc e.span) () ] }
+
+let cardalog_parse_outcome source : Compile.compile_outcome =
+  match Cabol_cardalog.Surface.parse source with
+  | Ok _ -> { Compile.artifacts = None; diagnostics = [] }
+  | Error e ->
+      { Compile.artifacts = None;
+        diagnostics =
+          [ Diagnostic.error ~code:"CLOG-PARSE" ~message:e.msg
+              ~language_id:"cardalog" ~origin:Diagnostic.Parser
+              ~primary:(pascard_line_loc "probe.clog" e.line 1) () ] }
+
+let parser_probe language compile source =
+  match language with
+  | "PasCard" ->
+      probe ~origins:[ Diagnostic.Parser ] pascard_parse_outcome
+        (source ^ garbage_line)
+  | "AdaBasic" ->
+      probe ~origins:[ Diagnostic.Parser ] adabasic_parse_outcome
+        (source ^ garbage_line)
+  | "CardaLog" ->
+      probe ~origins:[ Diagnostic.Parser ] cardalog_parse_outcome
+        (source ^ garbage_line)
+  | _ -> probe ~origins:[ Diagnostic.Parser ] compile (source ^ garbage_line)
+
 (** Sources that parse but fail a later stage. Kept next to the probe that
     uses them so a language gaining a checker can be recorded by adding one
     line here. *)
@@ -225,10 +308,28 @@ let checker_probes =
        its canonical route states the threshold as a comparison the checker
        reads rather than as a leg argument. *)
     ("PasCard",
-     "program Probe\nrequire-tx-signer-count 5 a1 a2 a3\naccept\n");
+     {|program Probe;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet = set(a1, a2, a3);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 5;
+  accept
+end.|});
     ("AdaBasic",
-     "PROGRAM Probe\nREQUIRE SIGNER_COUNT 5 OF a1 a2 a3\nACCEPT\n");
-    ("CardaLog", "tx_signer_count(5, a1, a2, a3).\n:- residual_sc.\n");
+     {|CONTRACT Probe
+TARGET Cardano.PlutusV3
+VALIDATOR
+REQUIRE SIGNER_COUNT 5 OF a1 a2 a3
+ACCEPT
+END VALIDATOR
+END CONTRACT
+|});
+    ("CardaLog",
+     {|pred probe() is semidet.
+probe() :-
+  tx_signer_count(5, a1, a2, a3).
+|});
     ("Karda", "bad: &/ tx.mint.quantity\nrequire[\"x\"] bad\n") ]
 
 let probe_checker language compile =
@@ -361,10 +462,7 @@ let () =
               (* Trailing garbage must be rejected, at a location. A route
                  that compiles this is a scanner, and the fact is recorded
                  false rather than skipped. *)
-              let parser_outcome =
-                probe ~origins:[ Diagnostic.Parser ] compile
-                  (source ^ garbage_line)
-              in
+              let parser_outcome = parser_probe language compile source in
               let checker_outcome =
                 Option.join (List.assoc_opt language checker_by_language)
               in

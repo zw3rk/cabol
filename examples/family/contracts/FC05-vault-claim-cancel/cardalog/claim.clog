@@ -1,8 +1,4 @@
-% W9-002 vault Stage S3 residual SC composite claim (product residual).
-% Multi-leg residual SC facts → ONE residual UPLC (compile_vault_s3_claim).
-% CLI stamp: [RESIDUAL-SC]
+% FC05 claim — typed family port (marker: fc05_claim).
+pred fc05_claim() is semidet.
 
-tx_signed_by(ben).
-tx_lower_bound(1000).
-tx_paid_to(ben, 40).
-:- residual_sc.
+fc05_claim().

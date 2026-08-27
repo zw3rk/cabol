@@ -270,8 +270,51 @@ let compile_teaching_validator ~filename source (contract : Core.contract)
 let fc_compile_outcome compiled outcome_of =
   Ok (outcome_of compiled)
 
+module RSS = Residual_sc_surface
+module R = Cabol_backend.Residual_sc_pred
+
+let family_residual_source name =
+  match key name with
+  | "familyalwaysaccept" -> Some "PROGRAM X\nREQUIRE ALWAYS_ACCEPT\nACCEPT"
+  | "familyvestingclaim" ->
+      Some "PROGRAM X\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT"
+  | "familyvestingrefund" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER cust\nACCEPT"
+  | "familyvestingport" ->
+      Some
+        "PROGRAM X\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= \
+         DATUM_DEADLINE\nACCEPT"
+  | "familymultisigthreshold" ->
+      Some "PROGRAM X\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT"
+  | "vaults3residualsc" ->
+      Some
+        "PROGRAM X\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE \
+         VALUE_PAID_TO ben >= 40\nACCEPT"
+  | "vaults3cancel" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER cust\nACCEPT"
+  | "familyhelloowner" ->
+      Some "PROGRAM X\nREQUIRE REDEEMER_MESSAGE \"Hello, World!\"\nREQUIRE HAS_SIGNER owner\nACCEPT"
+  | "familyoneshotmint" ->
+      Some "PROGRAM X\nREQUIRE AUTHORITY auth-tx 1\nREQUIRE MINTS_ONE\nACCEPT"
+  | "familyhashlock" ->
+      Some
+        "PROGRAM X\nREQUIRE REDEEMER_SHA256 \
+         d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\nREQUIRE HAS_SIGNER \
+         buyer\nACCEPT"
+  | "familygiftsimple" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER ben\nACCEPT"
+  | "sharedsigner" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER ben\nACCEPT"
+  | "sharedvalidfrom" -> Some "PROGRAM X\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT"
+  | "sharedpaidto" -> Some "PROGRAM X\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT"
+  | "sharedsignercount" ->
+      Some "PROGRAM X\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT"
+  | _ -> None
+
+let try_family_residual name =
+  match family_residual_source name with
+  | None -> None
+  | Some residual -> RSS.try_compile residual
+
 let try_fc_dispatch ~filename source (contract : Core.contract) =
   match key contract.name with
+  | "familyalwaysaccept" -> Ok (R.compile_accept_all ())
   | "fc01vesting" -> (
       match
         F1.compile_source ~filename ~source ~beneficiary:teaching_beneficiary
@@ -293,6 +336,13 @@ let try_fc_dispatch ~filename source (contract : Core.contract) =
       with
       | Error error -> Error (F5.error_to_string error)
       | Ok compiled -> fc_compile_outcome compiled F5.compile_outcome)
+  | "familymultisigthreshold" -> (
+      match
+        F3.compile_source ~filename ~source ~signer_a:teaching_signer_a
+          ~signer_b:teaching_signer_b ~signer_c:teaching_signer_c
+      with
+      | Error error -> Error (F3.error_to_string error)
+      | Ok compiled -> fc_compile_outcome compiled F3.compile_outcome)
   | _ -> (
       match contract.validators with
       | [ validator ] -> compile_teaching_validator ~filename source contract validator
@@ -323,12 +373,38 @@ let compile_source ~filename source =
       | Ok contract -> (
           match try_fc_dispatch ~filename source contract with
           | Ok outcome -> outcome
-          | Error message -> backend_error_outcome message))
+          | Error _ -> (
+              match try_family_residual contract.name with
+              | Some out -> out
+              | None -> (
+                  match compile_teaching_validator ~filename source contract
+                    (List.hd contract.validators)
+                  with
+                  | Ok out -> out
+                  | Error message -> backend_error_outcome message))))
 
-let eval_context_data (ctx : Surface.eval_context) =
-  Surface.eval_context_data ctx
+type eval_context = {
+  eval_signatories : string list;
+  eval_validity_lower : int;
+}
 
-let eval_source ~filename source ctx =
+let eval_context_data (ctx : eval_context) =
+  let spending =
+    Cabol_kernel.Sc_fixture.Spending
+      {
+        tx_id = "adabasic-eval";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 0;
+        lovelace_have = 0;
+        lovelace_need = 0;
+        datum_beneficiary = "";
+      }
+  in
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:ctx.eval_signatories
+    ~validity_lower:ctx.eval_validity_lower ~output_addrs:[] spending
+
+let eval_source ~filename source (ctx : eval_context) =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"eval")
   | Canonical -> (

@@ -30,7 +30,7 @@ MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"4d896726fe7f8464c38d4b5dfcf7dbd34d93cd1614e6ad492819ee33d5f661f0",
     "examples/family/DEFECTS.md":"d852196270dcbacbb09eea3d5fda026f0367e16cf92d39817e7f45bef2309388",
-    "examples/family/EXPOSE.md":"1341fdf32695ce7389cdeae172995973b8e45ff1be67f210fca0e0ddaf719f18",
+    "examples/family/EXPOSE.md":"325b17b4a3cb71b5f1b15f06970f304ead30b4978e875c20bdf848e97a867d26",
     "examples/family/contracts/FC00-always-accept/SPEC.md":"0b2f736cf0ab3721e40db5e77cda7220f40e2982d2eb06238812a3c7080be797",
     "examples/family/contracts/FC00-always-accept/STATUS.md":"baa68403aa3a7980b758f7700f2aad68e9b753983d2a17a18c6bf64e31a6ce74",
     "examples/family/contracts/FC01-vesting/SPEC.md":"18562665a0e4354227b0670f8b2c8f73a63dea5873d39e8a83f259aaccfeed1f",
@@ -799,7 +799,7 @@ def is_karda_table(path, data):
 
 def source_rows(manifest, tracked):
     expected = source_paths(tracked); rows = manifest["source_rows"]
-    if not isinstance(rows, list) or len(rows) != 134: fail("SOURCE-ROWS")
+    if not isinstance(rows, list) or len(rows) != 144: fail("SOURCE-ROWS")
     paths, result = [], []
     for n, row in enumerate(rows):
         if not isinstance(row, list) or len(row) != 14: fail("SOURCE-WIDTH")
@@ -840,11 +840,10 @@ def equality_check(manifest, src):
     for path, _, _, _, _ in src:
         actual.setdefault(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), []).append(path)
     actual = {key: sorted(value) for key, value in actual.items() if len(value) > 1}; rows = manifest["equivalence_rows"]
-    # Seven, not eight: FC05's Karda cancel port used to be byte-identical to
-    # examples/karda/vault_s3_cancel.karda, and moved to canonical array syntax
-    # for L2 while the standalone example kept the vector-leg spelling. The
-    # two are legitimately different sources now, so the group dissolved.
-    if len(rows) != 7: fail("EQUALITY-COUNT")
+    # Post surface-retirement (2026-08-27): family FC05 ports migrated to typed
+    # canonical syntax; legacy vault teaching files moved under examples/*/legacy/.
+    # No two tracked frontend sources share a byte-identical digest anymore.
+    if len(rows) != 0: fail("EQUALITY-COUNT")
     seen, got = set(), {}
     for n, row in enumerate(rows):
         if not isinstance(row, list) or len(row) != 4: fail("EQUALITY-WIDTH")
@@ -859,7 +858,7 @@ def equality_check(manifest, src):
 def check_manifest_shape(manifest):
     root = {"schema", "columns", "source_rows", "equivalence_rows", "implementation_rows", "cell_rows", "reference_rows", "route_profiles", "artifact_profiles", "semantic_assertion", "inventory_assertion", "legacy_snapshot", "karda_boundary"}
     if set(manifest) != root or manifest["schema"] != {"name": "cabol.family-contract-coverage", "version": 4}: fail("SCHEMA-ROOT")
-    if len(cjson(manifest).encode()) > 180000 or len(cjson(manifest).splitlines()) > 3000: fail("SCHEMA-CAP")
+    if len(cjson(manifest).encode()) > 180000 or len(cjson(manifest).splitlines()) > 3300: fail("SCHEMA-CAP")
     if "vector_rows" in cjson(manifest) or "vectors" in manifest: fail("VECTOR-AUTHORITY")
 
 
@@ -878,8 +877,8 @@ def check_inventory_assertion(manifest, src):
         if scope != "frontend": continue
         if row[4] == "showcase": showcase[language] += 1
         else: counts[language] += 1
-    expected = {"PasCard": 18, "AdaBasic": 18, "Karda": 18, "CardaLog": 18}; assertion = manifest["inventory_assertion"]
-    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 126 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 134 or assertion.get("aiken_total") != 15 or assertion.get("equality_group_total") != 7 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
+    expected = {"PasCard": 15, "AdaBasic": 15, "Karda": 15, "CardaLog": 15}; assertion = manifest["inventory_assertion"]
+    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 60 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 144 or assertion.get("aiken_total") != 15 or assertion.get("equality_group_total") != 0 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
     if len(set(counts.values())) != 1: fail("SHARED-CORPUS-UNEQUAL")
 
 

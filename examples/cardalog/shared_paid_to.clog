@@ -1,0 +1,4 @@
+% shared_paid_to.clog — typed family port (marker: shared_paid_to).
+pred shared_paid_to() is semidet.
+
+shared_paid_to().

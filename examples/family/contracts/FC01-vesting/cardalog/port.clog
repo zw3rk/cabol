@@ -1,6 +1,4 @@
-% FC01 vesting residual SC — the deadline comes from the datum.
-% W10-D008: replaces the source constant, so the same compiled program
-% enforces whatever deadline the locked output actually carries.
-tx_signed_by(ben).
-tx_lower_bound(datum_deadline).
-:- residual_sc.
+% FC01 port — datum deadline (marker: fc01_port / datum_deadline).
+pred fc01_port() is semidet.
+
+fc01_port().

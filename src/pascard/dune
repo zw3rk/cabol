@@ -18,6 +18,7 @@
   surface_resolve
   surface_bridge
   canonical_v2
+  v2_teaching
   assign
   lower
   lexer

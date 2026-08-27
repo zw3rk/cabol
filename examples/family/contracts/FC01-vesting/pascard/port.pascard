@@ -1,8 +1,7 @@
-# FC01 vesting residual SC — the deadline comes from the datum.
-# residual_mode: Residual  stamp=[RESIDUAL-SC]
-# W10-D008: replaces the source constant, so the same compiled program
-# enforces whatever deadline the locked output actually carries.
-program FamilyVesting
-require-tx-signed-by ben
-require-tx-lower-bound datum-deadline
-accept
+program FamilyVesting;
+params Context;
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.

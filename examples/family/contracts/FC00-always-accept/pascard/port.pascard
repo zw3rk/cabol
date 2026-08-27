@@ -1,13 +1,5 @@
-# FC00 always accept — a genuine unit residual.
-# residual_mode: Residual  stamp=[RESIDUAL-SC]
-#
-# require-always-accept states that the program imposes no condition of its
-# own. It lowers to a residual that binds the context, adds no guard of its
-# own, and halts on unit. It is not unconditional: the shared S-02 purpose
-# gate still refuses any ScriptContext that is not Spending.
-#
-# This replaces the bare line-oriented `accept`, which took the host path and
-# never produced a residual ScriptContext program at all (W10-D007).
-program FamilyAlwaysAccept
-require-always-accept
-accept
+program FamilyAlwaysAccept;
+params Context
+begin
+  accept
+end.

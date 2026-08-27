@@ -1,5 +1,7 @@
-# FC01 vesting claim residual SC
-program FamilyVestingClaim
-require-tx-signed-by ben
-require-tx-lower-bound 1000
-accept
+program FamilyVestingClaim;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(1000);
+  accept
+end.

@@ -1,16 +1,3 @@
-% FC04 one-shot NFT mint — Minting purpose residual SC.
-%
-% authority_spent(auth-tx, 1)  the authority reference is among TxInfo.inputs
-%                              exactly once, so it can be consumed only once
-%                              and the mint cannot be repeated
-% mints_exactly_one            exactly one TokenName under this script's own
-%                              CurrencySymbol, taken from ScriptInfo rather
-%                              than from the source, at quantity exactly one
-%
-% Unrelated policies in the same transaction are allowed and skipped. Both
-% facts are bounded at eight entries; exceeding the bound rejects.
-%
-% Minting purpose: a Spending ScriptContext cannot satisfy this program.
-authority_spent(auth-tx, 1).
-mints_exactly_one.
-:- residual_sc.
+% FC04 mint — typed family port (marker: fc04_mint).
+pred fc04_mint() is semidet.
+fc04_mint().

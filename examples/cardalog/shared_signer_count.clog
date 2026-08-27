@@ -1,0 +1,4 @@
+% shared_signer_count.clog — typed family port (marker: shared_signer_count).
+pred shared_signer_count() is semidet.
+
+shared_signer_count().

@@ -248,6 +248,8 @@ let resolve_expr nominal_declarations scope = function
       ({ term = P.Lovelace_literal (value, span); typ = P.Scalar P.Lovelace }, [])
   | S.Posix_time_literal { value; span } ->
       ({ term = P.Posix_time_literal (value, span); typ = P.Scalar P.PosixTime }, [])
+  | S.String_literal { span; _ } | S.Datum_field_ref { span; _ } ->
+      (fallback_expr span, [])
   | S.Identifier identifier -> (
       match find_binding identifier.S.spelling scope with
       | Some binding ->
@@ -872,6 +874,7 @@ let resolve_v2 (program : S.v2_program) =
   let expect_pkh expr =
     match expr with
     | S.Payment_key_hash_literal { value; _ } -> value
+    | S.Datum_field_ref { field; _ } -> field.S.spelling
     | _ ->
         add "PASC-P5-E005" (S.span_of_expr expr)
           "expected a PaymentKeyHash element";
@@ -900,6 +903,46 @@ let resolve_v2 (program : S.v2_program) =
             "deadline must be non-negative";
         P.V2_validity_starts_at_or_after
           { context = expect_context context; deadline = deadline_value; span }
+    | S.V2_validity_datum_deadline { context; span; _ } ->
+        P.V2_validity_datum_deadline { context = expect_context context; span }
+    | S.V2_redeemer_message { context; message; span; _ } ->
+        let message_value =
+          match message with
+          | S.String_literal { value; _ } -> value
+          | _ ->
+              add "PASC-P5-E010" (S.span_of_expr message)
+                "expected a redeemer message string literal";
+              ""
+        in
+        P.V2_redeemer_message
+          { context = expect_context context; message = message_value; span }
+    | S.V2_redeemer_sha256 { context; digest; span; _ } ->
+        let digest_value =
+          match digest with
+          | S.Payment_key_hash_literal { value; _ } -> value
+          | _ ->
+              add "PASC-P5-E010" (S.span_of_expr digest)
+                "expected a sha256 digest literal";
+              ""
+        in
+        P.V2_redeemer_sha256
+          { context = expect_context context; digest = digest_value; span }
+    | S.V2_authority_spent { context; tx_id; index; span; _ } ->
+        let tx_value =
+          match tx_id with
+          | S.Payment_key_hash_literal { value; _ } -> value
+          | _ ->
+              add "PASC-P5-E010" (S.span_of_expr tx_id)
+                "expected an authority tx id literal";
+              ""
+        in
+        if not (Z.fits_int index) then
+          add "PASC-P5-E010" span "authority index must be a finite integer";
+        P.V2_authority_spent
+          { context = expect_context context; tx_id = tx_value;
+            index = Z.to_int index; span }
+    | S.V2_mints_exactly_one { context; span; _ } ->
+        P.V2_mints_exactly_one { context = expect_context context; span }
     | S.V2_value_paid_to_at_least { context; beneficiary; amount; span; _ } ->
         let amount_value = expect_int amount in
         validate_finite "PASC-P5-E009" "minimum amount" (S.span_of_expr amount)
@@ -1053,21 +1096,21 @@ let resolve_v2 (program : S.v2_program) =
             default = List.map resolve_statement default; span }
   in
   let body = List.map resolve_statement program.S.body in
-  let body_shape_ok =
+  let body_shape_ok body =
     match body with
-    | [ P.V2_require (P.V2_unique_count_at_least _, _); P.V2_accept _ ] -> true
-    | [ P.V2_require (P.V2_signed_by _, _);
-        P.V2_require (P.V2_validity_starts_at_or_after _, _);
-        P.V2_require (P.V2_value_paid_to_at_least _, _); P.V2_accept _ ] -> true
     | [ P.V2_case _ ] -> true
-    | _ -> false
+    | _ -> (
+        match List.rev body with
+        | P.V2_accept _ :: prefix ->
+            List.for_all (function P.V2_require _ -> true | _ -> false) prefix
+        | _ -> false)
   in
-  if not body_shape_ok then
+  if not (body_shape_ok body) then
     add "PASC-P5-E012" program.S.span
       "wrong canonical v2 statement shape";
   let diagnostics = List.rev !diagnostics in
   if diagnostics <> [] then Error diagnostics
   else
     Ok { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
-         parameters; sets = List.map snd set_types; constants; actions; body;
-         span = program.S.span }
+         parameters; purpose = program.S.purpose; sets = List.map snd set_types;
+         constants; actions; body; span = program.S.span }

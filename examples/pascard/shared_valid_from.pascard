@@ -1,0 +1,7 @@
+# shared_valid_from.pascard — cross-language shared example.
+program SharedValidFrom;
+params Context
+begin
+  require Context.Validity.StartsAtOrAfter(1000);
+  accept
+end.

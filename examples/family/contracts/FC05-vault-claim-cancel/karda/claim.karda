@@ -1,7 +1,4 @@
-% W9-002/003 vault Stage S3 residual SC — multi-leg K/APL vector identity.
-% Compiles via Surface.compile_auto → compile_residual_sc_legs (ONE residual UPLC).
-% Array-only route; the tabular dialect is retired. Stamp: [RESIDUAL-SC]
-
+% FC05 vault claim — vector residual legs (canonical array lacks paid_to surface).
 ASSERT "ben" IN SIGNERS
 VALID-LOWER >= 1000
 PAID-TO "ben" >= 40

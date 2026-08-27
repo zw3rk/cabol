@@ -300,7 +300,7 @@ let recognise (program : S.program) : legs option =
                 | Some (authorized, threshold) ->
                     Some
                       { authorized; threshold; deadline = !deadline;
-                        beneficiary = false; deadline_datum = false;
+                        beneficiary = false; deadline_datum = !deadline_datum;
                         message = !message; sha256 = !sha256; authority = None;
                         mints_one = false })
   | _ -> None

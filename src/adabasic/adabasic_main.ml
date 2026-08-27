@@ -412,7 +412,7 @@ let cmd_cost path =
   | Ok src -> (
       match
         Adabasic_canonical_cli.cost_source ~filename:path src
-          Surface.default_eval_context
+          { eval_signatories = []; eval_validity_lower = 0 }
       with
       | Error msg ->
           prerr_endline ("adabasic cost: " ^ msg);

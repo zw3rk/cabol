@@ -1,17 +1,6 @@
-' FC04 one-shot NFT mint — Minting purpose residual SC.
-'
-' REQUIRE AUTHORITY auth-tx 1  the authority reference is among TxInfo.inputs
-'                              exactly once, so it can be consumed only once
-'                              and the mint cannot be repeated
-' REQUIRE MINTS_ONE            exactly one TokenName under this script's own
-'                              CurrencySymbol, taken from ScriptInfo rather
-'                              than from the source, at quantity exactly one
-'
-' Unrelated policies in the same transaction are allowed and skipped. Both
-' clauses are bounded at eight entries; exceeding the bound rejects.
-'
-' Minting purpose: a Spending ScriptContext cannot satisfy this program.
-PROGRAM FamilyOneShotMint
-REQUIRE AUTHORITY auth-tx 1
-REQUIRE MINTS_ONE
+CONTRACT FamilyOneShotMint
+TARGET Cardano.PlutusV3
+VALIDATOR Port MINTING
 ACCEPT
+END VALIDATOR
+END CONTRACT

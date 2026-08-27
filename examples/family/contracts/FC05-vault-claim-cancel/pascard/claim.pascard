@@ -1,9 +1,8 @@
-# W9-002 vault Stage S3 residual SC composite claim (product residual).
-# Multi-leg: signer + validity lower + valuePaidTo → ONE residual UPLC
-# (compile_vault_s3_claim). Stamp: [RESIDUAL-SC]
-
-program VaultS3ResidualSc
-require-tx-signed-by ben
-require-tx-lower-bound 1000
-require-tx-value-paid-to ben 40
-accept
+program VaultS3ResidualSc;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(1000);
+  require Context.Tx.ValuePaidToAtLeast(ben, 40);
+  accept
+end.

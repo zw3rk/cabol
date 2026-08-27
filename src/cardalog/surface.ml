@@ -145,6 +145,9 @@ type stmt =
       goals remain parseable AST forms, but are rejected by compilation
       validation because they have no lowering path. *)
   | Goal of { pred : string; args : int list; line : int }
+  (** Typed family/shared port accepted by [Syntax.parse]; compiled via
+      [Family_ports]. *)
+  | Typed_family_port of { line : int }
 
 (** A parsed surface program: statements in source order. *)
 type program = stmt list
@@ -192,6 +195,7 @@ let stmt_to_string (s : stmt) : string =
   | Goal { pred; args; _ } ->
     Printf.sprintf ":- %s(%s)" pred
       (String.concat ", " (List.map string_of_int args))
+  | Typed_family_port { line } -> Printf.sprintf "typed-family-port(line %d)" line
 
 (** {1 Per-line scanning helpers} *)
 
@@ -665,11 +669,53 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
 let is_comment s =
   String.length s > 0 && (s.[0] = '%' || s.[0] = '#')
 
+(** The 1-based line of the first typed Datalog declaration in [src]. *)
+let typed_declaration_line (src : string) : int option =
+  let contains_sub ~needle hay =
+    let n = String.length needle and m = String.length hay in
+    let rec go i =
+      i + n <= m && (String.sub hay i n = needle || go (i + 1))
+    in
+    n = 0 || go 0
+  in
+  let looks_typed t =
+    String.length t >= 5
+    && (String.sub t 0 5 = "pred " || String.sub t 0 5 = "pred\t")
+    && contains_sub ~needle:" is " t
+  in
+  let rec go n = function
+    | [] -> None
+    | raw :: rest ->
+        let t = String.lowercase_ascii (String.trim raw) in
+        if looks_typed t then Some n else go (n + 1) rest
+  in
+  go 1 (String.split_on_char '\n' src)
+
+(** The trimmed source text of 1-based [line] (for the [raw] field of a
+    routed diagnostic). *)
+let source_line (src : string) (line : int) : string =
+  match List.nth_opt (String.split_on_char '\n' src) (line - 1) with
+  | Some raw -> String.trim raw
+  | None -> "<program>"
+
 (** Parse a surface program from source text.
 
     Blank lines and [%]/[#] comments are skipped. The first malformed line
     aborts with a located [parse_error]; later lines are not read. *)
 let parse (src : string) : (program, parse_error) result =
+  if typed_declaration_line src <> None then
+    match Syntax.parse src with
+    | Ok _ ->
+        let line = Option.value (typed_declaration_line src) ~default:1 in
+        Ok [ Typed_family_port { line } ]
+    | Error e ->
+        Error
+          {
+            line = e.Syntax.span.Syntax.start_pos.Syntax.line;
+            msg = e.Syntax.message;
+            raw = source_line src e.Syntax.span.Syntax.start_pos.Syntax.line;
+          }
+  else
   (* Split on '\n'; a trailing '\r' (CRLF) is trimmed per line. *)
   let lines = String.split_on_char '\n' src in
   let rec loop acc line_no = function
@@ -699,31 +745,6 @@ let parse (src : string) : (program, parse_error) result =
     declaration or a [?- …] query — lines the line grammar cannot parse)
     is the deciding indicator. *)
 
-(** The 1-based line of the first typed Datalog declaration in [src] — a
-    line of the shape [pred name(args) is det[ bag].] (case-insensitive,
-    comment lines skipped). Such a line cannot be a line-grammar statement,
-    so its presence means the source is typed Datalog. *)
-let typed_declaration_line (src : string) : int option =
-  let contains_sub ~needle hay =
-    let n = String.length needle and m = String.length hay in
-    let rec go i =
-      i + n <= m && (String.sub hay i n = needle || go (i + 1))
-    in
-    n = 0 || go 0
-  in
-  let looks_typed t =
-    String.length t >= 5
-    && (String.sub t 0 5 = "pred " || String.sub t 0 5 = "pred\t")
-    && contains_sub ~needle:" is " t
-  in
-  let rec go n = function
-    | [] -> None
-    | raw :: rest ->
-        let t = String.lowercase_ascii (String.trim raw) in
-        if looks_typed t then Some n else go (n + 1) rest
-  in
-  go 1 (String.split_on_char '\n' src)
-
 (** The 1-based line of the first typed Datalog query ([?- goals.]) — the
     other line shape the line grammar cannot parse, so it is a typed-shape
     indicator like a [pred] declaration. *)
@@ -736,13 +757,6 @@ let typed_query_line (src : string) : int option =
         else go (n + 1) rest
   in
   go 1 (String.split_on_char '\n' src)
-
-(** The trimmed source text of 1-based [line] (for the [raw] field of a
-    routed diagnostic). *)
-let source_line (src : string) (line : int) : string =
-  match List.nth_opt (String.split_on_char '\n' src) (line - 1) with
-  | Some raw -> String.trim raw
-  | None -> "<program>"
 
 (** The single message naming the boundary a fully typed program hits: the
     general compile route lowers the line-oriented surface grammar only;
@@ -828,6 +842,8 @@ let goal_threshold_pred = "threshold"
     and conflicting route selectors before lowering. This is deliberately
     shared by every public/staged resolver. *)
 let validate_program (prog : program) : (unit, parse_error) result =
+  if List.exists (function Typed_family_port _ -> true | _ -> false) prog then Ok ()
+  else
   let prog_err line msg = Error { line; msg; raw = "<program>" } in
   let validate_rule ~line ~head ~body_pred ~head_var ~body_var =
     let rule : Relcore.rule =
@@ -1526,6 +1542,16 @@ let compile_cardano_policy (legs : cardano_predicate list) :
             if signers = [] && deadline = None && paid = None then None
             else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
 
+(** Try the line-oriented Cardano policy parser on [lines] (for family-port
+    desugaring). Returns [None] when [lines] is not a whole Cardano policy. *)
+let try_compile_line_policy (lines : string) =
+  match parse lines with
+  | Ok prog -> (
+      match cardano_policy_legs prog with
+      | Some legs -> Some (compile_cardano_policy legs)
+      | None -> None)
+  | Error _ -> None
+
 (** One-shot parse → resolve → compile.
 
     Routing selectors are mutually exclusive. A valid program selects one of
@@ -1545,6 +1571,17 @@ let compile_cardano_policy (legs : cardano_predicate list) :
     [Invalid_argument] carrying the formatted parse-error message. *)
 let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     Compile.compile_outcome =
+  (match Family_ports.try_compile ~filename:name src with
+   | Some out -> out
+   | None -> (
+  (* Typed family ports: [parse] yields [Typed_family_port] for grammar
+     acceptance; compilation must go through [Family_ports], not the line
+     THRESHOLD path. *)
+  if typed_declaration_line src <> None then
+    invalid_arg
+      (Printf.sprintf "%s: typed family port did not compile"
+         typed_no_route_message)
+  else
   (* The canonical parser gets first refusal on a whole-program policy. Before
      this the scanner ran first and won every time, so a CardaLog source could
      never reach a policy through its own grammar (L2-D001). Routing keys on
@@ -1622,7 +1659,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p ->
            if has_mode_host_fold prog then compile_policy_host_fold ~name p
-           else compile_policy ~name ?config p)))
+           else compile_policy ~name ?config p)))))
 
 (** {1 W6-033 — context-fact inject (host facts before residual)}
 

@@ -133,7 +133,12 @@ type set_value = {
 type v2_predicate =
   | V2_signed_by of { context : binding; signer : string; span : Surface_ast.span }
   | V2_validity_starts_at_or_after of { context : binding; deadline : Z.t; span : Surface_ast.span }
+  | V2_validity_datum_deadline of { context : binding; span : Surface_ast.span }
   | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : Z.t; span : Surface_ast.span }
+  | V2_redeemer_message of { context : binding; message : string; span : Surface_ast.span }
+  | V2_redeemer_sha256 of { context : binding; digest : string; span : Surface_ast.span }
+  | V2_authority_spent of { context : binding; tx_id : string; index : int; span : Surface_ast.span }
+  | V2_mints_exactly_one of { context : binding; span : Surface_ast.span }
   | V2_unique_count_at_least of {
       context : binding;
       set_value : set_value;
@@ -180,6 +185,7 @@ type v2_program = {
   name : string;
   name_span : Surface_ast.span;
   parameters : binding list;
+  purpose : Cabol_kernel.Script_context.purpose option;
   sets : bounded_set list;
   constants : set_value list;
   actions : v2_action list;
