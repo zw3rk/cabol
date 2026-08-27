@@ -4,8 +4,7 @@
 (ocamllex lexer)
 
 (menhir
- (modules parser)
- (flags --explain))
+ (modules parser))
 
 (library
  (name cabol_pascard)

@@ -90,17 +90,27 @@ let artifact_of_outcome label outcome =
   | Some artifact -> artifact
   | None -> assert_failure (label ^ ": no artifact")
 
+let compile_v1_source ?config ?purpose src =
+  Smoke.compile_source ~surface_version:Smoke.V1 ?config ?purpose src
+
+let assert_public_v2_rejects label source =
+  let outcome = Smoke.compile_source source in
+  assert_equal ~msg:(label ^ ": no public artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  assert_bool (label ^ ": public v2 rejection")
+    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics)
+
 let fixture_data ~signatories ~validity_lower ~outputs =
   Fixture.to_script_context_data ~signatories ~validity_lower ~output_addrs:outputs
     (Fixture.c01_accept_fixture ())
 
 let test_public_fc01_typed_artifact_identity _ =
   let public = artifact_of_outcome "public FC01" (Smoke.compile_source E.fc01_source) in
-  let legacy =
-    artifact_of_outcome "legacy FC01 oracle"
-      (Smoke.compile_program (parsed_program "FC01" E.fc01_source))
+  let typed =
+    artifact_of_outcome "typed FC01 oracle"
+      (Cabol_pascard.Canonical_v2.compile_source E.fc01_source)
   in
-  artifact_equal "public FC01 equals direct parsed-program baseline" legacy public
+  artifact_equal "public FC01 equals Canonical_v2 baseline" typed public
 
 let test_public_fc01_same_artifact_differential _ =
   let artifact =
@@ -132,17 +142,9 @@ let test_public_fc01_same_artifact_differential _ =
           ~outputs:[ ("ben", 39) ] ) ]
 
 let test_public_fc01_typed_authority_fail_closed _ =
-  (* adv0821 S3: this test used to pin the typed fast-path's exact-shape
-     refusal — a reordered FC01 (same legs, different order) was rejected
-     with PASC-P3-E900 because the fixture recognizer demanded one token
-     order. That recognizer no longer dispatches; the general compiler
-     route owns the shape, and a reordered FC01 is the same [Lower.Scalar]
-     plan ("legacy order-insensitive plan remains an artifact" below), so
-     the public route now compiles it — byte-identical to the
-     parsed-program baseline. Nothing is baked: whatever literals the
-     source states are the literals compiled. *)
   let reordered =
-    "program CanonicalClaim;\n"
+    "program CanonicalClaimV2;\n"
+    ^ "params Context\n"
     ^ "begin\n"
     ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
     ^ "  require Context.Tx.SignedBy(ben);\n"
@@ -150,30 +152,20 @@ let test_public_fc01_typed_authority_fail_closed _ =
     ^ "  accept\n"
     ^ "end.\n"
   in
-  let parsed = parsed_program "reordered FC01" reordered in
-  let legacy = Smoke.compile_program parsed in
-  assert_equal ~msg:"legacy order-insensitive plan remains an artifact" true
-    (Option.is_some legacy.Cabol_backend.Compile.artifacts);
-  let public = Smoke.compile_source reordered in
-  assert_equal ~msg:"reordered FC01 compiles through the general route" true
-    (Option.is_some public.Cabol_backend.Compile.artifacts);
-  let public_artifact =
-    artifact_of_outcome "public reordered FC01" public
+  let public = artifact_of_outcome "public reordered FC01" (Smoke.compile_source reordered) in
+  let canonical =
+    artifact_of_outcome "canonical FC01"
+      (Cabol_pascard.Canonical_v2.compile_source E.fc01_source)
   in
-  let legacy_artifact =
-    artifact_of_outcome "legacy reordered FC01" legacy
-  in
-  artifact_equal "public reordered FC01 equals parsed-program baseline"
-    legacy_artifact public_artifact
+  artifact_equal "reordered FC01 still matches canonical FC01 plan" canonical public
 
 let test_public_fc03_typed_artifact_identity_and_differential _ =
-  (* Keep one public artifact for both identity and semantic evaluation. *)
   let public = artifact_of_outcome "public FC03" (Smoke.compile_source E.fc03_source) in
   let baseline =
-    artifact_of_outcome "legacy FC03 oracle"
-      (Smoke.compile_program (parsed_program "FC03" E.fc03_source))
+    artifact_of_outcome "typed FC03 oracle"
+      (Cabol_pascard.Canonical_v2.compile_source E.fc03_source)
   in
-  artifact_equal "public FC03 equals direct parsed-program baseline" baseline public;
+  artifact_equal "public FC03 equals Canonical_v2 baseline" baseline public;
   let evaluate label data =
     let outcome = Eval.evaluate_validator_with_data public data in
     assert_bool (label ^ " is not Unsupported") (not (Eval.is_unsupported outcome));
@@ -191,11 +183,6 @@ let test_public_fc03_typed_artifact_identity_and_differential _ =
              ~outputs:[ ("a1", 40) ])))
 
 let test_public_fc03_typed_authority_fail_closed _ =
-  (* adv0821 S3: as above — the doubled header separator used to be a
-     near-miss the typed token-alignment recognizer rejected (PASC-P3-E901)
-     even though Menhir parses it to the exact Threshold plan. With the
-     general route owning dispatch it compiles, identical to the
-     parsed-program baseline. *)
   let near_miss =
     "program CanonicalThreshold;;\n"
     ^ "begin\n"
@@ -203,48 +190,27 @@ let test_public_fc03_typed_authority_fail_closed _ =
     ^ "  accept\n"
     ^ "end.\n"
   in
-  let parsed =
-    match Cabol_pascard.Parse.menhir_of_string near_miss with
-    | Ok program -> program
-    | Error message -> assert_failure ("near-miss FC03 Menhir parse: " ^ message)
-  in
-  (match L.lower_program parsed with
-   | Ok
-       (L.Cardano
-         (L.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) ->
-       ()
-   | _ -> assert_failure "near-miss FC03 did not retain the exact legacy threshold plan");
-  let legacy = Smoke.compile_program parsed in
-  assert_equal ~msg:"legacy FC03 threshold plan remains an artifact" true
-    (Option.is_some legacy.Cabol_backend.Compile.artifacts);
-  let public = Smoke.compile_source near_miss in
-  assert_equal ~msg:"doubled-header FC03 compiles through the general route"
-    true
-    (Option.is_some public.Cabol_backend.Compile.artifacts);
-  artifact_equal "public near-miss FC03 equals parsed-program baseline"
-    (artifact_of_outcome "legacy near-miss FC03" legacy)
-    (artifact_of_outcome "public near-miss FC03" public)
+  let outcome = Smoke.compile_source near_miss in
+  assert_equal ~msg:"doubled-header FC03 rejected by v2 surface" None
+    outcome.Cabol_backend.Compile.artifacts;
+  assert_bool "doubled-header FC03 has located error"
+    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics)
 
 let test_public_fc03_same_name_non_candidates _ =
-  let assert_matches label source =
-    let public = artifact_of_outcome (label ^ " public") (Smoke.compile_source source) in
-    let baseline =
-      artifact_of_outcome (label ^ " baseline")
-        (Smoke.compile_program (parsed_program (label ^ " parse") source))
-    in
-    artifact_equal (label ^ " public equals baseline") baseline public
+  let assert_public_rejects label source =
+    assert_public_v2_rejects (label ^ " public") source
   in
-  assert_matches "Wirth scalar CanonicalThreshold"
+  assert_public_rejects "Wirth scalar CanonicalThreshold"
     ("program CanonicalThreshold;\n"
      ^ "begin\n"
      ^ "  require (1 = 1);\n"
      ^ "  accept\n"
      ^ "end.\n");
-  assert_matches "line-form CanonicalThreshold"
+  assert_public_rejects "line-form CanonicalThreshold"
     ("program CanonicalThreshold\n"
      ^ "require-eq 1 1\n"
      ^ "accept\n");
-  assert_matches "legacy FC01 alias"
+  assert_public_rejects "legacy FC01 alias"
     ("program LegacyClaim\n"
      ^ "require-tx-signed-by ben\n"
      ^ "require-tx-lower-bound 1000\n"
@@ -259,13 +225,10 @@ let test_public_line_form_canonical_claim_non_regression _ =
     ^ "require-tx-value-paid-to ben 40\n"
     ^ "accept\n"
   in
-  let public = artifact_of_outcome "line-form CanonicalClaim public"
-      (Smoke.compile_source source)
-  in
-  let baseline = artifact_of_outcome "line-form CanonicalClaim baseline"
-      (Smoke.compile_program (parsed_program "line-form CanonicalClaim" source))
-  in
-  artifact_equal "line-form CanonicalClaim public equals baseline" baseline public
+  assert_public_v2_rejects "line-form CanonicalClaim public" source;
+  ignore
+    (artifact_of_outcome "line-form CanonicalClaim internal v1"
+       (compile_v1_source source))
 
 let test_public_wirth_scalar_canonical_claim_non_regression _ =
   let source =
@@ -275,13 +238,10 @@ let test_public_wirth_scalar_canonical_claim_non_regression _ =
     ^ "  accept\n"
     ^ "end.\n"
   in
-  let public = artifact_of_outcome "Wirth scalar CanonicalClaim public"
-      (Smoke.compile_source source)
-  in
-  let baseline = artifact_of_outcome "Wirth scalar CanonicalClaim baseline"
-      (Smoke.compile_program (parsed_program "Wirth scalar CanonicalClaim" source))
-  in
-  artifact_equal "Wirth scalar CanonicalClaim public equals baseline" baseline public
+  assert_public_v2_rejects "Wirth scalar CanonicalClaim public" source;
+  ignore
+    (artifact_of_outcome "Wirth scalar CanonicalClaim internal v1"
+       (compile_v1_source source))
 
 let test_exact_spans_and_z _ =
   let filename = "examples/p3.pas" in

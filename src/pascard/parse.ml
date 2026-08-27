@@ -1,8 +1,7 @@
-(** PasCard surface parse — Menhir primary path (PASC-0).
+(** PasCard surface parse — Menhir v2 primary path (PASC-0).
 
-    Falls back to the recursive-descent parser ([Parse_rd]) when Menhir
-    rejects a source, so located error messages and edge cases remain
-    covered. Schema fingerprint locks are resolved post-parse. *)
+    Schema fingerprint locks are resolved post-parse on the internal v1 host
+    AST helpers retained for tests. The public CLI uses [Canonical_v2] only. *)
 
 open Ast
 
@@ -221,43 +220,6 @@ let has_line_loc (msg : string) : bool =
   in
   scan 0
 
-let has_column_loc (msg : string) : bool =
-  let n = String.length msg in
-  let rec scan i =
-    if i + 6 > n then false
-    else if String.sub msg i 6 = "column" then true
-    else scan (i + 1)
-  in
-  scan 0
-
-let has_pasc_code (msg : string) : bool =
-  let n = String.length msg in
-  let rec scan i =
-    if i + 6 > n then false
-    else if String.sub msg i 6 = "PASC-E" then true
-    else scan (i + 1)
-  in
-  scan 0
-
-let looks_like_wirth_source (src : string) =
-  let lexbuf = Lexing.from_string src in
-  let saw_program = ref false in
-  let saw_begin = ref false in
-  let rec scan () =
-    if !saw_program && !saw_begin then true
-    else
-      match Lexer.token lexbuf with
-      | Parser.PROGRAM ->
-          saw_program := true;
-          scan ()
-      | Parser.BEGIN_KW ->
-          saw_begin := true;
-          scan ()
-      | Parser.EOF -> false
-      | _ -> scan ()
-  in
-  try scan () with Lexer.Error _ -> !saw_program && !saw_begin
-
 let line_number_from_loc (msg : string) : int option =
   let n = String.length msg in
   let rec find i =
@@ -271,33 +233,10 @@ let line_number_from_loc (msg : string) : int option =
   in
   find 0
 
-let statement_column (src : string) (line_number : int) : int =
-  let lines = String.split_on_char '\n' src in
-  match List.nth_opt lines (line_number - 1) with
-  | None -> 0
-  | Some line ->
-      let rec first_nonspace i =
-        if i < String.length line && (line.[i] = ' ' || line.[i] = '\t') then
-          first_nonspace (i + 1)
-        else i
-      in
-      first_nonspace 0
-
-let ensure_column_loc (src : string) (msg : string) : string =
-  if has_column_loc msg then msg
-  else
-    match line_number_from_loc msg with
-    | None -> msg
-    | Some line_number ->
-        Printf.sprintf "%s (statement starts at column %d)" msg
-          (statement_column src line_number)
-
 let parse_mutex = Mutex.create ()
 
 let with_parse_lock f =
-  (* Menhir and the legacy RD parser retain mutable per-parse tables.  Keep
-     the lock around the complete parse, including fallback and resolution;
-     partial locking would make concurrent callers appear deterministic. *)
+  (* Menhir retains mutable per-parse tables; serialize concurrent callers. *)
   Mutex.lock parse_mutex;
   Fun.protect ~finally:(fun () -> Mutex.unlock parse_mutex) f
 
@@ -341,20 +280,7 @@ let menhir_of_string (src : string) : (program, string) result =
   with_parse_lock (fun () -> menhir_of_string_unlocked src)
 
 let of_string_unlocked (src : string) : (program, string) result =
-  match menhir_of_string_unlocked src with
-  | Ok p -> Ok p
-  | Error menhir_err
-    when has_pasc_code menhir_err && looks_like_wirth_source src ->
-      Error menhir_err
-  | Error menhir_err -> (
-      (* Fall back to recursive-descent for richer diagnostics / edge cases. *)
-      match Parse_rd.of_string src with
-      | Ok p -> Ok (post_resolve p)
-      | Error rd_err ->
-          (* Keep RD's richer semantic messages and augment its older
-             line-only locations with the statement's source column. *)
-          if has_line_loc rd_err then Error (ensure_column_loc src rd_err)
-          else Error menhir_err)
+  menhir_of_string_unlocked src
 
 let of_string (src : string) : (program, string) result =
   with_parse_lock (fun () -> of_string_unlocked src)

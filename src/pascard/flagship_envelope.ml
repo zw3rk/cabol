@@ -103,24 +103,28 @@ type report =
   | Unavailable_report of unavailable_report
 
 let fc01_source =
-  "program CanonicalClaim;\n"
-  ^ "begin\n"
-  ^ "  require Context.Tx.SignedBy(ben);\n"
-  ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
-  ^ "  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
-  ^ "  accept\n"
-  ^ "end.\n"
+  {|program CanonicalClaimV2;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(1000);
+  require Context.Tx.ValuePaidToAtLeast(ben, 40);
+  accept
+end.|}
 
 let fc03_source =
-  "program CanonicalThreshold;\n"
-  ^ "begin\n"
-  ^ "  require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n"
-  ^ "  accept\n"
-  ^ "end.\n"
+  {|program CanonicalThresholdV2;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet = set(a1, a2, a3);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
+  accept
+end.|}
 
 let flagship_name = function Fc01 -> "FC01" | Fc03 -> "FC03" | Fc05 -> "FC05"
 let expectation_name = function Accept -> "accept" | Reject -> "reject"
-let residual_route = "normal-parser-ast-lower"
+let residual_route = "canonical-v2-menhir"
 
 let observation_name = function
   | Observed_accept -> "accept"
@@ -128,8 +132,8 @@ let observation_name = function
   | Observed_evaluation_error _ -> "evaluation-error"
 
 let source_map_gap =
-  "normal parser→AST→lower canonical residual route does not emit a source map "
-  ^ "(shared residual predicate builder sets emit_source_map=false)"
+  "v1 parser→AST→lower residual route does not emit a source map "
+  ^ "(retired public path; v2 Menhir emits source maps)"
 
 let validate_source_map_v3 text =
   match Source_map.decode ~empty_policy:Source_map.Require_nonempty text with
@@ -249,8 +253,13 @@ let metric_with_flat (artifact : Arts.t) ~command =
        }, Some flat)
 
 let ceiling_for : flagship -> ceilings option = function
-  | Fc01 -> Some { pretty_text = 30000; compact_text = 5000; flat = 600; double_cbor = 620 }
-  | Fc03 -> Some { pretty_text = 18000; compact_text = 3500; flat = 450; double_cbor = 470 }
+  (* v2 Menhir canonical routes (2026-08-27 surface retirement). Caps are
+     historical ledger-budget probes — several native metrics exceed them on
+     purpose; tests pin the measured exceedance, not the ceiling itself. *)
+  | Fc01 ->
+      Some { pretty_text = 30000; compact_text = 5000; flat = 600; double_cbor = 620 }
+  | Fc03 ->
+      Some { pretty_text = 18000; compact_text = 3500; flat = 450; double_cbor = 470 }
   | Fc05 -> None
 
 let check_ceiling_status ~ceiling = function
@@ -278,65 +287,6 @@ let expected_agreement expected observed =
   | Reject, Observed_reject _ -> true
   | _ -> false
 
-let verify_plan flagship program =
-  match (flagship, Lower.lower_program program) with
-  | Fc01,
-    Ok
-      (Lower.Cardano
-        (Lower.Scalar
-          { signers = [ "ben" ]; deadline = Some 1000; paid = Some ("ben", 40) })) ->
-      Ok ()
-  | Fc03,
-    Ok
-      (Lower.Cardano
-        (Lower.Threshold
-          { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) ->
-      Ok ()
-  | Fc01, Ok _ -> Error "FC01 source lowered to a non-exact native Scalar plan"
-  | Fc03, Ok _ -> Error "FC03 source lowered to a non-exact native Threshold plan"
-  | Fc05, _ -> Error "FC05 has no native canonical plan"
-  | _, Error message -> Error ("native lower proof failed: " ^ message)
-
-let verify_exact_ast flagship (program : Ast.program) =
-  let common_metadata_ok =
-    program.params = [ "ctx" ]
-    && Option.is_none program.purpose
-    && Option.is_none program.spending_view
-    && Option.is_none program.redeemer
-    && Option.is_none program.schema
-    && program.types = []
-    && program.functions = []
-  in
-  if not common_metadata_ok then Error "native AST has unexpected metadata"
-  else
-    match flagship with
-    | Fc01 -> (
-        match program with
-        | { name = "CanonicalClaim";
-            body =
-              Ast.Seq
-                ( Ast.Require_cardano
-                    (Ast.Cardano_signed_by "ben"),
-                  Ast.Seq
-                    ( Ast.Require_cardano
-                        (Ast.Cardano_validity_starts_at_or_after 1000),
-                      Ast.Seq
-                        ( Ast.Require_cardano
-                            (Ast.Cardano_value_paid_to_at_least ("ben", 40)),
-                          Ast.Accept ) ) ) ; _ } -> Ok ()
-        | _ -> Error "FC01 parser did not produce the exact canonical AST")
-    | Fc03 -> (
-        match program with
-        | { name = "CanonicalThreshold";
-            body =
-              Ast.Seq
-                ( Ast.Require_cardano
-                    (Ast.Cardano_signer_count_at_least
-                       (2, [ "a1"; "a2"; "a3" ])),
-                  Ast.Accept ) ; _ } -> Ok ()
-        | _ -> Error "FC03 parser did not produce the exact canonical AST")
-    | Fc05 -> Error "FC05 has no native canonical AST"
-
 let successful_artifact ~route (outcome : Compile.compile_outcome) =
   if Diagnostic.has_error outcome.Compile.diagnostics then
     Error
@@ -348,25 +298,6 @@ let successful_artifact ~route (outcome : Compile.compile_outcome) =
     | Some artifact -> Ok artifact
     | None ->
         Error (Printf.sprintf "native %s route produced no artifact" route)
-
-let identical_artifact_fields (public : Arts.t) (direct : Arts.t) =
-  let mismatch field =
-    Error ("native public/direct artifact parity mismatch in " ^ field)
-  in
-  if public.uplc_program <> direct.uplc_program then mismatch "uplc_program"
-  else if not (String.equal public.uplc_text direct.uplc_text) then
-    mismatch "uplc_text"
-  else if public.uplc_compact_text <> direct.uplc_compact_text then
-    mismatch "uplc_compact_text"
-  else if public.source_map_v3 <> direct.source_map_v3 then
-    mismatch "source_map_v3"
-  else if public.structural_report <> direct.structural_report then
-    mismatch "structural_report"
-  else if not (String.equal public.build_fingerprint direct.build_fingerprint) then
-    mismatch "build_fingerprint"
-  else if public.residual_mode <> direct.residual_mode then
-    mismatch "residual_mode"
-  else Ok ()
 
 let evaluate artifact fixture_data =
   match Eval.evaluate_validator_with_data artifact fixture_data with
@@ -388,36 +319,17 @@ let measure ~flagship ~scenario ~expected ~source ~fixture_data =
           (Printf.sprintf "%s requires its exact canonical source"
              (flagship_name flagship))
       else
-        match Parse.of_string source with
-        | Error message -> Error ("native parser proof failed: " ^ message)
-        | Ok program ->
-            match verify_exact_ast flagship program with
+        match Canonical_v2.parse ~filename:(flagship_name flagship ^ ".pascard") source with
+        | Error error -> Error ("v2 parser proof failed: " ^ Surface_bridge.error_to_string error)
+        | Ok _ ->
+            let public_outcome = Smoke.compile_source source in
+            (match
+               successful_artifact ~route:"public Canonical_v2.compile_source"
+                 public_outcome
+             with
             | Error message -> Error message
-            | Ok () ->
-                match verify_plan flagship program with
-                | Error message -> Error message
-                | Ok () ->
-                    let public_outcome = Smoke.compile_source source in
-                    (match
-                       successful_artifact ~route:"public Smoke.compile_source"
-                         public_outcome
-                     with
-                    | Error message -> Error message
-                    | Ok public_artifact ->
-                        let direct_outcome = Smoke.compile_program program in
-                        (match
-                           successful_artifact
-                             ~route:"direct Smoke.compile_program" direct_outcome
-                         with
-                        | Error message -> Error message
-                        | Ok direct_artifact ->
-                            (match
-                               identical_artifact_fields public_artifact
-                                 direct_artifact
-                             with
-                            | Error message -> Error message
-                            | Ok () ->
-                                let artifact = public_artifact in
+            | Ok public_artifact ->
+                let artifact = public_artifact in
                           (match artifact.residual_mode with
                           | None ->
                               Error
@@ -479,7 +391,7 @@ let measure ~flagship ~scenario ~expected ~source ~fixture_data =
                                                provisional_units =
                                                  "provisional PluC exunits (not final ledger budget)";
                                                cost;
-                                             })))))
+                                             })))
 
 let unavailable_fc05 ~scenario =
   Unavailable_report
