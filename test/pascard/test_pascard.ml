@@ -777,7 +777,9 @@ let is_sc_residual_example path =
 let is_canonical_v2_example path =
   match Filename.basename path with
   | "canonical_threshold_v2.pascard" | "canonical_claim_v2.pascard"
-  | "canonical_recovery_vault.pascard" ->
+  | "canonical_recovery_vault.pascard" | "shared_paid_to.pascard"
+  | "shared_signer_count.pascard" | "shared_signer.pascard"
+  | "shared_valid_from.pascard" ->
       true
   | _ -> false
 
@@ -830,7 +832,7 @@ let test_compile_source_accept _ =
   assert_artifacts_ok ~label:"compile_source accept" out
 
 let test_fixture_accept _ =
-  match Pascard.Parse.of_file (canonical_claim_path) with
+  match Pascard.Parse.of_file (fixture_path "accept.pascard") with
   | Error msg -> assert_failure ("fixture accept parse: " ^ msg)
   | Ok p ->
       assert_equal "AcceptFixture" p.name;
