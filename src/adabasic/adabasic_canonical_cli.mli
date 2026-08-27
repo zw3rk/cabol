@@ -1,0 +1,36 @@
+(** Canonical CONTRACT-only CLI routing (surface retirement 2026-08-27).
+
+    Ordinary [adabasic compile|check|eval|cost|parse|explain|format] enter
+    through [Syntax_parser] + [Basic_check]. Legacy [PROGRAM] input is rejected
+    with an explicit migration diagnostic. *)
+
+open Cabol_backend
+
+type surface_route = Canonical | Legacy_program
+
+val route_source : filename:string -> string -> surface_route
+
+val legacy_retire_message : command:string -> string
+
+val parse_summary : Syntax_ast.program -> string
+
+val check_source :
+  filename:string -> string -> (Basic_core.contract, Syntax.error) result
+
+val format_source :
+  filename:string -> string -> (string, Syntax.error) result
+
+val explain_source :
+  filename:string -> string -> (string, Syntax.error) result
+
+val compile_source :
+  filename:string -> string -> Compile.compile_outcome
+
+val eval_source :
+  filename:string ->
+  string ->
+  Surface.eval_context ->
+  (Eval_reference.t, string) result
+
+val cost_source :
+  filename:string -> string -> Surface.eval_context -> (int option * int option, string) result

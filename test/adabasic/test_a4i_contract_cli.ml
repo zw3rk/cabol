@@ -611,10 +611,11 @@ let test_program_and_generic_routes _ =
       in
       assert_bool "PROGRAM rejected" (status <> 0);
       assert_bool "PROGRAM diagnostic" (contains stderr "ABAS-A4G-FC05-ENVELOPE");
-      let status, _, stderr = run ["check"; canonical] in
-      assert_bool "generic check still rejects CONTRACT" (status <> 0);
-      assert_bool "generic check preserves route behavior"
-        (contains stderr "ABAS-CLI-CONTRACT-ROUTE"))
+      let status, stdout, stderr = run ["check"; canonical] in
+      assert_bool "generic check accepts CONTRACT" (status = 0);
+      assert_bool "generic check reports ok" (contains stdout "ok:");
+      assert_bool "generic check has no legacy route diagnostic"
+        (not (contains stderr "ABAS-CLI-CONTRACT-ROUTE")))
 
 let test_parallel_check_and_eval _ =
   let check = check_args recovery_source "Cancel" ["--custodian-hex"; ff] in

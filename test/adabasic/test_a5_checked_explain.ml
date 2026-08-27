@@ -493,15 +493,16 @@ let test_determinism _ =
 
 let test_legacy_freeze _ =
   let legacy = "PROGRAM TeachVest\nDIM x AS INT = 5\nREQUIRE x > 0\nACCEPT\n" in
-  let expected = "program TeachVest\nPURPOSE Spending\nDIM x AS INT\nREQUIRE ok\nACCEPT\n" in
   with_source legacy (fun path ->
       let code, output = run_cli [ "explain"; path ] in
-      assert_equal ~msg:output 0 code;
-      assert_equal expected output);
+      assert_equal ~msg:output 1 code;
+      assert_bool "legacy explain retired"
+        (contains output "ABAS-CLI-LEGACY-RETIRE"));
   with_source "PROGRAM\n" (fun path ->
       let code, output = run_cli [ "explain"; path ] in
       assert_equal 1 code;
-      assert_equal "line 1: program must start with PROGRAM name\n" output)
+      assert_bool "legacy explain retired"
+        (contains output "ABAS-CLI-LEGACY-RETIRE"))
 
 let suite =
   "a5-checked-explain" >::: [

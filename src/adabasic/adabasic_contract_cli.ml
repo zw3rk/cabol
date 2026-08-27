@@ -825,9 +825,9 @@ let run_format args =
                      0
                  | _ ->
                      prerr_endline
-                       ("[ABAS-CLI-CONTRACT-ROUTE] adabasic contract format "
-                        ^ "requires canonical CONTRACT input; for legacy PROGRAM "
-                        ^ "input, use: adabasic format FILE.abas");
+                       ("[ABAS-CLI-LEGACY-RETIRE] adabasic contract format requires "
+                        ^ "canonical CONTRACT input; legacy PROGRAM is archived under "
+                        ^ "examples/adabasic/legacy/");
                      1)))
 
 let run_explain args =

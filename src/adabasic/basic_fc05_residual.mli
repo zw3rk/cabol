@@ -72,6 +72,7 @@ val compile_claim_source :
 val compile_cancel_source :
   filename:string -> source:string -> custodian:bytes ->
   (compiled, error) result
+val compile_outcome : compiled -> Cabol_backend.Compile.compile_outcome
 val validator_kind : compiled -> validator
 val artifact_evidence : compiled -> evidence
 val output_artifacts :

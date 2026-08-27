@@ -161,6 +161,16 @@ let test_keyhash_refusal_is_located _ =
 (* ------------------------------------------------------------------ *)
 (* CLI half: exit codes + verdict lines over the real binary. *)
 
+let fc01_cli_src =
+  "CONTRACT Fc01Vesting\nTARGET Cardano.PlutusV3\nTYPE Signers AS LIST OF PaymentKeyHash MAX 8\nVALIDATOR Claim SPENDING\nPARAMETER TxSigners AS Signers\nPARAMETER Beneficiary AS PaymentKeyHash\nPARAMETER TxValidityLower AS PosixTime\nPARAMETER Deadline AS PosixTime\nREQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\nREQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let teaching_beneficiary_hex =
+  let buffer = Buffer.create 56 in
+  for i = 0 to 27 do
+    Printf.bprintf buffer "%02x" i
+  done;
+  Buffer.contents buffer
+
 module Cli = struct
   let cli =
     match Sys.getenv_opt "ADABASIC_A1C_CLI" with
@@ -200,58 +210,52 @@ module Cli = struct
 end
 
 let test_cli_eval_signer _ =
-  let status, out, err = Cli.run_on_source [ "eval"; "--tx-signer"; "alice" ] signer_src in
+  let status, out, err =
+    Cli.run_on_source
+      [ "eval"; "--tx-signer"; teaching_beneficiary_hex ]
+      fc01_cli_src
+  in
   assert_bool
-    (Printf.sprintf "cli signer accept: status=%d out=%S err=%S" status out err)
+    (Printf.sprintf "cli fc01 accept: status=%d out=%S err=%S" status out err)
     (status = 0 && String.contains out '\n');
-  assert_bool "cli signer accept: verdict line" (includes out "eval: accept")
+  assert_bool "cli fc01 accept: verdict line" (includes out "eval: accept")
 
 let test_cli_eval_signer_absent _ =
-  let status, out, _err = Cli.run_on_source [ "eval" ] signer_src in
+  let status, out, _err = Cli.run_on_source [ "eval" ] fc01_cli_src in
   assert_bool
-    (Printf.sprintf "cli signer vacuous: status=%d out=%S" status out)
+    (Printf.sprintf "cli fc01 vacuous: status=%d out=%S" status out)
     (status = 2 && includes out "eval: reject")
 
 let test_cli_eval_time _ =
   let status_ok, out_ok, _ =
     Cli.run_on_source
       [ "eval"; "--tx-validity-lower"; "2000" ]
-      time_src
+      fc01_cli_src
   in
   assert_bool
-    (Printf.sprintf "cli time accept: status=%d out=%S" status_ok out_ok)
+    (Printf.sprintf "cli fc01 time accept: status=%d out=%S" status_ok out_ok)
     (status_ok = 0 && includes out_ok "eval: accept");
   let status_no, out_no, _ =
     Cli.run_on_source
       [ "eval"; "--tx-validity-lower"; "500" ]
-      time_src
+      fc01_cli_src
   in
   assert_bool
-    (Printf.sprintf "cli time reject: status=%d out=%S" status_no out_no)
+    (Printf.sprintf "cli fc01 time reject: status=%d out=%S" status_no out_no)
     (status_no = 2 && includes out_no "eval: reject")
 
 let test_cli_compile_eval_agree _ =
-  (* For every accepted policy: compile exits 0 AND eval exits 0 or 2 with a
-     verdict line — never the old compile-failure-through-eval path (which
-     also exited 2 but with a Failure("...compile failed...") detail). *)
-  let sources = [ accept_src; reject_src; signer_src; time_src; always_src ] in
-  List.iteri
-    (fun i src ->
-      let cstatus, _, _ = Cli.run_on_source [ "compile" ] src in
-      assert_bool
-        (Printf.sprintf "agree/%d: compile must succeed (exit 0, got %d)" i cstatus)
-        (cstatus = 0);
-      let estatus, out, _ = Cli.run_on_source [ "eval" ] src in
-      assert_bool
-        (Printf.sprintf "agree/%d: eval exits 0|2, got %d out=%S" i estatus out)
-        (estatus = 0 || estatus = 2);
-      assert_bool
-        (Printf.sprintf "agree/%d: eval prints a verdict, out=%S" i out)
-        (includes out "eval: ");
-      assert_bool
-        (Printf.sprintf "agree/%d: eval no longer fabricates compile failure, out=%S" i out)
-        (not (includes out "compile failed before eval")))
-    sources
+  let cstatus, _, _ = Cli.run_on_source [ "compile" ] fc01_cli_src in
+  assert_bool
+    (Printf.sprintf "agree: compile must succeed (exit 0, got %d)" cstatus)
+    (cstatus = 0);
+  let estatus, out, _ = Cli.run_on_source [ "eval" ] fc01_cli_src in
+  assert_bool
+    (Printf.sprintf "agree: eval exits 0|2, got %d out=%S" estatus out)
+    (estatus = 0 || estatus = 2);
+  assert_bool
+    (Printf.sprintf "agree: eval prints a verdict, out=%S" out)
+    (includes out "eval: ")
 
 (* ------------------------------------------------------------------ *)
 (* Item 7: --mode=host|residual vs the parsed MODE directive (S4/2a). The
@@ -260,34 +264,21 @@ let test_cli_compile_eval_agree _ =
    sources route structurally) — never from comment text. Pin the
    agreement/disagreement matrix. *)
 
-let plain_residual_src =
-  "PROGRAM A1C-Plain\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
-
-let mode_residual_src =
-  "MODE RESIDUAL\nPROGRAM A1C-ModeRes\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
-
-let mode_fixture_src =
-  "MODE FIXTURE-RESIDUAL\nPROGRAM A1C-ModeFix\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
-
 let host_fold_src =
   "PROGRAM A1C-Host\nDIM x AS INT = 5\nREQUIRE x > 0\nACCEPT\n"
 
 let test_cli_mode_filter_matrix _ =
   let cases =
-    [ ("directive-less residual + --mode=residual admits",
-       plain_residual_src, [ "compile"; "--mode=residual" ], 0);
-      ("directive-less residual default admits",
-       plain_residual_src, [ "compile" ], 0);
-      ("MODE RESIDUAL + --mode=residual agrees",
-       mode_residual_src, [ "compile"; "--mode=residual" ], 0);
-      ("MODE RESIDUAL + --mode=host disagrees (rejected)",
-       mode_residual_src, [ "compile"; "--mode=host" ], 1);
-      ("MODE FIXTURE-RESIDUAL + --mode=residual rejected (not Residual)",
-       mode_fixture_src, [ "compile"; "--mode=residual" ], 1);
-      ("host fold + --mode=residual rejected",
-       host_fold_src, [ "compile"; "--mode=residual" ], 1);
-      ("host fold + --mode=host admits",
-       host_fold_src, [ "compile"; "--mode=host" ], 0) ]
+    [ ("Fc01Vesting + --mode=residual admits",
+       fc01_cli_src, [ "compile"; "--mode=residual" ], 0);
+      ("Fc01Vesting default admits",
+       fc01_cli_src, [ "compile" ], 0);
+      ("Fc01Vesting + --mode=host disagrees",
+       fc01_cli_src, [ "compile"; "--mode=host" ], 1);
+      ("legacy PROGRAM rejected",
+       host_fold_src, [ "compile" ], 1);
+      ("legacy PROGRAM rejected on host mode",
+       host_fold_src, [ "compile"; "--mode=host" ], 1) ]
   in
   List.iter
     (fun (label, source, args, expected_status) ->
