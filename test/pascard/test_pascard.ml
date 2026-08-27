@@ -13,6 +13,13 @@ open OUnit2
 open Cabol_backend
 open Cabol_pascard
 
+(** Internal v1/residual compile routes retained for regression tests only. *)
+let compile_v1_source ?config ?purpose src =
+  Pascard.compile_source ~surface_version:Pascard.V1 ?config ?purpose src
+
+let compile_v1_file ?config ?purpose ?output_file path =
+  Pascard.compile_file ~surface_version:Pascard.V1 ?config ?purpose ?output_file path
+
 let contains_substr hay needle =
   let n = String.length needle in
   let len = String.length hay in
@@ -108,11 +115,11 @@ let test_compile_program_rejects_reject_then_accept _ =
 
 let test_compile_source_rejects_line_terminal_continuation _ =
   assert_unreachable_lower_error ~label:"line-oriented terminal continuation"
-    (Pascard.compile_source "program U\naccept\nreject later\n")
+    (compile_v1_source "program U\naccept\nreject later\n")
 
 let test_compile_source_rejects_wirth_terminal_continuation _ =
   assert_unreachable_lower_error ~label:"Wirth terminal continuation"
-    (Pascard.compile_source
+    (compile_v1_source
        "program U;\nbegin\naccept;\nreject later\nend.\n")
 
 let test_terminal_validation_positive_require_and_final_accept _ =
@@ -123,7 +130,7 @@ let test_terminal_validation_positive_require_and_final_accept _ =
              ( Pascard.Ast.Require (Pascard.Ast.Bool true, "required"),
                Pascard.Ast.Accept ))));
   assert_artifacts_ok ~label:"line-oriented Require then final Accept"
-    (Pascard.compile_source "program U\nrequire-true\naccept\n")
+    (compile_v1_source "program U\nrequire-true\naccept\n")
 
 let test_terminal_validation_positive_terminal_branches _ =
   assert_artifacts_ok ~label:"terminal If branches"
@@ -751,6 +758,14 @@ let fixture_path name =
 
 let examples_dir = Filename.concat project_root "examples/pascard"
 
+let legacy_examples_dir = Filename.concat examples_dir "legacy"
+
+let v2_product_example name = Filename.concat examples_dir name
+
+let canonical_claim_path = v2_product_example "canonical_claim_v2.pascard"
+
+let legacy_example name = Filename.concat legacy_examples_dir name
+
 (** Examples that intentionally leave free Vars for Sc_fixture inject
     (no host [let]s). Bare CLI compile cannot bind them; library paths use
     [with_sc_fixture]. Covered by dedicated surface tests. *)
@@ -761,14 +776,15 @@ let is_sc_residual_example path =
 
 let is_canonical_v2_example path =
   match Filename.basename path with
-  | "canonical_threshold_v2.pascard" | "canonical_claim_v2.pascard" -> true
+  | "canonical_threshold_v2.pascard" | "canonical_claim_v2.pascard"
+  | "canonical_recovery_vault.pascard" ->
+      true
   | _ -> false
 
 (** Compile an example program; SC residual files get accept-fixture inject. *)
 let compile_example_program path (p : Pascard.Ast.program) =
   if String.equal (Filename.basename path) "canonical_recovery_vault.pascard" then
-    let src = In_channel.with_open_text path In_channel.input_all in
-    Pascard.compile_source src
+    compile_v1_file path
   else
     let p =
       if is_sc_residual_example path then
@@ -809,12 +825,12 @@ let test_parse_case_insensitive _ =
 
 let test_compile_source_accept _ =
   let out =
-    Pascard.compile_source "program SrcAccept\nparams ctx\naccept\n"
+    compile_v1_source "program SrcAccept\nparams ctx\naccept\n"
   in
   assert_artifacts_ok ~label:"compile_source accept" out
 
 let test_fixture_accept _ =
-  match Pascard.Parse.of_file (fixture_path "accept.pascard") with
+  match Pascard.Parse.of_file (canonical_claim_path) with
   | Error msg -> assert_failure ("fixture accept parse: " ^ msg)
   | Ok p ->
       assert_equal "AcceptFixture" p.name;
@@ -878,7 +894,7 @@ let test_parse_multi_require_seq _ =
 
 let test_compile_multi_require_seq _ =
   let out =
-    Pascard.compile_source
+    compile_v1_source
       "program Multi\nparams ctx\nrequire-eq 1 1\nrequire-lt 0 1\naccept\n"
   in
   assert_artifacts_ok ~label:"compile multi require seq" out
@@ -1082,7 +1098,7 @@ let test_cli_version_smoke _ =
 
 let test_cli_compile_accept_fixture _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
-  let path = fixture_path "accept.pascard" in
+  let path = canonical_claim_path in
   let status =
     Sys.command
       (Printf.sprintf "%s compile %s >/dev/null 2>&1"
@@ -1759,7 +1775,7 @@ let test_variant_when_tag_resolves _ =
 
 let test_variant_when_sc_eval _ =
   (* Surface uses when Claim with redeemer 0 (Claim index). *)
-  let path = Filename.concat examples_dir "c01_variant_action.pascard" in
+  let path = legacy_example "c01_variant_action.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -1805,7 +1821,7 @@ let test_menhir_variant_type _ =
       | _ -> assert_failure "expected Act variant")
 
 let test_surface_c01_variant_action_file _ =
-  let path = Filename.concat examples_dir "c01_variant_action.pascard" in
+  let path = legacy_example "c01_variant_action.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -1854,7 +1870,7 @@ let test_menhir_record_type _ =
       | _ -> assert_failure "expected Point record")
 
 let test_surface_c01_record_schema_file _ =
-  let path = Filename.concat examples_dir "c01_record_schema.pascard" in
+  let path = legacy_example "c01_record_schema.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -1877,7 +1893,7 @@ let test_type_enum_unknown_schema_field _ =
         (contains_substr msg "Status" || contains_substr msg "unknown")
 
 let test_surface_c03_schema_lock_file _ =
-  let path = Filename.concat examples_dir "c03_schema_lock.pascard" in
+  let path = legacy_example "c03_schema_lock.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -1924,7 +1940,7 @@ let test_pretty_program _ =
 let test_surface_c01_sc_fixture_eval _ =
   (* Surface file + SC fixture bind → observational eval (PASC-3).
      Paths via [examples_dir] (project_root), not [fixture_path]. *)
-  let path = Filename.concat examples_dir "c01_sc_vesting.pascard" in
+  let path = legacy_example "c01_sc_vesting.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -1935,7 +1951,7 @@ let test_surface_c01_sc_fixture_eval _ =
         (Eval_reference.is_unit_success ev)
 
 let test_surface_c06_mint_sc _ =
-  let path = Filename.concat examples_dir "c06_mint_sc.pascard" in
+  let path = legacy_example "c06_mint_sc.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -2054,7 +2070,7 @@ let test_parse_bad_case_when_located _ =
         (contains_substr msg "line 3" || contains_substr msg "line 4")
 
 let test_surface_c01_case_file _ =
-  let path = Filename.concat examples_dir "c01_case_redeemer.pascard" in
+  let path = legacy_example "c01_case_redeemer.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -4031,7 +4047,7 @@ let test_list_literal_threshold _ =
       | Ok p3 ->
           assert_bool "host reject over bound list"
             (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p3)));
-      let path = Filename.concat examples_dir "c04_list_threshold.pascard" in
+      let path = legacy_example "c04_list_threshold.pascard" in
       (match Pascard.Parse.of_file path with
       | Error m -> assert_failure m
       | Ok p4 ->
@@ -4042,7 +4058,7 @@ let test_list_literal_threshold _ =
    Mirrors multi_sig_threshold_c02_ast: [let n_signers = present] then
    [threshold need of n_signers] residual-lowers to a CPS PLte. *)
 let test_msig_c02_threshold_file _ =
-  let path = Filename.concat examples_dir "c02_msig_threshold.pascard" in
+  let path = legacy_example "c02_msig_threshold.pascard" in
   (match Pascard.Parse.of_file path with
   | Error m -> assert_failure ("c02 msig file: " ^ m)
   | Ok p ->
@@ -4526,7 +4542,7 @@ let test_eval_with_sc_fixture_data_accept _ =
 (** PASC-5 CLI: compile -o writes .uplc; --source-map writes .uplc.map. *)
 let test_cli_compile_source_map _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
-  let src = fixture_path "accept.pascard" in
+  let src = canonical_claim_path in
   let tmp =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "pascard-sm-%d.uplc" (Random.bits ()))
@@ -4575,11 +4591,11 @@ let test_source_map_v3_c01_c06 _ =
   check ~label:"C06 minting_policy"
     (Pascard.minting_policy_c06_ast ());
   (* Surface files *)
-  let c01_path = Filename.concat examples_dir "c01_variant_action.pascard" in
+  let c01_path = legacy_example "c01_variant_action.pascard" in
   (match Pascard.Parse.of_file c01_path with
   | Error m -> assert_failure ("c01 file: " ^ m)
   | Ok p -> check ~label:"C01 variant_action file" p);
-  let c06_path = Filename.concat examples_dir "minting_policy_c06.pascard" in
+  let c06_path = legacy_example "minting_policy_c06.pascard" in
   match Pascard.Parse.of_file c06_path with
   | Error m -> assert_failure ("c06 file: " ^ m)
   | Ok p -> check ~label:"C06 minting_policy file" p
@@ -4645,11 +4661,8 @@ let test_menhir_case_exhaustiveness _ =
   | Error m -> assert_failure ("otherwise covers: " ^ m)
   | Ok _ -> ()
 
-(* PASC-0: every shipped example/fixture uses its versioned public parser
-   route. Legacy examples/fixtures remain Menhir-only (or residual); the two
-   canonical v2 examples use the located structural parser and compiler.
-   Standalone examples also compile; live SC fixtures only need parse (Vars
-   injected by with_sc_fixture in PASC-3 tests). *)
+(* PASC-0: product examples are v2-only; legacy archive + fixtures use internal
+   Menhir/residual routes. *)
 let test_menhir_only_examples_and_fixtures _ =
   let list_pascard dir =
     try
@@ -4662,51 +4675,55 @@ let test_menhir_only_examples_and_fixtures _ =
     Filename.concat project_root "test/pascard/fixtures"
   in
   let examples = list_pascard examples_dir in
+  let legacy = list_pascard legacy_examples_dir in
   let fixtures = list_pascard fixtures_dir in
-  assert_bool "found examples" (List.length examples >= 5);
+  assert_bool "found v2 product examples" (List.length examples >= 3);
+  assert_bool "found legacy archive" (List.length legacy >= 5);
   assert_bool "found fixtures" (List.length fixtures >= 1);
   List.iter
     (fun path ->
+      assert_bool ("product example is canonical v2: " ^ path)
+        (is_canonical_v2_example path);
       let src = In_channel.with_open_text path In_channel.input_all in
-      if is_canonical_v2_example path then
-        (match Pascard.Canonical_v2.parse ~filename:path src with
-        | Error error ->
-            assert_failure
-              (Printf.sprintf "canonical v2 parse fail %s: %s" path
-                 (Cabol_pascard.Surface_bridge.error_to_string error))
-        | Ok _ ->
-            assert_artifacts_ok
-              ~label:("canonical v2 example " ^ Filename.basename path)
-              (Pascard.compile_file ~surface_version:Pascard.V2 path))
-      else
-        (* W8 residual SC surface (require-tx forms) uses Residual_sc_surface,
-           not Menhir; exercise compile_source instead. *)
-        let is_residual_sc =
-          let l = String.lowercase_ascii src in
-          let has s =
-            let n = String.length l and m = String.length s in
-            let rec scan i =
-              i + m <= n && (String.sub l i m = s || scan (i + 1))
-            in
-            scan 0
-          in
-          has "require-tx-signed-by" || has "require-tx-value-paid-to"
-          || has "require-tx-lower-bound"
-        in
-        if is_residual_sc then
+      match Pascard.Canonical_v2.parse ~filename:path src with
+      | Error error ->
+          assert_failure
+            (Printf.sprintf "canonical v2 parse fail %s: %s" path
+               (Cabol_pascard.Surface_bridge.error_to_string error))
+      | Ok _ ->
           assert_artifacts_ok
-            ~label:("residual-sc example " ^ Filename.basename path)
-            (Pascard.compile_source src)
-        else
-          match Pascard.Parse.menhir_of_string src with
-          | Error m ->
-              assert_failure
-                (Printf.sprintf "Menhir-only fail %s: %s" path m)
-          | Ok p ->
-              assert_artifacts_ok
-                ~label:("menhir example " ^ Filename.basename path)
-                (compile_example_program path p))
+            ~label:("canonical v2 example " ^ Filename.basename path)
+            (Pascard.compile_file path))
     examples;
+  List.iter
+    (fun path ->
+      let src = In_channel.with_open_text path In_channel.input_all in
+      let is_residual_sc =
+        let l = String.lowercase_ascii src in
+        let has s =
+          let n = String.length l and m = String.length s in
+          let rec scan i =
+            i + m <= n && (String.sub l i m = s || scan (i + 1))
+          in
+          scan 0
+        in
+        has "require-tx-signed-by" || has "require-tx-value-paid-to"
+        || has "require-tx-lower-bound"
+      in
+      if is_residual_sc then
+        assert_artifacts_ok
+          ~label:("legacy residual-sc " ^ Filename.basename path)
+          (compile_v1_source src)
+      else
+        match Pascard.Parse.menhir_of_string src with
+        | Error m ->
+            assert_failure
+              (Printf.sprintf "legacy Menhir fail %s: %s" path m)
+        | Ok p ->
+            assert_artifacts_ok
+              ~label:("legacy menhir " ^ Filename.basename path)
+              (compile_example_program path p))
+    legacy;
   List.iter
     (fun path ->
       let src = In_channel.with_open_text path In_channel.input_all in
@@ -4860,7 +4877,7 @@ let test_function_arity_error _ =
             || contains_substr msg "arity" || contains_substr msg "expects"))
 
 let test_surface_function_threshold_file _ =
-  let path = Filename.concat examples_dir "c01_function_threshold.pascard" in
+  let path = legacy_example "c01_function_threshold.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -4919,7 +4936,7 @@ let test_block_function_call_stmt _ =
       | _ -> assert_failure "expected one block function check")
 
 let test_surface_block_function_file _ =
-  let path = Filename.concat examples_dir "c01_block_function.pascard" in
+  let path = legacy_example "c01_block_function.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
@@ -5124,7 +5141,7 @@ let test_host_eval_after_sc_inject _ =
 (** PASC-3: [examples/pascard/c01_deadline_alias.pascard] — Host_codec field
     name [deadline] via Sc_fixture inject (no host [let]; residual only). *)
 let test_surface_c01_deadline_alias_file _ =
-  let path = Filename.concat examples_dir "c01_deadline_alias.pascard" in
+  let path = legacy_example "c01_deadline_alias.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure ("c01_deadline_alias parse: " ^ m)
   | Ok p0 ->
@@ -5322,12 +5339,12 @@ let test_fixture_require_eq_var _ =
         (Pascard.compile_program p)
 
 let test_compile_file_accept _ =
-  let out = Pascard.compile_file (fixture_path "accept.pascard") in
+  let out = compile_v1_file (canonical_claim_path) in
   assert_artifacts_ok ~label:"compile_file accept" out
 
 let test_cli_check_accept_fixture _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
-  let path = fixture_path "accept.pascard" in
+  let path = canonical_claim_path in
   let status =
     Sys.command
       (Printf.sprintf "%s check %s >/dev/null 2>&1"
@@ -5380,27 +5397,48 @@ let list_pascard_files dir =
 
 let test_cli_compile_all_examples _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
-  let files =
-    list_pascard_files examples_dir
-    |> List.filter (fun p -> not (is_sc_residual_example p))
-  in
-  assert_bool "examples/pascard has at least one .pascard"
-    (List.length files > 0);
+  let files = list_pascard_files examples_dir in
+  assert_bool "examples/pascard has v2 product examples"
+    (List.length files >= 3);
   List.iter
     (fun path ->
+      assert_bool ("CLI example is canonical v2: " ^ path)
+        (is_canonical_v2_example path);
       let status =
-        if is_canonical_v2_example path then
-          Sys.command
-            (Printf.sprintf "%s compile --language-version 2 %s >/dev/null 2>&1"
-               (Filename.quote pascard_exe) (Filename.quote path))
-        else
-          Sys.command
-            (Printf.sprintf "%s compile %s >/dev/null 2>&1"
-               (Filename.quote pascard_exe) (Filename.quote path))
+        Sys.command
+          (Printf.sprintf "%s compile %s >/dev/null 2>&1"
+             (Filename.quote pascard_exe) (Filename.quote path))
       in
       assert_equal ~printer:string_of_int
         ~msg:("pascard compile " ^ path) 0 status)
     files
+
+let test_cli_rejects_retired_language_version_flag _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let path = legacy_example "always_accept.pascard" in
+  let status =
+    Sys.command
+      (Printf.sprintf "%s compile --language-version 2 %s >/dev/null 2>&1"
+         (Filename.quote pascard_exe) (Filename.quote path))
+  in
+  assert_equal ~printer:string_of_int
+    ~msg:"retired --language-version flag rejected" 1 status
+
+let test_cli_rejects_v1_line_surface _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let path = legacy_example "always_accept.pascard" in
+  let out = Filename.temp_file "pascard-v1-reject-" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out with _ -> ())
+    (fun () ->
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >/dev/null 2>&1"
+             (Filename.quote pascard_exe) (Filename.quote path)
+             (Filename.quote out))
+      in
+      assert_equal ~printer:string_of_int
+        ~msg:"v1 line surface rejected by default CLI" 1 status)
 
 let is_residual_sc_surface_src src =
   let l = String.lowercase_ascii src in
@@ -5414,27 +5452,15 @@ let is_residual_sc_surface_src src =
 
 let test_compile_program_all_examples _ =
   let files = list_pascard_files examples_dir in
-  assert_bool "examples/pascard has at least one .pascard"
-    (List.length files > 0);
+  assert_bool "examples/pascard has v2 product examples"
+    (List.length files >= 3);
   List.iter
     (fun path ->
-      if is_canonical_v2_example path then
-        assert_artifacts_ok
-          ~label:("examples canonical-v2 " ^ Filename.basename path)
-          (Pascard.compile_file ~surface_version:Pascard.V2 path)
-      else
-        let src = In_channel.with_open_text path In_channel.input_all in
-        if is_residual_sc_surface_src src then
-          assert_artifacts_ok
-            ~label:("examples residual-sc " ^ Filename.basename path)
-            (Pascard.compile_source src)
-        else
-          match Pascard.Parse.of_file path with
-          | Error msg -> assert_failure (path ^ " parse: " ^ msg)
-          | Ok p ->
-              assert_artifacts_ok
-                ~label:("examples compile " ^ Filename.basename path)
-                (compile_example_program path p))
+      assert_bool ("product example is canonical v2: " ^ path)
+        (is_canonical_v2_example path);
+      assert_artifacts_ok
+        ~label:("examples canonical-v2 " ^ Filename.basename path)
+        (Pascard.compile_file path))
     files
 
 (* -------------------------------------------------------------------------- *)
@@ -5479,7 +5505,7 @@ let test_minting_policy_c06_ast_backend_input _ =
 let test_minting_policy_c06_example_file _ =
   (* examples/pascard/minting_policy_c06.pascard parses with purpose
      Minting and compiles green under No_fields. *)
-  let path = Filename.concat examples_dir "minting_policy_c06.pascard" in
+  let path = legacy_example "minting_policy_c06.pascard" in
   skip_if (not (Sys.file_exists path)) "minting_policy_c06.pascard missing";
   match Pascard.Parse.of_file path with
   | Error msg -> assert_failure ("minting_policy_c06 parse: " ^ msg)
@@ -5496,7 +5522,7 @@ let test_minting_policy_c06_example_file _ =
         (Pascard.compile_program p)
 
 let test_wirth_minting_scalar_example_file _ =
-  let path = Filename.concat examples_dir "wirth_minting_scalar.pascard" in
+  let path = legacy_example "wirth_minting_scalar.pascard" in
   skip_if (not (Sys.file_exists path)) "wirth_minting_scalar.pascard missing";
   match Pascard.Parse.of_file path with
   | Error msg -> assert_failure ("wirth_minting_scalar parse: " ^ msg)
@@ -5582,7 +5608,7 @@ let test_vesting_refund_ast_compile _ =
              "vesting_refund lower: expected outer Let redeemer_tag = 0"))
 
 let test_vesting_refund_example_file _ =
-  let path = Filename.concat examples_dir "vesting_refund.pascard" in
+  let path = legacy_example "vesting_refund.pascard" in
   skip_if (not (Sys.file_exists path)) "vesting_refund.pascard missing";
   match Pascard.Parse.of_file path with
   | Error msg -> assert_failure ("vesting_refund parse: " ^ msg)
@@ -5689,7 +5715,7 @@ let test_pc_id_04_wirth_roundtrip _ =
 
 let test_pc_id_04_wirth_compile_eval_parity _ =
   let artifacts source =
-    let out = Pascard.compile_source source in
+    let out = compile_v1_source source in
     assert_artifacts_ok ~label:"PC-ID-04 compile" out;
     match out.artifacts with
     | Some artifacts -> artifacts
@@ -6043,8 +6069,8 @@ let test_pc_id_05_compile_eval_roundtrip _ =
   List.iter
     (fun (source, expected) ->
       let formatted = pc_id05_format (pc_id05_parse source) in
-      let before = Pascard.compile_source source in
-      let after = Pascard.compile_source formatted in
+      let before = compile_v1_source source in
+      let after = compile_v1_source formatted in
       assert_artifacts_ok ~label:"PC-ID-05 pre-format compile" before;
       assert_artifacts_ok ~label:"PC-ID-05 post-format compile" after;
       let eval (outcome : Compile.compile_outcome) =
@@ -6379,7 +6405,7 @@ let test_pretty_roundtrip_multi_stmt _ =
 (** PASC-5: cost_report_json + blueprint_stub_json on compile outcome. *)
 let test_cost_report_and_blueprint_stub _ =
   let out =
-    Pascard.compile_source
+    compile_v1_source
       "program CostStub\nparams ctx\nrequire-eq 1 1\naccept\n"
   in
   assert_artifacts_ok ~label:"cost stub compile" out;
@@ -6410,7 +6436,7 @@ let test_cost_report_and_blueprint_stub _ =
       assert_bool "blueprint plutus v3"
         (contains_substr bp "\"plutusVersion\":\"v3\""));
   (* Failure path: cost report still JSON with ok:false. *)
-  let bad = Pascard.compile_source "not a program\n" in
+  let bad = compile_v1_source "not a program\n" in
   assert_bool "bad compile has error" (Diagnostic.has_error bad.diagnostics);
   let bad_report = Pascard.cost_report_json bad in
   assert_bool "bad cost ok:false" (contains_substr bad_report "\"ok\":false");
@@ -6454,7 +6480,7 @@ let test_cost_report_non_ledger_honesty _ =
     real cost line). When pluc is missing, the report is honest text-chars. *)
 let test_cost_report_pluc_ledger_costs _ =
   let out =
-    Pascard.compile_source
+    compile_v1_source
       "program CostStub\nparams ctx\nrequire-eq 1 1\naccept\n"
   in
   assert_artifacts_ok ~label:"pluc cost stub compile" out;
@@ -7078,8 +7104,8 @@ let test_pc_id06_wirth_variant_example_public_route _ =
   let formatted = pc_id05_format program in
   assert_bool "portfolio Pascal variant spelling"
     (contains_substr formatted "type ClaimAction = variant (Claim, Refund);");
-  let direct = Pascard.compile_source source in
-  let roundtrip = Pascard.compile_source formatted in
+  let direct = compile_v1_source source in
+  let roundtrip = compile_v1_source formatted in
   assert_artifacts_ok ~label:"portfolio public direct compile" direct;
   assert_artifacts_ok ~label:"portfolio public formatted compile" roundtrip;
   (match (direct.artifacts, roundtrip.artifacts) with
@@ -7549,7 +7575,7 @@ let test_pc_id06_canonical_output_has_no_legacy_directives _ =
 (** PASC-5: CLI [compile --cost-report] prints cost_report_json on stdout. *)
 let test_cli_compile_cost_report _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
-  let path = fixture_path "accept.pascard" in
+  let path = canonical_claim_path in
   let tmp =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "pascard-cost-%d.out" (Random.bits ()))
@@ -9022,7 +9048,7 @@ let test_surface_recursive_keeps_unrolled_teaching_green _ =
 (** PASC-5 W5: CLI --blueprint emits stub JSON. *)
 let test_cli_compile_blueprint _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
-  let path = fixture_path "accept.pascard" in
+  let path = canonical_claim_path in
   let tmp =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "pascard-bp-%d.out" (Random.bits ()))
@@ -9061,7 +9087,7 @@ let test_artifacts_api_stubs_always _ =
   | Some bp ->
       assert_bool "bp version" (contains_substr bp Pascard.language_version);
       assert_bool "bp language" (contains_substr bp "pascard"));
-  let bad = Pascard.compile_source "nope\n" in
+  let bad = compile_v1_source "nope\n" in
   let bad_r = Pascard.cost_report_json bad in
   assert_bool "fail cost always" (contains_substr bad_r "\"ok\":false");
   assert_equal None (Pascard.blueprint_stub_json ~title:"x" bad)
@@ -9135,7 +9161,7 @@ let test_wirth_begin_end_example_file _ =
 let test_example_vault_fixture_residual _ =
   let path = Filename.concat examples_dir "vault_fixture_residual.pascard" in
   let src = In_channel.with_open_text path In_channel.input_all in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   assert_artifacts_ok ~label:"vault_fixture_residual compile" out;
   (match out.artifacts with
   | None -> assert_failure "fixture residual artifacts"
@@ -9204,7 +9230,7 @@ let test_w8_001_surface_source_residual_sc _ =
   let src =
     "program S3Claim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\nrequire-tx-value-paid-to ben 40\naccept\n"
   in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   (match out.artifacts with
   | None -> assert_failure "surface residual SC compile"
   | Some a ->
@@ -9232,7 +9258,7 @@ let test_w8_001_surface_source_residual_sc _ =
 
 let test_w8_001_surface_signer_only _ =
   let src = "program S\nrequire-tx-signed-by ben\naccept\n" in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   match out.artifacts with
   | None -> assert_failure "signer surface compile"
   | Some a ->
@@ -9244,7 +9270,7 @@ let test_w11_residual_sc_reject_is_error _ =
   let src =
     "program U\nrequire-tx-signed-by alice\nrequire-tx-signed-by bob\nreject\n"
   in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   match out.artifacts with
   | Some _ -> assert_failure "W11: REJECT must not residual-compile"
   | None ->
@@ -9261,7 +9287,7 @@ let test_w11b_residual_sc_case_insensitive_scaffolding _ =
     "# HEADER\n// line comment\nPROGRAM Upper\nPARAMS ctx\nPURPOSE SPENDING\n# metadata\n\
      REQUIRE-TX-SIGNED-BY alice\nACCEPT\n"
   in
-  let out = Pascard.compile_source source in
+  let out = compile_v1_source source in
   match out.artifacts with
   | None -> assert_failure "uppercase residual scaffolding must compile"
   | Some arts ->
@@ -9273,7 +9299,7 @@ let test_w11_residual_sc_unknown_line_error _ =
   let src =
     "program U\nrequire-tx-signed-by alice\n garble nonsense\naccept\n"
   in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   match out.artifacts with
   | Some _ -> assert_failure "W11: unknown line must not residual-compile"
   | None ->
@@ -9281,7 +9307,7 @@ let test_w11_residual_sc_unknown_line_error _ =
         (Diagnostic.has_error out.diagnostics)
 
 let assert_public_residual_error ~source ~message =
-  let out = Pascard.compile_source source in
+  let out = compile_v1_source source in
   assert_bool ("residual error artifacts: " ^ message) (out.artifacts = None);
   assert_bool ("residual error severity: " ^ message)
     (Diagnostic.has_error out.diagnostics);
@@ -9315,7 +9341,7 @@ let test_w11b_residual_sc_mixed_lines_anywhere _ =
     sources
 
 let test_w11b_normal_source_falls_through _ =
-  let out = Pascard.compile_source "program Normal\nrequire-eq 1 1\naccept\n" in
+  let out = compile_v1_source "program Normal\nrequire-eq 1 1\naccept\n" in
   assert_artifacts_ok ~label:"normal require-eq source" out;
   match out.artifacts with
   | None -> assert_failure "normal require-eq source: missing artifacts"
@@ -9366,7 +9392,7 @@ let test_adv0821_s2_mint_mix_refused _ =
     sources;
   (* Mint-only still compiles, and still stamps what the directive says. *)
   let mint_only =
-    Pascard.compile_source
+    compile_v1_source
       "program One\nmode fixture-residual\nrequire-mints-one\naccept\n"
   in
   assert_artifacts_ok ~label:"adv0821 mint-only compile" mint_only;
@@ -9378,7 +9404,7 @@ let test_adv0821_s2_mint_mix_refused _ =
   (* Any signer-checking route that does compile keeps the signer bytes in
      the emitted UPLC — nothing is dropped on the way to the chain. *)
   let signer_route =
-    Pascard.compile_source
+    compile_v1_source
       "program V\nmode fixture-residual\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n"
   in
   assert_artifacts_ok ~label:"adv0821 signer route compile" signer_route;
@@ -9406,7 +9432,7 @@ let test_adv0821_s6_always_accept_mix_located _ =
 let test_adv0821_s4_mode_directive_not_comments _ =
   (* The directive stamps FIXTURE-RESIDUAL. *)
   let directive =
-    Pascard.compile_source
+    compile_v1_source
       "program V\nmode fixture-residual\nrequire-tx-signed-by ben\naccept\n"
   in
   (match directive.artifacts with
@@ -9417,7 +9443,7 @@ let test_adv0821_s4_mode_directive_not_comments _ =
   (* The same comment text that used to flip the stamp now compiles as a
      plain Residual — pin the fix. *)
   let comment_only =
-    Pascard.compile_source
+    compile_v1_source
       "program V\n# mode: fixture\n# fixture-residual\nrequire-tx-signed-by ben\naccept\n"
   in
   (match comment_only.artifacts with
@@ -9438,7 +9464,7 @@ let test_w11_residual_sc_multi_signer_and _ =
   let src =
     "program U\nrequire-tx-signed-by alice\nrequire-tx-signed-by bob\naccept\n"
   in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   match out.artifacts with
   | None -> assert_failure "W11 multi-signer compile"
   | Some a ->
@@ -9465,7 +9491,7 @@ let test_w11_signer_count_surface _ =
   let src =
     "program M\nrequire-tx-signer-count 2 a1 a2 a3\naccept\n"
   in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   match out.artifacts with
   | None -> assert_failure "signer-count surface compile"
   | Some a ->
@@ -9491,7 +9517,7 @@ let test_w11_signer_count_surface _ =
            (Eval_reference.evaluate_validator_with_data a sc_bad))
 
 let assert_signer_count_error ~source ~message =
-  let out = Pascard.compile_source source in
+  let out = compile_v1_source source in
   assert_bool
     ("signer-count error: " ^ message)
     (out.artifacts = None);
@@ -9606,7 +9632,7 @@ let test_w11b_signer_count_token_validation _ =
   List.iter
     (fun token ->
       let out =
-        Pascard.compile_source
+        compile_v1_source
           (Printf.sprintf "program M\nrequire-tx-signer-count 1 \"%s\"\naccept\n"
              token)
       in
@@ -9657,7 +9683,7 @@ let test_w11b_signer_count_token_validation _ =
       ";";
     ];
   let quoted =
-    Pascard.compile_source
+    compile_v1_source
       "program M\nrequire-tx-signer-count 1 \"a1\"\naccept\n"
   in
   match quoted.artifacts with
@@ -9672,7 +9698,7 @@ let test_w9_002_surface_composite_claim _ =
   let src =
     "program S3\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\nrequire-tx-value-paid-to ben 40\naccept\n"
   in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   match out.artifacts with
   | None -> assert_failure "W9 composite surface compile"
   | Some a ->
@@ -9702,7 +9728,7 @@ let test_w9_002_surface_composite_claim _ =
       assert_bool "W9 composite −valid" (Eval_reference.is_failure ev_val);
       (* Cancel demo surface *)
       let out_c =
-        Pascard.compile_source
+        compile_v1_source
           "program C\nrequire-tx-signed-by cust\naccept\n"
       in
       match out_c.artifacts with
@@ -9715,7 +9741,7 @@ let test_w9_002_surface_composite_claim _ =
 (** W11-B: FC07 public route residual evaluation and source-level vesting paths. *)
 let test_fc07_residual_port_coverage _ =
   let src = "program FamilyGift\nrequire-tx-signed-by ben\naccept\n" in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   match out.artifacts with
   | None -> assert_failure "FC07 public route residual compile"
   | Some a ->
@@ -9742,11 +9768,11 @@ let test_fc07_residual_port_coverage _ =
 
 let test_w11_vesting_source_programs _ =
   let claim =
-    Pascard.compile_source
+    compile_v1_source
       "program Claim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n"
   in
   let refund =
-    Pascard.compile_source
+    compile_v1_source
       "program Refund\nrequire-tx-signed-by cust\naccept\n"
   in
   let claim_arts =
@@ -9827,7 +9853,7 @@ let pc_id02_parse source =
   | Ok program -> program
 
 let pc_id02_residual_artifacts ~label source =
-  let out = Pascard.compile_source source in
+  let out = compile_v1_source source in
   assert_artifacts_ok ~label out;
   match out.artifacts with
   | None -> assert_failure (label ^ ": missing artifacts")
@@ -9962,7 +9988,7 @@ let test_pc_id02_scalar_identifier_compatibility _ =
   | Pascard.Ast.Let ("validity", Pascard.Ast.Int 1, _) -> ()
   | _ -> assert_failure "scalar compatibility did not bind validity");
   assert_artifacts_ok ~label:"scalar identifier compatibility"
-    (Pascard.compile_source source)
+    (compile_v1_source source)
 
 let test_legacy_let_assign_add_compatibility _ =
   let source =
@@ -10011,7 +10037,7 @@ let test_pc_id02_malformed_canonical_paths _ =
     ]
 
 let assert_pc_id02_lower_error source =
-  let out = Pascard.compile_source source in
+  let out = compile_v1_source source in
   assert_equal ~msg:"invalid canonical plan has no artifacts" None out.artifacts;
   assert_bool "invalid canonical plan reports a lower error"
     (List.exists
@@ -10042,7 +10068,7 @@ let test_pc_id02_canonical_non_spending_fails_closed _ =
        accept\n\
      end.\n"
   in
-  let out = Pascard.compile_source source in
+  let out = compile_v1_source source in
   assert_equal ~msg:"non-Spending canonical has no artifacts" None out.artifacts;
   assert_bool "non-Spending canonical has an error"
     (Diagnostic.has_error out.diagnostics);
@@ -10089,7 +10115,7 @@ let test_adv0821w2c_hex_digest_diagnostic_not_raise _ =
      general route's diagnostic (the scanner's opinion may ride along as a
      secondary, never replace it). *)
   let out =
-    Pascard.compile_source
+    compile_v1_source
       "program H\nparams ctx\nrequire-tx-redeemer-sha256 zz\naccept\n"
   in
   assert_bool "hex defect via compile_source: no artifacts"
@@ -10117,7 +10143,7 @@ let test_adv0821w2c_parse_error_priority _ =
         "accept";
         "" ]
   in
-  let out = Pascard.compile_source src in
+  let out = compile_v1_source src in
   assert_bool "scanner opinion: no artifacts" (out.artifacts = None);
   (match
      List.find_opt
@@ -10200,7 +10226,7 @@ let test_adv0821w2c_host_value_leq_full_structure _ =
     gone) — the fingerprint identity is the determinism pin for the reorder
     and the parse-once/lower-once happy path. *)
 let test_adv0821w2c_general_route_first_refusal _ =
-  let via_source = Pascard.compile_source pc_id02_fc01_legacy_source in
+  let via_source = compile_v1_source pc_id02_fc01_legacy_source in
   assert_artifacts_ok ~label:"legacy FC01 via source route" via_source;
   let via_general =
     match Pascard.Parse.of_string pc_id02_fc01_legacy_source with
@@ -10218,14 +10244,14 @@ let test_adv0821w2c_general_route_first_refusal _ =
   (* The canonical Wirth FC01/FC03 shapes compile through the general route
      (previously intercepted by the fixture-value fast-path). *)
   assert_artifacts_ok ~label:"canonical FC01 via general route"
-    (Pascard.compile_source pc_id02_fc01_source);
+    (compile_v1_source pc_id02_fc01_source);
   assert_artifacts_ok ~label:"canonical FC03 via general route"
-    (Pascard.compile_source pc_id02_fc03_source);
+    (compile_v1_source pc_id02_fc03_source);
   (* Mixed scalar+cardano program: the general route's refusal is PRIMARY
      ([PC-LOWER] names the canonical-predicate shape rule); the scanner's
      opinion is kept as a secondary diagnostic, never swapped in front. *)
   let out =
-    Pascard.compile_source
+    compile_v1_source
       "program Mixed\nrequire-eq 1 1\nrequire-tx-signed-by alice\naccept\n"
   in
   assert_bool "mixed source: no artifacts" (out.artifacts = None);
@@ -10249,7 +10275,7 @@ let test_adv0821w2c_general_route_first_refusal _ =
       In_channel.input_all
   in
   assert_artifacts_ok ~label:"FC05 vault still compiles (post-refusal route)"
-    (Pascard.compile_source vault_src)
+    (compile_v1_source vault_src)
 
 (** adv0821 Menhir hygiene: this menhir (20240715) has NO [%expect]
     directive — that is a bison/happy feature, and writing it into the
@@ -10453,7 +10479,7 @@ let test_pc_id03_legacy_controls_stay_compatible _ =
      are reported with the general route's [PC-LOWER] primary (the
      scanner's opinion, when it has one, rides along as a secondary). *)
   let assert_refused ~source ~message =
-    let out = Pascard.compile_source source in
+    let out = compile_v1_source source in
     assert_bool ("legacy control still refused: " ^ message)
       (out.artifacts = None);
     assert_bool ("legacy control diagnostic: " ^ message)
@@ -10466,7 +10492,7 @@ let test_pc_id03_legacy_controls_stay_compatible _ =
   in
   let assert_compiles ~label ~source =
     assert_artifacts_ok ~label:(label ^ " (general route)") 
-      (Pascard.compile_source source)
+      (compile_v1_source source)
   in
   (* Still refused (general route primary; scanner secondary where it has
      an opinion). *)
@@ -10556,7 +10582,7 @@ let test_pc_id03_legacy_comments_and_quoted_delimiters _ =
     (pc_id02_residual_artifacts ~label:"PC-ID-03 block comment boundary"
        boundary_source);
   let unterminated =
-    Pascard.compile_source
+    compile_v1_source
       "program BadComment\nrequire-tx-signed-by alice\n(* unfinished\n"
   in
   assert_equal None unterminated.artifacts;
@@ -10581,7 +10607,7 @@ let test_pc_id03_comments_do_not_route_ordinary_source _ =
      // require-tx-value-paid-to ignored; { and (* are comment data\n\
      accept\n"
   in
-  let out = Pascard.compile_source source in
+  let out = compile_v1_source source in
   assert_artifacts_ok ~label:"PC-ID-03 comment route" out;
   match out.artifacts with
   | None -> assert_failure "comment route lost artifacts"
@@ -10599,10 +10625,10 @@ let test_pc_id03_comments_do_not_route_ordinary_source _ =
      end.\n"
   in
   assert_artifacts_ok ~label:"PC-ID-03 canonical comment route"
-    (Pascard.compile_source canonical)
+    (compile_v1_source canonical)
 
 let assert_public_residual_artifact ~label source =
-  let out = Pascard.compile_source source in
+  let out = compile_v1_source source in
   assert_artifacts_ok ~label out;
   match out.artifacts with
   | None -> assert_failure (label ^ ": missing residual artifacts")
@@ -10720,23 +10746,23 @@ let test_pc_id01_malformed_scaffolding_fails_closed _ =
   (* A missing trailing [accept] is auto-appended by the grammar's
      documented post-pass — the general route compiles it. *)
   assert_artifacts_ok ~label:"missing trailing accept auto-appended"
-    (Pascard.compile_source "program S\nrequire-tx-signed-by alice\n");
+    (compile_v1_source "program S\nrequire-tx-signed-by alice\n");
   (* adv0821 S3 pin: bare [params] (grammar default ["ctx"]) plus residual
      legs now compiles through the general route — the scanner's scaffold
      rule no longer vetoes a grammar-accepted program. *)
   assert_artifacts_ok ~label:"bare params defaults ctx via general route"
-    (Pascard.compile_source
+    (compile_v1_source
        "program S\nparams\nrequire-tx-signed-by alice\naccept\n");
   (* A single differently-named parameter is equally grammar-accepted
      ([params other] = one opaque param named "other") and compiles. *)
   assert_artifacts_ok ~label:"params other compiles via general route"
-    (Pascard.compile_source
+    (compile_v1_source
        "program S\nparams other\nrequire-tx-signed-by alice\naccept\n");
   (* Two-or-more params flip the grammar into a body context that does not
      accept residual legs: still fails closed, now reported by the real
      grammar ([PC-PARSE]) rather than the scanner's scaffold rule. *)
   let extra =
-    Pascard.compile_source
+    compile_v1_source
       "program S\nparams ctx extra\nrequire-tx-signed-by alice\naccept\n"
   in
   assert_bool "extra params still fails closed" (extra.artifacts = None);
@@ -10750,7 +10776,7 @@ let test_pc_id01_residual_purpose_override_fails_closed _ =
     "program S\nrequire-tx-signed-by alice\naccept\n"
   in
   let out =
-    Pascard.compile_source
+    compile_v1_source
       ~purpose:(Some Cabol_kernel.Script_context.Minting)
       source
   in
@@ -11013,6 +11039,10 @@ let suite =
          "fixture let_bind.pascard parse+compile" >:: test_fixture_let_bind;
          "CLI compile all examples/pascard/*.pascard"
          >:: test_cli_compile_all_examples;
+         "CLI rejects retired --language-version"
+         >:: test_cli_rejects_retired_language_version_flag;
+         "CLI rejects v1 line surface"
+         >:: test_cli_rejects_v1_line_surface;
          "library compile all examples/pascard/*.pascard"
          >:: test_compile_program_all_examples;
          "M3: non-Spending purpose reaches Backend_input (purpose_minting)"
@@ -11340,7 +11370,7 @@ let suite =
          "PASC-2: surface c01_block_function file"
          >:: test_surface_block_function_file;
          "PASC-2: surface c01_nested_block file" >:: (fun _ ->
-           let path = Filename.concat examples_dir "c01_nested_block.pascard" in
+           let path = legacy_example "c01_nested_block.pascard" in
            match Pascard.Parse.of_file path with
            | Error m -> assert_failure m
            | Ok p ->

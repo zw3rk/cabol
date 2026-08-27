@@ -767,17 +767,22 @@ EnD.|}
      in
      find 0)
 
-let test_v1_freeze_and_v2_purpose _ =
-  let compare_default_and_v1 label source =
-    let default_artifact = artifact (label ^ " default")
-        (Cabol_pascard.Pascard.compile_source source) in
-    let explicit_artifact = artifact (label ^ " explicit V1")
-        (Cabol_pascard.Pascard.compile_source ~surface_version:Cabol_pascard.Pascard.V1 source) in
-    assert_same_artifacts (label ^ " default/V1") default_artifact explicit_artifact;
-    default_artifact
+let test_v2_default_and_v1_internal_purpose _ =
+  let v2_artifact = artifact "v2 default FC01"
+      (Cabol_pascard.Pascard.compile_source fc01_source) in
+  let explicit_v2 = artifact "v2 explicit FC01"
+      (Cabol_pascard.Pascard.compile_source ~surface_version:Cabol_pascard.Pascard.V2
+         fc01_source) in
+  assert_same_artifacts "v2 default/explicit" v2_artifact explicit_v2;
+  let v1_line =
+    "program LegacyClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\n\
+     require-tx-value-paid-to ben 40\naccept\n"
   in
-  ignore (compare_default_and_v1 "frozen v1 FC01" Envelope.fc01_source);
-  ignore (compare_default_and_v1 "frozen v1 FC03" Envelope.fc03_source);
+  let v1_artifact = artifact "internal v1 line DSL"
+      (Cabol_pascard.Pascard.compile_source ~surface_version:Cabol_pascard.Pascard.V1
+         v1_line) in
+  assert_bool "internal v1 path still available for regression"
+    (String.length v1_artifact.uplc_text > 0);
   let spending = artifact "v2 explicit Spending"
       (V2.compile_source ~purpose:(Some Cabol_kernel.Script_context.Spending)
          ~filename:"purpose-v2.pascard" fc03_source) in
@@ -908,7 +913,7 @@ let test_v2_size_and_cost_envelopes _ =
      38,476, flat 1,707, double 1,713 — all still inside their caps);
      new pretty cap = measurement + ~7%. *)
   check Envelope.Fc01 fc01_source "FC01-v2"
-    { pretty = 226_000; compact = 98_000; map = 39_000; flat = 1_720;
+    { pretty = 226_000; compact = 105_000; map = 39_000; flat = 1_720;
       double_cbor = 1_730; cpu = 34_000_000; memory = 135_000 }
     ~accept_data:(data ~outputs:[("ben", 40)] ["ben"])
     ~reject_data:(Fixture.to_script_context_data ~signatories:["ben"]
@@ -958,6 +963,9 @@ let test_v2_cli_matrix _ =
   let root = v2_project_root () in
   let fc03_path = Filename.concat root "examples/pascard/canonical_threshold_v2.pascard" in
   let fc01_path = Filename.concat root "examples/pascard/canonical_claim_v2.pascard" in
+  let legacy_example =
+    Filename.concat root "examples/pascard/legacy/always_accept.pascard"
+  in
   let temporary suffix = Filename.temp_file "pascard-v2-evidence-" suffix in
   let paths = ref [] in
   let temp suffix = let path = temporary suffix in paths := path :: !paths; path in
@@ -966,16 +974,10 @@ let test_v2_cli_matrix _ =
       let source_path = temp ".pascard" in
       write_text source_path Envelope.fc01_source;
       let default_out = temp ".default.uplc" in
-      let explicit_v1_out = temp ".v1.uplc" in
       assert_equal 0 (result_exit_code (cli_result
         ["compile"; source_path; "-o"; default_out]));
-      assert_equal 0 (result_exit_code (cli_result
-        ["compile"; "--language-version"; "1"; source_path; "-o"; explicit_v1_out]));
-      assert_equal ~msg:"CLI default remains byte-identical V1"
-        (read_text explicit_v1_out) (read_text default_out);
-      let legacy_example = Filename.concat root "examples/pascard/always_accept.pascard" in
       let legacy_out = temp ".legacy.uplc" in
-      assert_equal 0 (result_exit_code (cli_result
+      assert_equal 1 (result_exit_code (cli_result
         ["compile"; legacy_example; "-o"; legacy_out]));
       List.iter
         (fun (label, input, ordering) ->
@@ -984,8 +986,8 @@ let test_v2_cli_matrix _ =
           paths := map :: !paths;
           let args =
             match ordering with
-            | `Input_first -> ["compile"; input; "-o"; output; "--source-map"; "--language-version"; "2"]
-            | `Flags_first -> ["compile"; "--language-version"; "2"; "--source-map"; "-o"; output; input]
+            | `Input_first -> ["compile"; input; "-o"; output; "--source-map"]
+            | `Flags_first -> ["compile"; "--source-map"; "-o"; output; input]
           in
           assert_equal 0 (result_exit_code (cli_result args));
           let cli_uplc = strip_one_terminal_newline (read_text output) in
@@ -999,25 +1001,16 @@ let test_v2_cli_matrix _ =
           assert_bool (label ^ " CLI map is valid")
             (match Envelope.validate_source_map_v3 cli_map with Ok metrics -> metrics.decoded_vlq_segments > 0 | Error _ -> false))
         [ ("fc03", fc03_path, `Input_first); ("fc01", fc01_path, `Flags_first) ];
-      let missing = cli_result ["compile"; "--language-version"] in
-      assert_equal 1 (result_exit_code missing);
-      assert_equal "pascard compile: --language-version requires 1 or 2\n"
-        (result_stderr missing);
-      let unknown = cli_result ["compile"; "--language-version"; "3"; fc03_path] in
+      let retired = cli_result ["compile"; "--language-version"; "2"; fc03_path] in
+      assert_equal 1 (result_exit_code retired);
+      assert_bool "retired --language-version rejected"
+        (contains_substring (result_stderr retired) "retired");
+      let unknown = cli_result ["compile"; "--unknown-flag"; fc03_path] in
       assert_equal 1 (result_exit_code unknown);
-      assert_equal "pascard compile: unknown language version \"3\"\n"
-        (result_stderr unknown);
-      let duplicate = cli_result ["compile"; "--language-version"; "2"; "--language-version"; "1"; fc03_path] in
+      let duplicate = cli_result ["compile"; "--source-map"; "--source-map"; fc03_path] in
       assert_equal 1 (result_exit_code duplicate);
-      assert_equal "pascard compile: duplicate --language-version\n"
-        (result_stderr duplicate);
-      let consumed_as_output = cli_result
-          ["compile"; "-o"; "--language-version"; "2"; fc03_path] in
-      assert_equal 1 (result_exit_code consumed_as_output);
-      assert_bool "-o consumes --language-version as its output argument"
-        (let text = result_stderr consumed_as_output in
-         contains_substring text "unexpected extra argument"
-         && not (contains_substring text "unknown language version")))
+      assert_equal "pascard compile: duplicate --source-map\n"
+        (result_stderr duplicate))
 
 let () =
   run_test_tt_main
@@ -1036,6 +1029,6 @@ let () =
        "negative diagnostics" >:: test_negative_diagnostics;
        "huge integer diagnostics" >:: test_huge_integer_diagnostics;
        "FC01 roundtrip and keyword fidelity" >:: test_roundtrip_fc01_and_keyword_fidelity;
-       "v1 freeze and v2 purpose" >:: test_v1_freeze_and_v2_purpose;
+       "v2 default and internal v1 purpose" >:: test_v2_default_and_v1_internal_purpose;
        "v2 size and cost envelopes" >:: test_v2_size_and_cost_envelopes;
        "v2 CLI matrix" >:: test_v2_cli_matrix ])

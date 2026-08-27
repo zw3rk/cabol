@@ -677,14 +677,8 @@ let compile_parsed_source ?config ?purpose (src : string)
               }
           | _ -> general_out))
 
-(** C01 step 5: parse line-oriented source, then [compile_program].
-
-    Parse failure → [artifacts = None] + [PC-PARSE] Error diagnostic. *)
-let compile_source ?config ?purpose ?(surface_version = V1) (src : string) :
-    Compile.compile_outcome =
-  match surface_version with
-  | V2 -> Canonical_v2.compile_source ?config ?purpose src
-  | V1 -> (
+(** Internal v1 line/residual route — not exposed on the CLI. *)
+let compile_source_v1 ?config ?purpose (src : string) : Compile.compile_outcome =
       match Parse.of_string src with
       | Ok prog -> compile_parsed_source ?config ?purpose src prog
       | Error msg -> (
@@ -745,12 +739,22 @@ let compile_source ?config ?purpose ?(surface_version = V1) (src : string) :
                       ]
                     ()
               | _ -> out)
-          | None -> parse_error_outcome ()))
+          | None -> parse_error_outcome ())
 
-(** Parse [path] then [compile_program].
+(** C01 step 5: parse v2 Pascal source via [Canonical_v2], default surface.
+
+    [~surface_version:V1] remains for internal host-AST regression tests only;
+    it is not exposed on the CLI. *)
+let compile_source ?config ?purpose ?(surface_version = V2) (src : string) :
+    Compile.compile_outcome =
+  match surface_version with
+  | V2 -> Canonical_v2.compile_source ?config ?purpose src
+  | V1 -> compile_source_v1 ?config ?purpose src
+
+(** Parse [path] then compile via the v2 surface by default.
 
     I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
-let compile_file ?config ?purpose ?(surface_version = V1) ?output_file (path : string) :
+let compile_file ?config ?purpose ?(surface_version = V2) ?output_file (path : string) :
     Compile.compile_outcome =
   match
     try Ok (In_channel.with_open_text path In_channel.input_all) with
@@ -765,11 +769,12 @@ let compile_file ?config ?purpose ?(surface_version = V1) ?output_file (path : s
               ~language_id ~origin:Diagnostic.Parser ();
           ];
       }
-  | Ok src ->
-      (match surface_version with
-       | V1 -> compile_source ?config ?purpose ~surface_version src
-       | V2 -> Canonical_v2.compile_source ?config ?purpose ~filename:path
-                 ?output_file src)
+  | Ok src -> (
+      match surface_version with
+      | V2 ->
+          Canonical_v2.compile_source ?config ?purpose ~filename:path
+            ?output_file src
+      | V1 -> compile_source ?config ?purpose ~surface_version:V1 src)
 
 (** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), …), Accept))].
 

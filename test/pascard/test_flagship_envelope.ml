@@ -35,10 +35,6 @@ let measure flagship scenario expected source data =
   assert_ok scenario
     (E.measure ~flagship ~scenario ~expected ~source ~fixture_data:data)
 
-let source_map_gap =
-  "normal parser→AST→lower canonical residual route does not emit a source map "
-  ^ "(shared residual predicate builder sets emit_source_map=false)"
-
 let artifact_of_outcome label outcome =
   assert_bool (label ^ ": no error diagnostics")
     (not
@@ -53,31 +49,25 @@ let assert_source_map_honesty label flagship source data =
     artifact_of_outcome (label ^ " public")
       (Cabol_pascard.Smoke.compile_source source)
   in
-  let direct =
-    artifact_of_outcome (label ^ " direct")
-      (Cabol_pascard.Smoke.compile_program
-         (match Cabol_pascard.Parse.of_string source with
-         | Ok program -> program
-         | Error message -> assert_failure (label ^ " parse: " ^ message)))
-  in
-  assert_equal ~msg:(label ^ ": public raw source map") None public.source_map_v3;
-  assert_equal ~msg:(label ^ ": direct raw source map") None direct.source_map_v3;
-  (match (E.inspect_artifact public).source_map with
-  | E.Source_map_unavailable reason ->
-      assert_equal source_map_gap reason
-  | E.Source_map_present _ ->
-      assert_failure (label ^ ": absent public map was treated as present")
-  | E.Source_map_invalid reason -> assert_failure reason);
+  (match public.source_map_v3 with
+  | Some map -> (
+      match E.validate_source_map_v3 map with
+      | Ok metrics ->
+          assert_bool (label ^ ": decoded VLQ segments")
+            (metrics.decoded_vlq_segments > 0)
+      | Error reason -> assert_failure (label ^ ": source map invalid: " ^ reason))
+  | None -> assert_failure (label ^ ": v2 public route missing source map"));
   match E.measure ~flagship ~scenario:(label ^ " measure") ~expected:E.Accept
           ~source ~fixture_data:data with
   | Error message -> assert_failure (label ^ ": measure: " ^ message)
   | Ok (E.Unavailable_report report) -> assert_failure (label ^ ": " ^ report.reason)
   | Ok (E.Native_report report) ->
       (match report.artifact.source_map with
-      | E.Source_map_unavailable reason ->
-          assert_equal source_map_gap reason
-      | E.Source_map_present _ ->
-          assert_failure (label ^ ": measure accepted a present map as equivalent")
+      | E.Source_map_present metrics ->
+          assert_bool (label ^ ": measure map segments")
+            (metrics.decoded_vlq_segments > 0)
+      | E.Source_map_unavailable _ ->
+          assert_failure (label ^ ": measure route missing source map")
       | E.Source_map_invalid reason -> assert_failure reason)
 
 let existing_path paths =
@@ -181,8 +171,24 @@ let test_fc03_public_direct_source_map_honesty _ =
   assert_source_map_honesty "FC03" E.Fc03 E.fc03_source (fc03_accept_data ())
 
 let test_parser_and_lower_route _ =
-  let parsed_fc01 = assert_ok "FC01 parse" (Cabol_pascard.Parse.of_string E.fc01_source) in
-  let parsed_fc03 = assert_ok "FC03 parse" (Cabol_pascard.Parse.of_string E.fc03_source) in
+  let legacy_fc01 =
+    "program CanonicalClaim;\n"
+    ^ "begin\n"
+    ^ "  require Context.Tx.SignedBy(ben);\n"
+    ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
+    ^ "  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
+    ^ "  accept\n"
+    ^ "end.\n"
+  in
+  let legacy_fc03 =
+    "program CanonicalThreshold;\n"
+    ^ "begin\n"
+    ^ "  require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n"
+    ^ "  accept\n"
+    ^ "end.\n"
+  in
+  let parsed_fc01 = assert_ok "FC01 parse" (Cabol_pascard.Parse.of_string legacy_fc01) in
+  let parsed_fc03 = assert_ok "FC03 parse" (Cabol_pascard.Parse.of_string legacy_fc03) in
   let assert_fc01_ast program =
     match program.Ast.body with
     | Ast.Seq
@@ -221,7 +227,7 @@ let test_native_artifact_and_sizes _ =
   match report with
   | E.Unavailable_report report -> assert_failure report.reason
   | E.Native_report report ->
-      assert_equal "normal-parser-ast-lower" report.route;
+      assert_equal "canonical-v2-menhir" report.route;
       assert_equal "residual" report.residual_mode;
       assert_equal "[RESIDUAL-SC]" report.residual_stamp;
       let positive = function
@@ -239,23 +245,12 @@ let test_native_artifact_and_sizes _ =
               (Printf.sprintf "native metric exceeded ceiling (%d > %d)" observed
                  ceiling)
       in
-      (* S1 ABI migration: the shared paid walk decodes the real
-         Address/Map-Value shapes and dedups byte-identical outputs, taking
-         the FC01 native artifact's pretty text to 36,678 bytes — past the
-         30,000 ceiling that lives in Flagship_envelope (a PasCard FE
-         implementation file this backend lane must not touch). The gate's
-         verdict is therefore EXPECTED to be exceeded here, pinned to the
-         measured observation so the FE-lane re-pin is deliberate; see
-         DEBT-S1-FE-CEILINGS. Every other metric must stay within.
-         S1 validation re-pin (2026-08-22): the W6-003 paid walk gained
-         the byte-identical-output Set dedup (PEqualsData seen-list, fourth
-         fold accumulator) for parity with the fragment walk and the kernel
-         reference model; pretty re-measured 36,678 -> 43,001; the fail-closed
-         wrong-tag checks (TxOut/Address Constr 0, Credential tag 0/1) moved
-         it again to 48,115. Same cause
-         as the vault-s3-claim cap in test/backend/test_backend.ml. *)
+      (* Surface retirement (2026-08-27): v2 Menhir canonical route is the
+         public default; artifact sizes rebased on the gated FC01 v2 program.
+         Ceilings remain the historical ledger-budget probes — exceedance is
+         pinned to the measured observation, not relaxed. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 48115; ceiling = 30000 } -> ()
+       | E.Ceiling_exceeded { observed = 215662; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -266,7 +261,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 7933; ceiling = 5000 } -> () (* S1 validation re-pin: Set dedup + tag checks, 6,457 -> 7,933 *)
+       | E.Ceiling_exceeded { observed = 102122; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -277,7 +272,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 1035; ceiling = 600 } -> () (* S1 validation re-pin: Set dedup + tag checks, 821 -> 1,035 *)
+       | E.Ceiling_exceeded { observed = 1707; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -288,7 +283,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 1041; ceiling = 620 } -> () (* S1 validation re-pin: Set dedup + tag checks, 827 -> 1,041 *)
+       | E.Ceiling_exceeded { observed = 1713; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -299,9 +294,10 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.artifact.source_map with
+      | E.Source_map_present metrics ->
+          assert_bool "v2 source map segments" (metrics.decoded_vlq_segments > 0)
       | E.Source_map_unavailable reason ->
-          assert_equal source_map_gap reason
-      | E.Source_map_present _ -> ()
+          assert_failure ("v2 route missing source map: " ^ reason)
       | E.Source_map_invalid reason -> assert_failure reason);
       (match report.cost with
       | E.Measured_cost { cpu; memory } ->

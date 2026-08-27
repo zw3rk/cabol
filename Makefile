@@ -208,23 +208,13 @@ pascard: ## Build the pascard CLI (public_name pascard; also via make install)
 	@echo "Built: _build/default/src/pascard/pascard_main.exe"
 	@echo "Run:   dune exec -- pascard …   |   after 'make install': pascard …"
 
-examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascard CLI
-	@echo "Compiling examples/pascard/..."
+examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascard CLI (v2 only; excludes legacy/)
+	@echo "Compiling examples/pascard/ (v2 product surface)..."
 	@for f in examples/pascard/*.pascard; do \
 		base=$$(basename "$$f"); \
-		case "$$base" in \
-		  c01_deadline_alias.pascard) \
-		    echo "  SKIP (SC-residual: bound by with_sc_fixture, not bare CLI): $$f"; continue;; \
-		esac; \
 		echo "  $$f → /tmp/pascard_ex_$${base}.uplc"; \
-		case "$$base" in \
-		  canonical_threshold_v2.pascard|canonical_claim_v2.pascard) \
-		    dune exec -- pascard compile --language-version 2 "$$f" \
-		      -o "/tmp/pascard_ex_$${base}.uplc" || exit 1;; \
-		  *) \
-		    dune exec -- pascard compile "$$f" \
-		      -o "/tmp/pascard_ex_$${base}.uplc" || exit 1;; \
-		esac; \
+		dune exec -- pascard compile "$$f" \
+		  -o "/tmp/pascard_ex_$${base}.uplc" || exit 1; \
 	done
 	@echo OK
 
