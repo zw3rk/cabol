@@ -11,6 +11,11 @@
 open Cabol_pascard
 open Cabol_backend
 
+module Eval = Eval_reference
+let mode_label (arts : Backend_artifacts.t) = match arts.residual_mode with Some Backend_artifacts.Host_fold -> "host-fold" | Some Backend_artifacts.Residual -> "residual" | Some Backend_artifacts.Fixture_residual -> "fixture-residual" | None -> "host-fold"
+let mode_stamp (arts : Backend_artifacts.t) = Backend_artifacts.cli_stamp_of_option arts.residual_mode
+let read_file path = try Ok (In_channel.with_open_text path In_channel.input_all) with Sys_error msg -> Error msg
+
 let version_string =
   Printf.sprintf "pascard %s (language_id=%s)" Pascard.language_version
     Pascard.language_id
@@ -22,6 +27,8 @@ let usage () =
      [--cost-report] [--blueprint]\n\
     \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
+    \  pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]\n\
+    \  pascard cost FILE.pascard\n\
     \  pascard version\n\
     \  pascard help"
 
@@ -172,6 +179,32 @@ let cmd_check path =
         print_diagnostics out.diagnostics;
         0
 
+
+let cmd_eval path ctx_args =
+  match read_file path with Error msg -> prerr_endline msg; 2 | Ok _ -> (
+    let signers = ref ["ben"] and validity = ref 2000 in
+    let rec parse = function [] -> Ok () | "--tx-signer"::k::rest when String.length k > 0 -> signers:=!signers@[k]; parse rest
+      | "--tx-validity-lower"::n::rest -> (match int_of_string_opt n with None->Error "pascard eval: --tx-validity-lower expects an integer" | Some v->validity:=v; parse rest)
+      | "--tx-signer"::_ | "--tx-validity-lower"::_ -> Error "pascard eval: flag requires a value"
+      | flag::_ -> Error (Printf.sprintf "pascard eval: unknown flag %S" flag) in
+    match parse ctx_args with Error msg -> prerr_endline msg; 2 | Ok () -> (
+      let out = Pascard.compile_file path in
+      if Diagnostic.has_error out.diagnostics then (print_diagnostics out.diagnostics; 1)
+      else match out.artifacts with None -> prerr_endline "pascard eval: compile failed"; 1 | Some arts -> (
+        let data = Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:!signers ~validity_lower:!validity ~output_addrs:[]
+          (Cabol_kernel.Sc_fixture.Spending {tx_id="pascard-eval"; out_index=0; redeemer_int=0; deadline_posix_ms=1000; lovelace_have=100; lovelace_need=40; datum_beneficiary="ben"}) in
+        let ev = Eval.evaluate_validator_with_data arts data in
+        Printf.printf "eval: %s (fixture=teaching-spending)\n" (Eval.string_of_outcome ev);
+        if Eval.is_unit_success ev then 0 else if Eval.is_unsupported ev then 3 else 1)))
+
+let cmd_cost path =
+  match read_file path with Error msg -> prerr_endline msg; 1 | Ok _ -> (
+    let out = Pascard.compile_file path in
+    if Diagnostic.has_error out.diagnostics || out.artifacts = None then (print_diagnostics out.diagnostics; prerr_endline "pascard cost: compile failed"; 1)
+    else match Pascard.pluc_costs (Option.get out.artifacts).uplc_text with
+    | None -> prerr_endline "pascard cost: pluc not on PATH or evaluation failed"; 1
+    | Some (cpu,mem) -> let arts = Option.get out.artifacts in Printf.printf "cost: cpu=%d mem=%d (mode=%s stamp=%s)\n" cpu mem (mode_label arts) (mode_stamp arts); 0)
+
 (** Parse [compile FILE [-o OUT] [--source-map] [--cost-report] [--blueprint]]. *)
 let parse_compile_args (args : string list) :
     (string * string option * bool * bool * bool, string) result =
@@ -224,6 +257,10 @@ let main () =
   | _ :: "check" :: _ ->
       prerr_endline "Usage: pascard check FILE.pascard";
       1
+  | _ :: "eval" :: path :: rest -> cmd_eval path rest
+  | _ :: "eval" :: _ -> prerr_endline "Usage: pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]"; 1
+  | _ :: "cost" :: path :: [] -> cmd_cost path
+  | _ :: "cost" :: _ -> prerr_endline "Usage: pascard cost FILE.pascard"; 1
   | _ :: "compile" :: rest -> (
       match parse_compile_args rest with
       | Error msg ->

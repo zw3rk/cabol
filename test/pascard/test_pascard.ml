@@ -5440,15 +5440,6 @@ let test_cli_rejects_v1_line_surface _ =
       assert_equal ~printer:string_of_int
         ~msg:"v1 line surface rejected by default CLI" 1 status)
 
-let is_residual_sc_surface_src src =
-  let l = String.lowercase_ascii src in
-  let has s =
-    let n = String.length l and m = String.length s in
-    let rec scan i = i + m <= n && (String.sub l i m = s || scan (i + 1)) in
-    scan 0
-  in
-  has "require-tx-signed-by" || has "require-tx-value-paid-to"
-  || has "require-tx-lower-bound"
 
 let test_compile_program_all_examples _ =
   let files = list_pascard_files examples_dir in

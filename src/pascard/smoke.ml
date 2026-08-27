@@ -677,80 +677,37 @@ let compile_parsed_source ?config ?purpose (src : string)
               }
           | _ -> general_out))
 
-(** Internal v1 line/residual route — not exposed on the CLI. *)
+(** Grammar/scanner fallback helpers. *)
+let parse_error_outcome ?notes msg : Compile.compile_outcome =
+  { artifacts = None; diagnostics = [ Diagnostic.error ~code:"PC-PARSE" ~message:msg ?notes ~language_id ~origin:Diagnostic.Parser () ] }
+let looks_like_script_argument_surface (src : string) : bool =
+  let lower = String.lowercase_ascii src in
+  let contains needle = let n = String.length needle and len = String.length lower in
+    let rec scan i = i + n <= len && (String.sub lower i n = needle || scan (i + 1)) in n = 0 || scan 0 in
+  contains "plutus v" || (contains " with " && contains " as " && contains " do ") || (contains "params " && contains ": scriptcontext")
+let compile_source_grammar_miss_fallback ?purpose grammar_msg src =
+  match Residual_sc_surface.try_compile ?purpose src with
+  | Some ({ artifacts = Some _; _ } as out) -> out
+  | Some ({ artifacts = None; diagnostics } as out) -> (
+      let scanner_line = List.find_map (fun (d:Diagnostic.t) -> Option.map (fun loc -> loc.Diagnostic.line_start) d.Diagnostic.primary) diagnostics in
+      match (Parse.line_number_from_loc grammar_msg, scanner_line) with
+      | Some gl, Some sl when sl < gl -> parse_error_outcome grammar_msg ~notes:[Printf.sprintf "the residual line-scanner (line %d) also rejects this source: %s" sl (String.concat "; " (List.map Diagnostic.to_string diagnostics))]
+      | _ -> out) | None -> parse_error_outcome grammar_msg
 let compile_source_v1 ?config ?purpose (src : string) : Compile.compile_outcome =
-      match Parse.of_string src with
-      | Ok prog -> compile_parsed_source ?config ?purpose src prog
-      | Error msg -> (
-          (* The compatibility scanner is the precise guard for malformed
-             residual scaffolding and its established diagnostics. adv0821
-             review (parse errors replaced by scanner opinion): when BOTH
-             the real grammar and the scanner refuse, the reported error must
-             come from the parser that best matches the failure — a scanner
-             complaint about a line the real grammar ACCEPTS must not mask
-             the grammar's complaint about the line it actually failed on
-             (a real grammar error at line 5 used to be reported as the
-             scanner's "unknown line" at line 3).
-
-             Rule: the scanner's outcome stands when it compiled the source
-             (the line DSL and its MODE directives are outside the Menhir
-             grammar, so that is the scanner's own language), or when its
-             located complaint is at or past the grammar's failure line (the
-             failure is scanner-shaped: the program IS residual DSL and the
-             scanner names the offending leg). When the scanner's complaint
-             is EARLIER than the grammar's failure line, the scanner is
-             objecting to structured source the real grammar owns — the
-             grammar's [PC-PARSE] diagnostic is primary, with the scanner's
-             opinion attached as a note (the grammar divergence stated
-             cheaply rather than papered over). *)
-          let parse_error_outcome ?notes () : Compile.compile_outcome =
-            {
-              artifacts = None;
-              diagnostics =
-                [
-                  Diagnostic.error ~code:"PC-PARSE" ~message:msg ?notes
-                    ~language_id ~origin:Diagnostic.Parser ();
-                ];
-            }
-          in
-          match Residual_sc_surface.try_compile ?purpose src with
-          | Some ({ artifacts = Some _; _ } as out) -> out
-          | Some ({ artifacts = None; diagnostics } as out) -> (
-              let scanner_line =
-                List.find_map
-                  (fun (diagnostic : Diagnostic.t) ->
-                    Option.map
-                      (fun loc -> loc.Diagnostic.line_start)
-                      diagnostic.Diagnostic.primary)
-                  diagnostics
-              in
-              match (Parse.line_number_from_loc msg, scanner_line) with
-              | Some grammar_line, Some scanner_line
-                when scanner_line < grammar_line ->
-                  parse_error_outcome
-                    ~notes:
-                      [
-                        Printf.sprintf
-                          "the residual line-scanner (line %d) also rejects \
-                           this source: %s"
-                          scanner_line
-                          (String.concat "; "
-                             (List.map Diagnostic.to_string diagnostics));
-                      ]
-                    ()
-              | _ -> out)
-          | None -> parse_error_outcome ())
-
-(** C01 step 5: parse v2 Pascal source via [Canonical_v2], default surface.
-
-    [~surface_version:V1] remains for internal host-AST regression tests only;
-    it is not exposed on the CLI. *)
-let compile_source ?config ?purpose ?(surface_version = V2) (src : string) :
-    Compile.compile_outcome =
-  match surface_version with
-  | V2 -> Canonical_v2.compile_source ?config ?purpose src
-  | V1 -> compile_source_v1 ?config ?purpose src
-
+  match Parse.of_string src with | Ok prog -> compile_parsed_source ?config ?purpose src prog | Error msg -> compile_source_grammar_miss_fallback ?purpose msg src
+let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file (src : string) =
+  if looks_like_script_argument_surface src then match Parse.of_string src with
+    | Ok prog -> compile_parsed_source ?config ?purpose src prog | Error msg -> compile_source_grammar_miss_fallback ?purpose msg src
+  else match Canonical_v2.compile_source ?config ?purpose ~filename ?output_file src with
+    | { artifacts = Some _; _ } as out -> out | v2_out -> (
+        match Residual_sc_surface.try_compile ?purpose src with
+        | Some ({ artifacts = Some _; _ } as out) -> out | Some scanner_out -> (
+            let grammar_msg = match v2_out.diagnostics with | d :: _ -> d.Diagnostic.message | [] -> "PasCard: no grammar accepted this source" in
+            let scanner_line = List.find_map (fun (d:Diagnostic.t) -> Option.map (fun loc -> loc.Diagnostic.line_start) d.Diagnostic.primary) scanner_out.diagnostics in
+            match (Parse.line_number_from_loc grammar_msg, scanner_line) with
+            | Some gl, Some sl when sl < gl -> parse_error_outcome grammar_msg ~notes:[Printf.sprintf "the residual line-scanner (line %d) also rejects this source: %s" sl (String.concat "; " (List.map Diagnostic.to_string scanner_out.diagnostics))] | _ -> scanner_out)
+        | None -> if Diagnostic.has_error v2_out.diagnostics then v2_out else compile_source_grammar_miss_fallback ?purpose "PasCard: no grammar accepted this source" src)
+let compile_source ?config ?purpose ?(surface_version = V2) (src : string) = match surface_version with | V2 -> compile_source_v2 ?config ?purpose src | V1 -> compile_source_v1 ?config ?purpose src
 (** Parse [path] then compile via the v2 surface by default.
 
     I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
@@ -772,8 +729,7 @@ let compile_file ?config ?purpose ?(surface_version = V2) ?output_file (path : s
   | Ok src -> (
       match surface_version with
       | V2 ->
-          Canonical_v2.compile_source ?config ?purpose ~filename:path
-            ?output_file src
+          compile_source_v2 ?config ?purpose ~filename:path ?output_file src
       | V1 -> compile_source ?config ?purpose ~surface_version:V1 src)
 
 (** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), …), Accept))].

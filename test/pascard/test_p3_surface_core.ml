@@ -61,10 +61,6 @@ let contains ~needle haystack =
   in
   needle_length = 0 || search 0
 
-let parsed_program label source =
-  match Cabol_pascard.Parse.of_string source with
-  | Ok program -> program
-  | Error message -> assert_failure (label ^ " parse: " ^ message)
 
 let artifact_equal label expected actual =
   assert_equal ~msg:(label ^ ": UPLC program") expected.Arts.uplc_program
