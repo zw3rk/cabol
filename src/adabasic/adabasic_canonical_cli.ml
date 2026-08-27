@@ -32,7 +32,25 @@ let legacy_retire_message ~command =
      examples/adabasic/legacy/\n"
     command
 
-type surface_route = Canonical | Legacy_program
+type surface_route = Canonical | Narrowing | Legacy_program
+
+let line_is_noise line =
+  let trimmed = String.trim line in
+  trimmed = ""
+  || String.starts_with ~prefix:"'" trimmed
+  ||
+  let upper = String.uppercase_ascii trimmed in
+  String.starts_with ~prefix:"REM " upper || upper = "REM"
+
+let first_physical_token (source : string) =
+  source
+  |> String.split_on_char '\n'
+  |> List.find_map (fun line ->
+         if line_is_noise line then None
+         else
+           match String.split_on_char ' ' (String.trim line) with
+           | [] -> None
+           | token :: _ -> Some (String.uppercase_ascii token))
 
 let first_token_route (lines : Syntax.logical_line list) =
   let rec loop = function
@@ -43,12 +61,21 @@ let first_token_route (lines : Syntax.logical_line list) =
              Some Canonical
          | { Syntax.kind = Syntax.Keyword Syntax.Program; _ } :: _ ->
              Some Legacy_program
+         | { Syntax.kind = Syntax.Identifier token; _ } :: _
+           when String.equal (String.uppercase_ascii token) "PLUTUS"
+                || String.equal (String.uppercase_ascii token) "CONTEXT" ->
+             Some Narrowing
          | _ :: _ -> Some Legacy_program
          | _ -> loop rest)
   in
   loop lines
 
 let route_source ~filename source =
+  match first_physical_token source with
+  | Some ("PLUTUS" | "CONTEXT") -> Narrowing
+  | Some "CONTRACT" -> Canonical
+  | Some "PROGRAM" -> Legacy_program
+  | _ -> (
   match Syntax.lex ~filename source with
   | Ok lines -> (
       match first_token_route lines with
@@ -75,7 +102,7 @@ let route_source ~filename source =
                   | None -> probe (line_number + 1) rest)
              | Error _ -> Legacy_program)
       in
-      probe 1 physical_lines
+      probe 1 physical_lines)
 
 let located_purpose = function
   | Syntax_ast.Spending -> "SPENDING"
@@ -275,31 +302,6 @@ module R = Cabol_backend.Residual_sc_pred
 
 let family_residual_source name =
   match key name with
-  | "familyalwaysaccept" -> Some "PROGRAM X\nREQUIRE ALWAYS_ACCEPT\nACCEPT"
-  | "familyvestingclaim" ->
-      Some "PROGRAM X\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT"
-  | "familyvestingrefund" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER cust\nACCEPT"
-  | "familyvestingport" ->
-      Some
-        "PROGRAM X\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= \
-         DATUM_DEADLINE\nACCEPT"
-  | "familymultisigthreshold" ->
-      Some "PROGRAM X\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT"
-  | "vaults3residualsc" ->
-      Some
-        "PROGRAM X\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE \
-         VALUE_PAID_TO ben >= 40\nACCEPT"
-  | "vaults3cancel" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER cust\nACCEPT"
-  | "familyhelloowner" ->
-      Some "PROGRAM X\nREQUIRE REDEEMER_MESSAGE \"Hello, World!\"\nREQUIRE HAS_SIGNER owner\nACCEPT"
-  | "familyoneshotmint" ->
-      Some "PROGRAM X\nREQUIRE AUTHORITY auth-tx 1\nREQUIRE MINTS_ONE\nACCEPT"
-  | "familyhashlock" ->
-      Some
-        "PROGRAM X\nREQUIRE REDEEMER_SHA256 \
-         d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\nREQUIRE HAS_SIGNER \
-         buyer\nACCEPT"
-  | "familygiftsimple" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER ben\nACCEPT"
   | "sharedsigner" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER ben\nACCEPT"
   | "sharedvalidfrom" -> Some "PROGRAM X\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT"
   | "sharedpaidto" -> Some "PROGRAM X\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT"
@@ -367,6 +369,13 @@ let explain_source ~filename source = Basic_core_explain.explain_source ~filenam
 let compile_source ~filename source =
   match route_source ~filename source with
   | Legacy_program -> backend_error_outcome (legacy_retire_message ~command:"compile")
+  | Narrowing -> (
+      match RSS.try_compile source with
+      | Some out -> out
+      | None ->
+          backend_error_outcome
+            "adabasic compile: narrowing source did not compile (expected PLUTUS \
+             V3 WITH … END WITH)")
   | Canonical -> (
       match check_source ~filename source with
       | Error error -> check_error_outcome error
@@ -407,7 +416,7 @@ let eval_context_data (ctx : eval_context) =
 let eval_source ~filename source (ctx : eval_context) =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"eval")
-  | Canonical -> (
+  | Narrowing | Canonical -> (
       match compile_source ~filename source with
       | { artifacts = Some arts; diagnostics } when not (Cabol_backend.Diagnostic.has_error diagnostics) ->
           Ok (Eval_reference.evaluate_validator_with_data arts (eval_context_data ctx))
@@ -416,7 +425,7 @@ let eval_source ~filename source (ctx : eval_context) =
 let cost_source ~filename source _ctx =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"cost")
-  | Canonical -> (
+  | Narrowing | Canonical -> (
       if not (Residual.pluc_on_path ()) then
         Error "adabasic cost: pluc not found on PATH (enter nix develop shell)"
       else

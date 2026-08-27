@@ -151,7 +151,7 @@ let reject_legacy_program ~command ~filename source =
   | Adabasic_canonical_cli.Legacy_program ->
       prerr_string (Adabasic_canonical_cli.legacy_retire_message ~command);
       true
-  | Adabasic_canonical_cli.Canonical -> false
+  | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing -> false
 
 let cmd_parse path =
   match read_file path with

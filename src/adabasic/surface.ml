@@ -1641,6 +1641,10 @@ let rec build_for_body (body_lines : (int * string) list) ~line_no :
 
 let parse_program (src : string) : (program, parse_error) result =
   match Adabasic_canonical_cli.route_source ~filename:"<input>" src with
+  | Adabasic_canonical_cli.Narrowing ->
+      err 1
+        "narrowing sources use PLUTUS V3 WITH … END WITH and are not legacy \
+         PROGRAM programs"
   | Canonical -> (
       match Syntax_parser.parse ~filename:"<input>" src with
       | Ok contract ->
@@ -2431,13 +2435,33 @@ let compile_cardano_policy (legs : cardano_predicate list) :
           if signers = [] && deadline = None && paid = None then None
           else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
 
+let legacy_program_outcome ~line ~message =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
+          ~message:(Printf.sprintf "line %d: %s" line message)
+          ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic" ();
+      ];
+  }
+
 let parse_and_compile (src : string) : Compile.compile_outcome =
-  (match Residual_sc_surface.try_compile src with
-   | Some out -> out
-   | None -> (
   match Adabasic_canonical_cli.route_source ~filename:"<input>" src with
-  | Canonical -> Adabasic_canonical_cli.compile_source ~filename:"<input>" src
-  | Legacy_program -> (
+  | Adabasic_canonical_cli.Canonical ->
+      Adabasic_canonical_cli.compile_source ~filename:"<input>" src
+  | Adabasic_canonical_cli.Narrowing -> (
+      match Residual_sc_surface.try_compile src with
+      | Some out -> out
+      | None ->
+          legacy_program_outcome ~line:1
+            ~message:
+              "narrowing source did not compile (expected PLUTUS V3 WITH … END \
+               WITH)")
+  | Adabasic_canonical_cli.Legacy_program -> (
+  match Residual_sc_surface.try_compile src with
+  | Some out -> out
+  | None -> (
   let canonical_policy =
     match parse_program src with
     | Ok p -> (
@@ -2461,7 +2485,7 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
               ();
           ];
       }
-  | Ok p -> compile_program p))))
+  | Ok p -> compile_program p)))
 
 (** Teaching ScriptContext stand-in under which [parse_and_eval] observes the
     compiled artifact.

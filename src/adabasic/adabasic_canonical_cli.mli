@@ -6,7 +6,7 @@
 
 open Cabol_backend
 
-type surface_route = Canonical | Legacy_program
+type surface_route = Canonical | Narrowing | Legacy_program
 
 val route_source : filename:string -> string -> surface_route
 
