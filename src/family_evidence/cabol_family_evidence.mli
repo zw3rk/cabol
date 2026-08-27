@@ -567,3 +567,86 @@ module Publication_input_d3 : sig
     Cost_serialization_r4.Accepted.t array ->
     (Accepted.t, error) result
 end
+
+(** Closed invalid-route machine diagnostic for family publication routes. *)
+module Family_diagnostic_v1 : sig
+  type error_code =
+    | Invalid_schema
+    | Invalid_code
+    | Invalid_span
+    | Missing_field
+    | Unexpected_field
+
+  type error
+  val error_code : error -> error_code
+  val error_message : error -> string
+  val string_of_error_code : error_code -> string
+  val schema_id : string
+
+  type t
+  val of_json : Yojson.Basic.t -> (t, error) result
+  val to_json : t -> Yojson.Basic.t
+  val code : t -> Artifact_receipt_r2.Diagnostic_code.t
+  val span : t -> Artifact_receipt_r2.Span.t
+  val equal : t -> t -> bool
+  val encode_stderr : t -> string
+end
+
+(** R5 compares two sealed D3 publication inputs from independent runs of the
+    same route. It performs no I/O, execution, or cross-language comparison. *)
+module Reproducibility_r5 : sig
+  type error_code =
+    | Route_mismatch
+    | Generation_not_distinct
+    | Vector_cardinality_mismatch
+    | Vector_id_mismatch
+    | Artifact_mismatch
+    | Vector_semantics_mismatch
+    | R4_fact_mismatch
+
+  type error
+  val error_code : error -> error_code
+  val error_message : error -> string
+  val string_of_error_code : error_code -> string
+
+  module Reproducible : sig
+    type t
+    val first : t -> Publication_input_d3.Accepted.t
+    val second : t -> Publication_input_d3.Accepted.t
+    val sha256 : t -> Sha256_hex.t
+  end
+
+  val seal :
+    Publication_input_d3.Accepted.t ->
+    Publication_input_d3.Accepted.t ->
+    (Reproducible.t, error) result
+end
+
+(** Typed L4 census facts: closed JSON schema plus optional root binding. *)
+module L4_facts_v1 : sig
+  type error_code =
+    | Invalid_schema
+    | Invalid_root
+    | Invalid_diagnostic
+    | Missing_field
+    | Unexpected_field
+
+  type error
+  val error_code : error -> error_code
+  val error_message : error -> string
+  val string_of_error_code : error_code -> string
+  val schema_id : string
+
+  type t
+  val of_json : Yojson.Basic.t -> (t, error) result
+  val to_json : t -> Yojson.Basic.t
+  val publication_input_root : t -> Sha256_hex.t
+  val reproducibility_root : t -> Sha256_hex.t
+  val diagnostic : t -> Family_diagnostic_v1.t
+  val route_enrolled : t -> bool
+  val accepts_publication :
+    t ->
+    Publication_input_d3.Accepted.t ->
+    Reproducibility_r5.Reproducible.t ->
+    bool
+end

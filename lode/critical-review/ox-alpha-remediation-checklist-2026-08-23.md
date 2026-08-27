@@ -54,11 +54,13 @@ Status markers:
   (`ef53c149`). `eb6b1d14` corrects that first increment against the frozen
   law: every uncosted/unavailable cost or serialization state now requires and
   digest-binds a nonempty opaque reason; 13 focused R4 cases and all installed
-  opacity tests pass. R5 is paused for a product decision. The recommended
-  smallest contract compares two complete same-route runs, requires exactly
-  one accepted R4 fact per retained R3 vector, compares every fact except the
-  across-run generation, and returns an opaque reproducibility result without
-  publication or cross-language byte-equality claims. D1 now provides the
+  opacity tests pass. **R5 contract approved 2026-08-27** (D-R5): compare two
+  complete same-route runs, require exactly one accepted R4 fact per retained
+  R3 vector, compare every fact except the across-run generation, and return
+  an opaque reproducibility result without publication or cross-language
+  byte-equality claims. Substrate implementation lands in
+  `Reproducibility_r5`; real L4 cells still wait on route enrollment and
+  captured publication bundles. D1 now provides the
   sealed, non-executing manifest/path/argv planner over the closed R1 registry
   (`7efc46f5`). Its 58-case focused gate covers exact diagnostics, recursive
   inventory, stale snapshots, accepted-profile binding, one-time PATH
@@ -806,18 +808,16 @@ These rows cannot be implemented by assumption. The code and compatibility
 packets can be prepared first.
 
 - [ ] Remote URL and explicit permission to push the required refs (OX-C01).
-- [ ] R5 comparison contract. Recommendation: compare two complete same-route
-  runs, require exactly one accepted R4 fact per retained R3 vector, compare
-  all facts except the across-run generation, return opaque
+- [x] R5 comparison contract. **Approved 2026-08-27 (D-R5).** Compare two
+  complete same-route runs, require exactly one accepted R4 fact per retained
+  R3 vector, compare all facts except the across-run generation, return opaque
   `Reproducible.t`, and keep publication/cross-language equality out of R5
-  (OX-A07).
-- [ ] Family invalid-diagnostic observation protocol. Recommendation: add an
-  explicit machine-output mode whose invalid-route stdout is empty and whose
-  stderr is exactly one bounded `cabol.family.diagnostic/v1` JSON record plus
-  LF, with a closed schema for code and full start/end span. Bind that mode to
-  accepted route profiles and make D3 compare it with sealed R2 before
-  publication. Do not parse the current mixed human formats or add free-form
-  expected output to D1 (OX-A07).
+  (OX-A07). Substrate: `Reproducibility_r5` in `cabol_family_evidence`.
+- [x] Family invalid-diagnostic observation protocol. **Approved 2026-08-27
+  (D-DIAG).** Machine-output mode: invalid-route stdout empty; stderr exactly
+  one bounded `cabol.family.diagnostic/v1` JSON record plus LF, closed schema
+  for code and full start/end span. Substrate: `Family_diagnostic_v1`; FE
+  route binding and D3 comparison remain open (OX-A07).
 - [ ] Live-chain corpus authority: nominate a named Conway transaction and
   provide or authorize capture of its raw transaction, resolved input and
   reference UTxOs, slot/time, protocol parameters, and official-ledger

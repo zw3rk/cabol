@@ -2795,3 +2795,542 @@ module Publication_input_d3_internal = struct
 end
 
 module Publication_input_d3 = Publication_input_d3_internal
+
+module Family_diagnostic_v1_internal = struct
+  module R2 = Artifact_receipt_r2_internal
+
+  let schema_id = "cabol.family.diagnostic/v1"
+  let max_code_length = 64
+
+  type error_code =
+    | Invalid_schema
+    | Invalid_code
+    | Invalid_span
+    | Missing_field
+    | Unexpected_field
+
+  type diagnostic_error = {
+    diagnostic_code : error_code;
+    diagnostic_message : string;
+  }
+
+  type error = diagnostic_error
+
+  let error_code error = error.diagnostic_code
+  let error_message error = error.diagnostic_message
+
+  let string_of_error_code = function
+    | Invalid_schema -> "invalid-schema"
+    | Invalid_code -> "invalid-code"
+    | Invalid_span -> "invalid-span"
+    | Missing_field -> "missing-field"
+    | Unexpected_field -> "unexpected-field"
+
+  let diagnostic_error code message =
+    Error { diagnostic_code = code; diagnostic_message = message }
+
+  type t = {
+    diagnostic_code : R2.Diagnostic_code.t;
+    diagnostic_span : R2.Span.t;
+  }
+
+  let json_string_field obj key =
+    match obj with
+    | `Assoc fields -> (
+        match List.assoc_opt key fields with
+        | Some (`String value) -> Ok value
+        | Some _ -> diagnostic_error Invalid_schema (key ^ " must be a string")
+        | None -> diagnostic_error Missing_field ("missing " ^ key))
+    | _ -> diagnostic_error Invalid_schema "diagnostic must be a JSON object"
+
+  let json_int_field obj key =
+    match obj with
+    | `Assoc fields -> (
+        match List.assoc_opt key fields with
+        | Some (`Int value) when value >= 0 -> Ok value
+        | Some (`Int _) ->
+            diagnostic_error Invalid_span (key ^ " must be non-negative")
+        | Some _ -> diagnostic_error Invalid_schema (key ^ " must be an integer")
+        | None -> diagnostic_error Missing_field ("missing " ^ key))
+    | _ -> diagnostic_error Invalid_schema "diagnostic must be a JSON object"
+
+  let span_of_json obj =
+    let* line_start = json_int_field obj "line_start" in
+    let* column_start = json_int_field obj "column_start" in
+    let* line_end = json_int_field obj "line_end" in
+    let* column_end = json_int_field obj "column_end" in
+    if line_start < 1 || line_end < 1 then
+      diagnostic_error Invalid_span "line numbers must be at least 1"
+    else
+      match
+        R2.Span.make ~line_start ~column_start ~line_end ~column_end
+      with
+      | None -> diagnostic_error Invalid_span "diagnostic span is out of range"
+      | Some span -> Ok span
+
+  let of_json json =
+    match json with
+    | `Assoc fields -> (
+        let unexpected =
+          List.filter
+            (fun (key, _) ->
+              key <> "schema" && key <> "code" && key <> "span")
+            fields
+        in
+        if unexpected <> [] then
+          diagnostic_error Unexpected_field
+            "cabol.family.diagnostic/v1 accepts only schema, code, and span"
+        else
+          let* schema = json_string_field json "schema" in
+          if schema <> schema_id then
+            diagnostic_error Invalid_schema
+              "diagnostic schema must be cabol.family.diagnostic/v1"
+          else
+            let* code_text = json_string_field json "code" in
+            if code_text = "" || String.length code_text > max_code_length then
+              diagnostic_error Invalid_code
+                "diagnostic code must be nonempty and bounded"
+            else
+              match R2.Diagnostic_code.of_string code_text with
+              | None ->
+                  diagnostic_error Invalid_code
+                    "diagnostic code is not an accepted located code"
+              | Some code -> (
+                  match List.assoc_opt "span" fields with
+                  | Some span_json ->
+                      let* span = span_of_json span_json in
+                      Ok { diagnostic_code = code; diagnostic_span = span }
+                  | None ->
+                      diagnostic_error Missing_field "missing span"))
+    | _ -> diagnostic_error Invalid_schema "diagnostic must be a JSON object"
+
+  let span_to_json span =
+    `Assoc
+      [ ("line_start", `Int (R2.Span.line_start span));
+        ("column_start", `Int (R2.Span.column_start span));
+        ("line_end", `Int (R2.Span.line_end span));
+        ("column_end", `Int (R2.Span.column_end span)) ]
+
+  let to_json value =
+    `Assoc
+      [ ("schema", `String schema_id);
+        ("code", `String (R2.Diagnostic_code.to_string value.diagnostic_code));
+        ("span", span_to_json value.diagnostic_span) ]
+
+  let code value = value.diagnostic_code
+  let span value = value.diagnostic_span
+
+  let equal left right =
+    R2.Diagnostic_code.equal left.diagnostic_code right.diagnostic_code
+    && R2.Span.equal left.diagnostic_span right.diagnostic_span
+
+  let encode_stderr value =
+    (Yojson.Safe.to_string (to_json value)) ^ "\n"
+end
+
+module Family_diagnostic_v1 = Family_diagnostic_v1_internal
+
+module Reproducibility_r5_internal = struct
+  module D3 = Publication_input_d3_internal
+  module R2 = Artifact_receipt_r2_internal
+  module R3 = Retained_vector_r3_internal
+  module R4 = Cost_serialization_r4_internal
+
+  type error_code =
+    | Route_mismatch
+    | Generation_not_distinct
+    | Vector_cardinality_mismatch
+    | Vector_id_mismatch
+    | Artifact_mismatch
+    | Vector_semantics_mismatch
+    | R4_fact_mismatch
+
+  type r5_error = { r5_code : error_code; r5_message : string }
+  type error = r5_error
+
+  let error_code error = error.r5_code
+  let error_message error = error.r5_message
+
+  let string_of_error_code = function
+    | Route_mismatch -> "route-mismatch"
+    | Generation_not_distinct -> "generation-not-distinct"
+    | Vector_cardinality_mismatch -> "vector-cardinality-mismatch"
+    | Vector_id_mismatch -> "vector-id-mismatch"
+    | Artifact_mismatch -> "artifact-mismatch"
+    | Vector_semantics_mismatch -> "vector-semantics-mismatch"
+    | R4_fact_mismatch -> "r4-fact-mismatch"
+
+  let r5_error code message = Error { r5_code = code; r5_message = message }
+
+  let same_generation left right =
+    Sha256_hex.equal (R2.Generation.sha256 left) (R2.Generation.sha256 right)
+    && Bytes.equal
+         (R2.Generation.exact_bytes left)
+         (R2.Generation.exact_bytes right)
+
+  let same_file_content left right =
+    String.equal (R2.File_fact.path left) (R2.File_fact.path right)
+    && R2.File_fact.length left = R2.File_fact.length right
+    && Sha256_hex.equal (R2.File_fact.sha256 left) (R2.File_fact.sha256 right)
+
+  let same_optional_file left right =
+    match (left, right) with
+    | R2.File_absent, R2.File_absent -> true
+    | R2.File_present left_file, R2.File_present right_file ->
+        same_file_content left_file right_file
+    | _ -> false
+
+  let same_route left right =
+    Identity.equal
+      (Route_authority.identity (R2.Accepted.authority left))
+      (Route_authority.identity (R2.Accepted.authority right))
+
+  let same_invalid_source left right =
+    same_file_content
+      (R2.Invalid_source.file left)
+      (R2.Invalid_source.file right)
+    && R2.Diagnostic_code.equal
+         (R2.Invalid_source.diagnostic_code left)
+         (R2.Invalid_source.diagnostic_code right)
+    && R2.Span.equal
+         (R2.Invalid_source.diagnostic_span left)
+         (R2.Invalid_source.diagnostic_span right)
+
+  let same_r2_artifacts_excluding_generation left right =
+    same_route left right
+    && same_file_content (R2.Accepted.source left) (R2.Accepted.source right)
+    && same_invalid_source
+         (R2.Accepted.invalid_source left)
+         (R2.Accepted.invalid_source right)
+    && same_file_content
+         (R2.Accepted.pretty_uplc left)
+         (R2.Accepted.pretty_uplc right)
+    && same_file_content
+         (R2.Accepted.compact_uplc left)
+         (R2.Accepted.compact_uplc right)
+    && same_file_content
+         (R2.Accepted.source_map left)
+         (R2.Accepted.source_map right)
+    && same_file_content
+         (R2.Accepted.fingerprint left)
+         (R2.Accepted.fingerprint right)
+    && same_optional_file
+         (R2.Accepted.blueprint left)
+         (R2.Accepted.blueprint right)
+
+  let same_exact_payload left right =
+    R3.Vector_id.equal (R3.Exact_bytes.vector_id left)
+      (R3.Exact_bytes.vector_id right)
+    && R3.Exact_bytes.role left = R3.Exact_bytes.role right
+    && R3.Exact_bytes.length left = R3.Exact_bytes.length right
+    && Sha256_hex.equal (R3.Exact_bytes.sha256 left)
+         (R3.Exact_bytes.sha256 right)
+
+  let same_tool_semantics left right =
+    R3.Tool_name.equal (R3.Tool.name left) (R3.Tool.name right)
+    && (match R3.Tool.version left, R3.Tool.version right with
+        | None, None -> true
+        | Some left, Some right -> R3.Tool_version.equal left right
+        | _ -> false)
+    && R3.Tool.support left = R3.Tool.support right
+
+  let same_vector_semantics left right =
+    R3.Vector_id.equal (R3.Vector.id left) (R3.Vector.id right)
+    && Purpose.equal (R3.Vector.purpose left) (R3.Vector.purpose right)
+    && Route_profile_id.equal
+         (R3.Vector.route_profile_id left)
+         (R3.Vector.route_profile_id right)
+    && same_exact_payload (R3.Vector.input left) (R3.Vector.input right)
+    && same_exact_payload (R3.Vector.context left) (R3.Vector.context right)
+    && R3.Vector.expected left = R3.Vector.expected right
+    && R3.Vector.actual left = R3.Vector.actual right
+    && same_tool_semantics (R3.Vector.tool left) (R3.Vector.tool right)
+
+  let option_equal equal left right =
+    match (left, right) with
+    | None, None -> true
+    | Some left, Some right -> equal left right
+    | _ -> false
+
+  let same_tool_state left right =
+    R3.Tool_name.equal (R4.Tool.name left) (R4.Tool.name right)
+    && option_equal R3.Tool_version.equal (R4.Tool.version left)
+         (R4.Tool.version right)
+    && R4.Tool.state left = R4.Tool.state right
+
+  let same_serialization_semantics left right =
+    R4.Serialization.role left = R4.Serialization.role right
+    && R4.Serialization.state left = R4.Serialization.state right
+    && option_equal ( = ) (R4.Serialization.length left)
+         (R4.Serialization.length right)
+    && option_equal Sha256_hex.equal (R4.Serialization.sha256 left)
+         (R4.Serialization.sha256 right)
+    && option_equal R4.Reason.equal (R4.Serialization.reason left)
+         (R4.Serialization.reason right)
+    && same_tool_state (R4.Serialization.tool left)
+         (R4.Serialization.tool right)
+
+  let same_cost_semantics left right =
+    R4.Cost.state left = R4.Cost.state right
+    && option_equal R4.Natural.equal (R4.Cost.cpu left) (R4.Cost.cpu right)
+    && option_equal R4.Natural.equal (R4.Cost.memory left)
+         (R4.Cost.memory right)
+    && option_equal R4.Ledger_era.equal (R4.Cost.ledger_era left)
+         (R4.Cost.ledger_era right)
+    && option_equal Sha256_hex.equal (R4.Cost.cost_model_sha256 left)
+         (R4.Cost.cost_model_sha256 right)
+    && option_equal R4.Reason.equal (R4.Cost.reason left)
+         (R4.Cost.reason right)
+    && same_tool_state (R4.Cost.tool left) (R4.Cost.tool right)
+
+  let same_r4_semantics left right =
+    R3.Vector_id.equal
+      (R3.Vector.id (R4.Accepted.vector left))
+      (R3.Vector.id (R4.Accepted.vector right))
+    && same_cost_semantics (R4.Accepted.cost left) (R4.Accepted.cost right)
+    && same_serialization_semantics
+         (R4.Accepted.raw_flat left)
+         (R4.Accepted.raw_flat right)
+    && same_serialization_semantics
+         (R4.Accepted.validated_flat left)
+         (R4.Accepted.validated_flat right)
+    && same_serialization_semantics
+         (R4.Accepted.double_cbor left)
+         (R4.Accepted.double_cbor right)
+
+  let append_u64 buffer value =
+    let value = Int64.of_int value in
+    for index = 0 to 7 do
+      let shift = 56 - (8 * index) in
+      let byte = Int64.logand (Int64.shift_right_logical value shift) 0xffL in
+      Buffer.add_char buffer (Char.chr (Int64.to_int byte))
+    done
+
+  let append_part buffer tag value =
+    append_u64 buffer (String.length tag);
+    Buffer.add_string buffer tag;
+    append_u64 buffer (String.length value);
+    Buffer.add_string buffer value
+
+  let reproducibility_digest first second =
+    let buffer = Buffer.create 1024 in
+    Buffer.add_string buffer "cabol.family.reproducibility-r5/v1\000";
+    append_part buffer "first-publication-input-root"
+      (Sha256_hex.to_string (D3.Accepted.fact_root first));
+    append_part buffer "second-publication-input-root"
+      (Sha256_hex.to_string (D3.Accepted.fact_root second));
+    Option.get
+      (Sha256_hex.of_string
+         (Cabol_common.Sha256.hex_string (Buffer.contents buffer)))
+
+  type accepted = {
+    accepted_first : D3.Accepted.t;
+    accepted_second : D3.Accepted.t;
+    accepted_sha256 : Sha256_hex.t;
+  }
+
+  module Reproducible = struct
+    type t = accepted
+    let first value = value.accepted_first
+    let second value = value.accepted_second
+    let sha256 value = value.accepted_sha256
+  end
+
+  let seal first second =
+    let receipt_first = D3.Accepted.artifact_receipt first in
+    let receipt_second = D3.Accepted.artifact_receipt second in
+    if not (same_route receipt_first receipt_second) then
+      r5_error Route_mismatch
+        "R5 requires two publication inputs for the same accepted route"
+    else if
+      same_generation
+        (R2.Accepted.generation receipt_first)
+        (R2.Accepted.generation receipt_second)
+    then
+      r5_error Generation_not_distinct
+        "R5 requires two independent runs with distinct generations"
+    else if
+      not
+        (same_r2_artifacts_excluding_generation receipt_first receipt_second)
+    then
+      r5_error Artifact_mismatch
+        "artifact facts differ aside from the across-run generation"
+    else
+      let vectors_first = R3.Complete_set.vectors (D3.Accepted.retained_vectors first) in
+      let vectors_second =
+        R3.Complete_set.vectors (D3.Accepted.retained_vectors second)
+      in
+      if Array.length vectors_first <> Array.length vectors_second then
+        r5_error Vector_cardinality_mismatch
+          "the two publication inputs must retain the same vector cardinality"
+      else
+        let rec compare_vectors index =
+          if index = Array.length vectors_first then Ok ()
+          else
+            let left = vectors_first.(index) in
+            let right = vectors_second.(index) in
+            if
+              not
+                (R3.Vector_id.equal (R3.Vector.id left) (R3.Vector.id right))
+            then
+              r5_error Vector_id_mismatch
+                "retained vectors must appear in the same canonical order and IDs"
+            else if not (same_vector_semantics left right) then
+              r5_error Vector_semantics_mismatch
+                "retained vector semantics differ aside from generation"
+            else compare_vectors (index + 1)
+        in
+        match compare_vectors 0 with
+        | Error error -> Error error
+        | Ok () ->
+            let facts_first = D3.Accepted.r4_facts first in
+            let facts_second = D3.Accepted.r4_facts second in
+            if Array.length facts_first <> Array.length facts_second then
+              r5_error R4_fact_mismatch
+                "the two publication inputs must contain the same R4 cardinality"
+            else
+              let rec compare_facts index =
+                if index = Array.length facts_first then Ok ()
+                else
+                  let left = facts_first.(index) in
+                  let right = facts_second.(index) in
+                  if not (same_r4_semantics left right) then
+                    r5_error R4_fact_mismatch
+                      "R4 facts differ aside from generation"
+                  else compare_facts (index + 1)
+              in
+              match compare_facts 0 with
+              | Error error -> Error error
+              | Ok () ->
+                  Ok
+                    { accepted_first = first; accepted_second = second;
+                      accepted_sha256 = reproducibility_digest first second }
+end
+
+module Reproducibility_r5 = Reproducibility_r5_internal
+
+module L4_facts_v1_internal = struct
+  module D3 = Publication_input_d3_internal
+  module R5 = Reproducibility_r5_internal
+  module Diag = Family_diagnostic_v1_internal
+
+  let schema_id = "cabol.family.l4-facts/v1"
+
+  type error_code =
+    | Invalid_schema
+    | Invalid_root
+    | Invalid_diagnostic
+    | Missing_field
+    | Unexpected_field
+
+  type l4_error = { l4_code : error_code; l4_message : string }
+  type error = l4_error
+
+  let error_code error = error.l4_code
+  let error_message error = error.l4_message
+
+  let string_of_error_code = function
+    | Invalid_schema -> "invalid-schema"
+    | Invalid_root -> "invalid-root"
+    | Invalid_diagnostic -> "invalid-diagnostic"
+    | Missing_field -> "missing-field"
+    | Unexpected_field -> "unexpected-field"
+
+  let l4_error code message = Error { l4_code = code; l4_message = message }
+
+  type t = {
+    publication_input_root : Sha256_hex.t;
+    reproducibility_root : Sha256_hex.t;
+    diagnostic : Diag.t;
+    route_enrolled : bool;
+  }
+
+  let json_string_field obj key =
+    match obj with
+    | `Assoc fields -> (
+        match List.assoc_opt key fields with
+        | Some (`String value) -> Ok value
+        | Some _ -> l4_error Invalid_schema (key ^ " must be a string")
+        | None -> l4_error Missing_field ("missing " ^ key))
+    | _ -> l4_error Invalid_schema "l4 facts must be a JSON object"
+
+  let json_bool_field obj key =
+    match obj with
+    | `Assoc fields -> (
+        match List.assoc_opt key fields with
+        | Some (`Bool value) -> Ok value
+        | Some _ -> l4_error Invalid_schema (key ^ " must be a boolean")
+        | None -> l4_error Missing_field ("missing " ^ key))
+    | _ -> l4_error Invalid_schema "l4 facts must be a JSON object"
+
+  let parse_root text =
+    if String.length text <> 64 then l4_error Invalid_root "root must be 64 hex"
+    else
+      match Sha256_hex.of_string text with
+      | None -> l4_error Invalid_root "root must be lowercase hex sha256"
+      | Some value -> Ok value
+
+  let of_json json =
+    match json with
+    | `Assoc fields -> (
+        let allowed =
+          [ "schema"; "publication_input_root"; "reproducibility_root";
+            "diagnostic"; "route_enrolled" ]
+        in
+        let unexpected =
+          List.filter (fun (key, _) -> not (List.mem key allowed)) fields
+        in
+        if unexpected <> [] then
+          l4_error Unexpected_field
+            "cabol.family.l4-facts/v1 accepts only the closed publication fields"
+        else
+          let* schema = json_string_field json "schema" in
+          if schema <> schema_id then
+            l4_error Invalid_schema
+              "l4 facts schema must be cabol.family.l4-facts/v1"
+          else
+            let* publication_text = json_string_field json "publication_input_root" in
+            let* reproducibility_text =
+              json_string_field json "reproducibility_root"
+            in
+            let* route_enrolled = json_bool_field json "route_enrolled" in
+            let* publication_input_root = parse_root publication_text in
+            let* reproducibility_root = parse_root reproducibility_text in
+            match List.assoc_opt "diagnostic" fields with
+            | Some diagnostic_json -> (
+                match Diag.of_json diagnostic_json with
+                | Ok diagnostic ->
+                    Ok
+                      { publication_input_root; reproducibility_root;
+                        diagnostic; route_enrolled }
+                | Error error ->
+                    l4_error Invalid_diagnostic
+                      ("diagnostic: " ^ Diag.error_message error))
+            | None -> l4_error Missing_field "missing diagnostic")
+    | _ -> l4_error Invalid_schema "l4 facts must be a JSON object"
+
+  let to_json value =
+    `Assoc
+      [ ("schema", `String schema_id);
+        ("publication_input_root",
+         `String (Sha256_hex.to_string value.publication_input_root));
+        ("reproducibility_root",
+         `String (Sha256_hex.to_string value.reproducibility_root));
+        ("diagnostic", Diag.to_json value.diagnostic);
+        ("route_enrolled", `Bool value.route_enrolled) ]
+
+  let publication_input_root value = value.publication_input_root
+  let reproducibility_root value = value.reproducibility_root
+  let diagnostic value = value.diagnostic
+  let route_enrolled value = value.route_enrolled
+
+  let accepts_publication facts publication reproducibility =
+    Sha256_hex.equal
+      (D3.Accepted.fact_root publication)
+      facts.publication_input_root
+    && Sha256_hex.equal
+         (R5.Reproducible.sha256 reproducibility)
+         facts.reproducibility_root
+end
+
+module L4_facts_v1 = L4_facts_v1_internal

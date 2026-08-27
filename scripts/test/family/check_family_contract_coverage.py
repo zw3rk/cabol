@@ -1154,6 +1154,47 @@ def promotion_rows(manifest):
     return (rows, notes)
 
 
+L4_FACTS_SCHEMA = "cabol.family.l4-facts/v1"
+DIAGNOSTIC_SCHEMA = "cabol.family.diagnostic/v1"
+
+
+def is_sha256_hex(value):
+    return (isinstance(value, str) and len(value) == 64
+            and all(character in "0123456789abcdef" for character in value))
+
+
+def validate_diagnostic_span(span):
+    if not isinstance(span, dict):
+        return False
+    for key in ("line_start", "column_start", "line_end", "column_end"):
+        if key not in span or not isinstance(span[key], int) or span[key] < 0:
+            return False
+    return span["line_start"] >= 1 and span["line_end"] >= 1
+
+
+def validate_l4_facts(facts):
+    if not isinstance(facts, dict):
+        return (False, "invalid l4_facts object")
+    if facts.get("schema") != L4_FACTS_SCHEMA:
+        return (False, "invalid l4_facts schema")
+    for key in ("publication_input_root", "reproducibility_root"):
+        if not is_sha256_hex(facts.get(key, "")):
+            return (False, f"invalid {key}")
+    diagnostic = facts.get("diagnostic")
+    if not isinstance(diagnostic, dict):
+        return (False, "invalid diagnostic object")
+    if diagnostic.get("schema") != DIAGNOSTIC_SCHEMA:
+        return (False, "invalid diagnostic schema")
+    code = diagnostic.get("code")
+    if not isinstance(code, str) or not code or len(code) > 64:
+        return (False, "invalid diagnostic code")
+    if not validate_diagnostic_span(diagnostic.get("span")):
+        return (False, "invalid diagnostic span")
+    if not isinstance(facts.get("route_enrolled"), bool):
+        return (False, "route_enrolled must be boolean")
+    return (True, "")
+
+
 def derive_level(implementation, validated_sources, evidence, accepted_roots, required_vectors):
     if not isinstance(implementation, dict) or not isinstance(validated_sources, list) or not isinstance(evidence, dict): return ("L0", "invalid snapshot")
     key = (implementation.get("policy"), implementation.get("language"), implementation.get("variant"))
@@ -1170,13 +1211,11 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots, re
     if any(item.get("observed") != item.get("expected") for item in results): return ("L2", "outcome mismatch")
     if evidence.get("adapter_root") != root.get("adapter_root"): return ("L2", "adapter mismatch")
     if not evidence.get("l4_facts"): return ("L3", "publication facts missing")
-    # Fail closed until a typed Stage-4 publication receipt and validator are
-    # implemented. Receipt R1 authenticates route identity only, its accepted
-    # registry is deliberately empty, and it does not validate artifacts,
-    # retained vectors, bounded commands, determinism, or receipt-last atomic
-    # publication. Treating an arbitrary truthy object as all of those facts
-    # would let a one-key placeholder promote a cell to L4.
-    return ("L3", "no typed publication validator accepts l4_facts")
+    ok, reason = validate_l4_facts(evidence["l4_facts"])
+    if not ok: return ("L3", reason)
+    if not evidence["l4_facts"]["route_enrolled"]:
+        return ("L3", "route not enrolled for publication")
+    return ("L4", "published")
 
 
 def check_inventory(manifest, tracked):

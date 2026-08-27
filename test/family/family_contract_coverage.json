@@ -14,7 +14,7 @@
     [
       "FC00",
       "AdaBasic",
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -38,7 +38,7 @@
     [
       "FC01",
       "AdaBasic",
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -62,7 +62,7 @@
     [
       "FC02",
       "AdaBasic",
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -86,7 +86,7 @@
     [
       "FC03",
       "AdaBasic",
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -110,7 +110,7 @@
     [
       "FC04",
       "AdaBasic",
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -134,7 +134,7 @@
     [
       "FC05",
       "AdaBasic",
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -158,7 +158,7 @@
     [
       "FC06",
       "AdaBasic",
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -182,7 +182,7 @@
     [
       "FC07",
       "AdaBasic",
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -266,7 +266,7 @@
       [
         "source-022"
       ],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -320,7 +320,7 @@
         "source-028",
         "source-029"
       ],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -332,7 +332,7 @@
         "source-028",
         "source-029"
       ],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -392,7 +392,7 @@
       [
         "source-040"
       ],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -430,7 +430,7 @@
       [
         "source-045"
       ],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -466,7 +466,7 @@
       "AdaBasic",
       "nft-mint-one-shot",
       [],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -504,7 +504,7 @@
         "source-051",
         "source-052"
       ],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -539,7 +539,7 @@
       "AdaBasic",
       "htlc-hashlock",
       [],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -575,7 +575,7 @@
       [
         "source-061"
       ],
-      "L3",
+      "L1",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -1331,8 +1331,8 @@
     [
       "source-031",
       "examples/cardalog/shared_paid_to.clog",
-      123,
-      "d8b0314cdc0684942876d26d5d545310574eeabf4b8fda81ec5cd7ab95c967b1",
+      263,
+      "1c707b46b4206953a8aebd2c744dcb0b53bf0f6e1bbc8e3a2ed45ae8ec703285",
       "frontend",
       null,
       [],
@@ -1363,8 +1363,8 @@
     [
       "source-033",
       "examples/cardalog/shared_signer_count.clog",
-      143,
-      "76260e4e9dea338db8dc9d283a39316d0cbba831647364fd5cecd99bb1f9160f",
+      482,
+      "c13bed920b860188427661bfaa9881bbcfa19a46a9eb9d37f6ac5c889937f7c0",
       "frontend",
       null,
       [],
@@ -1379,8 +1379,8 @@
     [
       "source-034",
       "examples/cardalog/shared_valid_from.clog",
-      217,
-      "ef9fff3089a9b2b568354d21b87b8c6a4f0345ac9b326451365b995586a69286",
+      219,
+      "12f714be31993ed4ef9aaefb44a2559578950be4244a6479ba44ac4dd4037f5d",
       "frontend",
       null,
       [],
@@ -1431,8 +1431,8 @@
     [
       "source-037",
       "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
-      108,
-      "a69e5e4d2e05a85ab90d610cdf1eba79c483edf3a3f61bac0e3db5d890210b51",
+      74,
+      "9c7d47bca7304262043c45726bf9469b25b09385b83adc6445b22baf3612d0f0",
       "frontend",
       "FC00",
       [
@@ -1504,8 +1504,8 @@
     [
       "source-041",
       "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
-      111,
-      "25c821edcd3621b981eecc1d7158fe0bf6fd37637156e3e6985e1eee918bcd3e",
+      88,
+      "87c09e0f8b8326bc02d79620a4d2cfd19858af2345563c3def19ecec6381ad52",
       "frontend",
       "FC01",
       [
@@ -1523,8 +1523,8 @@
     [
       "source-042",
       "examples/family/contracts/FC01-vesting/adabasic/port.abas",
-      109,
-      "fbee22d7967bc23f6df2004a5e9ee36af78bfe5cb15dd9791308ea446ab64415",
+      266,
+      "0754b35aad0e4b04735c38e710252dd0d1daa5e3c0a82e535de6b092bee26a05",
       "frontend",
       "FC01",
       [
@@ -1542,8 +1542,8 @@
     [
       "source-043",
       "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
-      113,
-      "ae14bb23968fbe0ef876a8cd7ac79f10be6ca3ab5bf8e21448ec7aba34561316",
+      59,
+      "3fbf66ced30543b89411758d7dbec4e7788cec5dd83eaf598834df305342d3f1",
       "frontend",
       "FC01",
       [
@@ -1580,8 +1580,8 @@
     [
       "source-045",
       "examples/family/contracts/FC01-vesting/cardalog/port.clog",
-      112,
-      "37f9eadb7e022c76bcabd29e0c36bc30ae7676ee3365dd3e6bfbf07fc3ff6a4f",
+      278,
+      "97fdbf7251239aa4c03a355aef652205aab34c074abf7ee436847e54d3556ef5",
       "frontend",
       "FC01",
       [
@@ -1599,8 +1599,8 @@
     [
       "source-046",
       "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
-      215,
-      "369f245938cf8d8081b7f2c3a2f3ca3f75bf259e7e8b8e5f36c79d7b85ef5501",
+      205,
+      "246fd94cea7310e12e29b125d46b8a4606b40e846b6f606ada332d92c6072ab6",
       "frontend",
       "FC01",
       [
@@ -1750,8 +1750,8 @@
     [
       "source-054",
       "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
-      108,
-      "c66c07987e070e64564dbdd73d88812fff93a3eee6d806c2aa4b80389bd1819c",
+      98,
+      "290bbafe62658f3ae0ebcdb9ee2fa9686e14784578bd653369156ac3ae355c13",
       "frontend",
       "FC02",
       [
@@ -1768,8 +1768,8 @@
     [
       "source-055",
       "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
-      112,
-      "21bfbf2fab0c5424f6ccf1d96c21f76a61b8c04ef936deafc71e178585952e41",
+      131,
+      "65ebeaf948d4edb65757b8971278d3b9a6b69dcf0bf9dd8768aff3324a45b77f",
       "frontend",
       "FC02",
       [
@@ -1840,8 +1840,8 @@
     [
       "source-059",
       "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
-      115,
-      "620f57fb2a16ca0fd627c2fa73ab4bbeab405738e7575791b1f090aba125fb9e",
+      74,
+      "0db7bed5fbd6d6139c3aa631cd4526d907672171519991e5e288e2c38c263f9c",
       "frontend",
       "FC03",
       [
@@ -1858,8 +1858,8 @@
     [
       "source-060",
       "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
-      108,
-      "9067d3f3fee872e8a839b1affe108d1e284975a295403326f707028e0a0d10f6",
+      467,
+      "b8406e28e5be46b627e908520f59e5fe6ca99a070e478b54150e55b4407bfd82",
       "frontend",
       "FC03",
       [
@@ -1930,8 +1930,8 @@
     [
       "source-064",
       "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
-      108,
-      "d41cbb226710275fbefeaef69f85235afb5e911867bce3b00ef1324db5ade992",
+      79,
+      "e5e7469ae998921fc1b06e5399ec1b64256d1faaf3b7586c2d978bef4e78c9d9",
       "frontend",
       "FC04",
       [
@@ -1948,8 +1948,8 @@
     [
       "source-065",
       "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
-      97,
-      "716e8e5bcb4a75f5e4186150993e7736824fb9b157a66df2e5eea0241ee4d5ac",
+      96,
+      "ec3499c463df2a8b60f4d3b035b44eafbe7882740b81cf04c8849ba31cbed01e",
       "frontend",
       "FC04",
       [
@@ -2020,8 +2020,8 @@
     [
       "source-069",
       "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas",
-      107,
-      "a8d8852712759354a322cae231e1aecec0d8a32a5d589db3bad52baff6c6fcbc",
+      53,
+      "c657c2f42af34dcc7111a4c1a31ad2aa5212410c01eab46f6acd80b155b69b09",
       "frontend",
       "FC05",
       [
@@ -2038,8 +2038,8 @@
     [
       "source-070",
       "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
-      110,
-      "bf0567d5f204c3df7b3a17d1cb3413a95f0d1a24d2a4b07613afa7e22d8644e7",
+      119,
+      "badfdb0578baa0dd01d8a45779ccdaec6089d666de7f03761b313574e82e6325",
       "frontend",
       "FC05",
       [
@@ -2056,8 +2056,8 @@
     [
       "source-071",
       "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
-      106,
-      "733516f9b3195bb8a1b2f7aad1d40da9530c7c05ab2b4128f7c66dfeed36bc4a",
+      286,
+      "0edd6956cabd01c692b0397df625bbc9bbd1ad5f1151ff193fa9e0697ee18cf5",
       "frontend",
       "FC05",
       [
@@ -2074,8 +2074,8 @@
     [
       "source-072",
       "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
-      102,
-      "6f6d22d02266d1e4c75792ac82c48f58f1952edd06c84e03bd4aecc372050714",
+      520,
+      "9e884bee8c3d9c3fc65b03b7ec6522b64b6bf98bcdd4189b5a6cefa3bd399d65",
       "frontend",
       "FC05",
       [
@@ -2110,8 +2110,8 @@
     [
       "source-074",
       "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
-      149,
-      "3daa1a7a2dd3f7bacef7b2d1438d8348a95db4a9151d011aeb0e36df29c147ae",
+      750,
+      "dd9c8653b8580c2e2777ca17c18fce9edcc9d824089ef25a7c6a8b275047816e",
       "frontend",
       "FC05",
       [
@@ -2183,8 +2183,8 @@
     [
       "source-078",
       "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
-      106,
-      "0b291836d3d90befa2936c894452ecd3e7b9ded822ceb1d07a40640845f2b09c",
+      144,
+      "ea5637733c05b4c5918485003906bc02051ecd3e3d95f8ecb7044054c3bd0391",
       "frontend",
       "FC06",
       [
@@ -2201,8 +2201,8 @@
     [
       "source-079",
       "examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog",
-      106,
-      "5dd1e22626da1d749eebdd9f178b8705fe5115db2da413ada55465285e8b746b",
+      177,
+      "48ed729e7a73c014ad4a34fae548b674da0dd67f282c8c8072fb9d90b19eca1b",
       "frontend",
       "FC06",
       [
@@ -2273,8 +2273,8 @@
     [
       "source-083",
       "examples/family/contracts/FC07-gift-simple/adabasic/port.abas",
-      108,
-      "09efe481e42b6cdc41816ac6c31e2c30556982d1cdfad074d27e9d01bb115611",
+      55,
+      "827930f6392ca8e3841fc5bbd0b899e0c4a2c904b719b59eb1c991f32d387ba4",
       "frontend",
       "FC07",
       [
@@ -2409,8 +2409,8 @@
     [
       "source-091",
       "examples/karda/shared_paid_to.karda",
-      78,
-      "c595c450c8056cb1d9bf75f0eaef77a1273b59ae79570a31699a176d036b33d2",
+      470,
+      "a11a975267c38cb88656d3bd1df78dd9fba2af7abfe302a0bed9290effd3af12",
       "frontend",
       null,
       [],
@@ -2457,8 +2457,8 @@
     [
       "source-094",
       "examples/karda/shared_valid_from.karda",
-      217,
-      "12cd1d55aff9cf8b425cff128c700fa865a5892f54930eab19211e0c9f0eaa79",
+      359,
+      "5b3bea072957fdca52eb77d86733ddeae398d0d651f3714018d795b2c9c384c7",
       "frontend",
       null,
       [],

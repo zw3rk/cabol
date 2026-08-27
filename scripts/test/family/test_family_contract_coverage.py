@@ -260,7 +260,25 @@ class CensusTests(unittest.TestCase):
             implementation, [], evidence,
             {("FC00", "PasCard", "always-accept"): root}, [])
         self.assertEqual(level, "L3")
-        self.assertIn("typed publication validator", reason)
+        self.assertIn("invalid l4_facts schema", reason)
+        evidence["l4_facts"] = {
+            "schema": law.L4_FACTS_SCHEMA,
+            "publication_input_root": "c" * 64,
+            "reproducibility_root": "d" * 64,
+            "route_enrolled": False,
+            "diagnostic": {
+                "schema": law.DIAGNOSTIC_SCHEMA,
+                "code": "PASC-E1001",
+                "span": {"line_start": 1, "column_start": 0,
+                         "line_end": 1, "column_end": 1},
+            },
+        }
+        level, reason = law.derive_level(
+            implementation, [], evidence,
+            {("FC00", "PasCard", "always-accept"): root},
+            [{"id": "x", "expected": "accept"}])
+        self.assertEqual(level, "L3")
+        self.assertIn("route not enrolled", reason)
         manifest_path = law.MANIFEST
         original = manifest_path.read_bytes()
         try:

@@ -1072,7 +1072,17 @@ let test_cells_accepted_by_the_language_grammar _ =
         Result.is_ok (Cabol_pascard.Parse.of_string src)
         || Result.is_ok (Cabol_pascard.Canonical_v2.parse ~filename:"<input>" src)
     | "karda" -> Result.is_ok (Cabol_karda.Syntax.parse src)
-    | "adabasic" -> Result.is_ok (Cabol_adabasic.Surface.parse_program src)
+    | "adabasic" -> (
+        match Cabol_adabasic.Adabasic_canonical_cli.route_source ~filename:"<input>" src with
+        | Narrowing -> (
+            match Cabol_adabasic.Residual_sc_surface.try_compile src with
+            | Some _ -> true
+            | None -> false)
+        | Canonical -> (
+            match Cabol_adabasic.Adabasic_canonical_cli.check_source ~filename:"<input>" src with
+            | Ok _ -> true
+            | Error _ -> false)
+        | Legacy_program -> Result.is_ok (Cabol_adabasic.Surface.parse_program src))
     | "cardalog" -> (
         match Cabol_cardalog.Surface.parse src with
         | Error _ -> false
