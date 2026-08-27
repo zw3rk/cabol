@@ -568,3 +568,6 @@ let measure_data compiled data =
       | Unsupported _ -> Cost_unavailable "accepting cost only; runtime was Unsupported"
     in
     Ok { evidence; runtime_verdict; execution_cost; sizes })
+
+let compile_outcome compiled =
+  { Compile.artifacts = Some compiled.artifacts; diagnostics = [] }

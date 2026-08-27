@@ -20,15 +20,12 @@
     ]}
 
     Reads a [.abas]/[.txt] file or stdin. [compile] writes the UPLC text (or
-    [.uplc.map] sidecar with [--source-map]) and prints a short residual
-    summary line when the program is a residual sum. [cost] measures ledger
-    execution units via [pluc --costs-stdout] (requires pluc on PATH).
-    [explain] emits a checked-Core structural walk for canonical CONTRACT
-    input and preserves the prose BasicIR walk for legacy PROGRAM input;
-    [format] pretty-prints the parsed surface back to canonical keyword form
-    (ABAS-0 formatter round-trip). Both parse the source before lowering;
-    legacy parse errors retain the [line N:] form, while located-syntax errors
-    include filename, line, and column. *)
+    [.uplc.map] sidecar with [--source-map]) through the canonical CONTRACT
+    parser and checker. [cost] measures ledger execution units via
+    [pluc --costs-stdout] (requires pluc on PATH).
+    [explain] emits a checked-Core structural walk. [format] pretty-prints
+    the parsed CONTRACT surface. Legacy [PROGRAM] input is rejected with a
+    migration diagnostic. *)
 
 open Cabol_adabasic
 open Cabol_backend
@@ -47,7 +44,7 @@ let usage () =
       "  adabasic contract cost FILE.abas --validator VALIDATOR [policy flags] [live-context flags]";
       "  adabasic contract format FILE.abas";
       "  adabasic contract explain FILE.abas --validator VALIDATOR [policy flags]";
-      "  adabasic program compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual]";
+      "  adabasic program compile FILE.abas …  (alias for compile)";
       "  adabasic compile-contract FILE.abas --validator Vesting --beneficiary-hex HEX --deadline INTEGER -o OUT.uplc [--emit-flat]";
       "  adabasic compile-contract FILE.abas --validator Claim --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc [--emit-flat]";
       "  adabasic compile-contract FILE.abas --validator Cancel --custodian-hex HEX -o OUT.uplc [--emit-flat]";
@@ -62,7 +59,7 @@ let usage () =
       "  adabasic format FILE.abas";
       "  adabasic version";
       "  adabasic help";
-      "  existing generic commands retain compatibility behavior during migration (compile, compile-contract, check, format, explain, eval, cost).";
+      "  existing generic commands use the canonical CONTRACT route (compile, compile-contract, check, format, explain, eval, cost).";
       "  compile --mode filters by residual-honesty mode: host or residual." ]
 
 let print_diagnostics (diags : Diagnostic.t list) =
@@ -149,204 +146,57 @@ let cmd_version () =
   print_endline version_string;
   0
 
-(** Print a teaching summary of a parsed program: name, purpose, body kind. *)
-let body_kind (s : Basic_ir.stmt) : string =
-  match s with
-  | Accept -> "accept"
-  | Reject _ -> "reject"
-  | Dim _ -> "dim"
-  | Require _ -> "require"
-  | Require_cardano _ -> "require-cardano"
-  | If_then _ -> "if"
-  | Evaluate _ -> "evaluate"
-  | For_each _ -> "for"
-  | Residual_sum _ -> "residual-sum"
-  | Residual_for _ -> "residual-for"
-  | Map_dim _ -> "map"
-  | Residual_map_sum _ -> "residual-map-sum"
-  | Tx_output_dim _ -> "tx-outputs"
-  | Residual_tx_outputs _ -> "residual-tx-outputs"
-  | Residual_sc_outputs_foreach _ -> "residual-sc-outputs-foreach"
-
-let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
-  match p with
-  | None -> "None (default Spending at compile)"
-  | Some purp -> "Some " ^ Cabol_kernel.Script_context.purpose_to_string purp
-
-type cli_surface_route = Located_syntax | Legacy_surface
-
-let first_token_route (lines : Syntax.logical_line list) =
-  let rec loop = function
-    | [] -> None
-    | line :: rest ->
-        (match Syntax.logical_tokens line with
-         | { Syntax.kind = Syntax.Keyword Syntax.Contract; _ } :: _ ->
-             Some Located_syntax
-         | _ :: _ -> Some Legacy_surface
-         | _ -> loop rest)
-  in
-  loop lines
-
-(** Select the public parse/format surface from the first located token.
-
-    The full lex normally supplies the decision.  On a lexical error, probe
-    physical lines through the same lexer up to the error position so a
-    malformed CONTRACT still receives the located parser diagnostic instead
-    of being misreported by the legacy PROGRAM scanner. *)
-let cli_surface_route ~filename source =
-  match Syntax.lex ~filename source with
-  | Ok lines ->
-      (match first_token_route lines with
-       | Some route -> route
-       | None -> Legacy_surface)
-  | Error lexical_error ->
-      let physical_lines = String.split_on_char '\n' source in
-      let rec probe line_number = function
-        | [] -> Legacy_surface
-        | line :: rest ->
-            let probe_line =
-              if line_number = lexical_error.span.start.line then
-                let length =
-                  min (String.length line)
-                    (max 0 (lexical_error.span.start.column - 1))
-                in
-                String.sub line 0 length
-              else line
-            in
-            (match Syntax.lex ~filename probe_line with
-             | Ok lines ->
-                 (match first_token_route lines with
-                  | Some route -> route
-                  | None -> probe (line_number + 1) rest)
-             | Error _ -> Legacy_surface)
-      in
-      probe 1 physical_lines
-
-let reject_contract_for_legacy_command ~command ~filename source =
-  match cli_surface_route ~filename source with
-  | Located_syntax ->
-      Printf.eprintf
-        "[ABAS-CLI-CONTRACT-ROUTE] adabasic %s is the legacy PROGRAM route; for canonical CONTRACT input, use: adabasic compile-contract FILE.abas --validator ...\n"
-        command;
+let reject_legacy_program ~command ~filename source =
+  match Adabasic_canonical_cli.route_source ~filename source with
+  | Adabasic_canonical_cli.Legacy_program ->
+      prerr_string (Adabasic_canonical_cli.legacy_retire_message ~command);
       true
-  | Legacy_surface -> false
-
-let located_purpose = function
-  | Syntax_ast.Spending -> "SPENDING"
-  | Syntax_ast.Minting -> "MINTING"
-  | Syntax_ast.Certifying -> "CERTIFYING"
-  | Syntax_ast.Rewarding -> "REWARDING"
-  | Syntax_ast.Voting -> "VOTING"
-  | Syntax_ast.Proposing -> "PROPOSING"
-  | Syntax_ast.Unsupported_purpose identifier -> identifier.spelling
-
-let located_target (program : Syntax_ast.program) =
-  match program.target with
-  | Some target -> target.spelling
-  | None -> "<none>"
-
-let print_located_parse_summary (program : Syntax_ast.program) =
-  Printf.printf "contract: %s\n" program.envelope.name.spelling;
-  Printf.printf "target: %s\n" (located_target program);
-  Printf.printf "validators: %d\n" (List.length program.validators);
-  List.iteri
-    (fun index (validator : Syntax_ast.validator) ->
-      Printf.printf "validator %d: %s (purpose: %s, body items: %d)\n"
-        (index + 1) validator.name.spelling (located_purpose validator.purpose)
-        (List.length validator.items))
-    program.validators
+  | Adabasic_canonical_cli.Canonical -> false
 
 let cmd_parse path =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
+  | Ok src when reject_legacy_program ~command:"parse" ~filename:path src -> 1
   | Ok src -> (
-      match cli_surface_route ~filename:path src with
-      | Located_syntax ->
-          (match Syntax_parser.parse ~filename:path src with
-           | Error error ->
-               prerr_endline (Syntax_parser.error_to_string error);
-               1
-           | Ok program ->
-               print_located_parse_summary program;
-               0)
-      | Legacy_surface ->
-          (match Surface.parse_program src with
-           | Error { line; message } ->
-               prerr_endline (Printf.sprintf "line %d: %s" line message);
-               1
-           | Ok prog ->
-               Printf.printf "name: %s\n" prog.name;
-               Printf.printf "params: [%s]\n" (String.concat ", " prog.params);
-               Printf.printf "purpose: %s\n" (purpose_kind prog.purpose);
-               Printf.printf "body: %s\n" (body_kind prog.body);
-               0))
+      match Syntax_parser.parse ~filename:path src with
+      | Error error ->
+          prerr_endline (Syntax_parser.error_to_string error);
+          1
+      | Ok program ->
+          print_string (Adabasic_canonical_cli.parse_summary program);
+          0)
 
-(** Parse + explain: route canonical CONTRACT through checked BasicCore and
-    preserve the legacy PROGRAM BasicIR walk.
-
-    Dossier §18/§23 make [explain] a {e central product feature}, not docs
-    polish: canonical input lists typed declarations and the structural
-    checked statement tree. Canonical failures use the located
-    [Syntax.error_to_string] form; legacy diagnostics remain unchanged. *)
 let cmd_explain path =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
+  | Ok src when reject_legacy_program ~command:"explain" ~filename:path src -> 1
   | Ok src -> (
-      match cli_surface_route ~filename:path src with
-      | Located_syntax ->
-          (match Basic_core_explain.explain_source ~filename:path src with
-           | Error error ->
-               prerr_endline (Syntax.error_to_string error);
-               1
-           | Ok explanation ->
-               print_string explanation;
-               0)
-      | Legacy_surface ->
-          (match Surface.parse_program src with
-           | Error { line; message } ->
-               prerr_endline (Printf.sprintf "line %d: %s" line message);
-               1
-           | Ok prog -> (
-               match Basic_ir.explain prog with
-               | Error m ->
-                   prerr_endline ("adabasic explain: " ^ m);
-                   1
-               | Ok lines -> List.iter print_endline lines; 0)))
+      match Adabasic_canonical_cli.explain_source ~filename:path src with
+      | Error error ->
+          prerr_endline (Syntax.error_to_string error);
+          1
+      | Ok explanation ->
+          print_string explanation;
+          0)
 
-(** Parse + format: pretty-print the surface back to canonical keyword form
-    (ABAS-0 formatter).
-
-    The formatter round-trips: a pretty-printed program re-parses to the same
-    shape (tested in the OUnit corpus). A parse failure is reported with a
-    [line N:] prefix for the legacy surface and with a located diagnostic for
-    the located syntax. Exit 0 on printed output, 1 on parse error. *)
 let cmd_format path =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
+  | Ok src when reject_legacy_program ~command:"format" ~filename:path src -> 1
   | Ok src -> (
-      match cli_surface_route ~filename:path src with
-      | Located_syntax ->
-          (match Syntax_parser.parse ~filename:path src with
-           | Error error ->
-               prerr_endline (Syntax_parser.error_to_string error);
-               1
-           | Ok program ->
-               print_string (Syntax_format.format program);
-               0)
-      | Legacy_surface ->
-          (match Surface.parse_program src with
-           | Error { line; message } ->
-               prerr_endline (Printf.sprintf "line %d: %s" line message);
-               1
-           | Ok prog ->
-               print_string (Surface.pretty prog);
-               0))
+      match Adabasic_canonical_cli.format_source ~filename:path src with
+      | Error error ->
+          prerr_endline (Syntax_parser.error_to_string error);
+          1
+      | Ok formatted ->
+          print_string formatted;
+          0)
 
 (** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
     When [~blueprint], emit one [Adabasic.blueprint_stub_json] line on stdout
@@ -365,9 +215,9 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok src when reject_contract_for_legacy_command ~command ~filename:path src -> 1
+  | Ok src when reject_legacy_program ~command ~filename:path src -> 1
   | Ok src ->
-      let out = Surface.parse_and_compile src in
+      let out = Adabasic_canonical_cli.compile_source ~filename:path src in
       let emit_blueprint () =
         if blueprint then
           match Adabasic.blueprint_stub_json ~title:(Filename.basename path) out
@@ -451,25 +301,16 @@ let cmd_check path =
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok src when reject_contract_for_legacy_command ~command:"check" ~filename:path src -> 1
-  | Ok src ->
-      let out = Surface.parse_and_compile src in
-      if Diagnostic.has_error out.diagnostics then (
-        prerr_endline (Printf.sprintf "fail: %s" path);
-        print_diagnostics out.diagnostics;
-        1)
-      else
-        match out.artifacts with
-        | None ->
-            prerr_endline (Printf.sprintf "fail: %s" path);
-            prerr_endline
-              "adabasic check: no artifacts without Error diagnostics (internal)";
-            print_diagnostics out.diagnostics;
-            1
-        | Some _ ->
-            print_endline (Printf.sprintf "ok: %s" path);
-            print_diagnostics out.diagnostics;
-            0
+  | Ok src when reject_legacy_program ~command:"check" ~filename:path src -> 1
+  | Ok src -> (
+      match Adabasic_canonical_cli.check_source ~filename:path src with
+      | Error error ->
+          prerr_endline (Printf.sprintf "fail: %s" path);
+          prerr_endline (Syntax.error_to_string error);
+          1
+      | Ok _ ->
+          print_endline (Printf.sprintf "ok: %s" path);
+          0)
 
 (** Eval: parse + compile + run [Eval_reference] over the compiled artifact.
 
@@ -526,26 +367,23 @@ let cmd_eval path ctx_args =
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok src when reject_contract_for_legacy_command ~command:"eval" ~filename:path src -> 2
+  | Ok src when reject_legacy_program ~command:"eval" ~filename:path src -> 2
   | Ok src -> (
       match parse_ctx Surface.default_eval_context ctx_args with
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok ctx ->
-          let out = Surface.parse_and_compile src in
+      | Ok ctx -> (
+          let out = Adabasic_canonical_cli.compile_source ~filename:path src in
           if Diagnostic.has_error out.diagnostics then (
             print_diagnostics out.diagnostics;
             1)
           else
             match out.artifacts with
             | None ->
-                prerr_endline
-                  "adabasic eval: no artifacts without Error diagnostics \
-                   (internal)";
-                print_diagnostics out.diagnostics;
+                prerr_endline "adabasic eval: compile produced no artifacts";
                 1
-            | Some arts ->
+            | Some arts -> (
                 let ev =
                   Eval_reference.evaluate_validator_with_data arts
                     (Surface.eval_context_data ctx)
@@ -558,7 +396,7 @@ let cmd_eval path ctx_args =
                   (mode_label arts);
                 if Eval_reference.is_unit_success ev then 0
                 else if Eval_reference.is_failure ev then 2
-                else 3)
+                else 3)))
 
 (** Cost: parse + compile + measure ledger cost via [pluc --costs-stdout].
 
@@ -570,34 +408,23 @@ let cmd_cost path =
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok src when reject_contract_for_legacy_command ~command:"cost" ~filename:path src -> 1
-  | Ok src ->
-      let out = Surface.parse_and_compile src in
-      if Diagnostic.has_error out.diagnostics then (
-        print_diagnostics out.diagnostics;
-        1)
-      else
-        match out.artifacts with
-        | None ->
-            prerr_endline
-              "adabasic cost: no artifacts without Error diagnostics (internal)";
-            print_diagnostics out.diagnostics;
-            1
-        | Some arts -> (
-            if not (Residual.pluc_on_path ()) then (
-              prerr_endline "adabasic cost: pluc not found on PATH (enter nix develop shell)";
-              1)
-            else
-              match Residual.pluc_cost_of_outcome out with
-              | Error msg ->
-                  prerr_endline ("adabasic cost: " ^ msg);
-                  1
-              | Ok { cpu; mem } ->
-                  let cpu_s = match cpu with Some n -> string_of_int n | None -> "?" in
-                  let mem_s = match mem with Some n -> string_of_int n | None -> "?" in
-                  Printf.printf "cost: cpu=%s mem=%s (mode=%s stamp=%s)\n"
-                    cpu_s mem_s (mode_label arts) (mode_stamp arts);
-                  0)
+  | Ok src when reject_legacy_program ~command:"cost" ~filename:path src -> 1
+  | Ok src -> (
+      match
+        Adabasic_canonical_cli.cost_source ~filename:path src
+          Surface.default_eval_context
+      with
+      | Error msg ->
+          prerr_endline ("adabasic cost: " ^ msg);
+          1
+      | Ok (cpu, mem) ->
+          let out = Adabasic_canonical_cli.compile_source ~filename:path src in
+          let arts = Option.get out.artifacts in
+          let cpu_s = match cpu with Some n -> string_of_int n | None -> "?" in
+          let mem_s = match mem with Some n -> string_of_int n | None -> "?" in
+          Printf.printf "cost: cpu=%s mem=%s (mode=%s stamp=%s)\n" cpu_s mem_s
+            (mode_label arts) (mode_stamp arts);
+          0)
 
 (** Parse [compile FILE [-o OUT] [--source-map] [--blueprint] [--mode=HOST|RESIDUAL]].
 
@@ -700,6 +527,12 @@ let main () =
       Adabasic_contract_cli.run ~operation:Adabasic_contract_cli.Format rest
   | _ :: "contract" :: "explain" :: rest ->
       Adabasic_contract_cli.run ~operation:Adabasic_contract_cli.Explain rest
+  | _ :: "program" :: "parse" :: path :: [] -> cmd_parse path
+  | _ :: "program" :: "explain" :: path :: [] -> cmd_explain path
+  | _ :: "program" :: "format" :: path :: [] -> cmd_format path
+  | _ :: "program" :: "check" :: path :: [] -> cmd_check path
+  | _ :: "program" :: "eval" :: path :: rest -> cmd_eval path rest
+  | _ :: "program" :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "program" :: "compile" :: rest ->
       run_legacy_compile ~command:"program compile" rest
   | _ :: "compile" :: rest -> run_legacy_compile ~command:"compile" rest

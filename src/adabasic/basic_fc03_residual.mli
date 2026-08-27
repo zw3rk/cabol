@@ -75,6 +75,8 @@ val compile_source :
   filename:string -> source:string -> signer_a:bytes -> signer_b:bytes ->
   signer_c:bytes -> (compiled, error) result
 
+val compile_outcome : compiled -> Cabol_backend.Compile.compile_outcome
+
 val artifact_evidence : compiled -> evidence
 val output_artifacts :
   ?emit_flat:bool -> compiled -> (output_artifacts, string) result

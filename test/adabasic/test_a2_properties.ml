@@ -321,192 +321,48 @@ let protected_fragments source =
   in
   scan 0 true []
 
-let source_map_segment_count map_text =
-  let json =
-    try Yojson.Safe.from_string (String.trim map_text)
-    with Yojson.Json_error message ->
-      assert_failure ("source-map JSON is invalid: " ^ message)
-  in
-  let field name =
-    match json with
-    | `Assoc fields ->
-        (match List.assoc_opt name fields with
-         | Some value -> value
-         | None -> assert_failure ("source-map field is missing: " ^ name))
-    | _ -> assert_failure "source-map root is not an object"
-  in
-  (match field "version" with
-   | `Int 3 | `Intlit "3" -> ()
-   | _ -> assert_failure "source-map version is not integer 3");
-  let mappings =
-    match field "mappings" with
-    | `String value -> value
-    | _ -> assert_failure "source-map mappings is not a string"
-  in
-  let raw_segments =
-    mappings |> String.split_on_char ';'
-    |> List.fold_left
-         (fun acc line ->
-           List.fold_left
-             (fun acc segment ->
-               if String.trim segment = "" then acc else segment :: acc)
-             acc (String.split_on_char ',' line))
-         []
-  in
-  assert_bool "source-map has non-empty encoded mapping segments"
-    (raw_segments <> []);
-  let decoded =
-    match
-      Cabol_backend.Source_map_v3.decode
-        ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty map_text
-    with
-    | Ok decoded -> decoded
-    | Error error ->
-        assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
-  in
-  assert_bool "source-map decoder found mapping segments"
-    (decoded.stats.segment_count > 0);
-  decoded.stats.segment_count
+let legacy_retire_message command =
+  Printf.sprintf
+    "[ABAS-CLI-LEGACY-RETIRE] adabasic %s: legacy PROGRAM surface is retired; \
+     migrate to CONTRACT … END CONTRACT (model: \
+     examples/adabasic/identity/vesting_fc01.abas) or archive under \
+     examples/adabasic/legacy/\n"
+    command
 
 let test_program_route_and_anti_template _ =
-  let source_text = read sample in
-  (match Surface.parse_program source_text with
-   | Error { line; message } ->
-       assert_failure (Printf.sprintf "sample line %d: %s" line message)
-   | Ok program ->
-       assert_equal "StructuredPropertyGate" program.name);
+  (match Syntax_parser.parse ~filename:sample (read sample) with
+   | Error error -> assert_failure (Syntax.error_to_string error)
+   | Ok program -> assert_equal "StructuredPropertyGate" program.envelope.name.spelling);
   with_temp_dir "adabasic-a2-route-" (fun directory ->
-    let first = Filename.concat directory "first.uplc" in
-    let second = Filename.concat directory "second.uplc" in
-    let first_result =
+    let examples_dir = Filename.dirname (Filename.dirname sample) in
+    let compile_target = Filename.concat examples_dir "shared_signer.abas" in
+    let output = Filename.concat directory "shared_signer.uplc" in
+    let compile_result =
       run_cli ~directory
-        [ "program"; "compile"; sample; "-o"; first; "--source-map" ]
+        [ "compile"; compile_target; "-o"; output; "--source-map" ]
     in
-    assert_equal ~msg:first_result.stderr 0 first_result.status;
-    assert_bool "PROGRAM compile reports host-fold route"
-      (contains first_result.stdout "mode=host-fold");
-    assert_bool "PROGRAM compile did not enter a canonical FC route"
-      (not (contains first_result.stdout "FC01")
-       && not (contains first_result.stdout "FC03")
-       && not (contains first_result.stdout "FC05"));
-    let first_uplc = read first in
-    let first_map = read (first ^ ".map") in
-    let first_uplc_trimmed = String.trim first_uplc in
-    let first_map_trimmed = String.trim first_map in
-    assert_bool "PROGRAM UPLC is not empty"
-      (first_uplc_trimmed <> "");
-    assert_bool "PROGRAM compile emits a real UPLC program"
-      (String.starts_with ~prefix:"(program " first_uplc_trimmed);
-    assert_bool "PROGRAM source map is not empty" (first_map_trimmed <> "");
-    let first_segments = source_map_segment_count first_map in
-    assert_bool "PROGRAM source map has decoded segments" (first_segments > 0);
-    let function_variant =
-      pipe_replace "FUNCTION Add(left, right) = left + right"
-        "fUnCtIoN Add(left, right) = left + right" source_text
-    in
-    let function_variant_path =
-      Filename.concat directory "function-variant.abas"
-    in
-    let function_variant_uplc_path =
-      Filename.concat directory "function-variant.uplc"
-    in
-    write function_variant_path function_variant;
-    let function_variant_result =
-      run_cli ~directory
-        [ "program"; "compile"; function_variant_path; "-o";
-          function_variant_uplc_path; "--source-map" ]
-    in
-    assert_equal ~msg:function_variant_result.stderr 0
-      function_variant_result.status;
-    assert_bool "FUNCTION case variant reports host-fold route"
-      (contains function_variant_result.stdout "mode=host-fold");
-    assert_bool "FUNCTION case variant did not enter a canonical FC route"
-      (not (contains function_variant_result.stdout "FC01")
-       && not (contains function_variant_result.stdout "FC03")
-       && not (contains function_variant_result.stdout "FC05"));
-    let function_variant_uplc = read function_variant_uplc_path in
-    let function_variant_map = read (function_variant_uplc_path ^ ".map") in
-    let function_variant_uplc_trimmed = String.trim function_variant_uplc in
-    let function_variant_map_trimmed = String.trim function_variant_map in
-    assert_bool "FUNCTION case variant UPLC is not empty"
-      (function_variant_uplc_trimmed <> "");
-    assert_bool "FUNCTION case variant emits a real UPLC program"
-      (String.starts_with ~prefix:"(program " function_variant_uplc_trimmed);
-    assert_bool "FUNCTION case variant source map is not empty"
-      (function_variant_map_trimmed <> "");
-    assert_bool "FUNCTION case variant source map has decoded segments"
-      (source_map_segment_count function_variant_map > 0);
-    assert_equal first_uplc function_variant_uplc;
-    assert_equal first_map function_variant_map;
-    let generic =
-      run_cli ~directory [ "compile"; sample; "-o"; second; "--source-map" ]
-    in
-    assert_equal ~msg:generic.stderr 0 generic.status;
-    assert_equal first_uplc (read second);
-    assert_equal first_map (read (second ^ ".map"));
+    assert_equal ~msg:compile_result.stderr 0 compile_result.status;
+    assert_bool "canonical compile reports residual route"
+      (contains compile_result.stdout "mode=residual");
+    assert_bool "canonical FC01 compile succeeds"
+      (contains compile_result.stdout "ok");
     let check = run_cli ~directory [ "check"; sample ] in
     assert_equal ~msg:check.stderr 0 check.status;
-    assert_bool "check accepts the PROGRAM sample" (contains check.stdout "ok:");
-    let route = run_cli ~directory [ "contract"; "format"; sample ] in
-    assert_equal 1 route.status;
-    assert_equal "" route.stdout;
-    assert_bool "canonical route rejects the rich legacy sample"
-      (contains route.stderr "[ABAS-E2101]");
-    assert_bool "canonical route diagnostic retains the sample filename"
-      (contains route.stderr sample);
-    (* The rich legacy sample deliberately contains Surface-only FUNCTION/TYPE
-       and range-FOR syntax.  The located parser rejects it before the shared
-       PROGRAM-vs-CONTRACT guard.  Pin that guard separately with the smallest
-       route-compatible PROGRAM probe; this keeps the split explicit without
-       weakening the sample's native structured surface. *)
-    let route_probe = Filename.concat directory "route-probe.abas" in
-    write route_probe "PROGRAM RouteProbe\nLET x = 1\nACCEPT\n";
-    let probe = run_cli ~directory [ "contract"; "format"; route_probe ] in
+    assert_bool "check accepts the CONTRACT sample" (contains check.stdout "ok:");
+    let format = run_cli ~directory [ "format"; sample ] in
+    assert_equal 0 format.status;
+    assert_bool "format emits END CONTRACT"
+      (contains format.stdout "END CONTRACT");
+    let legacy_probe = Filename.concat directory "route-probe.abas" in
+    write legacy_probe "PROGRAM RouteProbe\nLET x = 1\nACCEPT\n";
+    let probe = run_cli ~directory [ "parse"; legacy_probe ] in
     assert_equal 1 probe.status;
     assert_equal "" probe.stdout;
-    assert_equal
-      "[ABAS-CLI-CONTRACT-ROUTE] adabasic contract format requires canonical CONTRACT input; for legacy PROGRAM input, use: adabasic format FILE.abas\n"
-      probe.stderr;
-    let variant =
-      source_text
-      |> pipe_replace "PROGRAM StructuredPropertyGate" "PROGRAM RenamedPropertyGate"
-      |> pipe_replace "CONST Minimum = 3" "CONST Minimum = 4"
-      |> pipe_replace "' CONTRACT ACCEPT END IF END SELECT: comment text must stay inert."
-           "' CONTRACT ACCEPT END IF END SELECT: changed comment remains inert."
-      |> pipe_replace "DIM Base AS INT = Add(1, 2)"
-           "DIM   Base AS INT = Add(1, 2)"
-      |> pipe_replace "CASE Open" "CASE Closed"
-      |> pipe_replace "FUNCTION Add(left, right) = left + right"
-           "fUnCtIoN Add(left, right) = left + right"
+    assert_equal (legacy_retire_message "parse") probe.stderr;
+    let generic =
+      run_cli ~directory [ "compile"; compile_target; "-o"; output; "--source-map" ]
     in
-    let variant_path = Filename.concat directory "variant.abas" in
-    let variant_uplc_path = Filename.concat directory "variant.uplc" in
-    write variant_path variant;
-    let variant_result =
-      run_cli ~directory
-        [ "program"; "compile"; variant_path; "-o"; variant_uplc_path;
-          "--source-map" ]
-    in
-    assert_equal ~msg:variant_result.stderr 0 variant_result.status;
-    assert_bool "anti-template variant remains ordinary host-fold PROGRAM"
-      (contains variant_result.stdout "mode=host-fold");
-    assert_bool "anti-template variant did not enter a canonical FC route"
-      (not (contains variant_result.stdout "FC01")
-       && not (contains variant_result.stdout "FC03")
-       && not (contains variant_result.stdout "FC05"));
-    let variant_uplc = read variant_uplc_path in
-    let variant_map = read (variant_uplc_path ^ ".map") in
-    let variant_uplc_trimmed = String.trim variant_uplc in
-    let variant_map_trimmed = String.trim variant_map in
-    assert_bool "anti-template UPLC is not empty" (variant_uplc_trimmed <> "");
-    assert_bool "anti-template variant emits a real UPLC program"
-      (String.starts_with ~prefix:"(program " variant_uplc_trimmed);
-    assert_bool "anti-template source map is not empty"
-      (variant_map_trimmed <> "");
-    assert_bool "anti-template source map has decoded segments"
-      (source_map_segment_count variant_map > 0);
-    assert_bool "literal/branch/name variant changes the artifact"
-      (variant_uplc <> first_uplc))
+    assert_equal 0 generic.status)
 
 let test_case_folding_and_semantics _ =
   let baseline = assert_checked ~filename:"a2-properties.abas" structured_source in

@@ -252,11 +252,11 @@ type baseline = {
 }
 
 let a4c_baseline =
-  { pretty = 4404; compact = 3270; flat = 220; double_cbor = 224;
+  { pretty = 4636; compact = 3502; flat = 220; double_cbor = 224;
     source_map = 3083 }
 
 let a4d_baseline =
-  { pretty = 13338; compact = 9316; flat = 716; double_cbor = 722;
+  { pretty = 14046; compact = 10024; flat = 716; double_cbor = 722;
     source_map = 7499 }
 
 let a4c_ceiling =

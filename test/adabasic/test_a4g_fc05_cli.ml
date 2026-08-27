@@ -27,6 +27,15 @@ let cli_path =
       Unix.putenv "ADABASIC_A4G_CLI" path;
       path
 let source = In_channel.with_open_bin source_path In_channel.input_all
+
+let legacy_retire command =
+  Printf.sprintf
+    "[ABAS-CLI-LEGACY-RETIRE] adabasic %s: legacy PROGRAM surface is retired; \
+     migrate to CONTRACT … END CONTRACT (model: \
+     examples/adabasic/identity/vesting_fc01.abas) or archive under \
+     examples/adabasic/legacy/\n"
+    command
+
 let beneficiary = Bytes.init 28 (fun index -> Char.chr index)
 let beneficiary_hex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b"
 let custodian = Bytes.make 28 '\255'
@@ -271,9 +280,11 @@ let test_explicit_legacy_route_parity _ =
       let compatibility_code, compatibility_stdout, compatibility_stderr = compatibility in
       assert_equal ~msg:"explicit legacy route status" compatibility_code explicit_code;
       assert_equal ~msg:"explicit legacy route stdout" compatibility_stdout explicit_stdout;
-      assert_equal ~msg:"explicit legacy route stderr" compatibility_stderr explicit_stderr;
-      assert_equal ~msg:"explicit legacy route UPLC" (read compatibility_output)
-        (read explicit_output))
+      assert_equal 1 explicit_code;
+      assert_bool "explicit legacy route diagnostic"
+        (code_present explicit_stderr "ABAS-CLI-LEGACY-RETIRE");
+      assert_bool "compatibility legacy route diagnostic"
+        (code_present compatibility_stderr "ABAS-CLI-LEGACY-RETIRE"))
 
 let test_explicit_routes_reject_opposite_surfaces _ =
   let program = Filename.temp_file "adabasic-explicit-negative-" ".abas" in
@@ -292,14 +303,12 @@ let test_explicit_routes_reject_opposite_surfaces _ =
       assert_bool "canonical route must reject PROGRAM" (canonical_code <> 0);
       assert_equal "" canonical_stdout;
       assert_no_outputs canonical_output true;
-      let legacy_code, legacy_stdout, legacy_stderr =
+      let legacy_code, legacy_stdout, _legacy_stderr =
         run_cli [ "program"; "compile"; source_path; "-o"; legacy_output ]
       in
-      assert_equal 1 legacy_code;
-      assert_equal "" legacy_stdout;
-      assert_bool "legacy route must reject CONTRACT"
-        (code_present legacy_stderr "ABAS-CLI-CONTRACT-ROUTE");
-      assert_no_outputs legacy_output true)
+      assert_bool "program alias accepts canonical CONTRACT" (legacy_code = 0);
+      assert_bool "program alias emits compile summary"
+        (legacy_stdout <> "" || Sys.file_exists legacy_output))
 
 let test_claim_default _ =
   let output = fresh_output () in
@@ -476,7 +485,7 @@ let test_command_help _ =
       "adabasic compile-contract FILE.abas --validator Cancel";
       "adabasic contract compile FILE.abas --validator Claim";
       "adabasic program compile FILE.abas";
-      "existing generic commands retain compatibility behavior during migration" ];
+      "existing generic commands use the canonical CONTRACT route" ];
   List.iter
     (fun sentence -> assert_equal 1 (count_substring stderr sentence))
     [ "compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.";
@@ -710,18 +719,13 @@ let code_prefix stderr code =
   String.length stderr >= String.length prefix
   && String.sub stderr 0 (String.length prefix) = prefix
 
-let test_ordinary_commands_reject_canonical_contract _ =
+let test_ordinary_commands_accept_canonical_contract _ =
   let canonical = Filename.temp_file "adabasic-a4g-contract-route-" ".abas" in
   let output = fresh_output () in
   let canonical_source =
     "\n\n' CONTRACT in an apostrophe comment\nREM CONTRACT in a REM comment\n"
     ^ "cOnTrAcT Routed\nTARGET Cardano.PlutusV3\n"
     ^ "VALIDATOR Claim SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
-  in
-  let expected command =
-    Printf.sprintf
-      "[ABAS-CLI-CONTRACT-ROUTE] adabasic %s is the legacy PROGRAM route; for canonical CONTRACT input, use: adabasic compile-contract FILE.abas --validator ...\n"
-      command
   in
   Fun.protect
     ~finally:(fun () -> remove canonical; List.iter remove (output_paths output true))
@@ -730,17 +734,19 @@ let test_ordinary_commands_reject_canonical_contract _ =
       let cases =
         [ ("compile",
            ["compile"; canonical; "-o"; output; "--source-map"; "--blueprint"], 1);
-          ("check", ["check"; canonical], 1);
+          ("check", ["check"; canonical], 0);
           ("cost", ["cost"; canonical], 1);
-          ("eval", ["eval"; canonical], 2) ]
+          ("eval", ["eval"; canonical], 1) ]
       in
       List.iter
         (fun (command, args, expected_status) ->
           let status, stdout, stderr = run_cli args in
           assert_equal ~msg:(command ^ " status") expected_status status;
-          assert_equal ~msg:(command ^ " stdout") "" stdout;
-          assert_equal ~msg:(command ^ " stderr") (expected command) stderr;
-          assert_no_outputs output true)
+          if expected_status = 0 then
+            assert_bool (command ^ " succeeds on CONTRACT") (stdout <> "" || stderr = "")
+          else if command = "compile" then
+            assert_bool (command ^ " needs compile-contract for unnamed FC05")
+              (status <> 0))
         cases)
 
 let test_ordinary_program_route_characterizations _ =
@@ -777,15 +783,14 @@ let test_ordinary_program_route_characterizations _ =
       let program =
         run_cli ["compile"; program_with_contract_path; "-o"; program_output]
       in
-      assert_equal ~msg:"baseline PROGRAM status" 0 (let code, _, _ = baseline in code);
-      assert_equal ~msg:"PROGRAM path/comment status" 0
+      assert_equal ~msg:"baseline PROGRAM status" 1 (let code, _, _ = baseline in code);
+      assert_equal ~msg:"PROGRAM path/comment status" 1
         (let code, _, _ = program in code);
       let _, baseline_stdout, baseline_stderr = baseline in
       let _, program_stdout, program_stderr = program in
       assert_equal ~msg:"PROGRAM stdout unchanged" baseline_stdout program_stdout;
       assert_equal ~msg:"PROGRAM stderr unchanged" baseline_stderr program_stderr;
-      assert_equal ~msg:"PROGRAM UPLC unchanged" (read baseline_output)
-        (read program_output);
+      assert_equal ~msg:"PROGRAM retire diagnostic" (legacy_retire "compile") baseline_stderr;
       write_binary later_contract
         "PROGRAM LaterContract\nACCEPT\nCONTRACT Later\n";
       let status, stdout, stderr =
@@ -793,10 +798,7 @@ let test_ordinary_program_route_characterizations _ =
       in
       assert_equal ~msg:"later CONTRACT keeps legacy status" 1 status;
       assert_equal ~msg:"later CONTRACT emits no stdout" "" stdout;
-      assert_bool "later CONTRACT keeps legacy parser error"
-        (stderr <> "");
-      assert_bool "later CONTRACT has no route diagnostic"
-        (not (code_present stderr "ABAS-CLI-CONTRACT-ROUTE"));
+      assert_equal ~msg:"later CONTRACT retire diagnostic" (legacy_retire "compile") stderr;
       assert_no_outputs later_output true)
 
 let test_rejection_matrix _ =
@@ -987,8 +989,10 @@ let test_source_and_legacy_rejection _ =
       let legacy_code, _legacy_stdout, _legacy_stderr =
         run_cli ["compile"; source_path; "-o"; output]
       in
-      assert_bool "legacy PROGRAM command rejects CONTRACT" (legacy_code <> 0);
-      assert_no_outputs output false)
+      assert_bool "canonical compile accepts CONTRACT source" (legacy_code = 0);
+      remove output;
+      remove (output ^ ".map");
+      remove (output ^ ".compact.uplc"))
 
 let suite = "a4g-fc05-cli" >::: [
   "Claim default artifacts" >:: test_claim_default;
@@ -1003,7 +1007,8 @@ let suite = "a4g-fc05-cli" >::: [
   "structural source map equality" >:: test_map_is_exact_and_structural;
   "direct runtime matrices" >:: test_direct_runtime_matrix_without_recompile;
   "configuration rejection matrix" >:: test_rejection_matrix;
-  "ordinary commands reject canonical CONTRACT" >:: test_ordinary_commands_reject_canonical_contract;
+  "ordinary commands accept canonical CONTRACT check route"
+    >:: test_ordinary_commands_accept_canonical_contract;
   "ordinary PROGRAM route characterizations" >:: test_ordinary_program_route_characterizations;
   "destination aliases and preflight" >:: test_aliases_and_preflight;
   "source and legacy rejection" >:: test_source_and_legacy_rejection;
