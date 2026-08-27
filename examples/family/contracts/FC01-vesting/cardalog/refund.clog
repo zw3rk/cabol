@@ -2,4 +2,4 @@
 pred tx_signatory(payment_key_hash::out) is nondet.
 pred fc01_refund(payment_key_hash::out) is semidet.
 
-fc01_refund(Pkh) :- tx_signatory(Pkh), Pkh = cust.
+fc01_refund(cust) :- tx_signatory(cust).

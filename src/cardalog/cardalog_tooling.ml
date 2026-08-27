@@ -1287,10 +1287,25 @@ let compile_flagship ~input_file flagship =
   | Error message -> Error message
   | Ok compiled -> compile_artifact ~input_file compiled
 
-let compile_surface ~input_file =
-  let source = In_channel.with_open_text input_file In_channel.input_all in
-  let name = Filename.basename input_file in
-  let out = Surface.compile ~name source in
+let legacy_line_surface (source : string) : bool =
+  let looks_typed line =
+    let t = String.lowercase_ascii (String.trim line) in
+    String.length t >= 5 && String.sub t 0 5 = "pred "
+  in
+  if String.split_on_char '\n' source |> List.exists looks_typed then false
+  else
+    let legacy_keyword line =
+      let t = String.lowercase_ascii (String.trim line) in
+      String.length t >= 4
+      && (String.sub t 0 4 = "fact"
+         || (String.length t >= 9 && String.sub t 0 9 = "threshold")
+         || (String.length t >= 9 && String.sub t 0 9 = "predicate")
+         || (String.length t >= 6 && String.sub t 0 6 = "column"))
+    in
+    String.split_on_char '\n' source |> List.exists legacy_keyword
+
+let compile_surface ~input_file source =
+  let out = Surface.compile ~name:input_file source in
   match out.Cabol_backend.Compile.artifacts with
   | None ->
       Error
@@ -1307,12 +1322,20 @@ let compile_surface ~input_file =
           residual_mode = arts.residual_mode }
 
 let compile_bounded_auth ~input_file =
-  match compile_surface ~input_file with
-  | Ok artifact -> Ok artifact
-  | Error _ -> (
-      match prepare_bounded_auth ~input_file with
-      | Error message -> Error message
-      | Ok prepared -> compile_artifact_of_prepared prepared)
+  match read_file input_file with
+  | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
+  | Ok source ->
+      if legacy_line_surface source then
+        Error
+          "legacy line-oriented surface is not reachable on the default route \
+           (use cardalog compile with --flagship or a typed/residual family port)"
+      else
+        match prepare_bounded_auth ~input_file with
+        | Ok prepared -> compile_artifact_of_prepared prepared
+        | Error _ -> (
+            match compile_surface ~input_file source with
+            | Ok artifact -> Ok artifact
+            | Error message -> Error message)
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an

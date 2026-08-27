@@ -1552,35 +1552,48 @@ let try_compile_line_policy (lines : string) =
       | None -> None)
   | Error _ -> None
 
-(** One-shot parse → resolve → compile.
+let has_narrowing_header (src : string) : bool =
+  String.split_on_char '\n' src
+  |> List.exists Residual_sc_narrowing.is_marker
 
-    Routing selectors are mutually exclusive. A valid program selects one of
-    these route shapes:
-      - [FORBID] → residual NAF stand-in ([resolve_naf] → [compile_naf]);
-      - [RULE] → W10 finite host resolve → residual ([resolve_rule] →
-        [compile_rule]);
-      - a [:- threshold(N).] goal directive → W6-031 goal-drive residual
-        sum-threshold ([resolve_goal_threshold] → [compile_goal_threshold]);
-      - no route selector → W8 plain sum-threshold ([resolve] →
-        [compile_policy]).
-
-    Shared validation rejects conflicting route selectors before routing, so
-    no precedence rule is applied to resolve a conflict.
-
-    A malformed surface program (parse or resolve error) raises
-    [Invalid_argument] carrying the formatted parse-error message. *)
 let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     Compile.compile_outcome =
-  (match Family_ports.try_compile ~filename:name src with
-   | Some out -> out
-   | None -> (
-  (* Typed family ports: [parse] yields [Typed_family_port] for grammar
-     acceptance; compilation must go through [Family_ports], not the line
-     THRESHOLD path. *)
-  if typed_declaration_line src <> None then
-    invalid_arg
-      (Printf.sprintf "%s: typed family port did not compile"
-         typed_no_route_message)
+  if has_narrowing_header src then
+    match Residual_sc_surface.try_compile src with
+    | Some out -> out
+    | None ->
+        invalid_arg "cardalog surface: narrowing-view program did not compile"
+  else if typed_declaration_line src <> None then
+    match Syntax.parse ~filename:name src with
+    | Error typed_error ->
+        let line = typed_error.Syntax.span.Syntax.start_pos.Syntax.line in
+        let msg =
+          match parse src with
+          | Error line_error ->
+              Printf.sprintf
+                "typed Datalog source — %s (the line-oriented surface grammar \
+                 also rejected this source: %s)"
+                typed_error.Syntax.message line_error.msg
+          | Ok _ ->
+              "typed Datalog source — " ^ typed_error.Syntax.message
+        in
+        invalid_arg
+          (parse_error_message
+             { line; msg; raw = source_line src line })
+    | Ok _ -> (
+        match Family_ports.try_compile ~filename:name src with
+        | Some out -> out
+        | None -> (
+            let line = Option.value (typed_declaration_line src) ~default:1 in
+            invalid_arg
+              (parse_error_message
+                 {
+                   line;
+                   msg =
+                     typed_no_route_message
+                     ^ ": typed family port did not compile";
+                   raw = source_line src line;
+                 })))
   else
   (* The canonical parser gets first refusal on a whole-program policy. Before
      this the scanner ran first and won every time, so a CardaLog source could
@@ -1607,27 +1620,21 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
    | None ->
   match parse src with
   | Error e ->
-      (* The line grammar rejected the source — report the error from the
-         grammar the source actually belongs to (typed Datalog vs line
-         surface), not whichever grammar happened to reject first. *)
       invalid_arg (parse_error_message (diagnose_parse_error src e))
   | Ok prog ->
     (match validate_program prog with
      | Error e -> invalid_arg (parse_error_message e)
      | Ok () ->
     if has_forbid prog then
-      (* NAF stand-in path: [FORBID] present → resolve_naf → compile_naf. *)
       (match resolve_naf prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p ->
-        (* Use a NAF-specific default name unless the caller overrode it. *)
         let naf_name =
           if name = "CardaLog-surface-residual" then "CardaLog-surface-naf"
           else name
         in
         compile_naf ~name:naf_name ?config p)
     else if has_rule prog then
-      (* W10 rule path: [RULE] present → resolve_rule → compile_rule. *)
       (match resolve_rule prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p ->
@@ -1637,8 +1644,6 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
         in
         compile_rule ~name:rule_name ?config p)
     else if has_goal_threshold prog then
-      (* W6-031 goal-drive path: [:- threshold(N).] present →
-         resolve_goal_threshold → compile_goal_threshold. *)
       (match resolve_goal_threshold prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p ->
@@ -1648,18 +1653,11 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
         in
         compile_goal_threshold ~name:goal_name ?config p)
     else
-      (* W8 plain sum-threshold path, or the S1 teaching host-fold route.
-         Host-fold is selected by the EXPLICIT [MODE HOST-FOLD.] directive
-         only — a parsed statement (see [parse_mode]). The default (no
-         [MODE]) is the general residual route; comment text can never
-         select a lowering (adversarial review S4: the old contains_ci
-         sniff over comments could flip a program's semantics with a copied
-         comment). *)
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p ->
            if has_mode_host_fold prog then compile_policy_host_fold ~name p
-           else compile_policy ~name ?config p)))))
+           else compile_policy ~name ?config p)))
 
 (** {1 W6-033 — context-fact inject (host facts before residual)}
 
@@ -1906,6 +1904,29 @@ let residual_path_of (prog : program) : residual_path =
     raises [Invalid_argument] carrying the formatted message (consistent with
     [compile]). The returned string is deterministic for a fixed program. *)
 let explain (src : string) : string =
+  if typed_declaration_line src <> None then
+    match Syntax.parse ~filename:"CardaLog-explain" src with
+    | Error typed_error ->
+        let line = typed_error.Syntax.span.Syntax.start_pos.Syntax.line in
+        let msg =
+          match parse src with
+          | Error line_error ->
+              Printf.sprintf
+                "typed Datalog source — %s (the line-oriented surface grammar \
+                 also rejected this source: %s)"
+                typed_error.Syntax.message line_error.msg
+          | Ok _ ->
+              "typed Datalog source — " ^ typed_error.Syntax.message
+        in
+        invalid_arg
+          (parse_error_message
+             { line; msg; raw = source_line src line })
+    | Ok _ -> (
+        let line = Option.value (typed_declaration_line src) ~default:1 in
+        invalid_arg
+          (parse_error_message
+             { line; msg = typed_no_route_message; raw = source_line src line }))
+  else
   match parse src with
   | Error e ->
       (* Same grammar-routing diagnosis as [compile]. *)

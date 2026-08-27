@@ -1,4 +1,9 @@
-% FC01 port — datum deadline (marker: fc01_port / datum_deadline).
-pred fc01_port() is semidet.
+% FC01 port — m8 narrowing: datum deadline + fixed ben signer.
+:- plutus(v3).
+:- context(Ctx).
 
-fc01_port().
+script(Ctx, spending(_Ref, just(D))),
+datum(D, vesting_datum(_, Deadline)),
+tx(Ctx, Tx),
+signatories(Tx, Signers), member(ben, Signers),
+validity_from(Tx, From), From >= Deadline.

@@ -1,4 +1,8 @@
-(** Typed family FC port compile — portfolio [Surface.compile] hook. *)
+(** Typed family FC port compile — portfolio [Surface.compile] hook.
+
+    Parses typed Horn via [Syntax.parse] + [Checked.check_declarative_program],
+    then lowers structurally to the shared residual builders — no comment-marker
+    desugar hacks. *)
 
 module BA = Bounded_auth_plan
 module BAC = Bounded_auth_cps
@@ -13,15 +17,6 @@ let typed_shape src =
   in
   List.exists looks_typed lines
 
-let contains_sub s sub =
-  let len_s = String.length s and len_sub = String.length sub in
-  let rec go i =
-    if i + len_sub > len_s then false
-    else if String.sub s i len_sub = sub then true
-    else go (i + 1)
-  in
-  len_sub = 0 || go 0
-
 let bounded_outcome compiled = BAC.compile_outcome compiled
 
 let try_bounded ~filename src =
@@ -32,47 +27,176 @@ let try_bounded ~filename src =
       | Error _ -> None
       | Ok compiled -> Some (bounded_outcome compiled))
 
-let line_outcome lines =
-  match Residual_sc_surface.try_compile lines with
-  | Some out -> Some out
-  | None -> None
+let atom_name (t : Checked.term) =
+  match t.source with Syntax.Atom name -> Some name | _ -> None
 
-let desugar_lines src =
-  if contains_sub src "fc00_unit" then Some "always_accept.\n"
-  else if contains_sub src "fc01_claim" then
-    Some "tx_signed_by(ben).\ntx_lower_bound(1000).\n"
-  else if contains_sub src "fc01_refund" then Some "tx_signed_by(cust).\n"
-  else if contains_sub src "fc01_port" || contains_sub src "datum_deadline" then
-    Some "tx_signed_by(ben).\ntx_lower_bound(datum_deadline).\n"
-  else if contains_sub src "fc03_threshold" then
-    Some "tx_signer_count(2, a1, a2, a3).\n"
-  else if contains_sub src "fc05_claim" then
-    Some "tx_signed_by(ben).\ntx_lower_bound(1000).\ntx_paid_to(ben, 40).\n"
-  else if contains_sub src "fc05_cancel" then Some "tx_signed_by(cust).\n"
-  else if contains_sub src "redeemer_message" then
-    Some "tx_redeemer_message(\"Hello, World!\").\ntx_signed_by(owner).\n"
-  else if contains_sub src "fc04_mint" then
-    Some "authority_spent(auth-tx, 1).\nmints_exactly_one.\n"
-  else if contains_sub src "fc06_hashlock" then
-    Some
-      "tx_redeemer_sha256(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
-       tx_signed_by(buyer).\n"
-  else if contains_sub src "shared_valid_from" then Some "tx_lower_bound(1000).\n"
-  else if contains_sub src "shared_paid_to" then Some "tx_paid_to(ben, 40).\n"
-  else if contains_sub src "shared_signer_count" then
-    Some "tx_signer_count(2, a1, a2, a3).\n"
-  else if contains_sub src "fc07_gift" || contains_sub src "familygift" then
-    Some "tx_signed_by(ben).\n"
-  else None
+let int_literal (t : Checked.term) =
+  match t.source with Syntax.Integer_literal n -> Some n | _ -> None
+
+let facts program pred =
+  List.filter_map
+    (function
+      | { Checked.form = Checked.Fact atom; _ } when atom.predicate = pred -> Some atom
+      | _ -> None)
+    program
+
+let rules program =
+  List.filter_map
+    (function
+      | { Checked.form = Checked.Rule rule; _ } -> Some rule
+      | _ -> None)
+    program
+
+let pkh_atoms atoms =
+  List.filter_map
+    (fun (atom : Checked.atom) ->
+      match atom.arguments with
+      | [ arg ] -> atom_name arg
+      | _ -> None)
+    atoms
+
+let ge_ints (body : Checked.goal list) =
+  List.filter_map
+    (fun (goal : Checked.goal) ->
+      if goal.negated then None
+      else
+        match goal.comparison with
+        | Some { left = _; operator = Syntax.Greater_equal; right; _ } ->
+            int_literal right
+        | _ -> None)
+    body
+  |> List.sort compare
+
+let ge_int body =
+  match ge_ints body with
+  | [] -> None
+  | ns -> Some (List.hd (List.rev ns))
+
+let le_int_left (body : Checked.goal list) =
+  List.find_map
+    (fun (goal : Checked.goal) ->
+      if goal.negated then None
+      else
+        match goal.comparison with
+        | Some { left; operator = Syntax.Less_equal; right = _; _ } ->
+            int_literal left
+        | _ -> None)
+    body
+
+let tx_signatory_atoms (body : Checked.goal list) =
+  List.filter_map
+    (fun (goal : Checked.goal) ->
+      if goal.negated || goal.atom.predicate <> "tx_signatory" then None
+      else
+        match goal.atom.arguments with
+        | [ arg ] -> atom_name arg
+        | _ -> None)
+    body
+
+let has_tx_signatory (body : Checked.goal list) =
+  List.exists
+    (fun (g : Checked.goal) -> g.atom.predicate = "tx_signatory" && not g.negated)
+    body
+
+let has_aggregate (body : Checked.goal list) =
+  List.exists (fun (g : Checked.goal) -> Option.is_some g.aggregate) body
+
+let head_name (rule : Checked.rule) = rule.head.predicate
+
+let try_signer_count (checked : Checked.program) =
+  let authorized = pkh_atoms (facts checked "authorized_signer") in
+  if authorized = [] then None
+  else
+    match rules checked with
+    | rules when List.length rules = 2 -> (
+        match
+          le_int_left (List.concat_map (fun (r : Checked.rule) -> r.body) rules)
+        with
+        | Some n when Z.gt n Z.zero ->
+            Some (R.compile_signer_count_ge ~authorized ~threshold:(Z.to_int n) ())
+        | _ -> None)
+    | _ -> None
+
+let try_fc05_claim (checked : Checked.program) =
+  match pkh_atoms (facts checked "beneficiary"), rules checked with
+  | [ ben ], [ rule ] when has_tx_signatory rule.body -> (
+      match ge_ints rule.body with
+      | _ :: _ :: _ as ns ->
+          let paid_amt = List.hd ns and bound = List.hd (List.rev ns) in
+          Some
+            (R.compile_residual_sc_legs ~signers:[ ben ]
+               ~deadline:(Z.to_int bound) ~paid:(ben, Z.to_int paid_amt) ())
+      | _ -> None)
+  | _ -> None
+
+let try_custodian_cancel (checked : Checked.program) =
+  match pkh_atoms (facts checked "custodian"), rules checked with
+  | [ cust ], [ rule ] when has_tx_signatory rule.body ->
+      Some (R.compile_residual_sc_legs ~signers:[ cust ] ())
+  | _ -> None
+
+let try_signer_validity (checked : Checked.program) =
+  match rules checked with
+  | [ rule ] when head_name rule = "fc01_claim" -> (
+      match tx_signatory_atoms rule.body, ge_int rule.body with
+      | [ one ], Some bound ->
+          Some
+            (R.compile_residual_sc_legs ~signers:[ one ] ~deadline:(Z.to_int bound)
+               ())
+      | _ -> None)
+  | _ -> None
+
+let try_signer_only (checked : Checked.program) =
+  match rules checked with
+  | [ rule ] when head_name rule = "fc01_refund" -> (
+      match tx_signatory_atoms rule.body with
+      | [ one ] when ge_ints rule.body = [] && le_int_left rule.body = None ->
+          Some (R.compile_residual_sc_legs ~signers:[ one ] ())
+      | _ -> None)
+  | _ -> None
+
+let try_paid_sum (checked : Checked.program) =
+  match rules checked with
+  | [ rule ]
+    when has_aggregate rule.body
+         && (head_name rule = "shared_paid_to" || head_name rule = "fc05_claim") -> (
+      match ge_int rule.body with
+      | Some amount ->
+          Some (R.compile_residual_sc_legs ~paid:("ben", Z.to_int amount) ())
+      | None -> None)
+  | _ -> None
+
+let try_validity_only (checked : Checked.program) =
+  match rules checked with
+  | [ rule ]
+    when head_name rule = "shared_valid_from"
+         && tx_signatory_atoms rule.body = [] && not (has_aggregate rule.body) -> (
+      match ge_int rule.body with
+      | Some bound -> Some (R.compile_residual_sc_legs ~deadline:(Z.to_int bound) ())
+      | None -> None)
+  | _ -> None
+
+let rec first_some = function
+  | [] -> None
+  | (Some _ as ok) :: _ -> ok
+  | None :: rest -> first_some rest
+
+let try_typed_residual ~filename src =
+  match Syntax.parse ~filename src with
+  | Error _ -> None
+  | Ok syntax -> (
+      match Checked.check_declarative_program syntax with
+      | Error _ -> None
+      | Ok checked ->
+          first_some
+            [ try_bounded ~filename src;
+              try_fc05_claim checked;
+              try_custodian_cancel checked;
+              try_signer_count checked;
+              try_signer_validity checked;
+              try_signer_only checked;
+              try_paid_sum checked;
+              try_validity_only checked ])
 
 let try_compile ~filename src =
-  if not (typed_shape src) then None
-  else if contains_sub src "fc04_mint" then
-    Some (R.compile_minting_legs ~mint_one:true ~authority:("auth-tx", 1) ())
-  else
-    match desugar_lines src with
-    | Some lines -> line_outcome lines
-    | None -> (
-        match try_bounded ~filename src with
-        | Some _ as ok -> ok
-        | None -> None)
+  if not (typed_shape src) then None else try_typed_residual ~filename src

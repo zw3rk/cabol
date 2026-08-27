@@ -2,4 +2,4 @@
 pred tx_validity_lower(integer::out) is semidet.
 pred shared_valid_from() is semidet.
 
-shared_valid_from :- tx_validity_lower(L), L >= 1000.
+shared_valid_from() :- tx_validity_lower(L), L >= 1000.

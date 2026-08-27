@@ -1,4 +1,7 @@
 % shared_paid_to.clog — typed family port (marker: shared_paid_to).
-pred shared_paid_to() is semidet.
+pred tx_output(payment_key_hash::out, integer::out) is nondet.
+pred shared_paid_to(integer::out) is semidet.
 
-shared_paid_to().
+shared_paid_to(Paid) :-
+  sum(tx_output(ben, Amount), Amount, Paid),
+  Paid >= 40.

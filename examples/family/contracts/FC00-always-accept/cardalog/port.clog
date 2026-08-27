@@ -1,3 +1,2 @@
-% FC00 always accept — typed unit residual (marker: fc00_unit).
-pred fc00_unit() is semidet.
-fc00_unit().
+% FC00 always accept — vacuous residual (no typed stub).
+always_accept.

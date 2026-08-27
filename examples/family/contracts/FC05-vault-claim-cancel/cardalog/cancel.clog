@@ -1,4 +1,8 @@
 % FC05 cancel — typed family port (marker: fc05_cancel).
-pred fc05_cancel() is semidet.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred custodian(payment_key_hash::in) is semidet.
+pred fc05_cancel(payment_key_hash::out) is semidet.
 
-fc05_cancel().
+custodian(cust).
+
+fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).

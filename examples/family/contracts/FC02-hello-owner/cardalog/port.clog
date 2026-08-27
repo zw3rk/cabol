@@ -1,4 +1,3 @@
-% FC02 hello-owner — typed family port (marker: redeemer_message).
-pred fc02_port() is semidet.
-
-fc02_port().
+% FC02 hello-owner — residual legs (redeemer message + owner signed).
+tx_redeemer_message("Hello, World!").
+tx_signed_by(owner).

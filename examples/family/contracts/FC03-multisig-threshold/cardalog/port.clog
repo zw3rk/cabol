@@ -1,4 +1,12 @@
 % FC03 threshold — typed family port (marker: fc03_threshold).
-pred fc03_port() is semidet.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred authorized_signer(payment_key_hash::in) is semidet.
+pred present(payment_key_hash::out) is nondet.
+pred threshold_met(integer::out) is semidet.
 
-fc03_port().
+authorized_signer(a1).
+authorized_signer(a2).
+authorized_signer(a3).
+
+present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
+threshold_met(Count) :- count(present(_), Count), 2 <= Count.
