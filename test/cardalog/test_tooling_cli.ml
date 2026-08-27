@@ -17,6 +17,9 @@ let project_root =
 
 let cardalog_exe = Filename.concat project_root "_build/default/src/cardalog/cardalog_main.exe"
 
+let bounded_auth_fixture =
+  Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog"
+
 type command_result = { stdout : string; stderr : string; status : int }
 
 let flagship_compile_diagnostics = function
@@ -218,7 +221,7 @@ let assert_command_error args expected_stderr =
 
 let test_strict_arguments _ =
   assert_strict_error [ "plan" ] "missing FILE" ();
-  assert_strict_error [ "plan"; "missing.clog" ] "missing --flagship" ();
+  assert_strict_error [ "plan"; "missing.clog" ] "cannot read" ();
   assert_strict_error [ "plan"; "a"; "b"; "--flagship"; "fc01" ] "multiple FILE" ();
   assert_strict_error [ "plan"; "a"; "--flagship"; "fc01"; "--flagship"; "fc03" ] "duplicate --flagship" ();
   assert_strict_error [ "plan"; "a"; "--flagship"; "fc02" ] "unknown --flagship value" ();
@@ -496,25 +499,23 @@ let test_plan_json_carries_tx_output_residual_limitation _ =
           (contains reason "deduplicates byte-identical outputs"))
       associations)
 
-(** Legacy compile/explain on a missing file refuse cleanly (message +
-    exit 1) like the flagship/native routes — no raw Sys_error Fatal
-    error. *)
-let test_legacy_missing_file_is_clean _ =
+(** Default bounded-auth compile/explain on a missing file refuse cleanly. *)
+let test_default_missing_file_is_clean _ =
   let missing = Filename.concat (Filename.get_temp_dir_name ()) "cardalog-definitely-missing.clog" in
   assert_bool "test precondition: file must be absent" (not (Sys.file_exists missing));
   let compile_result = run [ "compile"; missing ] in
-  assert_bool "legacy compile on missing file exits 1"
+  assert_bool "default compile on missing file exits 1"
     (compile_result.status = 1);
-  assert_bool "legacy compile refusal names the file"
+  assert_bool "default compile refusal names the file"
     (contains compile_result.stderr ("cannot read \"" ^ missing ^ "\""));
-  assert_bool "legacy compile refusal is not a raw crash"
+  assert_bool "default compile refusal is not a raw crash"
     (not (contains compile_result.stderr "Fatal error"));
   let explain_result = run [ "explain"; missing ] in
-  assert_bool "legacy explain on missing file exits 1"
+  assert_bool "default explain on missing file exits 1"
     (explain_result.status = 1);
-  assert_bool "legacy explain refusal names the file"
+  assert_bool "default explain refusal names the file"
     (contains explain_result.stderr ("cannot read \"" ^ missing ^ "\""));
-  assert_bool "legacy explain refusal is not a raw crash"
+  assert_bool "default explain refusal is not a raw crash"
     (not (contains explain_result.stderr "Fatal error"))
 
 let test_source_map_decoder _ =  let map ?(source = "canonical.clog") names mappings =
@@ -701,91 +702,68 @@ let read_file path =
   Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
     really_input_string channel (in_channel_length channel))
 
-let test_legacy_parity_and_bytes _ =
-  let fixture = Filename.concat project_root "examples/cardalog/payment_threshold.clog" in
-  let source = read_file fixture in
+let test_default_parity_and_bytes _ =
+  let fixture = bounded_auth_fixture in
+  let prepared =
+    match Tooling.prepare_bounded_auth ~input_file:fixture with
+    | Ok prepared -> prepared
+    | Error message -> assert_failure message
+  in
   let expected =
-    match Surface.compile source with
-    | { artifacts = Some artifacts; _ } -> artifacts.uplc_text
-    | _ -> assert_failure "legacy fixture did not compile"
+    (Bounded_auth_cps.artifacts (Tooling.For_test.compiled prepared)).uplc_text
   in
-  let expected_bytes = if expected = "" || expected.[String.length expected - 1] = '\n' then expected else expected ^ "\n" in
-  let explain_source = source ^ "\nEXPLAIN payment.\n" in
-  with_file ".clog" explain_source (fun explain_file ->
-    let explain = run [ "explain"; explain_file ] in
-    let explain_again = run [ "explain"; explain_file ] in
-    assert_equal 0 explain.status;
-    assert_equal "" explain.stderr;
-    assert_equal explain.status explain_again.status;
-    assert_equal explain.stdout explain_again.stdout;
-    assert_equal explain.stderr explain_again.stderr;
-    let expected_explain = Surface.explain explain_source ^ "\n" in
-    assert_equal expected_explain explain.stdout);
-  let output_one = Filename.temp_file "cardalog_legacy_" ".uplc" in
-  let output_two = Filename.temp_file "cardalog_legacy_" ".uplc" in
-  Fun.protect ~finally:(fun () ->
-    List.iter (fun path -> try Sys.remove path with _ -> ()) [ output_one; output_two ]) (fun () ->
-    let first = run [ "compile"; fixture; "-o"; output_one ] in
-    let second = run [ "compile"; fixture; "-o"; output_two ] in
-    assert_equal first.status second.status;
-    assert_equal first.stdout second.stdout;
-    assert_equal first.stderr second.stderr;
-    assert_equal 0 first.status;
-    assert_equal "stamp=[RESIDUAL-SC] ok\n" first.stdout;
-    (* Residual programs now compile at O3, so the optimizer reports its O3
-       line here instead of the O1 one; the O3 forcing is disclosed by the
-       BE-OPT-FORCE info line. The warnings are unchanged. *)
-    assert_equal
-      "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field \
-accesses, 0 array accesses\n\
-info: [BE-OPT-FORCE] residual artifact without source map forces \
-optimization O3 (requested O1): constant residuals fold only at O3+, and O3 \
-rewrites bindings a source map refers to — mapped routes are exempt\n\
-warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0\n\
-warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\n\
-warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"
-      first.stderr;
-    assert_equal expected_bytes (read_file output_one);
-    assert_equal (read_file output_one) (read_file output_two))
-
-let test_legacy_source_map_failure_is_atomic _ =
-  let fixture = Filename.concat project_root "examples/cardalog/payment_threshold.clog" in
-  let source = read_file fixture in
-  let unsupported_map_diagnostic =
-    "cardalog compile: --source-map requested but backend returned no source_map_v3"
+  let expected_bytes =
+    if expected = "" || expected.[String.length expected - 1] = '\n' then expected
+    else expected ^ "\n"
   in
-  let assert_failed_without_output result =
-    assert_bool "legacy source-map compile fails" (result.status <> 0);
-    assert_equal "" result.stdout;
-    assert_bool "legacy source-map diagnostic is retained"
-      (contains result.stderr unsupported_map_diagnostic)
-  in
-  let output = Filename.temp_file "cardalog_legacy_map_" ".uplc" in
-  let map = output ^ ".map" in
-  write_file output "UPLC-SENTINEL";
-  write_file map "MAP-SENTINEL";
+  let explain = run [ "explain"; fixture ] in
+  let explain_again = run [ "explain"; fixture ] in
+  assert_equal 0 explain.status;
+  assert_equal "" explain.stderr;
+  assert_equal explain.status explain_again.status;
+  assert_equal explain.stdout explain_again.stdout;
+  assert_equal explain.stderr explain_again.stderr;
+  let expected_explain = cli_text (Tooling.explain_bounded_auth prepared) in
+  assert_equal expected_explain explain.stdout;
+  let output_one = Filename.temp_file "cardalog_default_" ".uplc" in
+  let output_two = Filename.temp_file "cardalog_default_" ".uplc" in
   Fun.protect
     ~finally:(fun () ->
-      List.iter (fun path -> try Sys.remove path with _ -> ()) [ output; map ])
+      List.iter (fun path -> try Sys.remove path with _ -> ()) [ output_one; output_two ])
+    (fun () ->
+      let first = run [ "compile"; fixture; "-o"; output_one ] in
+      let second = run [ "compile"; fixture; "-o"; output_two ] in
+      assert_equal first.status second.status;
+      assert_equal first.stdout second.stdout;
+      assert_equal first.stderr second.stderr;
+      assert_equal 0 first.status;
+      assert_equal "stamp=[RESIDUAL-SC] ok\n" first.stdout;
+      assert_equal expected_bytes (read_file output_one);
+      assert_equal (read_file output_one) (read_file output_two))
+
+let test_default_source_map_success _ =
+  let fixture = bounded_auth_fixture in
+  let output = Filename.temp_file "cardalog_default_map_" ".uplc" in
+  let map = output ^ ".map" in
+  Fun.protect
+    ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) [ output; map ])
     (fun () ->
       let result = run [ "compile"; fixture; "--source-map"; "-o"; output ] in
-      assert_failed_without_output result;
-      assert_equal "UPLC-SENTINEL" (read_file output);
-      assert_equal "MAP-SENTINEL" (read_file map));
-  with_file ".clog" source (fun path ->
-    let default_uplc = Filename.chop_suffix path ".clog" ^ ".uplc" in
-    let default_map = default_uplc ^ ".map" in
-    assert_bool "default UPLC starts absent" (not (Sys.file_exists default_uplc));
-    assert_bool "default map starts absent" (not (Sys.file_exists default_map));
-    Fun.protect
-      ~finally:(fun () ->
-        List.iter (fun file -> try Sys.remove file with _ -> ())
-          [ default_uplc; default_map ])
-      (fun () ->
-        let result = run [ "compile"; path; "--source-map" ] in
-        assert_failed_without_output result;
-        assert_bool "default UPLC remains absent" (not (Sys.file_exists default_uplc));
-        assert_bool "default map remains absent" (not (Sys.file_exists default_map))))
+      assert_equal 0 result.status;
+      assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
+      assert_bool "default source-map compile writes UPLC" (Sys.file_exists output);
+      assert_bool "default source-map compile writes map" (Sys.file_exists map);
+      assert_bool "map names actual input file" (contains (read_file map) fixture))
+
+let test_legacy_line_compile_is_unreachable _ =
+  let legacy =
+    Filename.concat project_root "examples/cardalog/legacy/payment_threshold.clog"
+  in
+  if not (Sys.file_exists legacy) then skip_if true "legacy archive missing"
+  else (
+    let result = run [ "compile"; legacy ] in
+    assert_bool "legacy line source fails on default route" (result.status <> 0);
+    assert_equal "" result.stdout)
 
 let test_flagship_compile_exact_native_artifacts _ =
   List.iter
@@ -1229,32 +1207,25 @@ let test_flagship_compile_fail_closed _ =
   assert_sentinels "pred broken(integer::in) is det.\nbroken(\n" ".malformed";
   assert_sentinels (fc01 ^ "\n") ".canonical-byte-mismatch"
 
-let bounded_auth_fixture =
-  Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog"
 
 let test_bounded_native_arguments _ =
   (match Tooling.parse_compile_args [ bounded_auth_fixture ] with
    | Ok { native = None; flagship = None; _ } -> ()
-   | Ok _ -> assert_failure "no-flag compile selected a native route"
-   | Error message -> assert_failure message);
-  (match Tooling.parse_compile_args [ bounded_auth_fixture; "--native"; "bounded-auth" ] with
-   | Ok { native = Some Tooling.Bounded_auth; flagship = None; _ } -> ()
-   | Ok _ -> assert_failure "bounded-auth parse selected the wrong route"
+   | Ok _ -> assert_failure "no-flag compile selected an unexpected route"
    | Error message -> assert_failure message);
   let expect_error args expected =
     match Tooling.parse_compile_args args with
-    | Ok _ -> assert_failure "invalid bounded-auth arguments were accepted"
+    | Ok _ -> assert_failure "invalid compile arguments were accepted"
     | Error message -> assert_equal expected message
   in
-  expect_error
-    [ bounded_auth_fixture; "--native"; "bounded-auth"; "--native"; "bounded-auth" ]
-    "duplicate --native";
+  expect_error [ bounded_auth_fixture; "--native"; "bounded-auth" ]
+    "retired option --native (bounded-auth is the default route)";
   expect_error [ bounded_auth_fixture; "--native"; "unknown" ]
-    "unknown --native value \"unknown\"";
+    "retired option --native (bounded-auth is the default route)";
   expect_error [ bounded_auth_fixture; "--native" ]
-    "--native requires a value";
+    "retired option --native (bounded-auth is the default route)";
   expect_error [ bounded_auth_fixture; "--native"; "bounded-auth"; "--flagship"; "fc01" ]
-    "cannot combine --flagship with --native"
+    "retired option --native (bounded-auth is the default route) (argument 2)"
 
 let test_bounded_native_compile _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
@@ -1263,8 +1234,7 @@ let test_bounded_native_compile _ =
   Fun.protect
     ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) [ output; map ])
     (fun () ->
-      let result = run [ "compile"; bounded_auth_fixture; "--native"; "bounded-auth";
-                         "--source-map"; "-o"; output ] in
+      let result = run [ "compile"; bounded_auth_fixture; "--source-map"; "-o"; output ] in
       assert_equal 0 result.status;
       assert_bool "native compile stamp" (contains result.stdout "stamp=[RESIDUAL-SC] ok");
       assert_bool "native UPLC exists" (Sys.file_exists output);
@@ -1279,7 +1249,7 @@ let test_bounded_native_compile _ =
       let retained = Bounded_auth_cps.artifacts (Tooling.For_test.compiled prepared) in
       assert_equal (cli_text retained.uplc_text) (read_file output);
       assert_equal (cli_text (Tooling.map_bounded_auth prepared)) (read_file map);
-      let baseline = run [ "compile"; bounded_auth_fixture; "--native"; "bounded-auth" ] in
+      let baseline = run [ "compile"; bounded_auth_fixture ] in
       assert_equal baseline.stderr result.stderr)
 
 let prepared_bounded path =
@@ -1294,8 +1264,8 @@ let direct_json text =
 let bounded_runtime_status json =
   json_string "status" (json_member "runtime" json)
 
-let native_args command path =
-  [ command; path; "--native"; "bounded-auth" ]
+let tooling_args command path =
+  [ command; path ]
 
 let native_direct command prepared signers =
   match command with
@@ -1357,7 +1327,7 @@ let test_bounded_native_cli_direct_equivalence _ =
   let source = read_file bounded_auth_fixture in
   with_file ".cli-copy.clog" source (fun path ->
     let prepared = prepared_bounded path in
-    let compile_baseline = run [ "compile"; path; "--native"; "bounded-auth" ] in
+    let compile_baseline = run [ "compile"; path ] in
     assert_equal 0 compile_baseline.status;
     let cases =
       [ ("check", [], None);
@@ -1375,7 +1345,7 @@ let test_bounded_native_cli_direct_equivalence _ =
     List.iter
       (fun (command, signers, expected_runtime) ->
         let direct, expected_status = native_direct command prepared signers in
-        let result = run (native_args command path @
+        let result = run (tooling_args command path @
                           List.concat_map (fun signer -> [ "--tx-signer"; signer ]) signers) in
         assert_equal expected_status result.status;
         assert_equal (cli_text direct) result.stdout;
@@ -1390,7 +1360,7 @@ let test_bounded_native_cli_direct_equivalence _ =
               | None -> ())) )
       cases;
     let repeated =
-      run [ "eval"; "--native"; "bounded-auth"; path;
+      run [ "eval"; path;
             "--tx-signer"; "mallory"; "--tx-signer"; "alice";
             "--tx-signer"; "mallory" ]
     in
@@ -1398,33 +1368,32 @@ let test_bounded_native_cli_direct_equivalence _ =
     assert_equal 0 repeated.status;
     assert_native_runtime "eval" [ "mallory"; "alice"; "mallory" ] repeated_json "Accept";
     let repeated_reject =
-      run [ "eval"; "--native"; "bounded-auth"; path;
+      run [ "eval"; path;
             "--tx-signer"; "mallory"; "--tx-signer"; "mallory" ]
     in
     let repeated_reject_json = direct_json repeated_reject.stdout in
     assert_equal 2 repeated_reject.status;
     assert_native_runtime "eval" [ "mallory"; "mallory" ] repeated_reject_json "Reject";
-    assert_equal (run (native_args "check" path)).stdout
-      (run [ "check"; "--native"; "bounded-auth"; path ]).stdout)
+    assert_equal (run (tooling_args "check" path)).stdout
+      (run [ "check"; path ]).stdout)
 
-let native_error_cases path =
-  [ ("check", [ path ]);
-    ("format", [ path; "--native"; "bounded-auth"; "--native"; "bounded-auth" ]);
-    ("plan", [ path; "--native"; "unknown" ]);
+let tooling_error_cases path =
+  [ ("check", [ "--native"; "bounded-auth" ]);
+    ("format", [ path; "--native"; "bounded-auth" ]);
+    ("plan", [ path; "--native"; "bounded-auth" ]);
     ("explain", [ path; "--native" ]);
-    ("eval", [ path; "--native"; "bounded-auth"; "--flagship"; "fc01" ]);
-    ("cost", [ path; "--flagship"; "fc01"; "--native"; "bounded-auth" ]);
+    ("eval", [ path; "--flagship"; "fc01" ]);
+    ("cost", [ path; "--flagship"; "fc01" ]);
     ("map", [ path; "--native"; "bounded-auth"; "--unknown" ]);
-    ("check", [ path; "--native"; "bounded-auth"; "extra.clog" ]);
-    ("format", [ path; "--native"; "bounded-auth"; "-o"; "out"]);
-    ("plan", [ path; "--native"; "bounded-auth"; "--source-map" ]);
-    ("explain", [ path; "--native"; "bounded-auth"; "--tx-signer"; "alice" ]);
-    ("eval", [ path; "--native"; "bounded-auth"; "--tx-signer" ]);
-    ("cost", [ "--native"; "bounded-auth" ]);
-    ("map", [ path; "--native"; "bounded-auth"; "--native" ]);
-    ("check", [ path; "--native"; "bounded-auth"; "--native"; "bounded-auth" ]) ]
+    ("check", [ path; "extra.clog" ]);
+    ("format", [ path; "-o"; "out" ]);
+    ("plan", [ path; "--source-map" ]);
+    ("explain", [ path; "--tx-signer"; "alice" ]);
+    ("eval", [ path; "--tx-signer" ]);
+    ("cost", [] );
+    ("map", [ path; "--unknown" ]) ]
 
-let assert_native_parser_error command args =
+let assert_tooling_parser_error command args =
   let result = run (command :: args) in
   assert_bool (command ^ " native parser rejected input") (result.status <> 0);
   assert_equal "" result.stdout;
@@ -1439,11 +1408,8 @@ let assert_native_parser_error command args =
 
 let test_bounded_native_strict_arguments _ =
   with_file ".strict.clog" (read_file bounded_auth_fixture) (fun path ->
-    List.iter (fun (command, args) -> assert_native_parser_error command args)
-      (native_error_cases path);
-    List.iter
-      (fun command -> assert_native_parser_error command [ path ])
-      [ "check"; "format"; "eval"; "cost"; "map" ])
+    List.iter (fun (command, args) -> assert_tooling_parser_error command args)
+      (tooling_error_cases path))
 
 let directory_snapshot directory =
   Array.to_list (Sys.readdir directory) |> List.sort String.compare
@@ -1468,17 +1434,17 @@ let test_bounded_native_cli_no_writes _ =
       write_file sentinel "unchanged";
       let before = directory_snapshot directory in
       let successful =
-        [ [ "check"; path; "--native"; "bounded-auth" ];
-          [ "format"; path; "--native"; "bounded-auth" ];
-          [ "plan"; path; "--native"; "bounded-auth" ];
-          [ "explain"; path; "--native"; "bounded-auth" ];
-          [ "eval"; path; "--native"; "bounded-auth"; "--tx-signer"; "alice" ];
-          [ "cost"; path; "--native"; "bounded-auth"; "--tx-signer"; "mallory" ];
-          [ "map"; path; "--native"; "bounded-auth" ] ]
+        [ [ "check"; path ];
+          [ "format"; path ];
+          [ "plan"; path ];
+          [ "explain"; path ];
+          [ "eval"; path; "--tx-signer"; "alice" ];
+          [ "cost"; path; "--tx-signer"; "mallory" ];
+          [ "map"; path ] ]
       in
-      List.iter (fun args -> assert_bool "native success unexpectedly failed" ((run args).status = 0)) successful;
-      List.iter (fun (command, args) -> assert_native_parser_error command args)
-        (native_error_cases path);
+      List.iter (fun args -> assert_bool "tooling success unexpectedly failed" ((run args).status = 0)) successful;
+      List.iter (fun (command, args) -> assert_tooling_parser_error command args)
+        (tooling_error_cases path);
       assert_equal before (directory_snapshot directory);
       assert_equal "unchanged" (read_file sentinel)))
 
@@ -1488,15 +1454,15 @@ let test_bounded_native_cli_process_determinism _ =
       let sentinel = Filename.concat directory "sentinel" in
       write_file sentinel "unchanged";
       let cases =
-        [ [ "check"; path; "--native"; "bounded-auth" ];
-          [ "format"; path; "--native"; "bounded-auth" ];
-          [ "plan"; path; "--native"; "bounded-auth" ];
-          [ "explain"; path; "--native"; "bounded-auth" ];
-          [ "eval"; path; "--native"; "bounded-auth"; "--tx-signer"; "alice" ];
-          [ "eval"; path; "--native"; "bounded-auth"; "--tx-signer"; "mallory" ];
-          [ "cost"; path; "--native"; "bounded-auth"; "--tx-signer"; "alice" ];
-          [ "cost"; path; "--native"; "bounded-auth"; "--tx-signer"; "mallory" ];
-          [ "map"; path; "--native"; "bounded-auth" ] ]
+        [ [ "check"; path ];
+          [ "format"; path ];
+          [ "plan"; path ];
+          [ "explain"; path ];
+          [ "eval"; path; "--tx-signer"; "alice" ];
+          [ "eval"; path; "--tx-signer"; "mallory" ];
+          [ "cost"; path; "--tx-signer"; "alice" ];
+          [ "cost"; path; "--tx-signer"; "mallory" ];
+          [ "map"; path ] ]
       in
       let serial = List.map run cases in
       let workers = Array.init 4 (fun _ -> Domain.spawn (fun () -> List.map run cases)) in
@@ -1792,12 +1758,13 @@ let suite =
     "injection and cross-route rejection" >:: test_rejected_injection_and_cross_route;
     "canonical mismatch is located and explanatory" >:: test_canonical_mismatch_is_located_and_explanatory;
     "plan JSON carries tx_output residual sum limitation" >:: test_plan_json_carries_tx_output_residual_limitation;
-    "legacy missing file refusal is clean" >:: test_legacy_missing_file_is_clean;
+    "default missing file refusal is clean" >:: test_default_missing_file_is_clean;
     "located input errors" >:: test_located_input_errors;
     "identical invocations" >:: test_identical_invocations;
-    "legacy parity and exact bytes" >:: test_legacy_parity_and_bytes;
-    "legacy source-map failure is atomic" >:: test_legacy_source_map_failure_is_atomic;
-    "legacy compile argument diagnostics" >:: test_legacy_compile_argument_diagnostics;
+    "default parity and exact bytes" >:: test_default_parity_and_bytes;
+    "default source-map success" >:: test_default_source_map_success;
+    "legacy line compile is unreachable" >:: test_legacy_line_compile_is_unreachable;
+    "compile argument diagnostics" >:: test_legacy_compile_argument_diagnostics;
     "flagship compile exact native artifacts" >:: test_flagship_compile_exact_native_artifacts;
     "actual input source-map provenance" >:: test_actual_input_source_map_provenance;
     "public flagship parallel determinism" >:: test_public_flagship_parallel_determinism;

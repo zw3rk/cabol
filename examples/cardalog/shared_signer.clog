@@ -1,17 +1,13 @@
-% shared_signer.clog — cross-language shared example 1 of 3.
+% shared_signer.clog — cross-language shared example (typed bounded-auth).
 %
-% Policy: the transaction must be signed by "ben". Nothing else is required.
-%
-% The same policy is implemented in the other three languages, each in its
-% own idiom, so the four files can be read side by side:
-%
-%   examples/pascard/shared_signer.pascard   require-tx-signed-by ben
-%   examples/adabasic/shared_signer.abas     REQUIRE HAS_SIGNER ben
-%   examples/cardalog/shared_signer.clog     tx_signed_by(ben).
-%   examples/karda/shared_signer.karda       ASSERT "ben" IN SIGNERS
-%
-% Vectors: a context whose signatories contain "ben" accepts; one without
-% it rejects. Decided on-chain -- stamp [RESIDUAL-SC].
+% Policy: the transaction must be signed by "ben". Same story as the other
+% family shared_signer examples; expressed in the native bounded-auth surface.
 
-tx_signed_by(ben).
-:- residual_sc.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred allow_member(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred authorized_now(payment_key_hash::out) is semidet.
+
+allow_member(ben).
+
+authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).

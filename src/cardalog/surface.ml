@@ -754,7 +754,7 @@ let typed_no_route_message : string =
    / PREDICATE / COLUMN / FORBID / RULE / tx_* policy legs). Typed programs \
    compile only through the canonical flagship routes (cardalog compile \
    --flagship fc01|fc03|fc05, which accept the exact canonical fixture \
-   source only) or the bounded-auth route (--native bounded-auth)"
+   source only) or the default bounded-auth route (cardalog compile FILE)"
 
 (** Improve a line-grammar parse error by consulting the typed Datalog
     grammar ([Syntax.parse]):

@@ -505,10 +505,6 @@ let flagship_of_string = function
   | "fc05" -> Some Fc05
   | _ -> None
 
-let native_of_string = function
-  | "bounded-auth" -> Some Bounded_auth
-  | _ -> None
-
 type parser_config = {
   allow_compile_options : bool;
   require_flagship : bool;
@@ -563,14 +559,8 @@ let parse_args config args =
           (match flagship_of_string value with
            | None -> error (index + 1) (Printf.sprintf "unknown --flagship value %S" value)
            | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) native rest)
-    | "--native" :: [] when config.allow_compile_options ->
-        error index "--native requires a value"
-    | "--native" :: value :: rest when config.allow_compile_options ->
-        if native <> None then error index "duplicate --native"
-        else
-          (match native_of_string value with
-           | None -> error (index + 1) (Printf.sprintf "unknown --native value %S" value)
-           | Some parsed -> loop (index + 2) file output_file source_map selected (Some parsed) rest)
+    | "--native" :: _ when config.allow_compile_options ->
+        error index "retired option --native (bounded-auth is the default route)"
     | token :: _ when String.length token > 0 && token.[0] = '-' ->
         error index (Printf.sprintf "%s %S" config.unknown_option_label token)
     | path :: rest ->
