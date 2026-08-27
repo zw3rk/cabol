@@ -2189,22 +2189,45 @@ module Retained_vector_r3_internal = struct
   let required_vectors cell_id =
     let entry id expected = (id, expected) in
     match Cell_id.to_string cell_id with
+    | "fc00" ->
+        Some
+          [ entry "signed-late-paid-accept" Accept;
+            entry "mint-one-with-authority-reject" Reject ]
     | "fc01" ->
         Some
           [ entry "mature-claim-accept" Accept;
             entry "early-claim-reject" Reject;
             entry "wrong-claim-reject" Reject ]
+    | "fc02" ->
+        Some
+          [ entry "redeemer-hello-owner-accept" Accept;
+            entry "message-wrong-reject" Reject;
+            entry "owner-signer-reject" Reject ]
     | "fc03" ->
         Some
           [ entry "two-of-three-accept" Accept;
             entry "one-of-three-reject" Reject;
             entry "duplicate-signer-reject" Reject;
             entry "over-bound-input-reject" Reject ]
+    | "fc04" ->
+        Some
+          [ entry "mint-one-with-authority-accept" Accept;
+            entry "mint-one-without-authority-reject" Reject ]
     | "fc05" ->
         Some
           [ entry "claim-accept" Accept; entry "claim-reject" Reject;
             entry "cancel-accept" Accept; entry "cancel-reject" Reject;
             entry "unknown-action-reject" Reject ]
+    | "fc06" ->
+        Some
+          [ entry "redeemer-preimage-buyer-accept" Accept;
+            entry "wrong-preimage-reject" Reject;
+            entry "missing-buyer-reject" Reject ]
+    | "fc07" ->
+        Some
+          [ entry "signed-late-paid-accept" Accept;
+            entry "wrong-beneficiary-reject" Reject;
+            entry "missing-signer-reject" Reject ]
     | "native-showcase" ->
         Some
           [ entry "native-positive" Accept; entry "native-negative" Reject ]

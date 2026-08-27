@@ -8,25 +8,25 @@
     [
       "FC00",
       "PasCard",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
       "AdaBasic",
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
       "Karda",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC00",
       "CardaLog",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -38,7 +38,7 @@
     [
       "FC01",
       "AdaBasic",
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -56,25 +56,25 @@
     [
       "FC02",
       "PasCard",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
       "AdaBasic",
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
       "Karda",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC02",
       "CardaLog",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -86,7 +86,7 @@
     [
       "FC03",
       "AdaBasic",
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -104,25 +104,25 @@
     [
       "FC04",
       "PasCard",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "AdaBasic",
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "Karda",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC04",
       "CardaLog",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -134,7 +134,7 @@
     [
       "FC05",
       "AdaBasic",
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -152,49 +152,49 @@
     [
       "FC06",
       "PasCard",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "AdaBasic",
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "Karda",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC06",
       "CardaLog",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "PasCard",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "AdaBasic",
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "Karda",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
       "FC07",
       "CardaLog",
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ]
   ],
@@ -256,7 +256,7 @@
       [
         "source-025"
       ],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -266,7 +266,7 @@
       [
         "source-022"
       ],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -274,7 +274,7 @@
       "Karda",
       "always-accept",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -284,7 +284,7 @@
       [
         "source-023"
       ],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -320,7 +320,7 @@
         "source-028",
         "source-029"
       ],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -332,7 +332,7 @@
         "source-028",
         "source-029"
       ],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -382,7 +382,7 @@
       [
         "source-043"
       ],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -392,7 +392,7 @@
       [
         "source-040"
       ],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -400,7 +400,7 @@
       "Karda",
       "hello-owner",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -410,7 +410,7 @@
       [
         "source-041"
       ],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -430,7 +430,7 @@
       [
         "source-045"
       ],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -458,7 +458,7 @@
       "PasCard",
       "nft-mint-one-shot",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -466,7 +466,7 @@
       "AdaBasic",
       "nft-mint-one-shot",
       [],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -474,7 +474,7 @@
       "Karda",
       "nft-mint-one-shot",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -482,7 +482,7 @@
       "CardaLog",
       "nft-mint-one-shot",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -504,7 +504,7 @@
         "source-051",
         "source-052"
       ],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -531,7 +531,7 @@
       "PasCard",
       "htlc-hashlock",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -539,7 +539,7 @@
       "AdaBasic",
       "htlc-hashlock",
       [],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -547,7 +547,7 @@
       "Karda",
       "htlc-hashlock",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -555,7 +555,7 @@
       "CardaLog",
       "htlc-hashlock",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -565,7 +565,7 @@
       [
         "source-064"
       ],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -575,7 +575,7 @@
       [
         "source-061"
       ],
-      "L1",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -583,7 +583,7 @@
       "Karda",
       "gift-simple",
       [],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ],
     [
@@ -593,7 +593,7 @@
       [
         "source-062"
       ],
-      "L3",
+      "L4",
       "reviewed ox-alpha 2026-08-23"
     ]
   ],

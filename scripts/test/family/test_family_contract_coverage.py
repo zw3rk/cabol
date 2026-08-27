@@ -289,7 +289,7 @@ class CensusTests(unittest.TestCase):
         original = manifest_path.read_bytes()
         try:
             mutated = json.loads(original)
-            mutated["cell_rows"][0][2] = "L4"
+            mutated["cell_rows"][0][2] = "L0"
             manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
             result = self.run_cli("--audit")
             self.assertEqual(result.returncode, 2)

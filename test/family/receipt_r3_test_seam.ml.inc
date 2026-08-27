@@ -218,21 +218,39 @@ let test_tool_support_state_is_typed _ =
 
 let expected_vectors cell_id =
   match cell_id with
+  | "fc00" ->
+      [ "signed-late-paid-accept", R3.Accept;
+        "mint-one-with-authority-reject", R3.Reject ]
   | "fc01" ->
       [ "mature-claim-accept", R3.Accept;
         "early-claim-reject", R3.Reject;
         "wrong-claim-reject", R3.Reject ]
+  | "fc02" ->
+      [ "redeemer-hello-owner-accept", R3.Accept;
+        "message-wrong-reject", R3.Reject;
+        "owner-signer-reject", R3.Reject ]
   | "fc03" ->
       [ "two-of-three-accept", R3.Accept;
         "one-of-three-reject", R3.Reject;
         "duplicate-signer-reject", R3.Reject;
         "over-bound-input-reject", R3.Reject ]
+  | "fc04" ->
+      [ "mint-one-with-authority-accept", R3.Accept;
+        "mint-one-without-authority-reject", R3.Reject ]
   | "fc05" ->
       [ "claim-accept", R3.Accept;
         "claim-reject", R3.Reject;
         "cancel-accept", R3.Accept;
         "cancel-reject", R3.Reject;
         "unknown-action-reject", R3.Reject ]
+  | "fc06" ->
+      [ "redeemer-preimage-buyer-accept", R3.Accept;
+        "wrong-preimage-reject", R3.Reject;
+        "missing-buyer-reject", R3.Reject ]
+  | "fc07" ->
+      [ "signed-late-paid-accept", R3.Accept;
+        "wrong-beneficiary-reject", R3.Reject;
+        "missing-signer-reject", R3.Reject ]
   | "native-showcase" ->
       [ "native-positive", R3.Accept; "native-negative", R3.Reject ]
   | _ -> assert_failure "test requested an unfrozen complete vector set"
@@ -254,7 +272,8 @@ let complete_set cell_id =
   receipt, vectors
 
 let test_all_frozen_complete_sets _ =
-  [ "fc01", 3; "fc03", 4; "fc05", 5; "native-showcase", 2 ]
+  [ "fc00", 2; "fc01", 3; "fc02", 3; "fc03", 4; "fc04", 2; "fc05", 5;
+    "fc06", 3; "fc07", 3; "native-showcase", 2 ]
   |> List.iter (fun (cell_id, count) ->
          let receipt, vectors = complete_set cell_id in
          match R3.Complete_set.seal receipt vectors with
@@ -293,10 +312,10 @@ let test_complete_set_rejects_cross_receipt_and_unfrozen_cardinality _ =
   in
   expect_r3_error R3.Receipt_mismatch
     (R3.Complete_set.seal other vectors);
-  let unfrozen = accepted_r2 ~cell_id:"fc02" (generation "fc02-generation") in
-  let one = ok_vector unfrozen "hello-accept" in
-  expect_r3_error R3.Cardinality_unfrozen
-    (R3.Complete_set.seal unfrozen [| one |])
+  let underfilled = accepted_r2 ~cell_id:"fc02" (generation "fc02-generation") in
+  let one = ok_vector underfilled "redeemer-hello-owner-accept" in
+  expect_r3_error R3.Missing_vector
+    (R3.Complete_set.seal underfilled [| one |])
 
 let test_complete_set_enforces_frozen_purpose _ =
   let generation = generation "fc01-minting-generation" in

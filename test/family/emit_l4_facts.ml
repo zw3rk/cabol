@@ -137,9 +137,30 @@ let diagnostic_of_compile diags =
           | _ -> None))
 
 let invalid_diagnostic language source_path source =
-  let out = compile_impl language (source ^ garbage_line) in
-  match diagnostic_of_compile out.diagnostics with
-  | Some diagnostic -> Ok diagnostic
+  let diagnostic =
+    match language with
+    | "AdaBasic" -> (
+        match
+          Cabol_adabasic.Syntax_parser.parse ~filename:source_path
+            (source ^ garbage_line)
+        with
+        | Ok _ -> None
+        | Error e -> (
+            match
+              ( R2.Diagnostic_code.of_string e.code,
+                R2.Span.make ~line_start:e.span.start.line
+                  ~column_start:e.span.start.column
+                  ~line_end:e.span.stop.line
+                  ~column_end:e.span.stop.column )
+            with
+            | Some code, Some span -> Some (FDiag.make ~code ~span)
+            | _ -> None))
+    | _ ->
+        let out = compile_impl language (source ^ garbage_line) in
+        diagnostic_of_compile out.diagnostics
+  in
+  match diagnostic with
+  | Some value -> Ok value
   | None -> fail ("no located invalid-route diagnostic for " ^ source_path)
 
 let identity_json (identity : Identity.t) =
@@ -301,16 +322,31 @@ let seal_vector receipt route_id generation id expected actual =
   | Error error -> fail (R3.error_message error)
 
 let frozen_vectors = function
+  | "fc00" ->
+      [ ("signed-late-paid-accept", true);
+        ("mint-one-with-authority-reject", false) ]
   | "fc01" ->
       [ ("mature-claim-accept", true); ("early-claim-reject", false);
         ("wrong-claim-reject", false) ]
+  | "fc02" ->
+      [ ("redeemer-hello-owner-accept", true); ("message-wrong-reject", false);
+        ("owner-signer-reject", false) ]
   | "fc03" ->
       [ ("two-of-three-accept", true); ("one-of-three-reject", false);
         ("duplicate-signer-reject", false); ("over-bound-input-reject", false) ]
+  | "fc04" ->
+      [ ("mint-one-with-authority-accept", true);
+        ("mint-one-without-authority-reject", false) ]
   | "fc05" ->
       [ ("claim-accept", true); ("claim-reject", false);
         ("cancel-accept", true); ("cancel-reject", false);
         ("unknown-action-reject", false) ]
+  | "fc06" ->
+      [ ("redeemer-preimage-buyer-accept", true);
+        ("wrong-preimage-reject", false); ("missing-buyer-reject", false) ]
+  | "fc07" ->
+      [ ("signed-late-paid-accept", true); ("wrong-beneficiary-reject", false);
+        ("missing-signer-reject", false) ]
   | _ -> []
 
 let r3_complete receipt route_id generation cell_id =

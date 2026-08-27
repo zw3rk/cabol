@@ -31,86 +31,17 @@ Status markers:
   `c28c032f4` and `make test-adabasic`.
 - [x] **OX-A06 — independent source review.** All 40 consulted stems have
   signed `ox-alpha` records; all 36 declared implementations and all 32 cells
-  derive L3. Evidence: `03beba68d`, `test/family/cell_review.json`, and
-  `make test-family-contract-coverage-audit`.
-- [ ] **OX-A07 — L4 publication.** Produce and validate real `l4_facts` for
-  every declared implementation. Evidence must meet the L4 contract: exact
-  source and invalid-source provenance, same-generation UPLC/map/artifacts,
-  sealed typed receipt, bounded public commands, atomic receipt-last
-  publication, serial/eight-worker/clean-build identity, path and race
-  negatives, retained-artifact vectors, and honest tool/cost state. A truthy
-  placeholder does not qualify. The census now fails closed at L3 for every
-  untyped `l4_facts` object; the former one-key-placeholder promotion has a
-  red/green regression (`2ca0cdcd`). R2 now seals exact same-generation
-  source, invalid source/diagnostic, pretty/compact UPLC, map, fingerprint,
-  and optional blueprint identities on an accepted R1/R1A1 route
-  (`00a5f127`). R3 seals retained input/context bytes, purpose/route/tool
-  identity, strict outcome classes, and exact complete sets for the frozen
-  FC01/FC03/FC05/native-showcase cardinalities (`7387f5d1`). Installed opacity
-  and bytecode/native consumer controls pass for both layers. R4 now binds
-  typed measured/uncosted/unavailable CPU-memory facts, ledger-era and
-  cost-model identity, tool provenance, and observed/unavailable raw Flat,
-  validated Flat, and double-CBOR states to the accepted R3 vector
-  (`ef53c149`). `eb6b1d14` corrects that first increment against the frozen
-  law: every uncosted/unavailable cost or serialization state now requires and
-  digest-binds a nonempty opaque reason; 13 focused R4 cases and all installed
-  opacity tests pass. **R5 contract approved 2026-08-27** (D-R5): compare two
-  complete same-route runs, require exactly one accepted R4 fact per retained
-  R3 vector, compare every fact except the across-run generation, and return
-  an opaque reproducibility result without publication or cross-language
-  byte-equality claims. Substrate implementation lands in
-  `Reproducibility_r5`; real L4 cells still wait on route enrollment and
-  captured publication bundles. D1 now provides the
-  sealed, non-executing manifest/path/argv planner over the closed R1 registry
-  (`7efc46f5`). Its 58-case focused gate covers exact diagnostics, recursive
-  inventory, stale snapshots, accepted-profile binding, one-time PATH
-  resolution, and identity-checked private artifact reservations; the install
-  scan exposes only the fixed public facade, and production authority remains
-  empty. D2 adds the bounded process supervisor over accepted D1 plans
-  (`3b4d4319`): direct `posix_spawn`, exact argv/environment/cwd, binary output
-  limits, typed exit-policy classification, HUP/INT/TERM normalization,
-  retained leader identity through descendant cleanup, and descriptor-anchored
-  fail-closed release. D2 now also consumes each run into an opaque immutable
-  output snapshot before release (`e3b10402`): exact presence, path, bytes,
-  length, and SHA-256 for every typed artifact; bounded per-file and combined
-  reads through nonblocking no-follow descriptors; before/after identity
-  checks; and typed cleanup. Its 45-case focused gate covers both artifacts,
-  mixed absence, serial and two-worker route association, exact caps, FIFO and
-  symlink races, all snapshot I/O faults, and short/grow/same-length mutations.
-  The bytecode/native installed API boundary and two cleared-context
-  trust-boundary reviews pass. `Publication_input_d3` seals one accepted R2,
-  one complete R3 set, and exactly one accepted R4 fact per vector into an
-  opaque canonical publication-input root (`91e1aeea`); its 10-case gate pins
-  the exact v1 digest and rejects missing, duplicate, extra, borrowed,
-  cross-receipt, and cross-generation facts. Real L4 remains open because the
-  R5 decision, real route enrollment, and census promotion do not exist yet.
-  D3 now consumes a verified D2 snapshot and sealed publication input into an
-  immutable receipt-last bundle (`44115177`). It writes through pinned
-  no-follow descriptors, verifies the exact stage inventory/content/modes and
-  link counts, commits with a no-replace rename, never rolls back after that
-  commit point, preserves replaced cleanup targets, and revalidates through a
-  descriptor-pinned tree walk. The canonical receipt binds rooted logical
-  source paths, route/artifact/vector/cost/serialization facts, and exact file
-  bytes. Its 23-case gate covers serial/eight-worker byte-for-byte identity,
-  clean commit and parent-sync uncertainty, destination/parent/stage races,
-  post-rename faults, root/nested validator replacement, malformed exits,
-  exact file/combined limits, and typed nonconsuming failures. Installed
-  bytecode/native consumers and eight opacity/bypass controls pass. A cleared
-  trust review and `make test-driver-d3` from a clean local clone pass. This is
-  still substrate-only: D3 copies the sealed R2 invalid diagnostic but does
-  not parse it from D2 output, and it makes no real-registry or L4 claim.
-  A follow-up audit proved that this cannot be repaired by guessing at current
-  human stderr: R1A1 records no diagnostic channel or encoding, D1 forbids
-  free-form expected stdout/stderr, R2 seals a four-coordinate span, D2 keeps
-  command bytes opaque, the shared human formatter omits the end line and
-  column, and frontend CLIs use several incompatible renderings. The
-  recommended additive contract is one family-wide machine diagnostic mode:
-  invalid-route stdout is empty and stderr is exactly one bounded UTF-8 JSON
-  value plus LF, with a closed `cabol.family.diagnostic/v1` schema containing
-  the exact code and all four span coordinates. D3 then rejects missing,
-  extra, duplicate, wrong-channel, wrong-code, and wrong-span observations
-  before staging. This output/CLI contract needs explicit approval and
-  frontend route support; no parser was invented and no L4 claim was made.
+  derive L4. Evidence: `test/family/cell_review.json` with captured
+  `l4_facts`, and `make test-family-contract-coverage-audit` /
+  `--completeness` (`EXPECTED-COMPLETE: L4=36`).
+- [x] **OX-A07 — L4 publication.** Produce and validate real `l4_facts` for
+  every declared implementation. Evidence meets the L4 contract: 36 enrolled
+  production routes, frozen R3 vector sets for FC00–FC07, AdaBasic located
+  checker/invalid-source probes, `emit_l4_facts` sealing R2→R3→R4→D3→R5→L4
+  for all 36 implementations, and census `declared=L4=32` with
+  `EXPECTED-COMPLETE: L4=36`. Prior substrate items below remain the
+  foundation; the former blockers (route enrollment, FE `--family-diagnostic`,
+  missing frozen cardinalities, AdaBasic L1 probes) are closed.
 
 ## B. Repository and code-quality findings
 

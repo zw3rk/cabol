@@ -317,16 +317,9 @@ begin
   accept
 end.|});
     ("AdaBasic",
-     {|CONTRACT Probe
-TARGET Cardano.PlutusV3
-TYPE Signers AS LIST OF PaymentKeyHash MAX 8
-VALIDATOR V SPENDING
-PARAMETER TxSigners AS Signers
-PARAMETER Beneficiary AS PaymentKeyHash
-REQUIRE SIGNER_PRESENT(TxSigners, UnknownSigner)
+     {|PROGRAM Probe
+REQUIRE SIGNER_COUNT 5 OF a1 a2 a3
 ACCEPT
-END VALIDATOR
-END CONTRACT
 |});
     ("CardaLog",
      {|pred probe() is semidet.
