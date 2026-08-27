@@ -1,4 +1,9 @@
 % shared_valid_from.karda — cross-language shared example.
-% Validity-only policy: vector-leg sugar (canonical array lacks a standalone
-% validity projection route outside family-policy shapes).
-VALID-LOWER >= 1000
+%
+% Policy: the transaction validity range must start at or after slot 1000.
+%
+% Same policy as the other three languages' shared_valid_from samples,
+% written in canonical Karda array syntax (not vector VALID-LOWER sugar).
+
+unlocked: tx`validity`from >= 1000
+require["shared valid from"] unlocked

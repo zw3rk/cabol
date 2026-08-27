@@ -1,2 +1,14 @@
 % shared_paid_to.karda — cross-language shared example.
-PAID-TO "ben" >= 40
+%
+% Policy: at least 40 lovelace must be paid to "ben".
+%
+% Same policy as the other three languages' shared_paid_to samples,
+% written in canonical Karda array syntax (not vector PAID-TO sugar).
+
+credentials: credential' tx`outputs`address
+matches: credentials = "ben"
+selected: tx`outputs`value where matches
+paid: +/ selected
+paid_lovelace: lovelace' paid
+ok: paid_lovelace >= 40
+require["shared paid to"] ok

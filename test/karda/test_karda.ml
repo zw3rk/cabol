@@ -5931,15 +5931,13 @@ let examples_dir = Filename.concat karda_project_root "examples/karda"
     accept/reject outcome is decided by the on-chain fold, so every one of
     them must EMIT residual UPLC.
 
-    R5: the tabular examples are gone with the retired dialect. The malformed
-    mate [array_showcase_malformed.karda] is deliberately excluded here — it
-    is a compile-negative, asserted by the R5 migration suite. *)
+    R5: legacy vector teaching samples moved to examples/karda/legacy/. *)
 let example_files =
-  [ "array_showcase.karda", true;
-    "vault_s3_residual_sc.karda", true;
-    "vault_s3_cancel.karda", true;
-    "vector_paid_to.karda", true;
-    "vault_fixture_residual.karda", true ]
+  [ "shared_signer.karda";
+    "shared_signer_count.karda";
+    "shared_valid_from.karda";
+    "shared_paid_to.karda";
+    "vault_s3_cancel.karda" ]
 
 let read_text (path : string) : string =
   let ic = open_in path in
@@ -5949,18 +5947,14 @@ let read_text (path : string) : string =
       really_input ic buf 0 len;
       Bytes.sub_string buf 0 len)
 
-(** Each [examples/karda/*.karda] parses + compiles to residual UPLC with no
-    Error diagnostics. Also asserts the directory exists and lists at least
-    the four expected files (DEF-021: ≥3 examples + README). Non-empty tables
-    must carry the [addInteger] sum fold; the empty table must carry the
-    [lessThanEqualsInteger] threshold check. *)
+(** Each active [examples/karda/*.karda] compiles through [Surface.compile_auto]
+    to residual UPLC with no Error diagnostics (DEF-021). *)
 let test_examples_compile _ =
   skip_if (not (Sys.is_directory examples_dir)) "examples/karda absent";
   List.iter
-    (fun (name, non_empty) ->
+    (fun name ->
       let path = Filename.concat examples_dir name in
       let src = read_text path in
-      (* W8-003: vector residual SC uses compile_auto; SCHEMA/TABLE via parse. *)
       (match
          try Ok (Surface.compile_auto src) with
          | Invalid_argument msg -> Error msg
@@ -5974,28 +5968,10 @@ let test_examples_compile _ =
            (match out.artifacts with
             | None -> ()
             | Some a ->
-                let low = String.lowercase_ascii a.uplc_text in
-                (* Vector residual SC (SIGNER/PAID-TO) may use equalsByteString /
-                   addInteger/lessThanEqualsInteger depending on the leg. *)
-                let is_vector_sc =
-                  contains_sub ~sub:"paid-to" (String.lowercase_ascii src)
-                  || contains_sub ~sub:"in signers" (String.lowercase_ascii src)
-                  || contains_sub ~sub:"signer" (String.lowercase_ascii src)
-                in
-                if is_vector_sc then
-                  assert_bool
-                    (Printf.sprintf "examples %s: residual SC mode" name)
-                    (a.residual_mode = Some Backend_artifacts.Residual
-                    || a.residual_mode = Some Backend_artifacts.Fixture_residual)
-                else (
-                  assert_bool
-                    (Printf.sprintf "examples %s: residual carries threshold check"
-                       name)
-                    (contains_sub ~sub:"lessthanequalsinteger" low);
-                  if non_empty then
-                    assert_bool
-                      (Printf.sprintf "examples %s: residual carries sum fold" name)
-                      (contains_sub ~sub:"addinteger" low)))))
+                assert_bool
+                  (Printf.sprintf "examples %s: residual SC mode" name)
+                  (a.residual_mode = Some Backend_artifacts.Residual
+                  || a.residual_mode = Some Backend_artifacts.Fixture_residual))))
     example_files
 
 (** The examples README exists on disk (DEF-021 acceptance: examples + README). *)

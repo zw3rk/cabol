@@ -97,34 +97,43 @@ let teaching_fc05_context (spec : Fc05_live.specialization) : data =
 
 let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
     route =
-  match Syntax.parse src with
-  | Ok program -> (
-      match Semantic_specialization.classify program with
-      | Some Semantic_specialization.Fc03 -> Teaching_fc03
-      | Some Semantic_specialization.Fc01 -> (
-          match fc01_specialization with
-          | Some spec -> Teaching_fc01 spec
-          | None ->
-              Unsupported
-                "canonical FC01 eval/cost requires --beneficiary, --minimum, \
-                 and --deadline on compile")
-      | Some Semantic_specialization.Fc05 -> (
-          match fc05_specialization with
-          | Some spec -> Teaching_fc05 spec
-          | None ->
-              Unsupported
-                "canonical FC05 eval/cost requires --flagship fc05 with the \
-                 full specialization group")
-      | None -> Teaching_vector)
-  | Error _ -> (
-      match Surface.parse_vector_sc_legs src with
-      | Ok legs when legs.vacuous && legs.signers = [] && legs.paid = None
-                    && legs.valid = None && legs.signer_count = None
-                    && legs.redeemer_message = None
-                    && legs.redeemer_sha256 = None && legs.mint_one = None
-                    && legs.authority = None ->
-          Teaching_vector
-      | Ok _ | Error _ -> Teaching_vector)
+  (* Grammar-first with [Surface.compile_auto]: m8 narrowing and the script-
+     argument header precede canonical Syntax.parse and the vector scanner. *)
+  match Narrowing.split src with
+  | Ok (Some _) -> Teaching_vector
+  | Ok None | Error _ -> (
+      match Script_argument.split src with
+      | Ok (Some _) -> Teaching_vector
+      | Ok None | Error _ -> (
+          match Syntax.parse src with
+          | Ok program -> (
+              match Semantic_specialization.classify program with
+              | Some Semantic_specialization.Fc03 -> Teaching_fc03
+              | Some Semantic_specialization.Fc01 -> (
+                  match fc01_specialization with
+                  | Some spec -> Teaching_fc01 spec
+                  | None ->
+                      Unsupported
+                        "canonical FC01 eval/cost requires --beneficiary, \
+                         --minimum, and --deadline on compile")
+              | Some Semantic_specialization.Fc05 -> (
+                  match fc05_specialization with
+                  | Some spec -> Teaching_fc05 spec
+                  | None ->
+                      Unsupported
+                        "canonical FC05 eval/cost requires --flagship fc05 with \
+                         the full specialization group")
+              | None -> Teaching_vector)
+          | Error _ -> (
+              match Surface.parse_vector_sc_legs src with
+              | Ok legs
+                when legs.vacuous && legs.signers = [] && legs.paid = None
+                     && legs.valid = None && legs.signer_count = None
+                     && legs.redeemer_message = None
+                     && legs.redeemer_sha256 = None && legs.mint_one = None
+                     && legs.authority = None ->
+                  Teaching_vector
+              | Ok _ | Error _ -> Teaching_vector)))
 
 let fixture_data = function
   | Teaching_vector -> teaching_vector_context ()

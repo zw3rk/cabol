@@ -1,5 +1,5 @@
 (** L2 canonical route for the shared family policy shape: a signer threshold
-    conjoined with an optional validity lower bound.
+    conjoined with optional validity lower bound and paid-to legs.
 
     Exists because the canonical FC01/FC03/FC05 recognisers match richer
     contracts than the family ports state, so no family port could reach a
@@ -24,6 +24,9 @@ type legs = {
   authority : (string * int) option;
       (** [|/ (tx.inputs.txid = t & tx.inputs.index = i)] *)
   mints_one : bool;  (** [(+/ tx.mint.quantity) = 1] *)
+  paid : (string * int) option;
+      (** address-filtered output lovelace sum ≥ need — the FC01/FC05 paid fold
+          with a compile-time credential literal rather than [datum.beneficiary]. *)
 }
 
 (** [recognise program] is the legs of a whole-program family policy, or

@@ -82,7 +82,73 @@ let test_unrecognised_conjunct_rejects _ =
         require[\"x\"] ok\n");
   (* No signer leg at all is also not the family shape. *)
   assert_equal None
-    (legs_of "unlocked: tx`validity`from >= 1000\nrequire[\"x\"] unlocked\n")
+    (legs_of
+       "authorized: [\"ben\"]\n\
+        signed: authorized in tx`signatories\n\
+        flags: int' signed\n\
+        count: +/ flags\n\
+        signer_ok: count >= 1\n\
+        other: tx`validity`to >= 5\n\
+        ok: signer_ok & other\n\
+        require[\"x\"] ok\n")
+
+(** Validity-only micro-policy: no signer leg, just a lower bound. *)
+let test_validity_only _ =
+  match
+    legs_of "unlocked: tx`validity`from >= 1000\nrequire[\"x\"] unlocked\n"
+  with
+  | None -> assert_failure "validity-only should be recognised"
+  | Some legs ->
+      assert_equal ~printer:(String.concat ",") [] legs.FP.authorized;
+      assert_equal ~printer:(function None -> "none" | Some d -> string_of_int d)
+        (Some 1000) legs.FP.deadline;
+      assert_equal None legs.FP.paid
+
+let paid_only =
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = \"ben\"\n\
+   selected: tx`outputs`value where matches\n\
+   paid: +/ selected\n\
+   paid_lovelace: lovelace' paid\n\
+   ok: paid_lovelace >= 40\n\
+   require[\"x\"] ok\n"
+
+let test_paid_only _ =
+  match legs_of paid_only with
+  | None -> assert_failure "paid-only should be recognised"
+  | Some legs ->
+      assert_equal ~printer:(String.concat ",") [] legs.FP.authorized;
+      assert_equal None legs.FP.deadline;
+      assert_equal
+        ~printer:(function None -> "none" | Some (a, n) -> a ^ "," ^ string_of_int n)
+        (Some ("ben", 40)) legs.FP.paid
+
+let fc05_claim_port =
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = \"ben\"\n\
+   selected: tx`outputs`value where matches\n\
+   paid: +/ selected\n\
+   paid_lovelace: lovelace' paid\n\
+   paid_ok: paid_lovelace >= 40\n\
+   authorized: [\"ben\"]\n\
+   signed: authorized in tx`signatories\n\
+   flags: int' signed\n\
+   count: +/ flags\n\
+   signer_ok: count >= 1\n\
+   unlocked: tx`validity`from >= 1000\n\
+   ok: signer_ok & unlocked & paid_ok\n\
+   require[\"claim\"] ok\n"
+
+let test_signer_validity_and_paid _ =
+  match legs_of fc05_claim_port with
+  | None -> assert_failure "signer + validity + paid should be recognised"
+  | Some legs ->
+      assert_equal ~printer:(String.concat ",") [ "ben" ] legs.FP.authorized;
+      assert_equal ~printer:(function None -> "none" | Some d -> string_of_int d)
+        (Some 1000) legs.FP.deadline;
+      assert_equal
+        ~printer:(function None -> "none" | Some (a, n) -> a ^ "," ^ string_of_int n)
+        (Some ("ben", 40)) legs.FP.paid
 
 (** The datum-bound vesting shape: the beneficiary and the deadline are
     read from the datum instead of written into the source. *)
@@ -144,6 +210,9 @@ let suite =
          "signer only has no deadline" >:: test_signer_only_has_no_deadline;
          "threshold is carried" >:: test_threshold_is_carried;
          "unrecognised conjunct rejects" >:: test_unrecognised_conjunct_rejects;
+         "validity only" >:: test_validity_only;
+         "paid only" >:: test_paid_only;
+         "signer validity and paid" >:: test_signer_validity_and_paid;
          "datum bound legs" >:: test_datum_bound_legs;
          "datum bound literal deadline" >:: test_datum_bound_literal_deadline;
          "datum bound mixing refused" >:: test_datum_bound_mixing_refused;

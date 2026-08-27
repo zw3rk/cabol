@@ -3,7 +3,8 @@
 Array-language fixtures for the **Karda** frontend (`cabol.karda` /
 `src/karda/`). The **product surface is canonical array syntax** — immutable
 bindings, typed projections, `+/` / `&/` reductions, and `require` guards.
-Family FC ports use this route (see `examples/family/contracts/*/karda/`).
+Family FC ports and shared examples use this route (see
+`examples/family/contracts/*/karda/` and `examples/karda/shared_*.karda`).
 
 ## Active examples
 
@@ -11,13 +12,12 @@ Family FC ports use this route (see `examples/family/contracts/*/karda/`).
 |------|---------|--------|
 | `shared_signer.karda` | canonical | beneficiary signed |
 | `shared_signer_count.karda` | canonical | 2-of-3 authorized signers |
+| `shared_valid_from.karda` | canonical | validity lower bound |
+| `shared_paid_to.karda` | canonical | paid-to fold |
 | `vault_s3_cancel.karda` | canonical | custodian signed |
-| `shared_valid_from.karda` | vector `VALID-LOWER` | validity lower bound |
-| `shared_paid_to.karda` | vector `PAID-TO` | paid-to fold |
 
-Vector-leg lines are used only where canonical array has no standalone
-projection yet (`validity`/`paid_to` micro-policies). They lower through the
-same `Surface.compile_auto` residual builders.
+Grammar-first dispatch: `Surface.compile_auto` tries m8 narrowing and the
+script-argument header before canonical `Syntax.parse` and vector legs.
 
 ## Legacy archive
 

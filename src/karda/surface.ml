@@ -1205,11 +1205,25 @@ let compile_without_header ?(name = "Karda-surface-residual")
        | Some legs ->
            let signers = legs.Family_policy.authorized in
            let deadline = legs.Family_policy.deadline in
-           if legs.Family_policy.threshold = List.length signers then
-             (* Every authorized key must sign: that is signer membership, and
-                the shared leg builder states it directly. *)
+           let paid = legs.Family_policy.paid in
+           let residual_mode =
+             Option.value ~default:Backend_artifacts.Residual residual_mode
+           in
+           if signers = [] && deadline <> None && paid = None then
+             (match deadline with
+              | Some slot ->
+                  Residual_sc_pred.compile_validity_lower_ok ~residual_mode
+                    ~deadline:slot ()
+              | None -> assert false)
+           else if signers = [] && deadline = None && paid <> None then
+             (match paid with
+              | Some (addr, need) ->
+                  Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr
+                    ~need ()
+              | None -> assert false)
+           else if legs.Family_policy.threshold = List.length signers then
              Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
-               ?deadline ()
+               ?deadline ?paid ()
            else
              (* A genuine N-of-M threshold cannot be conjoined with a validity
                 bound by the shared builders, so decline rather than drop the

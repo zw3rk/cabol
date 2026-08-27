@@ -254,6 +254,12 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                    && left_element = right_element ->
                 Ok { source; typ = Scalar Boolean;
                      form = Checked_equality (left, right) }
+            | Option_array (Payment_key_hash, shape), Scalar String
+            | Shaped_array (Payment_key_hash, shape), Scalar String ->
+                Ok
+                  { source;
+                    typ = Shaped_array (Boolean, shape);
+                    form = Checked_equality_each (left, right) }
             | _ ->
                 (match vector_scalar left right with
                  | Some typ ->
@@ -832,7 +838,27 @@ let family_policy_schema ~guard_id ~source ?maximum () =
         | Error _ -> schema
         | Ok schema -> schema)
   in
-  Result.map (fun schema -> with_scalar_equality (with_inputs schema))
+  let with_outputs schema =
+    let bound =
+      match maximum with
+      | None -> Unbounded
+      | Some maximum ->
+          Dynamic { guard_id; source = "tx.outputs length"; maximum }
+    in
+    match
+      update_projection_bound schema ~path:[ "tx"; "outputs"; "address" ]
+        ~element:Address ~axis:Output ~bound
+    with
+    | Error _ -> schema
+    | Ok schema -> (
+        match
+          update_projection_bound schema ~path:[ "tx"; "outputs"; "value" ]
+            ~element:Value ~axis:Output ~bound
+        with
+        | Error _ -> schema
+        | Ok schema -> schema)
+  in
+  Result.map (fun schema -> with_scalar_equality (with_outputs (with_inputs schema)))
   @@ List.fold_left
     (fun result (path, element) ->
       match result with

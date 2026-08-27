@@ -1,4 +1,21 @@
-% FC05 vault claim — vector residual legs (canonical array lacks paid_to surface).
-ASSERT "ben" IN SIGNERS
-VALID-LOWER >= 1000
-PAID-TO "ben" >= 40
+% FC05 vault claim — canonical Karda array syntax.
+%
+% Policy: beneficiary "ben" signed, validity lower bound 1000, and at least
+% 40 lovelace paid to "ben". Same three legs as the PasCard/AdaBasic/CardaLog
+% claim ports, traversing Syntax.parse, Typed.family_policy_schema,
+% Family_policy.recognise, and the shared Residual_sc_pred leg builder.
+
+credentials: credential' tx`outputs`address
+matches: credentials = "ben"
+selected: tx`outputs`value where matches
+paid: +/ selected
+paid_lovelace: lovelace' paid
+paid_ok: paid_lovelace >= 40
+authorized: ["ben"]
+signed: authorized in tx`signatories
+flags: int' signed
+count: +/ flags
+signer_ok: count >= 1
+unlocked: tx`validity`from >= 1000
+ok: signer_ok & unlocked & paid_ok
+require["FC05 claim"] ok
