@@ -729,41 +729,28 @@ let test_signatories_derivation_is_canonical _ctx =
          "TxInfo must carry exactly one PubKeyHash-list field for the shape \
           derivation to be unambiguous")
 
-(** The validity leg reads the interval's LOWER bound, and "lower" is decided
-    by the Ledger_v3 field INDEX the backend walk uses -- not by the order the
-    fields happen to be declared in the record description. If selection ever
-    falls back to declaration order, a reorder of the Interval record would
-    silently compare deadlines against the upper bound; this test derives the
-    expected field from Ledger_v3 directly, so it fails on any such reorder.
-
-    2026-08-21 review: from_field's comment claimed it read Ledger_v3 indices
-    while the code took the first candidate in declaration order. *)
+(** The validity leg reads the interval's LOWER bound at
+    [Plutus_v3.Interval.lower_bound_idx].  PosixTime lives nested under
+    [Bound]/[Extended]; the canonical path names the bound field by index,
+    not by scanning for a top-level [Element PosixTime]. *)
 let test_validity_bound_is_least_index_field _ctx =
   let module L = Cabol_common.Ledger_v3 in
+  let canonical_index = Cabol_common.Plutus_v3.Interval.lower_bound_idx in
   let interval =
     match L.record "Interval" with
     | Some definition -> definition
     | None -> assert_failure "Ledger_v3 has no Interval record"
   in
-  let posix_fields =
-    List.filter
-      (fun (field : L.field) ->
-         match field.L.ty with
-         | Element L.PosixTime -> true
-         | _ -> false)
-      interval.L.fields
-  in
-  (match posix_fields with
-   | [] -> assert_failure "Interval record has no PosixTime field"
-   | first :: rest ->
-       let least =
-         List.fold_left
-           (fun (acc : L.field) (candidate : L.field) ->
-              if candidate.L.index < acc.L.index then candidate else acc)
-           first rest
-       in
-       (* Today the least-index bound is the ledger's own [from]. *)
-       assert_equal ~printer:(fun f -> f) "from" least.L.name);
+  (match
+     List.find_opt
+       (fun (field : L.field) -> field.L.index = canonical_index)
+       interval.L.fields
+   with
+   | Some field -> assert_equal ~printer:(fun f -> f) "from" field.L.name
+   | None ->
+       assert_failure
+         (Printf.sprintf "Interval record has no field at lower_bound_idx %d"
+            canonical_index));
   (* The accepted canonical path is exactly that field... *)
   (match M.compile_located ~path design_source with
    | { Cabol_backend.Compile.artifacts = Some _; _ } -> ()

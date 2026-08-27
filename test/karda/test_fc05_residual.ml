@@ -1,12 +1,12 @@
 open OUnit2
 open Cabol_karda
 
-module M = Karda.Fc05_residual
-module F = Karda.Fc05
+module M = Fc05_residual
+module F = Fc05
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
-module R = Karda.Reference
+module I = Array_ir
+module R = Reference
 module V = Cabol_kernel.Value
 module Types = Cabol_kernel.Types
 module Cps = Cabol_cps.Cps_ast

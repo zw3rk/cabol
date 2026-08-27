@@ -45,30 +45,7 @@ open Cabol_backend
 
 (** {1 Lexing helpers} *)
 
-let is_ident_start c =
-  (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
-
-let is_ident_rest c = is_ident_start c || (c >= '0' && c <= '9')
-
 let is_digit c = c >= '0' && c <= '9'
-
-let is_valid_ident (s : string) : bool =
-  String.length s > 0
-  && is_ident_start s.[0]
-  &&
-  let n = String.length s in
-  let rec loop i = i >= n || (is_ident_rest s.[i] && loop (i + 1)) in
-  loop 1
-
-(** [index_of_opt x xs]: 0-based index of the first occurrence of [x] in [xs],
-    or [None]. (Local [List.index_of_opt] is not available in this OCaml base.) *)
-let index_of_opt (x : string) (xs : string list) : int option =
-  let rec loop i = function
-    | [] -> None
-    | y :: _ when String.equal x y -> Some i
-    | _ :: rest -> loop (i + 1) rest
-  in
-  loop 0 xs
 
 (** Parse a non-negative integer literal: all digits, in [int] range.
     [None] when empty, signed, non-digit, or out of range. *)

@@ -1,11 +1,11 @@
 open OUnit2
 open Cabol_karda
 
-module M = Karda.Fc01_residual
+module M = Fc01_residual
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
-module R = Karda.Reference
+module I = Array_ir
+module R = Reference
 module Eval = Cabol_backend.Eval_reference
 module Cps = Cabol_cps.Cps_ast
 module Value = Cabol_kernel.Value
@@ -172,7 +172,7 @@ let test_parse_and_types _ =
    | Error error -> assert_failure (M.string_of_error error)
    | Ok checked ->
        assert_equal (Ok "custom reject")
-         (Karda.Fc01.require_message (M.checked_program checked)))
+         (Fc01.require_message (M.checked_program checked)))
 
 let test_checked_graph_and_ir _ =
   let value = checked () in
@@ -193,7 +193,7 @@ let test_checked_graph_and_ir _ =
     (match List.rev checked_program with
      | T.Checked_require require :: _ -> require.predicate.typ
      | _ -> assert_failure "missing terminal require");
-  assert_equal (Ok ()) (Karda.Fc01.validate_plan plan);
+  assert_equal (Ok ()) (Fc01.validate_plan plan);
   (match I.operations plan with
    | _credentials :: _matches :: _selected :: _paid :: _paid_lovelace
      :: _paid_enough :: _unlocked :: claim :: _ ->
@@ -422,7 +422,7 @@ let test_rejection_and_determinism _ =
            T.Checked_binding { paid_lovelace with value = forged_value };
            paid_enough; unlocked; claim_ok; terminal ]
        in
-       assert_error "KARD-E2400" (Karda.Fc01.validate_checked_plan forged)
+       assert_error "KARD-E2400" (Fc01.validate_checked_plan forged)
    | _ -> assert_failure "unexpected canonical checked shape");
   let plan = M.array_plan (checked ()) in
   (match I.operations plan with
@@ -443,7 +443,7 @@ let test_rejection_and_determinism _ =
                          paid_enough; unlocked; forged_claim; terminal ]
            ~checked:(I.checked_program plan)
        in
-       assert_error "KARD-E2400" (Karda.Fc01.validate_plan forged)
+       assert_error "KARD-E2400" (Fc01.validate_plan forged)
    | _ -> assert_failure "unexpected canonical IR shape");
   let checked = checked () in
   let input_fixture = fixture [ output (address (pubkey target)) 5 ] in

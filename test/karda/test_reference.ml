@@ -3,7 +3,7 @@ open Cabol_karda
 
 module S = Karda.Syntax
 module T = Karda.Typed
-module R = Karda.Reference
+module R = Reference
 module V = Cabol_kernel.Value
 module Types = Cabol_kernel.Types
 

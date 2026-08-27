@@ -1,11 +1,11 @@
 open OUnit2
 open Cabol_karda
 
-module Live = Karda.Fc03_live
+module Live = Fc03_live
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
-module R = Karda.Reference
+module I = Array_ir
+module R = Reference
 module U = Cabol_uplc.Uplc_ast
 module C = Cabol_cps.Cps_ast
 module Eval = Cabol_backend.Eval_reference
@@ -221,7 +221,7 @@ let test_plan_and_limits _ctx =
                             bound = T.Dynamic { guard_id; source; maximum } }) ->
          (guard_id, source, maximum)
      | _ -> assert_failure "signatories projection lost dynamic Signer guard");
-  assert_equal (Ok ()) (Karda.Fc03_residual.extract ~guard_id
+  assert_equal (Ok ()) (Fc03_residual.extract ~guard_id
                           ~guard_source:"tx.signatories length" ~maximum
                           (Live.array_plan canonical_plan)
                         |> Result.map (fun _ -> ()))
@@ -463,7 +463,7 @@ let test_invalid_inputs_and_forged_plan _ctx =
       ~operations:[ terminal; signed ]
       ~checked:(I.checked_program (Live.array_plan canonical_plan))
   in
-  (match Karda.Fc03_residual.extract ~guard_id
+  (match Fc03_residual.extract ~guard_id
            ~guard_source:"tx.signatories length" ~maximum forged with
    | Error error -> assert_equal "KARD-E2213" error.T.code
    | Ok _ -> assert_failure "forged/reordered FC03 plan was accepted")
