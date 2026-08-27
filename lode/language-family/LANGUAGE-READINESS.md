@@ -1,5 +1,11 @@
 # Language readiness matrix (living)
 
+> **Surface policy (2026-08-27):** Legacy grammars are **retired by product
+> decision**, not maintained as no-flag defaults. See
+> [`SURFACE-RETIREMENT-POLICY.md`](./SURFACE-RETIREMENT-POLICY.md) and
+> `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
+> dual legacy/canonical paths are **historical until migration WOs close**.
+
 **Updated:** 2026-08-22 (adversarial-review fix wave `fix/adv0821`: Karda
 status corrected to landed, residual ScriptContext ABI boundary updated to
 real Plutus V3 shapes, signer+mint per-FE policy recorded; historical

@@ -108,14 +108,19 @@ gate is implemented and independently accepted.
 
 ## Approval ledger
 
-No decision below may be applied implicitly.
+Decisions D-P, D-A, D-C, and D-K were **approved 2026-08-27** to retire legacy
+surfaces completely. Authoritative policy:
+[`language-family/SURFACE-RETIREMENT-POLICY.md`](language-family/SURFACE-RETIREMENT-POLICY.md).
+Execution WOs: `language-family/m9/WO-SURFACE-RETIREMENT-*.md`. Until those WOs
+close, the codebase may still contain legacy parsers — treat them as **migration
+debt**, not supported product.
 
-| ID | Decision | Evidence required before asking |
+| ID | Decision | Status |
 |---|---|---|
-| D-P | Make PasCard v2 the default and/or retire v1. | Evidence complete; recommendation **defer default switch and retain v1 long-term**. Of 38 top-level examples, 35 are v1-only, one both, one v2-only, one fixture-bound; all 13 compilable test fixtures are v1-only. `parse`/`check` cannot select v2; five non-Spending purposes and the broad teaching/Wirth language have no v2 replacement. Same-source FC01 v2 is +25.7% CPU and +24.3% Flat. Require version-complete tooling, receipts, migration/ABI/hash evidence, and a compatibility window before reconsideration. |
-| D-A | Make AdaBasic canonical contracts the default and/or require `END IF`. | Evidence complete; recommendation **defer generic canonical-default flip and reject mandatory legacy END IF**. Full explicit `program` operations and `contract parse` are missing; all ten accepted top-level legacy examples fail the canonical parser. Canonical already requires `END IF`; legacy omission/aliases are accepted and shipped, formatter normalizes to `END IF`, and measured terse/terminated legacy artifacts and costs are identical. Stage additive namespaces/route selection first; keep legacy-v1 optional syntax. |
-| D-C | Select a CardaLog no-flag default and map filename policy. | Evidence complete; recommendation **defer the default switch**. No flag is legacy for compile/explain, flagship is compile/plan only, and explicit native bounded-auth alone supplies all eight tooling operations; their grammars are incompatible and all eight examples depend on legacy. `d84ebe5a` closes the discovered legacy map partial-write defect and `a1150fa9` corrects live docs. Keep legacy no-flag plus explicit selectors; first add an explicit `--legacy`, classify consumers, and decide top-level map `file` semantics under a versioned artifact-policy gate. |
-| D-K | Change Karda legacy/default CLI or public package API. | Evidence complete enough to recommend **defer every default/removal change**. Ten no-flag examples, family callers, direct wrapped modules, exact diagnostics/maps/fingerprints, and audit goldens are compatibility contracts. Stage only the additive opaque Compatibility metadata API now; reconsider an opt-in CLI after checked lookup has an honest lowering and native non-flagship evidence. Any future default change needs old/new receipts, a compatibility window, migration plan, and explicit user approval. |
+| D-P | PasCard v2 only; retire v1 line DSL, Wirth teaching path, and implicit v1 default. | **APPROVED 2026-08-27** — implement in `WO-SURFACE-RETIREMENT-PASCARD.md`. |
+| D-A | AdaBasic canonical `CONTRACT` only; mandatory `END IF`; retire legacy `PROGRAM`. | **APPROVED 2026-08-27** — implement in `WO-SURFACE-RETIREMENT-ADABASIC.md`. |
+| D-C | CardaLog typed Datalog default (native bounded-auth + flagship canonical for FC); retire legacy line `.clog`. | **APPROVED 2026-08-27** — implement in `WO-SURFACE-RETIREMENT-CARDALOG.md`. |
+| D-K | Karda canonical array + narrowed public API; retire legacy CLI/eval semantics. | **APPROVED 2026-08-27** — implement in `WO-SURFACE-RETIREMENT-KARDA.md`. |
 | D-S02 | Tighten the shared residual ScriptInfo ABI to canonical Spending tag 1/arity 2. | **Approved by the 2026-08-11 final-close goal.** Two bounded implementations were rejected on fixed size and structure, not on policy. The authorization remains the fail-closed correction with canonical positives, prior-accepted malformed negatives, strict `< 50,000`, and the full backend plus four-FE/family/PluC gates; it does not authorize a cap increase or reuse of the rejected source. |
 | D-B | Accept any permanent Blaster diagnostic, process, or proof limitation, including B-T0, bank-09, or bank-10. | Reproducible bounded no-go evidence, trust-boundary impact, alternatives, and reviewer verdict. |
 | D-R0 | Authorize Linux cgroup-v2 infrastructure for the Blaster resource gate and select its memory-accounting role. | Snapshot-wrapper fatal reproduction, two rejected candidates, fresh architecture no-go, environment/dependency plan, and RSS-vs-cgroup metric recommendation. |
