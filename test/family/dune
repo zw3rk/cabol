@@ -202,3 +202,17 @@
   cabol.adabasic
   cabol.cardalog
   cabol.karda))
+
+; L4 facts emitter: publication/reproducibility overlay from cell evidence.
+(executable
+ (name emit_l4_facts)
+ (modules emit_l4_facts)
+ (libraries
+  cabol.common
+  cabol.backend
+  cabol.kernel
+  cabol.family_evidence
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda))

@@ -30,6 +30,10 @@
 open Cabol_adabasic
 open Cabol_backend
 
+let emit_machine_diagnostic diags =
+  if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
+  else print_diagnostics diags
+
 let version_string =
   Printf.sprintf "adabasic %s (language_id=%s)" Adabasic.language_version
     Adabasic.language_id
@@ -210,7 +214,8 @@ let cmd_format path =
     [mode=residual], while a constant [REQUIRE x > 0] host-fold reports
     [mode=host-fold]. When [--mode=host|residual] is set, a program whose
     stamped mode does not match is rejected with exit 1. *)
-let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode =
+let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
+    ~family_diagnostic =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
@@ -228,9 +233,13 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
                 {|{"ok":false,"adabasicStub":true,"error":"no artifacts"}|}
       in
       if Diagnostic.has_error out.diagnostics then (
-        print_diagnostics out.diagnostics;
-        emit_blueprint ();
-        1)
+        if family_diagnostic then (
+          emit_machine_diagnostic out.diagnostics;
+          1)
+        else (
+          print_diagnostics out.diagnostics;
+          emit_blueprint ();
+          1))
       else
         match out.artifacts with
         | None ->
@@ -296,21 +305,33 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
             end
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
-let cmd_check path =
+let cmd_check path ~family_diagnostic =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok src when reject_legacy_program ~command:"check" ~filename:path src -> 1
   | Ok src -> (
-      match Adabasic_canonical_cli.check_source ~filename:path src with
-      | Error error ->
+      let out = Adabasic_canonical_cli.compile_source ~filename:path src in
+      if Diagnostic.has_error out.diagnostics then (
+        if family_diagnostic then (
+          emit_machine_diagnostic out.diagnostics;
+          1)
+        else (
           prerr_endline (Printf.sprintf "fail: %s" path);
-          prerr_endline (Syntax.error_to_string error);
-          1
-      | Ok _ ->
-          print_endline (Printf.sprintf "ok: %s" path);
-          0)
+          print_diagnostics out.diagnostics;
+          1))
+      else
+        match out.artifacts with
+        | None ->
+            prerr_endline (Printf.sprintf "fail: %s" path);
+            prerr_endline
+              "adabasic check: no artifacts without Error diagnostics (internal)";
+            print_diagnostics out.diagnostics;
+            1
+        | Some _ ->
+            print_endline (Printf.sprintf "ok: %s" path);
+            0)
 
 (** Eval: parse + compile + run [Eval_reference] over the compiled artifact.
 
@@ -432,28 +453,35 @@ let cmd_cost path =
     [host] admits only host-fold programs; [residual] admits only residual
     programs. Omitted ⇒ [Mode_any] (report the program's own mode, no filter). *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool * bool * mode_filter, string) result =
-  let rec loop path out source_map blueprint mode = function
+    (string * string option * bool * bool * mode_filter * bool, string) result =
+  let rec loop path out source_map blueprint mode family_diagnostic = function
     | [] -> (
         match path with
         | None -> Error "adabasic compile: missing FILE.abas"
-        | Some p -> Ok (p, out, source_map, blueprint, mode))
+        | Some p ->
+            Ok (p, out, source_map, blueprint, mode, family_diagnostic))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "adabasic compile: duplicate -o"
-        else loop path (Some out_path) source_map blueprint mode rest
+        else loop path (Some out_path) source_map blueprint mode family_diagnostic
+          rest
     | "-o" :: [] -> Error "adabasic compile: -o requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "adabasic compile: duplicate --source-map"
-        else loop path out true blueprint mode rest
+        else loop path out true blueprint mode family_diagnostic rest
     | "--blueprint" :: rest ->
         if blueprint then Error "adabasic compile: duplicate --blueprint"
-        else loop path out source_map true mode rest
+        else loop path out source_map true mode family_diagnostic rest
+    | "--family-diagnostic" :: rest ->
+        if family_diagnostic then
+          Error "adabasic compile: duplicate --family-diagnostic"
+        else loop path out source_map blueprint mode true rest
     | "--mode" :: m :: rest -> (
         if mode <> Mode_any then Error "adabasic compile: duplicate --mode"
         else
           match mode_filter_of_string (String.lowercase_ascii m) with
           | Error _ as e -> e
-          | Ok mf -> loop path out source_map blueprint mf rest)
+          | Ok mf ->
+              loop path out source_map blueprint mf family_diagnostic rest)
     | "--mode" :: [] ->
         Error "adabasic compile: --mode requires an argument"
     | flag :: rest
@@ -463,24 +491,27 @@ let parse_compile_args (args : string list) :
         else
           match mode_filter_of_string (String.lowercase_ascii m) with
           | Error _ as e -> e
-          | Ok mf -> loop path out source_map blueprint mf rest)
+          | Ok mf ->
+              loop path out source_map blueprint mf family_diagnostic rest)
     | "--mode=" :: _ ->
         Error "adabasic compile: --mode requires an argument (host|residual)"
     | flag :: _ when String.length flag > 1 && flag.[0] = '-' ->
         Error (Printf.sprintf "adabasic compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then Error "adabasic compile: unexpected extra argument"
-        else loop (Some file) out source_map blueprint mode rest
+        else
+          loop (Some file) out source_map blueprint mode family_diagnostic rest
   in
-  loop None None false false Mode_any args
+  loop None None false false Mode_any false args
 
 let run_legacy_compile ~command args =
   match parse_compile_args args with
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok (path, out_opt, source_map, blueprint, mode) ->
+  | Ok (path, out_opt, source_map, blueprint, mode, family_diagnostic) ->
       cmd_compile ~command path out_opt ~source_map ~blueprint ~mode
+        ~family_diagnostic
 
 let main () =
   match Array.to_list Sys.argv with
@@ -504,7 +535,9 @@ let main () =
   | _ :: "format" :: _ ->
       prerr_endline "Usage: adabasic format FILE.abas";
       1
-  | _ :: "check" :: path :: [] -> cmd_check path
+  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
+      cmd_check path ~family_diagnostic:true
+  | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
   | _ :: "check" :: _ ->
       prerr_endline "Usage: adabasic check FILE.abas";
       1
@@ -530,7 +563,10 @@ let main () =
   | _ :: "program" :: "parse" :: path :: [] -> cmd_parse path
   | _ :: "program" :: "explain" :: path :: [] -> cmd_explain path
   | _ :: "program" :: "format" :: path :: [] -> cmd_format path
-  | _ :: "program" :: "check" :: path :: [] -> cmd_check path
+  | _ :: "program" :: "check" :: "--family-diagnostic" :: path :: [] ->
+      cmd_check path ~family_diagnostic:true
+  | _ :: "program" :: "check" :: path :: [] ->
+      cmd_check path ~family_diagnostic:false
   | _ :: "program" :: "eval" :: path :: rest -> cmd_eval path rest
   | _ :: "program" :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "program" :: "compile" :: rest ->

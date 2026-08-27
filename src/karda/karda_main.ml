@@ -7,6 +7,10 @@
 open Cabol_karda
 open Cabol_backend
 
+let emit_machine_diagnostic diags =
+  if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
+  else print_diagnostics diags
+
 (** Version line quoted verbatim by [karda version]. The [language_version] is
     the same string embedded by every compiled residual (see
     [Smoke.language_version]). *)
@@ -21,6 +25,7 @@ let usage () =
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
     \    [--mode residual|fixture-residual]\n\
+    \  karda check FILE\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE] --flagship fc05\n\
     \    --beneficiary PKH --custodian PKH --minimum INT --deadline INT\n\
     \  (--map-output requires -o and a distinct output path)\n\
@@ -167,8 +172,8 @@ let cmd_compile (path : string) (out_opt : string option)
     (map_output : string option)
     (fc01_specialization : Fc01_live.specialization option)
     (fc05_specialization : Fc05_live.specialization option)
-    (residual_mode : Cabol_backend.Backend_artifacts.residual_mode option) : int
-    =
+    (residual_mode : Cabol_backend.Backend_artifacts.residual_mode option)
+    ~family_diagnostic : int =
   match read_file path with
   | Error message -> unreadable_file path message
   | Ok src -> (
@@ -212,8 +217,12 @@ let cmd_compile (path : string) (out_opt : string option)
   | None -> 1
   | Some out ->
     if Diagnostic.has_error out.diagnostics then begin
-      print_diagnostics out.diagnostics;
-      1
+      if family_diagnostic then (
+        emit_machine_diagnostic out.diagnostics;
+        1)
+      else (
+        print_diagnostics out.diagnostics;
+        1)
     end
     else
       match out.artifacts with
@@ -252,6 +261,45 @@ let cmd_compile (path : string) (out_opt : string option)
                     a.residual_mode);
                print_diagnostics out.diagnostics;
                0))
+
+(** [karda check FILE] — parse + compile; diagnostics only (no UPLC emit). *)
+let cmd_check (path : string) ~family_diagnostic : int =
+  match read_file path with
+  | Error message -> unreadable_file path message
+  | Ok src -> (
+      match Migration.detect src with
+      | Some hit ->
+          if family_diagnostic then
+            emit_machine_diagnostic
+              [ Diagnostic.error ~code:"KARD-E1008"
+                  ~message:(Migration.located ~path hit)
+                  ~language_id:"karda" ~origin:Diagnostic.Parser
+                  ~primary:
+                    { filename = path; line_start = 1; line_end = 1;
+                      col_start = 1; col_end = 1 }
+                  () ];
+          1
+      | None ->
+          match parse_and_compile ~path src with
+          | None -> 1
+          | Some out ->
+              if Diagnostic.has_error out.diagnostics then (
+                if family_diagnostic then (
+                  emit_machine_diagnostic out.diagnostics;
+                  1)
+                else (
+                  print_diagnostics out.diagnostics;
+                  1))
+              else
+                match out.artifacts with
+                | None ->
+                    prerr_endline
+                      "karda check: compile produced no artifacts without Error \
+                       diagnostics (internal)";
+                    1
+                | Some _ ->
+                    print_endline (Printf.sprintf "ok: %s" path);
+                    0)
 
 (** [karda eval FILE] — compile, then evaluate with a teaching ScriptContext
     fixture selected for the route.  Dummy [Unit] is never treated as a
@@ -356,8 +404,8 @@ let cmd_cost (path : string) : int =
     [MODE ...] directive and refuses on disagreement with it. *)
 let parse_legacy_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
-     Fc05_live.specialization option * Cabol_backend.Backend_artifacts.residual_mode
-     option, string) result =
+     Fc05_live.specialization option *
+     Cabol_backend.Backend_artifacts.residual_mode option, string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
     | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
@@ -604,12 +652,21 @@ let main () =
       0
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
-  | _ :: "compile" :: rest -> (match parse_compile_args rest with
-    | Error msg -> prerr_endline msg; 1
-    | Ok (path, out_opt, map_output, fc01_specialization, fc05_specialization,
-          residual_mode) ->
-        cmd_compile path out_opt map_output fc01_specialization
-          fc05_specialization residual_mode)
+  | _ :: "compile" :: rest ->
+      let family_diagnostic = List.mem "--family-diagnostic" rest in
+      let rest = List.filter (fun token -> token <> "--family-diagnostic") rest in
+      (match parse_compile_args rest with
+       | Error msg -> prerr_endline msg; 1
+       | Ok (path, out_opt, map_output, fc01_specialization, fc05_specialization,
+             residual_mode) ->
+           cmd_compile path out_opt map_output fc01_specialization
+             fc05_specialization residual_mode ~family_diagnostic)
+  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
+      cmd_check path ~family_diagnostic:true
+  | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
+  | _ :: "check" :: _ ->
+      prerr_endline "Usage: karda check FILE";
+      1
   | _ :: "eval" :: path :: [] -> cmd_eval path
   | _ :: "eval" :: _ ->
       prerr_endline "Usage: karda eval FILE";

@@ -16,6 +16,10 @@ let mode_label (arts : Backend_artifacts.t) = match arts.residual_mode with Some
 let mode_stamp (arts : Backend_artifacts.t) = Backend_artifacts.cli_stamp_of_option arts.residual_mode
 let read_file path = try Ok (In_channel.with_open_text path In_channel.input_all) with Sys_error msg -> Error msg
 
+let emit_machine_diagnostic diags =
+  if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
+  else print_diagnostics diags
+
 let version_string =
   Printf.sprintf "pascard %s (language_id=%s)" Pascard.language_version
     Pascard.language_id
@@ -93,7 +97,7 @@ let cmd_parse path =
     When [~cost_report], emit one [cost_report_json] line on stdout after
     UPLC (PASC-5). When [~blueprint], emit [blueprint_stub_json] (or a
     one-line error marker when [None]). *)
-let cmd_compile path out_opt ~source_map ~cost_report ~blueprint =
+let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnostic =
   let output_file =
     match out_opt with
     | Some output -> Some output
@@ -110,9 +114,13 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint =
             {|{"ok":false,"pascardStub":true,"error":"no artifacts"}|}
   in
   if Diagnostic.has_error out.diagnostics then (
-    print_diagnostics out.diagnostics;
-    emit_stubs ();
-    1)
+    if family_diagnostic then (
+      emit_machine_diagnostic out.diagnostics;
+      1)
+    else (
+      print_diagnostics out.diagnostics;
+      emit_stubs ();
+      1))
   else
     match out.artifacts with
     | None ->
@@ -160,12 +168,16 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint =
             0)
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
-let cmd_check path =
+let cmd_check path ~family_diagnostic =
   let out = Pascard.compile_file path in
   if Diagnostic.has_error out.diagnostics then (
-    prerr_endline (Printf.sprintf "fail: %s" path);
-    print_diagnostics out.diagnostics;
-    1)
+    if family_diagnostic then (
+      emit_machine_diagnostic out.diagnostics;
+      1)
+    else (
+      prerr_endline (Printf.sprintf "fail: %s" path);
+      print_diagnostics out.diagnostics;
+      1))
   else
     match out.artifacts with
     | None ->
@@ -207,25 +219,33 @@ let cmd_cost path =
 
 (** Parse [compile FILE [-o OUT] [--source-map] [--cost-report] [--blueprint]]. *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool * bool * bool, string) result =
-  let rec loop path out source_map cost_report blueprint = function
+    (string * string option * bool * bool * bool * bool, string) result =
+  let rec loop path out source_map cost_report blueprint family_diagnostic =
+    function
     | [] -> (
         match path with
         | None -> Error "pascard compile: missing FILE.pascard"
-        | Some p -> Ok (p, out, source_map, cost_report, blueprint))
+        | Some p ->
+            Ok (p, out, source_map, cost_report, blueprint, family_diagnostic))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "pascard compile: duplicate -o"
-        else loop path (Some out_path) source_map cost_report blueprint rest
+        else loop path (Some out_path) source_map cost_report blueprint
+          family_diagnostic rest
     | "-o" :: [] -> Error "pascard compile: -o requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "pascard compile: duplicate --source-map"
-        else loop path out true cost_report blueprint rest
+        else loop path out true cost_report blueprint family_diagnostic rest
     | "--cost-report" :: rest ->
         if cost_report then Error "pascard compile: duplicate --cost-report"
-        else loop path out source_map true blueprint rest
+        else loop path out source_map true blueprint family_diagnostic rest
     | "--blueprint" :: rest ->
         if blueprint then Error "pascard compile: duplicate --blueprint"
-        else loop path out source_map cost_report true rest
+        else loop path out source_map cost_report true family_diagnostic rest
+    | "--family-diagnostic" :: rest ->
+        if family_diagnostic then
+          Error "pascard compile: duplicate --family-diagnostic"
+        else
+          loop path out source_map cost_report blueprint true rest
     | "--language-version" :: _ ->
         Error
           "pascard compile: --language-version is retired; v2 Pascal is the \
@@ -235,9 +255,11 @@ let parse_compile_args (args : string list) :
     | file :: rest ->
         if path <> None then
           Error "pascard compile: unexpected extra argument"
-        else loop (Some file) out source_map cost_report blueprint rest
+        else
+          loop (Some file) out source_map cost_report blueprint family_diagnostic
+            rest
   in
-  loop None None false false false args
+  loop None None false false false false args
 
 let main () =
   match Array.to_list Sys.argv with
@@ -253,7 +275,9 @@ let main () =
   | _ :: "parse" :: _ ->
       prerr_endline "Usage: pascard parse FILE.pascard";
       1
-  | _ :: "check" :: path :: [] -> cmd_check path
+  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
+      cmd_check path ~family_diagnostic:true
+  | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
   | _ :: "check" :: _ ->
       prerr_endline "Usage: pascard check FILE.pascard";
       1
@@ -266,8 +290,10 @@ let main () =
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok (path, out_opt, source_map, cost_report, blueprint) ->
-          cmd_compile path out_opt ~source_map ~cost_report ~blueprint)
+      | Ok (path, out_opt, source_map, cost_report, blueprint, family_diagnostic)
+        ->
+          cmd_compile path out_opt ~source_map ~cost_report ~blueprint
+            ~family_diagnostic)
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

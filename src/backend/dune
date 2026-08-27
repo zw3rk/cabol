@@ -1,13 +1,14 @@
 (library
  (name cabol_backend)
  (public_name cabol.backend)
- (libraries cabol.cps cabol.uplc cabol.common cabol.kernel zarith yojson unix)
+ (libraries cabol.cps cabol.uplc cabol.common cabol.kernel cabol.family_evidence zarith yojson unix)
  (modules
   pluc_process
   publication_fs
   backend_config
   backend_input
   diagnostic
+  family_diagnostic_emit
   backend_artifacts
   compile
   mock

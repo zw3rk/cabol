@@ -798,8 +798,152 @@ end
 
 type authority = { authority_identity : identity; profile : Route_profile_d1_internal.route_profile }
 
-(* This is the sole production authority. It is intentionally empty on R1-A0. *)
-let production_authority : authority array = [||]
+module Family_production_registry_internal = struct
+  module R = Route_profile_d1_internal
+
+  let require label = function
+    | Some value -> value
+    | None -> invalid_arg ("family route registry: " ^ label)
+
+  let zero_digest =
+    require "zero digest" (Sha256_hex.of_string (String.make 64 '0'))
+
+  let make_slot digest slot_id direction path_policy cardinality output_leaf =
+    R.make_slot digest (require "slot id" (R.Slot_id.of_string slot_id))
+      direction path_policy cardinality output_leaf
+
+  let compile_profile ~executable ~language_id ~language_version ~cell_id
+      ~variant:_ ~suffix ~route_id =
+    let route_profile_id = require "route profile id" (Route_profile_id.of_string route_id) in
+    let identity0 = {
+      language_id = require "language id" (Language_id.of_string language_id);
+      language_version =
+        require "language version" (Language_version.of_string language_version);
+      route_profile_id;
+      cell_id = require "cell id" (Cell_id.of_string cell_id);
+      purpose = require "purpose" (Purpose.of_string "spending");
+      operation = require "operation" (Operation.of_string "compile");
+      specialization_id = None;
+      route_profile_sha256 = zero_digest;
+    } in
+    let source_suffix = suffix in
+    let cases = [ R.Positive; R.Negative; R.Invalid ] in
+    let slots =
+      [| make_slot zero_digest "source" (R.Input R.Case_source) R.Case_source_path 1 None;
+         make_slot zero_digest "pretty" (R.Output (R.Artifact_output R.Uplc))
+           R.Private_route_output 1 (Some "out.uplc");
+         make_slot zero_digest "compact"
+           (R.Output (R.Artifact_output R.Compact_uplc))
+           R.Private_route_output 1 (Some "out.compact.uplc");
+         make_slot zero_digest "map"
+           (R.Output (R.Artifact_output R.Source_map))
+           R.Private_route_output 1 (Some "out.uplc.map");
+         make_slot zero_digest "fingerprint"
+           (R.Output (R.Artifact_output R.Fingerprint))
+           R.Private_route_output 1 (Some "out.fingerprint");
+         make_slot zero_digest "blueprint"
+           (R.Output (R.Artifact_output R.Blueprint))
+           R.Private_route_output 1 (Some "out.blueprint") |]
+    in
+    let tokens =
+      [| R.Fixed executable; R.Fixed "compile"; R.Fixed "--family-diagnostic";
+         R.Fixed "--source"; R.Slot slots.(0); R.Fixed "--out"; R.Slot slots.(1);
+         R.Fixed "--compact-out"; R.Slot slots.(2); R.Fixed "--map";
+         R.Slot slots.(3); R.Fixed "--fingerprint"; R.Slot slots.(4);
+         R.Fixed "--blueprint"; R.Slot slots.(5) |]
+    in
+    let exits =
+      [ (0, R.Success); (1, R.Controlled_reject); (2, R.Evidence_error) ]
+    in
+    let transcript =
+      R.profile_digest_for identity0 source_suffix cases slots tokens R.Atomic_outputs
+        exits
+    in
+    let digest =
+      require "profile digest"
+        (Sha256_hex.of_string (Cabol_common.Sha256.hex_bytes transcript))
+    in
+    let identity = { identity0 with route_profile_sha256 = digest } in
+    let slots =
+      Array.map (fun slot -> { slot with R.slot_profile_digest = digest }) slots
+    in
+    let tokens =
+      Array.map
+        (function
+          | R.Fixed value -> R.Fixed value
+          | R.Slot slot -> R.Slot { slot with R.slot_profile_digest = digest })
+        tokens
+    in
+    match
+      R.make_profile identity source_suffix cases slots tokens R.Atomic_outputs
+        exits
+    with
+    | Ok profile -> { authority_identity = identity; profile }
+    | Error message ->
+        invalid_arg
+          ("family route registry rejected profile " ^ route_id ^ ": " ^ message)
+
+  type spec = {
+    language_id : string;
+    language_version : string;
+    suffix : string;
+    executable : string;
+    cell : string;
+    variant : string;
+  }
+
+  let specs =
+    let langs =
+      [ ("pascard", "0.1.0-rc1", ".pascard", "pascard");
+        ("adabasic", "0.0.0", ".abas", "adabasic");
+        ("cardalog", "0.0.0", ".clog", "cardalog");
+        ("karda", "0.0.0", ".karda", "karda") ]
+    in
+    let cells =
+      [ ("fc00", "always-accept");
+        ("fc01", "claim");
+        ("fc01", "refund");
+        ("fc02", "hello-owner");
+        ("fc03", "multisig-threshold");
+        ("fc04", "nft-mint-one-shot");
+        ("fc05", "vault-claim-cancel");
+        ("fc06", "htlc-hashlock");
+        ("fc07", "gift-simple") ]
+    in
+    List.concat_map
+      (fun (language_id, language_version, suffix, executable) ->
+        List.map
+          (fun (cell, variant) ->
+            { language_id; language_version; suffix; executable; cell; variant })
+          cells)
+      langs
+
+  let route_id spec =
+    spec.language_id ^ "." ^ spec.cell ^ "." ^ spec.variant ^ ".compile"
+
+  let route_profile_id ~language_id ~cell_id ~variant =
+    language_id ^ "." ^ cell_id ^ "." ^ variant ^ ".compile"
+
+  let authorities =
+    Array.of_list
+      (List.map
+         (fun spec ->
+           compile_profile ~executable:spec.executable
+             ~language_id:spec.language_id
+             ~language_version:spec.language_version ~cell_id:spec.cell
+             ~variant:spec.variant ~suffix:spec.suffix ~route_id:(route_id spec))
+         specs)
+
+  let count () = Array.length authorities
+end
+
+module Family_production_registry = struct
+  include Family_production_registry_internal
+end
+
+(* Production registry enrolls the thirty-six declared family compile routes. *)
+let production_authority =
+  Family_production_registry_internal.authorities
 
 module Route_authority = struct
   type t = authority
@@ -2924,6 +3068,8 @@ module Family_diagnostic_v1_internal = struct
     R2.Diagnostic_code.equal left.diagnostic_code right.diagnostic_code
     && R2.Span.equal left.diagnostic_span right.diagnostic_span
 
+  let make ~code ~span = { diagnostic_code = code; diagnostic_span = span }
+
   let encode_stderr value =
     (Yojson.Safe.to_string (to_json value)) ^ "\n"
 end
@@ -3334,3 +3480,19 @@ module L4_facts_v1_internal = struct
 end
 
 module L4_facts_v1 = L4_facts_v1_internal
+
+module Family_diagnostic_cli = struct
+  module R2 = Artifact_receipt_r2
+
+  let stderr_line ~code ~line_start ~column_start ~line_end ~column_end =
+    match
+      ( R2.Diagnostic_code.of_string code,
+        R2.Span.make ~line_start ~column_start ~line_end ~column_end )
+    with
+    | Some diagnostic_code, Some diagnostic_span ->
+        Some
+          (Family_diagnostic_v1.encode_stderr
+             (Family_diagnostic_v1.make ~code:diagnostic_code
+                ~span:diagnostic_span))
+    | _ -> None
+end

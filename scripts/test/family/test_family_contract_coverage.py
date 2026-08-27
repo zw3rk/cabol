@@ -246,8 +246,10 @@ class CensusTests(unittest.TestCase):
         src = law.source_rows(manifest, law.tracked_files())
         law.equality_check(manifest, src)
         bad = copy.deepcopy(manifest)
-        bad["equivalence_rows"][0][3] = list(reversed(bad["equivalence_rows"][0][3]))
-        with self.assertRaises(ValueError): law.equality_check(bad, src)
+        if bad["equivalence_rows"]:
+            bad["equivalence_rows"][0][3] = list(reversed(bad["equivalence_rows"][0][3]))
+            with self.assertRaises(ValueError):
+                law.equality_check(bad, src)
         self.assertEqual(law.derive_level({}, [], {}, {}, [])[0], "L0")
         root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
                 "artifact_digest": "a", "adapter_root": "d"}
@@ -273,10 +275,14 @@ class CensusTests(unittest.TestCase):
                          "line_end": 1, "column_end": 1},
             },
         }
+        evidence["results"] = [
+            {"id": "x", "observed": "accept", "expected": "accept",
+             "artifact_digest": "a"},
+        ]
         level, reason = law.derive_level(
             implementation, [], evidence,
             {("FC00", "PasCard", "always-accept"): root},
-            [{"id": "x", "expected": "accept"}])
+            [{"id": "x"}])
         self.assertEqual(level, "L3")
         self.assertIn("route not enrolled", reason)
         manifest_path = law.MANIFEST

@@ -626,6 +626,69 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
     | `Exited code -> "exited:" ^ string_of_int code
     | `Signaled signal -> "signaled:" ^ string_of_int signal
 
+  let validate_family_invalid_diagnostic observation invalid =
+    let route_id = Driver.route_id (Driver.entry observation) in
+    if Driver.stdout observation <> "" then
+      make_error "invalid-route-stdout-not-empty" route_id
+        "invalid route stdout must be empty in family diagnostic mode"
+    else
+      let stderr = Driver.stderr observation in
+      let body, terminated =
+        if String.length stderr > 0 && stderr.[String.length stderr - 1] = '\n' then
+          (String.sub stderr 0 (String.length stderr - 1), true)
+        else (stderr, false)
+      in
+      if not terminated then
+        make_error "invalid-route-diagnostic-termination" route_id
+          "invalid route stderr must end with LF"
+      else if body = "" then
+        make_error "invalid-route-diagnostic-missing" route_id
+          "invalid route stderr is empty"
+      else if String.contains body '\n' then
+        make_error "invalid-route-diagnostic-multiline" route_id
+          "invalid route stderr must contain exactly one JSON line"
+      else
+        try
+          match
+            Cabol_family_evidence.Family_diagnostic_v1.of_json
+              (Yojson.Safe.from_string body)
+          with
+          | Error _ ->
+              make_error "invalid-route-diagnostic-schema" route_id
+                "invalid route stderr is not cabol.family.diagnostic/v1"
+          | Ok observed ->
+              let expected_code = invalid.diagnostic_code in
+              let observed_code =
+                Cabol_family_evidence.Artifact_receipt_r2.Diagnostic_code.to_string
+                  (Cabol_family_evidence.Family_diagnostic_v1.code observed)
+              in
+              if expected_code <> observed_code then
+                make_error "invalid-route-diagnostic-code-mismatch" route_id
+                  expected_code
+              else
+                let span =
+                  Cabol_family_evidence.Family_diagnostic_v1.span observed
+                in
+                let line_start, column_start, line_end, column_end =
+                  invalid.diagnostic_span
+                in
+                if
+                  Cabol_family_evidence.Artifact_receipt_r2.Span.line_start span
+                  <> line_start
+                  || Cabol_family_evidence.Artifact_receipt_r2.Span.column_start
+                       span <> column_start
+                  || Cabol_family_evidence.Artifact_receipt_r2.Span.line_end span
+                       <> line_end
+                  || Cabol_family_evidence.Artifact_receipt_r2.Span.column_end
+                       span <> column_end
+                then
+                  make_error "invalid-route-diagnostic-span-mismatch" route_id
+                    "invalid route diagnostic span does not match sealed R2"
+                else Ok ()
+        with Yojson.Json_error _ ->
+          make_error "invalid-route-diagnostic-json" route_id
+            "invalid route stderr is not valid JSON"
+
   let validate_snapshot model snapshot =
     let observations = Driver.observations snapshot in
     let positive = ref None and invalid = ref None in
@@ -700,6 +763,10 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
                make_error "invalid-route-produced-artifact" invalid_route.route_id
                  "invalid route must not publish artifacts"
              else
+               let* () =
+                 validate_family_invalid_diagnostic invalid
+                   model.invalid_source
+               in
                let outputs = Driver.outputs positive in
                if Array.length outputs <> Array.length model.artifacts then
                  make_error "artifact-count-mismatch" positive_route.route_id

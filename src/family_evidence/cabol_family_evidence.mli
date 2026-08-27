@@ -35,6 +35,14 @@ module Route_authority : sig
   val profile_payload : t -> bytes
 end
 
+(** Production registry for the thirty-six family compile routes. *)
+module Family_production_registry : sig
+  val count : unit -> int
+
+  val route_profile_id :
+    language_id:string -> cell_id:string -> variant:string -> string
+end
+
 module Route_profile_d1 : sig
   module Slot_id : NOMINAL
 
@@ -589,7 +597,22 @@ module Family_diagnostic_v1 : sig
   val code : t -> Artifact_receipt_r2.Diagnostic_code.t
   val span : t -> Artifact_receipt_r2.Span.t
   val equal : t -> t -> bool
+  val make :
+    code:Artifact_receipt_r2.Diagnostic_code.t ->
+    span:Artifact_receipt_r2.Span.t ->
+    t
   val encode_stderr : t -> string
+end
+
+(** Map a located frontend error to the family machine diagnostic line. *)
+module Family_diagnostic_cli : sig
+  val stderr_line :
+    code:string ->
+    line_start:int ->
+    column_start:int ->
+    line_end:int ->
+    column_end:int ->
+    string option
 end
 
 (** R5 compares two sealed D3 publication inputs from independent runs of the

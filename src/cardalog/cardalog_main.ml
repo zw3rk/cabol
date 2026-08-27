@@ -6,6 +6,18 @@
     line [.clog] surface is not reachable from this binary. *)
 
 open Cabol_cardalog
+open Cabol_backend
+
+let emit_machine_diagnostic diags =
+  if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
+  else List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
+
+let compile_failure_diagnostics path =
+  try
+    let source = In_channel.with_open_text path In_channel.input_all in
+    let out = Surface.compile ~name:path source in
+    out.Cabol_backend.Compile.diagnostics
+  with _ -> []
 
 (** Version line quoted verbatim by [cardalog version] and freeze docs. The
     [language_version] is the same string embedded by every compiled
@@ -62,11 +74,16 @@ let cmd_version () =
   0
 
 let cmd_compile_flagship (path : string) (out_opt : string option)
-    ~(source_map : bool) (flagship : Cardalog_tooling.flagship) : int =
+    ~(source_map : bool) (flagship : Cardalog_tooling.flagship)
+    ~family_diagnostic : int =
   match Cardalog_tooling.compile_flagship ~input_file:path flagship with
   | Error message ->
-      prerr_endline (Printf.sprintf "cardalog compile: %s" message);
-      1
+      if family_diagnostic then (
+        emit_machine_diagnostic (compile_failure_diagnostics path);
+        1)
+      else (
+        prerr_endline (Printf.sprintf "cardalog compile: %s" message);
+        1)
   | Ok artifact ->
       let uplc_path =
         match out_opt with
@@ -90,11 +107,15 @@ let cmd_compile_flagship (path : string) (out_opt : string option)
       else 0
 
 let cmd_compile_native (path : string) (out_opt : string option)
-    ~(source_map : bool) : int =
+    ~(source_map : bool) ~family_diagnostic : int =
   match Cardalog_tooling.compile_bounded_auth ~input_file:path with
   | Error message ->
-      prerr_endline (Printf.sprintf "cardalog compile: %s" message);
-      1
+      if family_diagnostic then (
+        emit_machine_diagnostic (compile_failure_diagnostics path);
+        1)
+      else (
+        prerr_endline (Printf.sprintf "cardalog compile: %s" message);
+        1)
   | Ok artifact ->
       let uplc_path =
         match out_opt with
@@ -156,7 +177,7 @@ let bounded_auth_status_code command = function
   | Cardalog_tooling.Bounded_auth_reject -> if command = "cost" then 0 else 2
   | Cardalog_tooling.Bounded_auth_unsupported -> 3
 
-let cmd_bounded_auth command ~allow_signers args =
+let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
   match parse_tooling_cli_args ~command ~allow_signers args with
   | Error message ->
       prerr_string message;
@@ -164,8 +185,12 @@ let cmd_bounded_auth command ~allow_signers args =
   | Ok { input_file = path; signers } ->
       (match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
        | Error message ->
-           prerr_endline (Printf.sprintf "cardalog %s: %s" command message);
-           1
+           if family_diagnostic then (
+             emit_machine_diagnostic (compile_failure_diagnostics path);
+             1)
+           else (
+             prerr_endline (Printf.sprintf "cardalog %s: %s" command message);
+             1)
        | Ok prepared ->
            let rendered, status =
              match command with
@@ -201,31 +226,42 @@ let main () =
       0
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
-  | _ :: "explain" :: rest -> cmd_bounded_auth "explain" ~allow_signers:false rest
-  | _ :: "check" :: rest -> cmd_bounded_auth "check" ~allow_signers:false rest
-  | _ :: "format" :: rest -> cmd_bounded_auth "format" ~allow_signers:false rest
-  | _ :: "eval" :: rest -> cmd_bounded_auth "eval" ~allow_signers:true rest
-  | _ :: "cost" :: rest -> cmd_bounded_auth "cost" ~allow_signers:true rest
-  | _ :: "map" :: rest -> cmd_bounded_auth "map" ~allow_signers:false rest
+  | _ :: "explain" :: rest ->
+      cmd_bounded_auth "explain" ~allow_signers:false ~family_diagnostic:false rest
+  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
+      cmd_bounded_auth "check" ~allow_signers:false ~family_diagnostic:true [ path ]
+  | _ :: "check" :: rest ->
+      cmd_bounded_auth "check" ~allow_signers:false ~family_diagnostic:false rest
+  | _ :: "format" :: rest ->
+      cmd_bounded_auth "format" ~allow_signers:false ~family_diagnostic:false rest
+  | _ :: "eval" :: rest ->
+      cmd_bounded_auth "eval" ~allow_signers:true ~family_diagnostic:false rest
+  | _ :: "cost" :: rest ->
+      cmd_bounded_auth "cost" ~allow_signers:true ~family_diagnostic:false rest
+  | _ :: "map" :: rest ->
+      cmd_bounded_auth "map" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: "compile" :: rest -> (
+      let family_diagnostic = List.mem "--family-diagnostic" rest in
+      let rest = List.filter (fun token -> token <> "--family-diagnostic") rest in
       match Cardalog_tooling.parse_compile_args rest with
       | Error msg ->
           prerr_endline (Printf.sprintf "cardalog compile: %s" msg);
           1
       | Ok { input_file = path; output_file = out_opt; source_map; flagship = None; native = None } ->
-          cmd_compile_native path out_opt ~source_map
+          cmd_compile_native path out_opt ~source_map ~family_diagnostic
       | Ok { input_file = path; output_file = out_opt; source_map; flagship = Some flagship; native = None } ->
-          cmd_compile_flagship path out_opt ~source_map flagship
+          cmd_compile_flagship path out_opt ~source_map flagship ~family_diagnostic
       | Ok { input_file = path; output_file = out_opt; source_map;
             flagship = None; native = Some Cardalog_tooling.Bounded_auth } ->
-          cmd_compile_native path out_opt ~source_map
+          cmd_compile_native path out_opt ~source_map ~family_diagnostic
       | Ok { flagship = Some _; native = Some _; _ } ->
           prerr_endline "cardalog compile: cannot combine --flagship with --native";
           1)
   | _ :: "plan" :: rest
     when List.exists (fun token -> token = "--flagship") rest ->
       Cabol_cardalog.Cardalog_tooling.run_plan rest
-  | _ :: "plan" :: rest -> cmd_bounded_auth "plan" ~allow_signers:false rest
+  | _ :: "plan" :: rest ->
+      cmd_bounded_auth "plan" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);
       usage ();
