@@ -1,0 +1,16 @@
+% bounded_auth.clog — native typed bounded-auth authorization (default compile route).
+%
+% Allow-list minus deny-list over tx signatories. Eval accepts when a listed
+% signer is present and not blocked; see test/cardalog/fixtures/lc2_bounded_auth.clog.
+
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred allow_member(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred authorized_now(payment_key_hash::out) is semidet.
+
+allow_member(alice).
+allow_member(bob).
+allow_member(carol).
+blocked_member(bob).
+
+authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).

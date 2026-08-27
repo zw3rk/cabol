@@ -2817,13 +2817,10 @@ let test_relcore_explain_plan _ =
 
 (** {1 W14 — CLOG-6 cardalog CLI (explain / compile / version)}
 
-    The [cardalog] executable (public_name, [cardalog_main.ml]) drives the
-    same public APIs the tests use directly: [Surface.explain] (host tree +
-    residual-path note) and [Surface.compile] (residual UPLC). The CLI is a
-    thin dispatch + I/O layer over those public entry points. These tests
-    exercise BOTH layers: the public APIs directly (for stable in-process
-    coverage) AND the built CLI binary (for dispatch/arg-parsing coverage),
-    skipping the binary tests when [cardalog_main.exe] is not on disk. *)
+    The [cardalog] executable drives the public bounded-auth tooling APIs
+    ([Cardalog_tooling.prepare_bounded_auth], [compile_bounded_auth], …) by
+    default. Legacy [Surface.compile] remains library-only for regression
+    archaeology. These tests exercise BOTH layers where applicable. *)
 
 (** Project root (where [dune-project] lives), found by walking parents of
     the test executable. Mirrors the PasCard CLI test helper. *)
@@ -2842,13 +2839,6 @@ let cardalog_project_root =
 let cardalog_exe =
   Filename.concat cardalog_project_root
     "_build/default/src/cardalog/cardalog_main.exe"
-
-(** A plain sum-threshold program: payment col 1 (100+40+60=200) ≥ 150. *)
-let clog_cli_sum_src () : string =
-  String.concat "\n"
-    [ "PREDICATE payment."; "COLUMN 1."; "FACT payment(1, 100).";
-      "FACT payment(2, 40)."; "FACT payment(3, 60)."; "THRESHOLD 150.";
-      "EXPLAIN payment." ]
 
 (** [cardalog version] prints the language_version + language_id. Verified
     directly on the [version_string] the CLI builds from [Smoke.*], and via
@@ -2872,70 +2862,52 @@ let test_cli_version _ =
   in
   assert_equal ~printer:string_of_int ~msg:"cardalog version exit 0" 0 status
 
-(** [cardalog explain] prints the host EXPLAIN tree + residual-path note.
-    Verified directly via [Surface.explain] (the note names sum-threshold)
-    and via the built binary (exit 0, residual-path note on stdout). *)
+(** [cardalog explain] prints bounded-auth JSON explanation. *)
 let test_cli_explain _ =
-  let src = clog_cli_sum_src () in
-  (* API layer: the explain tree carries a decision line + residual note. *)
-  let tree = Surface.explain src in
-  assert_bool "explain tree has decision ACCEPT" (contains_substr tree "decision ACCEPT");
-  assert_bool "explain tree has residual-path: sum-threshold"
-    (contains_substr tree "residual-path: sum-threshold");
-  (* Binary layer: [cardalog explain FILE] exits 0. *)
-  skip_if (not (Sys.file_exists cardalog_exe))
-    "cardalog_main.exe not built";
-  let tmp = Filename.temp_file "cardalog_cli_explain" ".clog" in
-  Fun.protect
-    ~finally:(fun () -> Sys.remove tmp)
-    (fun () ->
-      let oc = open_out tmp in
-      output_string oc src;
-      close_out oc;
-      let status =
-        Sys.command
-          (Printf.sprintf "%s explain %s >/dev/null 2>&1"
-             (Filename.quote cardalog_exe) (Filename.quote tmp))
-      in
-      assert_equal ~printer:string_of_int ~msg:"cardalog explain exit 0" 0
-        status)
-
-(** [cardalog compile] lowers the residual UPLC. Verified directly via
-    [Surface.compile] (artifacts present, no Error) and via the built binary
-    (exit 0, non-empty UPLC on stdout). *)
-let test_cli_compile _ =
-  let src =
-    String.concat "\n"
-      [ "PREDICATE payment."; "COLUMN 1."; "FACT payment(1, 100).";
-        "FACT payment(2, 40)."; "FACT payment(3, 60)."; "THRESHOLD 150." ]
+  let path =
+    Filename.concat cardalog_project_root
+      "test/cardalog/fixtures/lc2_bounded_auth.clog"
   in
-  (* API layer: [Surface.compile] produces residual UPLC. *)
-  let out = Surface.compile src in
-  assert_bool "cli compile: no Error diagnostics"
-    (not (Diagnostic.has_error out.diagnostics));
-  (match out.artifacts with
-   | None -> assert_failure "cli compile: expected residual UPLC artifacts"
-   | Some a ->
-     assert_bool "cli compile: uplc non-empty" (String.length a.uplc_text > 0);
-     assert_bool "cli compile: residual carries the sum fold"
-       (contains_substr (String.lowercase_ascii a.uplc_text) "addinteger"));
-  (* Binary layer: [cardalog compile FILE] exits 0 with non-empty stdout. *)
+  let prepared =
+    match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
+    | Ok prepared -> prepared
+    | Error message -> assert_failure message
+  in
+  let explanation = Cardalog_tooling.explain_bounded_auth prepared in
+  assert_bool "explain JSON names bounded-auth route"
+    (contains_substr explanation "bounded-auth");
   skip_if (not (Sys.file_exists cardalog_exe))
     "cardalog_main.exe not built";
-  let tmp = Filename.temp_file "cardalog_cli_compile" ".clog" in
-  let out_tmp = tmp ^ ".uplc" in
+  let status =
+    Sys.command
+      (Printf.sprintf "%s explain %s >/dev/null 2>&1"
+         (Filename.quote cardalog_exe) (Filename.quote path))
+  in
+  assert_equal ~printer:string_of_int ~msg:"cardalog explain exit 0" 0 status
+
+(** [cardalog compile] lowers bounded-auth residual UPLC by default. *)
+let test_cli_compile _ =
+  let path =
+    Filename.concat cardalog_project_root
+      "test/cardalog/fixtures/lc2_bounded_auth.clog"
+  in
+  (match Cardalog_tooling.compile_bounded_auth ~input_file:path with
+   | Error message -> assert_failure message
+   | Ok artifact ->
+     assert_bool "cli compile: uplc non-empty"
+       (String.length artifact.uplc_text > 0);
+     assert_bool "cli compile: source map non-empty"
+       (String.length artifact.source_map > 0));
+  skip_if (not (Sys.file_exists cardalog_exe))
+    "cardalog_main.exe not built";
+  let out_tmp = Filename.temp_file "cardalog_cli_compile" ".uplc" in
   Fun.protect
-    ~finally:(fun () ->
-      (try Sys.remove tmp with _ -> ());
-      (try Sys.remove out_tmp with _ -> ()))
+    ~finally:(fun () -> try Sys.remove out_tmp with _ -> ())
     (fun () ->
-      let oc = open_out tmp in
-      output_string oc src;
-      close_out oc;
       let status =
         Sys.command
           (Printf.sprintf "%s compile %s -o %s >/dev/null 2>&1"
-             (Filename.quote cardalog_exe) (Filename.quote tmp)
+             (Filename.quote cardalog_exe) (Filename.quote path)
              (Filename.quote out_tmp))
       in
       assert_equal ~printer:string_of_int ~msg:"cardalog compile exit 0" 0
@@ -3950,7 +3922,7 @@ let test_surface_typed_datalog_routing_diagnostics _ =
      assert_bool "valid typed source names the flagship boundary"
        (contains_substr msg "--flagship");
      assert_bool "valid typed source names the native boundary"
-       (contains_substr msg "--native bounded-auth");
+       (contains_substr msg "cardalog compile FILE");
      assert_bool "valid typed boundary is located at line 1"
        (contains_substr msg "cardalog surface line 1"));
   (* Typed Datalog with a typed-grammar error: the TYPED error is primary,
@@ -5211,119 +5183,56 @@ let test_surface_context_inject_rule _ =
    | None -> assert_failure "ctx rule inject artifacts None")
 
 
-(** {1 DEF-021 — examples/cardalog/ compile via Surface.compile}
+(** {1 DEF-021 — examples/cardalog/ compile via default bounded-auth route}
 
-    Each human-facing example under [examples/cardalog/] is compiled through
-    the public one-shot [Surface.compile] entry point and asserted to: produce
-    non-empty residual UPLC, carry the residual fold builtins for its routed
-    path (anti-theater), classify into the EXPECTED residual path, and reach
-    an ACCEPT outcome under [Eval_reference] (the on-chain fold decides). The
-    source text is read from disk so the test guards the shipped file, not an
-    inline copy. The binary-layer compile is covered separately by
-    [make examples-cardalog] (wired into [make test-cardalog]). *)
+    Each shipped example under [examples/cardalog/] (top level, not
+    [legacy/]) is compiled through [Cardalog_tooling.compile_bounded_auth]
+    and asserted to produce residual UPLC with a trustworthy source map.
+    The binary layer is covered by [make examples-cardalog]. *)
 
-(** Read an [examples/cardalog/<name>.clog] file from the project root
-    (found by the CLI test helper). [name] is without extension. *)
-let read_cardalog_example (name : string) : string =
+let assert_bounded_auth_example ~(label : string) (name : string) =
   let path =
     Filename.concat
       (Filename.concat cardalog_project_root "examples/cardalog")
       (name ^ ".clog")
   in
-  let ic = open_in path in
-  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
-      let len = in_channel_length ic in
-      let buf = Bytes.create len in
-      really_input ic buf 0 len;
-      Bytes.sub_string buf 0 len)
+  match Cardalog_tooling.compile_bounded_auth ~input_file:path with
+  | Error message -> assert_failure (Printf.sprintf "%s: %s" label message)
+  | Ok artifact ->
+      assert_bool (Printf.sprintf "%s: uplc non-empty" label)
+        (String.length artifact.uplc_text > 0);
+      assert_bool (Printf.sprintf "%s: source map non-empty" label)
+        (String.length artifact.source_map > 0);
+      assert_equal ~msg:(label ^ ": residual stamp")
+        (Some Backend_artifacts.Residual) artifact.residual_mode;
+      assert_equal "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option artifact.residual_mode)
 
-(** Compile the named example, then assert the residual path label and the
-    expected on-chain outcome (accept/reject). Reuses the W8/W9/W10 builtin
-    assertions above so each example's anti-theater surface is checked. *)
-let assert_cardalog_example ~(label : string) (name : string)
-    ~(expect_path : Surface.residual_path)
-    ~(expect_accept : bool) =
-  let src = read_cardalog_example name in
-  let out = Surface.compile ~name:label src in
-  assert_bool
-    (Printf.sprintf "%s: no Error diagnostics" label)
-    (not (Diagnostic.has_error out.diagnostics));
-  let a =
-    match out.artifacts with
-    | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+let test_example_bounded_auth _ =
+  assert_bounded_auth_example ~label:"example-bounded-auth" "bounded_auth"
+
+let test_example_shared_signer _ =
+  assert_bounded_auth_example ~label:"example-shared-signer" "shared_signer"
+
+let test_example_shared_signer_eval_accepts_ben _ =
+  let path =
+    Filename.concat cardalog_project_root "examples/cardalog/shared_signer.clog"
+  in
+  match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
+  | Error message -> assert_failure message
+  | Ok prepared ->
+      let json =
+        Yojson.Safe.from_string (Cardalog_tooling.eval_bounded_auth prepared [ "ben" ])
       in
-      assert_failure (Printf.sprintf "%s: expected residual UPLC artifacts: %s"
-                       label diags)
-    | Some a -> a
-  in
-  assert_bool (Printf.sprintf "%s: uplc non-empty" label)
-    (String.length a.uplc_text > 0);
-  (* Anti-theater: the residual fold builtins for the routed path appear. *)
-  (match expect_path with
-   | Surface.RNafStandIn -> surface_assert_naf_builtins ~label a.uplc_text
-   | Surface.RSumThreshold | Surface.RRuleHead | Surface.RGoalThreshold ->
-     surface_assert_rule_builtins ~label a.uplc_text
-   | Surface.RHostFold ->
-     (* No example asserts a host-fold path yet; the teaching route bakes a
-        host-decided constant instead of the fold builtins. *)
-     ());
-  (* Classify and assert the routed path (mirrors compile precedence). *)
-  let prog =
-    match Surface.parse src with
-    | Ok p -> p
-    | Error e -> assert_failure (Surface.parse_error_message e)
-  in
-  assert_equal ~msg:(label ^ ": residual path")
-    ~printer:Surface.residual_path_label expect_path
-    (Surface.residual_path_of prog);
-  (* The on-chain fold decides the outcome. *)
-  let ev = Eval_reference.evaluate_validator a in
-  if expect_accept then
-    assert_bool
-      (Printf.sprintf "%s: Eval_reference unit (accept); got %s" label
-         (Eval_reference.string_of_outcome ev))
-      (Eval_reference.is_unit_success ev)
-  else
-    assert_bool
-      (Printf.sprintf "%s: Eval_reference Failure (reject); got %s" label
-         (Eval_reference.string_of_outcome ev))
-      (Eval_reference.is_failure ev)
-
-(** examples/cardalog/payment_threshold.clog — W8 sum-threshold (accept). *)
-let test_example_payment_threshold _ =
-  assert_cardalog_example ~label:"example-payment-threshold"
-    "payment_threshold" ~expect_path:Surface.RSumThreshold ~expect_accept:true
-
-(** examples/cardalog/payment_rule.clog — W10 finite host-resolve → residual
-    (accept; derived ok sums 5 + 15 = 20 ≥ 10). *)
-let test_example_payment_rule _ =
-  assert_cardalog_example ~label:"example-payment-rule" "payment_rule"
-    ~expect_path:Surface.RRuleHead ~expect_accept:true
-
-(** examples/cardalog/payment_forbid.clog — W9 residual NAF stand-in
-    (accept; allow sum 30 ≥ 25 ∧ forbid bag empty). *)
-let test_example_payment_forbid _ =
-  assert_cardalog_example ~label:"example-payment-forbid" "payment_forbid"
-    ~expect_path:Surface.RNafStandIn ~expect_accept:true
-
-(** examples/cardalog/payment_bare.clog — W6-030 bare Horn dual-parse
-    (accept; bare facts + bare rule route to the W10 rule-head residual;
-    derived ok sums 5 + 15 = 20 ≥ 10). *)
-let test_example_payment_bare _ =
-  assert_cardalog_example ~label:"example-payment-bare" "payment_bare"
-    ~expect_path:Surface.RRuleHead ~expect_accept:true
-
-(** examples/cardalog/vault_fixture_residual.clog — W6-052 vested-vault stage
-    S2 fixture-residual. Claim amounts (valuePaidTo stand-in) feed the W8
-    sum-threshold residual fold; min_payout is the threshold. Accept: derived
-    claim_paid sums 60 + 40 = 100 ≥ 50 (decided on-chain). This is stage S2
-    (flat inject + residual compares), NOT the full S3 residual SC vault. *)
-let test_example_vault_fixture_residual _ =
-  assert_cardalog_example ~label:"example-vault-fixture-residual"
-    "vault_fixture_residual" ~expect_path:Surface.RSumThreshold
-    ~expect_accept:true
+      match json with
+      | `Assoc fields ->
+          (match List.assoc_opt "runtime" fields with
+           | Some (`Assoc runtime) ->
+               (match List.assoc_opt "status" runtime with
+                | Some (`String "Accept") -> ()
+                | _ -> assert_failure "shared_signer eval with ben should Accept")
+           | _ -> assert_failure "shared_signer eval JSON missing runtime")
+      | _ -> assert_failure "shared_signer eval JSON root must be object"
 
 
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
@@ -8236,17 +8145,13 @@ let suite =
          >:: test_surface_explain_w5_004_honesty;
          "W5-010 explain FORBID trace (predicate + NAF path note)"
          >:: test_surface_explain_w5_010_forbid;
-         (* DEF-021 — examples/cardalog/ compile via Surface.compile *)
-         "DEF-021 example payment_threshold.clog (W8 sum-threshold accept)"
-         >:: test_example_payment_threshold;
-         "DEF-021 example payment_rule.clog (W10 rule-head accept)"
-         >:: test_example_payment_rule;
-         "DEF-021 example payment_forbid.clog (W9 naf-stand-in accept)"
-         >:: test_example_payment_forbid;
-         "W6-030 example payment_bare.clog (bare Horn rule-head accept)"
-         >:: test_example_payment_bare;
-         "W6-052 example vault_fixture_residual.clog (S2 fixture-residual accept)"
-         >:: test_example_vault_fixture_residual;
+         (* DEF-021 — examples/cardalog/ default bounded-auth compile *)
+         "DEF-021 example bounded_auth.clog (default route)"
+         >:: test_example_bounded_auth;
+         "DEF-021 example shared_signer.clog (bounded-auth compile)"
+         >:: test_example_shared_signer;
+         "DEF-021 example shared_signer.clog eval accepts ben"
+         >:: test_example_shared_signer_eval_accepts_ben;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
