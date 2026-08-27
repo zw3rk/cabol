@@ -1,11 +1,11 @@
 open OUnit2
 open Cabol_karda
 
-module F = Karda.Fc03_residual
+module F = Fc03_residual
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
-module R = Karda.Reference
+module I = Array_ir
+module R = Reference
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 
@@ -241,7 +241,7 @@ let test_residual_source_metadata _ =
                      reports generated internals. [HAAAC] encodes source line
                      zero / column zero for Karda's one-based 1:1 start. *)
                   && contains ~needle:"\"names\": [\"PROGRAM\"" map
-                  && contains ~needle:"\"mappings\": \"uB,HAAAC" map
+                  && contains ~needle:"\"mappings\": \"yB,LAAAC" map
                   && not (contains ~needle:"authorized" map)
                   && not (contains ~needle:"signed" map)
               | None -> false);

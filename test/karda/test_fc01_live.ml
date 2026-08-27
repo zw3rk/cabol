@@ -1,11 +1,11 @@
 open OUnit2
 open Cabol_karda
 
-module Live = Karda.Fc01_live
+module Live = Fc01_live
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
-module R = Karda.Reference
+module I = Array_ir
+module R = Reference
 module U = Cabol_uplc.Uplc_ast
 module C = Cabol_cps.Cps_ast
 module Eval = Cabol_backend.Eval_reference
@@ -224,7 +224,7 @@ let test_plan_is_canonical _ctx =
   assert_equal source (Live.source plan);
   assert_equal path (Live.path plan);
   assert_equal (Some (Z.of_int 8)) (Live.maximum plan);
-  assert_equal (Ok ()) (Karda.Fc01.validate_plan (Live.array_plan plan))
+  assert_equal (Ok ()) (Fc01.validate_plan (Live.array_plan plan))
 
 let host_address name =
   Credential.make
@@ -651,7 +651,7 @@ let test_invalid_inputs_and_forged_plan _ctx =
                          unlocked; paid_enough; claim_ok; terminal ]
            ~checked:(I.checked_program (Live.array_plan plan))
        in
-       assert_error "KARD-E2400" (Karda.Fc01.validate_plan forged)
+       assert_error "KARD-E2400" (Fc01.validate_plan forged)
    | _ -> assert_failure "canonical operation seam changed")
 
 let test_author_maximum_nine _ctx =

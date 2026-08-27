@@ -1,12 +1,12 @@
 open OUnit2
 open Cabol_karda
 
-module E = Karda.Flagship_envelope
+module E = Flagship_envelope
 module Arts = Cabol_backend.Backend_artifacts
 module Eval = Cabol_backend.Eval_reference
-module F01 = Karda.Fc01_residual
-module F03 = Karda.Fc03_residual
-module F05 = Karda.Fc05_residual
+module F01 = Fc01_residual
+module F03 = Fc03_residual
+module F05 = Fc05_residual
 module V = Cabol_kernel.Value
 module Types = Cabol_kernel.Types
 

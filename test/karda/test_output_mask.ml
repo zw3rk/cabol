@@ -3,9 +3,9 @@ open Cabol_karda
 
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
-module R = Karda.Reference
-module O = Karda.Output_mask
+module I = Array_ir
+module R = Reference
+module O = Output_mask
 
 let contains ~needle haystack =
   let needle_length = String.length needle in
