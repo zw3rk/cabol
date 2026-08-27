@@ -1,2 +1,4 @@
 % shared_valid_from.karda — cross-language shared example.
+% Validity-only policy: vector-leg sugar (canonical array lacks a standalone
+% validity projection route outside family-policy shapes).
 VALID-LOWER >= 1000
