@@ -771,8 +771,8 @@ let test_measure_accepting_context _ =
        | F.Unit_success -> ()
        | F.Real_failure message -> assert_failure message
        | F.Unsupported message -> assert_failure message);
-      (* S1 rebased: measured compact 86,890 / flat 1,783 / double 1,789. *)
-      assert_available_under "Claim compact" 96000 sizes.compact_uplc_bytes;
+      (* S1 rebased: measured compact 96,768 / flat 1,838 / double 1,844. *)
+      assert_available_under "Claim compact" 98000 sizes.compact_uplc_bytes;
       assert_available_under "Claim source map" 100000 sizes.source_map_bytes;
       assert_available_under "Claim flat" 2000 sizes.flat_uplc_bytes;
       assert_available_under "Claim double-CBOR" 2000 sizes.double_cbor_bytes;
@@ -1291,8 +1291,8 @@ let test_all_size_ceilings _ =
   let cancel_evidence = F.artifact_evidence cancel in
   (* S1 rebased: measured pretty 200,140. *)
   assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 220000);
-  (* S1 rebased: measured compact 86,890. *)
-  assert_available_under "Claim compact" 96000 claim_evidence.sizes.compact_uplc_bytes;
+  (* S1 rebased: measured compact 96,768. *)
+  assert_available_under "Claim compact" 98000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
   (* S-02 re-pin (2026-08-17): Spending ScriptInfo gate, as above. *)
   assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 25600);

@@ -487,16 +487,16 @@ let parse_multiline_if ~cond ~line_no (rest : (int * string) list) :
               | (ln_el, else_line) :: xs3 -> (
                   match parse_accept_or_reject ~line_no:ln_el else_line with
                   | Error e -> Error e
-                  | Ok else_s ->
-                      (* W6-020: END IF is optional. Consume it if present,
-                         otherwise the multi-line IF ends after the else
-                         branch and the next line is left to the caller. *)
-                      let after =
-                        match xs3 with
-                        | (_ln, end_kw) :: xs4 when is_end_if end_kw -> xs4
-                        | _ -> xs3
-                      in
-                      Ok (If_then { cond; then_s; else_s }, after))
+                  | Ok else_s -> (
+                      match xs3 with
+                      | (_ln, end_kw) :: xs4 when is_end_if end_kw ->
+                          Ok (If_then { cond; then_s; else_s }, xs4)
+                      | (ln, _) :: _ ->
+                          err ln
+                            "structured IF requires END IF (legacy terse form retired)"
+                      | [] ->
+                          err ln_el
+                            "structured IF requires END IF (legacy terse form retired)"))
               | [] -> err ln_e "ELSE needs a statement")
           | (ln, _) :: _ -> err ln "expected ELSE in multi-line IF"
           | [] -> err line_no "multi-line IF needs ELSE branch"))

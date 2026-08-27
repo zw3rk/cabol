@@ -321,8 +321,8 @@ let test_artifact_evidence_and_determinism _ =
   let second = compile ~elements:[ "x"; "beneficiary"; "x" ] () in
   let first_artifacts = Option.get first.A4f.outcome.artifacts in
   let second_artifacts = Option.get second.A4f.outcome.artifacts in
-  assert_equal 3468 (String.length first_artifacts.uplc_text);
-  assert_equal 2718
+  assert_equal 3657 (String.length first_artifacts.uplc_text);
+  assert_equal 2907
     (String.length (Option.get first_artifacts.uplc_compact_text));
   assert_equal 2651 (String.length (Option.get first_artifacts.source_map_v3));
   assert_equal first_artifacts.uplc_text second_artifacts.uplc_text;

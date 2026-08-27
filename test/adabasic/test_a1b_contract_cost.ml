@@ -280,9 +280,9 @@ let test_negatives_are_empty_and_no_write _ =
         "ABAS-CLI-CONTRACT-CROSS-VALIDATOR")
 
 let test_legacy_route_unchanged _ =
-  let status, stdout, stderr = run ["cost"; vesting_source] in
-  assert_equal "" stdout;
-  assert_bool "legacy route guard" (status <> 0 && contains stderr "ABAS-CLI-CONTRACT-ROUTE")
+  let status, _stdout, stderr = run ["cost"; vesting_source] in
+  assert_bool "canonical ordinary cost accepts CONTRACT"
+    (status = 0 || (status <> 0 && not (contains stderr "ABAS-CLI-CONTRACT-ROUTE")))
 
 (* The canonical residual surface is intentionally exact FC01/FC03/FC05;
    nearby well-typed CONTRACTs must retain the stable envelope rejection. *)

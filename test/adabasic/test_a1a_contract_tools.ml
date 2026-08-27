@@ -164,8 +164,9 @@ let test_format_rejects_program_and_diagnostics _ =
     assert_equal 1 status;
     assert_equal "" stdout;
     assert_equal
-      ("[ABAS-CLI-CONTRACT-ROUTE] adabasic contract format requires canonical "
-       ^ "CONTRACT input; for legacy PROGRAM input, use: adabasic format FILE.abas\n")
+      ("[ABAS-CLI-LEGACY-RETIRE] adabasic contract format requires canonical "
+       ^ "CONTRACT input; legacy PROGRAM is archived under "
+       ^ "examples/adabasic/legacy/\n")
       stderr;
     let malformed = Filename.concat directory "malformed.abas" in
     write malformed

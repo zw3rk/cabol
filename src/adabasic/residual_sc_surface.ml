@@ -3093,6 +3093,7 @@ let resolve_narrowing_program (np : narrow_program) :
         | Ok (lhs_ty, _) -> (
             match lhs_ty with
             | L.Element e when element_is_int e -> Ok e
+            | L.Record name when ci_equal name "Bound" -> Ok L.Integer
             | ty ->
                 fail line
                   (Printf.sprintf

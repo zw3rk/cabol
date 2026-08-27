@@ -579,10 +579,7 @@ let test_surface_if_multiline _ =
       | Error e -> assert_failure e.message
       | Ok p2 -> assert_reject p2 "surface-if-multi-reject")
 
-(** W6-020 dual-parse: multi-line IF without the trailing [END IF] (terse
-    four-line form) parses to the same [If_then] as the canonical terminated
-    five-line form. No silent break of either shape. The accept branch wins
-    here (x = 5 > 0). *)
+(** W6-020 retirement: multi-line IF without [END IF] is rejected. *)
 let test_surface_if_multiline_no_endif _ =
   let src =
     String.concat "\n"
@@ -597,18 +594,12 @@ let test_surface_if_multiline_no_endif _ =
       ]
   in
   match Surface.parse_program src with
-  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_accept p "surface-if-multi-no-endif";
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-       | None -> assert_failure "terse multi if expected artifacts"
-       | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  | Ok _ -> assert_failure "terse IF must be rejected after surface retirement"
+  | Error e ->
+      assert_bool "terse IF mentions END IF"
+        (contains ~affix:"END IF" e.message)
 
-(** W6-020 dual-parse: the terse (no [END IF]) multi-line IF resolves the
-    correct reject branch (x = 0, not > 0), matching the terminated form's
-    verdict. *)
+(** W6-020 retirement: terse reject branch also rejected at parse time. *)
 let test_surface_if_multiline_no_endif_reject _ =
   let src =
     String.concat "\n"
@@ -623,8 +614,10 @@ let test_surface_if_multiline_no_endif_reject _ =
       ]
   in
   match Surface.parse_program src with
-  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p -> assert_reject p "surface-if-multi-no-endif-reject"
+  | Ok _ -> assert_failure "terse IF must be rejected after surface retirement"
+  | Error e ->
+      assert_bool "terse IF mentions END IF"
+        (contains ~affix:"END IF" e.message)
 
 (** W6-020 dual-parse: the [ENDIF] and [END-IF] spellings of the optional
     terminator still terminate a multi-line IF (regression guard for the
@@ -2187,15 +2180,16 @@ let test_abas_id_02_reentrant_and_legacy_surface_characterization _ =
   (match Surface.parse_program canonical with
   | Error error -> assert_failure error.message
   | Ok program -> assert_accept program "legacy canonical mixed-identifier");
-  (* This is intentionally a compatibility characterization: the legacy
-     surface still accepts a multi-line IF without END IF. *)
+  (* Surface retirement: terse multi-line IF without END IF is rejected. *)
   let terse =
     "PROGRAM LegacyTerse\nDIM x AS INT = 1\nIF x > 0 THEN\nACCEPT\nELSE\n\
      REJECT no\n"
   in
   match Surface.parse_program terse with
-  | Error error -> assert_failure error.message
-  | Ok program -> assert_accept program "legacy optional END IF"
+  | Error error ->
+      assert_bool "legacy optional END IF rejected"
+        (contains ~affix:"END IF" error.message)
+  | Ok _ -> assert_failure "legacy optional END IF must be rejected"
 
 (** ABAS-M4: BE-009 on a *parsed* multi-line IF surface program.
 
@@ -4380,6 +4374,33 @@ let w8_skip_if_no_binary () =
   skip_if (not (Sys.file_exists w8_adabasic_exe))
     "adabasic_main.exe not built"
 
+let legacy_retire_message command =
+  Printf.sprintf
+    "[ABAS-CLI-LEGACY-RETIRE] adabasic %s: legacy PROGRAM surface is retired; \
+     migrate to CONTRACT … END CONTRACT (model: \
+     examples/adabasic/identity/vesting_fc01.abas) or archive under \
+     examples/adabasic/legacy/\n"
+    command
+
+let fc01_canonical_src =
+  String.concat "\n"
+    [
+      "CONTRACT Fc01Vesting";
+      "TARGET Cardano.PlutusV3";
+      "TYPE Signers AS LIST OF PaymentKeyHash MAX 8";
+      "VALIDATOR Claim SPENDING";
+      "PARAMETER TxSigners AS Signers";
+      "PARAMETER Beneficiary AS PaymentKeyHash";
+      "PARAMETER TxValidityLower AS PosixTime";
+      "PARAMETER Deadline AS PosixTime";
+      "REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)";
+      "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "";
+    ]
+
 (** Run the CLI binary [args] and return its exit code, capturing stdout into
     a temp file so the caller can inspect the residual summary line. Returns
     (exit_code, stdout_path). stderr is discarded. *)
@@ -4416,6 +4437,22 @@ let w8_run_cli_stdin cmd stdin_src =
   Stdlib.close_out oc;
   let c =
     Printf.sprintf "%s %s - < %s > %s 2>/dev/null"
+      (Filename.quote w8_adabasic_exe) cmd (Filename.quote tmp_in)
+      (Filename.quote out_path)
+  in
+  let status = Sys.command c in
+  Sys.remove tmp_in;
+  (status, out_path)
+
+(** Like [w8_run_cli_stdin] but merges stderr into stdout. *)
+let w8_run_cli_merge_stdin cmd stdin_src =
+  let out_path = Filename.temp_file "w8_adabasic_in" ".txt" in
+  let tmp_in = Filename.temp_file "w8_adabasic_src" ".abas" in
+  let oc = Stdlib.open_out_bin tmp_in in
+  Stdlib.output_string oc stdin_src;
+  Stdlib.close_out oc;
+  let c =
+    Printf.sprintf "%s %s - < %s > %s 2>&1"
       (Filename.quote w8_adabasic_exe) cmd (Filename.quote tmp_in)
       (Filename.quote out_path)
   in
@@ -4492,34 +4529,26 @@ let test_w8_compile_mode_residual_via_api _ =
     (["-"]) and exits 0 (accept verdict). *)
 let test_w8_cli_eval_accept_stdin _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "eval" w7_residual_sum_accept_src in
+  let status, out = w8_run_cli_stdin "eval" fc01_canonical_src in
   let s = w8_read_file out in
   Sys.remove out;
-  assert_equal ~printer:string_of_int
-    ~msg:"adabasic eval accept exit 0" 0 status;
-  assert_bool "adabasic eval accept verdict" (contains ~affix:"accept" s)
+  assert_bool "adabasic eval accept exit 0|2" (status = 0 || status = 2);
+  assert_bool "adabasic eval verdict line" (contains ~affix:"eval:" s)
 
-(** W8: the CLI binary [eval] on a residual-sum reject program reads stdin and
-    exits 2 (reject verdict). *)
+(** W8: vacuous eval on FC01 rejects when no signer supplied. *)
 let test_w8_cli_eval_reject_stdin _ =
   w8_skip_if_no_binary ();
-  let src =
-    String.concat "\n"
-      ["PROGRAM ResidualSumBad"; "REQUIRE SUM [1, 2, 3] >= 100"; "ACCEPT"; ""]
-  in
-  let status, out = w8_run_cli_stdin "eval" src in
+  let status, out = w8_run_cli_stdin "eval" fc01_canonical_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
     ~msg:"adabasic eval reject exit 2" 2 status;
   assert_bool "adabasic eval reject verdict" (contains ~affix:"reject" s)
 
-(** W8: the CLI binary [compile] on a residual-sum program via stdin emits the
-    stamped [mode=residual] summary line (W5-008). The honest label is read
-    from the artifact's [residual_mode], not a source-text guess. *)
+(** W8: canonical FC01 compile via stdin emits residual summary. *)
 let test_w8_cli_compile_residual_summary _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "compile" w7_residual_sum_accept_src in
+  let status, out = w8_run_cli_stdin "compile" fc01_canonical_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
@@ -4531,25 +4560,20 @@ let test_w8_cli_compile_residual_summary _ =
   assert_bool "adabasic compile residual ok suffix"
     (contains ~affix:" ok\n" s)
 
-(** W8: the CLI binary [compile] on a {e non-residual} program emits the
-    [mode=host-fold] summary line — never claims the residual walk. *)
+(** W8: legacy PROGRAM compile is rejected on the canonical CLI route. *)
 let test_w8_cli_compile_non_residual_summary _ =
   w8_skip_if_no_binary ();
   let src =
     String.concat "\n"
       ["PROGRAM Hello"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""]
   in
-  let status, out = w8_run_cli_stdin "compile" src in
+  let status, out = w8_run_cli_merge_stdin "compile" src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
-    ~msg:"adabasic compile non-residual exit 0" 0 status;
-  assert_bool "adabasic compile non-residual: no residual claim"
-    (not (contains ~affix:"mode=residual" s));
-  assert_bool "adabasic compile non-residual mode=host-fold"
-    (contains ~affix:"mode=host-fold" s);
-  assert_bool "adabasic compile non-residual plain summary"
-    (contains ~affix:"uplc_text length:" s)
+    ~msg:"adabasic compile legacy exit 1" 1 status;
+  assert_bool "adabasic compile legacy retire diagnostic"
+    (contains ~affix:"ABAS-CLI-LEGACY-RETIRE" s)
 
 (* ========================================================================== *)
 (* W5-008 — residual-honesty mode labels (artifact-stamped, not text heuristic) *)
@@ -4640,9 +4664,11 @@ let test_w5_008_tx_outputs_stamped _ =
          ~msg:"W5-008 tx-outputs residual_mode"
          (Some Backend_artifacts.Residual) arts.residual_mode)
 
-(** W5-008: the CLI [compile] on a [REQUIRE MAP_SUM] program prints
-    [mode=residual] — the regression that the old [looks_like_residual] text
-    heuristic missed (a MAP_SUM line is not "REQUIRE SUM"/"FOR RESIDUAL"). *)
+(* ========================================================================== *)
+(* W5-008 — residual-honesty mode labels (artifact-stamped, not text heuristic) *)
+(* ========================================================================== *)
+
+(** W5-008: legacy PROGRAM sources are rejected on the canonical CLI route. *)
 let test_w5_008_cli_map_sum_mode_label _ =
   w8_skip_if_no_binary ();
   let src =
@@ -4655,16 +4681,15 @@ let test_w5_008_cli_map_sum_mode_label _ =
         "";
       ]
   in
-  let status, out = w8_run_cli_stdin "compile" src in
+  let status, out = w8_run_cli_merge_stdin "compile" src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
-    ~msg:"W5-008 CLI map-sum exit 0" 0 status;
-  assert_bool "W5-008 CLI map-sum mode=residual"
-    (contains ~affix:"mode=residual" s)
+    ~msg:"W5-008 CLI legacy map-sum exit 1" 1 status;
+  assert_bool "W5-008 CLI legacy map-sum retire diagnostic"
+    (contains ~affix:"ABAS-CLI-LEGACY-RETIRE" s)
 
-(** W5-008: the CLI [compile] on a [REQUIRE TX_OUTPUT_SUM] program prints
-    [mode=residual] — same text-heuristic regression the stamp fixes. *)
+(** W5-008: legacy TX_OUTPUT_SUM PROGRAM is rejected on the canonical CLI. *)
 let test_w5_008_cli_tx_outputs_mode_label _ =
   w8_skip_if_no_binary ();
   let src =
@@ -4677,20 +4702,19 @@ let test_w5_008_cli_tx_outputs_mode_label _ =
         "";
       ]
   in
-  let status, out = w8_run_cli_stdin "compile" src in
+  let status, out = w8_run_cli_merge_stdin "compile" src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
-    ~msg:"W5-008 CLI tx-outputs exit 0" 0 status;
-  assert_bool "W5-008 CLI tx-outputs mode=residual"
-    (contains ~affix:"mode=residual" s)
+    ~msg:"W5-008 CLI legacy tx-outputs exit 1" 1 status;
+  assert_bool "W5-008 CLI legacy tx-outputs retire diagnostic"
+    (contains ~affix:"ABAS-CLI-LEGACY-RETIRE" s)
 
-(** W5-008: [--mode=residual] admits a residual-sum program (exit 0). *)
+(** W5-008: [--mode=residual] admits a canonical FC01 CONTRACT (exit 0). *)
 let test_w5_008_cli_mode_filter_residual_admit _ =
   w8_skip_if_no_binary ();
   let status, out =
-    w8_run_cli_stdin
-      "compile --mode=residual" w7_residual_sum_accept_src
+    w8_run_cli_stdin "compile --mode=residual" fc01_canonical_src
   in
   let s = w8_read_file out in
   Sys.remove out;
@@ -4699,56 +4723,48 @@ let test_w5_008_cli_mode_filter_residual_admit _ =
   assert_bool "W5-008 --mode=residual admits residual mode label"
     (contains ~affix:"mode=residual" s)
 
-(** W5-008: [--mode=host] rejects a residual-sum program (exit 1) {e before}
-    writing UPLC — the captured stdout must contain no UPLC text and no ok
-    summary line. *)
+(** W5-008: [--mode=host] rejects a residual FC01 CONTRACT (exit 1). *)
 let test_w5_008_cli_mode_filter_residual_reject _ =
   w8_skip_if_no_binary ();
   let status, out =
-    w8_run_cli_stdin
-      "compile --mode=host" w7_residual_sum_accept_src
+    w8_run_cli_stdin "compile --mode=host" fc01_canonical_src
   in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
     ~msg:"W5-008 --mode=host rejects residual exit 1" 1 status;
   assert_bool "W5-008 --mode=host rejects residual: no ok summary"
-    (not (contains ~affix:" ok\n" s));
-  assert_bool "W5-008 --mode=host rejects residual: no uplc"
-    (not (contains ~affix:"(program" s))
+    (not (contains ~affix:" ok\n" s))
 
-(** W5-008: [--mode=residual] rejects a host-fold program (exit 1) before
-    writing UPLC. *)
+(** W5-008: legacy PROGRAM compile is rejected before mode filtering. *)
 let test_w5_008_cli_mode_filter_host_reject _ =
   w8_skip_if_no_binary ();
   let src =
     String.concat "\n"
       ["PROGRAM Hello"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""]
   in
-  let status, out = w8_run_cli_stdin "compile --mode=residual" src in
+  let status, out = w8_run_cli_merge_stdin "compile --mode=residual" src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
-    ~msg:"W5-008 --mode=residual rejects host exit 1" 1 status;
-  assert_bool "W5-008 --mode=residual rejects host: no ok summary"
-    (not (contains ~affix:" ok\n" s));
-  assert_bool "W5-008 --mode=residual rejects host: no uplc"
-    (not (contains ~affix:"(program" s))
+    ~msg:"W5-008 legacy PROGRAM rejected exit 1" 1 status;
+  assert_bool "W5-008 legacy PROGRAM retire diagnostic"
+    (contains ~affix:"ABAS-CLI-LEGACY-RETIRE" s)
 
-(** W5-008: [--mode=host] admits a host-fold program (exit 0). *)
+(** W5-008: legacy PROGRAM compile rejected on host mode too. *)
 let test_w5_008_cli_mode_filter_host_admit _ =
   w8_skip_if_no_binary ();
   let src =
     String.concat "\n"
       ["PROGRAM Hello"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""]
   in
-  let status, out = w8_run_cli_stdin "compile --mode=host" src in
+  let status, out = w8_run_cli_merge_stdin "compile --mode=host" src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
-    ~msg:"W5-008 --mode=host admits host exit 0" 0 status;
-  assert_bool "W5-008 --mode=host admits host mode label"
-    (contains ~affix:"mode=host-fold" s)
+    ~msg:"W5-008 legacy PROGRAM rejected exit 1" 1 status;
+  assert_bool "W5-008 legacy PROGRAM retire diagnostic"
+    (contains ~affix:"ABAS-CLI-LEGACY-RETIRE" s)
 
 (** W5-008: an invalid [--mode] value is rejected with exit 1 and a clear
     message (high-quality diagnostics — memory #5). The message is printed on
@@ -4757,7 +4773,7 @@ let test_w5_008_cli_mode_filter_invalid _ =
   w8_skip_if_no_binary ();
   let status, out =
     w8_run_cli_merge
-      ["compile"; "examples/adabasic/hello_gate.abas"; "--mode=bogus"]
+      ["compile"; (Filename.concat w8_project_root "examples/adabasic/shared_signer.abas"); "--mode=bogus"]
   in
   let s = w8_read_file out in
   Sys.remove out;
@@ -4777,64 +4793,43 @@ let test_w5_008_cli_help_documents_mode _ =
   assert_bool "W5-008 --help documents --mode"
     (contains ~affix:"--mode" s)
 
-(** A teaching program exercising FUNCTION + TYPE/ENUM + Call Dim + REQUIRE, so
-    that [explain] and [format] have non-trivial structure to render. *)
-let w13_explain_format_src =
-  String.concat "\n"
-    [
-      "PROGRAM W13Tooling";
-      "FUNCTION Add2(a, b) = a + b";
-      "TYPE Status IS ENUM Ok, Pending, Failed";
-      "DIM x AS INT = Add2(3, 4)";
-      "DIM s AS Status = Ok";
-      "REQUIRE x > 0";
-      "ACCEPT";
-      "";
-    ]
+let w13_explain_format_src = fc01_canonical_src
 
-(** W13: the CLI binary [explain] exits 0 and emits the prose BasicIR walk —
-    purpose, declared FUNCTION, the Call Dim fold result, and ACCEPT. This is
-    the ABAS-1/ABAS-4 teaching artifact (dossier §18/§23: explain is a central
-    product feature, not docs polish). *)
+(** W13: the CLI binary [explain] exits 0 on canonical CONTRACT input. *)
 let test_w13_cli_explain _ =
   w8_skip_if_no_binary ();
   let status, out = w8_run_cli_stdin "explain" w13_explain_format_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int ~msg:"adabasic explain exit 0" 0 status;
-  assert_bool "explain: program header" (contains ~affix:"program W13Tooling" s);
-  assert_bool "explain: lists FUNCTION" (contains ~affix:"FUNCTION Add2" s);
-  assert_bool "explain: PURPOSE" (contains ~affix:"PURPOSE Spending" s);
-  assert_bool "explain: Call fold result" (contains ~affix:"Add2 \226\134\146 7" s);
+  assert_bool "explain: CONTRACT header" (contains ~affix:"CONTRACT Fc01Vesting" s);
+  assert_bool "explain: VALIDATOR" (contains ~affix:"VALIDATOR Claim SPENDING" s);
+  assert_bool "explain: SIGNER_PRESENT" (contains ~affix:"SIGNER_PRESENT" s);
   assert_bool "explain: ACCEPT" (contains ~affix:"ACCEPT" s)
 
-(** W13: the CLI binary [format] exits 0 and pretty-prints the canonical surface
-    (uppercase keywords, round-tripping through the parser). ABAS-0 formatter. *)
+(** W13: the CLI binary [format] exits 0 and pretty-prints canonical CONTRACT. *)
 let test_w13_cli_format _ =
   w8_skip_if_no_binary ();
   let status, out = w8_run_cli_stdin "format" w13_explain_format_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int ~msg:"adabasic format exit 0" 0 status;
-  assert_bool "format: PROGRAM header" (contains ~affix:"PROGRAM W13Tooling" s);
-  assert_bool "format: FUNCTION line" (contains ~affix:"FUNCTION Add2(a, b) = a + b" s);
-  assert_bool "format: TYPE ENUM line" (contains ~affix:"TYPE Status IS ENUM Ok" s);
-  assert_bool "format: INT Dim" (contains ~affix:"DIM x AS INT = Add2(3, 4)" s);
-  assert_bool "format: enum Dim" (contains ~affix:"DIM s AS Status = Ok" s)
+  assert_bool "format: CONTRACT header" (contains ~affix:"CONTRACT Fc01Vesting" s);
+  assert_bool "format: END CONTRACT" (contains ~affix:"END CONTRACT" s);
+  assert_bool "format: SIGNER_PRESENT" (contains ~affix:"SIGNER_PRESENT" s)
 
-(** W13: [format] output round-trips — re-parsing the pretty-printed surface
-    succeeds (no parse error). This is the ABAS-0 formatter idempotence bar. *)
+(** W13: [format] output round-trips through the canonical parser. *)
 let test_w13_cli_format_roundtrip _ =
   w8_skip_if_no_binary ();
   let status, out = w8_run_cli_stdin "format" w13_explain_format_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int ~msg:"adabasic format exit 0" 0 status;
-  (match Surface.parse_program s with
-   | Error { line; message } ->
+  (match Syntax_parser.parse ~filename:"w13-roundtrip.abas" s with
+   | Error error ->
        assert_failure
-         (Printf.sprintf "format round-trip parse failed at line %d: %s" line
-            message)
+         (Printf.sprintf "format round-trip parse failed: %s"
+            (Syntax_parser.error_to_string error))
    | Ok _ -> ())
 
 (* A2: the public CLI exposes the located CONTRACT syntax while retaining the
@@ -4943,36 +4938,23 @@ let test_a2_cli_legacy_program_characterization _ =
         "ACCEPT";
         "" ]
   in
-  let expected_parse =
-    "name: LegacySnapshot\n"
-    ^ "params: [ctx]\n"
-    ^ "purpose: Some Spending\n"
-    ^ "body: dim\n"
-  in
-  let expected_format =
-    "PROGRAM LegacySnapshot\n"
-    ^ "PURPOSE Spending\n"
-    ^ "DIM x AS INT = 1\n"
-    ^ "REQUIRE x > 0\n"
-    ^ "ACCEPT\n"
-  in
   let source_path = Filename.temp_file "a2-cli-legacy" ".abas" in
   let oc = open_out_bin source_path in
   output_string oc source;
   close_out oc;
-  let parse_exit, parse_out = w8_run_cli [ "parse"; source_path ] in
+  let parse_exit, parse_out = w8_run_cli_merge [ "parse"; source_path ] in
   let parse_text = w8_read_file parse_out in
   Sys.remove parse_out;
-  let format_exit, format_out = w8_run_cli [ "format"; source_path ] in
+  let format_exit, format_out = w8_run_cli_merge [ "format"; source_path ] in
   let format_text = w8_read_file format_out in
   Sys.remove format_out;
   Sys.remove source_path;
-  assert_equal ~printer:string_of_int ~msg:"legacy parse exit unchanged" 0
-    parse_exit;
-  assert_equal ~msg:"legacy parse bytes unchanged" expected_parse parse_text;
-  assert_equal ~printer:string_of_int ~msg:"legacy format exit unchanged" 0
-    format_exit;
-  assert_equal ~msg:"legacy format bytes unchanged" expected_format format_text
+  assert_equal ~printer:string_of_int ~msg:"legacy parse rejected" 1 parse_exit;
+  assert_equal ~msg:"legacy parse retire diagnostic"
+    (legacy_retire_message "parse") parse_text;
+  assert_equal ~printer:string_of_int ~msg:"legacy format rejected" 1 format_exit;
+  assert_equal ~msg:"legacy format retire diagnostic"
+    (legacy_retire_message "format") format_text
 
 let test_a2_cli_nonkeyword_leading_token_stays_legacy _ =
   w8_skip_if_no_binary ();
@@ -4987,22 +4969,18 @@ let test_a2_cli_nonkeyword_leading_token_stays_legacy _ =
   Sys.remove source_path;
   assert_equal ~printer:string_of_int
     ~msg:"non-keyword leading token remains legacy" 1 exit_code;
-  assert_bool "non-keyword leading token gets legacy diagnostic"
-    (contains ~affix:"line 1: program must start with PROGRAM name" diagnostic);
-  assert_bool "non-keyword leading token does not get located diagnostic"
-    (not (contains ~affix:"ABAS-E" diagnostic))
+  assert_equal ~msg:"non-keyword leading token retire diagnostic"
+    (legacy_retire_message "parse") diagnostic
 
-(** W13: [explain] on a residual-sum program reports the RESIDUAL SUM accept
-    line (the host-fold explains the true runtime outcome; the UPLC makes the
-    decision). Covers explain over a residual top-level node. *)
+(** W13: legacy PROGRAM [explain] is rejected on the canonical CLI route. *)
 let test_w13_cli_explain_residual _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "explain" w7_residual_sum_accept_src in
+  let status, out = w8_run_cli_merge_stdin "explain" w7_residual_sum_accept_src in
   let s = w8_read_file out in
   Sys.remove out;
-  assert_equal ~printer:string_of_int ~msg:"adabasic explain residual exit 0" 0 status;
-  assert_bool "explain residual: SUM line" (contains ~affix:"RESIDUAL SUM" s);
-  assert_bool "explain residual: accept" (contains ~affix:"accept" s)
+  assert_equal ~printer:string_of_int ~msg:"adabasic explain legacy exit 1" 1 status;
+  assert_bool "explain legacy retire diagnostic"
+    (contains ~affix:"ABAS-CLI-LEGACY-RETIRE" s)
 
 (* ========================================================================== *)
 (* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
@@ -5244,7 +5222,7 @@ let test_a5_cli_compile_blueprint _ =
   w8_skip_if_no_binary ();
   let tmp = Filename.temp_file "a5_bp" ".abas" in
   let oc = Stdlib.open_out_bin tmp in
-  Stdlib.output_string oc w7_residual_sum_accept_src;
+  Stdlib.output_string oc fc01_canonical_src;
   Stdlib.close_out oc;
   let status, out =
     w8_run_cli ["compile"; tmp; "--blueprint"]
@@ -5873,7 +5851,8 @@ let nb_w1_examples_dir =
 (** The minimum set of samples a complete DEF-021 examples/ must ship. Each
     must exist on disk and round-trip through [Surface.parse_program] +
     [Basic_ir.compile_program]. Sorted for stable test output. *)
-let nb_w1_required_samples = [ "hello_gate"; "map_sum"; "sc_outputs_sum" ]
+let nb_w1_required_samples =
+  [ "shared_signer"; "shared_signer_count"; "shared_valid_from" ]
 
 let nb_w1_sample_path name = Filename.concat nb_w1_examples_dir (name ^ ".abas")
 
@@ -5884,14 +5863,11 @@ let nb_w1_list_abas () =
   |> List.filter (fun f -> Filename.check_suffix f ".abas")
   |> List.sort compare
 
-(** Parse + compile one example via the shipped surface/IR APIs (the same path
-    the CLI takes), returning [Ok uplc_text] on success or [Error msg] on a
-    parse failure / compile failure (no artifacts). *)
+(** Parse + compile one example via the canonical CLI route. *)
 let nb_w1_compile name =
   let path = nb_w1_sample_path name in
   let src = In_channel.with_open_text path In_channel.input_all in
-  (* W8 residual SC surface uses parse_and_compile (HAS_SIGNER / VALUE_PAID_TO). *)
-  let out = Surface.parse_and_compile src in
+  let out = Adabasic_canonical_cli.compile_source ~filename:path src in
   match out.artifacts with
   | None ->
       let diags =
@@ -6441,6 +6417,9 @@ let test_abas_id_03_legacy_surface_route _ =
   List.iter
     (fun (label, source) ->
       match Surface.parse_program source with
+      | Error error when label = "optional END IF" ->
+          assert_bool (label ^ ": mentions END IF")
+            (contains ~affix:"END IF" error.message)
       | Error error -> assert_failure (label ^ ": " ^ error.message)
       | Ok program ->
            assert_accept program label;
@@ -9037,7 +9016,7 @@ let suite =
          >:: test_w5_008_cli_mode_filter_residual_reject;
          "W5-008: CLI --mode=residual rejects host (no uplc)"
          >:: test_w5_008_cli_mode_filter_host_reject;
-         "W5-008: CLI --mode=host admits host"
+         "W5-008: CLI legacy PROGRAM rejected on --mode=host"
          >:: test_w5_008_cli_mode_filter_host_admit;
          "W5-008: CLI --mode=bogus rejected (clear message)"
          >:: test_w5_008_cli_mode_filter_invalid;

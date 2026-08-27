@@ -69,6 +69,7 @@ module Basic_fc05_residual = Basic_fc05_residual
 module Basic_fc03_residual = Basic_fc03_residual
 module Basic_fc01_residual = Basic_fc01_residual
 module Adabasic_contract_install = Adabasic_contract_install
+module Adabasic_canonical_cli = Adabasic_canonical_cli
 module Residual = Residual
 module Surface = Surface
 module Syntax = Syntax
