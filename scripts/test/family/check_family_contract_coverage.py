@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """C32 family census with a checker-owned normalized semantic authority."""
 from __future__ import annotations
 
@@ -252,6 +253,29 @@ def validate_execution_rows(rows, required_ids, authority_by_id, label):
 
 FC05_DISPATCH_STEMS = frozenset({"vault", "dispatch", "port"})
 FC06_CLAIM_STEMS = frozenset({"port", "claim"})
+FC06_DISPATCH_STEMS = frozenset({"dispatch"})
+
+
+def required_topology_blocker(policy, bindings):
+    """Return the first frozen-policy role missing from declared sources."""
+    roles = {binding["role"] for binding in bindings}
+    if policy == "FC05" and "action-dispatch" not in roles:
+        return "frozen FC05 action-dispatch source missing"
+    if policy == "FC06":
+        if "claim" not in roles:
+            return "frozen FC06 claim source missing"
+        if "refund" not in roles:
+            return "frozen FC06 refund source missing"
+        if "action-dispatch" not in roles:
+            return "frozen FC06 action-dispatch source missing"
+    return None
+
+
+def apply_topology_cap(level, reason, blocker):
+    """Supporting sources may earn L0-L2, but cannot replace frozen roles."""
+    if blocker and LEVEL_ORDER.index(level) > LEVEL_ORDER.index("L2"):
+        return "L2", blocker
+    return level, reason
 
 
 def semantic_variant_for(policy, stem, declared_variant=None):
@@ -1149,9 +1173,37 @@ def equality_check(manifest, src):
 
 def check_manifest_shape(manifest):
     root = {"schema", "columns", "source_rows", "equivalence_rows", "implementation_rows", "cell_rows", "reference_rows", "route_profiles", "artifact_profiles", "semantic_assertion", "inventory_assertion", "legacy_snapshot", "karda_boundary"}
-    if set(manifest) != root or manifest["schema"] != {"name": "cabol.family-contract-coverage", "version": 4}: fail("SCHEMA-ROOT")
+    if set(manifest) != root or manifest["schema"] != {"name": "cabol.family-contract-coverage", "version": 5}: fail("SCHEMA-ROOT")
+    if manifest.get("columns", {}).get("implementations") != [
+            "policy", "language", "variant", "source_bindings",
+            "declared_level", "first_gate"]:
+        fail("SCHEMA-IMPLEMENTATION-COLUMNS")
     if len(cjson(manifest).encode()) > 180000 or len(cjson(manifest).splitlines()) > 3300: fail("SCHEMA-CAP")
     if "vector_rows" in cjson(manifest) or "vectors" in manifest: fail("VECTOR-AUTHORITY")
+
+
+def live_inventory_counts(manifest, src):
+    shared = {language: 0 for language in LANG_DIR}
+    showcase = {language: 0 for language in LANG_DIR}
+    cabol_total = 0
+    for _, language, scope, _, row in src:
+        if scope == "reference":
+            cabol_total += 1
+        elif row[4] == "showcase":
+            showcase[language] += 1
+        else:
+            shared[language] += 1
+    return {
+        "frontend_by_language": shared,
+        "frontend_total": sum(shared.values()),
+        "showcase_by_language": showcase,
+        "cabol_total": cabol_total,
+        "source_total": len(src),
+        "aiken_total": len(manifest["reference_rows"]),
+        "equality_group_total": len(manifest["equivalence_rows"]),
+        "implementation_total": len(manifest["implementation_rows"]),
+        "cell_total": len(manifest["cell_rows"]),
+    }
 
 
 def check_inventory_assertion(manifest, src):
@@ -1163,15 +1215,15 @@ def check_inventory_assertion(manifest, src):
     # because forcing each into the other three would be the cross-product the
     # goal document warns against. Summing the two hides that distinction and
     # makes an unequal total look like unequal coverage.
-    counts = {language: 0 for language in LANG_DIR}
-    showcase = {language: 0 for language in LANG_DIR}
-    for _, language, scope, _, row in src:
-        if scope != "frontend": continue
-        if row[4] == "showcase": showcase[language] += 1
-        else: counts[language] += 1
-    expected = {"PasCard": 15, "AdaBasic": 15, "Karda": 15, "CardaLog": 15}; assertion = manifest["inventory_assertion"]
-    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 60 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != len(src) or assertion.get("aiken_total") != 15 or assertion.get("equality_group_total") != 0 or assertion.get("implementation_total") != 40 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
-    if len(set(counts.values())) != 1: fail("SHARED-CORPUS-UNEQUAL")
+    live = live_inventory_counts(manifest, src)
+    if manifest["inventory_assertion"] != live:
+        fail("INVENTORY-ASSERTION")
+    shared = live["frontend_by_language"]
+    expected_shared = {language: 15 for language in LANG_DIR}
+    if shared != expected_shared or len(set(shared.values())) != 1:
+        fail("SHARED-CORPUS-UNEQUAL")
+    if live["implementation_total"] != 40 or live["cell_total"] != 32:
+        fail("EXPECTED-TOPOLOGY")
 
 
 LEVEL_ORDER = ["L0", "L1", "L2", "L3", "L4"]
@@ -1228,32 +1280,97 @@ def check_cell_purpose_registry(manifest):
                 fail(f"CELL-IDENTITY-MISSING:{policy}/{language}")
 
 
-def check_fc01_port_topology(manifest, src):
-    by_id = {row[0]: row[1] for row in manifest["source_rows"]}
-    for row in manifest["implementation_rows"]:
-        policy, language, variant, sources = row[0], row[1], row[2], row[3]
-        if policy != "FC01":
-            continue
-        if variant not in ("claim", "port", "refund"):
-            fail(f"FC01-VARIANT:{language}/{variant}")
-        if not sources:
-            fail(f"FC01-SOURCE-EMPTY:{language}/{variant}")
-        for source_id in sources:
-            rel = by_id.get(source_id)
-            if rel is None:
-                fail(f"FC01-SOURCE-UNKNOWN:{source_id}")
-            if "/FC01-vesting/" not in rel:
-                fail(f"FC01-SOURCE-BORROW:{language}/{variant}:{rel}")
-            stem = rel.rsplit("/", 1)[-1].split(".", 1)[0]
-            if stem != variant:
-                fail(f"FC01-SOURCE-STEM:{language}/{variant}:{rel}")
+def check_implementation_source_topology(manifest, src):
+    """Bind every implementation to its own canonical frontend sources.
+
+    Source IDs are positional census handles. They can still resolve after an
+    inventory insertion while silently pointing at another policy, language,
+    or showcase. Qualification therefore checks semantic ownership and exact
+    one-to-one coverage, not only that an ID exists.
+    """
+    by_id = {row[4][0]: row for row in src}
+    canonical_ids = {
+        row[4][0] for row in src
+        if row[4][4] == "frontend" and row[4][5] is not None
+    }
+    owners = {source_id: [] for source_id in canonical_ids}
+
+    for implementation in manifest["implementation_rows"]:
+        policy, language, variant, bindings = implementation[:4]
+        identity = f"{policy}/{language}/{variant}"
+        if not isinstance(bindings, list) or not bindings:
+            fail(f"IMPLEMENTATION-SOURCE-EMPTY:{identity}")
+        if not all(isinstance(binding, list) and len(binding) == 2
+                   and all(isinstance(item, str) for item in binding)
+                   for binding in bindings):
+            fail(f"IMPLEMENTATION-SOURCE-SHAPE:{identity}")
+        source_ids = [binding[0] for binding in bindings]
+        if len(source_ids) != len(set(source_ids)):
+            fail(f"IMPLEMENTATION-SOURCE-DUPLICATE:{identity}")
+
+        for source_id, role in bindings:
+            source = by_id.get(source_id)
+            if source is None:
+                fail(f"IMPLEMENTATION-SOURCE-UNKNOWN:{identity}:{source_id}")
+            path, source_language, scope, _, source_row = source
+            classification, source_policy, variants = source_row[4:7]
+            if scope != "frontend":
+                fail(f"IMPLEMENTATION-SOURCE-CLASS:{identity}:{path}")
+            if source_policy != policy or fc_for_path(path) != policy:
+                fail(f"IMPLEMENTATION-SOURCE-POLICY:{identity}:{path}")
+            if source_language != language:
+                fail(f"IMPLEMENTATION-SOURCE-LANGUAGE:{identity}:{path}")
+            compatible_variants = {variant}
+            if policy == "FC06" and variant == "htlc-hashlock":
+                compatible_variants.update(("htlc-claim", "htlc-refund"))
+            if not compatible_variants.intersection(variants):
+                fail(f"IMPLEMENTATION-SOURCE-VARIANT:{identity}:{path}")
+            if policy == "FC01" and Path(path).stem != variant:
+                fail(f"IMPLEMENTATION-SOURCE-STEM:{identity}:{path}")
+            stem = Path(path).stem
+            allowed_role = False
+            if policy in ("FC00", "FC02", "FC03", "FC04", "FC07"):
+                allowed_role = (role == "primary" and stem == "port"
+                                and classification == "frontend")
+            elif policy == "FC01":
+                allowed_role = (role == variant and stem == variant
+                                and classification == "frontend")
+            elif policy == "FC05":
+                allowed_role = (
+                    (role == "claim-support" and stem == "claim"
+                     and classification == "frontend")
+                    or (role == "cancel-support" and stem == "cancel"
+                        and classification == "frontend")
+                    or (role == "action-dispatch"
+                        and stem in FC05_DISPATCH_STEMS
+                        and classification in ("frontend", "showcase")))
+            elif policy == "FC06":
+                allowed_role = (
+                    (role == "claim" and stem in FC06_CLAIM_STEMS
+                     and classification in ("frontend", "showcase"))
+                    or (role == "refund" and stem == "refund"
+                        and classification in ("frontend", "showcase"))
+                    or (role == "action-dispatch"
+                        and stem in FC06_DISPATCH_STEMS
+                        and classification in ("frontend", "showcase")))
+            if not allowed_role:
+                fail(f"IMPLEMENTATION-SOURCE-ROLE:{identity}:{role}:{path}")
+            owners.setdefault(source_id, []).append(identity)
+
+    invalid_ownership = {
+        source_id: source_owners
+        for source_id, source_owners in owners.items()
+        if (source_id in canonical_ids and len(source_owners) != 1)
+        or len(source_owners) > 1
+    }
+    if invalid_ownership:
+        fail(f"IMPLEMENTATION-SOURCE-OWNERSHIP:{invalid_ownership}")
 
 
 def check_topology(manifest, src):
     languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]; cells = manifest["cell_rows"]
     if len(cells) != 32 or any(not isinstance(row, list) or len(row) != 4 for row in cells): fail("CELL-SHAPE")
     if sorted((row[0], row[1]) for row in cells) != sorted((f"FC{i:02d}", language) for i in range(8) for language in languages): fail("CELL-SET")
-    check_declared_levels(manifest, cells)
     check_cell_purpose_registry(manifest)
     impl = manifest["implementation_rows"]
     if len(impl) != 40 or any(not isinstance(row, list) or len(row) != 6 for row in impl): fail("IMPLEMENTATION-SHAPE")
@@ -1263,7 +1380,8 @@ def check_topology(manifest, src):
         for language in languages:
             for variant in variants: expected.append((f"FC{i:02d}", language, variant))
     if sorted((row[0], row[1], row[2]) for row in impl) != sorted(expected): fail("IMPLEMENTATION-SET")
-    check_fc01_port_topology(manifest, src)
+    check_implementation_source_topology(manifest, src)
+    check_declared_levels(manifest, cells)
 
 
 
@@ -1474,7 +1592,8 @@ def load_accepted_roots():
     return roots
 
 
-def evidence_for(evidence, policy, language, variant, declared_variants):
+def evidence_for(evidence, policy, language, variant, declared_variants,
+                 bindings):
     """Find the sources that implement a declared variant.
 
     Returns a list, because a declared variant is not always one program.
@@ -1486,8 +1605,22 @@ def evidence_for(evidence, policy, language, variant, declared_variants):
 
     After the frozen dispatch repair, prefer the enrolled dispatch stem(s)
     over legacy separate claim/cancel programmes when they exist."""
+    qualifying = bindings
+    if policy == "FC05" and variant == "vault-claim-cancel":
+        dispatch = [binding for binding in bindings
+                    if binding["role"] == "action-dispatch"]
+        qualifying = dispatch or [binding for binding in bindings
+                                  if binding["role"] in
+                                  ("claim-support", "cancel-support")]
+    elif policy == "FC06" and variant == "htlc-hashlock":
+        dispatch = [binding for binding in bindings
+                    if binding["role"] == "action-dispatch"]
+        qualifying = dispatch or [binding for binding in bindings
+                                  if binding["role"] in ("claim", "refund")]
+    qualifying_paths = {binding["path"] for binding in qualifying}
     rows = [row for row in evidence["implementations"]
-            if row["policy"] == policy and row["language"] == language]
+            if row["policy"] == policy and row["language"] == language
+            and row.get("source_path") in qualifying_paths]
     exact = [row for row in rows if row["variant"] == variant]
     if exact:
         return exact
@@ -1495,6 +1628,8 @@ def evidence_for(evidence, policy, language, variant, declared_variants):
         dispatch = [row for row in rows if row["variant"] in FC05_DISPATCH_STEMS]
         if dispatch:
             return dispatch
+        # These sources are supporting L0-L2 evidence only. The topology cap
+        # below prevents the pair from substituting for action dispatch.
         paired = [row for row in rows if row["variant"] in ("claim", "cancel")]
         if paired:
             return paired
@@ -1514,6 +1649,28 @@ def evidence_for(evidence, policy, language, variant, declared_variants):
     return []
 
 
+def implementation_bindings(manifest):
+    by_id = {row[0]: row[1] for row in manifest["source_rows"]}
+    bound = {}
+    for row in manifest["implementation_rows"]:
+        key = (row[0], row[1], row[2])
+        try:
+            bound[key] = [
+                {"source_id": source_id, "path": by_id[source_id], "role": role}
+                for source_id, role in row[3]
+            ]
+        except KeyError as error:
+            fail(f"IMPLEMENTATION-SOURCE-UNKNOWN:{key}:{error.args[0]}")
+    return bound
+
+
+def implementation_bound_paths(manifest):
+    return {
+        key: {binding["path"] for binding in bindings}
+        for key, bindings in implementation_bindings(manifest).items()
+    }
+
+
 def promotion_rows(manifest):
     """Derive a level for every declared implementation.
 
@@ -1529,11 +1686,25 @@ def promotion_rows(manifest):
     declared_by_policy = {}
     for row in manifest["implementation_rows"]:
         declared_by_policy.setdefault(row[0], set()).add(row[2])
+    bound = implementation_bindings(manifest)
+    evidence_path_counts = {}
+    for source in evidence["implementations"]:
+        evidence_key = (source["policy"], source["language"],
+                        source.get("source_path"))
+        evidence_path_counts[evidence_key] = evidence_path_counts.get(
+            evidence_key, 0) + 1
+    for (policy, language, variant), bindings in bound.items():
+        for binding in bindings:
+            evidence_key = (policy, language, binding["path"])
+            if evidence_path_counts.get(evidence_key) != 1:
+                fail("EVIDENCE-BOUND-SOURCE:"
+                     f"{policy}/{language}/{variant}:{binding['path']}")
     rows = []
     for row in manifest["implementation_rows"]:
         policy, language, variant, declared = row[0], row[1], row[2], row[4]
+        key = (policy, language, variant)
         found = evidence_for(evidence, policy, language, variant,
-                             declared_by_policy[policy])
+                             declared_by_policy[policy], bound[key])
         if not found:
             rows.append((policy, language, variant, declared, "L0",
                          "no source matches this declared variant"))
@@ -1566,13 +1737,16 @@ def promotion_rows(manifest):
             outcomes.append((level, reason if len(found) == 1
                              else f"{reason} ({source['variant']})"))
         level, reason = min(outcomes, key=lambda o: LEVEL_ORDER.index(o[0]))
+        level, reason = apply_topology_cap(
+            level, reason, required_topology_blocker(policy, bound[key]))
         rows.append((policy, language, variant, declared, level, reason))
     matched = {(row["policy"], row["language"], row["variant"])
                for row in evidence["implementations"]}
     used = set()
     for row in manifest["implementation_rows"]:
+        key = (row[0], row[1], row[2])
         for source in evidence_for(evidence, row[0], row[1], row[2],
-                                   declared_by_policy[row[0]]):
+                                   declared_by_policy[row[0]], bound[key]):
             used.add((source["policy"], source["language"], source["variant"]))
     for policy, language, variant in sorted(matched - used):
         notes.append(f"{policy}/{language}/{variant}: compiled and measured, "
@@ -1727,19 +1901,20 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots,
 def check_inventory(manifest, tracked):
     source = source_rows(manifest, tracked); aiken_rows(manifest, tracked); equality_check(manifest, source)
     check_inventory_assertion(manifest, source); check_topology(manifest, source)
+    return source
 
 
 def audit():
     try:
-        manifest = load_manifest(); check_manifest_shape(manifest); tracked = tracked_files(); check_inventory(manifest, tracked); check_semantics(manifest); check_review_ledger_overlay(manifest)
+        manifest = load_manifest(); check_manifest_shape(manifest); tracked = tracked_files(); source = check_inventory(manifest, tracked); check_semantics(manifest); check_review_ledger_overlay(manifest)
         if EVIDENCE.exists():
             validate_frozen_cases_file()
         if manifest.get("karda_boundary") != {"public_parser_accepts_table_syntax": False, "claim": "retired in R5; public route rejects the tabular dialect with KARD-E1008"}: fail("KARDA-BOUNDARY")
         print("family contract coverage audit: PASS")
-        assertion = manifest["inventory_assertion"]
-        print(f"inventory={assertion['source_total']} sources, aiken={assertion['aiken_total']}, "
-              f"equality-groups={assertion['equality_group_total']}, "
-              f"implementations={assertion['implementation_total']}, cells={assertion['cell_total']}")
+        live = live_inventory_counts(manifest, source)
+        print(f"inventory={live['source_total']} sources, aiken={live['aiken_total']}, "
+              f"equality-groups={live['equality_group_total']}, "
+              f"implementations={live['implementation_total']}, cells={live['cell_total']}")
         cell_dist = {}
         for row in manifest["cell_rows"]:
             cell_dist[row[2]] = cell_dist.get(row[2], 0) + 1
@@ -1794,7 +1969,7 @@ def qualification_boundary_text(manifest):
 
 
 def generated_block(manifest):
-    assertion = manifest["inventory_assertion"]
+    live = live_inventory_counts(manifest, source_rows(manifest, tracked_files()))
     cell_dist = {}
     for row in manifest["cell_rows"]:
         cell_dist[row[2]] = cell_dist.get(row[2], 0) + 1
@@ -1802,7 +1977,7 @@ def generated_block(manifest):
                             for level in LEVEL_ORDER if level in cell_dist)
     qualification = qualification_boundary_text(manifest)
     return "\n".join([BLOCK_BEGIN, "<!-- Generated by the C32 checker; manual text is outside this block. -->",
-        f"- Census: 32 cells ({cell_summary}); sources: {assertion['source_total']}; Aiken references: {assertion['aiken_total']}.", f"- Shared corpus per language: PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']} (equal by gate); showcases {assertion['showcase_by_language']['PasCard']}/{assertion['showcase_by_language']['AdaBasic']}/{assertion['showcase_by_language']['Karda']}/{assertion['showcase_by_language']['CardaLog']}.",
+        f"- Census: {live['cell_total']} cells ({cell_summary}); sources: {live['source_total']}; Aiken references: {live['aiken_total']}.", f"- Shared corpus per language: PasCard {live['frontend_by_language']['PasCard']}, AdaBasic {live['frontend_by_language']['AdaBasic']}, Karda {live['frontend_by_language']['Karda']}, CardaLog {live['frontend_by_language']['CardaLog']} (equal by gate); showcases {live['showcase_by_language']['PasCard']}/{live['showcase_by_language']['AdaBasic']}/{live['showcase_by_language']['Karda']}/{live['showcase_by_language']['CardaLog']}.",
         "- Semantic kernel: 76 semantic cases + 54 derived ABI cases.",
         qualification, BLOCK_END])
 
@@ -1872,8 +2047,8 @@ def promotion_text(manifest):
 
 
 def report_text(manifest):
-    assertion = manifest["inventory_assertion"]
-    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest), "", "## Inventory", "", f"- Shared corpus (canonical family ports + cross-language shared examples): PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']}. These must be equal; the checker fails on drift.", f"- Language showcases (native demos, legitimately unequal): PasCard {assertion['showcase_by_language']['PasCard']}, AdaBasic {assertion['showcase_by_language']['AdaBasic']}, Karda {assertion['showcase_by_language']['Karda']}, CardaLog {assertion['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {assertion['frontend_total']}.", f"- CABOL references: {assertion['cabol_total']}; Aiken references: {assertion['aiken_total']}; total source rows: {assertion['source_total']}.", f"- Equality groups: {assertion['equality_group_total']}; implementations: {assertion['implementation_total']}; cells: {assertion['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route — library and CLI — rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 uses the enrolled unconditional always-accept route (`require_always_accept`); it must accept materially different valid Spending contexts and reject malformed and wrong-purpose inputs through the shared ABI boundary.", "", "## Declared cells", "", *promotion_text(manifest), ""])
+    live = live_inventory_counts(manifest, source_rows(manifest, tracked_files()))
+    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest), "", "## Inventory", "", f"- Shared corpus (canonical family ports + cross-language shared examples): PasCard {live['frontend_by_language']['PasCard']}, AdaBasic {live['frontend_by_language']['AdaBasic']}, Karda {live['frontend_by_language']['Karda']}, CardaLog {live['frontend_by_language']['CardaLog']}. These must be equal; the checker fails on drift.", f"- Language showcases (native demos, legitimately unequal): PasCard {live['showcase_by_language']['PasCard']}, AdaBasic {live['showcase_by_language']['AdaBasic']}, Karda {live['showcase_by_language']['Karda']}, CardaLog {live['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {live['frontend_total']}.", f"- CABOL references: {live['cabol_total']}; Aiken references: {live['aiken_total']}; total source rows: {live['source_total']}.", f"- Equality groups: {live['equality_group_total']}; implementations: {live['implementation_total']}; cells: {live['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route — library and CLI — rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 uses the enrolled unconditional always-accept route (`require_always_accept`); it must accept materially different valid Spending contexts and reject malformed and wrong-purpose inputs through the shared ABI boundary.", "", "## Declared cells", "", *promotion_text(manifest), ""])
 
 
 def generate():
@@ -1990,7 +2165,13 @@ def self_test_cell_purpose_registry():
     manifest = load_manifest()
     check_cell_purpose_registry(manifest)
     tracked = tracked_files()
-    check_fc01_port_topology(manifest, source_rows(manifest, tracked))
+    source = source_rows(manifest, tracked)
+    check_implementation_source_topology(manifest, source)
+    bound = implementation_bindings(manifest)
+    assert required_topology_blocker(
+        "FC05", bound[("FC05", "AdaBasic", "vault-claim-cancel")])
+    assert required_topology_blocker(
+        "FC06", bound[("FC06", "PasCard", "htlc-hashlock")])
 
 
 def self_test_frozen_trust():

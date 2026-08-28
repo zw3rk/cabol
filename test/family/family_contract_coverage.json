@@ -215,7 +215,7 @@
       "policy",
       "language",
       "variant",
-      "source_ids",
+      "source_bindings",
       "declared_level",
       "first_gate"
     ],
@@ -254,7 +254,10 @@
       "PasCard",
       "always-accept",
       [
-        "source-025"
+        [
+          "source-039",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -264,7 +267,10 @@
       "AdaBasic",
       "always-accept",
       [
-        "source-022"
+        [
+          "source-036",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -273,7 +279,12 @@
       "FC00",
       "Karda",
       "always-accept",
-      [],
+      [
+        [
+          "source-038",
+          "primary"
+        ]
+      ],
       "L0",
       "root mismatch"
     ],
@@ -282,7 +293,10 @@
       "CardaLog",
       "always-accept",
       [
-        "source-023"
+        [
+          "source-037",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -292,7 +306,10 @@
       "PasCard",
       "claim",
       [
-        "source-050"
+        [
+          "source-050",
+          "claim"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -302,7 +319,10 @@
       "PasCard",
       "port",
       [
-        "source-051"
+        [
+          "source-051",
+          "port"
+        ]
       ],
       "L0",
       "no accepted source review"
@@ -312,7 +332,10 @@
       "PasCard",
       "refund",
       [
-        "source-052"
+        [
+          "source-052",
+          "refund"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -322,7 +345,10 @@
       "AdaBasic",
       "claim",
       [
-        "source-041"
+        [
+          "source-041",
+          "claim"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -332,7 +358,10 @@
       "AdaBasic",
       "port",
       [
-        "source-042"
+        [
+          "source-042",
+          "port"
+        ]
       ],
       "L0",
       "no accepted source review"
@@ -342,7 +371,10 @@
       "AdaBasic",
       "refund",
       [
-        "source-043"
+        [
+          "source-043",
+          "refund"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -352,7 +384,10 @@
       "Karda",
       "claim",
       [
-        "source-047"
+        [
+          "source-047",
+          "claim"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -362,7 +397,10 @@
       "Karda",
       "port",
       [
-        "source-048"
+        [
+          "source-048",
+          "port"
+        ]
       ],
       "L0",
       "no accepted source review"
@@ -372,7 +410,10 @@
       "Karda",
       "refund",
       [
-        "source-049"
+        [
+          "source-049",
+          "refund"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -382,7 +423,10 @@
       "CardaLog",
       "claim",
       [
-        "source-044"
+        [
+          "source-044",
+          "claim"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -392,7 +436,10 @@
       "CardaLog",
       "port",
       [
-        "source-045"
+        [
+          "source-045",
+          "port"
+        ]
       ],
       "L0",
       "no accepted source review"
@@ -402,7 +449,10 @@
       "CardaLog",
       "refund",
       [
-        "source-046"
+        [
+          "source-046",
+          "refund"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -412,7 +462,10 @@
       "PasCard",
       "hello-owner",
       [
-        "source-043"
+        [
+          "source-057",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -422,7 +475,10 @@
       "AdaBasic",
       "hello-owner",
       [
-        "source-040"
+        [
+          "source-054",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -431,7 +487,12 @@
       "FC02",
       "Karda",
       "hello-owner",
-      [],
+      [
+        [
+          "source-056",
+          "primary"
+        ]
+      ],
       "L2",
       "publication facts missing"
     ],
@@ -440,7 +501,10 @@
       "CardaLog",
       "hello-owner",
       [
-        "source-041"
+        [
+          "source-055",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -450,7 +514,10 @@
       "PasCard",
       "multisig-threshold",
       [
-        "source-048"
+        [
+          "source-062",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -460,7 +527,10 @@
       "AdaBasic",
       "multisig-threshold",
       [
-        "source-045"
+        [
+          "source-059",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -470,7 +540,10 @@
       "Karda",
       "multisig-threshold",
       [
-        "source-047"
+        [
+          "source-061",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -480,7 +553,10 @@
       "CardaLog",
       "multisig-threshold",
       [
-        "source-046"
+        [
+          "source-060",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -489,7 +565,12 @@
       "FC04",
       "PasCard",
       "nft-mint-one-shot",
-      [],
+      [
+        [
+          "source-067",
+          "primary"
+        ]
+      ],
       "L2",
       "publication facts missing"
     ],
@@ -497,7 +578,12 @@
       "FC04",
       "AdaBasic",
       "nft-mint-one-shot",
-      [],
+      [
+        [
+          "source-064",
+          "primary"
+        ]
+      ],
       "L2",
       "publication facts missing"
     ],
@@ -505,7 +591,12 @@
       "FC04",
       "Karda",
       "nft-mint-one-shot",
-      [],
+      [
+        [
+          "source-066",
+          "primary"
+        ]
+      ],
       "L2",
       "publication facts missing"
     ],
@@ -513,7 +604,12 @@
       "FC04",
       "CardaLog",
       "nft-mint-one-shot",
-      [],
+      [
+        [
+          "source-065",
+          "primary"
+        ]
+      ],
       "L2",
       "publication facts missing"
     ],
@@ -522,8 +618,18 @@
       "PasCard",
       "vault-claim-cancel",
       [
-        "source-057",
-        "source-058"
+        [
+          "source-077",
+          "cancel-support"
+        ],
+        [
+          "source-078",
+          "claim-support"
+        ],
+        [
+          "source-079",
+          "action-dispatch"
+        ]
       ],
       "L0",
       "no accepted source review (vault)"
@@ -533,8 +639,14 @@
       "AdaBasic",
       "vault-claim-cancel",
       [
-        "source-051",
-        "source-052"
+        [
+          "source-069",
+          "cancel-support"
+        ],
+        [
+          "source-070",
+          "claim-support"
+        ]
       ],
       "L0",
       "root mismatch (cancel)"
@@ -543,7 +655,20 @@
       "FC05",
       "Karda",
       "vault-claim-cancel",
-      [],
+      [
+        [
+          "source-074",
+          "cancel-support"
+        ],
+        [
+          "source-075",
+          "claim-support"
+        ],
+        [
+          "source-076",
+          "action-dispatch"
+        ]
+      ],
       "L0",
       "no accepted source review"
     ],
@@ -552,8 +677,18 @@
       "CardaLog",
       "vault-claim-cancel",
       [
-        "source-053",
-        "source-054"
+        [
+          "source-071",
+          "cancel-support"
+        ],
+        [
+          "source-072",
+          "claim-support"
+        ],
+        [
+          "source-073",
+          "action-dispatch"
+        ]
       ],
       "L0",
       "no accepted source review (dispatch)"
@@ -562,7 +697,12 @@
       "FC06",
       "PasCard",
       "htlc-hashlock",
-      [],
+      [
+        [
+          "source-088",
+          "claim"
+        ]
+      ],
       "L2",
       "frozen FC06 requires claim and refund paths with action dispatch"
     ],
@@ -570,7 +710,16 @@
       "FC06",
       "AdaBasic",
       "htlc-hashlock",
-      [],
+      [
+        [
+          "source-081",
+          "claim"
+        ],
+        [
+          "source-082",
+          "refund"
+        ]
+      ],
       "L0",
       "root mismatch"
     ],
@@ -578,7 +727,16 @@
       "FC06",
       "Karda",
       "htlc-hashlock",
-      [],
+      [
+        [
+          "source-086",
+          "claim"
+        ],
+        [
+          "source-087",
+          "refund"
+        ]
+      ],
       "L0",
       "frozen FC06 requires claim and refund paths with action dispatch"
     ],
@@ -586,7 +744,16 @@
       "FC06",
       "CardaLog",
       "htlc-hashlock",
-      [],
+      [
+        [
+          "source-084",
+          "claim"
+        ],
+        [
+          "source-085",
+          "refund"
+        ]
+      ],
       "L0",
       "frozen FC06 requires claim and refund paths with action dispatch"
     ],
@@ -595,7 +762,10 @@
       "PasCard",
       "gift-simple",
       [
-        "source-064"
+        [
+          "source-093",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -605,7 +775,10 @@
       "AdaBasic",
       "gift-simple",
       [
-        "source-061"
+        [
+          "source-090",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -614,7 +787,12 @@
       "FC07",
       "Karda",
       "gift-simple",
-      [],
+      [
+        [
+          "source-092",
+          "primary"
+        ]
+      ],
       "L2",
       "publication facts missing"
     ],
@@ -623,7 +801,10 @@
       "CardaLog",
       "gift-simple",
       [
-        "source-062"
+        [
+          "source-091",
+          "primary"
+        ]
       ],
       "L2",
       "publication facts missing"
@@ -837,7 +1018,7 @@
   },
   "schema": {
     "name": "cabol.family-contract-coverage",
-    "version": 4
+    "version": 5
   },
   "semantic_assertion": {
     "abi_case_ids_sha256": "51568d207d34021478092508b61e81bfc48367a694c2125734d9a9af71b767ab",

@@ -264,12 +264,147 @@ class CensusTests(unittest.TestCase):
     def test_inventory_attacks(self):
         manifest = law.load_manifest()
         tracked = law.tracked_files()
+        src = law.source_rows(manifest, tracked)
+        live = law.live_inventory_counts(manifest, src)
+        self.assertEqual(live["source_total"], 151)
+        self.assertEqual(live["implementation_total"], 40)
+        stale_cache = copy.deepcopy(manifest)
+        stale_cache["inventory_assertion"]["source_total"] = 999
+        with self.assertRaisesRegex(ValueError, "INVENTORY-ASSERTION"):
+            law.check_inventory_assertion(stale_cache, src)
+        self.assertIn("total source rows: 151", law.report_text(stale_cache))
+        self.assertNotIn("total source rows: 999", law.report_text(stale_cache))
         bad = copy.deepcopy(manifest)
         bad["source_rows"][0][1] = "examples/adabasic/not-a-real.abas"
         with self.assertRaises(ValueError): law.source_rows(bad, tracked)
         bad = copy.deepcopy(manifest)
         bad["reference_rows"][0][1] = "comparison/not-live.ak"
         with self.assertRaises(ValueError): law.aiken_rows(bad, tracked)
+
+    def test_implementation_source_topology_attacks(self):
+        manifest = law.load_manifest()
+        src = law.source_rows(manifest, law.tracked_files())
+
+        def implementation(policy, language, variant):
+            return next(row for row in manifest["implementation_rows"]
+                        if row[:3] == [policy, language, variant])
+
+        def source_id(policy, language=None, *, stem=None,
+                      classification="frontend"):
+            for path, row_language, _, _, row in src:
+                if (language is None or row_language == language) \
+                        and row[4] == classification \
+                        and row[5] == policy \
+                        and (stem is None or Path(path).stem == stem):
+                    return row[0]
+            self.fail(f"missing fixture source: {policy}/{language}/{stem}")
+
+        law.check_implementation_source_topology(manifest, src)
+
+        empty = copy.deepcopy(manifest)
+        next(row for row in empty["implementation_rows"]
+             if row[:3] == ["FC00", "PasCard", "always-accept"])[3] = []
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-EMPTY"):
+            law.check_implementation_source_topology(empty, src)
+
+        wrong_policy = copy.deepcopy(manifest)
+        next(row for row in wrong_policy["implementation_rows"]
+             if row[:3] == ["FC00", "PasCard", "always-accept"])[3] = [[
+                 source_id("FC01", "PasCard", stem="claim"), "primary"]]
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-POLICY"):
+            law.check_implementation_source_topology(wrong_policy, src)
+
+        wrong_language = copy.deepcopy(manifest)
+        next(row for row in wrong_language["implementation_rows"]
+             if row[:3] == ["FC00", "PasCard", "always-accept"])[3] = [[
+                 source_id("FC00", "AdaBasic", stem="port"), "primary"]]
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-LANGUAGE"):
+            law.check_implementation_source_topology(wrong_language, src)
+
+        duplicate = copy.deepcopy(manifest)
+        duplicate_row = next(row for row in duplicate["implementation_rows"]
+                             if row[:3] == ["FC05", "PasCard",
+                                           "vault-claim-cancel"])
+        duplicate_row[3] = [implementation(
+            "FC05", "PasCard", "vault-claim-cancel")[3][0]] * 2
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-DUPLICATE"):
+            law.check_implementation_source_topology(duplicate, src)
+
+        wrong_role = copy.deepcopy(manifest)
+        next(row for row in wrong_role["implementation_rows"]
+             if row[:3] == ["FC00", "PasCard", "always-accept"])[3][0][1] = \
+            "claim"
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-ROLE"):
+            law.check_implementation_source_topology(wrong_role, src)
+
+        non_frontend = copy.deepcopy(manifest)
+        next(row for row in non_frontend["implementation_rows"]
+             if row[:3] == ["FC05", "PasCard", "vault-claim-cancel"])[3] = [[
+                 source_id("FC05", classification="reference"),
+                 "action-dispatch"]]
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-CLASS"):
+            law.check_implementation_source_topology(non_frontend, src)
+
+        orphan = copy.deepcopy(manifest)
+        next(row for row in orphan["implementation_rows"]
+             if row[:3] == ["FC05", "PasCard", "vault-claim-cancel"])[3] = [[
+                 source_id("FC05", "PasCard", stem="claim"),
+                 "claim-support"]]
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-OWNERSHIP"):
+            law.check_implementation_source_topology(orphan, src)
+
+    def test_frozen_topology_roles_cap_promotion(self):
+        manifest = law.load_manifest()
+        bound = law.implementation_bindings(manifest)
+        evidence = law.load_evidence()
+        fc05_variant = {"vault-claim-cancel"}
+
+        pascard_key = ("FC05", "PasCard", "vault-claim-cancel")
+        pascard_found = law.evidence_for(
+            evidence, *pascard_key, fc05_variant, bound[pascard_key])
+        self.assertEqual([row["variant"] for row in pascard_found], ["vault"])
+        self.assertIsNone(
+            law.required_topology_blocker("FC05", bound[pascard_key]))
+
+        adabasic_key = ("FC05", "AdaBasic", "vault-claim-cancel")
+        adabasic_found = law.evidence_for(
+            evidence, *adabasic_key, fc05_variant, bound[adabasic_key])
+        self.assertEqual({row["variant"] for row in adabasic_found},
+                         {"claim", "cancel"})
+        adabasic_blocker = law.required_topology_blocker(
+            "FC05", bound[adabasic_key])
+        self.assertEqual(adabasic_blocker,
+                         "frozen FC05 action-dispatch source missing")
+        self.assertEqual(
+            law.apply_topology_cap("L3", "publication facts missing",
+                                   adabasic_blocker),
+            ("L2", adabasic_blocker))
+        self.assertEqual(
+            law.apply_topology_cap("L1", "ordinary source gate",
+                                   adabasic_blocker),
+            ("L1", "ordinary source gate"))
+
+        pair_only = [binding for binding in bound[pascard_key]
+                     if binding["role"] in
+                     ("claim-support", "cancel-support")]
+        pair_found = law.evidence_for(
+            evidence, *pascard_key, fc05_variant, pair_only)
+        self.assertEqual({row["variant"] for row in pair_found},
+                         {"claim", "cancel"})
+        pair_blocker = law.required_topology_blocker("FC05", pair_only)
+        self.assertEqual(
+            law.apply_topology_cap("L4", "published", pair_blocker),
+            ("L2", "frozen FC05 action-dispatch source missing"))
+
+        self.assertEqual(
+            law.required_topology_blocker(
+                "FC06", bound[("FC06", "PasCard", "htlc-hashlock")]),
+            "frozen FC06 refund source missing")
+        for language in ("AdaBasic", "Karda", "CardaLog"):
+            self.assertEqual(
+                law.required_topology_blocker(
+                    "FC06", bound[("FC06", language, "htlc-hashlock")]),
+                "frozen FC06 action-dispatch source missing")
 
     def test_equality_and_level_attacks(self):
         manifest = law.load_manifest()

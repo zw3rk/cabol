@@ -32,11 +32,10 @@ R5 retired the tabular dialect. The public Karda route — library and CLI — r
 - 4 implementations at L2: semantic outcome mismatch (fc04-accept).
 - 4 implementations at L2: semantic outcome mismatch (fc07-accept).
 - 3 implementations at L2: abi outcome mismatch (abi-always-accept-malformed-consumed-txinfo-or-scriptinfo-field).
+- 2 implementations at L0: no accepted source review (refund).
 - 1 implementations at L0: no accepted source review (cancel).
 - 1 implementations at L2: semantic outcome mismatch (fc06-claim-accept).
 - 1 implementations at L0: no accepted source review (port).
-- 1 implementations at L0: no accepted source review (refund).
-- 1 implementations at L0: no accepted source review (claim).
 
 Machine facts recorded for 51 sources: 51 reach their policy through a route that rejects malformed and semantically invalid input with a located diagnostic, and each carries an artifact digest and 12 vector outcomes checked against the policy the census owns.
 
@@ -46,3 +45,4 @@ Machine facts recorded for 51 sources: 51 reach their policy through a route tha
 - FC05/Karda/claim: compiled and measured, but no declared implementation claims it.
 - FC05/PasCard/cancel: compiled and measured, but no declared implementation claims it.
 - FC05/PasCard/claim: compiled and measured, but no declared implementation claims it.
+- FC06/CardaLog/claim: compiled and measured, but no declared implementation claims it.
