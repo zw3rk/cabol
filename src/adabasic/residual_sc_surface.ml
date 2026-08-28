@@ -552,13 +552,14 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                        positive"
               | Some threshold ->
                   let authorized_raw = authorized in
-                  let authorized = List.map strip_q authorized_raw in
-                  if authorized = [] then
+                  let authorized_stripped = List.map strip_q authorized_raw in
+                  if authorized_stripped = [] then
                     err :=
                       Some
                         "residual SC surface: SIGNER_COUNT requires \
                          authorized pkhs"
-                  else if List.exists (fun pkh -> pkh = "") authorized then
+                  else if List.exists (fun pkh -> pkh = "") authorized_stripped
+                  then
                     err :=
                       Some
                         "residual SC surface: SIGNER_COUNT authorized pkh \
@@ -567,33 +568,51 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                     List.exists2
                       (fun raw normalized ->
                         not (is_valid_authorized_token raw normalized))
-                      authorized_raw authorized
+                      authorized_raw authorized_stripped
                   then
                     err :=
                       Some
                         "residual SC surface: SIGNER_COUNT authorized pkhs \
                          contain an invalid token"
                   else if
-                    List.exists is_reserved_authorized_token authorized
+                    List.exists is_reserved_authorized_token authorized_stripped
                   then
                     err :=
                       Some
                         "residual SC surface: SIGNER_COUNT authorized pkhs \
                          cannot contain reserved tokens"
-                  else if
-                    List.length (List.sort_uniq String.compare authorized)
-                    <> List.length authorized
-                  then
-                    err :=
-                      Some
-                        "residual SC surface: SIGNER_COUNT authorized pkhs \
-                         must be unique"
-                  else if threshold > List.length authorized then
-                    err :=
-                      Some
-                        "residual SC surface: SIGNER_COUNT threshold exceeds \
-                         authorized pkh count"
-                  else count_seen := Some { threshold; authorized })
+                  else
+                    (* Exact 56-hex → 28 bytes; teaching names stay raw.
+                       Duplicate checks run on the normalized axis. *)
+                    let rec normalize_all acc = function
+                      | [] -> Ok (List.rev acc)
+                      | pkh :: rest -> (
+                          match
+                            Dsl.normalize_source_keyhash ~line:lineno pkh
+                          with
+                          | Ok key -> normalize_all (key :: acc) rest
+                          | Error (msg, line) -> Error (msg, line))
+                    in
+                    match normalize_all [] authorized_stripped with
+                    | Error (msg, line) ->
+                        err := Some msg;
+                        err_line := Some line
+                    | Ok authorized ->
+                        if
+                          List.length
+                            (List.sort_uniq String.compare authorized)
+                          <> List.length authorized
+                        then
+                          err :=
+                            Some
+                              "residual SC surface: SIGNER_COUNT authorized \
+                               pkhs must be unique"
+                        else if threshold > List.length authorized then
+                          err :=
+                            Some
+                              "residual SC surface: SIGNER_COUNT threshold \
+                               exceeds authorized pkh count"
+                        else count_seen := Some { threshold; authorized })
         | "REQUIRE" :: "SIGNER_COUNT" :: _, _ ->
             hit := true;
             residual_seen := true;
@@ -674,9 +693,14 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
             else
               let tx = strip_q tx_id in
               match int_of_string_opt index with
-              | Some value when value >= 0 && tx <> "" ->
-                  mint_seen := true;
-                  authority := Some (tx, value)
+              | Some value when value >= 0 && tx <> "" -> (
+                  match Dsl.normalize_source_txid ~line:lineno tx with
+                  | Ok tx_norm ->
+                      mint_seen := true;
+                      authority := Some (tx_norm, value)
+                  | Error (msg, line) ->
+                      err := Some msg;
+                      err_line := Some line)
               | _ ->
                   err :=
                     Some
@@ -1207,9 +1231,82 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
   let valid = List.find_map (function Valid n -> Some n | _ -> None) legs in
   R.compile_residual_sc_legs ~residual_mode ~signers ?deadline:valid ?paid ()
 
+(** FC03 N-of-M via the fragment unique-count walk (authorized axis, each key
+    at most once) with the SPEC signatory-list bound of eight. Teaching
+    [Residual_sc_pred.compile_signer_count_ge] counts signatory occurrences
+    and cannot qualify against the frozen unique-count vectors. *)
 let compile_count ?(residual_mode = Arts.Residual)
     ({ threshold; authorized } : count_clause) =
-  R.compile_signer_count_ge ~residual_mode ~authorized ~threshold ()
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail msg =
+    Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic" msg
+  in
+  let loc line : Cabol_common.Ast.loc =
+    {
+      filename = adabasic_fe.fe_filename;
+      line_start = line;
+      line_end = line;
+      col_start = 0;
+      col_end = 0;
+    }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let ( let* ) = Result.bind in
+  let built =
+    let* scope = Fragment.scope "adabasic-fc03-signer-count" in
+    let* success =
+      Fragment.unit_success ~scope ~site:(site "fc03-accept" 1)
+    in
+    Fragment.bounded_authorized_signer_count_at_least ~scope
+      ~context_var:"ctx"
+      ~authorized:(List.map Bytes.of_string authorized)
+      ~threshold ~max_signatories:8 ~loop_site:(site "fc03-count-loop" 2)
+      ~membership_site:(site "fc03-count-membership" 3)
+      ~sum_site:(site "fc03-count-sum" 4)
+      ~threshold_site:(site "fc03-count-threshold" 5)
+      ~overflow_site:(site "fc03-count-overflow" 6)
+      ~reject:"adabasic: signer count below threshold"
+      ~overflow_reject:"adabasic: too many signatories" ~success
+  in
+  match built with
+  | Error e -> fail (Fragment.error_message e)
+  | Ok fragment ->
+      let program =
+        Cabol_backend.Cps_builder.program
+          ~name:"adabasic-fc03-signer-count" ~params:[ "ctx" ]
+          ~body:(Fragment.term fragment) ()
+      in
+      let config =
+        let c = Cabol_backend.Backend_config.default () in
+        {
+          c with
+          language_id = "adabasic";
+          language_version = adabasic_fe.fe_language_version;
+          pretty = true;
+          emit_source_map = false;
+          residual_mode = Some residual_mode;
+        }
+      in
+      let input : Cabol_backend.Backend_input.t =
+        {
+          program;
+          source_files = [];
+          field_strategy = No_fields;
+          language_id = "adabasic";
+          language_version = adabasic_fe.fe_language_version;
+          purpose = Some Cabol_kernel.Script_context.Spending;
+          source_map_locs = None;
+        }
+      in
+      Cabol_backend.Compile.compile_from_cps config input
+
+(** Public entry used by the structured Surface route so both paths share one
+    unique-count lowering after keyhash normalization. *)
+let compile_signer_count_ge ?(residual_mode = Arts.Residual) ~authorized
+    ~threshold () =
+  compile_count ~residual_mode { threshold; authorized }
 
 (** Compile the FC04 minting clauses into one residual. The clauses compose
     through the fragment success continuation (in the shared line-DSL core),

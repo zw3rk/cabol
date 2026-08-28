@@ -304,3 +304,18 @@
         %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
         (setenv OUNIT_RUNNER sequential
          (run %{test})))))))))
+
+(test
+ (name test_fc0304_exact_bindings)
+ (modules test_fc0304_exact_bindings)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps
+  ../../examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas
+  ../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas)
+ (action
+  (setenv ADABASIC_FC03_PORT
+    %{dep:../../examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas}
+   (setenv ADABASIC_FC04_PORT
+     %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test}))))))

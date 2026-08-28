@@ -356,23 +356,37 @@ let parse_require ~(line_no : int) (line : string) =
       Error "VALUE_PAID_TO cannot read the datum; give a literal address"
   | "REQUIRE" :: "SIGNER_COUNT" :: n :: "OF" :: names
     when int_of_string_opt n <> None && names <> [] ->
-      (* Strip surrounding quotes so `a1` and `"a1"` are the same name, which
-         is what the scanner does -- otherwise they would reach the builder as
-         two distinct signers and a duplicate would slip through. *)
-      let unquote a =
-        let len = String.length a in
-        if len >= 2 && a.[0] = '"' && a.[len - 1] = '"' then
-          String.sub a 1 (len - 2)
-        else a
+      (* Normalize 56-hex → 28 bytes via keyhash_operand (quotes stripped);
+         teaching names stay raw. Duplicate checks run on the normalized
+         axis in compile_cardano_policy. *)
+      let rec normalize_all acc = function
+        | [] -> Ok (List.rev acc)
+        | name :: rest -> (
+            match keyhash_operand name with
+            | Ok key -> normalize_all (key :: acc) rest
+            | Error m -> Error m)
       in
-      Ok (fun cont ->
-          Require_cardano
-            (Ada_signer_count (int_of_string n, List.map unquote names), cont))
+      (match normalize_all [] names with
+      | Error m -> Error m
+      | Ok authorized ->
+          Ok
+            (fun cont ->
+              Require_cardano
+                (Ada_signer_count (int_of_string n, authorized), cont)))
   | [ "REQUIRE"; "MINTS_ONE" ] ->
       Ok (fun cont -> Require_cardano (Ada_mints_one, cont))
-  | [ "REQUIRE"; "AUTHORITY"; tx; ix ] when int_of_string_opt ix <> None ->
-      Ok (fun cont ->
-          Require_cardano (Ada_authority (strip_quotes tx, int_of_string ix), cont))
+  | [ "REQUIRE"; "AUTHORITY"; tx; ix ] when int_of_string_opt ix <> None -> (
+      match
+        Cabol_backend.Residual_line_dsl.normalize_source_txid ~line:line_no
+          (strip_quotes tx)
+      with
+      | Ok tx_norm ->
+          Ok
+            (fun cont ->
+              Require_cardano
+                (Ada_authority (tx_norm, int_of_string ix), cont))
+      | Error (msg, err_line) ->
+          Error (Printf.sprintf "line %d: %s" err_line msg))
   | [ "REQUIRE"; "REDEEMER_SHA256"; hex ] ->
       Ok (fun cont -> Require_cardano (Ada_redeemer_sha256 hex, cont))
   | "REQUIRE" :: "REDEEMER_MESSAGE" :: rest when rest <> [] ->
@@ -2430,7 +2444,9 @@ let compile_cardano_policy (legs : cardano_predicate list) :
           if signers <> [] || deadline <> None || paid <> None then None
           else if n < 1 || n > List.length authorized then None
           else if (not distinct) || not clean then None
-          else Some (R.compile_signer_count_ge ~authorized ~threshold:n ())
+          else Some
+            (Residual_sc_surface.compile_signer_count_ge ~authorized
+               ~threshold:n ())
       | None ->
           if signers = [] && deadline = None && paid = None then None
           else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
