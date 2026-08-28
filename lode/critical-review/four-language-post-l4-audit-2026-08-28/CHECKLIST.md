@@ -157,18 +157,26 @@ Status markers:
   **Evidence (harness partial, FE open):** independent frozen-case validation,
   strict Yojson duplicate-key gate, per-row `input_sha256` binding, semantic
   evidence review at L2 (preserves ox-alpha L1/L2 route roots); manifest
-  `L0=8,L2=28,L3=0,L4=0`; gates `--audit`/`--self-test`/unit tests PASS;
-  `--completeness` → `EXPECTED-INCOMPLETE: L0=8,L1=0,L2=28,L3=0,L4=0`.
+  `L0=12,L2=20` cells / `40` implementations (FL-W4-01 Option A topology);
+  gates `--audit`/`--self-test`/unit tests PASS;
+  `--completeness` → `EXPECTED-INCOMPLETE: L0=12,L1=0,L2=28,L3=0,L4=0`
+  (implementations; derived cells `L0=12,L2=20`).
   Recorded FE mismatches (FC01/FC02/FC07 semantic accepts; FC00 malformed ABI
   fail-open) and missing fresh independent semantic review remain open until
   Step 4 lane work closes them. **Step 4 dispatch (2026-08-28):**
   - Coordinator async dispatch: four jobs, zero-byte logs, unchanged tips (FAIL).
-  - Mode A middle-managers (pascard/adabasic/cardalog FAIL; karda pending):
+  - Mode A middle-managers (pascard/adabasic/cardalog FAIL; karda interrupted):
     GLM/zcode exits or `Turn was cancelled` before edits; no ACL diff; no merge.
   - Harness fix: `glm-dispatch.sh` drops subshell wrapper; `glm-wait.sh` rejects
     zero-byte logs; lanes restored to FE tips merged with controller `300b8a71d`.
-  - Re-dispatch required with `--sync` and full 1800s wait (no outer timeout
-    that cancels the zcode turn). Step 4 must use glm-lane Mode A only.
+  - Round-two sync re-dispatch **interrupted** (process-law: unbounded outer
+    sync jobs stopped; not infrastructure proof).
+  - PasCard canary v1 **interrupted** (process-law): `timeout` owned only
+    `glm-wait`, not ZCode; ZCode PID 92126 outside boundary; log 75 bytes
+    `Turn was cancelled`; tip stayed `300b8a71d`. Corrected canary wraps
+    `--sync` dispatch under `timeout 1800` before any other lane starts.
+  - Re-dispatch required with glm-lane Mode A, bounded sync dispatch, nonzero
+    log + tip delta or documented FAIL. Do not merge unchanged tips.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
@@ -561,18 +569,19 @@ ports (L2-D001 / W10-D009).
 
 Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
 
-- [ ] **FL-W4-01 — Resolve FC01 `port` (L3-D002)**
+- [~] **FL-W4-01 — Resolve FC01 `port` (L3-D002)**
   **Owner:** controller (+ FE if sources rename)
   **Finding:** FL-M01
-  **Decision required:**
-  - **(A)** Declare third variant `port` (inventory 36→40 implementations;
-    cell count may stay 32 or grow — update topology assertions).
-  - **(B)** Fold datum-bound behaviour into `claim` and retire `port` as a
-    separate stem (or rename).
-  **Work:** implement chosen option; refresh evidence, review, coverage JSON,
-  MANUAL_HASHES if SPECs/STATUS move.
-  **Verify:** no “measured but undeclared” notes; `--audit` green.
+  **Decision:** **(A)** Declare third variant `port` (inventory 36→40 implementations;
+  cell count stays 32; FC01 cells demoted to L0 until port source review exists).
+  **Work:** topology manifest + checker gates landed; port implementation rows
+  honest at L0 (`no accepted source review`); claim/refund semantic mismatches
+  preserved. FE lane work still required for port evidence and semantic fixes.
+  **Verify:** no “measured but undeclared” notes; `--audit` green; 40 impl set.
   **Breaks:** census shape (expected).
+  **Evidence (controller partial):** manifest FC01 claim/refund/port source stems
+  no longer borrow FC00/showcase paths; `implementation_total=40`; audit PASS
+  with derived cell boundary `L0=12,L2=20`.
 
 - [ ] **FL-W4-02 — Do not substitute FC05 source stems for action dispatch**
   **Owner:** controller

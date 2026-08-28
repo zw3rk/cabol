@@ -389,26 +389,25 @@ class CensusTests(unittest.TestCase):
     def test_review_ledger_overlay_binding(self):
         manifest = law.load_manifest()
         law.check_review_ledger_overlay(manifest)
-        borrowed = {"FC01/PasCard/port": {"schema": law.L4_FACTS_SCHEMA,
-                                          "route_enrolled": True}}
         overlay_path = law.OVERLAY
         original_overlay = overlay_path.read_bytes()
         original_review = law.REVIEW.read_bytes()
-        try:
-            overlay_path.write_text(json.dumps(borrowed) + "\n")
-            with self.assertRaises(ValueError) as borrowed_err:
-                law.load_l4_facts_overlay(manifest)
-            self.assertIn("OVERLAY-UNDECLARED", str(borrowed_err.exception))
-            review = json.loads(law.REVIEW.read_text())
-            review["accepted"][0]["l4_facts"] = {"schema": law.L4_FACTS_SCHEMA}
-            law.REVIEW.write_text(json.dumps(review) + "\n")
-            overlay_path.write_text("{}\n")
-            with self.assertRaises(ValueError) as ledger_err:
-                law.check_review_ledger_overlay(manifest)
-            self.assertIn("LEDGER-WITHOUT-OVERLAY", str(ledger_err.exception))
-        finally:
-            overlay_path.write_bytes(original_overlay)
-            law.REVIEW.write_bytes(original_review)
+        self.addCleanup(lambda: overlay_path.write_bytes(original_overlay))
+        self.addCleanup(lambda: law.REVIEW.write_bytes(original_review))
+        borrowed = {"FC01/PasCard/borrowed-variant": {"schema": law.L4_FACTS_SCHEMA,
+                                                        "route_enrolled": True}}
+        overlay_path.write_text(json.dumps(borrowed) + "\n")
+        with self.assertRaises(ValueError) as borrowed_err:
+            law.load_l4_facts_overlay(manifest)
+        self.assertIn("OVERLAY-UNDECLARED", str(borrowed_err.exception))
+        review = json.loads(law.REVIEW.read_text())
+        review["accepted"][0]["l4_facts"] = {"schema": law.L4_FACTS_SCHEMA}
+        law.REVIEW.write_text(json.dumps(review) + "\n")
+        overlay_path.write_text("{}\n")
+        with self.assertRaises(ValueError) as ledger_err:
+            law.check_review_ledger_overlay(manifest)
+        self.assertIn("LEDGER-WITHOUT-OVERLAY", str(ledger_err.exception))
+        self.assertEqual(overlay_path.read_text().strip(), "{}")
 
     def test_semantic_variant_scopes_required_cases(self):
         claim_ids = law.required_semantic_ids("FC01", "vesting-claim")

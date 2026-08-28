@@ -32,26 +32,26 @@
     [
       "FC01",
       "PasCard",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "no accepted source review"
     ],
     [
       "FC01",
       "AdaBasic",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "no accepted source review"
     ],
     [
       "FC01",
       "Karda",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "no accepted source review"
     ],
     [
       "FC01",
       "CardaLog",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "no accepted source review"
     ],
     [
       "FC02",
@@ -292,9 +292,7 @@
       "PasCard",
       "claim",
       [
-        "source-036",
-        "source-037",
-        "source-038"
+        "source-050"
       ],
       "L2",
       "publication facts missing"
@@ -302,11 +300,19 @@
     [
       "FC01",
       "PasCard",
+      "port",
+      [
+        "source-051"
+      ],
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "PasCard",
       "refund",
       [
-        "source-036",
-        "source-037",
-        "source-038"
+        "source-052"
       ],
       "L2",
       "publication facts missing"
@@ -316,9 +322,7 @@
       "AdaBasic",
       "claim",
       [
-        "source-027",
-        "source-028",
-        "source-029"
+        "source-041"
       ],
       "L2",
       "publication facts missing"
@@ -326,11 +330,19 @@
     [
       "FC01",
       "AdaBasic",
+      "port",
+      [
+        "source-042"
+      ],
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "AdaBasic",
       "refund",
       [
-        "source-027",
-        "source-028",
-        "source-029"
+        "source-043"
       ],
       "L2",
       "publication facts missing"
@@ -339,15 +351,29 @@
       "FC01",
       "Karda",
       "claim",
-      [],
+      [
+        "source-047"
+      ],
       "L2",
       "publication facts missing"
     ],
     [
       "FC01",
       "Karda",
+      "port",
+      [
+        "source-048"
+      ],
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "Karda",
       "refund",
-      [],
+      [
+        "source-049"
+      ],
       "L2",
       "publication facts missing"
     ],
@@ -356,9 +382,7 @@
       "CardaLog",
       "claim",
       [
-        "source-030",
-        "source-031",
-        "source-032"
+        "source-044"
       ],
       "L2",
       "publication facts missing"
@@ -366,11 +390,19 @@
     [
       "FC01",
       "CardaLog",
+      "port",
+      [
+        "source-045"
+      ],
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "CardaLog",
       "refund",
       [
-        "source-030",
-        "source-031",
-        "source-032"
+        "source-046"
       ],
       "L2",
       "publication facts missing"
@@ -609,7 +641,7 @@
       "CardaLog": 15
     },
     "frontend_total": 60,
-    "implementation_total": 36,
+    "implementation_total": 40,
     "source_total": 151,
     "showcase_by_language": {
       "PasCard": 45,
@@ -1509,8 +1541,7 @@
       "frontend",
       "FC01",
       [
-        "claim",
-        "refund"
+        "claim"
       ],
       true,
       null,
@@ -1528,8 +1559,7 @@
       "frontend",
       "FC01",
       [
-        "claim",
-        "refund"
+        "port"
       ],
       true,
       null,
@@ -1547,7 +1577,6 @@
       "frontend",
       "FC01",
       [
-        "claim",
         "refund"
       ],
       true,
@@ -1566,8 +1595,7 @@
       "frontend",
       "FC01",
       [
-        "claim",
-        "refund"
+        "claim"
       ],
       true,
       null,
@@ -1585,8 +1613,7 @@
       "frontend",
       "FC01",
       [
-        "claim",
-        "refund"
+        "port"
       ],
       true,
       null,
@@ -1604,7 +1631,6 @@
       "frontend",
       "FC01",
       [
-        "claim",
         "refund"
       ],
       true,
@@ -1623,8 +1649,7 @@
       "frontend",
       "FC01",
       [
-        "claim",
-        "refund"
+        "claim"
       ],
       true,
       null,
@@ -1642,8 +1667,7 @@
       "frontend",
       "FC01",
       [
-        "claim",
-        "refund"
+        "port"
       ],
       true,
       null,
@@ -1661,7 +1685,6 @@
       "frontend",
       "FC01",
       [
-        "claim",
         "refund"
       ],
       true,
@@ -1680,8 +1703,7 @@
       "frontend",
       "FC01",
       [
-        "claim",
-        "refund"
+        "claim"
       ],
       true,
       null,
@@ -1699,8 +1721,7 @@
       "frontend",
       "FC01",
       [
-        "claim",
-        "refund"
+        "port"
       ],
       true,
       null,
@@ -1718,7 +1739,6 @@
       "frontend",
       "FC01",
       [
-        "claim",
         "refund"
       ],
       true,

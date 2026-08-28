@@ -316,7 +316,7 @@ EXPECTED_SEMANTIC_ROOT = "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"4d896726fe7f8464c38d4b5dfcf7dbd34d93cd1614e6ad492819ee33d5f661f0",
-    "examples/family/DEFECTS.md":"d852196270dcbacbb09eea3d5fda026f0367e16cf92d39817e7f45bef2309388",
+    "examples/family/DEFECTS.md":"88c052888e925c1c3b94e185441b440197f2403f7de5da2b9128d0cd5932e770",
     "examples/family/EXPOSE.md":"325b17b4a3cb71b5f1b15f06970f304ead30b4978e875c20bdf848e97a867d26",
     "examples/family/contracts/FC00-always-accept/SPEC.md":"0b2f736cf0ab3721e40db5e77cda7220f40e2982d2eb06238812a3c7080be797",
     "examples/family/contracts/FC00-always-accept/STATUS.md":"baa68403aa3a7980b758f7700f2aad68e9b753983d2a17a18c6bf64e31a6ce74",
@@ -470,6 +470,11 @@ AUTHORIZED_SET = ("a1", "a2", "a3")
 CURRENT_POLICY_HEX = hashlib.sha256(b"c32.fc04.current-policy").digest()[:28].hex()
 AUTHORITY_TXID_HEX = "11" * 32
 ADA_POLICY_HEX, ADA_TOKEN_HEX = "", ""
+
+CELL_PURPOSE_REGISTRY = {
+    f"FC{i:02d}": ("minting" if i == 4 else "spending") for i in range(8)
+}
+
 
 POLICIES = {
     "FC00": {"policy": "FC00", "purpose": "v3", "script": "spending",
@@ -1165,7 +1170,7 @@ def check_inventory_assertion(manifest, src):
         if row[4] == "showcase": showcase[language] += 1
         else: counts[language] += 1
     expected = {"PasCard": 15, "AdaBasic": 15, "Karda": 15, "CardaLog": 15}; assertion = manifest["inventory_assertion"]
-    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 60 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != len(src) or assertion.get("aiken_total") != 15 or assertion.get("equality_group_total") != 0 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
+    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 60 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != len(src) or assertion.get("aiken_total") != 15 or assertion.get("equality_group_total") != 0 or assertion.get("implementation_total") != 40 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
     if len(set(counts.values())) != 1: fail("SHARED-CORPUS-UNEQUAL")
 
 
@@ -1211,19 +1216,54 @@ def check_declared_levels(manifest, cells):
             fail(f"CELL-LEVEL:{key} declared {row[2]} derived {derived_cell[key]}")
 
 
+def check_cell_purpose_registry(manifest):
+    for policy, purpose in CELL_PURPOSE_REGISTRY.items():
+        if POLICIES[policy]["script"] != purpose:
+            fail(f"POLICY-PURPOSE:{policy}")
+    languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]
+    for i in range(8):
+        policy = f"FC{i:02d}"
+        for language in languages:
+            if (policy, language) not in {(row[0], row[1]) for row in manifest["cell_rows"]}:
+                fail(f"CELL-IDENTITY-MISSING:{policy}/{language}")
+
+
+def check_fc01_port_topology(manifest, src):
+    by_id = {row[0]: row[1] for row in manifest["source_rows"]}
+    for row in manifest["implementation_rows"]:
+        policy, language, variant, sources = row[0], row[1], row[2], row[3]
+        if policy != "FC01":
+            continue
+        if variant not in ("claim", "port", "refund"):
+            fail(f"FC01-VARIANT:{language}/{variant}")
+        if not sources:
+            fail(f"FC01-SOURCE-EMPTY:{language}/{variant}")
+        for source_id in sources:
+            rel = by_id.get(source_id)
+            if rel is None:
+                fail(f"FC01-SOURCE-UNKNOWN:{source_id}")
+            if "/FC01-vesting/" not in rel:
+                fail(f"FC01-SOURCE-BORROW:{language}/{variant}:{rel}")
+            stem = rel.rsplit("/", 1)[-1].split(".", 1)[0]
+            if stem != variant:
+                fail(f"FC01-SOURCE-STEM:{language}/{variant}:{rel}")
+
+
 def check_topology(manifest, src):
     languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]; cells = manifest["cell_rows"]
     if len(cells) != 32 or any(not isinstance(row, list) or len(row) != 4 for row in cells): fail("CELL-SHAPE")
     if sorted((row[0], row[1]) for row in cells) != sorted((f"FC{i:02d}", language) for i in range(8) for language in languages): fail("CELL-SET")
     check_declared_levels(manifest, cells)
+    check_cell_purpose_registry(manifest)
     impl = manifest["implementation_rows"]
-    if len(impl) != 36 or any(not isinstance(row, list) or len(row) != 6 for row in impl): fail("IMPLEMENTATION-SHAPE")
+    if len(impl) != 40 or any(not isinstance(row, list) or len(row) != 6 for row in impl): fail("IMPLEMENTATION-SHAPE")
     expected = []
     for i in range(8):
-        variants = ["always-accept"] if i == 0 else (["claim", "refund"] if i == 1 else [FC_NAMES[i]])
+        variants = ["always-accept"] if i == 0 else (["claim", "port", "refund"] if i == 1 else [FC_NAMES[i]])
         for language in languages:
             for variant in variants: expected.append((f"FC{i:02d}", language, variant))
     if sorted((row[0], row[1], row[2]) for row in impl) != sorted(expected): fail("IMPLEMENTATION-SET")
+    check_fc01_port_topology(manifest, src)
 
 
 
@@ -1938,7 +1978,19 @@ def self_test():
     self_test_frozen_trust()
     self_test_semantic_mutants()
     self_test_promotion()
+    self_test_cell_purpose_registry()
     print("family contract coverage self-tests: PASS"); return 0
+
+
+def self_test_cell_purpose_registry():
+    assert CELL_PURPOSE_REGISTRY["FC04"] == "minting"
+    for policy in (f"FC{i:02d}" for i in range(8) if i != 4):
+        assert CELL_PURPOSE_REGISTRY[policy] == "spending"
+        assert POLICIES[policy]["script"] == CELL_PURPOSE_REGISTRY[policy]
+    manifest = load_manifest()
+    check_cell_purpose_registry(manifest)
+    tracked = tracked_files()
+    check_fc01_port_topology(manifest, source_rows(manifest, tracked))
 
 
 def self_test_frozen_trust():

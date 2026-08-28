@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Mock ZCode electron entry for glm-dispatch regression tests.
+# Set MOCK_GLM_MODE: ok | zero | fail | slow | hang | commit
+set -euo pipefail
+
+if [[ -n "${MOCK_GLM_PIDFILE:-}" ]]; then
+  echo $$ >"$MOCK_GLM_PIDFILE"
+fi
+
+shift || true # zcode.cjs path (ignored)
+
+CWD=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --cwd)
+      CWD="${2:-}"
+      shift 2
+      ;;
+    --prompt | --mode | --attach)
+      shift 2
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
+
+case "${MOCK_GLM_MODE:-ok}" in
+  zero)
+    ;;
+  fail)
+    echo "mock-zcode: fatal error" >&2
+    exit 1
+    ;;
+  slow)
+    sleep "${MOCK_GLM_SLOW_SECONDS:-2}"
+    echo "mock-zcode: slow ok"
+    ;;
+  hang)
+    sleep "${MOCK_GLM_HANG_SECONDS:-120}"
+    echo "mock-zcode: hang finished"
+    ;;
+  commit)
+    if [[ -n "$CWD" && -d "$CWD/.git" ]]; then
+      git -C "$CWD" commit --allow-empty -m "mock glm lane commit" >/dev/null 2>&1 || true
+    fi
+    echo "mock-zcode: committed"
+    ;;
+  *)
+    echo "mock-zcode: ok output"
+    ;;
+esac
+exit 0
