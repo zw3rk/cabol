@@ -81,6 +81,13 @@ type fragment = {
   decoded_context : string option;
 }
 
+type constr_branch = {
+  constr_tag : int;
+  constr_arity : int;
+  constr_site : site;
+  constr_branch : fragment;
+}
+
 type decoded_context = {
   owner : unit ref;
   scope : scope;
@@ -1283,6 +1290,149 @@ let with_decoded_context ~purpose ~scope ~context_var
                      guard_purpose = purpose };
             decoded_context = Some context_var }
 
+(** Dispatch a constructor-valued redeemer after the shared outer decoder has
+    established the exact V3 ScriptContext and TxInfo shapes. *)
+let dispatch_redeemer_constr_in_context ~context ~branches ~dispatch_site
+    ~reject =
+  let* () = validate_message "reject" reject in
+  let* projection_site =
+    match context.projection_site with
+    | Some site -> Ok site
+    | None ->
+        error ~code:"A4G-E-PROJECTION"
+          "A4g constructor dispatch requires stable projection evidence"
+  in
+  let* () = validate_site dispatch_site in
+  let rec validate_branches seen = function
+    | [] -> Ok ()
+    | branch :: rest ->
+        let* () = validate_site branch.constr_site in
+        if branch.constr_tag < 0 then
+          error ~code:"A4G-E-CONSTR-TAG"
+            "A4g constructor dispatch tags must be non-negative"
+        else if branch.constr_arity < 0 then
+          error ~code:"A4G-E-CONSTR-ARITY"
+            "A4g constructor dispatch arities must be non-negative"
+        else if List.mem branch.constr_tag seen then
+          error ~code:"A4G-E-EQUAL-TAGS"
+            "A4g constructor dispatch tags must be distinct"
+        else if
+          branch.constr_branch.scope.stable_name
+          <> context.scope.stable_name
+        then scope_mismatch context.scope branch.constr_branch.scope
+        else
+          let* () = validate_fragment_metadata branch.constr_branch in
+          let* () =
+            validate_no_fields_term branch.constr_branch.body
+          in
+          let* () =
+            accept_downstream ~expected_owner:(Some context.owner)
+              branch.constr_branch
+          in
+          validate_branches (branch.constr_tag :: seen) rest
+  in
+  (match branches with
+  | [] ->
+      error ~code:"A4G-E-CONSTR-BRANCHES"
+        "A4g constructor dispatch needs at least one branch"
+  | first :: peers ->
+      let* () = validate_branches [] branches in
+      let sites = List.map (fun branch -> branch.constr_site) branches in
+      let* b =
+        in_context_builder context ~success:first.constr_branch
+          (sites @ [ dispatch_site ])
+      in
+      let rec reserve_peers = function
+        | [] -> Ok ()
+        | branch :: rest ->
+            let* () = reserve_peer_metadata b branch.constr_branch in
+            reserve_peers rest
+      in
+      let* () = reserve_peers peers in
+      let* redeemer_pair_k =
+        fresh b ~role:"redeemer_constr_pair_k" ~index:0 projection_site
+      in
+      let* redeemer_pair =
+        fresh b ~role:"redeemer_constr_pair" ~index:0 projection_site
+      in
+      let* redeemer_tag_k =
+        fresh b ~role:"redeemer_constr_tag_k" ~index:0 projection_site
+      in
+      let* redeemer_tag =
+        fresh b ~role:"redeemer_constr_tag" ~index:0 projection_site
+      in
+      let* redeemer_fields_k =
+        fresh b ~role:"redeemer_constr_fields_k" ~index:0 projection_site
+      in
+      let* redeemer_fields =
+        fresh b ~role:"redeemer_constr_fields" ~index:0 projection_site
+      in
+      let dispatch_sp = span dispatch_site in
+      let rec build_branches index = function
+        | [] -> Ok (Cps_builder.error dispatch_sp reject)
+        | branch :: rest ->
+            let* exact =
+              validate_exact_list b branch.constr_site
+                ~label:("redeemer_constr_" ^ string_of_int index)
+                ~from_var:redeemer_fields ~expected:branch.constr_arity
+                ~reject ~body:branch.constr_branch.body
+            in
+            let* equal_k =
+              fresh b ~role:"redeemer_constr_equals_k" ~index
+                branch.constr_site
+            in
+            let* equal =
+              fresh b ~role:"redeemer_constr_equals" ~index
+                branch.constr_site
+            in
+            let* next = build_branches (index + 1) rest in
+            let sp = span branch.constr_site in
+            Ok
+              (Cps_builder.letcont sp equal_k [ equal ]
+                 (Cps_builder.if_ sp (v sp equal) exact next)
+                 (Cps_builder.prim sp C.PEq
+                    [ v sp redeemer_tag; i sp branch.constr_tag ] equal_k))
+      in
+      let* branch_body = build_branches 0 branches in
+      let projection_sp = span projection_site in
+      let body =
+        Cps_builder.letcont projection_sp redeemer_pair_k [ redeemer_pair ]
+          (Cps_builder.letcont projection_sp redeemer_tag_k [ redeemer_tag ]
+             (Cps_builder.letcont projection_sp redeemer_fields_k
+                [ redeemer_fields ] branch_body
+                (Cps_builder.prim projection_sp C.PSndPair
+                   [ v projection_sp redeemer_pair ] redeemer_fields_k))
+             (Cps_builder.prim projection_sp C.PFstPair
+                [ v projection_sp redeemer_pair ] redeemer_tag_k))
+          (Cps_builder.prim projection_sp C.PUnConstrData
+             [ v projection_sp context.raw_redeemer ] redeemer_pair_k)
+      in
+      let all_evidence =
+        List.concat_map
+          (fun branch -> branch.constr_branch.evidence)
+          branches
+      in
+      let all_generated =
+        List.concat_map
+          (fun branch -> branch.constr_branch.generated_names)
+          branches
+      in
+      Ok
+        { scope = context.scope; body;
+          evidence = b.local_evidence @ all_evidence;
+          generated_names = b.local_generated @ all_generated;
+          owner = Some context.owner; spending_guard = None;
+          decoded_context = None })
+
+let dispatch_redeemer_constr ~purpose ~scope ~context_var ~projection_site
+    ~branches ~dispatch_site ~reject =
+  with_decoded_context ~purpose ~scope ~context_var
+    ~decoder_use_site:projection_site
+    ~stable_projection_site:(Some projection_site) ~reject
+    ~body:(fun context ->
+      dispatch_redeemer_constr_in_context ~context ~branches ~dispatch_site
+        ~reject)
+
 (* A dispatcher has two opaque peer continuations rather than the
    downstream/success shape used by the predicate builders above.  Reserve
    all peer names before allocating local names, and retain evidence in the
@@ -2192,6 +2342,28 @@ let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success 
     (finish b
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
           ~equal ~reject ~success C.PEq))
+
+(** Hash one live byte-string binding and compare it with another. *)
+let sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var ~site
+    ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context preimage_var in
+  let* () = validate_context digest_var in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let* hash_k = fresh b ~role:"bound_sha2_256_k" ~index:0 site in
+  let* computed = fresh b ~role:"bound_sha2_256" ~index:0 site in
+  let* equal_k = fresh b ~role:"bound_sha2_256_equal_k" ~index:0 site in
+  let* equal = fresh b ~role:"bound_sha2_256_equal" ~index:0 site in
+  let decision =
+    compare_bound_core ~sp ~left:(v sp computed) ~right:(v sp digest_var)
+      ~equal_k ~equal ~reject ~success C.PEqualsByteString
+  in
+  let body =
+    Cps_builder.letcont sp hash_k [ computed ] decision
+      (Cps_builder.prim sp C.PSha256 [ v sp preimage_var ] hash_k)
+  in
+  Ok (finish b body)
 
 (** {1 Binding the other ScriptInfo variant fields}
 
@@ -4670,7 +4842,7 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_sum_acc2 = acc2 }
 
 let bounded_value_paid_to_at_least_core ~sp ~outputs_data
-    ~beneficiary_credential ~minimum ~bound ~reject ~overflow_reject
+    ~beneficiary_credential_term ~minimum_term ~bound ~reject ~overflow_reject
     ~success ~wrap_outputs
     (names : bounded_value_paid_to_at_least_core_names) =
   let outputs_k = names.paid_outputs_list_k in
@@ -4973,8 +5145,7 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                                              (Cps_builder.prim sp
                                                 C.PEqualsByteString
                                                 [
-                                                  bytes sp
-                                                    beneficiary_credential;
+                                                  beneficiary_credential_term;
                                                   v sp pkh;
                                                 ]
                                                 eq_k))
@@ -5142,7 +5313,7 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
        (Cps_builder.if_ sp (v sp threshold_result) success.body
           (Cps_builder.error sp reject))
        (Cps_builder.prim sp C.PLte
-          [ i sp minimum; v sp threshold_acc ] threshold_ok))
+          [ minimum_term; v sp threshold_acc ] threshold_ok))
     output_core
 
 let[@warning "-16"] bounded_value_paid_to_at_least_in_context ~context
@@ -5169,11 +5340,63 @@ let[@warning "-16"] bounded_value_paid_to_at_least_in_context ~context
     in
     let body =
       bounded_value_paid_to_at_least_core ~sp:(span threshold_site)
-        ~outputs_data:context.raw_outputs ~beneficiary_credential ~minimum
+        ~outputs_data:context.raw_outputs
+        ~beneficiary_credential_term:
+          (bytes (span threshold_site) beneficiary_credential)
+        ~minimum_term:(i (span threshold_site) minimum)
         ~bound ~reject ~overflow_reject ~success
         ~wrap_outputs:(fun body -> body) names
     in
     Ok (finish ~owner:(Some context.owner) b body)
+
+let paid_nonnegative_guard b ~minimum_var ~site ~reject body =
+  let sp = span site in
+  let* nonnegative_k =
+    fresh b ~role:"paid_minimum_nonnegative_k" ~index:0 site
+  in
+  let* nonnegative =
+    fresh b ~role:"paid_minimum_nonnegative" ~index:0 site
+  in
+  Ok
+    (Cps_builder.letcont sp nonnegative_k [ nonnegative ]
+       (Cps_builder.if_ sp (v sp nonnegative) body
+          (Cps_builder.error sp reject))
+       (Cps_builder.prim sp C.PLte [ i sp 0; v sp minimum_var ]
+          nonnegative_k))
+
+let[@warning "-16"] bounded_value_paid_to_at_least_bound_in_context ~context
+    ~beneficiary_var ~minimum_var ?max_outputs ~loop_site ~projection_site
+    ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
+    ~overflow_reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_message "overflow" overflow_reject in
+  let* () = validate_context beneficiary_var in
+  let* () = validate_context minimum_var in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-OUTPUTS" ~label:"max_outputs"
+      ~minimum:0 max_outputs
+  in
+  let* b =
+    in_context_builder context ~success
+      [ loop_site; projection_site; filter_site; sum_site; threshold_site;
+        overflow_site ]
+  in
+  let* names =
+    allocate_bounded_value_paid_names b ~loop_site ~projection_site
+      ~filter_site ~sum_site ~threshold_site ~overflow_site ~bound
+  in
+  let sp = span threshold_site in
+  let core =
+    bounded_value_paid_to_at_least_core ~sp
+      ~outputs_data:context.raw_outputs
+      ~beneficiary_credential_term:(v sp beneficiary_var)
+      ~minimum_term:(v sp minimum_var) ~bound ~reject ~overflow_reject
+      ~success ~wrap_outputs:(fun body -> body) names
+  in
+  let* body =
+    paid_nonnegative_guard b ~minimum_var ~site:threshold_site ~reject core
+  in
+  Ok (finish ~owner:(Some context.owner) b body)
 
 let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     ~beneficiary_credential ~minimum ?max_outputs ~loop_site ~projection_site
@@ -5214,13 +5437,73 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     in
     let core =
       bounded_value_paid_to_at_least_core ~sp ~outputs_data
-        ~beneficiary_credential ~minimum ~bound ~reject
+        ~beneficiary_credential_term:(bytes sp beneficiary_credential)
+        ~minimum_term:(i sp minimum) ~bound ~reject
         ~overflow_reject ~success ~wrap_outputs names
     in
     let* body =
       wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
     in
     Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = threshold_site;
+           guard_reject = reject; guard_purpose = Guard_spending })
+
+let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
+    ~beneficiary_var ~minimum_var ?max_outputs ~loop_site ~projection_site
+    ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
+    ~overflow_reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_message "overflow" overflow_reject in
+  let* () = validate_scope scope in
+  let* () = validate_context beneficiary_var in
+  let* () = validate_context minimum_var in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-OUTPUTS" ~label:"max_outputs"
+      ~minimum:0 max_outputs
+  in
+  let* b =
+    builder ~scope ~context_var ~success
+      [ loop_site; projection_site; filter_site; sum_site; threshold_site;
+        overflow_site ]
+  in
+  let sp = span threshold_site in
+  let* at2_k = fresh b ~role:"paid_outputs_at2_k" ~index:0 loop_site in
+  let* at2 = fresh b ~role:"paid_outputs_at2" ~index:0 loop_site in
+  let* outputs_data_k =
+    fresh b ~role:"paid_outputs_data_k" ~index:0 projection_site
+  in
+  let* outputs_data =
+    fresh b ~role:"paid_outputs_data" ~index:0 projection_site
+  in
+  let* names =
+    allocate_bounded_value_paid_names b ~loop_site ~projection_site
+      ~filter_site ~sum_site ~threshold_site ~overflow_site ~bound
+  in
+  let* cn = context_names b loop_site in
+  let* output_tail =
+    tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.outputs ~k:at2_k
+  in
+  let wrap_outputs body =
+    Cps_builder.letcont sp at2_k [ at2 ]
+      (Cps_builder.letcont sp outputs_data_k [ outputs_data ] body
+         (Cps_builder.prim sp C.PHeadList [ v sp at2 ] outputs_data_k))
+      output_tail
+  in
+  let core =
+    bounded_value_paid_to_at_least_core ~sp ~outputs_data
+      ~beneficiary_credential_term:(v sp beneficiary_var)
+      ~minimum_term:(v sp minimum_var) ~bound ~reject ~overflow_reject
+      ~success ~wrap_outputs names
+  in
+  let* guarded =
+    paid_nonnegative_guard b ~minimum_var ~site:threshold_site ~reject core
+  in
+  let* body =
+    wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:guarded
+  in
+  Ok
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = threshold_site;

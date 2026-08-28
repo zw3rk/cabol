@@ -973,7 +973,7 @@ let fc03_a3 =
 let fc03_other =
   exact_pkh "865a8e2ab14d2dc3b6f68e244b03af75c9bdaa6e0d62b8ae57ca0458"
 let fc04_authority_txid = exact_txid (String.make 64 '1')
-(** Ledger-shaped current policy bytes (ScriptInfo CurrencySymbol stand-in).
+(* Ledger-shaped current policy bytes (ScriptInfo CurrencySymbol stand-in).
     Never compiled into the residual as a policy constant — only supplied via
     Minting ScriptInfo / mint map keys in Sc_fixture. *)
 let fc04_current_policy =
@@ -4718,6 +4718,221 @@ let test_s1_interval_cross_path_parity _ =
        | Error e -> assert_failure (label ^ ": kernel reference: " ^ e)))
     [ (true, false); (false, false); (true, true); (false, true) ]
 
+(* ------------------------------------------------------------------ *)
+(* FC05/FC06 combined-policy substrate.                               *)
+(* ------------------------------------------------------------------ *)
+
+let fc0506_context ~redeemer ~datum ~outputs ~signatories ~lower =
+  let base =
+    context_with_redeemer ~redeemer
+      ~valid_range:(s1_interval ~lower ~upper:(lower + 1_000_000) ())
+      ~outputs ~signatories:(List.map data_b signatories) ~lower:0
+  in
+  with_script_info
+    (data_constr P.ScriptInfo.spending_tag
+       [ data_constr 0 [ data_b "fc0506-tx-id"; data_i 0 ];
+         data_constr P.Maybe.just_tag [ datum ] ])
+    base
+
+let constr_dispatch_fragment () =
+  let sc = scope () in
+  let claim =
+    get (F.unit_success ~scope:sc ~site:(site "constr-claim-done" 500))
+  in
+  let cancel_done =
+    get (F.unit_success ~scope:sc ~site:(site "constr-cancel-done" 501))
+  in
+  let cancel =
+    get
+      (F.signer_present ~scope:sc ~context_var:"ctx"
+         ~pkh:(Bytes.of_string "cust") ~site:(site "constr-cancel-signer" 502)
+         ~reject:"custodian did not sign" ~success:cancel_done)
+  in
+  get
+    (F.dispatch_redeemer_constr ~purpose:F.Guard_spending ~scope:sc
+       ~context_var:"ctx"
+       ~projection_site:(site "constr-project" 503)
+       ~branches:
+         [ { F.constr_tag = 0; constr_arity = 1;
+             constr_site = site "constr-claim" 504; constr_branch = claim };
+           { F.constr_tag = 1; constr_arity = 0;
+             constr_site = site "constr-cancel" 505; constr_branch = cancel } ]
+       ~dispatch_site:(site "constr-dispatch" 506)
+       ~reject:"unknown or malformed action")
+
+let test_constr_dispatch_tags_and_arities _ =
+  let fragment = constr_dispatch_fragment () in
+  let arts, _ = assert_artifacts fragment "constr-dispatch.uplc" in
+  let ctx ?(signatories = []) redeemer =
+    fc0506_context ~redeemer ~datum:(data_constr 0 [ data_b "unused" ])
+      ~outputs:[] ~signatories ~lower:0
+  in
+  assert_success_eval arts (ctx (data_constr 0 [ data_b "preimage" ]));
+  assert_success_eval arts (ctx ~signatories:[ "cust" ] (data_constr 1 []));
+  assert_failure_eval arts (ctx (data_constr 0 []));
+  assert_failure_eval arts
+    (ctx (data_constr 0 [ data_b "preimage"; data_b "extra" ]));
+  assert_failure_eval arts (ctx ~signatories:[ "cust" ] (data_constr 1 [ data_i 0 ]));
+  assert_failure_eval arts (ctx ~signatories:[ "cust" ] (data_constr 2 []));
+  assert_failure_eval arts (ctx ~signatories:[ "other" ] (data_constr 1 []));
+  assert_failure_eval arts (ctx (data_i 0))
+
+let test_constr_dispatch_validation _ =
+  let sc = scope () in
+  let other = get (F.make_scope "other-constr-dispatch") in
+  let done_f =
+    get (F.unit_success ~scope:sc ~site:(site "constr-validation-done" 507))
+  in
+  let other_done =
+    get
+      (F.unit_success ~scope:other
+         ~site:(site "constr-validation-other" 508))
+  in
+  let branch ?(tag = 0) ?(arity = 0) ?(body = done_f) name =
+    { F.constr_tag = tag; constr_arity = arity;
+      constr_site = site name 509; constr_branch = body }
+  in
+  let call branches =
+    F.dispatch_redeemer_constr ~purpose:F.Guard_spending ~scope:sc
+      ~context_var:"ctx" ~projection_site:(site "constr-validation-project" 510)
+      ~branches ~dispatch_site:(site "constr-validation-dispatch" 511)
+      ~reject:"invalid action"
+  in
+  let expect code result =
+    match result with
+    | Error error -> assert_equal code (F.error_code error)
+    | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
+  in
+  expect "A4G-E-CONSTR-BRANCHES" (call []);
+  expect "A4G-E-CONSTR-TAG" (call [ branch ~tag:(-1) "negative-tag" ]);
+  expect "A4G-E-CONSTR-ARITY"
+    (call [ branch ~arity:(-1) "negative-arity" ]);
+  expect "A4G-E-EQUAL-TAGS"
+    (call [ branch "duplicate-a"; branch "duplicate-b" ]);
+  expect "A4G-E-SCOPE-MISMATCH"
+    (call [ branch ~body:other_done "foreign-scope" ])
+
+let test_constr_dispatch_declared_purpose _ =
+  let sc = scope () in
+  let done_f =
+    get (F.unit_success ~scope:sc ~site:(site "constr-purpose-done" 512))
+  in
+  let fragment =
+    get
+      (F.dispatch_redeemer_constr ~purpose:F.Guard_minting ~scope:sc
+         ~context_var:"ctx" ~projection_site:(site "constr-purpose-project" 513)
+         ~branches:
+           [ { F.constr_tag = 0; constr_arity = 0;
+               constr_site = site "constr-purpose-branch" 514;
+               constr_branch = done_f } ]
+         ~dispatch_site:(site "constr-purpose-dispatch" 515)
+         ~reject:"wrong action or purpose")
+  in
+  let arts, _ = assert_artifacts fragment "constr-purpose.uplc" in
+  let set_redeemer data =
+    mutate_context_fields (fun fields ->
+        List.mapi
+          (fun index field ->
+            if index = P.ScriptContext.redeemer_idx then data else field)
+          fields)
+  in
+  assert_success_eval arts
+    (set_redeemer (data_constr 0 [])
+       (minting_context ~policy:"policy" ~entries:[]));
+  assert_failure_eval arts
+    (fc0506_context ~redeemer:(data_constr 0 [])
+       ~datum:(data_constr 0 []) ~outputs:[] ~signatories:[] ~lower:0)
+
+let bound_paid_fragment () =
+  let sc = scope () in
+  F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
+    ~element:F.Datum_bytes ~site:(site "bound-paid-beneficiary" 510)
+    ~reject:"beneficiary is unreadable"
+    ~body:(fun beneficiary ->
+      F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:1
+        ~element:F.Datum_int ~site:(site "bound-paid-minimum" 511)
+        ~reject:"minimum is unreadable"
+        ~body:(fun minimum ->
+          let done_f =
+            get
+              (F.unit_success ~scope:sc
+                 ~site:(site "bound-paid-done" 512))
+          in
+          F.bounded_value_paid_to_at_least_bound ~scope:sc ~context_var:"ctx"
+            ~beneficiary_var:beneficiary ~minimum_var:minimum
+            ?max_outputs:None
+            ~loop_site:(site "bound-paid-loop" 513)
+            ~projection_site:(site "bound-paid-project" 514)
+            ~filter_site:(site "bound-paid-filter" 515)
+            ~sum_site:(site "bound-paid-sum" 516)
+            ~threshold_site:(site "bound-paid-threshold" 517)
+            ~overflow_site:(site "bound-paid-overflow" 518)
+            ~reject:"datum minimum was not paid"
+            ~overflow_reject:"too many outputs" ~success:done_f))
+
+let test_bound_paid_operands_follow_datum _ =
+  let arts, _ =
+    assert_artifacts (get (bound_paid_fragment ())) "bound-paid.uplc"
+  in
+  let ctx ~beneficiary ~minimum outputs =
+    fc0506_context ~redeemer:(data_constr 0 [])
+      ~datum:(data_constr 0 [ data_b beneficiary; data_i minimum ])
+      ~outputs ~signatories:[] ~lower:0
+  in
+  assert_success_eval arts
+    (ctx ~beneficiary:"ben" ~minimum:5
+       [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"ben" ~minimum:6
+       [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  assert_success_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7
+       [ s1_output ~pkh:"ben" ~lovelace:7 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:(-1) [])
+
+let bound_hash_fragment () =
+  let sc = scope () in
+  F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
+    ~element:F.Datum_bytes ~site:(site "bound-hash-digest" 520)
+    ~reject:"hashlock is unreadable"
+    ~body:(fun digest ->
+      F.with_redeemer_field ~purpose:F.Guard_spending ~scope:sc
+        ~context_var:"ctx" ~index:0 ~element:F.Datum_bytes
+        ~site:(site "bound-hash-preimage" 521)
+        ~reject:"preimage is unreadable"
+        ~body:(fun preimage ->
+          let done_f =
+            get
+              (F.unit_success ~scope:sc
+                 ~site:(site "bound-hash-done" 522))
+          in
+          F.sha2_256_bound_equals ~scope:sc ~context_var:"ctx"
+            ~preimage_var:preimage ~digest_var:digest
+            ~site:(site "bound-hash-compare" 523)
+            ~reject:"preimage does not open the datum hashlock"
+            ~success:done_f))
+
+let test_bound_hash_follows_datum _ =
+  let arts, _ =
+    assert_artifacts (get (bound_hash_fragment ())) "bound-hash.uplc"
+  in
+  let ctx ~preimage ~digest =
+    fc0506_context ~redeemer:(data_constr 0 [ U.B preimage ])
+      ~datum:(data_constr 0 [ U.B digest ]) ~outputs:[] ~signatories:[]
+      ~lower:0
+  in
+  let first = Bytes.of_string "open-sesame" in
+  let second = Bytes.of_string "a different agreement" in
+  assert_success_eval arts (ctx ~preimage:first ~digest:(sha256_bytes first));
+  assert_failure_eval arts (ctx ~preimage:first ~digest:(sha256_bytes second));
+  assert_success_eval arts (ctx ~preimage:second ~digest:(sha256_bytes second));
+  assert_failure_eval arts
+    (ctx ~preimage:(sha256_bytes second) ~digest:(sha256_bytes second))
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -4807,6 +5022,16 @@ let suite =
          "paid-to omitted MAX is unbounded; author MAX still overflows"
          >:: test_paid_unbounded_and_author_max;
          "minting optional bound has no teaching ceiling"
-         >:: test_minting_optional_bound ]
+         >:: test_minting_optional_bound;
+         "constructor redeemer dispatch checks tags and arities"
+         >:: test_constr_dispatch_tags_and_arities;
+         "constructor redeemer dispatch validates its branch table"
+         >:: test_constr_dispatch_validation;
+         "constructor redeemer dispatch honors its declared purpose"
+         >:: test_constr_dispatch_declared_purpose;
+         "paid-to operands follow the datum"
+         >:: test_bound_paid_operands_follow_datum;
+         "sha2-256 comparison follows the datum"
+         >:: test_bound_hash_follows_datum ]
 
 let () = run_test_tt_main suite

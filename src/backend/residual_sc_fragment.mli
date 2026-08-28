@@ -43,6 +43,15 @@ type error = {
 
 type fragment
 
+(** One arm of a live redeemer-constructor dispatch. [constr_arity] is checked
+    exactly before [constr_branch] runs; short and long field lists reject. *)
+type constr_branch = {
+  constr_tag : int;
+  constr_arity : int;
+  constr_site : site;
+  constr_branch : fragment;
+}
+
 (** S-02: which script purpose a finalized route requires.
 
     All six V3 purposes. The type carried only Spending and Minting at first,
@@ -308,6 +317,18 @@ val bound_int_equal :
   success:fragment ->
   (fragment, error) result
 
+(** Compute [sha2_256] over a bound byte string and compare the result with a
+    second bound byte string. Neither operand is embedded in the artifact. *)
+val sha2_256_bound_equals :
+  scope:scope ->
+  context_var:string ->
+  preimage_var:string ->
+  digest_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {1 Binding the other ScriptInfo variant fields}
 
     The datum was the first variant field that could be bound rather than only
@@ -433,6 +454,19 @@ val dispatch_redeemer_int :
   reject:string ->
   (fragment, error) result
 
+(** Dispatch ScriptContext field 1 as constructor Data. Constructor tags must
+    be distinct and non-negative. Each arm enforces its exact field arity
+    before entering the supplied fragment; unknown tags reject. *)
+val dispatch_redeemer_constr :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  projection_site:site ->
+  branches:constr_branch list ->
+  dispatch_site:site ->
+  reject:string ->
+  (fragment, error) result
+
 (** Decode the raw ScriptContext/TxInfo outer prefix once.  The callback may
     return a standalone fragment or one owned by this exact context; the
     returned fragment is closed.  [decoder_use_site] is used only for the
@@ -480,6 +514,13 @@ val dispatch_redeemer_int_in_context :
   second_tag:int ->
   second_branch_site:site ->
   second_branch:fragment ->
+  dispatch_site:site ->
+  reject:string ->
+  (fragment, error) result
+
+val dispatch_redeemer_constr_in_context :
+  context:decoded_context ->
+  branches:constr_branch list ->
   dispatch_site:site ->
   reject:string ->
   (fragment, error) result
@@ -560,10 +601,45 @@ val bounded_value_paid_to_at_least :
   success:fragment ->
   (fragment, error) result
 
+(** {!bounded_value_paid_to_at_least} with both policy operands read from
+    bound variables. A negative live minimum rejects. *)
+val bounded_value_paid_to_at_least_bound :
+  scope:scope ->
+  context_var:string ->
+  beneficiary_var:string ->
+  minimum_var:string ->
+  ?max_outputs:int ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 val bounded_value_paid_to_at_least_in_context :
   context:decoded_context ->
   beneficiary_credential:bytes ->
   minimum:int ->
+  ?max_outputs:int ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val bounded_value_paid_to_at_least_bound_in_context :
+  context:decoded_context ->
+  beneficiary_var:string ->
+  minimum_var:string ->
   ?max_outputs:int ->
   loop_site:site ->
   projection_site:site ->
