@@ -6,8 +6,8 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
-**Updated:** 2026-08-28 (AdaBasic and CardaLog post-L4 FC03/FC04 repairs
-reviewed; historical measurements preserved)
+**Updated:** 2026-08-28 (AdaBasic, CardaLog, and PasCard post-L4 FC03/FC04
+repairs reviewed; historical measurements preserved)
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
@@ -15,18 +15,24 @@ reviewed; historical measurements preserved)
 
 **Active complete-contract coverage goal:** [`GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`](./GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal)
 
-**Active post-L4 repair note (2026-08-28):** AdaBasic (`78dd75b36`) and
-CardaLog (`23202c5b3..47ebf5983`) FC03/FC04 exact ledger bindings are
-integrated and independently reviewed. Both public routes decode the frozen
-28-byte signer keyhashes and 32-byte authority TxId, use unique authorized-
-axis counting with the eight-signatory bound, and align with every applicable
-FC03/FC04 semantic and ABI vector. CardaLog additionally restricts quoted
-56-hex nominal literals to `payment_key_hash`, preserves atom-only teaching
-nominals, and returns located diagnostics for malformed exact-binding hex.
+**Active post-L4 repair note (2026-08-28):** AdaBasic (`78dd75b36`), CardaLog
+(`23202c5b3..47ebf5983`), and PasCard (`63446b430..243e179c2`) FC03/FC04 exact
+ledger bindings are integrated and independently reviewed. All three public
+routes decode the frozen 28-byte signer keyhashes and 32-byte authority TxId,
+use unique authorized-axis counting with the eight-signatory bound, and align
+with every applicable FC03/FC04 semantic and ABI vector. CardaLog additionally
+restricts quoted 56-hex nominal literals to `payment_key_hash`, preserves
+atom-only teaching nominals, and returns located diagnostics for malformed
+exact-binding hex.
+PasCard uses one shared width-gated decoder, returns located errors for
+wrong-width and nonhex literals, and proves that FC04 reads its policy from
+Minting ScriptInfo by accepting one artifact under two policy IDs. Its focused
+tests pass; its broad gate remains red with the same 13 unique error IDs as the
+pinned pre-change baseline. Karda remains open.
 The changed source/artifact roots invalidate the older independent-review
 pins for these sources. Do not infer L3/L4 or publication from these repairs.
-PasCard and Karda exact-binding lanes remain open. The current evidence and
-next actions are in
+The Karda exact-binding lane remains open. The current evidence and next
+actions are in
 [`four-language-post-l4-audit-2026-08-28/CHECKLIST.md`](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md).
 
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)

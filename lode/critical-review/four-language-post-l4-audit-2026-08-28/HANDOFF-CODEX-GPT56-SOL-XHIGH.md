@@ -29,11 +29,15 @@ GPT-5.6-sol xhigh Codex context.
 | `2c694823e` | Add driver_d3 family-diagnostic byte-path red/green regression. | Executable stdout/stderr bytes + JSON accept/reject coverage. |
 | `78dd75b36` | AdaBasic FC03/FC04 exact hex bindings on the public route. | Independently reviewed; all applicable temporary semantic/ABI evidence aligned. |
 | `23202c5b3..47ebf5983` | CardaLog FC03/FC04 exact bindings and reviewed follow-ups. | Independently reviewed; nominal typing, diagnostics, unique counting, and all applicable temporary semantic/ABI evidence aligned. |
+| `63446b430..243e179c2` | PasCard FC03/FC04 exact bindings and reviewed follow-up. | Independently reviewed; exact decoding, located malformed-literal diagnostics, dynamic FC04 policy, and all applicable temporary semantic/ABI evidence aligned. |
 
 CardaLog's current reviewed integration tip is `47ebf5983`.
-AdaBasic and CardaLog now pass the unchanged frozen FC03/FC04 vectors through
-their public routes. PasCard and Karda remain open, so no all-language closure
-or promotion is claimed.
+AdaBasic, CardaLog, and PasCard now pass the unchanged frozen FC03/FC04 vectors
+through their public routes. Karda remains open, so no all-language closure or
+promotion is claimed. PasCard's focused controller gate is green. Its broad
+`make test-pascard` gate remains red with the same 38 error lines and 13 unique
+error IDs as the pinned pre-change baseline; the exact-binding change adds no
+error ID.
 
 Branch: `master`. No commit was pushed. Every new commit is trailer-free.
 Only the intentional `_build_final/`, `_build_iso/`, `_build_iso2/`, and

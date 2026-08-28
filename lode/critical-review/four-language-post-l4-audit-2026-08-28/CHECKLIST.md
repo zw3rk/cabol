@@ -282,8 +282,24 @@ Status markers:
     duplicated decoders, unrelated diagnostic-contract drift, and an error-
     code collision before integration. Independent `timeout 1200 nix develop
     -c make test-cardalog` passed. Tracked census evidence was not overwritten.
-    PasCard and Karda remain open; no all-language causation or promotion is
-    claimed.
+  - **PasCard integrated and independently reviewed
+    (`63446b430..243e179c2`; lane tip `362ebee96`):** the public located v2
+    route decodes exact quoted 56-hex keyhashes and the 64-hex authority TxId
+    through one shared width-gated decoder. Wrong-length and same-length
+    nonhex literals produce located no-artifact diagnostics; keyhash errors use
+    `PASC-P5-E005` and authority TxId errors use `PASC-P5-E010`. FC04 requires
+    the exact authority input at index 0 and reads the current policy from
+    Minting ScriptInfo; one compiled artifact accepts exact-one minting under
+    two distinct 28-byte policy IDs. All FC03 8 semantic + 6 ABI and FC04 12
+    semantic + 6 ABI observations align, including wrong purpose. Artifact
+    digests are `fc258092…c0fe17c8` / `696b4872…a67dc10b`; the controller
+    reproduced temporary evidence SHA-256
+    `a4f7e1abfa6d672499d033b9ab7c080f3d447658918f936fc1ac242338638d16`.
+    The focused public, threshold, and flagship suites pass. The broad
+    `make test-pascard` gate remains red with the same 38 error lines and 13
+    unique error IDs as the pinned clean baseline; no new error ID was added.
+    The two protected lane WIP files remain unstaged and byte-identical.
+    Karda remains open; no all-language causation or promotion is claimed.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
