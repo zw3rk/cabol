@@ -47,7 +47,7 @@ Status markers:
   promote; Karda FC00 and all incomplete FC05/FC06 cells remain below L3;
   completeness reports the honest distribution.
   **Breaks:** the false `L4=36` census claim is retired.
-  **Evidence (Step 1, pending commit):** `validate_l4_facts` requires
+  **Evidence (`99a9f7f4`):** `validate_l4_facts` requires
   `publication_provenance=exact_public_route_v1`; synthetic facts retired from
   `cell_review.json` and `l4_facts_overlay.json`; `frozen_policy_blocker` caps
   Karda FC00 + all FC05/FC06 at L2; manifest synced to derived levels.
@@ -66,7 +66,7 @@ Status markers:
   is 40; two emitter runs produce identical bytes; a duplicate-key mutant is
   rejected.
   **Breaks:** non-canonical evidence files become invalid (intended).
-  **Evidence (Step 1):** `merge_l4_facts_field` + `replace_l4_facts` replace
+  **Evidence (`99a9f7f4`):** `merge_l4_facts_field` + `replace_l4_facts` replace
   instead of prepend; `loads_strict_json` on EVIDENCE/REVIEW/OVERLAY; review
   normalized to 40 entries with zero `l4_facts` keys; comment updated;
   duplicate-key and merge idempotence regressions in `--self-test` and
@@ -195,7 +195,7 @@ Status markers:
   equals the enrolled implementation count; borrowed, missing, extra, stale,
   and duplicate-authority mutants fail.
   **Breaks:** the 44-row overlay and borrowed FC01 route identities are retired.
-  **Evidence (Step 1):** overlay cleared to `{}`; four FC01 `port` borrow rows
+  **Evidence (`99a9f7f4`):** overlay cleared to `{}`; four FC01 `port` borrow rows
   retired; AdaBasic ledger/overlay mismatches eliminated by retiring synthetic
   facts; `check_review_ledger_overlay` wired into `--audit`; borrowed-authority
   and ledger-without-overlay mutants in `test_family_contract_coverage.py`.
