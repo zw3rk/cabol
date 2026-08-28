@@ -126,3 +126,13 @@
        (deps (glob_files fixtures/*.clog))
        (modules test_bounded_auth)
        (package cabol))
+
+(test
+       (name test_fc05_fc06_family)
+       (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 str unix zarith)
+       (modules test_fc05_fc06_family)
+       (deps ../../src/cardalog/cardalog_main.exe
+             ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+             ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
+             ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog)
+       (package cabol))

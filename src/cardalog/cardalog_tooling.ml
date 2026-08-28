@@ -1305,7 +1305,19 @@ let legacy_line_surface (source : string) : bool =
     String.split_on_char '\n' source |> List.exists legacy_keyword
 
 let compile_surface ~input_file source =
-  let out = Surface.compile ~name:input_file source in
+  (* [Surface.compile] reports located boundary and shape errors by raising
+     [Invalid_argument] (the surface's long-standing diagnostic contract).
+     Letting that escape the default compile route printed an OCaml "Fatal
+     error: exception" backtrace on the CLI instead of the located message,
+     which obscured the FE boundary the user actually hit. Catch it here so
+     the wrapper reports the same text as the surface. *)
+  let outcome =
+    try Ok (Surface.compile ~name:input_file source)
+    with Invalid_argument message -> Error message
+  in
+  match outcome with
+  | Error message -> Error message
+  | Ok out -> (
   match out.Cabol_backend.Compile.artifacts with
   | None ->
       Error
@@ -1319,7 +1331,7 @@ let compile_surface ~input_file source =
             Option.value arts.uplc_compact_text ~default:arts.uplc_text;
           source_map = Option.value arts.source_map_v3 ~default:"";
           build_fingerprint = arts.build_fingerprint;
-          residual_mode = arts.residual_mode }
+          residual_mode = arts.residual_mode })
 
 let compile_bounded_auth ~input_file =
   match read_file input_file with
