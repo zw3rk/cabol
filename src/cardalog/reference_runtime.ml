@@ -338,27 +338,11 @@ let literal_value (term : Checked.term) =
   | Checked.String, Syntax.String_literal value -> Ok (Fact_catalog.String value)
   | Checked.Named type_name, Syntax.Atom atom ->
       Ok (Fact_catalog.Named { type_name; atom })
-  | Checked.Named type_name, Syntax.String_literal hex -> (
-      let is_hex_digit = function
-        | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
-        | _ -> false
-      in
-      let n = String.length hex in
-      if n <> 56 || not (String.for_all is_hex_digit hex) then
-        error "CLOG-E2613" term.span
-          "quoted nominal literal must be exactly 56 hexadecimal characters \
-           (28 bytes)"
-      else
-        try
-          let atom =
-            Bytes.to_string
-              (Bytes.init 28 (fun i ->
-                   Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
-          in
-          Ok (Fact_catalog.Named { type_name; atom })
-        with _ ->
-          error "CLOG-E2613" term.span
-            "quoted nominal literal is not valid hexadecimal")
+  | Checked.Named "payment_key_hash", Syntax.String_literal hex -> (
+      match Checked.decode_payment_key_hash_literal hex with
+      | Ok atom ->
+          Ok (Fact_catalog.Named { type_name = "payment_key_hash"; atom })
+      | Error msg -> error "CLOG-E2613" term.span msg)
   | _ ->
       error "CLOG-E2613" term.span
         "checked literal does not have the exact declared tagged type"

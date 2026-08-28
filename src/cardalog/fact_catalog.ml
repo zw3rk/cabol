@@ -153,20 +153,6 @@ let syntax_term_equal left right =
 let invalid_term span message =
   Error (make_error "CLOG-E2401" span message)
 
-let is_hex_digit = function
-  | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
-  | _ -> false
-
-let decode_exact_56_hex hex =
-  let n = String.length hex in
-  if n <> 56 || not (String.for_all is_hex_digit hex) then None
-  else
-    try
-      Some
-        (Bytes.init 28 (fun i ->
-             Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
-    with _ -> None
-
 let value_for_term expected source (term : Checked.term) =
   if not (syntax_term_equal source term.source) then
     invalid_term term.span
@@ -180,15 +166,12 @@ let value_for_term expected source (term : Checked.term) =
     | Checked.Named type_name, Checked.Named actual, Syntax.Atom atom
       when String.equal type_name actual ->
         Ok (Named { type_name; atom })
-    | Checked.Named type_name, Checked.Named actual, Syntax.String_literal hex
-      when String.equal type_name actual -> (
-        match decode_exact_56_hex hex with
-        | Some bytes ->
-            Ok (Named { type_name; atom = Bytes.to_string bytes })
-        | None ->
-            invalid_term term.span
-              "quoted nominal fact must be exactly 56 hexadecimal characters \
-               (28 bytes)")
+    | ( Checked.Named "payment_key_hash",
+        Checked.Named "payment_key_hash",
+        Syntax.String_literal hex ) -> (
+        match Checked.decode_payment_key_hash_literal hex with
+        | Ok atom -> Ok (Named { type_name = "payment_key_hash"; atom })
+        | Error msg -> invalid_term term.span msg)
     | _ ->
         invalid_term term.span
           "checked fact term has a mismatched source or nominal type"

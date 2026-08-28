@@ -137,3 +137,7 @@ val check_program : Syntax.program -> (program, error) result
     rule input-goal snapshots. Queries retain strict mode and groundness
     validation. *)
 val check_declarative_program : Syntax.program -> (program, error) result
+
+(** Decode a quoted [payment_key_hash] literal: exact 56 hex characters → 28
+    bytes as a string. Any other shape is [Error] with a diagnostic message. *)
+val decode_payment_key_hash_literal : string -> (string, string) result

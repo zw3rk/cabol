@@ -76,6 +76,57 @@ let test_named_nominal_fact _ =
       assert_equal (C.Named "role") (List.hd atom.arguments).typ
   | _ -> assert_failure "unexpected checked program shape"
 
+(** GPT-5.6-sol scope fix: quoted exact-56-hex is payment_key_hash-only.
+    Non-payment Named types keep the atom-only contract. *)
+let exact_56_hex = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let test_role_rejects_exact_56_hex_quoted_literal _ =
+  let err =
+    assert_code "CLOG-E2002"
+      (Printf.sprintf "pred p(role::in) is det.\np(\"%s\").\n" exact_56_hex)
+  in
+  assert_bool "role refusal mentions role or string"
+    (let m = String.lowercase_ascii err.message in
+     let has needle =
+       let n = String.length needle and mlen = String.length m in
+       let rec go i =
+         i + n <= mlen && (String.sub m i n = needle || go (i + 1))
+       in
+       n = 0 || go 0
+     in
+     has "role" || has "string" || has "atom")
+
+let test_role_teaching_atom_remains_valid _ =
+  match ok "pred p(role::in) is det.\np(alice).\n" with
+  | [ _; { C.form = C.Fact atom; _ } ] -> (
+      match (List.hd atom.arguments).source with
+      | S.Atom "alice" ->
+          assert_equal (C.Named "role") (List.hd atom.arguments).typ
+      | _ -> assert_failure "expected teaching atom alice")
+  | _ -> assert_failure "unexpected checked program shape"
+
+let test_payment_key_hash_admits_exact_56_hex_quoted _ =
+  match
+    ok
+      (Printf.sprintf
+         "pred p(payment_key_hash::in) is det.\np(\"%s\").\n" exact_56_hex)
+  with
+  | [ _; { C.form = C.Fact atom; _ } ] -> (
+      match (List.hd atom.arguments).source with
+      | S.String_literal hex ->
+          assert_equal exact_56_hex hex;
+          assert_equal (C.Named "payment_key_hash")
+            (List.hd atom.arguments).typ
+      | _ -> assert_failure "expected quoted payment_key_hash literal")
+  | _ -> assert_failure "unexpected checked program shape"
+
+let test_malformed_payment_key_hash_literal_distinct_code _ =
+  let bad = String.make 55 '0' ^ "g" in
+  ignore
+    (assert_code "CLOG-E2012"
+       (Printf.sprintf
+          "pred p(payment_key_hash::in) is det.\np(\"%s\").\n" bad))
+
 let test_type_mismatch _ =
   ignore (assert_code "CLOG-E2002" "pred p(integer::in) is det.\np(\"x\").\n")
 
@@ -361,6 +412,14 @@ let suite =
          "all determinisms and modes" >:: test_all_determinisms_and_modes;
          "huge Z preservation" >:: test_integer_literal_preserves_huge_z;
          "named nominal fact" >:: test_named_nominal_fact;
+         "role rejects exact 56-hex quoted literal"
+         >:: test_role_rejects_exact_56_hex_quoted_literal;
+         "role teaching atom remains valid"
+         >:: test_role_teaching_atom_remains_valid;
+         "payment_key_hash admits exact 56-hex quoted"
+         >:: test_payment_key_hash_admits_exact_56_hex_quoted;
+         "malformed payment_key_hash literal distinct code"
+         >:: test_malformed_payment_key_hash_literal_distinct_code;
          "type mismatch" >:: test_type_mismatch;
          "variable type conflict" >:: test_variable_type_conflict;
          "fact groundness priority" >:: test_fact_groundness_has_priority;

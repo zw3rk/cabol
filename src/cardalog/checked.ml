@@ -212,8 +212,21 @@ let is_hex_digit = function
   | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
   | _ -> false
 
-let is_exact_56_hex value =
-  String.length value = 56 && String.for_all is_hex_digit value
+let payment_key_hash_literal_error =
+  "quoted payment_key_hash literal must be exactly 56 hexadecimal characters \
+   (28 bytes)"
+
+let decode_payment_key_hash_literal (value : string) : (string, string) result =
+  let n = String.length value in
+  if n <> 56 || not (String.for_all is_hex_digit value) then
+    Error payment_key_hash_literal_error
+  else
+    try
+      Ok
+        (Bytes.to_string
+           (Bytes.init 28 (fun i ->
+                Char.chr (int_of_string ("0x" ^ String.sub value (2 * i) 2)))))
+    with _ -> Error payment_key_hash_literal_error
 
 let check_term (variables : variables) (expected : typ)
     (source : Syntax.term Syntax.located) : (term * variables, error) result =
@@ -228,18 +241,20 @@ let check_term (variables : variables) (expected : typ)
           Ok
             ( { source = source.node; span = source.span; typ = String },
               variables )
-      | Named _ when is_exact_56_hex value ->
-          (* Narrow nominal quoted payloads: only exact 56-hex PaymentKeyHash
-             (etc.) literals. Teaching names stay atoms; arbitrary strings are
-             not Named IR. *)
-          Ok
-            ( { source = source.node; span = source.span; typ = expected },
-              variables )
+      | Named "payment_key_hash" -> (
+          match decode_payment_key_hash_literal value with
+          | Ok _ ->
+              Ok
+                ( {
+                    source = source.node;
+                    span = source.span;
+                    typ = Named "payment_key_hash";
+                  },
+                  variables )
+          | Error msg -> Error (make_error "CLOG-E2012" source.span msg))
       | Named _ ->
-          Error
-            (make_error "CLOG-E2002" source.span
-               "quoted nominal literal must be exactly 56 hexadecimal characters \
-                (28 bytes); teaching names use atoms")
+          (* Non-payment Named types keep the prior atom-only contract. *)
+          type_mismatch source.span expected String
       | Integer -> type_mismatch source.span expected String)
   | Syntax.Atom name -> (
       match expected with

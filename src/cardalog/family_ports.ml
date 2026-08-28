@@ -326,7 +326,7 @@ let rec first_some = function
   | (Some _ as ok) :: _ -> ok
   | None :: rest -> first_some rest
 
-let checked_error_outcome (error : Checked.error) =
+let payment_key_hash_literal_error_outcome (error : Checked.error) =
   let column value = max 0 (value - 1) in
   let primary =
     {
@@ -347,33 +347,14 @@ let checked_error_outcome (error : Checked.error) =
       ];
   }
 
-let syntax_error_outcome (error : Syntax.parse_error) =
-  let column value = max 0 (value - 1) in
-  let primary =
-    {
-      Cabol_backend.Diagnostic.filename = error.span.start_pos.filename;
-      line_start = error.span.start_pos.line;
-      line_end = error.span.end_pos.line;
-      col_start = column error.span.start_pos.column;
-      col_end = column error.span.end_pos.column;
-    }
-  in
-  {
-    Cabol_backend.Compile.artifacts = None;
-    diagnostics =
-      [
-        Cabol_backend.Diagnostic.error ~code:"CLOG-PARSE"
-          ~message:error.message ~primary
-          ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"cardalog" ();
-      ];
-  }
-
 let try_typed_residual ~filename src =
   match Syntax.parse ~filename src with
-  | Error error -> Some (syntax_error_outcome error)
+  | Error _ -> None
   | Ok syntax -> (
       match Checked.check_declarative_program syntax with
-      | Error error -> Some (checked_error_outcome error)
+      | Error error when String.equal error.code "CLOG-E2012" ->
+          Some (payment_key_hash_literal_error_outcome error)
+      | Error _ -> None
       | Ok checked ->
           first_some
             [ try_bounded ~filename src;
