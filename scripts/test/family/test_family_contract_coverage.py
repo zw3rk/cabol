@@ -131,6 +131,62 @@ class CensusTests(unittest.TestCase):
                                           self.tree(case_id)), "validator-failure")
         self.assertEqual(law.total_current_policy_tokens(self.tree("fc04-accept")), 1)
 
+    def test_fc03_fc04_accept_mismatch_is_shared_binding_divergence(self):
+        """Four-language accept reds are controller binding divergence, not FE-local.
+
+        Frozen FC03 signers are c32.credential digests; teaching/sc_fixture and FE
+        residuals use literal name bytes (\"a1\"). Frozen FC04 authority is
+        AUTHORITY_TXID#0 + CURRENT_POLICY_HEX; FE ports require auth-tx#1 and a
+        one-shot mint under the residual currency. Python law accepts the frozen
+        inputs; recorded UPLC evidence rejects them uniformly in all four langs.
+        """
+        teaching_a1 = ["b", b"a1".hex()]
+        self.assertNotEqual(law.CREDENTIALS["a1"], teaching_a1)
+        self.assertEqual(
+            law.CREDENTIALS["a1"],
+            ["b", __import__("hashlib").sha256(b"c32.credential:a1").digest()[:28].hex()],
+        )
+        accept = self.tree("fc03-accept")
+        _, _, _ = law.parse_context(accept)
+        signers = law.expect_list(law.expect_constr(law.expect_constr(accept, 0, 3)[0], 0, 16)[8])
+        self.assertEqual(signers, [law.CREDENTIALS["a1"], law.CREDENTIALS["a2"]])
+        self.assertNotIn(teaching_a1, signers)
+
+        fc04 = self.tree("fc04-accept")
+        tx, _, script = law.parse_context(fc04)
+        script_fields = law.parse_script(script, "minting")
+        self.assertEqual(law.data_bytes(script_fields[0]), bytes.fromhex(law.CURRENT_POLICY_HEX))
+        inputs = law.expect_list(law.expect_constr(tx, 0, 16)[0])
+        authority = law.outref(0)
+        matching = [item for item in inputs if law.expect_constr(item, 0, 2)[0] == authority]
+        self.assertEqual(len(matching), 1)
+        # FE ports (all four) encode AuthoritySpent(auth-tx, 1) — index 1, not 0.
+        self.assertEqual(law.expect_constr(authority, 0, 2)[1], ["i", 0])
+
+        evidence = json.loads(law.EVIDENCE.read_text())
+        for policy, case_id in (("FC03", "fc03-accept"), ("FC04", "fc04-accept")):
+            observed = []
+            for impl in evidence["implementations"]:
+                if impl.get("policy") != policy:
+                    continue
+                for row in impl.get("semantic_results") or []:
+                    if row.get("id") == case_id:
+                        observed.append((impl["language"], row["observed"]))
+            self.assertEqual(
+                sorted(lang for lang, _ in observed),
+                ["AdaBasic", "CardaLog", "Karda", "PasCard"],
+                msg=case_id,
+            )
+            self.assertTrue(all(val is False for _, val in observed), msg=case_id)
+            self.assertEqual(
+                law.evaluate(
+                    policy,
+                    "multisig-threshold" if policy == "FC03" else "nft-mint-one-shot",
+                    self.tree(case_id),
+                ),
+                "success-unit",
+            )
+
     def test_fc05_dispatch_and_paid_to_sum(self):
         for case_id in ("fc05-claim-accept", "fc05-cancel-accept"):
             self.assertEqual(law.evaluate("FC05", "vault-claim-cancel",

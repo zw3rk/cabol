@@ -115,12 +115,15 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
 ## Cursor continuation order
 
 1. Keep the FE lanes stopped. Do not wait for ZCode or Qwen.
-2. Diagnose the common FC03/FC04 accept mismatch at the controller
-   input/evaluator/ABI/substrate boundary. Add red/green regression cases.
+2. **Done (controller):** FC03/FC04 four-language accept mismatch diagnosed as
+   frozen-vs-FE/fixture binding divergence; regression
+   `test_fc03_fc04_accept_mismatch_is_shared_binding_divergence`. Align bindings
+   before revising Step 4 WOs.
 3. Revise the Step 4 WOs to cover every remaining FE-owned mismatch only after
    the common-path diagnosis. Do not dispatch them yet.
-4. Diagnose the unrelated `driver_d3` bytes/string build red. Ask before
-   changing the stale `public empty authority` test.
+4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed
+   (`Bytes.empty` / `Bytes.to_string` + `Yojson.Basic.from_string`). Do not
+   change the stale `public empty authority` test without approval.
 5. Continue FL-W-1-02…04 only through exact public D1/D2/D3 execution. Do not
    rebuild or promote L4 from synthetic inputs.
 6. For the next independent review, hand the exact diff and gates back to a

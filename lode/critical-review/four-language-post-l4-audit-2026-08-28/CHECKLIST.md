@@ -171,7 +171,17 @@ Status markers:
   cover FC00/FC01/FC02/FC07 only and therefore cannot close this boundary.
   Hold them. Diagnose the common controller input/evaluator/ABI/substrate path
   for the four-language FC03/FC04 accepts before assigning FE repairs.
-  Missing fresh independent semantic review also remains open.
+  **Diagnosis (`ed6a452bf` follow-on):** shared binding divergence, not
+  language-local FE bugs. Frozen FC03 signers are `c32.credential:*` digests
+  while teaching/`sc_fixture` and FE residuals compare literal name bytes
+  (`"a1"`). Frozen FC04 authority is `AUTHORITY_TXID#0` + `CURRENT_POLICY_HEX`
+  while all four FE ports require `auth-tx#1` / one-shot mint under the
+  residual currency. Python law accepts the frozen inputs; recorded UPLC
+  evidence rejects `fc03-accept`/`fc04-accept` uniformly (4×4). Regression:
+  `test_fc03_fc04_accept_mismatch_is_shared_binding_divergence`. Align frozen
+  cases with FE/fixture bindings (or the reverse, with reviewed Spec change)
+  before revising Step 4 WOs. Missing fresh independent semantic review also
+  remains open.
   **Step 4 dispatch (2026-08-28):**
   - Coordinator async dispatch: four jobs, zero-byte logs, unchanged tips (FAIL).
   - Mode A middle-managers (pascard/adabasic/cardalog FAIL; karda interrupted):
