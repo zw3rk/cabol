@@ -1,11 +1,11 @@
 # WORK ORDER — Step 4 Karda semantic + ABI + compile_auto
 
-**Lane:** karda  
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-karda`  
-**Branch:** `family/karda-dev`  
-**ACL (write only):** `src/karda/`, `test/karda/`, `examples/karda/`, `examples/family/contracts/FC00-always-accept/karda/`, `examples/family/contracts/FC01-vesting/karda/`, `examples/family/contracts/FC02-hello-owner/karda/`, `examples/family/contracts/FC07-gift-simple/karda/`  
-**Test target:** `make test-karda`; `make test-family-portfolio`  
-**Controller baseline:** Step 3 trust-boundary commit on `master`
+**Lane:** karda
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-karda`
+**Branch:** `family/karda-dev`
+**ACL (write only):** `src/karda/`, `test/karda/`, `examples/karda/`, `examples/family/contracts/FC00-always-accept/karda/`, `examples/family/contracts/FC01-vesting/karda/`, `examples/family/contracts/FC02-hello-owner/karda/`, `examples/family/contracts/FC07-gift-simple/karda/`
+**Test target:** `make test-karda`; `make test-family-portfolio`
+**Controller baseline:** `BASELINE_SHA`
 
 ## Goal
 

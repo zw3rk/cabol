@@ -1,11 +1,11 @@
 # WORK ORDER — Step 4 CardaLog semantic + ABI repair
 
-**Lane:** cardalog  
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`  
-**Branch:** `family/cardalog-dev`  
-**ACL (write only):** `src/cardalog/`, `test/cardalog/`, `examples/cardalog/`, `examples/family/contracts/FC00-always-accept/cardalog/`, `examples/family/contracts/FC01-vesting/cardalog/`, `examples/family/contracts/FC02-hello-owner/cardalog/`, `examples/family/contracts/FC07-gift-simple/cardalog/`  
-**Test target:** `make test-cardalog`; `make test-family-portfolio`  
-**Controller baseline:** Step 3 trust-boundary commit on `master`
+**Lane:** cardalog
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
+**Branch:** `family/cardalog-dev`
+**ACL (write only):** `src/cardalog/`, `test/cardalog/`, `examples/cardalog/`, `examples/family/contracts/FC00-always-accept/cardalog/`, `examples/family/contracts/FC01-vesting/cardalog/`, `examples/family/contracts/FC02-hello-owner/cardalog/`, `examples/family/contracts/FC07-gift-simple/cardalog/`
+**Test target:** `make test-cardalog`; `make test-family-portfolio`
+**Controller baseline:** `BASELINE_SHA`
 
 ## Goal
 

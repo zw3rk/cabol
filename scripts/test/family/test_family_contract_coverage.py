@@ -371,13 +371,13 @@ class CensusTests(unittest.TestCase):
               "artifact_digest": "a"}],
             declared_variant="always-accept",
             semantic_variant="always-accept")
-        self.assertEqual(level, "L0")
-        self.assertEqual(reason, "semantic review root stale")
+        self.assertEqual(level, "L2")
+        self.assertEqual(reason, "semantic execution missing")
         manifest_path = law.MANIFEST
         original = manifest_path.read_bytes()
         try:
             mutated = json.loads(original)
-            mutated["cell_rows"][0][2] = "L2"
+            mutated["cell_rows"][0][2] = "L3"
             manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
             result = self.run_cli("--audit")
             self.assertEqual(result.returncode, 2)
@@ -505,6 +505,15 @@ class CensusTests(unittest.TestCase):
             declared_variant="always-accept", semantic_variant="always-accept")
         self.assertEqual((level, reason), ("L2", "semantic root mismatch"))
 
+        signed_full = self._signed_review_root(semantic, abi)
+        stale_sem_review = dict(signed_full)
+        del stale_sem_review["semantic_root"]
+        level, reason = law.derive_level(
+            implementation, [], dict(base, semantic_results=semantic, abi_results=abi),
+            {("FC00", "PasCard", "always-accept"): stale_sem_review},
+            required, declared_variant="always-accept", semantic_variant="always-accept")
+        self.assertEqual((level, reason), ("L2", "semantic evidence review missing"))
+
     def test_frozen_trust_boundary_mutants(self):
         authority = law.authority_frozen_cases()
         good = law.loads_strict_json(law.FROZEN_CASES.read_text(), "FROZEN")
@@ -547,9 +556,58 @@ class CensusTests(unittest.TestCase):
             self.assertNotIn(row[4], ("L3", "L4"), row)
         reasons = {row[5] for row in rows}
         self.assertTrue(any("review" in reason for reason in reasons))
+        l2_with_review = [
+            row for row in rows
+            if row[4] == "L2" and row[1] in ("PasCard", "AdaBasic", "CardaLog")
+            and row[0] == "FC00"]
+        self.assertTrue(l2_with_review, "ox-alpha route evidence must stay at L2")
+
+    def test_stale_semantic_review_blocks_l3_not_l2_route(self):
+        """Missing semantic review roots cap at L2; they must not erase L2 route evidence."""
+        implementation = {"policy": "FC00", "language": "PasCard",
+                          "variant": "always-accept"}
+        semantic, abi = self._semantic_abi("FC00", "always-accept")
+        checker_root = law.current_semantic_root()
+        stale_review = {
+            "source_root": "s", "policy_root": "p", "vector_root": "v",
+            "artifact_digest": "a", "adapter_root": "d",
+        }
+        evidence = {
+            "source_root": "s", "policy_root": "p", "vector_root": "v",
+            "semantic_root": checker_root,
+            "review_verdict": "PASS", "reviewer": "independent",
+            "source_bytes": [], "parser_located": True, "checker_located": True,
+            "artifact_digest": "a", "adapter_root": "d",
+            "results": [{"id": "signed-late-paid", "observed": True,
+                         "expected": True, "artifact_digest": "a"}],
+            "semantic_results": semantic, "abi_results": abi,
+        }
+        level, reason = law.derive_level(
+            implementation, [], evidence,
+            {("FC00", "PasCard", "always-accept"): stale_review},
+            [{"id": "signed-late-paid"}],
+            declared_variant="always-accept", semantic_variant="always-accept")
+        self.assertEqual(level, "L2")
+        self.assertEqual(reason, "semantic evidence review missing")
+
+    def test_frozen_authority_cache_invalidates_on_mutation(self):
+        authority = law.frozen_authority()
+        good = law.loads_strict_json(law.FROZEN_CASES.read_text(), "FROZEN")
+        bad = copy.deepcopy(good)
+        bad["semantic_root"] = "0" * 64
+        original = law.FROZEN_CASES.read_bytes()
+        try:
+            law.FROZEN_CASES.write_text(law.cjson(bad) + "\n")
+            with self.assertRaises(ValueError) as err:
+                law.frozen_authority()
+            self.assertIn("FROZEN-SEMANTIC-ROOT", str(err.exception))
+        finally:
+            law.FROZEN_CASES.write_bytes(original)
+        self.assertEqual(law.frozen_authority()["semantic_root"],
+                         authority["semantic_root"])
 
     def test_live_fe_semantic_gaps_stay_demoted(self):
-        """Executed FE gaps must remain visible even when stale reviews cap at L0."""
+        """Executed FE gaps must remain visible at L2."""
         evidence = law.load_evidence()
         expectations = law.expected_semantic_outcomes()
         gaps = 0

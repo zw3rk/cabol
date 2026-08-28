@@ -142,7 +142,7 @@ Status markers:
   `10f9f22ff`; AdaBasic `1a9d4310`/`f168619a` in ancestry; portfolio 27/27 all
   lanes; GLM logs `/tmp/glm-postl4-*`.
 
-- [x] **FL-W-1-07 — Bind complete frozen vectors to executed FE outcomes**
+- [~] **FL-W-1-07 — Bind complete frozen vectors to executed FE outcomes**
   **Owner:** controller harness + FE lanes for missing routes
   **Finding:** FL-C02
   **Work:** Execute every applicable one of the 76 semantic and 54 ABI cases
@@ -154,17 +154,17 @@ Status markers:
   and invalid-action mutants fail at the implementation boundary. Every
   expected result is joined only after execution.
   **Breaks:** incomplete vector tables and synthetic observations are invalid.
-  **Evidence (Step 3 trust boundary):** `load_evidence` independently validates
-  `frozen_semantic_cases.json` (76+54 IDs, policy/variant, canonical input,
-  recomputed `input_sha256`, checker `semantic_root`); `derive_level` binds
-  `semantic_root`, per-row `input_sha256`, and review
-  `semantic_execution_root`/`abi_execution_root`; stale ox-alpha reviews demote
-  to L0 (no self-sign); strict JSON duplicate-key gate in
-  `family_strict_json.ml` + unit tests; manifest synced to honest
-  `L0=36,L1=0,L2=0,L3=0,L4=0`; gates `--audit`/`--self-test`/28 unit tests PASS,
-  `--completeness` → `EXPECTED-INCOMPLETE: L0=36,…,L4=0`. Recorded FE gaps
-  (FC01/FC02/FC07 semantic accepts; FC00 malformed ABI fail-open on all four
-  languages) remain visible — Step 4 lane dispatch, not harness relabelling.
+  **Evidence (harness partial, FE open):** independent frozen-case validation,
+  strict Yojson duplicate-key gate, per-row `input_sha256` binding, semantic
+  evidence review at L2 (preserves ox-alpha L1/L2 route roots); manifest
+  `L0=8,L2=28,L3=0,L4=0`; gates `--audit`/`--self-test`/unit tests PASS;
+  `--completeness` → `EXPECTED-INCOMPLETE: L0=8,L1=0,L2=28,L3=0,L4=0`.
+  Recorded FE mismatches (FC01/FC02/FC07 semantic accepts; FC00 malformed ABI
+  fail-open) and missing fresh independent semantic review remain open until
+  Step 4 lane work closes them. **Step 4 dispatch failure (2026-08-28):**
+  four async coordinator `glm-dispatch.sh` jobs exited immediately with
+  zero-byte logs and unchanged lane tips; unbounded sync retry was stopped as
+  a process violation. Step 4 must use glm-lane Mode A middle-managers only.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates

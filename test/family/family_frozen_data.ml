@@ -54,6 +54,28 @@ type frozen_cases = {
   abi_cases : frozen_case list;
 }
 
+let required_schema = "cabol.family.frozen-cases/1"
+let expected_semantic_count = 76
+let expected_abi_count = 54
+
+let unique_ids cases label =
+  let seen = ref [] in
+  List.iter
+    (fun (case : frozen_case) ->
+      if List.mem case.id !seen then
+        fail (label ^ " duplicate id " ^ case.id);
+      seen := case.id :: !seen)
+    cases
+
+let validate loaded =
+  if loaded.schema <> required_schema then fail "schema";
+  if List.length loaded.semantic_cases <> expected_semantic_count then
+    fail "semantic_cases count";
+  if List.length loaded.abi_cases <> expected_abi_count then fail "abi_cases count";
+  unique_ids loaded.semantic_cases "semantic_cases";
+  unique_ids loaded.abi_cases "abi_cases";
+  loaded
+
 let parse_semantic_case : Yojson.Safe.t -> semantic_case = function
   | `Assoc fields -> (
       let find key =
@@ -113,7 +135,8 @@ let load path =
           (match find "abi_cases" with
           | `List items -> List.map parse_abi_case items
           | _ -> fail "abi_cases");
-      })
+      }
+      |> validate)
   | _ -> fail "root object expected"
 
 let semantic_for_policy (cases : frozen_case list) (policy : string) :

@@ -107,6 +107,7 @@ def export_frozen_cases():
 
 FROZEN_CASES_SCHEMA = "cabol.family.frozen-cases/1"
 _FROZEN_AUTHORITY = None
+_FROZEN_AUTHORITY_BYTES = None
 
 
 def authority_frozen_cases():
@@ -212,9 +213,17 @@ def validate_frozen_cases_file():
 
 
 def frozen_authority():
-    global _FROZEN_AUTHORITY
+    """Validated frozen file authority, invalidated when file bytes change."""
+    global _FROZEN_AUTHORITY, _FROZEN_AUTHORITY_BYTES
+    if not FROZEN_CASES.exists():
+        fail("FROZEN-MISSING")
+    current = FROZEN_CASES.read_bytes()
+    if _FROZEN_AUTHORITY is not None and _FROZEN_AUTHORITY_BYTES != current:
+        _FROZEN_AUTHORITY = None
     if _FROZEN_AUTHORITY is None:
-        _FROZEN_AUTHORITY = validate_frozen_cases_file()
+        _FROZEN_AUTHORITY_BYTES = current
+        _FROZEN_AUTHORITY = validate_frozen_cases(
+            loads_strict_json(current.decode(), "FROZEN"))
     return _FROZEN_AUTHORITY
 
 
@@ -1574,6 +1583,29 @@ def validate_l4_facts(facts):
     return (True, "")
 
 
+def check_semantic_evidence_review(root, checker_root, sem_rows, abi_rows_ev):
+    """Gate L3 on independent semantic/ABI review roots — never demote L2 route evidence to L0."""
+    if not root.get("semantic_root"):
+        return ("L2", "semantic evidence review missing")
+    if root.get("semantic_root") != checker_root:
+        return ("L2", "semantic evidence review stale")
+    if not root.get("semantic_execution_root"):
+        return ("L2", "semantic evidence review missing")
+    if isinstance(sem_rows, list):
+        expected_sem_exec = execution_results_root(
+            "cabol.family.semantic-execution", sem_rows)
+        if root.get("semantic_execution_root") != expected_sem_exec:
+            return ("L2", "semantic evidence review stale")
+    if not root.get("abi_execution_root"):
+        return ("L2", "abi evidence review missing")
+    if isinstance(abi_rows_ev, list):
+        expected_abi_exec = execution_results_root(
+            "cabol.family.abi-execution", abi_rows_ev)
+        if root.get("abi_execution_root") != expected_abi_exec:
+            return ("L2", "abi evidence review stale")
+    return None
+
+
 def derive_level(implementation, validated_sources, evidence, accepted_roots,
                  required_vectors, declared_variant=None, semantic_variant=None):
     if not isinstance(implementation, dict) or not isinstance(validated_sources, list) or not isinstance(evidence, dict): return ("L0", "invalid snapshot")
@@ -1582,23 +1614,6 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots,
     root = accepted_roots[key]
     if evidence.get("source_root") != root.get("source_root") or evidence.get("policy_root") != root.get("policy_root") or evidence.get("vector_root") != root.get("vector_root"): return ("L0", "root mismatch")
     if evidence.get("review_verdict") != "PASS" or evidence.get("reviewer") in {None, "worker", "self"}: return ("L0", "independent review missing")
-    checker_root = current_semantic_root()
-    if root.get("semantic_root") != checker_root:
-        return ("L0", "semantic review root stale")
-    if not root.get("semantic_execution_root"):
-        return ("L0", "semantic execution review missing")
-    if not root.get("abi_execution_root"):
-        return ("L0", "abi execution review missing")
-    sem_rows = evidence.get("semantic_results")
-    abi_rows_ev = evidence.get("abi_results")
-    if isinstance(sem_rows, list):
-        expected_sem_exec = execution_results_root("cabol.family.semantic-execution", sem_rows)
-        if root.get("semantic_execution_root") != expected_sem_exec:
-            return ("L0", "semantic execution review stale")
-    if isinstance(abi_rows_ev, list):
-        expected_abi_exec = execution_results_root("cabol.family.abi-execution", abi_rows_ev)
-        if root.get("abi_execution_root") != expected_abi_exec:
-            return ("L0", "abi execution review stale")
     if evidence.get("source_bytes") != validated_sources: return ("L1", "source review only")
     if not evidence.get("parser_located") or not evidence.get("checker_located") or not evidence.get("artifact_digest"): return ("L1", "L2 facts missing")
     if evidence.get("artifact_digest") != root.get("artifact_digest"): return ("L1", "artifact mismatch")
@@ -1657,6 +1672,10 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots,
         policy, implementation.get("language"), implementation.get("variant"))
     if blocker:
         return ("L2", blocker)
+    review_block = check_semantic_evidence_review(
+        root, checker_root, sem, abi)
+    if review_block:
+        return review_block
     if not evidence.get("l4_facts"): return ("L3", "publication facts missing")
     ok, reason = validate_l4_facts(evidence["l4_facts"])
     if not ok: return ("L3", reason)
@@ -1711,6 +1730,29 @@ def completeness():
     return 1
 
 
+def qualification_boundary_text(manifest):
+    promotion, _ = promotion_rows(manifest)
+    if not promotion:
+        return ("- Qualification boundary: no declared implementation evidence "
+                "is recorded.")
+    counts = {}
+    for row in promotion:
+        counts[row[4]] = counts.get(row[4], 0) + 1
+    summary = ", ".join(
+        f"{counts.get(level, 0)} {level}"
+        for level in LEVEL_ORDER if counts.get(level))
+    reasons = {}
+    for row in promotion:
+        reasons[row[5]] = reasons.get(row[5], 0) + 1
+    gates = ", ".join(
+        f"{count} at {reason}"
+        for reason, count in sorted(reasons.items(), key=lambda item: -item[1])[:4])
+    return (
+        "- Qualification boundary: declared implementation levels are "
+        f"evidence-derived ({summary}). First missing gates: {gates}."
+    )
+
+
 def generated_block(manifest):
     assertion = manifest["inventory_assertion"]
     cell_dist = {}
@@ -1718,24 +1760,7 @@ def generated_block(manifest):
         cell_dist[row[2]] = cell_dist.get(row[2], 0) + 1
     cell_summary = "/".join(f"{level}×{cell_dist[level]}"
                             for level in LEVEL_ORDER if level in cell_dist)
-    promotion, _ = promotion_rows(manifest)
-    promotion_dist = {}
-    for row in promotion:
-        promotion_dist[row[4]] = promotion_dist.get(row[4], 0) + 1
-    promotion_summary = ", ".join(
-        f"{promotion_dist[level]} {level}"
-        for level in LEVEL_ORDER if level in promotion_dist)
-    qualification = (
-        "- Qualification boundary: declared implementation levels are "
-        f"evidence-derived ({promotion_summary}). Independent review must "
-        "bind semantic_root, semantic_execution_root, and abi_execution_root "
-        "before any cell may reach L3; publication facts remain absent until "
-        "exact public-route D1/D2/D3 evidence is rebuilt and independently "
-        "reviewed."
-        if promotion else
-        "- Qualification boundary: no declared implementation evidence is "
-        "recorded."
-    )
+    qualification = qualification_boundary_text(manifest)
     return "\n".join([BLOCK_BEGIN, "<!-- Generated by the C32 checker; manual text is outside this block. -->",
         f"- Census: 32 cells ({cell_summary}); sources: {assertion['source_total']}; Aiken references: {assertion['aiken_total']}.", f"- Shared corpus per language: PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']} (equal by gate); showcases {assertion['showcase_by_language']['PasCard']}/{assertion['showcase_by_language']['AdaBasic']}/{assertion['showcase_by_language']['Karda']}/{assertion['showcase_by_language']['CardaLog']}.",
         "- Semantic kernel: 76 semantic cases + 54 derived ABI cases.",
@@ -2035,7 +2060,8 @@ def self_test_promotion():
         assert fc05 and all(row[4] in {"L0", "L2", "L3"} for row in fc05), "FC05 must stay below L4"
         fc06 = [row for row in rows if row[0] == "FC06"]
         assert fc06 and all(row[4] in {"L0", "L2", "L3"} for row in fc06), "FC06 must stay below L4"
-        assert any(row[4] == "L0" for row in rows), "stale reviews must demote at least one row"
+        assert all(row[4] != "L3" for row in rows), "stale semantic review must block L3"
+        assert any(row[4] == "L2" for row in rows), "route evidence must remain at L2"
         load_accepted_roots = lambda: unsigned
         rows, _ = promotion_rows(manifest)
         assert {row[4] for row in rows} == {"L0"}, "self-review must not promote"

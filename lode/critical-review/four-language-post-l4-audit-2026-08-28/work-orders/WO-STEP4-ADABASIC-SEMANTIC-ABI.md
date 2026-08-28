@@ -1,11 +1,11 @@
 # WORK ORDER — Step 4 AdaBasic semantic + ABI repair
 
-**Lane:** adabasic  
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-adabasic`  
-**Branch:** `family/adabasic-dev`  
-**ACL (write only):** `src/adabasic/`, `test/adabasic/`, `examples/adabasic/`, `examples/family/contracts/FC00-always-accept/adabasic/`, `examples/family/contracts/FC01-vesting/adabasic/`, `examples/family/contracts/FC02-hello-owner/adabasic/`, `examples/family/contracts/FC07-gift-simple/adabasic/`  
-**Test target:** `make test-adabasic`; `make test-family-portfolio` (FC00/01/02/07 cells)  
-**Controller baseline:** Step 3 trust-boundary commit on `master`
+**Lane:** adabasic
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-adabasic`
+**Branch:** `family/adabasic-dev`
+**ACL (write only):** `src/adabasic/`, `test/adabasic/`, `examples/adabasic/`, `examples/family/contracts/FC00-always-accept/adabasic/`, `examples/family/contracts/FC01-vesting/adabasic/`, `examples/family/contracts/FC02-hello-owner/adabasic/`, `examples/family/contracts/FC07-gift-simple/adabasic/`
+**Test target:** `make test-adabasic`; `make test-family-portfolio` (FC00/01/02/07 cells)
+**Controller baseline:** `BASELINE_SHA`
 
 ## Goal
 
