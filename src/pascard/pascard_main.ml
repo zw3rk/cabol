@@ -16,6 +16,9 @@ let mode_label (arts : Backend_artifacts.t) = match arts.residual_mode with Some
 let mode_stamp (arts : Backend_artifacts.t) = Backend_artifacts.cli_stamp_of_option arts.residual_mode
 let read_file path = try Ok (In_channel.with_open_text path In_channel.input_all) with Sys_error msg -> Error msg
 
+let print_diagnostics (diags : Diagnostic.t list) =
+  List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
+
 let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else print_diagnostics diags
@@ -35,9 +38,6 @@ let usage () =
     \  pascard cost FILE.pascard\n\
     \  pascard version\n\
     \  pascard help"
-
-let print_diagnostics (diags : Diagnostic.t list) =
-  List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
 let write_text ~path text =
   Out_channel.with_open_text path (fun oc ->
