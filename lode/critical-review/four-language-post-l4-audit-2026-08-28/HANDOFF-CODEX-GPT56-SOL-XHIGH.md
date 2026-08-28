@@ -22,6 +22,12 @@ GPT-5.6-sol xhigh Codex context.
 | `c087eee8e` | Guarantee bounded GLM process-group cleanup. | Future bounded jobs use TERM/KILL escalation and verified group reaping. |
 | `d05623927` | Repair PasCard pass-candidate review handoff. | Review prep consumes dispatch metadata and runs tests in the lane cwd. |
 | `5fe5ab2af` | Add Codex GPT-5.6-sol xhigh handoff for remediations after PasCard stop. | Reviewed baseline; this file supersedes its original claims. |
+| `55df04825` | Fix driver_d3 family-diagnostic stdout/stderr bytes handling. | `@install` typechecks; bytes path still needed executable coverage. |
+| `909b4ad9a` | Pin FC03/FC04 four-language accept reds to frozen binding divergence. | Later honesty-downgraded: correlation only. |
+| `2c694823e` | Add driver_d3 family-diagnostic byte-path red/green regression. | Executable stdout/stderr bytes + JSON accept/reject coverage. |
+
+HEAD (this tip): Downgrade FC03/FC04 accept diagnosis to verified correlation —
+divergence/correlation only; root cause still open.
 
 Branch: `master`. No commit was pushed. Every new commit is trailer-free.
 Only the intentional `_build_final/`, `_build_iso/`, `_build_iso2/`, and
@@ -33,7 +39,9 @@ Only the intentional `_build_final/`, `_build_iso/`, `_build_iso2/`, and
   implementations, 32 cells; declared cells `L0=12,L2=20`.
 - Census completeness: expected incomplete — implementation distribution
   `L0=12,L1=0,L2=28,L3=0,L4=0`.
-- Census self-test, 32 Python unit tests, and generated-file check: PASS.
+- Census self-test, 33 Python unit tests, and generated-file check: PASS.
+- `test_driver_d3` sequential suite: 26/26 PASS, including family-diagnostic
+  byte-path accept/reject coverage.
 - GLM lane dispatch regression and modified-shell syntax checks: PASS.
 - Production purpose test: the 36 enrolled routes are Spending except all
   four FC04 routes, which are Minting.
@@ -115,15 +123,20 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
 ## Cursor continuation order
 
 1. Keep the FE lanes stopped. Do not wait for ZCode or Qwen.
-2. **Done (controller):** FC03/FC04 four-language accept mismatch diagnosed as
-   frozen-vs-FE/fixture binding divergence; regression
-   `test_fc03_fc04_accept_mismatch_is_shared_binding_divergence`. Align bindings
-   before revising Step 4 WOs.
+2. **Done (controller, honesty-downgraded):** FC03/FC04 four-language accept
+   mismatch shows verified frozen-vs-FE/fixture binding divergence that
+   correlates with uniform rejects; root cause / causation still open (no
+   aligned-input counterfactual). Regression:
+   `test_fc03_fc04_accept_mismatch_correlates_with_binding_divergence`. Do not
+   revise Step 4 WOs for FC03/FC04 until counterfactual or reviewed alignment.
 3. Revise the Step 4 WOs to cover every remaining FE-owned mismatch only after
-   the common-path diagnosis. Do not dispatch them yet.
+   the common-path diagnosis is causal or explicitly scoped. Do not dispatch
+   them yet.
 4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed
-   (`Bytes.empty` / `Bytes.to_string` + `Yojson.Basic.from_string`). Do not
-   change the stale `public empty authority` test without approval.
+   (`Bytes.empty` / `Bytes.to_string` + `Yojson.Basic.from_string`) and
+   covered by direct red/green family-diagnostic byte-path tests (valid
+   LF-terminated JSON accept; non-empty stdout and malformed JSON reject).
+   Do not change the stale `public empty authority` test without approval.
 5. Continue FL-W-1-02…04 only through exact public D1/D2/D3 execution. Do not
    rebuild or promote L4 from synthetic inputs.
 6. For the next independent review, hand the exact diff and gates back to a

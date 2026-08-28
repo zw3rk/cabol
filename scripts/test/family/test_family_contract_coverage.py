@@ -131,14 +131,17 @@ class CensusTests(unittest.TestCase):
                                           self.tree(case_id)), "validator-failure")
         self.assertEqual(law.total_current_policy_tokens(self.tree("fc04-accept")), 1)
 
-    def test_fc03_fc04_accept_mismatch_is_shared_binding_divergence(self):
-        """Four-language accept reds are controller binding divergence, not FE-local.
+    def test_fc03_fc04_accept_mismatch_correlates_with_binding_divergence(self):
+        """Verified frozen-vs-FE binding divergence correlates with uniform rejects.
 
         Frozen FC03 signers are c32.credential digests; teaching/sc_fixture and FE
         residuals use literal name bytes (\"a1\"). Frozen FC04 authority is
         AUTHORITY_TXID#0 + CURRENT_POLICY_HEX; FE ports require auth-tx#1 and a
         one-shot mint under the residual currency. Python law accepts the frozen
         inputs; recorded UPLC evidence rejects them uniformly in all four langs.
+        This pins divergence and correlation only; it does not prove the
+        divergence caused those rejects (no aligned-input counterfactual yet).
+        Root cause remains open pending that counterfactual or Spec/FE alignment.
         """
         teaching_a1 = ["b", b"a1".hex()]
         self.assertNotEqual(law.CREDENTIALS["a1"], teaching_a1)
