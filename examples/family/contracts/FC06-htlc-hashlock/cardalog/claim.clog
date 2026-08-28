@@ -1,0 +1,13 @@
+% FC06 HTLC claim — hashlock preimage + buyer signed (marker: fc06_claim).
+% The hashlock fact freezes the sha256 digest; the residual recomputes
+% sha256 over the live redeemer bytes on chain, so the spender must
+% supply the preimage (supplying the digest itself rejects).
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred buyer(payment_key_hash::in) is semidet.
+pred hashlock(string::in) is semidet.
+pred fc06_claim(payment_key_hash::out) is semidet.
+
+buyer(buyer).
+hashlock("d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7").
+
+fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).

@@ -1,0 +1,12 @@
+% FC06 HTLC refund — after the deadline + seller signed (marker: fc06_refund).
+% Mirrors the FC01 family pattern: claim and refund are separate residual
+% programs, not redeemer-dispatched branches, because the claim leg reads
+% the redeemer as preimage bytes.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred seller(payment_key_hash::in) is semidet.
+pred tx_validity_lower(integer::out) is semidet.
+pred fc06_refund(payment_key_hash::out) is semidet.
+
+seller(seller).
+
+fc06_refund(Seller) :- seller(Seller), tx_signatory(Seller), tx_validity_lower(Lower), Lower >= 2000.
