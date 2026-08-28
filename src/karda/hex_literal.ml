@@ -1,12 +1,13 @@
-(** Exact 56/64-hex source literals → 28/32 bytes on the two approved Karda
-    canonical paths only:
+(** Exact 56/64-hex source literals → 28/32 bytes on the approved Karda
+    canonical paths:
 
     - FC03 authorized array members in {!Fc03_residual} extraction
     - FC04 Family_policy authority TxId literal
+    - Input-axis authority TxId literal fused by {!Array_live}
 
     Teaching labels (["alice"], ["a1"], ["auth-tx"], …) stay unchanged.
     Wrong-width refusals apply only to near-digest hex-alphabet lengths on
-    those two paths — never to unrelated family/vector policies. *)
+    those paths — never to unrelated family/vector policies. *)
 
 module S = Syntax
 module T = Typed

@@ -1241,7 +1241,7 @@ let public_fc01_guard_id = "karda-public-fc01"
 let public_fc05_output_guard_id = "karda-public-fc05-outputs"
 let public_fc05_signer_guard_id = "karda-public-fc05-signers"
 
-type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Unsupported ]
+type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported ]
 
 (** The family policy shape, gated on the typed check under its own schema.
 
@@ -1259,17 +1259,64 @@ let family_policy_of (program : Syntax.program) : Family_policy.legs option =
       | Error _ -> None
       | Ok _ -> Family_policy.recognise program)
 
+(** Projections that exist only on {!Typed.minting_array_schema}, not on
+    {!Typed.default_schema}. Mentions claim Array_live ownership so minting-
+    schema diagnostics surface (including malformed uses). *)
+let rec expr_mentions_minting_array (expression : Syntax.expr Syntax.located) =
+  let go = expr_mentions_minting_array in
+  match expression.Syntax.node with
+  | Syntax.Projection path ->
+      path = [ "script_info"; "current_policy" ]
+      || path = [ "tx"; "mint"; "policy" ]
+      || path = [ "tx"; "mint"; "token_name" ]
+  | Syntax.String_literal _ | Syntax.Integer_literal _ | Syntax.Name _ -> false
+  | Syntax.Array_literal values -> List.exists go values
+  | Syntax.Int_each value
+  | Syntax.Credential_each value
+  | Syntax.Lovelace_of value
+  | Syntax.Sha256_of value
+  | Syntax.Reduction (_, value)
+  | Syntax.Scan value -> go value
+  | Syntax.Generic_each (_, values) -> List.exists go values
+  | Syntax.Equality_each (a, b)
+  | Syntax.Mask_where (a, b)
+  | Syntax.Membership (a, b)
+  | Syntax.Greater_equal (a, b)
+  | Syntax.Boolean_and (a, b)
+  | Syntax.Boolean_or (a, b) -> go a || go b
+  | Syntax.Alignment { left; right; on; missing } ->
+      go left || go right || go on || go missing
+  | Syntax.Lookup (a, b, None) -> go a || go b
+  | Syntax.Lookup (a, b, Some c) -> go a || go b || go c
+
+let program_mentions_minting_array (program : Syntax.program) =
+  List.exists
+    (fun (statement : Syntax.statement Syntax.located) ->
+      match statement.Syntax.node with
+      | Syntax.Binding b -> expr_mentions_minting_array b.value
+      | Syntax.Require r -> expr_mentions_minting_array r.predicate
+      | Syntax.Require_always_accept _ -> false)
+    program
+
 let canonical_route (program : Syntax.program) : canonical_route =
   match Semantic_specialization.classify program with
   | Some Semantic_specialization.Fc01 -> `Fc01
   | Some Semantic_specialization.Fc03 -> `Fc03
   | Some Semantic_specialization.Fc05 -> `Fc05
   | None ->
-      (* Preserve K1B's exact ordinary typed errors for non-FC01/FC03/FC05 canonical
-         programs before the fail-closed remainder. *)
-      (match Typed.check_program program with
-       | Error error -> raise (Invalid_argument (Typed.string_of_error error))
-       | Ok _ -> `Unsupported)
+      (* Minting-array ownership before default_schema: mention of
+         minting-only projections (including malformed uses), or full
+         Array_live recognition (check + lower + fuse). Unrelated programs
+         keep the K1B default-schema diagnostic. *)
+      if
+        program_mentions_minting_array program
+        || Array_live.recognises_program program
+      then `Array_live
+      else
+        match Typed.check_program program with
+        | Ok _ -> `Unsupported
+        | Error default_error ->
+            raise (Invalid_argument (Typed.string_of_error default_error))
 
 (** A [Diagnostic.loc] for a statement's span, for warnings that point into
     the source the caller compiled. *)
@@ -1577,6 +1624,23 @@ let compile_without_header ?(name = "Karda-surface-residual")
                                   ~primary:(statement_primary path first_statement)
                                   ~origin:Diagnostic.Lowering ~language_id:"karda" ()
                               ] })))
+       | `Array_live ->
+        (* Generic Array-IR fusion: typed Input/Asset idioms via
+           Residual_sc_fragment. Owns well-typed minting-array programs and
+           malformed uses of minting-only projections; preserve located
+           Typed.error from Array_live. *)
+        (match
+           Array_live.lower_source ~path ~guard_id:"karda-array-live" src
+         with
+         | Ok plan -> (
+             match Array_live.compile plan with
+             | Error error ->
+                 raise (Invalid_argument (Array_live.string_of_error error))
+             | Ok compiled ->
+                 { artifacts = Some (Array_live.artifact compiled);
+                   diagnostics = [] })
+         | Error error ->
+             raise (Invalid_argument (Array_live.string_of_error error)))
        | `Unsupported ->
         let error : Typed.error =
           { code = "KARD-E2213";

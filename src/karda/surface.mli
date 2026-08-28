@@ -66,7 +66,7 @@ val compile_located :
   string ->
   Cabol_backend.Compile.compile_outcome
 
-type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Unsupported ]
+type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported ]
 
 val canonical_route : Syntax.program -> canonical_route
 
