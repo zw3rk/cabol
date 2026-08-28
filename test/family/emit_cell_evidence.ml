@@ -149,6 +149,93 @@ let vector_root =
   digest "cabol.family.vectors"
     (String.concat "\n" (List.map fst vectors))
 
+let escape s =
+  let b = Buffer.create (String.length s + 8) in
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string b "\\\""
+      | '\\' -> Buffer.add_string b "\\\\"
+      | '\n' -> Buffer.add_string b "\\n"
+      | '\r' -> Buffer.add_string b "\\r"
+      | '\t' -> Buffer.add_string b "\\t"
+      | c when Char.code c < 0x20 ->
+          Buffer.add_string b (Printf.sprintf "\\u%04x" (Char.code c))
+      | c -> Buffer.add_char b c)
+    s;
+  Buffer.contents b
+
+let quote s = "\"" ^ escape s ^ "\""
+let arr items = "[" ^ String.concat "," items ^ "]"
+let obj fields =
+  "{" ^ String.concat "," (List.map (fun (k, v) -> quote k ^ ":" ^ v) fields) ^ "}"
+let bool b = if b then "true" else "false"
+
+let frozen_cases_path =
+  Filename.concat root "test/family/frozen_semantic_cases.json"
+
+let load_frozen_cases () =
+  if not (Sys.file_exists frozen_cases_path) then (
+    prerr_endline
+      "emit_cell_evidence: missing frozen_semantic_cases.json — run \
+       `python3 scripts/test/family/check_family_contract_coverage.py \
+       --export-frozen-cases`";
+    exit 2)
+  else Family_frozen_data.load frozen_cases_path
+
+let observed_success artifacts input =
+  Eval_reference.is_unit_success
+    (Eval_reference.evaluate_validator_with_data artifacts input)
+
+let abi_variant_for policy stem =
+  match policy with
+  | "FC01" -> (
+      match stem with
+      | "refund" -> "vesting-refund"
+      | _ -> "vesting-claim")
+  | "FC05" -> "vault-claim-cancel"
+  | "FC06" -> "htlc-hashlock"
+  | "FC02" -> "hello-owner"
+  | "FC03" -> "multisig-threshold"
+  | "FC04" -> "nft-mint-one-shot"
+  | "FC07" -> "gift-simple"
+  | _ -> "always-accept"
+
+let semantic_variant_for policy stem =
+  match policy, stem with
+  | "FC00", "port" -> "always-accept"
+  | "FC01", "claim" | "FC01", "port" -> "vesting-claim"
+  | "FC01", "refund" -> "vesting-refund"
+  | "FC06", "claim" | "FC06", "port" -> "htlc-claim"
+  | "FC06", "refund" -> "htlc-refund"
+  | "FC05", _ -> "vault-claim-cancel"
+  | _, stem -> abi_variant_for policy stem
+
+let semantic_json policy stem artifacts artifact_digest
+    (cases : Family_frozen_data.frozen_cases) =
+  let sem_variant = semantic_variant_for policy stem in
+  cases.semantic_cases
+  |> List.filter (fun (case : Family_frozen_data.frozen_case) ->
+         case.policy = policy && case.variant = sem_variant)
+  |> List.map (fun (case : Family_frozen_data.frozen_case) ->
+         obj
+           [ ("id", quote case.id);
+             ("observed", bool (observed_success artifacts case.input));
+             ("artifact_digest", quote artifact_digest);
+             ("input_sha256", quote case.input_sha256) ])
+
+let abi_json policy stem artifacts artifact_digest
+    (cases : Family_frozen_data.frozen_cases) =
+  let variant = abi_variant_for policy stem in
+  List.map
+    (fun (case : Family_frozen_data.frozen_case) ->
+      obj
+        [ ("id", quote case.id);
+          ("observed", bool (observed_success artifacts case.input));
+          ("artifact_digest", quote artifact_digest);
+          ("input_sha256", quote case.input_sha256) ])
+    (Family_frozen_data.abi_for_variant cases.abi_cases variant)
+
 (** {1 Is the route actually located?}
 
     L2 asks that the source bytes pass through the language's "public located
@@ -378,33 +465,12 @@ let canonical_cells () =
 
     Hand-rolled rather than pulling a dependency into the test tree: the
     shape is fixed, small, and the census is the only consumer. *)
-let escape s =
-  let b = Buffer.create (String.length s + 8) in
-  String.iter
-    (fun c ->
-      match c with
-      | '"' -> Buffer.add_string b "\\\""
-      | '\\' -> Buffer.add_string b "\\\\"
-      | '\n' -> Buffer.add_string b "\\n"
-      | '\r' -> Buffer.add_string b "\\r"
-      | '\t' -> Buffer.add_string b "\\t"
-      | c when Char.code c < 0x20 ->
-          Buffer.add_string b (Printf.sprintf "\\u%04x" (Char.code c))
-      | c -> Buffer.add_char b c)
-    s;
-  Buffer.contents b
-
-let quote s = "\"" ^ escape s ^ "\""
-let arr items = "[" ^ String.concat "," items ^ "]"
-let obj fields =
-  "{" ^ String.concat "," (List.map (fun (k, v) -> quote k ^ ":" ^ v) fields) ^ "}"
-let bool b = if b then "true" else "false"
-
 let () =
   let out_path =
     if Array.length Sys.argv > 1 then Sys.argv.(1)
     else Filename.concat root "test/family/cell_evidence.json"
   in
+  let frozen = load_frozen_cases () in
   let cells = canonical_cells () in
   if cells = [] then (
     prerr_endline "emit_cell_evidence: no family contracts found";
@@ -497,6 +563,7 @@ let () =
                         ("source_root", quote source_digest);
                         ("policy_root", quote policy_root);
                         ("vector_root", quote vector_root);
+                        ("semantic_root", quote frozen.semantic_root);
                         ("parser_located", bool (parser_outcome = Located));
                         ("parser_probe", quote (string_of_outcome parser_outcome));
                         ("checker_located",
@@ -514,7 +581,15 @@ let () =
                          string_of_int
                            (String.length artifacts.Backend_artifacts.uplc_text));
                         ("adapter_root", quote adapter_root);
-                        ("results", arr results) ]
+                        ("results", arr results);
+                        ("semantic_results",
+                         arr
+                           (semantic_json policy stem artifacts artifact_digest
+                              frozen));
+                        ("abi_results",
+                         arr
+                           (abi_json policy stem artifacts artifact_digest
+                              frozen)) ]
                     :: !records)
         ports)
     cells;

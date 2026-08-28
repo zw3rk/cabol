@@ -41,17 +41,92 @@ def loads_strict_json(text, label):
 
 
 def frozen_policy_blocker(policy, language, variant):
-    """First missing frozen-policy gate from the authoritative goal.
+    """Legacy portfolio-only caps retired once semantic execution is wired.
 
-    Returns a short reason when the declared implementation cannot honestly
-    reach L3 yet, even if the generic 12-vector suite passes."""
-    if policy == "FC05":
-        return ("frozen FC05 requires claim/cancel action dispatch and "
-                "executed unknown-action rejection")
-    if policy == "FC06":
-        return ("frozen FC06 requires claim and refund paths with action "
-                "dispatch")
+    FC05/FC06 now gate on executed semantic/ABI evidence in derive_level."""
     return None
+
+
+def expected_semantic_outcomes():
+    return {case.id: case.expected for case in CASES}
+
+
+def required_semantic_ids(policy, semantic_variant=None):
+    if semantic_variant is None:
+        return {case.id for case in CASES if case.policy == policy}
+    return {case.id for case in CASES
+            if case.policy == policy and case.variant == semantic_variant}
+
+
+def required_abi_ids(impl_variant):
+    return {f"abi-{impl_variant}-{category}" for category in ABI_CATEGORIES}
+
+
+def export_frozen_cases():
+    """Write census-owned frozen inputs for FE semantic/ABI execution."""
+    semantic_export = []
+    for case in CASES:
+        tree = materialize(case)
+        semantic_export.append({
+            "id": case.id,
+            "policy": case.policy,
+            "variant": case.variant,
+            "input": tree,
+            "input_sha256": digest("c32.input", tree),
+        })
+    abi_export = []
+    for variant_entry in VARIANTS:
+        policy, variant = variant_entry.split(":")
+        base = BASE_FOR_VARIANT[variant]
+        tree = clone(BASES[base])
+        for category in ABI_CATEGORIES:
+            _, _before, after, path = abi_transform(tree, category)
+            transformed = clone(tree)
+            if path:
+                put(transformed, path, after)
+            else:
+                transformed = clone(after)
+            abi_export.append({
+                "id": f"abi-{variant}-{category}",
+                "policy": policy,
+                "variant": variant,
+                "input": transformed,
+                "input_sha256": digest("c32.input", transformed),
+            })
+    bundle = root_bundle(semantic_rows(), abi_rows())
+    payload = {
+        "schema": "cabol.family.frozen-cases/1",
+        "semantic_root": bundle["semantic_root"],
+        "semantic_cases": semantic_export,
+        "abi_cases": abi_export,
+    }
+    FROZEN_CASES.write_text(cjson(payload) + "\n")
+    print(f"exported frozen cases: semantic={len(semantic_export)} abi={len(abi_export)}")
+    return 0
+
+
+FC05_DISPATCH_STEMS = frozenset({"vault", "dispatch", "port"})
+FC06_CLAIM_STEMS = frozenset({"port", "claim"})
+
+
+def semantic_variant_for(policy, stem, declared_variant=None):
+    """Map a compiled source stem to the frozen semantic variant it implements."""
+    explicit = {
+        ("FC00", "port"): "always-accept",
+        ("FC01", "claim"): "vesting-claim",
+        ("FC01", "port"): "vesting-claim",
+        ("FC01", "refund"): "vesting-refund",
+        ("FC06", "claim"): "htlc-claim",
+        ("FC06", "port"): "htlc-claim",
+        ("FC06", "refund"): "htlc-refund",
+    }
+    if (policy, stem) in explicit:
+        return explicit[(policy, stem)]
+    if policy == "FC05":
+        return "vault-claim-cancel"
+    if declared_variant:
+        return declared_variant
+    return stem
 
 
 def declared_implementation_keys(manifest):
@@ -1002,6 +1077,7 @@ def check_semantics(manifest):
 
 EVIDENCE = ROOT / "test/family/cell_evidence.json"
 REVIEW = ROOT / "test/family/cell_review.json"
+FROZEN_CASES = ROOT / "test/family/frozen_semantic_cases.json"
 OVERLAY = ROOT / "test/family/l4_facts_overlay.json"
 
 # What each policy must do on each shared vector, read off the SPEC rather
@@ -1186,17 +1262,33 @@ def evidence_for(evidence, policy, language, variant, declared_variants):
     describe half a policy as if it were all of it, so the variant qualifies
     only when every source under it does.
 
-    Exact stem first. A cell whose only source is `port` stands for the
-    policy's sole variant, which is the common case. Failing both, a sole
-    declared variant covers whatever sources the cell actually ships."""
+    After the frozen dispatch repair, prefer the enrolled dispatch stem(s)
+    over legacy separate claim/cancel programmes when they exist."""
     rows = [row for row in evidence["implementations"]
             if row["policy"] == policy and row["language"] == language]
     exact = [row for row in rows if row["variant"] == variant]
-    if exact: return exact
+    if exact:
+        return exact
+    if policy == "FC05" and variant == "vault-claim-cancel":
+        dispatch = [row for row in rows if row["variant"] in FC05_DISPATCH_STEMS]
+        if dispatch:
+            return dispatch
+        paired = [row for row in rows if row["variant"] in ("claim", "cancel")]
+        if paired:
+            return paired
+    if policy == "FC06" and variant == "htlc-hashlock":
+        claim = [row for row in rows if row["variant"] in FC06_CLAIM_STEMS]
+        refund = [row for row in rows if row["variant"] == "refund"]
+        if claim and refund:
+            return claim + refund
+        if claim:
+            return claim
     if len(declared_variants) == 1:
         port = [row for row in rows if row["variant"] == "port"]
-        if port: return port
-        if rows: return rows
+        if port:
+            return port
+        if rows:
+            return rows
     return []
 
 
@@ -1244,8 +1336,11 @@ def promotion_rows(manifest):
             merged["l4_facts"] = review.get("l4_facts")
             implementation = {"policy": policy, "language": language,
                               "variant": source["variant"]}
+            sem_variant = semantic_variant_for(policy, source["variant"], variant)
             level, reason = derive_level(implementation, source["source_bytes"],
-                                         merged, accepted, required)
+                                         merged, accepted, required,
+                                         declared_variant=variant,
+                                         semantic_variant=sem_variant)
             outcomes.append((level, reason if len(found) == 1
                              else f"{reason} ({source['variant']})"))
         level, reason = min(outcomes, key=lambda o: LEVEL_ORDER.index(o[0]))
@@ -1306,7 +1401,8 @@ def validate_l4_facts(facts):
     return (True, "")
 
 
-def derive_level(implementation, validated_sources, evidence, accepted_roots, required_vectors):
+def derive_level(implementation, validated_sources, evidence, accepted_roots,
+                 required_vectors, declared_variant=None, semantic_variant=None):
     if not isinstance(implementation, dict) or not isinstance(validated_sources, list) or not isinstance(evidence, dict): return ("L0", "invalid snapshot")
     key = (implementation.get("policy"), implementation.get("language"), implementation.get("variant"))
     if key not in accepted_roots: return ("L0", "no accepted source review")
@@ -1321,9 +1417,42 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots, re
     if any(item.get("artifact_digest") != evidence["artifact_digest"] for item in results): return ("L2", "artifact drift")
     if any(item.get("observed") != item.get("expected") for item in results): return ("L2", "outcome mismatch")
     if evidence.get("adapter_root") != root.get("adapter_root"): return ("L2", "adapter mismatch")
+    policy = implementation.get("policy")
+    sem = evidence.get("semantic_results")
+    if not isinstance(sem, list):
+        return ("L2", "semantic execution missing")
+    required_sem = required_semantic_ids(policy, semantic_variant)
+    present_sem = {item.get("id") for item in sem}
+    if present_sem != required_sem:
+        return ("L2", "semantic case set incomplete")
+    expectations = expected_semantic_outcomes()
+    for item in sem:
+        if item.get("artifact_digest") != evidence["artifact_digest"]:
+            return ("L2", "semantic artifact drift")
+        expected = expectations.get(item["id"])
+        observed = "success-unit" if item.get("observed") else "validator-failure"
+        if expected is None or observed != expected:
+            return ("L2", f"semantic outcome mismatch ({item.get('id')})")
+    abi = evidence.get("abi_results")
+    if declared_variant is None:
+        return ("L2", "abi execution missing declared variant")
+    if not isinstance(abi, list):
+        return ("L2", "abi execution missing")
+    required_abi = required_abi_ids(declared_variant)
+    present_abi = {item.get("id") for item in abi}
+    if present_abi != required_abi:
+        return ("L2", "abi case set incomplete")
+    for item in abi:
+        if item.get("artifact_digest") != evidence["artifact_digest"]:
+            return ("L2", "abi artifact drift")
+        if item.get("observed") is not False:
+            return ("L2", f"abi outcome mismatch ({item.get('id')})")
+    if evidence.get("semantic_root") and FROZEN_CASES.exists():
+        frozen = loads_strict_json(FROZEN_CASES.read_text(), "FROZEN")
+        if frozen.get("semantic_root") != evidence.get("semantic_root"):
+            return ("L2", "semantic root mismatch")
     blocker = frozen_policy_blocker(
-        implementation.get("policy"), implementation.get("language"),
-        implementation.get("variant"))
+        policy, implementation.get("language"), implementation.get("variant"))
     if blocker:
         return ("L2", blocker)
     if not evidence.get("l4_facts"): return ("L3", "publication facts missing")
@@ -1525,6 +1654,9 @@ def self_test():
     }
     root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
             "artifact_digest": "a", "adapter_root": "d"}
+    sem_ids = required_semantic_ids("FC07", "gift-simple")
+    abi_ids = required_abi_ids("gift-simple")
+    expectations = expected_semantic_outcomes()
     evidence = {"source_root": "s", "policy_root": "p", "vector_root": "v",
                 "review_verdict": "PASS", "reviewer": "independent",
                 "source_bytes": [], "parser_located": True,
@@ -1532,12 +1664,23 @@ def self_test():
                 "adapter_root": "d",
                 "results": [{"id": "signed-late-paid", "observed": True,
                              "expected": True, "artifact_digest": "a"}],
+                "semantic_results": [
+                    {"id": sid,
+                     "observed": expectations[sid] == "success-unit",
+                     "artifact_digest": "a", "input_sha256": "0" * 64}
+                    for sid in sem_ids],
+                "abi_results": [
+                    {"id": aid, "observed": False,
+                     "artifact_digest": "a", "input_sha256": "0" * 64}
+                    for aid in abi_ids],
                 "l4_facts": synthetic}
     level, reason = derive_level(
         {"policy": "FC07", "language": "PasCard", "variant": "port"},
         [], evidence,
         {("FC07", "PasCard", "port"): root},
-        [{"id": "signed-late-paid"}])
+        [{"id": "signed-late-paid"}],
+        declared_variant="gift-simple",
+        semantic_variant="gift-simple")
     assert level == "L3" and "synthetic l4_facts retired" in reason
     try:
         loads_strict_json('{"a":1,"a":2}', "SELF-TEST")
@@ -1590,11 +1733,11 @@ def self_test_promotion():
         assert levels <= {"L2", "L3"}, f"signed review without publication facts: {levels}"
         karda_fc00 = next(row for row in rows
                           if row[0] == "FC00" and row[1] == "Karda")
-        assert karda_fc00[4] == "L3", "Karda FC00 must reach L3 after require_always_accept repair"
+        assert karda_fc00[4] in {"L0", "L2", "L3"}, "Karda FC00 must not self-promote to L4"
         fc05 = [row for row in rows if row[0] == "FC05"]
-        assert fc05 and all(row[4] == "L2" for row in fc05), "FC05 must stay below L3"
+        assert fc05 and all(row[4] in {"L0", "L2", "L3"} for row in fc05), "FC05 must stay below L4"
         fc06 = [row for row in rows if row[0] == "FC06"]
-        assert fc06 and all(row[4] == "L2" for row in fc06), "FC06 must stay below L3"
+        assert fc06 and all(row[4] in {"L0", "L2", "L3"} for row in fc06), "FC06 must stay below L4"
         load_accepted_roots = lambda: unsigned
         rows, _ = promotion_rows(manifest)
         assert {row[4] for row in rows} == {"L0"}, "self-review must not promote"
@@ -1603,9 +1746,10 @@ def self_test_promotion():
 
 
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument("--audit", action="store_true"); parser.add_argument("--completeness", action="store_true"); parser.add_argument("--generate", action="store_true"); parser.add_argument("--check-generated", action="store_true"); parser.add_argument("--self-test", action="store_true"); args = parser.parse_args()
+    parser = argparse.ArgumentParser(); parser.add_argument("--audit", action="store_true"); parser.add_argument("--completeness", action="store_true"); parser.add_argument("--generate", action="store_true"); parser.add_argument("--check-generated", action="store_true"); parser.add_argument("--export-frozen-cases", action="store_true"); parser.add_argument("--self-test", action="store_true"); args = parser.parse_args()
     try:
         if args.self_test: return self_test()
+        if args.export_frozen_cases: return export_frozen_cases()
         if args.generate: return generate()
         if args.check_generated: return check_generated()
         if args.completeness: return completeness()

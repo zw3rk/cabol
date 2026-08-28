@@ -18,6 +18,19 @@ class CensusTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(CHECKER), *args], cwd=ROOT,
                               text=True, capture_output=True)
 
+    def _semantic_abi(self, policy, semantic_variant, artifact_digest="a"):
+        expectations = law.expected_semantic_outcomes()
+        semantic = [
+            {"id": sid,
+             "observed": expectations[sid] == "success-unit",
+             "artifact_digest": artifact_digest, "input_sha256": "0" * 64}
+            for sid in law.required_semantic_ids(policy, semantic_variant)]
+        abi = [
+            {"id": aid, "observed": False,
+             "artifact_digest": artifact_digest, "input_sha256": "0" * 64}
+            for aid in law.required_abi_ids(semantic_variant)]
+        return semantic, abi
+
     def case(self, case_id):
         return next(c for c in law.CASES if c.id == case_id)
 
@@ -27,7 +40,7 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=144", result.stdout)
+        self.assertIn("inventory=151", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -254,13 +267,17 @@ class CensusTests(unittest.TestCase):
         root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
                 "artifact_digest": "a", "adapter_root": "d"}
         implementation = {"policy": "FC00", "language": "PasCard", "variant": "always-accept"}
+        semantic, abi = self._semantic_abi("FC00", "always-accept")
         evidence = {"source_root": "s", "policy_root": "p", "vector_root": "v",
                     "review_verdict": "PASS", "reviewer": "independent", "source_bytes": [],
                     "parser_located": True, "checker_located": True, "artifact_digest": "a",
-                    "adapter_root": "d", "results": [], "l4_facts": {"publication": "receipt-last"}}
+                    "adapter_root": "d", "results": [], "semantic_results": semantic,
+                    "abi_results": abi, "l4_facts": {"publication": "receipt-last"}}
         level, reason = law.derive_level(
             implementation, [], evidence,
-            {("FC00", "PasCard", "always-accept"): root}, [])
+            {("FC00", "PasCard", "always-accept"): root}, [],
+            declared_variant="always-accept",
+            semantic_variant="always-accept")
         self.assertEqual(level, "L3")
         self.assertIn("invalid l4_facts schema", reason)
         evidence["l4_facts"] = {
@@ -283,7 +300,9 @@ class CensusTests(unittest.TestCase):
         level, reason = law.derive_level(
             implementation, [], evidence,
             {("FC00", "PasCard", "always-accept"): root},
-            [{"id": "x"}])
+            [{"id": "x"}],
+            declared_variant="always-accept",
+            semantic_variant="always-accept")
         self.assertEqual(level, "L3")
         self.assertIn("route not enrolled", reason)
         synthetic_l4 = {
@@ -302,7 +321,9 @@ class CensusTests(unittest.TestCase):
             implementation, [], dict(evidence, l4_facts=synthetic_l4),
             {("FC00", "PasCard", "always-accept"): root},
             [{"id": "x", "observed": True, "expected": True,
-              "artifact_digest": "a"}])
+              "artifact_digest": "a"}],
+            declared_variant="always-accept",
+            semantic_variant="always-accept")
         self.assertEqual(level, "L3")
         self.assertIn("synthetic l4_facts retired", reason)
         merged = law.merge_l4_facts_field({"l4_facts": {"old": True}, "x": 1}, {"new": True})
@@ -314,12 +335,14 @@ class CensusTests(unittest.TestCase):
             law.loads_strict_json('{"l4_facts":1,"l4_facts":2}', "TEST")
         level, reason = law.derive_level(
             {"policy": "FC00", "language": "Karda", "variant": "always-accept"},
-            [], dict(evidence, l4_facts=None),
+            [], dict(evidence, l4_facts=None, semantic_results=[], abi_results=[]),
             {("FC00", "Karda", "always-accept"): root},
             [{"id": "x", "observed": True, "expected": True,
-              "artifact_digest": "a"}])
+              "artifact_digest": "a"}],
+            declared_variant="always-accept",
+            semantic_variant="always-accept")
         self.assertEqual(level, "L2")
-        self.assertIn("threshold surrogate", reason)
+        self.assertIn("semantic", reason)
         manifest_path = law.MANIFEST
         original = manifest_path.read_bytes()
         try:
@@ -356,6 +379,14 @@ class CensusTests(unittest.TestCase):
         finally:
             overlay_path.write_bytes(original_overlay)
             law.REVIEW.write_bytes(original_review)
+
+    def test_semantic_variant_scopes_required_cases(self):
+        claim_ids = law.required_semantic_ids("FC01", "vesting-claim")
+        refund_ids = law.required_semantic_ids("FC01", "vesting-refund")
+        self.assertTrue(claim_ids and refund_ids)
+        self.assertEqual(claim_ids & refund_ids, set())
+        self.assertEqual(law.semantic_variant_for("FC01", "claim"), "vesting-claim")
+        self.assertEqual(law.semantic_variant_for("FC01", "refund"), "vesting-refund")
 
     def test_completeness_honest_demotion(self):
         result = self.run_cli("--completeness")

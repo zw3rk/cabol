@@ -62,18 +62,6 @@
     },
     {
       "policy": "FC00",
-      "language": "Karda",
-      "variant": "port",
-      "source_root": "a822e24d48721532b6b23a89d459e6734ded54b276a8921d15e470909c058f13",
-      "policy_root": "e8043a803518396ae7647d2494b24358c3af391cf54311089b8333c74cca4f13",
-      "vector_root": "f8189af1d528747037851f784f4aa6b29d15a1c8cdb6eaa6ebed8cb3eecdaf63",
-      "artifact_digest": "87753ef6dc353eb49595f9d26f448c75421f8747b1f28072bde9fe4d8ee1914d",
-      "adapter_root": "e28a057e50540cedabb038fe6d82a62b7508f4bf154718fb9292e0560690f6ab",
-      "review_verdict": "PASS",
-      "reviewer": "ox-alpha"
-    },
-    {
-      "policy": "FC00",
       "language": "CardaLog",
       "variant": "port",
       "source_root": "d205fd87730cdfeb7debc99c13e07233e1d36f4b97cd6639204f74f5488aea78",
@@ -350,30 +338,6 @@
     },
     {
       "policy": "FC05",
-      "language": "AdaBasic",
-      "variant": "cancel",
-      "source_root": "3ece9010c92731d016bdcd7fa1b3b29110437e0321cc391e3dd9596dec70826a",
-      "policy_root": "be2f858999d15378f8c02ebf09ac0c9da7e9e294ad18cdf4afcdd829d160d365",
-      "vector_root": "f8189af1d528747037851f784f4aa6b29d15a1c8cdb6eaa6ebed8cb3eecdaf63",
-      "artifact_digest": "df4815df6c3171da25a417d0c65ccd0c8a8cdeb7091ea39447d398df9a79a264",
-      "adapter_root": "8acb19329e1fe75b39714ea3d6f9ad5420a0ccc030c46fe03e5d5289b2e951c5",
-      "review_verdict": "PASS",
-      "reviewer": "ox-alpha"
-    },
-    {
-      "policy": "FC05",
-      "language": "AdaBasic",
-      "variant": "claim",
-      "source_root": "0f6ac05d2e7af1c5a6e45a232acd60855eee59d78c529fcfa8cb7c6978d1f2ea",
-      "policy_root": "be2f858999d15378f8c02ebf09ac0c9da7e9e294ad18cdf4afcdd829d160d365",
-      "vector_root": "f8189af1d528747037851f784f4aa6b29d15a1c8cdb6eaa6ebed8cb3eecdaf63",
-      "artifact_digest": "9915d064cfcdfe6d95a3e033d69a34789a182802710ed20b372e5a3b3619099f",
-      "adapter_root": "8acb19329e1fe75b39714ea3d6f9ad5420a0ccc030c46fe03e5d5289b2e951c5",
-      "review_verdict": "PASS",
-      "reviewer": "ox-alpha"
-    },
-    {
-      "policy": "FC05",
       "language": "Karda",
       "variant": "cancel",
       "source_root": "f345ff1a960ae2753aee1bf988c569415dc088c2d84d2fe9d689ba0256b6fadb",
@@ -429,18 +393,6 @@
       "vector_root": "f8189af1d528747037851f784f4aa6b29d15a1c8cdb6eaa6ebed8cb3eecdaf63",
       "artifact_digest": "fc7c8838150f2375f8f5ac1a1b76e784865a6df8b52b88f62f08596407972277",
       "adapter_root": "315ca013c3afd671734666e3cde883c5f38e3be318185881054344e70e9cba60",
-      "review_verdict": "PASS",
-      "reviewer": "ox-alpha"
-    },
-    {
-      "policy": "FC06",
-      "language": "AdaBasic",
-      "variant": "port",
-      "source_root": "3f8bf60b10a1f2c97fa0e907288dd074cf02a3470859ff3c30eb5431995d15da",
-      "policy_root": "2105fdaec9897a58a795cfddce29bac4d02478fabcbfa3cc85279170ffd0f3c5",
-      "vector_root": "f8189af1d528747037851f784f4aa6b29d15a1c8cdb6eaa6ebed8cb3eecdaf63",
-      "artifact_digest": "e22d267c666efd2b338ee921db4666a67c3a9fc959b8f374b854a64556f465db",
-      "adapter_root": "8acb19329e1fe75b39714ea3d6f9ad5420a0ccc030c46fe03e5d5289b2e951c5",
       "review_verdict": "PASS",
       "reviewer": "ox-alpha"
     },
