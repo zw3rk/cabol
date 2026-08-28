@@ -97,6 +97,17 @@ test-property-pluc: ## Run pluc-required Cardano structural checks
 	@$(MAKE) --no-print-directory test-pluc-parse
 	@echo "Full pluc accept/reject integration remains in test-pluc-integration / test-o3-correctness."
 
+MIDNIGHT_AUDIT_OUT ?= build/midnight-official-audit
+
+.PHONY: midnight-official-audit
+midnight-official-audit: ## Drive official-direct gates with the real pinned zkir CLI (requires CABOL_MIDNIGHT_OFFICIAL_ZKIR)
+ifndef CABOL_MIDNIGHT_OFFICIAL_ZKIR
+	$(error CABOL_MIDNIGHT_OFFICIAL_ZKIR must point at the pinned zkir binary (ledger-8 b355195, crate 2.1.0))
+endif
+	@mkdir -p "$(MIDNIGHT_AUDIT_OUT)"
+	@dune build src/midnight_audit/
+	@dune exec src/midnight_audit/midnight_official_audit.exe -- test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol "$(MIDNIGHT_AUDIT_OUT)" "$(CABOL_MIDNIGHT_OFFICIAL_ZKIR)" || echo "audit exit=$$? (1 = fail-closed, expected while the proof-runner gate is unavailable)"
+
 test-property-midnight: ## Run Midnight artifact/privacy property checks and retain replay files
 	@echo "Running Midnight property profile..."
 	@echo "Writing replay artifacts to $(PROPERTY_REPLAY_DIR)"
@@ -208,23 +219,13 @@ pascard: ## Build the pascard CLI (public_name pascard; also via make install)
 	@echo "Built: _build/default/src/pascard/pascard_main.exe"
 	@echo "Run:   dune exec -- pascard …   |   after 'make install': pascard …"
 
-examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascard CLI
-	@echo "Compiling examples/pascard/..."
+examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascard CLI (v2 only; excludes legacy/)
+	@echo "Compiling examples/pascard/ (v2 product surface)..."
 	@for f in examples/pascard/*.pascard; do \
 		base=$$(basename "$$f"); \
-		case "$$base" in \
-		  c01_deadline_alias.pascard) \
-		    echo "  SKIP (SC-residual: bound by with_sc_fixture, not bare CLI): $$f"; continue;; \
-		esac; \
 		echo "  $$f → /tmp/pascard_ex_$${base}.uplc"; \
-		case "$$base" in \
-		  canonical_threshold_v2.pascard|canonical_claim_v2.pascard) \
-		    dune exec -- pascard compile --language-version 2 "$$f" \
-		      -o "/tmp/pascard_ex_$${base}.uplc" || exit 1;; \
-		  *) \
-		    dune exec -- pascard compile "$$f" \
-		      -o "/tmp/pascard_ex_$${base}.uplc" || exit 1;; \
-		esac; \
+		dune exec -- pascard compile "$$f" \
+		  -o "/tmp/pascard_ex_$${base}.uplc" || exit 1; \
 	done
 	@echo OK
 
@@ -527,7 +528,7 @@ test-blaster-nix: ## Prove Blaster theorems reusing nix-built Lean deps and proo
 	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" REQUIRE_LAKE=1 ./scripts/test_blaster.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" REQUIRE_LAKE=1 ./scripts/test_blaster.sh
 
 test-blaster-smoke-strict: ## Prove the generated Blaster smoke theorem, using nix develop if needed
 	@dune build src/cabol.exe
@@ -538,7 +539,7 @@ test-blaster-smoke-strict-nix: ## Prove strict Blaster smoke selectors reusing n
 	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_smoke_strict.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_smoke_strict.sh
 
 test-blaster-ctf-strict: ## Prove Cardano CTF CABOL defect theorems; set BLASTER_CTF_CASES for focused runs
 	@dune build src/cabol.exe
@@ -549,7 +550,7 @@ test-blaster-ctf-nix: ## Prove CTF defect theorems reusing nix-built Lean deps a
 	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
 test-blaster-ctf-prep-cek-nix: ## Prove CTF cases with local Blaster CEK/proof fast paths
 	@BLASTER_LAKE_REUSE=0 \
@@ -560,6 +561,29 @@ test-blaster-ctf-prep-cek-nix: ## Prove CTF cases with local Blaster CEK/proof f
 test-blaster-ctf-prep-cek-legacy-list-nix: ## Prove CTF cases with legacy DataList CEK prep plus local proof fast paths
 	@BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1 \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
+
+.PHONY: test-blaster-prep-cek-qualification-unit test-blaster-prep-cek-semantics-nix test-blaster-prep-cek-mutation-nix test-blaster-prep-cek-census test-blaster-ctf-prep-cek-matrix-unit test-blaster-ctf-prep-cek-matrix-nix
+
+test-blaster-prep-cek-qualification-unit: ## Check prepared-CEK gate sealing without running Lake
+	@./scripts/test_blaster_prep_cek_structure.sh
+	@./scripts/test_blaster_prep_cek_legacy_profile_unit.sh
+	@./scripts/test_blaster_prep_cek_census_unit.sh
+	@./scripts/test_blaster_prep_cek_mutation_unit.sh
+
+test-blaster-prep-cek-semantics-nix: ## Compare specialized CEK preparation with the pinned upstream CEK
+	@./scripts/run_lake_timeout.sh 6000 -- ./scripts/run_blaster_prep_cek_gate.sh semantics
+
+test-blaster-prep-cek-mutation-nix: ## Require all 13 prepared-CEK semantic mutant families to fail
+	@./scripts/run_lake_timeout.sh 7200 -- ./scripts/run_blaster_prep_cek_gate.sh mutation
+
+test-blaster-prep-cek-census: ## Check exact generated CTF builtins and UPLC term forms without Lake
+	@./scripts/run_lake_timeout.sh 600 -- ./scripts/run_blaster_prep_cek_gate.sh census
+
+test-blaster-ctf-prep-cek-matrix-unit: ## Check all 24 prepared-CEK profiles and caps without running Lake
+	@./scripts/test_blaster_ctf_prep_cek_matrix_unit.sh
+
+test-blaster-ctf-prep-cek-matrix-nix: ## Run the exact bounded 24-case prepared-CEK product matrix
+	@./scripts/run_lake_timeout.sh 43200 -- ./scripts/run_blaster_prep_cek_gate.sh product-matrix
 
 test-blaster-ctf-01-nix: ## Prove CTF-01 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-01-sell-nft \
@@ -671,7 +695,7 @@ test-blaster-ctf-obligations-nix: ## Build CTF Spec/Obligations reusing nix-buil
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
 	 BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
 test-blaster-ctf-optimize: ## Build CTF Blaster only-optimize diagnostics; set BLASTER_CTF_CASES/WORKDIR for focused runs
 	@dune build src/cabol.exe
@@ -683,7 +707,7 @@ test-blaster-ctf-optimize-nix: ## Build CTF only-optimize diagnostics reusing ni
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
 	 BLASTER_CTF_TARGETS=CabolBlaster.Optimize \
-	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" BLASTER_NIX_PROOF_TOOLS="$$TOOLS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
 test-blaster-ctf-driver: ## Validate Cardano CTF strict driver controls without Lake
 	@./scripts/test_blaster_ctf_strict_driver.sh
@@ -729,7 +753,12 @@ blaster-status: ## Regenerate machine-derived lode/BLASTER_STATUS.{json,md}
 	@python3 ./scripts/blaster_status.py --write
 
 test-blaster-status: ## Status registry + anti-fake-close + vacuity + drift
+	@$(MAKE) --no-print-directory test-blaster-evidence-freshness
 	@./scripts/test_blaster_status.sh
+
+.PHONY: test-blaster-evidence-freshness
+test-blaster-evidence-freshness: ## Verify proof-log provenance sealing and stale-source rejection
+	@timeout 120 python3 ./scripts/test_blaster_evidence_freshness.py
 
 test-blaster-universal-lift-rebuild: ## Durable UniversalLift rebuild for residual banks (U1); pass BANKS="01 04" for subset
 	@dune build src/cabol.exe
@@ -787,10 +816,9 @@ compare-ctf06-aiken: ## Compare CABOL CTF-06 UPLC metrics against upstream Aiken
 test-compare-ctf06-aiken: ## Validate the CTF-06 CABOL/Aiken comparison helper
 	@./scripts/test_compare_ctf06_aiken.sh
 
-test-lsp: ## Run LSP regression tests (via dune @runtest)
+test-lsp: ## Run the focused LSP regression tests
 	@echo "Running LSP regression tests..."
-	@dune build @runtest --force 2>&1 | grep -E "^Ran:|FAIL|Errors:|test_(diagnostics_parity|compile_helper|inlay_hints|rename|semantic_tokens|code_actions|pretty_sourcemap|workspace_symbols|settings_toggle)" | head -40 || true
-	@echo "(run \`dune build @runtest --force\` for the full output)"
+	@dune build @test/lsp/runtest --force
 
 bench: ## 📊 Run pluc integration scenarios + print a cost table (with baseline diff)
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi

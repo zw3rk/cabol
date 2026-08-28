@@ -1,10 +1,10 @@
 open OUnit2
 open Cabol_karda
 
-module M = Karda.Output_mask_residual
+module M = Output_mask_residual
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
+module I = Array_ir
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Cps = Cabol_cps.Cps_ast
@@ -377,10 +377,10 @@ let test_full_value_reference_and_lovelace_projection _ =
     | Error error -> assert_failure (M.string_of_error error)
   in
   let paid =
-    match List.find_opt (fun binding -> binding.Karda.Reference.name = "paid")
-            result.Karda.Reference.bindings with
-    | Some { Karda.Reference.value =
-               Karda.Reference.Scalar (Karda.Reference.Value value); _ } ->
+    match List.find_opt (fun binding -> binding.Reference.name = "paid")
+            result.Reference.bindings with
+    | Some { Reference.value =
+               Reference.Scalar (Reference.Value value); _ } ->
         value
     | _ -> assert_failure "full reference plan did not produce paid Value"
   in
@@ -487,7 +487,7 @@ let test_source_map_and_source_content _ =
         [ "\"file\": \"examples/karda/k3c-output-mask.karda.uplc\"";
           "\"sources\": [\"examples/karda/k3c-output-mask.karda\"]";
           "\"names\": [\"PROGRAM\"";
-          "\"mappings\": \"uB,HAAAC" ];
+          "\"mappings\": \"yB,LAAAC" ];
       List.iter
         (fun name ->
           assert_bool ("source map leaked binding " ^ name)

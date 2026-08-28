@@ -1138,12 +1138,11 @@ val official_fake_tool_lifecycle_disabled_json :
         [> `Bool of bool | `Int of int | `List of 'a list | `String of string
         ])
        list ]
+val official_proof_tool_default_compile_command : string
 val official_proof_tool_compile_command :
+  template:string ->
   tool_command:string ->
-  text_zkir:string ->
-  source_map:string ->
-  midnight_abi:string ->
-  binary_zkir:string -> prover_key:string -> verifier_key:string -> string
+  text_zkir:string -> prover_key:string -> verifier_key:string -> string
 val json_append : 'a list -> ([> `Assoc of 'a list ] as 'b) -> 'b
 val official_external_artifact_check_json :
   output_dir:string ->

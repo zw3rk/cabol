@@ -37,7 +37,12 @@ let test_pascard _ =
   let module E = Cabol_pascard.Flagship_envelope in
   let module P = Cabol_pascard.Pascard in
   let fc03_source = E.fc03_source in
-  ignore (get_string_result "PasCard FC03 normal parse" (P.Parse.of_string fc03_source));
+  (match Cabol_pascard.Canonical_v2.parse ~filename:"FC03.pascard" fc03_source with
+   | Ok _ -> ()
+   | Error error ->
+       assert_failure
+         ("PasCard FC03 v2 parse: "
+         ^ Cabol_pascard.Surface_bridge.error_to_string error));
   let fc03_accept_data =
     pascard_context ~redeemer:0 ~signatories:[ "a1"; "a2" ]
       ~validity_lower:0 ~outputs:[]
@@ -81,7 +86,7 @@ let test_pascard _ =
         assert_equal ~msg:("PasCard FC03 " ^ scenario ^ " expected") expected
           report.expected;
         assert_bool ("PasCard FC03 " ^ scenario ^ " agreement") report.agreement;
-        assert_equal "normal-parser-ast-lower" report.route;
+        assert_equal "canonical-v2-menhir" report.route;
         assert_equal "residual" report.residual_mode;
         assert_equal "[RESIDUAL-SC]" report.residual_stamp;
         assert_bool ("PasCard FC03 " ^ scenario ^ " fingerprint")
@@ -412,7 +417,7 @@ let karda_fc05_source =
   ^ "require[\"vault action unauthorized\"] authorized"
 
 let test_karda _ =
-  let module L03 = Cabol_karda.Karda.Fc03_live in
+  let module L03 = Cabol_karda.Fc03_live in
   let fc03_plan = get_result "Karda FC03 lower_source" L03.string_of_error
       (L03.lower_source ~path:"family_fc03.karda" ~guard_id:"fc03-live-signers"
          ~maximum:(Z.of_int 8) karda_fc03_source)
@@ -432,7 +437,7 @@ let test_karda _ =
        (karda_context ~datum:None ~action_tag:(U.I Z.zero) ~outputs:[]
           ~signers:[ karda_signer "alice" ] ~validity_from:0));
 
-  let module L05 = Cabol_karda.Karda.Fc05_live in
+  let module L05 = Cabol_karda.Fc05_live in
   let specialization =
     { L05.beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string "fc05-live-beneficiary";
       custodian = Cabol_kernel.Types.Pub_key_hash.of_string "fc05-live-custodian";

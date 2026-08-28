@@ -45,30 +45,7 @@ open Cabol_backend
 
 (** {1 Lexing helpers} *)
 
-let is_ident_start c =
-  (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
-
-let is_ident_rest c = is_ident_start c || (c >= '0' && c <= '9')
-
 let is_digit c = c >= '0' && c <= '9'
-
-let is_valid_ident (s : string) : bool =
-  String.length s > 0
-  && is_ident_start s.[0]
-  &&
-  let n = String.length s in
-  let rec loop i = i >= n || (is_ident_rest s.[i] && loop (i + 1)) in
-  loop 1
-
-(** [index_of_opt x xs]: 0-based index of the first occurrence of [x] in [xs],
-    or [None]. (Local [List.index_of_opt] is not available in this OCaml base.) *)
-let index_of_opt (x : string) (xs : string list) : int option =
-  let rec loop i = function
-    | [] -> None
-    | y :: _ when String.equal x y -> Some i
-    | _ :: rest -> loop (i + 1) rest
-  in
-  loop 0 xs
 
 (** Parse a non-negative integer literal: all digits, in [int] range.
     [None] when empty, signed, non-digit, or out of range. *)
@@ -1208,14 +1185,45 @@ let compile_without_header ?(name = "Karda-surface-residual")
                ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
                ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
                ?digest ~signers:legs.Family_policy.authorized ()
+       | Some legs when legs.Family_policy.deadline_datum ->
+           compile_datum_deadline_legs ~path
+             ~residual_mode:
+               (Option.value ~default:Backend_artifacts.Residual residual_mode)
+             {
+               signers = legs.Family_policy.authorized;
+               valid = None;
+               paid = None;
+               signer_count = None;
+               redeemer_message = None;
+               redeemer_sha256 = None;
+               valid_from_datum = true;
+               mint_one = None;
+               authority = None;
+               vacuous = false;
+               mode = None;
+             }
        | Some legs ->
            let signers = legs.Family_policy.authorized in
            let deadline = legs.Family_policy.deadline in
-           if legs.Family_policy.threshold = List.length signers then
-             (* Every authorized key must sign: that is signer membership, and
-                the shared leg builder states it directly. *)
+           let paid = legs.Family_policy.paid in
+           let residual_mode =
+             Option.value ~default:Backend_artifacts.Residual residual_mode
+           in
+           if signers = [] && deadline <> None && paid = None then
+             (match deadline with
+              | Some slot ->
+                  Residual_sc_pred.compile_validity_lower_ok ~residual_mode
+                    ~deadline:slot ()
+              | None -> assert false)
+           else if signers = [] && deadline = None && paid <> None then
+             (match paid with
+              | Some (addr, need) ->
+                  Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr
+                    ~need ()
+              | None -> assert false)
+           else if legs.Family_policy.threshold = List.length signers then
              Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
-               ?deadline ()
+               ?deadline ?paid ()
            else
              (* A genuine N-of-M threshold cannot be conjoined with a validity
                 bound by the shared builders, so decline rather than drop the

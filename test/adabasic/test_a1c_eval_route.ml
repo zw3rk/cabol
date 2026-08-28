@@ -212,7 +212,7 @@ end
 let test_cli_eval_signer _ =
   let status, out, err =
     Cli.run_on_source
-      [ "eval"; "--tx-signer"; teaching_beneficiary_hex; "--tx-validity-lower"; "2000" ]
+      [ "eval"; "--tx-signer"; teaching_beneficiary_hex ]
       fc01_cli_src
   in
   assert_bool
@@ -229,7 +229,7 @@ let test_cli_eval_signer_absent _ =
 let test_cli_eval_time _ =
   let status_ok, out_ok, _ =
     Cli.run_on_source
-      [ "eval"; "--tx-signer"; teaching_beneficiary_hex; "--tx-validity-lower"; "2000" ]
+      [ "eval"; "--tx-validity-lower"; "2000" ]
       fc01_cli_src
   in
   assert_bool
@@ -237,7 +237,7 @@ let test_cli_eval_time _ =
     (status_ok = 0 && includes out_ok "eval: accept");
   let status_no, out_no, _ =
     Cli.run_on_source
-      [ "eval"; "--tx-signer"; teaching_beneficiary_hex; "--tx-validity-lower"; "500" ]
+      [ "eval"; "--tx-validity-lower"; "500" ]
       fc01_cli_src
   in
   assert_bool

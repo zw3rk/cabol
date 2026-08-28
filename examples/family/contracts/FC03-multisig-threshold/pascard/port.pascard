@@ -1,4 +1,8 @@
-# FC03 multisig threshold residual SC
-program FamilyMultisigThreshold
-require-tx-signer-count 2 a1 a2 a3
-accept
+program FamilyMultisigThreshold;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet = set(a1, a2, a3);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
+  accept
+end.

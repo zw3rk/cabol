@@ -667,9 +667,7 @@ val compile_program :
   Ast.program ->
   Cabol_backend.Compile.compile_outcome
 
-(** Parse line-oriented source then [compile_program].
-
-    Parse failure → [artifacts = None] + [PC-PARSE] Error diagnostic. *)
+(** Parse source then compile via grammar-first public route. *)
 val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
@@ -977,6 +975,8 @@ val eval_surface_recursive_sum :
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 PASC-5 artifacts (cost report + blueprint)} *)
+
+val pluc_costs : string -> (int * int) option
 
 (** Compact JSON cost report from a compile outcome.
 

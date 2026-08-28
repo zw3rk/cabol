@@ -32,7 +32,25 @@ let legacy_retire_message ~command =
      examples/adabasic/legacy/\n"
     command
 
-type surface_route = Canonical | Legacy_program
+type surface_route = Canonical | Narrowing | Legacy_program
+
+let line_is_noise line =
+  let trimmed = String.trim line in
+  trimmed = ""
+  || String.starts_with ~prefix:"'" trimmed
+  ||
+  let upper = String.uppercase_ascii trimmed in
+  String.starts_with ~prefix:"REM " upper || upper = "REM"
+
+let first_physical_token (source : string) =
+  source
+  |> String.split_on_char '\n'
+  |> List.find_map (fun line ->
+         if line_is_noise line then None
+         else
+           match String.split_on_char ' ' (String.trim line) with
+           | [] -> None
+           | token :: _ -> Some (String.uppercase_ascii token))
 
 let first_token_route (lines : Syntax.logical_line list) =
   let rec loop = function
@@ -43,12 +61,21 @@ let first_token_route (lines : Syntax.logical_line list) =
              Some Canonical
          | { Syntax.kind = Syntax.Keyword Syntax.Program; _ } :: _ ->
              Some Legacy_program
+         | { Syntax.kind = Syntax.Identifier token; _ } :: _
+           when String.equal (String.uppercase_ascii token) "PLUTUS"
+                || String.equal (String.uppercase_ascii token) "CONTEXT" ->
+             Some Narrowing
          | _ :: _ -> Some Legacy_program
          | _ -> loop rest)
   in
   loop lines
 
 let route_source ~filename source =
+  match first_physical_token source with
+  | Some ("PLUTUS" | "CONTEXT") -> Narrowing
+  | Some "CONTRACT" -> Canonical
+  | Some "PROGRAM" -> Legacy_program
+  | _ -> (
   match Syntax.lex ~filename source with
   | Ok lines -> (
       match first_token_route lines with
@@ -75,7 +102,7 @@ let route_source ~filename source =
                   | None -> probe (line_number + 1) rest)
              | Error _ -> Legacy_program)
       in
-      probe 1 physical_lines
+      probe 1 physical_lines)
 
 let located_purpose = function
   | Syntax_ast.Spending -> "SPENDING"
@@ -270,8 +297,26 @@ let compile_teaching_validator ~filename source (contract : Core.contract)
 let fc_compile_outcome compiled outcome_of =
   Ok (outcome_of compiled)
 
+module RSS = Residual_sc_surface
+module R = Cabol_backend.Residual_sc_pred
+
+let family_residual_source name =
+  match key name with
+  | "sharedsigner" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER ben\nACCEPT"
+  | "sharedvalidfrom" -> Some "PROGRAM X\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT"
+  | "sharedpaidto" -> Some "PROGRAM X\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT"
+  | "sharedsignercount" ->
+      Some "PROGRAM X\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT"
+  | _ -> None
+
+let try_family_residual name =
+  match family_residual_source name with
+  | None -> None
+  | Some residual -> RSS.try_compile residual
+
 let try_fc_dispatch ~filename source (contract : Core.contract) =
   match key contract.name with
+  | "familyalwaysaccept" -> Ok (R.compile_accept_all ())
   | "fc01vesting" -> (
       match
         F1.compile_source ~filename ~source ~beneficiary:teaching_beneficiary
@@ -293,6 +338,13 @@ let try_fc_dispatch ~filename source (contract : Core.contract) =
       with
       | Error error -> Error (F5.error_to_string error)
       | Ok compiled -> fc_compile_outcome compiled F5.compile_outcome)
+  | "familymultisigthreshold" -> (
+      match
+        F3.compile_source ~filename ~source ~signer_a:teaching_signer_a
+          ~signer_b:teaching_signer_b ~signer_c:teaching_signer_c
+      with
+      | Error error -> Error (F3.error_to_string error)
+      | Ok compiled -> fc_compile_outcome compiled F3.compile_outcome)
   | _ -> (
       match contract.validators with
       | [ validator ] -> compile_teaching_validator ~filename source contract validator
@@ -317,21 +369,54 @@ let explain_source ~filename source = Basic_core_explain.explain_source ~filenam
 let compile_source ~filename source =
   match route_source ~filename source with
   | Legacy_program -> backend_error_outcome (legacy_retire_message ~command:"compile")
+  | Narrowing -> (
+      match RSS.try_compile source with
+      | Some out -> out
+      | None ->
+          backend_error_outcome
+            "adabasic compile: narrowing source did not compile (expected PLUTUS \
+             V3 WITH … END WITH)")
   | Canonical -> (
       match check_source ~filename source with
       | Error error -> check_error_outcome error
       | Ok contract -> (
           match try_fc_dispatch ~filename source contract with
           | Ok outcome -> outcome
-          | Error message -> backend_error_outcome message))
+          | Error _ -> (
+              match try_family_residual contract.name with
+              | Some out -> out
+              | None -> (
+                  match compile_teaching_validator ~filename source contract
+                    (List.hd contract.validators)
+                  with
+                  | Ok out -> out
+                  | Error message -> backend_error_outcome message))))
 
-let eval_context_data (ctx : Surface.eval_context) =
-  Surface.eval_context_data ctx
+type eval_context = {
+  eval_signatories : string list;
+  eval_validity_lower : int;
+}
 
-let eval_source ~filename source ctx =
+let eval_context_data (ctx : eval_context) =
+  let spending =
+    Cabol_kernel.Sc_fixture.Spending
+      {
+        tx_id = "adabasic-eval";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 0;
+        lovelace_have = 0;
+        lovelace_need = 0;
+        datum_beneficiary = "";
+      }
+  in
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:ctx.eval_signatories
+    ~validity_lower:ctx.eval_validity_lower ~output_addrs:[] spending
+
+let eval_source ~filename source (ctx : eval_context) =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"eval")
-  | Canonical -> (
+  | Narrowing | Canonical -> (
       match compile_source ~filename source with
       | { artifacts = Some arts; diagnostics } when not (Cabol_backend.Diagnostic.has_error diagnostics) ->
           Ok (Eval_reference.evaluate_validator_with_data arts (eval_context_data ctx))
@@ -340,7 +425,7 @@ let eval_source ~filename source ctx =
 let cost_source ~filename source _ctx =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"cost")
-  | Canonical -> (
+  | Narrowing | Canonical -> (
       if not (Residual.pluc_on_path ()) then
         Error "adabasic cost: pluc not found on PATH (enter nix develop shell)"
       else

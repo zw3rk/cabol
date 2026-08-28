@@ -1,8 +1,16 @@
-% W9-002 vault Stage S3 residual SC composite claim (product residual).
-% Multi-leg residual SC facts → ONE residual UPLC (compile_vault_s3_claim).
-% CLI stamp: [RESIDUAL-SC]
+% FC05 claim — typed family port (marker: fc05_claim).
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred beneficiary(payment_key_hash::in) is semidet.
+pred tx_validity_lower(integer::out) is semidet.
+pred tx_output(payment_key_hash::out, integer::out) is nondet.
+pred fc05_claim(integer::out, integer::out) is semidet.
 
-tx_signed_by(ben).
-tx_lower_bound(1000).
-tx_paid_to(ben, 40).
-:- residual_sc.
+beneficiary(ben).
+
+fc05_claim(Paid, Lower) :-
+  beneficiary(Ben),
+  tx_signatory(Ben),
+  sum(tx_output(Ben, Amount), Amount, Paid),
+  Paid >= 40,
+  tx_validity_lower(Lower),
+  Lower >= 1000.

@@ -450,6 +450,126 @@ let replace_all ~needle ~replacement text =
     scan 0;
     Buffer.contents buffer
 
+(* ------------------------------------------------------------------ *)
+(* Contained argv runner.  Its functional core is injected by dune and the
+   operation record below is the only installed production instantiation. *)
+
+module Contained_operations = struct
+  let message = function
+    | Cabol_common.Secure_os.Invalid_input { operation; detail }
+    | Cabol_common.Secure_os.Unexpected_error { operation; detail } ->
+        operation ^ ": " ^ detail
+    | Cabol_common.Secure_os.System_error { operation; path; cause } ->
+        Printf.sprintf "%s(%s): %s" operation path (Unix.error_message cause)
+
+  let monotonic_seconds () =
+    Result.map_error message (Cabol_common.Secure_os.monotonic_seconds ())
+
+  let realpath path =
+    try Ok (Unix.realpath path) with Unix.Unix_error (error, _, _) -> Error error
+
+  let stat path =
+    try Ok (Unix.stat path) with Unix.Unix_error (error, _, _) -> Error error
+
+  let executable path =
+    try Unix.access path [Unix.X_OK]; Ok true with
+    | Unix.Unix_error (error, _, _) -> Error error
+
+  let pipe () =
+    try Ok (Unix.pipe ()) with exn -> Error (exception_message exn)
+
+  let set_close_on_exec descriptor =
+    try Unix.set_close_on_exec descriptor; Ok ()
+    with exn -> Error (exception_message exn)
+
+  let set_nonblock descriptor =
+    try Unix.set_nonblock descriptor; Ok ()
+    with exn -> Error (exception_message exn)
+
+  let close descriptor =
+    try Unix.close descriptor; Ok () with exn -> Error (exception_message exn)
+
+  let spawn (request : Pluc_process_contained_core.spawn_request) =
+    let secure_request : Cabol_common.Secure_os.spawn_request =
+      { program=request.resolved_program; cwd=request.cwd;
+        argv=request.argv; environment=request.environment;
+        close_descriptors=request.close_descriptors;
+        stdout_descriptor=request.stdout_descriptor;
+        stderr_descriptor=request.stderr_descriptor;
+        dev_null_stdin=(request.stdin_policy = Pluc_process_contained_core.Dev_null_stdin) }
+    in
+    match Cabol_common.Secure_os.spawn_session secure_request with
+    | Ok pid -> Ok pid
+    | Error (Cabol_common.Secure_os.System_error { cause=Unix.ENOENT; _ }) -> Error `Missing
+    | Error (Cabol_common.Secure_os.System_error { cause=(Unix.EACCES | Unix.EPERM); _ }) ->
+        Error `Permission
+    | Error (Cabol_common.Secure_os.System_error { cause=Unix.ENOEXEC; _ }) -> Error `Format
+    | Error error -> Error (`Other (message error))
+
+  let select descriptors timeout =
+    try let ready, _, _ = Unix.select descriptors [] [] timeout in Ok ready with
+    | Unix.Unix_error (Unix.EINTR, _, _) -> Ok []
+    | exn -> Error (exception_message exn)
+
+  let read descriptor buffer offset length =
+    try Ok (Unix.read descriptor buffer offset length) with
+    | Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) -> Error `Again
+    | Unix.Unix_error (Unix.EINTR, _, _) -> Error `Again
+    | exn -> Error (`Error (exception_message exn))
+
+  let wait_nohang_no_reap pid =
+    match Cabol_common.Secure_os.wait_nohang_no_reap pid with
+    | Ok Cabol_common.Secure_os.Running -> Ok Pluc_process_contained_core.Wait_running
+    | Ok (Cabol_common.Secure_os.Exited code) ->
+        Ok (Pluc_process_contained_core.Wait_exited code)
+    | Ok (Cabol_common.Secure_os.Signaled signal) ->
+        Ok (Pluc_process_contained_core.Wait_signaled signal)
+    | Error error -> Error (message error)
+
+  let group_other_count group excluded =
+    Result.map_error message
+      (Cabol_common.Secure_os.group_other_count group excluded)
+
+  let signal_group group signal =
+    try Unix.kill (-group) signal; Ok () with
+    | Unix.Unix_error (Unix.ESRCH, _, _) -> Ok ()
+    | Unix.Unix_error (Unix.EPERM, _, _) as exn ->
+        (* Darwin can return EPERM instead of ESRCH for a process group whose
+           leader is becoming a zombie and which has no other member.  Give
+           that observation a short bound in which to become stable, then
+           accept EPERM only after both facts are proved.  A live or populated
+           group still reports the signal failure to the cleanup core. *)
+        let rec prove_gone remaining =
+          match Cabol_common.Secure_os.wait_nohang_no_reap group,
+                Cabol_common.Secure_os.group_other_count group group with
+          | Ok (Cabol_common.Secure_os.Exited _
+               | Cabol_common.Secure_os.Signaled _), Ok 0 -> true
+          | _ when remaining > 0 ->
+              (try ignore (Unix.select [] [] [] 0.001) with
+               | Unix.Unix_error (Unix.EINTR, _, _) -> ());
+              prove_gone (remaining - 1)
+          | _ -> false
+        in
+        if prove_gone 10 then Ok () else Error (exception_message exn)
+    | exn -> Error (exception_message exn)
+
+  let reap pid =
+    let rec wait () =
+      try Ok (Unix.waitpid [] pid) with
+      | Unix.Unix_error (Unix.EINTR, _, _) -> wait ()
+      | exn -> Error (exception_message exn)
+    in
+    wait ()
+
+  let operations : Pluc_process_contained_core.operations =
+    { monotonic_seconds; realpath; stat; executable; pipe; set_close_on_exec;
+      set_nonblock; close; spawn; select; read; wait_nohang_no_reap;
+      group_other_count; signal_group; reap }
+end
+
+module Contained = Pluc_process_contained_core.Make (Contained_operations)
+include Contained
+
 let data_constant context =
   (* [Uplc_pp.pp_constant] is the canonical CABOL rendering.  pluc 0.2.0
      spells the five Data constructors with initial capitals, so normalize

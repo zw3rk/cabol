@@ -8,11 +8,11 @@ Declared implementation levels are derived from recorded evidence, not asserted:
 
 ## Inventory
 
-- Shared corpus (canonical family ports + cross-language shared examples): PasCard 18, AdaBasic 18, Karda 18, CardaLog 18. These must be equal; the checker fails on drift.
-- Language showcases (native demos, legitimately unequal): PasCard 37, AdaBasic 10, Karda 2, CardaLog 5.
-- Frontend sources total: 126.
-- CABOL references: 8; Aiken references: 15; total source rows: 134.
-- Equality groups: 7; implementations: 36; cells: 32.
+- Shared corpus (canonical family ports + cross-language shared examples): PasCard 15, AdaBasic 15, Karda 15, CardaLog 15. These must be equal; the checker fails on drift.
+- Language showcases (native demos, legitimately unequal): PasCard 44, AdaBasic 15, Karda 5, CardaLog 12.
+- Frontend sources total: 60.
+- CABOL references: 8; Aiken references: 15; total source rows: 144.
+- Equality groups: 0; implementations: 36; cells: 32.
 
 ## Semantic kernel
 

@@ -1,4 +1,6 @@
-# FC01 vesting refund residual SC
-program FamilyVestingRefund
-require-tx-signed-by cust
-accept
+program FamilyVestingRefund;
+params Context
+begin
+  require Context.Tx.SignedBy(cust);
+  accept
+end.

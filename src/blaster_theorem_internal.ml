@@ -2065,13 +2065,10 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       (* Validity-range nested Constr spine when theorem mentions range
          bounds (ctf-02). Matches cabolFinite{Lower,Upper}Bound*FromData. *)
       let validity_range_split =
-        let range_facts =
+        let range_source_facts =
           source_fact_names (fun hypothesis ->
               string_contains ~needle:"cabolValidityRange" hypothesis
               || string_contains ~needle:"txInfoValidRange" hypothesis)
-          @ valid_fact_names (fun guard ->
-                string_contains ~needle:"cabolValidTxRange" guard
-                || string_contains ~needle:"txInfoValidRange" guard)
           |> List.sort_uniq String.compare
         in
         let source_uses_range =
@@ -2080,14 +2077,55 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               string_contains ~needle:"cabolValidityRange" hypothesis)
             source_hypotheses
         in
-        if (not source_uses_range) || range_facts = [] then
+        if (not source_uses_range) || range_source_facts = [] then
           ""
         else
-          let fact_names = String.concat " " range_facts in
-          let simp = Printf.sprintf "try simp at %s ⊢" fact_names in
+          let fact_names = String.concat " " range_source_facts in
+          let source_mentions needle =
+            List.exists
+              (fun hypothesis -> string_contains ~needle hypothesis)
+              source_hypotheses
+          in
+          let simp_defs =
+            [ ("cabolValidityRangeStartBefore", "cabolValidityRangeStartBefore");
+              ("cabolValidityRangeStartAfter", "cabolValidityRangeStartAfter");
+              ("cabolValidityRangeEndBefore", "cabolValidityRangeEndBefore");
+              ("cabolValidityRangeEndAfter", "cabolValidityRangeEndAfter") ]
+            |> List.filter_map (fun (needle, definition) ->
+                 if source_mentions needle then Some definition else None)
+            |> fun definitions ->
+            definitions
+            @ (if source_mentions "cabolValidityRangeStart" then
+                 [ "cabolFiniteLowerBoundStartFromData" ]
+               else [])
+            @ (if source_mentions "cabolValidityRangeEnd" then
+                 [ "cabolFiniteUpperBoundEndFromData" ]
+               else [])
+            |> String.concat ", "
+          in
+          let cases value names =
+            Printf.sprintf
+              "  all_goals\n    try cases %s\n    try contradiction\n%s"
+              value
+              names
+          in
           Printf.sprintf
-            "  all_goals\n    try cases txInfoValidRange <;>\n      %s\n    try contradiction\n    try rename_i rangeTag rangeFields\n  all_goals\n    try cases rangeFields <;>\n      %s\n    try contradiction\n    try rename_i rangeLower rangeFieldRest\n  all_goals\n    try cases rangeFieldRest <;>\n      %s\n    try contradiction\n    try rename_i rangeUpper rangeFieldRest1\n  all_goals\n    try cases rangeLower <;>\n      %s\n    try contradiction\n    try rename_i rangeLowerTag rangeLowerFields\n  all_goals\n    try cases rangeLowerFields <;>\n      %s\n    try contradiction\n    try rename_i rangeLowerExt rangeLowerRest\n  all_goals\n    try cases rangeLowerExt <;>\n      %s\n    try contradiction\n    try rename_i rangeLowerExtTag rangeLowerExtFields\n  all_goals\n    try cases rangeLowerExtFields <;>\n      %s\n    try contradiction\n    try rename_i rangeLowerStart rangeLowerExtRest\n  all_goals\n    try cases rangeLowerStart <;>\n      %s\n    try contradiction\n  all_goals\n    try cases rangeUpper <;>\n      %s\n    try contradiction\n    try rename_i rangeUpperTag rangeUpperFields\n  all_goals\n    try cases rangeUpperFields <;>\n      %s\n    try contradiction\n    try rename_i rangeUpperExt rangeUpperRest\n  all_goals\n    try cases rangeUpperExt <;>\n      %s\n    try contradiction\n    try rename_i rangeUpperExtTag rangeUpperExtFields\n  all_goals\n    try cases rangeUpperExtFields <;>\n      %s\n    try contradiction\n    try rename_i rangeUpperEnd rangeUpperExtRest\n  all_goals\n    try cases rangeUpperEnd <;>\n      %s\n    try contradiction\n"
-            simp simp simp simp simp simp simp simp simp simp simp simp simp
+            "%s%s%s%s%s%s%s%s%s%s%s%s%s  all_goals\n    try simp [%s] at %s\n"
+            (cases "txInfoValidRange" "    try rename_i rangeTag rangeFields\n")
+            (cases "rangeFields" "    try rename_i rangeLower rangeFieldRest\n")
+            (cases "rangeFieldRest" "    try rename_i rangeUpper rangeFieldRest1\n")
+            (cases "rangeLower" "    try rename_i rangeLowerTag rangeLowerFields\n")
+            (cases "rangeLowerFields" "    try rename_i rangeLowerExt rangeLowerRest\n")
+            (cases "rangeLowerExt" "    try rename_i rangeLowerExtTag rangeLowerExtFields\n")
+            (cases "rangeLowerExtFields" "    try rename_i rangeLowerStart rangeLowerExtRest\n")
+            (cases "rangeLowerStart" "")
+            (cases "rangeUpper" "    try rename_i rangeUpperTag rangeUpperFields\n")
+            (cases "rangeUpperFields" "    try rename_i rangeUpperExt rangeUpperRest\n")
+            (cases "rangeUpperExt" "    try rename_i rangeUpperExtTag rangeUpperExtFields\n")
+            (cases "rangeUpperExtFields" "    try rename_i rangeUpperEnd rangeUpperExtRest\n")
+            (cases "rangeUpperEnd" "")
+            simp_defs
+            fact_names
       in
       (* Signatory list spine when theorem uses SIGNED BY / TxSignedBy*.
          Bounded contains walks a concrete List PubKeyHash. *)
@@ -2110,30 +2148,42 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         if (not source_uses_signed_by) || signatory_facts = [] then
           ""
         else
-          let fact_names = String.concat " " signatory_facts in
+          let source_signatory_facts =
+            source_fact_names (fun hypothesis ->
+                string_contains ~needle:"cabolTxSignedBy" hypothesis
+                || string_contains ~needle:"txInfoSignatories" hypothesis)
+            |> List.sort_uniq String.compare
+          in
+          let fact_names = String.concat " " source_signatory_facts in
           let split_count =
             match signatories_occurs_bound program with
             | Some n when n > 0 -> min n 2
             | _ -> 1
           in
+          let simp indent =
+            Printf.sprintf
+              "%stry simp [cabolTxSignedByBounded, cabolDataListContainsBounded, cabolBoolHolds, CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData] at %s\n"
+              indent
+              fact_names
+          in
           let rec list_split index list_name =
             if index >= split_count then
               Printf.sprintf
-                "  all_goals\n    try cases %s <;>\n      try simp [cabolDataListContainsBounded, CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData] at %s ⊢\n"
+                "  all_goals\n    try rcases %s with _ | ⟨_, _⟩\n"
                 list_name
-                fact_names
             else
               let head_name = Printf.sprintf "sig%d" index in
               let rest_name = Printf.sprintf "sigRest%d" index in
               Printf.sprintf
-                "  all_goals\n    try cases %s <;>\n      try simp [cabolDataListContainsBounded, CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData] at %s ⊢\n    try contradiction\n    try rename_i %s %s\n%s"
+                "  all_goals\n    try rcases %s with _ | ⟨%s, %s⟩\n%s"
                 list_name
-                fact_names
                 head_name
                 rest_name
                 (list_split (index + 1) rest_name)
           in
           list_split 0 "txInfoSignatories"
+          ^ "  all_goals\n"
+          ^ simp "    "
       in
       (* Redeemer Constr-0 shape even when no redeemer field is named in
          source hyps (ctf-02 FILLER-only redeemer). *)

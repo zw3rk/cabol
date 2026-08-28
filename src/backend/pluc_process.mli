@@ -152,3 +152,41 @@ val data_constant : Cabol_uplc.Uplc_ast.data -> string
 
 (** Shared needle/replacement text helper. *)
 val replace_all : needle:string -> replacement:string -> string -> string
+
+(** {b Contained argv execution}.  The program is resolved from the supplied
+    environment and cwd before the shell-free spawn.  Stdout and stderr are
+    captured separately under one combined byte limit.  This trusted-tool
+    seam does not make executable-path identity atomic against concurrent
+    same-uid replacement.  A payload that creates a new session can escape
+    the normal process-group cleanup and is outside this containment claim. *)
+type stdin_policy = Inherit_stdin | Dev_null_stdin
+type contained_status = Exited of int | Signaled of int
+type contained_result = {
+  status : contained_status;
+  stdout : bytes;
+  stderr : bytes;
+}
+
+type contained_failure_kind =
+  | Invalid_request
+  | Program_missing
+  | Program_not_executable
+  | Program_format
+  | Spawn_failed
+  | Timed_out
+  | Output_limit
+  | Supervision_failed
+  | Cleanup_failed
+
+type contained_failure
+
+val contained_failure_kind : contained_failure -> contained_failure_kind
+val contained_failure_message : contained_failure -> string
+val contained_failure_stdout : contained_failure -> bytes
+val contained_failure_stderr : contained_failure -> bytes
+
+val run_contained :
+  program:string -> argv:string array -> environment:string array ->
+  cwd:string -> stdin:stdin_policy -> wall_seconds:float ->
+  term_grace_seconds:float -> kill_grace_seconds:float ->
+  output_bytes:int -> (contained_result, contained_failure) result

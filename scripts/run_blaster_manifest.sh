@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Run Lake targets listed in a generated CABOL Blaster manifest.
+# A real proof run emits one post-patch provenance stamp before Lake and one
+# terminal completion record only after a fresh Theorems object is produced.
 #
 # Usage:
 #   scripts/run_blaster_manifest.sh path/to/blaster-project
@@ -97,9 +99,14 @@ Environment:
                                   Do not print the nix fallback notice.
   BLASTER_ALLOW_EXTRA_TARGETS=1  Allow target overrides not declared
                                   by the manifest.
-  USE_NIX_LAKE=1                 Run Lake through the repository flake
-                                  even when ambient lake is on PATH.
-  LAKE                           Lake executable override.
+  USE_NIX_LAKE=1                 Run developer targets through the repository
+                                  flake even when ambient lake is on PATH.
+                                  This indirect mode is not evidence-eligible.
+  LAKE                           Lake executable selection. For evidence it
+                                  must be $BLASTER_NIX_PROOF_TOOLS/bin/lake.
+  BLASTER_NIX_PROOF_TOOLS        Exact `.#blaster-proof-tools` Nix output.
+                                  Required for evidence-bearing Theorems runs;
+                                  LAKE must equal $root/bin/lake.
 EOF
 }
 
@@ -298,6 +305,15 @@ if [ "${#targets[@]}" -eq 0 ]; then
   exit 1
 fi
 
+# Only an explicit Theorems build can create proof evidence. Focused modules,
+# root convenience targets, and explicitly allowed extra targets cannot.
+provenance_required=0
+for target in "${targets[@]}"; do
+  case "$target" in
+    *.Theorems) provenance_required=1 ;;
+  esac
+done
+
 if [ "$#" -gt 0 ] && \
    [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" != "1" ] && \
    [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" != "true" ]; then
@@ -422,6 +438,78 @@ run_lake() {
   echo -e "${RED}timeout not found; refusing unbounded Blaster Lake ${label}${NC}" >&2
   echo "Install GNU coreutils timeout, or set BLASTER_ALLOW_UNBOUNDED_LAKE=1 for investigation only." >&2
   return 127
+}
+
+emit_blaster_provenance_stamp() {
+  local workspace=$1
+  local command=(
+    "$PYTHON3" "$SCRIPT_DIR/blaster_provenance.py" emit
+    --project-dir "$workspace"
+    --repo "$REPO_ROOT"
+    --digest-file "$manifest_tmp/provenance-digest"
+    --proof-tool-identity "$manifest_tmp/proof-tool.json"
+  )
+  if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
+  fi
+  "${command[@]}"
+}
+
+resolve_blaster_proof_tool() {
+  [ "$provenance_required" -eq 1 ] || return 0
+  if [ -z "${BLASTER_NIX_PROOF_TOOLS:-}" ]; then
+    echo -e "${RED}evidence-bearing Theorems requires the current pinned Nix proof tools${NC}" >&2
+    echo "Set BLASTER_NIX_PROOF_TOOLS to: nix build .#blaster-proof-tools --no-link --print-out-paths" >&2
+    return 1
+  fi
+  "$PYTHON3" "$SCRIPT_DIR/blaster_provenance.py" resolve-tool \
+    --repo "$REPO_ROOT" \
+    --proof-tools-root "$BLASTER_NIX_PROOF_TOOLS" \
+    --lake "$LAKE" \
+    --output "$manifest_tmp/proof-tool.json" >/dev/null
+}
+
+remove_prior_theorem_object() {
+  local workspace=$1
+  [ "$provenance_required" -eq 1 ] || return 0
+  rm -f -- \
+    "$workspace/.lake/build/lib/lean/CabolBlaster/Theorems.olean" \
+    "$workspace/.lake/build/lib/lean/CabolBlaster/Theorems.ilean"
+}
+
+emit_blaster_completion() {
+  local workspace=$1
+  local digest=""
+  local command=()
+  local target=""
+  [ "$provenance_required" -eq 1 ] || return 0
+  if [ ! -s "$manifest_tmp/provenance-digest" ]; then
+    echo -e "${RED}missing pre-build Blaster provenance digest${NC}" >&2
+    return 1
+  fi
+  IFS= read -r digest < "$manifest_tmp/provenance-digest"
+  command=(
+    "$PYTHON3" "$SCRIPT_DIR/blaster_provenance.py" complete
+    --project-dir "$workspace"
+    --repo "$REPO_ROOT"
+    --provenance-digest "$digest"
+    --proof-tool-identity "$manifest_tmp/proof-tool.json"
+  )
+  if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
+  fi
+  for target in "${targets[@]}"; do
+    command+=(--target "$target")
+  done
+  "${command[@]}"
+}
+
+finish_blaster_run() {
+  local workspace=$1
+  echo -e "${GREEN}✓ Blaster manifest Lake targets complete:${NC} ${targets[*]}"
+  if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ]; then
+    emit_blaster_completion "$workspace"
+  fi
 }
 
 patch_prep_trace() {
@@ -790,6 +878,7 @@ PY
 patch_prep_cek_legacy_list_cases() {
   local workspace=$1
   local prep="$workspace/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
+  local profile=full
 
   if ! truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES:-0}"; then
     return 0
@@ -806,113 +895,27 @@ patch_prep_cek_legacy_list_cases() {
     echo "set BLASTER_LAKE_PREP_CEK=1 for fresh generated projects" >&2
     return 1
   fi
-  # DATA_ONLY: skip PairDataList case-state (bank-04: full pair case prep deep-recurses;
-  # DataList-only still removes cabolRunDataListOpResidual CEK stacks).
-  local data_only=0
   if truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES_DATA_ONLY:-0}"; then
-    data_only=1
+    profile=data-only
   fi
 
   local data_done=0 pair_done=0
   grep -qF "return .done (cabolMkDataListCaseState xs onCons onNil)" "$prep" && data_done=1
   grep -qF "return .done (cabolMkPairDataListCaseState xs onCons onNil)" "$prep" && pair_done=1
-  if [ "$data_done" = "1" ] && { [ "$data_only" = "1" ] || [ "$pair_done" = "1" ]; }; then
-    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present (data_only=${data_only}):${NC} $prep" >&2
+  if [ "$data_done" = "1" ] &&
+     { [ "$profile" = "data-only" ] || [ "$pair_done" = "1" ]; }; then
+    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present (profile=${profile}):${NC} $prep" >&2
     return 0
   fi
 
-  "$PYTHON3" - "$prep" "$data_only" <<'PY'
-import pathlib
-import sys
+  if ! "$PYTHON3" \
+      "$REPO_ROOT/scripts/apply_blaster_prep_cek_legacy_profile.py" \
+      "$profile" "$prep"; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES; production profile transformation failed:${NC} $prep" >&2
+    return 1
+  fi
 
-path = pathlib.Path(sys.argv[1])
-data_only = sys.argv[2] == "1"
-text = path.read_text()
-
-def replace_once(src: str, old: str, new: str, label: str) -> str:
-    if old not in src:
-        if new.strip() in src or new.split("return ", 1)[-1].split("\n", 1)[0] in src:
-            return src  # already applied
-        raise SystemExit(f"legacy list-case prep patch anchor missing: {label}")
-    return src.replace(old, new, 1)
-
-data_old = """  | .unknown xs =>
-      let some opCode := cabolListOpCode? op
-        | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
-      return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)
-"""
-# Deep case branches (CTF-06/07/09): full cabolRunCek of both arms.
-# Shallow (bank-04 DATA_ONLY): residual continueValue only — avoids exponential
-# prep blowup (measured 24MB deep → ~1MB shallow on bank-04).
-data_new_deep = """  | .unknown xs =>
-      let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
-        Meta.withLocalDeclD `t (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun t => do
-          let body ←
-            if op == "head" then
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
-            else if op == "tail" then
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
-            else
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
-          mkLambdaFVars #[h, t] body
-      let onNil ←
-        if op == "null" then
-          cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
-        else
-          pure cabolMkStateError
-      return .done (cabolMkDataListCaseState xs onCons onNil)
-"""
-data_new_shallow = """  | .unknown xs =>
-      let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
-        Meta.withLocalDeclD `t (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun t => do
-          let body :=
-            if op == "head" then
-              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstData h))
-            else if op == "tail" then
-              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstDataList t))
-            else
-              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false)))
-          mkLambdaFVars #[h, t] body
-      let onNil :=
-        if op == "null" then
-          cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true)))
-        else
-          cabolMkStateError
-      return .done (cabolMkDataListCaseState xs onCons onNil)
-"""
-data_new = data_new_shallow if data_only else data_new_deep
-pair_old = """  | .unknown xs =>
-      let some opCode := cabolListOpCode? op
-        | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
-      return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)
-"""
-pair_new = """  | .unknown xs =>
-      let pairType := cabolDataPairType
-      let onCons ← Meta.withLocalDeclD `h pairType fun h =>
-        Meta.withLocalDeclD `t (cabolMkListType pairType) fun t => do
-          let body ←
-            if op == "head" then
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
-            else if op == "tail" then
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
-            else
-              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
-          mkLambdaFVars #[h, t] body
-      let onNil ←
-        if op == "null" then
-          cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
-        else
-          pure cabolMkStateError
-      return .done (cabolMkPairDataListCaseState xs onCons onNil)
-"""
-
-text = replace_once(text, data_old, data_new, "DataList unknown branch")
-if not data_only:
-    text = replace_once(text, pair_old, pair_new, "PairDataList unknown branch")
-path.write_text(text)
-PY
-
-  if [ "$data_only" = "1" ]; then
+  if [ "$profile" = "data-only" ]; then
     echo -e "${YELLOW}enabled #prep_uplc legacy DataList-only SHALLOW case preparation (continueValue branches; Pair residual kept):${NC} $prep" >&2
   else
     echo -e "${YELLOW}enabled #prep_uplc legacy DataList/PairDataList case preparation:${NC} $prep" >&2
@@ -9445,9 +9448,15 @@ build_in_project() {
     patch_match_fastpath "$project_dir"
     patch_proof_fastpath "$project_dir"
     patch_smt_compat "$project_dir"
+    remove_prior_theorem_object "$project_dir"
+    if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
+       [ "$provenance_required" -eq 1 ]; then
+      emit_blaster_provenance_stamp "$project_dir"
+    fi
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
+    finish_blaster_run "$project_dir"
   )
 }
 
@@ -9531,13 +9540,22 @@ NIXLAKE
     patch_match_fastpath "$ws"
     patch_proof_fastpath "$ws"
     patch_smt_compat "$ws"
+    remove_prior_theorem_object "$ws"
+    if [ "$provenance_required" -eq 1 ]; then
+      emit_blaster_provenance_stamp "$ws"
+    fi
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done
+    finish_blaster_run "$ws"
   ) || rc=$?
   ws_unlock
   return "$rc"
 }
+
+if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ]; then
+  resolve_blaster_proof_tool
+fi
 
 reuse=${BLASTER_LAKE_REUSE:-1}
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
@@ -9561,5 +9579,3 @@ elif [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; then
 else
   build_in_project
 fi
-
-echo -e "${GREEN}✓ Blaster manifest Lake targets complete:${NC} ${targets[*]}"

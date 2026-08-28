@@ -1,4 +1,8 @@
-% W9-003 vault Stage S3 residual SC cancel path.
-% Custodian tx_signed_by; stamp [RESIDUAL-SC]
-tx_signed_by(cust).
-:- residual_sc.
+% FC05 cancel — typed family port (marker: fc05_cancel).
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred custodian(payment_key_hash::in) is semidet.
+pred fc05_cancel(payment_key_hash::out) is semidet.
+
+custodian(cust).
+
+fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).

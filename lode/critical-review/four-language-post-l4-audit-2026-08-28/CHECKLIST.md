@@ -1,0 +1,641 @@
+# Four-language post-L4 remediation checklist
+
+**Writeup:** [`WRITEUP.md`](./WRITEUP.md)
+**Baseline:** `70fb4c89`
+**Rule:** check an item only with current-tree evidence (commit SHA, gate
+output, or measured artifact sizes). Deliberate non-goals need a STATUS stamp
+plus a test that prevents accidental claim inflation.
+
+**Breaking-change policy:** nothing is published. Prefer clean breaks over
+compat shims. Record intentional breaks in the item’s “Breaks” line.
+
+**Critical-review correction:** no external release exists, but the internal
+L4 promotion at `70fb4c89` is not accepted evidence. The frozen-policy audit
+also reopens L3 for Karda FC00 and every FC05/FC06 cell. The controlling law is
+`GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`.
+Complete correctness, identity, topology, and public diagnostics before
+regenerating `l4_facts`.
+
+**Optimization freeze:** baseline Flat/CBOR/ExUnit measurement is allowed.
+Cost-driven FE lowering is not. Start it only after the corrected coverage
+boundary is accepted, or after the user accepts a separate reviewed exception
+packet.
+
+**Ordering note:** item IDs retain the original dossier wave numbers for stable
+references. Section placement groups related ownership. It is not execution
+order. The dependency fields and “Suggested execution order” below are
+authoritative.
+
+Status markers:
+
+- `[ ]` — open
+- `[x]` — done and verified
+- `[~]` — partial / blocked on decision (note why)
+- `[!]` — deliberate non-goal (cite STATUS / test)
+
+---
+
+## Wave -1 — Restore the L4 evidence trust boundary (controller, blocking)
+
+- [x] **FL-W-1-00 — Immediate honest demotion**
+  **Owner:** controller
+  **Finding:** FL-C00, FL-C02
+  **Work:** Stop current `l4_facts` from promoting any cell. Re-derive every
+  cell against the complete frozen policy and executable vector boundary.
+  Record the first missing gate. Do not replace false L4 with false L3.
+  **Verify:** arbitrary schema-valid roots plus `route_enrolled=true` cannot
+  promote; Karda FC00 and all incomplete FC05/FC06 cells remain below L3;
+  completeness reports the honest distribution.
+  **Breaks:** the false `L4=36` census claim is retired.
+  **Evidence (`99a9f7f4`):** `validate_l4_facts` requires
+  `publication_provenance=exact_public_route_v1`; synthetic facts retired from
+  `cell_review.json` and `l4_facts_overlay.json`; `frozen_policy_blocker` caps
+  Karda FC00 + all FC05/FC06 at L2; manifest synced to derived levels.
+  **Gates:** `--self-test` PASS (synthetic L4 mutant → L3); `--completeness` →
+  `EXPECTED-INCOMPLETE: L0=0,L1=0,L2=9,L3=27,L4=0`.
+
+- [x] **FL-W-1-01 — Canonical, idempotent review JSON**
+  **Owner:** controller
+  **Finding:** FL-C01
+  **Work:** Change `emit_l4_facts.merge_review` to replace, not prepend,
+  `l4_facts`. Reject duplicate object keys at every evidence parser boundary.
+  Normalize `cell_review.json` to exactly one `l4_facts` key per accepted
+  entry and update its contradictory comment. Add a two-run byte-idempotence
+  regression. Do not run the old emitter before this fix.
+  **Verify:** 40 accepted entries each have exactly one key; total key count
+  is 40; two emitter runs produce identical bytes; a duplicate-key mutant is
+  rejected.
+  **Breaks:** non-canonical evidence files become invalid (intended).
+  **Evidence (`99a9f7f4`):** `merge_l4_facts_field` + `replace_l4_facts` replace
+  instead of prepend; `loads_strict_json` on EVIDENCE/REVIEW/OVERLAY; review
+  normalized to 40 entries with zero `l4_facts` keys; comment updated;
+  duplicate-key and merge idempotence regressions in `--self-test` and
+  `test_family_contract_coverage.py`. Emitter guarded (`exit 2`) until exact
+  public route rebuild — two-run emitter byte test deferred to FL-W-1-02.
+
+- [ ] **FL-W-1-02 — Execute enrolled D1/D2/D3 routes**
+  **Owner:** controller
+  **Finding:** FL-C00
+  **Depends:** FL-W-1-00/01/07–11, FL-W1-01–04, FL-W2-01–05,
+  FL-W4-01
+  **Work:** Replace the in-process `compile_impl` evidence path with the
+  qualified public parse/check/compile/eval route profile. Execute exact argv
+  through D1/D2, capture the D2 snapshot, validate exact stdout/stderr and the
+  `--family-diagnostic` protocol, and publish/validate the immutable bundle
+  through D3. Do this for two distinct clean generations of each accepted
+  route, plus serial, 8-worker parallel, and clean-checkout identity.
+  **Verify:** a fake library-only compile, wrong executable, borrowed
+  artifact, missing/extra output, or diagnostic-channel mutation fails; D1,
+  D2, D3, installed-boundary, and full accepted-route integration gates pass.
+  **Breaks:** existing synthetic L4 roots are retired.
+
+- [ ] **FL-W-1-03 — Bind actual retained bytes and outcomes**
+  **Owner:** controller
+  **Finding:** FL-C00
+  **Work:** Replace `"input:<id>"` / `"context:<id>"`, hardcoded tool version,
+  and expected-as-actual construction with exact retained input/context bytes,
+  observed tool identity, and the real evaluator result for every applicable
+  frozen semantic and ABI case. Join against the census-owned expected table
+  only after execution.
+  **Verify:** mutate one context byte, tool identity, or observed outcome and
+  require R3/R5 failure; prove every retained ID maps to the exact portfolio
+  vector bytes used for evaluation.
+  **Breaks:** all current R3/R5 roots change.
+
+- [ ] **FL-W-1-04 — Remove fabricated artifact facts**
+  **Owner:** controller
+  **Finding:** FL-C00
+  **Work:** Capture actual CLI artifacts. Do not substitute a source-map JSON,
+  blueprint stub, or invented fingerprint/tool fact. Represent a genuinely
+  unavailable optional fact with the typed unavailable/absent state allowed
+  by the governing receipt law; if an R2 role is mandatory, the route must
+  produce and D2 must capture it.
+  **Verify:** each R2 file fact equals the D2 snapshot byte-for-byte; stub
+  sentinel mutants are rejected.
+  **Breaks:** synthetic publication roots are retired.
+
+- [ ] **FL-W-1-05 — Demote, independently review, then re-promote L4**
+  **Owner:** controller + cleared independent reviewer
+  **Depends:** every blocking correctness, identity, topology, diagnostic, and
+  exact-route item; specifically FL-W-1-00…04, FL-W-1-07…11, FL-W1-01…04,
+  FL-W2-01…05, and FL-W4-01
+  **Work:** Do not claim L4 while synthetic facts remain. After exact evidence
+  is regenerated, obtain a reviewer who did not implement or run the emitter,
+  bind that review to the new roots, and only then restore L4.
+  **Verify:** before review, completeness cannot report full L4; after review,
+  audit and completeness pass at the accepted topology with canonical records
+  and exact review roots.
+  **Breaks:** temporary honest census demotion (required).
+
+- [ ] **FL-W-1-06 — Reconcile isolated FE worktrees before dispatch**
+  **Owner:** controller / lane middle-managers
+  **Finding:** FL-M07
+  **Work:** Rebase or recreate PasCard, Karda, and CardaLog from the reviewed
+  controller baseline. Audit AdaBasic's branch-only `1a9d4310` and `f168619a`
+  first; preserve, integrate, or explicitly archive them before updating that
+  lane. Never reset a lane blindly and never run four FE workers in one cwd.
+  **Verify:** each lane is clean, its base is recorded, controller HEAD is an
+  ancestor of the dispatched tip, and no branch-only commit is lost.
+  **Breaks:** none; branch history handling needs explicit evidence.
+
+- [ ] **FL-W-1-07 — Bind complete frozen vectors to executed FE outcomes**
+  **Owner:** controller harness + FE lanes for missing routes
+  **Finding:** FL-C02
+  **Work:** Execute every applicable one of the 76 semantic and 54 ABI cases
+  against every enrolled implementation's retained artifact. Preserve exact
+  input/context bytes, purpose, artifact identity, and observed result. The
+  Python oracle may supply expected values only; its self-test is not FE
+  evidence.
+  **Verify:** per-conjunct, malformed ABI, boundary, duplicate, wrong-purpose,
+  and invalid-action mutants fail at the implementation boundary. Every
+  expected result is joined only after execution.
+  **Breaks:** incomplete vector tables and synthetic observations are invalid.
+
+- [ ] **FL-W-1-08 — Repair FC00 qualification**
+  **Owner:** Karda lane; controller reviews/integrates
+  **Finding:** FL-C02
+  **Work:** Replace the Karda `0-of-1` threshold surrogate with a true-to-form,
+  normal-route unconditional policy. Do not use a scanner, fixture selector,
+  or expected-answer table.
+  **Verify:** materially different valid Spending contexts accept; malformed
+  and wrong-purpose contexts reject through the shared boundary; `make
+  test-karda` and the family portfolio pass.
+  **Breaks:** Karda FC00 source and artifact roots.
+
+- [ ] **FL-W-1-09 — Repair FC05 action semantics**
+  **Owner:** all four FE lanes; controller harness/integration
+  **Finding:** FL-C02
+  **Work:** Implement the frozen claim/cancel action dispatch in every
+  language. Execute unknown-action rejection. Independent claim/cancel source
+  stems do not satisfy the goal; changing that law needs a reviewed decision
+  packet and explicit user acceptance.
+  **Verify:** claim and cancel positives, each conjunct negative, malformed
+  redeemer, and unknown action all execute against the public retained route.
+  **Breaks:** source topology and artifact roots may change.
+
+- [ ] **FL-W-1-10 — Complete FC06 claim/refund semantics**
+  **Owner:** all four FE lanes; controller harness/integration
+  **Finding:** FL-C02
+  **Work:** Add refund dispatch, deadline and seller checks, invalid-action
+  rejection, and malformed-action coverage to all four true-to-form sources.
+  Update SPEC, topology, and executable evidence together.
+  **Verify:** hashlock/buyer claim, deadline/seller refund, every conjunct
+  negative, malformed action, and wrong purpose execute through each public
+  route.
+  **Breaks:** source, ABI/topology, and artifact roots.
+
+- [x] **FL-W-1-11 — Bind ledger, overlay, and unique route authority**
+  **Owner:** controller
+  **Finding:** FL-C01, FL-M01
+  **Work:** Require exactly one canonical ledger fact equal to its overlay fact
+  and exactly one enrolled production authority for each claimed
+  implementation. Resolve the five decoded AdaBasic mismatches. Do not publish
+  the four undeclared FC01 `port` facts through claim authorities.
+  **Verify:** ledger/overlay equality over all declared entries; overlay count
+  equals the enrolled implementation count; borrowed, missing, extra, stale,
+  and duplicate-authority mutants fail.
+  **Breaks:** the 44-row overlay and borrowed FC01 route identities are retired.
+  **Evidence (`99a9f7f4`):** overlay cleared to `{}`; four FC01 `port` borrow rows
+  retired; AdaBasic ledger/overlay mismatches eliminated by retiring synthetic
+  facts; `check_review_ledger_overlay` wired into `--audit`; borrowed-authority
+  and ledger-without-overlay mutants in `test_family_contract_coverage.py`.
+  **Gates:** `--audit` PASS with empty overlay + clean ledger.
+
+---
+
+## Wave 0 — Honesty of record (controller)
+
+Refresh documentation and parity manifests so reviewers do not start from a
+pre-L4 story. An immediate demotion note can land early; do the complete
+generated/manual refresh after the corrected roots and levels settle.
+
+- [ ] **FL-W0-01 — Regenerate family coverage C32 block**
+  **Owner:** controller
+  **Finding:** FL-M03
+  **Work:** First review and update the `examples/family/DEFECTS.md` manual
+  hash that currently causes `GENERATED-MANUAL`. Change the generator so its
+  qualification wording derives the live levels and first missing gates; do
+  not hardcode either “L4 remains blocked” or `L4×32`. Then regenerate every
+  owned DOCS target.
+  **Verify:** `--check-generated` green; generated blocks agree with the live
+  honest distribution before and after final promotion.
+  **Breaks:** none.
+
+- [ ] **FL-W0-02 — Rewrite `examples/family/EXPOSE.md` maturity claim**
+  **Owner:** controller
+  **Finding:** FL-M03
+  **Work:** Remove “FC02/FC04/FC06 blocked / NOT-APPLICABLE” and open
+  stale W10-D001/D003/D004 claims; do not reopen already-closed D002. State:
+  residual + grammar-first ports exist ×4; the census reported L4 at
+  `70fb4c89`, but this audit rejected that evidence and found incomplete frozen
+  FC00/FC05/FC06 qualification. Point here for the live evidence, policy,
+  measurement, API, and metadata gaps.
+  **Verify:** no stale “blocked” rows for FC02/FC04/FC06; executive summary
+  matches HEAD.
+  **Breaks:** none (docs).
+
+- [ ] **FL-W0-03 — Refresh central level narrative**
+  **Owner:** controller
+  **Finding:** FL-M03
+  **Work:** Update `lode/GAPS.md`, `LANGUAGE-READINESS.md`,
+  `FAMILY-CONTRACT-COVERAGE.md`, family SPEC/STATUS generated blocks, and
+  manual PORTFOLIO prose. Point at `70fb4c89` only as the rejected promotion
+  baseline and at this dossier for the corrected boundary.
+  **Verify:** no central or generated document presents stale L3-blocked or
+  false L4-complete prose as current; generated-doc and link/hash gates pass.
+  **Breaks:** none.
+
+- [ ] **FL-W0-04 — Fix stale comments in `test_portfolio.ml`**
+  **Owner:** controller
+  **Finding:** FL-M03
+  **Work:** Update comments around grammar/distinct-artifact tests that still
+  say FC02/FC04/FC06 remain unsupported or that “every other contract is still
+  four copies of one artifact.” Align with 32/32 grammar and current
+  differing-contract list.
+  **Verify:** comments match pinned expected lists; suite still 27/27.
+  **Breaks:** none.
+
+- [ ] **FL-W0-05 — Refresh language sample parity manifest**
+  **Owner:** controller (+ PasCard lane if example inventory is FE-owned)
+  **Finding:** FL-M04
+  **Work:** Rebuild the full PasCard inventory, not only one count. Reconcile
+  recursive 44→48, public top-level 43→7, total 55→59, 41 live-but-absent
+  paths, 37 stale paths moved under `legacy/`, discovery classes, omitted
+  paths, inventory-probe paths, source facts/digests, retained-evidence paths,
+  and generated Markdown.
+  **Verify:** schema self-test and full live audit/probes PASS; no moved path is
+  silently reclassified as a current public sample.
+  **Breaks:** none (manifest).
+
+- [ ] **FL-W0-06 — Add STATUS notes for known pretty-UPLC shape (interim)**
+  **Owner:** controller
+  **Finding:** FL-M05, FL-H01
+  **Work:** Until comparable measurement lands, stamp
+  FC00/FC01-refund/FC05-cancel/FC07 Karda
+  (and CardaLog FC07, PasCard FC05 claim) STATUS with measured **pretty-text**
+  bytes vs AdaBasic reference. State explicitly that Flat/double-CBOR and
+  ExUnits are not inferred from that number.
+  **Verify:** STATUS files cite sizes; manual hashes refreshed if tracked.
+  **Breaks:** none.
+
+---
+
+## Wave 1 — Publication metadata (controller / family_evidence)
+
+**Ordering:** land these identity corrections after honest demotion and before
+FL-W-1-02 rebuilds real route evidence. Do not re-seal synthetic evidence with
+a corrected purpose and call it publication.
+
+- [ ] **FL-W1-01 — Per-cell purpose in production route registry**
+  **Owner:** controller
+  **Finding:** FL-H03
+  **Work:** Stop hardcoding `Purpose.of_string "spending"` in
+  `Family_production_registry_internal.compile_profile`. Drive purpose from
+  cell (at least FC04 → `minting`; others stay `spending`).
+  **Files:** `src/family_evidence/cabol_family_evidence.ml` (+ `.mli` if
+  surface changes).
+  **Verify:** route identity purpose for `*.fc04.*.compile` is minting;
+  receipt/R1 tests updated; `Route_authority.lookup` enrolls exactly the honest
+  implementation total after FL-W4-01.
+  **Breaks:** any consumer assuming all family routes are Spending.
+
+- [ ] **FL-W1-02 — `emit_l4_facts` seals R3 with route purpose**
+  **Owner:** controller
+  **Finding:** FL-H03
+  **Work:** Replace `purpose_spending` constant with purpose from the enrolled
+  route identity (or cell table). FC04 vectors must seal as minting.
+  **Files:** `test/family/emit_l4_facts.ml`
+  **Verify:** the R3 seam rejects Spending for FC04 and accepts Minting; do not
+  run the old production emitter.
+  **Breaks:** none externally; regenerates fact digests.
+
+- [ ] **FL-W1-03 — Align required_purpose / frozen R3 purpose checks**
+  **Owner:** controller
+  **Finding:** FL-H03
+  **Work:** Replace the partial purpose table with a complete per-cell
+  requirement: FC04 requires minting and every other FC00–FC07 cell requires
+  spending. Update `receipt_r3_test_seam.ml.inc` purpose tests for all cells.
+  **Verify:** `dune exec test/family/test_receipt_r3.exe` green.
+  **Breaks:** tests that assumed FC04 Spending.
+
+- [ ] **FL-W1-04 — AdaBasic / CardaLog FC04 purpose surface honesty**
+  **Owner:** AdaBasic + CardaLog lanes
+  **Finding:** FL-H03
+  **Work:** If the language has an explicit purpose keyword (or WITH SCRIPT AS
+  MINTING / equivalent), state minting in the FC04 port. If not, STATUS must
+  say “purpose implied by residual mint legs + backend Minting gate.”
+  **Verify:** portfolio mint vectors still green; STATUS accurate.
+  **Breaks:** source text only.
+
+- [ ] **FL-W1-05 — Carry corrected purpose into the real L4 rebuild**
+  **Owner:** controller
+  **Depends:** FL-W1-01 … FL-W1-03
+  **Work:** Complete FL-W-1-02…05 using the corrected enrolled identity. Never
+  run the old synthetic path as an intermediate “refresh.”
+  **Verify:** after exact independent route runs and cleared review, FC04 facts
+  bind Minting and the other cells bind their required purposes; only then may
+  completeness report the accepted L4 distribution.
+  **Breaks:** review digests change (expected).
+
+---
+
+## Wave 2 — Diagnostic APIs (FE + harness)
+
+- [ ] **FL-W2-01 — Karda `compile_auto` returns `compile_outcome`**
+  **Owner:** Karda lane
+  **Finding:** FL-H00 / L2-D003
+  **Work:** Change public compile entry to return
+  `{ artifacts; diagnostics }`. Propagate structured
+  codes/spans from Typed / Syntax / residual paths. Update all raise-based
+  call sites (~16).
+  **Verify:** `make test-karda`; family portfolio; `compile_located` no longer
+  recovers spans from strings; DEFECTS L2-D003 marked closed with evidence.
+  **Breaks:** **yes** — public API; all `try … with Invalid_argument` compile
+  callers must change.
+
+- [ ] **FL-W2-02 — Delete Karda span-from-message salvage**
+  **Owner:** Karda lane
+  **Depends:** FL-W2-01
+  **Work:** Remove string parsing in `compile_located` once spans are native.
+  **Verify:** located garbage/checker probes still Located; no regex/span
+  recovery helpers remain for success path.
+  **Breaks:** none beyond FL-W2-01.
+
+- [ ] **FL-W2-03 — CardaLog public `compile` returns `compile_outcome`**
+  **Owner:** CardaLog lane
+  **Finding:** FL-H00
+  **Work:** Replace controlled `invalid_arg` parse/type/route rejections with
+  structured `Diagnostic.t` outcomes carrying native codes, origins, and
+  spans. Update raise-based public call sites. Delete the emitter wrapper that
+  catches the exception and invents `CLOG-CHECK` at `1:1`.
+  **Verify:** `make test-cardalog`; malformed typed and residual sources return
+  no artifacts plus located diagnostics; CLI exact stderr agrees with the
+  library outcome; family portfolio remains green.
+  **Breaks:** **yes** — public error API and pinned exception call sites.
+
+- [ ] **FL-W2-04 — CardaLog Horn primary spans**
+  **Owner:** CardaLog lane
+  **Finding:** FL-H05
+  **Work:** Typed Horn invalid / semantic failures must attach real
+  line/column primaries (not forced `1:1`). Ensure `--family-diagnostic` and
+  `emit_l4_facts` invalid probes pick them up.
+  **Verify:** re-emit L4 facts; CardaLog typed ports no longer dominate the
+  coarse `1:1` span set; portfolio green.
+  **Breaks:** diagnostic JSON spans change (L4 re-seal).
+
+- [ ] **FL-W2-05 — Diagnostic `origin` honesty by route**
+  **Owner:** all FE lanes + controller harness note
+  **Finding:** FL-H04
+  **Work:** Audit each route instead of assuming one four-language defect.
+  Preserve PasCard's Parser/Typing/Lowering distinctions. Fix AdaBasic checker
+  errors mislabeled Parser, Karda's inconsistent Typing/Parser mapping, and
+  any CardaLog wrapper-obscured origin. Keep parser probes filtered by Parser.
+  Update `emit_cell_evidence.ml` comments with the exact remaining boundary.
+  **Verify:** checker probe with origin filter still Located; optional new
+  probe asserts origin ≠ Parser for semantic cases.
+  **Breaks:** any tool depending on mislabelled Parser origins.
+
+- [ ] **FL-W2-06 — CardaLog residual whitespace diagnostic polish**
+  **Owner:** CardaLog lane
+  **Finding:** FL-M06
+  **Work:** Whitespace-only signer-count token → located `CLOG-RESIDUAL-SC`
+  (or equivalent), not bare backend `Invalid_argument`.
+  **Verify:** focused residual negative; fail-closed unchanged.
+  **Breaks:** none.
+
+- [ ] **FL-W2-07 — Karda ASSERT edge diagnostic surface**
+  **Owner:** Karda lane
+  **Finding:** FL-M06
+  **Work:** Malformed `ASSERT … IN SIGNERS` reports vector-surface (or
+  unified) diagnostics consistently after table retirement.
+  **Verify:** focused negatives; no table-dialect revival.
+  **Breaks:** message/code text only.
+
+---
+
+## Wave 3 — Baseline measurement and shape honesty
+
+- [ ] **FL-W3-00 — Measure comparable serialized size and execution cost**
+  **Owner:** controller harness; FE lanes only for route-specific adapters
+  **Finding:** correction to FL-H01
+  **Work:** For every programme in the table, capture pretty and compact text,
+  raw and validated Flat, double-CBOR, and PluC CPU/memory against the exact same
+  retained context, tool version, ledger era, and cost-model digest. Use typed
+  unavailable states when an axis cannot be observed. Do not rank product
+  work by pretty text alone.
+  **Verify:** cross-language table has provenance-complete facts; changing a
+  context/tool/cost-model identity fails the comparison; at least one killed
+  mutant proves each measured axis is read.
+  **Breaks:** evidence schema/roots may change.
+
+**Future optimization candidate classes only:** these are not current targets.
+Replace text proxies with FL-W3-00 measurements before preparing a separate
+optimization goal or reviewed exception packet.
+
+| Programme class | AdaBasic reference (baseline) | Soft target for all four |
+|-----------------|-------------------------------|---------------------------|
+| Always-accept / single-signer gift / refund / cancel | ~800–3,000 pretty | within ~2× of AdaBasic unless STATUS stamps flagship |
+| Multi-leg vault claim | ~50k | within ~2× of AdaBasic or stamped |
+| Multisig threshold | ~6.4k residual vs ~58–61k flagship | STATUS must say which route is product |
+
+Grammar-first constraint: **do not** reopen scanner-only compile for family
+ports (L2-D001 / W10-D009).
+
+- [!] **FL-W3-01 — Karda lightweight lowering for FC00 (deferred)**
+  **Owner:** Karda lane
+  **Finding:** FL-H01
+  **Work:** Do not implement under the current coverage goal. After acceptance,
+  consider a true-to-form compact lowering using measured Flat/CBOR/ExUnits.
+  **Verify:** future separate goal, portfolio vectors, and reviewed roots.
+  **Breaks:** artifact bytes / digests.
+
+- [!] **FL-W3-02 — Karda lightweight lowering for FC01 refund (deferred)**
+  **Owner:** Karda lane
+  **Finding:** FL-H01
+  **Work:** Future measured optimization candidate; no current FE edit.
+  **Verify:** future separate goal and reviewed retained vectors.
+  **Breaks:** artifacts.
+
+- [!] **FL-W3-03 — Karda lightweight lowering for FC05 cancel (deferred)**
+  **Owner:** Karda lane
+  **Finding:** FL-H01
+  **Work:** Future measured optimization candidate; no current FE edit.
+  **Verify:** future separate goal and reviewed retained vectors.
+  **Breaks:** artifacts.
+
+- [!] **FL-W3-04 — Karda lightweight lowering for FC07 gift (deferred)**
+  **Owner:** Karda lane
+  **Finding:** FL-H01
+  **Work:** Future measured optimization candidate; no current FE edit.
+  **Verify:** future separate goal and reviewed retained vectors.
+  **Breaks:** artifacts.
+
+- [!] **FL-W3-05 — CardaLog compact FC07 gift route (deferred)**
+  **Owner:** CardaLog lane
+  **Finding:** FL-H01 / FL-M02
+  **Work:** Stamp current pretty-UPLC shape now. Defer route changes until the
+  measured optimization boundary is authorized.
+  **Verify:** current STATUS honesty; future separate-goal vectors and review.
+  **Breaks:** source + artifacts.
+
+- [!] **FL-W3-06 — PasCard FC05 claim lowering decision (deferred)**
+  **Owner:** PasCard lane
+  **Finding:** FL-H01 / FL-L02
+  **Work:** Stamp the current pretty-UPLC shape now. Defer any route change
+  until comparable on-chain measurements and a separate accepted goal exist.
+  **Verify:** current STATUS honesty; future separate-goal vectors and review.
+  **Breaks:** possible artifact change if (a).
+
+- [ ] **FL-W3-07 — PasCard / Karda FC03 flagship vs residual STATUS**
+  **Owner:** PasCard + Karda lanes
+  **Finding:** FL-H01
+  **Work:** Document pretty-UPLC shape: current AdaBasic/CardaLog residual
+  (~6.4k) vs PasCard/Karda typed routes (~58–61k). Correct stale Karda comments
+  that cite 61,848 vs 5,722. Do not call this measured cost.
+  **Verify:** STATUS + portfolio; no false “optimized” claim.
+  **Breaks:** none if docs-only.
+
+- [ ] **FL-W3-08 — Close or stamp L3-D001 for FC01 claim**
+  **Owner:** all FE lanes + controller test pin
+  **Finding:** FL-H02
+  **Work:** Stamp the output-level fact that all four normalized artifacts are
+  identical. Do not infer identical internal control flow from the digest.
+  Independent lowering is a deferred optimization/design task.
+  **Verify:** pin list and STATUS match reality; DEFECTS L3-D001 is narrowed
+  without a false independence claim.
+  **Breaks:** documentation/test description only.
+
+- [ ] **FL-W3-09 — Measurement provenance and baseline pins**
+  **Owner:** controller
+  **Depends:** FL-W3-00
+  **Work:** Pin the exact measurement provenance and current baselines. Pretty
+  text can be a compiler-shape guard but cannot stand in for serialized size or
+  ExUnits. Do not introduce optimization ceilings in this goal.
+  **Verify:** a changed context, tool, cost model, or measured artifact fails
+  or forces explicit evidence regeneration.
+  **Breaks:** none.
+
+- [ ] **FL-W3-10 — Independent re-review after FE/artifact changes**
+  **Owner:** cleared reviewer outside the implementation/emitter workstream
+  **Depends:** all landed frozen-policy, purpose, topology, diagnostic, and
+  artifact changes
+  **Work:** Re-read changed sources against SPEC, rerun exact retained vectors,
+  review artifact and measurement roots, and sign only the reviewed bytes.
+  Cursor/GLM/controller must not self-sign or mechanically carry old verdicts.
+  **Verify:** changed roots remain below L4 until the new review is present;
+  stale-review and borrowed-review mutants fail.
+  **Breaks:** none; this preserves the qualification law.
+
+---
+
+## Wave 4 — Census topology (controller)
+
+Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
+
+- [ ] **FL-W4-01 — Resolve FC01 `port` (L3-D002)**
+  **Owner:** controller (+ FE if sources rename)
+  **Finding:** FL-M01
+  **Decision required:**
+  - **(A)** Declare third variant `port` (inventory 36→40 implementations;
+    cell count may stay 32 or grow — update topology assertions).
+  - **(B)** Fold datum-bound behaviour into `claim` and retire `port` as a
+    separate stem (or rename).
+  **Work:** implement chosen option; refresh evidence, review, coverage JSON,
+  MANUAL_HASHES if SPECs/STATUS move.
+  **Verify:** no “measured but undeclared” notes; `--audit` green.
+  **Breaks:** census shape (expected).
+
+- [ ] **FL-W4-02 — Do not substitute FC05 source stems for action dispatch**
+  **Owner:** controller
+  **Finding:** related to L3-D002 note on FC05
+  **Work:** After FL-W-1-09, make the topology describe the real frozen
+  claim/cancel action dispatch. Two independently compiled stems are not an
+  accepted substitute. A different architecture requires an explicit reviewed
+  change to the governing goal.
+  **Verify:** executable unknown-action rejection is load-bearing in promotion;
+  deleting either branch or dispatch test demotes the cell.
+  **Breaks:** old two-stem qualification logic is retired.
+
+---
+
+## Wave 5 — Polish / optional
+
+- [ ] **FL-W5-01 — Optional family diagnostic code vocabulary table**
+  **Owner:** controller
+  **Finding:** FL-L01
+  **Work:** Document closed per-language invalid-route codes in FAMILY docs,
+  or harmonize to one family-wide code with language_id field (breaking).
+  **Verify:** docs or tests pin vocabulary.
+  **Breaks:** only if codes are unified.
+
+- [ ] **FL-W5-02 — EXPOSE “how to read L4” section**
+  **Owner:** controller
+  **Work:** Short section: L4 is an internal evidence level earned only from
+  exact route-bound publication facts; it is not an external product release
+  and does not imply equal serialized size, ExUnits, or IR. Point here.
+  **Verify:** EXPOSE links this dossier.
+  **Breaks:** none.
+
+- [ ] **FL-W5-03 — Shared-example vs family-port disclaimer**
+  **Owner:** controller
+  **Finding:** FL-L03
+  **Work:** One sentence in PORTFOLIO or EXPOSE.
+  **Verify:** present.
+  **Breaks:** none.
+
+- [~] **FL-W5-04 — Remove forbidden trailer from baseline history**
+  **Owner:** controller, only with explicit user approval
+  **Finding:** FL-M08
+  **Work:** `70fb4c89` contains a forbidden `Co-authored-by: Cursor` trailer.
+  Do not add any new attribution trailer. Rewriting the old commit is
+  destructive history work, so request explicit approval before doing it and
+  never force-push.
+  **Verify:** approved rewritten history has no attribution trailer; otherwise
+  record the unresolved historical exception without changing history.
+  **Breaks:** commit IDs if approved.
+
+---
+
+## Verification matrix (run after each wave)
+
+| Gate | Command / note |
+|------|----------------|
+| Census audit | `python3 scripts/test/family/check_family_contract_coverage.py --audit` |
+| Census complete | before final review: honest non-L4 distribution; after review: accepted L4 total (36 or updated topology) |
+| Portfolio | `make test-family-portfolio` |
+| Complete policy vectors | every applicable 76 semantic + 54 ABI case executed against retained FE artifacts |
+| Sample parity | `python3 scripts/test/family/check_language_sample_parity.py` |
+| Receipt R3 | `dune exec test/family/test_receipt_r3.exe -- -runner sequential` |
+| Receipt R5 | `dune exec test/family/test_receipt_r5.exe -- -runner sequential` |
+| Evidence canonicality | duplicate-key negative + two-run byte-idempotence |
+| Route execution | public parse/check/compile/eval; D1/D2/D3 full route integration; serial/8-worker/clean-checkout identity |
+| Measurement evidence | same context/tool/cost-model raw+validated Flat, double-CBOR, CPU, memory table |
+| Lane suites | `make test-{pascard,adabasic,karda,cardalog}` as touched |
+| Evidence refresh | use only the corrected exact-route producer; never run the old synthetic emitter |
+
+---
+
+## Suggested execution order (compressed)
+
+1. FL-W-1-00/01/11 — demote, canonicalize, and bind ledger/overlay/authority.
+2. FL-W-1-06/08/09/10 — reconcile lanes; repair FC00/FC05/FC06.
+3. FL-W-1-07 — execute the complete frozen semantic/ABI set.
+4. Wave 1, blocking Wave 2 API items, and FL-W4-01 — fix purpose, public
+   diagnostics, and topology.
+5. FL-W-1-02…04 — execute real public D1→D3 twice and seal exact R3→R5 facts.
+6. FL-W-1-05/W3-10 — cleared independent review, then honest L4 promotion.
+7. Wave 0 — refresh all manual/generated docs and full sample parity.
+8. FL-W3-00/07…09 — record comparable baselines and shape honesty.
+9. Wave 5 polish. Keep FL-W3-01…06 deferred to a later accepted optimization
+   goal.
+
+---
+
+## Tracking
+
+| Field | Value |
+|-------|-------|
+| Opened | 2026-08-28 |
+| Baseline | `70fb4c89` |
+| Closed when | WRITEUP §7 acceptance met |
+| Related defects | L2-D003, L3-D001, L3-D002 plus frozen FC00/FC05/FC06 qualification gaps |

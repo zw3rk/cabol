@@ -1640,6 +1640,29 @@ let rec build_for_body (body_lines : (int * string) list) ~line_no :
       | exception _ -> err line_no "FOR body parse failed")
 
 let parse_program (src : string) : (program, parse_error) result =
+  match Adabasic_canonical_cli.route_source ~filename:"<input>" src with
+  | Adabasic_canonical_cli.Narrowing ->
+      err 1
+        "narrowing sources use PLUTUS V3 WITH … END WITH and are not legacy \
+         PROGRAM programs"
+  | Canonical -> (
+      match Syntax_parser.parse ~filename:"<input>" src with
+      | Ok contract ->
+          Ok
+            {
+              name = contract.Syntax_ast.envelope.name.spelling;
+              params = [];
+              body = Accept;
+              type_table = Basic_types.empty_table;
+              functions = [];
+              consts = [];
+              maps = [];
+              tx_outputs = [];
+              purpose = Some Cabol_kernel.Script_context.Spending;
+            }
+      | Error error ->
+          err error.Syntax.span.start.line (Syntax.error_to_string error))
+  | Legacy_program -> (
   let is_comment (l : string) : bool =
     String.starts_with ~prefix:"'" l
     ||
@@ -2057,7 +2080,7 @@ let parse_program (src : string) : (program, parse_error) result =
           ~tx_outputs:[] ~purpose:(Some Cabol_kernel.Script_context.Spending)
           ~final:None rest
   | (ln, _) :: _ -> err ln "program must start with PROGRAM name"
-  | [] -> err 1 "empty source"
+  | [] -> err 1 "empty source")
 
 (** ABAS-0 formatter prototype — reconstruct a readable surface form. *)
 
@@ -2412,12 +2435,33 @@ let compile_cardano_policy (legs : cardano_predicate list) :
           if signers = [] && deadline = None && paid = None then None
           else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
 
+let legacy_program_outcome ~line ~message =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
+          ~message:(Printf.sprintf "line %d: %s" line message)
+          ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic" ();
+      ];
+  }
+
 let parse_and_compile (src : string) : Compile.compile_outcome =
-  (* The canonical parser gets first refusal on a whole-program Cardano policy.
-     Before this the residual line scanner ran first and won every time, so an
-     AdaBasic source could never reach a policy through its own grammar and no
-     AdaBasic cell could pass L2 (L2-D001). Anything the canonical route does
-     not recognise still falls through to the scanner untouched. *)
+  match Adabasic_canonical_cli.route_source ~filename:"<input>" src with
+  | Adabasic_canonical_cli.Canonical ->
+      Adabasic_canonical_cli.compile_source ~filename:"<input>" src
+  | Adabasic_canonical_cli.Narrowing -> (
+      match Residual_sc_surface.try_compile src with
+      | Some out -> out
+      | None ->
+          legacy_program_outcome ~line:1
+            ~message:
+              "narrowing source did not compile (expected PLUTUS V3 WITH … END \
+               WITH)")
+  | Adabasic_canonical_cli.Legacy_program -> (
+  match Residual_sc_surface.try_compile src with
+  | Some out -> out
+  | None -> (
   let canonical_policy =
     match parse_program src with
     | Ok p -> (
@@ -2429,23 +2473,19 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
   match canonical_policy with
   | Some out -> out
   | None -> (
-  (* W8-001: residual SC surface (HAS_SIGNER / TX_LOWER_BOUND / VALUE_PAID_TO). *)
-  match Residual_sc_surface.try_compile src with
-  | Some out -> out
-  | None -> (
-      match parse_program src with
-      | Error { line; message } ->
-          {
-            Compile.artifacts = None;
-            diagnostics =
-              [
-                Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
-                  ~message:(Printf.sprintf "line %d: %s" line message)
-                  ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic"
-                  ();
-              ];
-          }
-      | Ok p -> compile_program p))
+  match parse_program src with
+  | Error { line; message } ->
+      {
+        Compile.artifacts = None;
+        diagnostics =
+          [
+            Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
+              ~message:(Printf.sprintf "line %d: %s" line message)
+              ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic"
+              ();
+          ];
+      }
+  | Ok p -> compile_program p)))
 
 (** Teaching ScriptContext stand-in under which [parse_and_eval] observes the
     compiled artifact.

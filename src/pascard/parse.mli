@@ -46,9 +46,9 @@
       accept
     ]}
 
-    {b PASC-0 Menhir path:} primary parse uses ocamllex + Menhir
-    ([Lexer]/[Parser]); recursive-descent ([Parse_rd]) is the fallback
-    for residual edge cases and richer located diagnostics. *)
+    {b PASC-0 Menhir path:} internal host parse uses ocamllex + Menhir
+    ([Lexer]/[Parser]) for regression tests; the public CLI uses v2 Pascal
+    via [Canonical_v2] instead. *)
 
 val of_string : string -> (Ast.program, string) result
 (** Parse source text into a host [Ast.program] (Menhir primary). *)

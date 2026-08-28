@@ -6,7 +6,7 @@
 
 open Cabol_backend
 
-type surface_route = Canonical | Legacy_program
+type surface_route = Canonical | Narrowing | Legacy_program
 
 val route_source : filename:string -> string -> surface_route
 
@@ -26,11 +26,18 @@ val explain_source :
 val compile_source :
   filename:string -> string -> Compile.compile_outcome
 
+type eval_context = {
+  eval_signatories : string list;
+  eval_validity_lower : int;
+}
+
+val eval_context_data : eval_context -> Cabol_uplc.Uplc_ast.data
+
 val eval_source :
   filename:string ->
   string ->
-  Surface.eval_context ->
+  eval_context ->
   (Eval_reference.t, string) result
 
 val cost_source :
-  filename:string -> string -> Surface.eval_context -> (int option * int option, string) result
+  filename:string -> string -> eval_context -> (int option * int option, string) result

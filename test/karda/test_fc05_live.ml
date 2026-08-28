@@ -1,12 +1,12 @@
 open OUnit2
 open Cabol_karda
 
-module Live = Karda.Fc05_live
-module F = Karda.Fc05
+module Live = Fc05_live
+module F = Fc05
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
-module R = Karda.Reference
+module I = Array_ir
+module R = Reference
 module U = Cabol_uplc.Uplc_ast
 module C = Cabol_cps.Cps_ast
 module Eval = Cabol_backend.Eval_reference
@@ -82,7 +82,7 @@ let address hash =
     ~payment:(Cabol_kernel.Credential.payment_pubkey hash) ()
 
 let output hash amount =
-  { Karda.Fc05_residual.address = address hash;
+  { Fc05_residual.address = address hash;
     value = V.of_lovelace (Types.Lovelace.of_z (Z.of_int amount)) }
 
 let reference_environment ~outputs ~signers ~validity_from ~action =
@@ -90,8 +90,8 @@ let reference_environment ~outputs ~signers ~validity_from ~action =
       guard_id = output_guard_id; source = "tx.outputs length"; maximum } in
   let signer_bound = T.Dynamic {
       guard_id = signer_guard_id; source = "tx.signatories length"; maximum } in
-  let addresses = List.map (fun row -> R.Address row.Karda.Fc05_residual.address) outputs in
-  let values = List.map (fun row -> R.Value row.Karda.Fc05_residual.value) outputs in
+  let addresses = List.map (fun row -> R.Address row.Fc05_residual.address) outputs in
+  let values = List.map (fun row -> R.Value row.Fc05_residual.value) outputs in
   let signers = List.map (fun value -> R.Payment_key_hash value) signers in
   match R.bounded_array ~element:T.Address ~axis:T.Output ~bound:output_bound addresses,
         R.bounded_array ~element:T.Value ~axis:T.Output ~bound:output_bound values,
@@ -398,13 +398,13 @@ let test_three_way_same_artifact _ctx =
         let teaching_outputs =
           List.map (fun row ->
             let hash =
-              match row.Karda.Fc05_residual.address.Cabol_kernel.Credential.payment with
+              match row.Fc05_residual.address.Cabol_kernel.Credential.payment with
               | Cabol_kernel.Credential.PubKey value -> value
               | Cabol_kernel.Credential.Script _ -> stranger
             in
             teaching_output hash
               (Z.to_int (Types.Lovelace.to_z
-                 (V.lovelace row.Karda.Fc05_residual.value)))) outputs
+                 (V.lovelace row.Fc05_residual.value)))) outputs
         in
         Live.evaluate canonical_compiled
           (teaching_context ~action_tag

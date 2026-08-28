@@ -116,7 +116,7 @@ let selected_proof_tool_evidence_json =
        ("versionProbeTemplate", `String "zkir --version");
        ( "compileCommandTemplate",
          `String
-           "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+           "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
        );
        ( "trustBoundary",
          `String "pin-validation-only-until-audited-tool-evidence" );

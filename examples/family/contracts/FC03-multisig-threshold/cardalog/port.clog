@@ -1,3 +1,12 @@
-% FC03 multisig threshold residual SC
-tx_signer_count(2, a1, a2, a3).
-:- residual_sc.
+% FC03 threshold — typed family port (marker: fc03_threshold).
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred authorized_signer(payment_key_hash::in) is semidet.
+pred present(payment_key_hash::out) is nondet.
+pred threshold_met(integer::out) is semidet.
+
+authorized_signer(a1).
+authorized_signer(a2).
+authorized_signer(a3).
+
+present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
+threshold_met(Count) :- count(present(_), Count), 2 <= Count.

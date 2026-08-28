@@ -1,16 +1,16 @@
-# CardaLog L-C3D — semantic property closure on a fresh accepted base
+# CardaLog L-C3D — semantic property closure on the accepted lane
 
-This work order is prepared for a future `gpt-5.6-luna` implementation run.
-Do not dispatch it while Luna is quota-limited.
+This work order is prepared for the CardaLog GLM lane. Re-pin its base to the
+then-current reviewed lane tip before dispatch; the planning base is
+`f1153f91`.
 
 ## Fresh lane
 
-Create a new isolated worktree only when implementation is authorized:
+Use the established isolated lane:
 
-- source repository: `/Users/angerman/Projects/zw3rk/cabol`
-- exact accepted base: `18edf7b4da04e34d7a82063213ffd326469c119e`
-- proposed worktree: `/Users/angerman/Projects/zw3rk/cabol-cardalog-lc3d`
-- proposed branch: `family/cardalog-lc3d-properties-20260810`
+- worktree: `/Users/angerman/Projects/zw3rk/cabol-cardalog`
+- branch: `family/cardalog-dev`
+- planning base: `f1153f91`
 
 Do not reuse, reset, clean, merge, or commit from these preserved rejected
 worktrees:
@@ -74,7 +74,9 @@ Use the existing independent paths in the test file:
 2. compile the returned `B.candidate` with `C.compile`;
 3. observe the retained UPLC with
    `C.evaluate compiled (expected_context signers)` and
-   `Cabol_backend.Eval_reference` success/failure predicates;
+   an exact `Cabol_backend.Eval_reference` classifier that distinguishes Unit
+   success, Failure, Unsupported, integer success, and Boolean/non-Unit
+   success; replacing it with `is_unit_success` must fail a mutation control;
 4. independently analyze the same source and runtime signers through
    `Cabol_cardalog.Cardano_relations.analyze_source`, then execute it with
    `Cabol_cardalog.Reference_executor.execute`;
@@ -87,10 +89,11 @@ explicit types, especially `(candidate : B.candidate)` and
 `(goal : P.scheduled_goal)`.
 
 Do not manufacture a failing product test when the behavior already works.
-For characterization properties, use positive invariance checks plus negative
-sensitivity controls in the same green test. A semantically changed allow/deny
-table must change at least one observation; this proves the oracle is not
-vacuous.
+For characterization properties, use positive invariance checks plus separate
+negative sensitivity controls in the same green test. A semantically changed
+allow/deny table must change at least one reference witness and at least one
+retained witness, with explicit mutant expectations; this proves both oracles
+are non-vacuous.
 
 ## Required property matrix
 
@@ -108,7 +111,8 @@ vacuous.
   - reference equals retained UPLC;
   - original observations equal alpha-renamed observations.
 - Add a non-alpha semantic mutant, such as blocking or removing `alice`, and
-  require at least one witness to differ from the baseline.
+  require separate reference and retained witnesses to differ from baseline as
+  specified in G.
 
 ### B. Declaratively valid statement and goal ordering
 
@@ -150,7 +154,7 @@ structurally from the checked rule, not with an exact string search.
 - Keep the existing same-stratum negative-cycle rejection coverage.
 - Do not confuse a textually NAF-first but schedulable rule with unsafe negation.
 
-### D. Duplicate and bound policy
+### D. Duplicate and actual bound policy
 
 Characterize the actual intended finite policy with generated facts:
 
@@ -160,16 +164,22 @@ Characterize the actual intended finite policy with generated facts:
   retained UPLC;
 - zero allow rows reject with `CLOG-LC2-E-BOUND`;
 - one allow row accepts;
-- zero deny rows accept (the public interface says *at most* eight deny rows);
-- exactly eight allow rows and exactly eight deny rows accept;
-- nine allow rows and nine deny rows reject with `CLOG-LC2-E-BOUND`;
+- zero deny rows accept;
+- one and eight eligible derived rows accept;
+- nine total allow facts with one blocked overlap and eight eligible derived
+  rows accept;
+- more than eight eligible derived rows reject with `CLOG-E2615`;
+- nine unique deny rows are accepted when at least one allow authority remains
+  eligible; require `bounds.deny >= 9` and require that eligible signer to
+  accept in both reference and retained execution;
 - eight runtime signers are handled according to the policy and a ninth signer
-  fails closed.
+  returns exact `Eval_reference.Failure`.
 
-The current production error text says both tables must contain between 1 and 8
-rows even though the implementation and public interface allow an empty deny
-table. Treat any wording mismatch as a reported diagnostic residual; do not edit
-production code in this lane.
+The input allow/deny capacity is derived from the actual source table (with a
+default of eight); it is not a universal eight-row input ceiling. The retained
+derived relation and runtime signers remain bounded at eight. Characterize
+those distinct facts and do not rewrite production semantics from this
+test-only lane.
 
 ### E. Plan determinism
 
@@ -201,6 +211,20 @@ Run it for every alpha/order variant, not only the canonical fixture. Assert at
 least one accept and one reject observation overall, and use the semantic mutant
 from A to prove sensitivity.
 
+### G. Independent mutant sensitivity
+
+For the non-alpha allow/deny mutant, assert the two sensitivities separately:
+
+```text
+exists witness where reference(base) <> reference(mutant)
+exists witness where retained(base) <> retained(mutant)
+```
+
+For every mutant witness, require mutant reference = explicit mutant expected
+= mutant retained. The expected mutant table is written independently of both
+executors. Never combine the reference and retained sensitivity assertions with
+`||`, and never accept “at least one path changed” as the property.
+
 ## Avoid false proof
 
 Reject your own candidate if any of these are true:
@@ -211,7 +235,8 @@ Reject your own candidate if any of these are true:
   is used as a semantic oracle across different sources;
 - reference and retained UPLC are not both evaluated for every admitted variant;
 - all witness outcomes have the same truth value;
-- the semantic mutant does not change an observation;
+- the semantic mutant does not independently change both a reference
+  observation and a retained observation;
 - NAF-first acceptance is called unsafe-negation coverage;
 - a callback uses `candidate.scheduled_goals` without a clear `B.candidate`
   annotation;
@@ -257,7 +282,7 @@ No Lake/Lean work is part of this lane.
 
 ## Manager review checklist
 
-- ancestry is exactly based on `18edf7b4da04e34d7a82063213ffd326469c119e`;
+- ancestry is exactly based on the reviewed tip pinned by the middle-manager;
 - changed path is exactly `test/cardalog/test_bounded_auth.ml`;
 - rejected candidates remain untouched;
 - no production/default/route/CLI/output change;
@@ -265,10 +290,12 @@ No Lake/Lean work is part of this lane.
 - original-versus-alpha proof is real and structural;
 - statement/goal variants are all executed, not merely constructed;
 - safe NAF scheduling and truly unsafe negation are distinct;
-- duplicate and 0/1/8/9 bound policies have positive and negative cases;
+- duplicate and zero/one/eight/over-eight derived-bound policies have positive
+  and negative cases, including the admitted nine-total/eight-eligible case;
 - same-source determinism is exact; cross-source equivalence is semantic;
 - every admitted variant compares independent reference and retained UPLC;
-- accept and reject cases plus a sensitivity mutant prevent vacuity;
+- accept and reject cases plus separate reference and retained mutant
+  sensitivity prevent vacuity; no `reference_changed || retained_changed`;
 - all record-field callbacks have explicit types where OCaml needs them;
 - focused compile, focused run, full CardaLog, examples, family gates, and final
   controller test report exact commands and outcomes;

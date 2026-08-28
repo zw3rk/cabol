@@ -220,7 +220,12 @@ type set_value = {
 type v2_predicate =
   | V2_signed_by of { context : binding; signer : string; span : Surface_ast.span }
   | V2_validity_starts_at_or_after of { context : binding; deadline : Z.t; span : Surface_ast.span }
+  | V2_validity_datum_deadline of { context : binding; span : Surface_ast.span }
   | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : Z.t; span : Surface_ast.span }
+  | V2_redeemer_message of { context : binding; message : string; span : Surface_ast.span }
+  | V2_redeemer_sha256 of { context : binding; digest : string; span : Surface_ast.span }
+  | V2_authority_spent of { context : binding; tx_id : string; index : int; span : Surface_ast.span }
+  | V2_mints_exactly_one of { context : binding; span : Surface_ast.span }
   | V2_unique_count_at_least of {
       context : binding;
       set_value : set_value;
@@ -267,6 +272,7 @@ type v2_program = {
   name : string;
   name_span : Surface_ast.span;
   parameters : binding list;
+  purpose : Cabol_kernel.Script_context.purpose option;
   sets : bounded_set list;
   constants : set_value list;
   actions : v2_action list;
@@ -302,6 +308,7 @@ let rec equal_v2_semantic a b =
                 && a.owner.id = b.owner.id)
               a.constructors b.constructors)
        a.actions b.actions
+  && a.purpose = b.purpose
   && List.length a.body = List.length b.body
   && List.for_all2
        (fun a b ->
@@ -321,6 +328,16 @@ let rec equal_v2_semantic a b =
                  && a.set_value.elements = b.set_value.elements
                  && Z.equal a.runtime_bound b.runtime_bound
                  && Z.equal a.threshold b.threshold
+             | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->
+                 a.context.id = b.context.id
+             | V2_redeemer_message a, V2_redeemer_message b ->
+                 a.context.id = b.context.id && a.message = b.message
+             | V2_redeemer_sha256 a, V2_redeemer_sha256 b ->
+                 a.context.id = b.context.id && a.digest = b.digest
+             | V2_authority_spent a, V2_authority_spent b ->
+                 a.context.id = b.context.id && a.tx_id = b.tx_id && a.index = b.index
+             | V2_mints_exactly_one a, V2_mints_exactly_one b ->
+                 a.context.id = b.context.id
              | _ -> false)
          | V2_case a, V2_case b ->
              equal_expr a.scrutinee b.scrutinee
@@ -353,6 +370,16 @@ and equal_v2_statement a b =
           a.context.id = b.context.id && a.set_value.elements = b.set_value.elements
           && Z.equal a.runtime_bound b.runtime_bound
           && Z.equal a.threshold b.threshold
+      | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->
+          a.context.id = b.context.id
+      | V2_redeemer_message a, V2_redeemer_message b ->
+          a.context.id = b.context.id && a.message = b.message
+      | V2_redeemer_sha256 a, V2_redeemer_sha256 b ->
+          a.context.id = b.context.id && a.digest = b.digest
+      | V2_authority_spent a, V2_authority_spent b ->
+          a.context.id = b.context.id && a.tx_id = b.tx_id && a.index = b.index
+      | V2_mints_exactly_one a, V2_mints_exactly_one b ->
+          a.context.id = b.context.id
       | _ -> false)
   | V2_case a, V2_case b ->
       equal_expr a.scrutinee b.scrutinee

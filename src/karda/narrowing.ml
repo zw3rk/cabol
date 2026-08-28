@@ -234,28 +234,24 @@ let interval_def =
       | None -> invalid_arg "karda narrowing: no Interval record")
   | _ -> invalid_arg "karda narrowing: TxInfo carries no validity record"
 
-(* The lower bound is the PosixTime field with the least Ledger_v3 index --
-   the layout fact the backend's walk uses. Selection reads the indices
-   [Ledger_v3] carries on every field, never the fields' declaration order:
-   reordering the record's field list must not silently change which bound
-   the route reads (a deadline compared against the interval's upper bound
-   would accept claims that should fail). *)
+(* The lower bound is the Interval field at [Plutus_v3.Interval.lower_bound_idx]
+   -- the ledger layout fact the backend's walk uses.  The Interval record
+   nests PosixTime inside [Bound]/[Extended]; selection is by the stamped
+   index, not by scanning for an [Element PosixTime] at the top level. *)
 let from_field =
-  let candidates =
-    List.filter
-      (fun (f : L.field) ->
-        match f.L.ty with
-        | Element e when e = L.PosixTime -> true
-        | _ -> false)
+  let canonical_index = Cabol_common.Plutus_v3.Interval.lower_bound_idx in
+  match
+    List.find_opt
+      (fun (f : L.field) -> f.L.index = canonical_index)
       interval_def.L.fields
-  in
-  match candidates with
-  | [] -> invalid_arg "karda narrowing: the validity record has no bound"
-  | first :: rest ->
-      List.fold_left
-        (fun least (candidate : L.field) ->
-          if candidate.L.index < least.L.index then candidate else least)
-        first rest
+  with
+  | Some field -> field
+  | None ->
+      invalid_arg
+        (Printf.sprintf
+           "karda narrowing: Ledger_v3 Interval has no field at \
+            lower_bound_idx %d"
+           canonical_index)
 
 (* {1 Types} *)
 

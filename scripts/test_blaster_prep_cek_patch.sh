@@ -36,11 +36,28 @@ assert_contains '+            work := .run onTrue :: .run onFalse :: .join condi
 assert_contains '+            | onFalse :: onTrue :: remainingResults =>'
 assert_contains '+                results := cabolMkStateIte condition onTrue onFalse :: remainingResults'
 assert_contains '+    return .done (cabolMkDataCaseState dWhnf onConstr err1 err2 err3 err4)'
+assert_contains '+        let cond ← if !cond.hasFVar && !cond.hasMVar && !cond.hasLooseBVars then whnf cond else pure cond'
 
-# Linear CEK transitions use actions. The five remaining calls are scoped
-# symbolic Data branch bodies, which each enter the iterative evaluator.
+# Linear CEK transitions use actions. The remaining calls are scoped symbolic
+# Data branch bodies, which each enter the iterative evaluator.
 assert_contains '+partial def cabolRunCek (remaining : Nat) (state : Expr) : TermElabM Expr := do'
-transition_calls=$(grep -Fc 'cabolRunCek remaining ' "$PATCH" || true)
-[[ "$transition_calls" == 5 ]] || fail "unexpected scoped CEK call count: $transition_calls"
+transition_calls=$(python3 - "$PATCH" <<'PY'
+import pathlib
+import re
+import sys
+
+added = "\n".join(
+    line[1:] for line in pathlib.Path(sys.argv[1]).read_text().splitlines()
+    if line.startswith("+") and not line.startswith("+++")
+)
+print(len(re.findall(r"\bcabolRunCek\s+remaining\b", added)))
+PY
+)
+[[ "$transition_calls" == 10 ]] || fail "unexpected scoped CEK call count: $transition_calls"
+assert_contains '+              return some (← mkLetFVars usedContinuations matched)'
+assert_contains '+                            (mkApp2 continueSingleton tag field)'
+assert_contains '+                                (mkApp3 continueDoubleton tag field second)'
+assert_contains '+                                (mkApp5 continueMultiple tag field second third remainingFields)'
+assert_contains '+        return some (← runKnownPair tag fields)'
 
 printf '✓ specialized CEK patch uses an explicit worklist trampoline\n'

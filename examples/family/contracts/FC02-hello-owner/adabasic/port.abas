@@ -1,6 +1,3 @@
-' FC02 hello-owner — redeemer message is exactly "Hello, World!" AND owner signed.
-' Both conjuncts are in one residual, so either failing rejects on chain.
-' Supersedes port_signer_only.abas, which proved only half the policy.
 PROGRAM FamilyHelloOwner
 REQUIRE REDEEMER_MESSAGE "Hello, World!"
 REQUIRE HAS_SIGNER owner

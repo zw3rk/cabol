@@ -3,8 +3,8 @@ open Cabol_backend
 open Cabol_karda
 
 module S = Karda.Syntax
-module I = Karda.Array_ir
-module F3 = Karda.Fc03_residual
+module I = Array_ir
+module F3 = Fc03_residual
 module Eval = Cabol_backend.Eval_reference
 module Types = Cabol_kernel.Types
 module U = Cabol_uplc.Uplc_ast
@@ -84,12 +84,12 @@ let fc05_reordered_source =
    require[\"renamed vault message\"] authorization"
 
 let fc01_specialization =
-  { Karda.Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
+  { Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
     minimum = Z.of_int 5;
     deadline = Z.of_int 10 }
 
 let fc05_specialization =
-  { Karda.Fc05_live.beneficiary = Types.Pub_key_hash.of_string "fc05-target";
+  { Fc05_live.beneficiary = Types.Pub_key_hash.of_string "fc05-target";
     custodian = Types.Pub_key_hash.of_string "fc05-custodian";
     minimum = Z.of_int 5;
     deadline = Z.of_int 10 }
@@ -176,18 +176,18 @@ let test_reordered_semantic_positives _ =
   in
   let plan =
     match
-      Karda.Fc03_live.lower_source ~path:"test/karda/k1b-fc03-reordered.karda"
+      Fc03_live.lower_source ~path:"test/karda/k1b-fc03-reordered.karda"
         ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8)
         fc03_reordered_source
     with
     | Ok plan -> plan
-    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+    | Error error -> assert_failure (Fc03_live.string_of_error error)
   in
   let extracted =
     match
       F3.extract ~guard_id:"karda-public-fc03"
         ~guard_source:"tx.signatories length" ~maximum:(Z.of_int 8)
-        (Karda.Fc03_live.array_plan plan)
+        (Fc03_live.array_plan plan)
     with
     | Ok extracted -> extracted
     | Error error -> assert_failure (Karda.Typed.string_of_error error)
@@ -271,101 +271,101 @@ let parsed_binding_values source =
 let test_direct_live_provenance _ =
   let fc01_plan =
     match
-      Karda.Fc01_live.lower_source ~path:"test/karda/k1b-fc01.karda"
+      Fc01_live.lower_source ~path:"test/karda/k1b-fc01.karda"
         ~guard_id:"karda-public-fc01" ~maximum:(Z.of_int 8)
         ~specialization:fc01_specialization fc01_source
     with
     | Ok plan -> plan
-    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+    | Error error -> assert_failure (Fc01_live.string_of_error error)
   in
   assert_original_source_and_canonical_plan fc01_source
     [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
       "paid_enough"; "unlocked"; "claim_ok"; "require" ]
-    (Karda.Fc01_live.source fc01_plan)
-    (Karda.Fc01_live.array_plan fc01_plan);
+    (Fc01_live.source fc01_plan)
+    (Fc01_live.array_plan fc01_plan);
   assert_equal
     [ "out_creds"; "beneficiary_matches"; "matching_values"; "value_sum";
       "sum_lovelace"; "amount_reached"; "deadline_reached";
       "claim_predicate" ]
-    (checked_binding_names (Karda.Fc01_live.checked_program fc01_plan));
+    (checked_binding_names (Fc01_live.checked_program fc01_plan));
   assert_equal (parsed_binding_values fc01_source)
-    (checked_binding_values (Karda.Fc01_live.checked_program fc01_plan));
-  (match Karda.Fc01_live.compile fc01_plan with
-   | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+    (checked_binding_values (Fc01_live.checked_program fc01_plan));
+  (match Fc01_live.compile fc01_plan with
+   | Error error -> assert_failure (Fc01_live.string_of_error error)
    | Ok compiled ->
        assert_equal "karda-fc01-live"
-         (Karda.Fc01_live.cps_program compiled).name;
+         (Fc01_live.cps_program compiled).name;
        assert_original_input fc01_source "test/karda/k1b-fc01.karda"
-         (Karda.Fc01_live.input compiled);
+         (Fc01_live.input compiled);
        assert_original_map "test/karda/k1b-fc01.karda"
-         (Karda.Fc01_live.input compiled);
+         (Fc01_live.input compiled);
        assert_equal (Some Backend_artifacts.Residual)
-         (Karda.Fc01_live.artifact compiled).residual_mode);
+         (Fc01_live.artifact compiled).residual_mode);
   let fc03_plan =
     match
-      Karda.Fc03_live.lower_source ~path:"test/karda/k1b-fc03.karda"
+      Fc03_live.lower_source ~path:"test/karda/k1b-fc03.karda"
         ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8) fc03_source
     with
     | Ok plan -> plan
-    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+    | Error error -> assert_failure (Fc03_live.string_of_error error)
   in
   assert_original_source_and_canonical_plan fc03_source
     [ "authorized"; "signed"; "votes"; "count"; "enough"; "require" ]
-    (Karda.Fc03_live.source fc03_plan)
-    (Karda.Fc03_live.array_plan fc03_plan);
+    (Fc03_live.source fc03_plan)
+    (Fc03_live.array_plan fc03_plan);
   assert_equal
     [ "voters"; "approved"; "vote_bits"; "total_votes"; "minimum_votes" ]
-    (checked_binding_names (Karda.Fc03_live.checked_program fc03_plan));
+    (checked_binding_names (Fc03_live.checked_program fc03_plan));
   assert_equal (parsed_binding_values fc03_source)
-    (checked_binding_values (Karda.Fc03_live.checked_program fc03_plan));
-  (match Karda.Fc03_live.compile fc03_plan with
-   | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+    (checked_binding_values (Fc03_live.checked_program fc03_plan));
+  (match Fc03_live.compile fc03_plan with
+   | Error error -> assert_failure (Fc03_live.string_of_error error)
    | Ok compiled ->
        assert_equal "karda-fc03-live"
-         (Karda.Fc03_live.cps_program compiled).name;
+         (Fc03_live.cps_program compiled).name;
        assert_original_input fc03_source "test/karda/k1b-fc03.karda"
-         (Karda.Fc03_live.input compiled);
+         (Fc03_live.input compiled);
        assert_original_map "test/karda/k1b-fc03.karda"
-         (Karda.Fc03_live.input compiled);
+         (Fc03_live.input compiled);
        assert_equal (Some Backend_artifacts.Residual)
-         (Karda.Fc03_live.artifact compiled).residual_mode);
+         (Fc03_live.artifact compiled).residual_mode);
   let fc05_plan =
     match
-      Karda.Fc05_live.lower_source ~path:"test/karda/k1b-fc05.karda"
+      Fc05_live.lower_source ~path:"test/karda/k1b-fc05.karda"
         ~output_guard_id:"karda-public-fc05-outputs"
         ~signer_guard_id:"karda-public-fc05-signers" ~output_maximum:(Z.of_int 8)
         ~signer_maximum:(Z.of_int 8) ~specialization:fc05_specialization fc05_source
     with
     | Ok plan -> plan
-    | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
+    | Error error -> assert_failure (Fc05_live.string_of_error error)
   in
   assert_original_source_and_canonical_plan fc05_source
     [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
       "beneficiary_signed"; "custodian_signed"; "paid_enough"; "unlocked";
       "claim_ok"; "claim_action"; "cancel_action"; "claim_selected";
       "cancel_selected"; "authorized"; "require" ]
-    (Karda.Fc05_live.source fc05_plan)
-    (Karda.Fc05_live.array_plan fc05_plan);
+    (Fc05_live.source fc05_plan)
+    (Fc05_live.array_plan fc05_plan);
   assert_equal
     [ "out_creds"; "beneficiary_matches"; "matching_values"; "value_sum";
       "sum_lovelace"; "beneficiary_signed"; "custodian_signed";
       "amount_reached"; "deadline_reached"; "claim_predicate";
       "claim_action_check"; "cancel_action_check"; "claim_branch";
       "cancel_branch"; "authorization" ]
-    (checked_binding_names (Karda.Fc05_live.checked_program fc05_plan));
+    (checked_binding_names (Fc05_live.checked_program fc05_plan));
   assert_equal (parsed_binding_values fc05_source)
-    (checked_binding_values (Karda.Fc05_live.checked_program fc05_plan));
-  (match Karda.Fc05_live.compile fc05_plan with
-   | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
+    (checked_binding_values (Fc05_live.checked_program fc05_plan));
+  (match Fc05_live.compile fc05_plan with
+   | Error error -> assert_failure (Fc05_live.string_of_error error)
    | Ok compiled ->
        assert_equal "karda-fc05-live"
-         (Karda.Fc05_live.cps_program compiled).name;
+         (Fc05_live.cps_program compiled).name;
        assert_original_input fc05_source "test/karda/k1b-fc05.karda"
-         (Karda.Fc05_live.input compiled);
+         (Fc05_live.input compiled);
        assert_original_map "test/karda/k1b-fc05.karda"
-         (Karda.Fc05_live.input compiled);
+         (Fc05_live.input compiled);
        assert_equal (Some Backend_artifacts.Residual)
-         (Karda.Fc05_live.artifact compiled).residual_mode)
+         (Fc05_live.artifact compiled).residual_mode)
 
 (* ScriptInfo Spending with a Just datum: the live residuals read the
    deadline (and FC05 the signer keys) from the datum, so every evaluation

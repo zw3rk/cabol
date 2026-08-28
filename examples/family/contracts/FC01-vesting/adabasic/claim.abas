@@ -1,4 +1,3 @@
-' FC01 vesting claim residual SC
 PROGRAM FamilyVestingClaim
 REQUIRE HAS_SIGNER ben
 REQUIRE TX_LOWER_BOUND >= 1000

@@ -78,6 +78,15 @@ type expr =
       span : span;
     }
   | Identifier of ident
+  | String_literal of {
+      value : string;
+      span : span;
+    }
+  | Datum_field_ref of {
+      record : ident;
+      field : ident;
+      span : span;
+    }
   | Context_redeemer of {
       context : ident;
       projection : ident;
@@ -197,6 +206,36 @@ type v2_requirement =
       threshold_span : span;
       span : span;
     }
+  | V2_validity_datum_deadline of {
+      context : ident;
+      validity : ident;
+      span : span;
+    }
+  | V2_redeemer_message of {
+      context : ident;
+      redeemer : ident;
+      message : expr;
+      span : span;
+    }
+  | V2_redeemer_sha256 of {
+      context : ident;
+      redeemer : ident;
+      digest : expr;
+      span : span;
+    }
+  | V2_authority_spent of {
+      context : ident;
+      tx : ident;
+      tx_id : expr;
+      index : Z.t;
+      index_span : span;
+      span : span;
+    }
+  | V2_mints_exactly_one of {
+      context : ident;
+      tx : ident;
+      span : span;
+    }
 
 type v2_case_arm = {
   label : ident;
@@ -217,6 +256,7 @@ and v2_statement =
 type v2_program = {
   name : ident;
   parameters : parameter list;
+  purpose : Cabol_kernel.Script_context.purpose option;
   sets : v2_set_decl list;
   constants : v2_const_decl list;
   actions : v2_action_decl list;
@@ -240,6 +280,7 @@ let span_of_expr = function
   | Payment_key_hash_literal { span; _ }
   | Lovelace_literal { span; _ }
   | Posix_time_literal { span; _ } -> span
+  | String_literal { span; _ } | Datum_field_ref { span; _ } -> span
   | Identifier { span; _ } -> span
   | Context_redeemer { span; _ } -> span
 

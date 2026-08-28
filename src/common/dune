@@ -12,5 +12,19 @@
   linkage_role
   cip57
   cip171
-  sha256)
- (libraries digestif.ocaml))
+  sha256
+  secure_os)
+ (libraries digestif.ocaml unix)
+ (foreign_stubs
+  (language c)
+  (names secure_os_stubs)
+  (flags (:standard -std=c11 -Werror=vla -pedantic -Wall -Wextra)))
+ ; Keep the operation-parameterized implementation core out of the installed
+ ; module set.  Only the sealed production facade is public.
+ (preprocessor_deps secure_os_core.ml)
+ (preprocess
+  (per_module
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Secure_os_core = struct'; cat '%{dep:secure_os_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    secure_os))))

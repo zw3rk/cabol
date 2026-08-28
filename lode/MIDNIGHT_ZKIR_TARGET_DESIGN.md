@@ -17,6 +17,39 @@ source. Positive examples should be rewritten to the v1 forms in this
 document; the old spellings belong only in invalid-profile tests with
 explicit diagnostics.
 
+## Reading guide: normative spec vs dated execution journal (2026-08-26)
+
+This file mixes the normative spec with dated progress journals added over
+time. Read it as two documents:
+
+**Normative spec (stable, cite this):**
+
+- Review Decisions Locked In (line 20)
+- ABI Freeze Phase 1 Plan (line 57)
+- Normative Syntax Contract (line 84)
+- Target Names (line 343)
+- Source Authority and CLI (line 381)
+- Target Compatibility (line 394)
+- Midnight Source Model (line 426)
+- Disclosure Syntax (line 820)
+- Rejection and Diagnostics (line 887)
+- Fixed-Width and Truncation Policy (line 951)
+- Backend Architecture (line 1097)
+- Midnight IR (line 12743)
+- Artifacts (line 13001)
+- References (line 15339)
+
+**Execution checklist + dated journals (historical evidence, do not treat as
+spec):**
+
+- Remaining Work To Full Midnight/ZKIR, including the authoritative open TODO
+  table and every "Current Critical Path TODO" / phase packet dated 2026-07-xx
+  (line 1144–12742). The live mirrored view of this checklist is
+  `lode/GAPS.md` (2026-08-26 entry) and the slice plan is `lode/MIDNIGHT_NEXT.md`.
+- First Golden Contract / Pure-Circuit Golden / Implementation Stages /
+  Test Plan (lines 14658–15338): historical stage records; current truth is
+  the test suite plus `lode/STATE.md`.
+
 ## Review Decisions Locked In
 
 The current design resolves the outstanding CABOL/Midnight syntax
@@ -1323,6 +1356,24 @@ machine-checkable rather than inferred from the current emitter.
   byte/scalar reinterpretation, or raw map scalarization remain forbidden.
 
 Current implementation status against that path:
+
+### ABI v1 FREEZE SIGN-OFF (2026-08-26)
+
+The Phase-1 freeze packet above is **reviewed and declared frozen** as of
+2026-08-26 for `cabol-midnight-abi-v1` schema 3.
+
+- Fixture matrix complete: nine positive golden families
+  (`pure_hash_commitment`, `ledger_read_abi`, `map_insert_abi`,
+  `privacy_bulletin_board`, `scalar_public_return`, `field_public_return`,
+  `ledger_group_leaf_read`, `disclosed_scalar_ledger_write`,
+  `vector_boundary`) each with a frozen `contract.midnight-abi.json.golden`
+  AND one malformed `replay.malformed.json` pinned to its stable machine
+  failure (`official-proof-runner-replay-*:input-adapter|proof-setup:...`)
+  via the `malformed replay fixtures rejected per family` test.
+- Review dossier: `lode/critical-review/zkir-abi-freeze-review-2026-08-26/`.
+- From this date the compatibility expectations above are in force: later
+  changes require an additive field, a version bump, or an explicit
+  migration note; silent aliases and reinterpretations remain forbidden.
 
 - Done enough to rely on: required target names, strict v1 Midnight
   syntax policy, Compact-managed backend, explicit backend mode enum/CLI,

@@ -1,0 +1,685 @@
+{
+  "format": "cabol-midnight-abi",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "DISCLOSED-SCALAR-LEDGER-WRITE",
+  "compactContract": "disclosed_scalar_ledger_write",
+  "abiVersion": "cabol-midnight-abi-v1",
+  "abiSchemaVersion": 3,
+  "backendMode": "compact-managed-zkir",
+  "backendModeStatus": "selected",
+  "effectiveBackendMode": "compact-managed-zkir",
+  "directBackendMode": "experimental-direct-handoff",
+  "officialZkir": false,
+  "rawZkirEmitted": false,
+  "proofSurface": "provable-zkir",
+  "proofSurfaceSummary": {
+    "provableZkirCircuits": [ "set_counter" ],
+    "impureWitnessRuntimeCircuits": [],
+    "pureRuntimeCircuits": []
+  },
+  "sourceArtifacts": {
+    "midnightIr": "contract.midnight-ir.json",
+    "compact": "contract.compact",
+    "directZkirBoundary": "contract.direct-zkir-boundary.json",
+    "proofArtifactIndex": "contract.proof-artifacts.json",
+    "manifest": "contract.midnight-artifacts.json"
+  },
+  "adapterFailurePhases": {
+    "entryArgument": "input-adapter",
+    "ledgerSnapshot": "input-adapter",
+    "witnessReturn": "proof-setup",
+    "contractReject": "contract-reject",
+    "verifierReject": "verifier-reject"
+  },
+  "contractInterface": {
+    "format": "cabol-midnight-contract-interface",
+    "version": 1,
+    "target": "MIDNIGHT-ZKIR-V1",
+    "contractId": "DISCLOSED-SCALAR-LEDGER-WRITE",
+    "compactContract": "disclosed_scalar_ledger_write",
+    "backendMode": "compact-managed-zkir",
+    "directBackendMode": "experimental-direct-handoff",
+    "abiVersion": "cabol-midnight-abi-v1",
+    "abiSchemaVersion": 3,
+    "officialZkir": false,
+    "proofSurface": "provable-zkir",
+    "proofSurfaceSummary": {
+      "provableZkirCircuits": [ "set_counter" ],
+      "impureWitnessRuntimeCircuits": [],
+      "pureRuntimeCircuits": []
+    },
+    "machineDiagnostics": [],
+    "machineDiagnosticCount": 0,
+    "circuits": [
+      {
+        "sourceName": "SET-COUNTER",
+        "compactName": "set_counter",
+        "visibility": "exported",
+        "sourceLocation": {
+          "filename": "test/golden/midnight/disclosed_scalar_ledger_write/disclosed_scalar_ledger_write.cabol",
+          "line_start": 17,
+          "line_end": 19,
+          "col_start": 0,
+          "col_end": 17
+        },
+        "proofRequired": true,
+        "proofSurface": "provable-zkir",
+        "proofArtifactPolicy": "prover-verifier-required",
+        "returnConvention": "unit-return",
+        "publicInputs": [
+          {
+            "role": "public-argument",
+            "sourceName": "NEW-VALUE",
+            "compactName": "new_value",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Uint<64>",
+            "occursCount": null,
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "ledgerReads": [],
+        "ledgerWrites": [
+          {
+            "role": "ledger-write",
+            "sourceName": "COUNTER",
+            "compactName": "counter",
+            "storage": "ledger",
+            "groupPath": [],
+            "compactType": "Uint<64>",
+            "occursCount": null,
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "ledgerWriteEvents": [
+          {
+            "writeOrdinal": 1,
+            "writeEventId": "ledger-write-event:counter:1",
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "disclosure": true,
+            "compactName": "counter",
+            "target": {
+              "source": "COUNTER",
+              "compact": "counter",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "NEW-VALUE",
+              "compact": "new_value",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "COUNTER",
+              "compactName": "counter",
+              "storage": "ledger",
+              "groupPath": [],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/disclosed_scalar_ledger_write/disclosed_scalar_ledger_write.cabol",
+              "line_start": 18,
+              "line_end": 18,
+              "col_start": 4,
+              "col_end": 45
+            }
+          }
+        ],
+        "witnessCallbacks": [],
+        "witnessReturns": [],
+        "returns": {
+          "returnType": "[]",
+          "returnConvention": "unit-return",
+          "returnBoundary": {
+            "compactType": "[]",
+            "exactByteLength": null,
+            "boundaryKind": "unit",
+            "byteLengthPolicy": null,
+            "minimumInteger": null,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null
+          },
+          "returnStatements": []
+        },
+        "machineDiagnostics": [],
+        "machineDiagnosticCount": 0,
+        "rejections": [],
+        "sourceMapSpans": [
+          {
+            "kind": "assign",
+            "location": {
+              "filename": "test/golden/midnight/disclosed_scalar_ledger_write/disclosed_scalar_ledger_write.cabol",
+              "line_start": 18,
+              "line_end": 18,
+              "col_start": 4,
+              "col_end": 45
+            }
+          },
+          {
+            "kind": "exit-circuit",
+            "location": {
+              "filename": "test/golden/midnight/disclosed_scalar_ledger_write/disclosed_scalar_ledger_write.cabol",
+              "line_start": 19,
+              "line_end": 19,
+              "col_start": 4,
+              "col_end": 16
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "inputAdapterContract": {
+    "format": "cabol-midnight-input-adapter-contract",
+    "version": 1,
+    "target": "MIDNIGHT-ZKIR-V1",
+    "abiVersion": "cabol-midnight-abi-v1",
+    "abiSchemaVersion": 3,
+    "failurePhases": {
+      "entryArguments": "input-adapter",
+      "ledgerSnapshots": "input-adapter",
+      "witnessReturns": "proof-setup"
+    },
+    "diagnosticCodes": {
+      "size": "MIDNIGHT-SIZE-001",
+      "missingOrUnexpectedBoundary": "MIDNIGHT-INPUT-001",
+      "type": "MIDNIGHT-INPUT-002",
+      "rangeOrVectorCount": "MIDNIGHT-INPUT-003",
+      "duplicateBoundary": "MIDNIGHT-INPUT-004"
+    },
+    "normalization": "cobol-and-compact-names-case-insensitive",
+    "circuits": [
+      {
+        "compactName": "set_counter",
+        "proofSurface": "provable-zkir",
+        "proofRequired": true,
+        "entryArguments": [
+          {
+            "inputKind": "entry-argument",
+            "failurePhase": "input-adapter",
+            "required": true,
+            "sourceName": "NEW-VALUE",
+            "compactName": "new_value",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Uint<64>",
+            "occursCount": null,
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null,
+            "boundary": {
+              "role": "public-argument",
+              "sourceName": "NEW-VALUE",
+              "compactName": "new_value",
+              "storage": "linkage",
+              "groupPath": [],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            }
+          }
+        ],
+        "ledgerSnapshots": [],
+        "witnessReturns": []
+      }
+    ]
+  },
+  "declarationAbi": {
+    "version": 3,
+    "abiVersion": "cabol-midnight-abi-v1",
+    "entries": [
+      {
+        "sourceName": "SET-COUNTER",
+        "compactName": "set_counter",
+        "returnType": "[]",
+        "returnExactByteLength": null,
+        "returnBoundaryKind": "unit",
+        "returnByteLengthPolicy": null,
+        "returnMinimumInteger": null,
+        "returnFieldPayloadRequired": false,
+        "returnVectorElementType": null,
+        "returnVectorElementKind": null,
+        "publicArgs": [
+          {
+            "sourceName": "NEW-VALUE",
+            "compactName": "new_value",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Uint<64>",
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ]
+      }
+    ],
+    "witnessCallbacks": [],
+    "storage": [
+      {
+        "sourceName": "COUNTER",
+        "compactName": "counter",
+        "storage": "ledger",
+        "groupPath": [],
+        "compactType": "Uint<64>",
+        "picture": "9",
+        "usage": null,
+        "exactByteLength": null,
+        "boundaryKind": "uint",
+        "byteLengthPolicy": null,
+        "minimumInteger": 0,
+        "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
+        "mapOf": null,
+        "mapBoundary": null
+      },
+      {
+        "sourceName": "NEW-VALUE",
+        "compactName": "new_value",
+        "storage": "linkage",
+        "groupPath": [],
+        "compactType": "Uint<64>",
+        "picture": "9",
+        "usage": null,
+        "exactByteLength": null,
+        "boundaryKind": "uint",
+        "byteLengthPolicy": null,
+        "minimumInteger": 0,
+        "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
+        "mapOf": null,
+        "mapBoundary": null
+      }
+    ]
+  },
+  "proofPlan": {
+    "version": 1,
+    "proofCircuits": [ "set_counter" ],
+    "proofSurfaceSummary": {
+      "provableZkirCircuits": [ "set_counter" ],
+      "impureWitnessRuntimeCircuits": [],
+      "pureRuntimeCircuits": []
+    },
+    "circuits": [
+      {
+        "sourceName": "SET-COUNTER",
+        "compactName": "set_counter",
+        "proofRequired": true,
+        "proofSurface": "provable-zkir",
+        "proofArtifactPolicy": "prover-verifier-required",
+        "publicArgs": [ "new_value" ],
+        "publicArgBoundaries": [
+          {
+            "role": "public-argument",
+            "sourceName": "NEW-VALUE",
+            "compactName": "new_value",
+            "storage": "linkage",
+            "groupPath": [],
+            "compactType": "Uint<64>",
+            "occursCount": null,
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "witnessCallbacks": [],
+        "witnessCallbackBoundaries": [],
+        "ledgerReads": [],
+        "ledgerReadBoundaries": [],
+        "ledgerWrites": [ "counter" ],
+        "ledgerWriteBoundaries": [
+          {
+            "role": "ledger-write",
+            "sourceName": "COUNTER",
+            "compactName": "counter",
+            "storage": "ledger",
+            "groupPath": [],
+            "compactType": "Uint<64>",
+            "occursCount": null,
+            "picture": "9",
+            "usage": null,
+            "exactByteLength": null,
+            "boundaryKind": "uint",
+            "byteLengthPolicy": null,
+            "minimumInteger": 0,
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
+            "mapOf": null,
+            "mapBoundary": null
+          }
+        ],
+        "ledgerWriteEvents": [
+          {
+            "writeOrdinal": 1,
+            "writeEventId": "ledger-write-event:counter:1",
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "disclosure": true,
+            "compactName": "counter",
+            "target": {
+              "source": "COUNTER",
+              "compact": "counter",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "NEW-VALUE",
+              "compact": "new_value",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "COUNTER",
+              "compactName": "counter",
+              "storage": "ledger",
+              "groupPath": [],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/disclosed_scalar_ledger_write/disclosed_scalar_ledger_write.cabol",
+              "line_start": 18,
+              "line_end": 18,
+              "col_start": 4,
+              "col_end": 45
+            }
+          }
+        ],
+        "returnType": "[]",
+        "returnExactByteLength": null,
+        "returnBoundary": {
+          "compactType": "[]",
+          "exactByteLength": null,
+          "boundaryKind": "unit",
+          "byteLengthPolicy": null,
+          "minimumInteger": null,
+          "fieldPayloadRequired": false,
+          "vectorElementType": null,
+          "vectorElementKind": null
+        },
+        "localProofInputs": {
+          "version": 1,
+          "entryArguments": [
+            {
+              "inputKind": "entry-argument",
+              "failurePhase": "input-adapter",
+              "required": true,
+              "sourceName": "NEW-VALUE",
+              "compactName": "new_value",
+              "storage": "linkage",
+              "groupPath": [],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null,
+              "boundary": {
+                "role": "public-argument",
+                "sourceName": "NEW-VALUE",
+                "compactName": "new_value",
+                "storage": "linkage",
+                "groupPath": [],
+                "compactType": "Uint<64>",
+                "occursCount": null,
+                "picture": "9",
+                "usage": null,
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              }
+            }
+          ],
+          "ledgerSnapshots": [],
+          "witnessReturns": []
+        },
+        "localProofOutputs": {
+          "version": 1,
+          "ledgerWrites": [
+            {
+              "outputKind": "ledger-write",
+              "producedBy": "proof-circuit",
+              "sourceName": "COUNTER",
+              "compactName": "counter",
+              "storage": "ledger",
+              "groupPath": [],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null,
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "COUNTER",
+                "compactName": "counter",
+                "storage": "ledger",
+                "groupPath": [],
+                "compactType": "Uint<64>",
+                "occursCount": null,
+                "picture": "9",
+                "usage": null,
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              }
+            }
+          ],
+          "ledgerWriteEvents": [
+            {
+              "writeOrdinal": 1,
+              "writeEventId": "ledger-write-event:counter:1",
+              "writeKind": "assignment",
+              "outputKind": "ledger-write",
+              "disclosure": true,
+              "compactName": "counter",
+              "target": {
+                "source": "COUNTER",
+                "compact": "counter",
+                "compactType": "Uint<64>",
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "source": {
+                "source": "NEW-VALUE",
+                "compact": "new_value",
+                "compactType": "Uint<64>",
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "COUNTER",
+                "compactName": "counter",
+                "storage": "ledger",
+                "groupPath": [],
+                "compactType": "Uint<64>",
+                "occursCount": null,
+                "picture": "9",
+                "usage": null,
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              },
+              "location": {
+                "filename": "test/golden/midnight/disclosed_scalar_ledger_write/disclosed_scalar_ledger_write.cabol",
+                "line_start": 18,
+                "line_end": 18,
+                "col_start": 4,
+                "col_end": 45
+              }
+            }
+          ],
+          "returnValue": {
+            "outputKind": "return-value",
+            "producedBy": "proof-circuit",
+            "present": false,
+            "returnType": "[]",
+            "returnExactByteLength": null,
+            "boundary": {
+              "compactType": "[]",
+              "exactByteLength": null,
+              "boundaryKind": "unit",
+              "byteLengthPolicy": null,
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            }
+          }
+        }
+      }
+    ]
+  }
+}

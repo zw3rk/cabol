@@ -40,21 +40,6 @@ free_pointer_array(char **values)
   free(values);
 }
 
-static int
-string_array_has_nul(value source)
-{
-  mlsize_t index;
-  mlsize_t count = Wosize_val(source);
-  for (index = 0; index < count; ++index) {
-    value item = Field(source, index);
-    mlsize_t length = caml_string_length(item);
-    if (memchr(String_val(item), '\0', (size_t)length) != NULL) {
-      return 1;
-    }
-  }
-  return 0;
-}
-
 static char **
 ocaml_string_array(value source)
 {
@@ -80,62 +65,68 @@ add_close_action(posix_spawn_file_actions_t *actions, int fd)
   return posix_spawn_file_actions_addclose(actions, fd);
 }
 
-CAMLprim value
-cabol_family_driver_spawn_session(value cwd_value, value argv_value,
-    value environment_value, value descriptors_value, value fault_value)
+static int
+confirm_spawned_session(pid_t pid)
 {
-  CAMLparam5(cwd_value, argv_value, environment_value, descriptors_value,
-      fault_value);
+  pid_t session;
+  pid_t group;
+  int session_error;
+  int group_error;
+  siginfo_t information;
+
+  errno = 0;
+  session = getsid(pid);
+  session_error = errno;
+  errno = 0;
+  group = getpgid(pid);
+  group_error = errno;
+  if (session == pid && group == pid) {
+    return 0;
+  }
+
+  /* Darwin can stop exposing session/group queries as soon as a short-lived
+     child becomes a zombie.  A successful POSIX_SPAWN_SETSID action plus an
+     exact non-reaping exit observation still proves that this spawned PID
+     completed after its private-session birth, and preserves the later reap. */
+  if ((session < 0 && session_error == ESRCH)
+      || (group < 0 && group_error == ESRCH)) {
+    (void)memset(&information, 0, sizeof(information));
+    if (waitid(P_PID, (id_t)pid, &information,
+          WEXITED | WNOHANG | WNOWAIT) == 0
+        && information.si_pid == pid) {
+      return 0;
+    }
+  }
+  if (session < 0 && session_error != 0) {
+    return session_error;
+  }
+  if (group < 0 && group_error != 0) {
+    return group_error;
+  }
+  return EPERM;
+}
+
+static int
+spawn_session_impl(const char *program, const char *cwd, char **argv,
+    char **environment, const int *descriptors, size_t descriptor_count,
+    int stdout_descriptor, int stderr_descriptor, int use_dev_null,
+    pid_t *spawned_pid)
+{
   posix_spawn_file_actions_t actions;
   posix_spawnattr_t attributes;
   sigset_t child_mask;
   sigset_t defaults;
-  char **argv = NULL;
-  char **environment = NULL;
   pid_t pid = -1;
   int actions_ready = 0;
   int attributes_ready = 0;
   int result = 0;
-  int index;
-  int descriptors[6];
+  size_t index;
   short flags = POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK
       | POSIX_SPAWN_SETSID;
 
 #ifdef POSIX_SPAWN_CLOEXEC_DEFAULT
   flags = (short)(flags | POSIX_SPAWN_CLOEXEC_DEFAULT);
 #endif
-
-  if (Wosize_val(argv_value) == 0) {
-    caml_invalid_argument("Driver_d2 argv is empty");
-  }
-  if (Wosize_val(descriptors_value) != 6) {
-    caml_invalid_argument("Driver_d2 descriptor vector has invalid length");
-  }
-  if (memchr(String_val(cwd_value), '\0',
-        (size_t)caml_string_length(cwd_value)) != NULL) {
-    caml_invalid_argument("Driver_d2 cwd contains NUL");
-  }
-  if (string_array_has_nul(argv_value) != 0) {
-    caml_invalid_argument("Driver_d2 argv contains NUL");
-  }
-  if (string_array_has_nul(environment_value) != 0) {
-    caml_invalid_argument("Driver_d2 environment contains NUL");
-  }
-  if (Int_val(fault_value) != 0) {
-    caml_invalid_argument("Driver_d2 production spawn received a test fault");
-  }
-  for (index = 0; index < 6; ++index) {
-    descriptors[index] = Int_val(Field(descriptors_value, index));
-  }
-  argv = ocaml_string_array(argv_value);
-  if (argv == NULL) {
-    caml_raise_out_of_memory();
-  }
-  environment = ocaml_string_array(environment_value);
-  if (environment == NULL) {
-    free_pointer_array(argv);
-    caml_raise_out_of_memory();
-  }
 
   result = posix_spawn_file_actions_init(&actions);
   if (result != 0) {
@@ -149,26 +140,28 @@ cabol_family_driver_spawn_session(value cwd_value, value argv_value,
   attributes_ready = 1;
 
   result = posix_spawn_file_actions_addchdir_np(&actions,
-      String_val(cwd_value));
+      cwd);
   if (result != 0) {
     goto cleanup;
   }
-  result = posix_spawn_file_actions_addopen(&actions, STDIN_FILENO,
-      "/dev/null", O_RDONLY, 0);
-  if (result != 0) {
-    goto cleanup;
+  if (use_dev_null != 0) {
+    result = posix_spawn_file_actions_addopen(&actions, STDIN_FILENO,
+        "/dev/null", O_RDONLY, 0);
+    if (result != 0) {
+      goto cleanup;
+    }
   }
-  result = posix_spawn_file_actions_adddup2(&actions, descriptors[1],
+  result = posix_spawn_file_actions_adddup2(&actions, stdout_descriptor,
       STDOUT_FILENO);
   if (result != 0) {
     goto cleanup;
   }
-  result = posix_spawn_file_actions_adddup2(&actions, descriptors[3],
+  result = posix_spawn_file_actions_adddup2(&actions, stderr_descriptor,
       STDERR_FILENO);
   if (result != 0) {
     goto cleanup;
   }
-  for (index = 0; index < 6; ++index) {
+  for (index = 0U; index < descriptor_count; ++index) {
     result = add_close_action(&actions, descriptors[index]);
     if (result != 0) {
       goto cleanup;
@@ -182,13 +175,7 @@ cabol_family_driver_spawn_session(value cwd_value, value argv_value,
   }
 #endif
 
-  if (sigprocmask(SIG_SETMASK, NULL, &child_mask) != 0) {
-    result = errno;
-    goto cleanup;
-  }
-  (void)sigdelset(&child_mask, SIGHUP);
-  (void)sigdelset(&child_mask, SIGINT);
-  (void)sigdelset(&child_mask, SIGTERM);
+  (void)sigemptyset(&child_mask);
   (void)sigemptyset(&defaults);
   (void)sigaddset(&defaults, SIGHUP);
   (void)sigaddset(&defaults, SIGINT);
@@ -205,7 +192,7 @@ cabol_family_driver_spawn_session(value cwd_value, value argv_value,
   if (result != 0) {
     goto cleanup;
   }
-  result = posix_spawn(&pid, argv[0], &actions, &attributes, argv,
+  result = posix_spawn(&pid, program, &actions, &attributes, argv,
       environment);
 
 cleanup:
@@ -215,17 +202,79 @@ cleanup:
   if (actions_ready != 0) {
     (void)posix_spawn_file_actions_destroy(&actions);
   }
+  if (result == 0) {
+    result = confirm_spawned_session(pid);
+    if (result != 0) {
+      (void)kill(pid, SIGKILL);
+      for (;;) {
+        if (waitpid(pid, NULL, 0) >= 0 || errno != EINTR) {
+          break;
+        }
+      }
+    }
+  }
+  if (result == 0) {
+    *spawned_pid = pid;
+  }
+  return result;
+}
+
+/* Request record fields: program, cwd, argv, environment, close descriptors,
+   stdout descriptor, stderr descriptor, dev-null stdin flag. */
+CAMLprim value
+cabol_secure_os_spawn_session(value request_value)
+{
+  CAMLparam1(request_value);
+  value program_value = Field(request_value, 0);
+  value cwd_value = Field(request_value, 1);
+  value argv_value = Field(request_value, 2);
+  value environment_value = Field(request_value, 3);
+  value descriptors_value = Field(request_value, 4);
+  char **argv = NULL;
+  char **environment = NULL;
+  int *descriptors = NULL;
+  size_t descriptor_count = (size_t)Wosize_val(descriptors_value);
+  size_t index;
+  pid_t pid = -1;
+  int result;
+  if (Wosize_val(argv_value) == 0) {
+    caml_invalid_argument("Secure_os argv is empty");
+  }
+  descriptors = calloc(descriptor_count == 0U ? 1U : descriptor_count,
+      sizeof(int));
+  if (descriptors == NULL) {
+    caml_raise_out_of_memory();
+  }
+  for (index = 0U; index < descriptor_count; ++index) {
+    descriptors[index] = Int_val(Field(descriptors_value, index));
+  }
+  argv = ocaml_string_array(argv_value);
+  if (argv == NULL) {
+    free(descriptors);
+    caml_raise_out_of_memory();
+  }
+  environment = ocaml_string_array(environment_value);
+  if (environment == NULL) {
+    free_pointer_array(argv);
+    free(descriptors);
+    caml_raise_out_of_memory();
+  }
+  result = spawn_session_impl(String_val(program_value), String_val(cwd_value),
+      argv, environment, descriptors, descriptor_count,
+      Int_val(Field(request_value, 5)), Int_val(Field(request_value, 6)),
+      Bool_val(Field(request_value, 7)), &pid);
   free_pointer_array(environment);
   free_pointer_array(argv);
+  free(descriptors);
   if (result != 0) {
     errno = result;
-    caml_uerror("posix_spawn", Nothing);
+    caml_uerror("posix_spawn", program_value);
   }
   CAMLreturn(Val_int(pid));
 }
 
 CAMLprim value
-cabol_family_driver_monotonic_seconds(value unit)
+cabol_secure_os_monotonic_seconds(value unit)
 {
   struct timespec now;
   (void)unit;
@@ -236,14 +285,14 @@ cabol_family_driver_monotonic_seconds(value unit)
 }
 
 CAMLprim value
-cabol_family_driver_process_group(value unit)
+cabol_secure_os_process_group(value unit)
 {
   (void)unit;
   return Val_int(getpgrp());
 }
 
 CAMLprim value
-cabol_family_driver_session_id(value unit)
+cabol_secure_os_session_id(value unit)
 {
   pid_t session;
   (void)unit;
@@ -255,7 +304,7 @@ cabol_family_driver_session_id(value unit)
 }
 
 CAMLprim value
-cabol_family_driver_waitid_nohang(value pid_value)
+cabol_secure_os_waitid_nohang(value pid_value)
 {
   CAMLparam1(pid_value);
   siginfo_t information;
@@ -392,7 +441,7 @@ count_group_others(pid_t group, pid_t excluded)
 #endif
 
 CAMLprim value
-cabol_family_driver_group_other_count(value group_value, value excluded_value)
+cabol_secure_os_group_other_count(value group_value, value excluded_value)
 {
   CAMLparam2(group_value, excluded_value);
   int count = count_group_others((pid_t)Int_val(group_value),
@@ -404,7 +453,7 @@ cabol_family_driver_group_other_count(value group_value, value excluded_value)
 }
 
 CAMLprim value
-cabol_family_driver_open_directory_nofollow(value path_value)
+cabol_secure_os_open_directory_nofollow(value path_value)
 {
   CAMLparam1(path_value);
   int descriptor;
@@ -420,24 +469,61 @@ cabol_family_driver_open_directory_nofollow(value path_value)
   CAMLreturn(Val_int(descriptor));
 }
 
+static int
+open_entry_at_nofollow(int directory, const char *leaf, int require_regular)
+{
+  int descriptor = openat(directory, leaf,
+      O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+  if (descriptor < 0) {
+    return -1;
+  }
+  if (require_regular != 0) {
+    struct stat information;
+    int stat_result = fstat(descriptor, &information);
+    if (stat_result != 0 || !S_ISREG(information.st_mode)) {
+      int saved = stat_result != 0 ? errno : EINVAL;
+      (void)close(descriptor);
+      errno = saved;
+      return -1;
+    }
+  }
+  return descriptor;
+}
+
+static void
+validate_entry_leaf(value leaf_value)
+{
+  const char *leaf = String_val(leaf_value);
+  size_t length = (size_t)caml_string_length(leaf_value);
+  if (memchr(leaf, '\0', length) != NULL) {
+    caml_invalid_argument("Secure_os entry leaf contains NUL");
+  }
+}
+
 CAMLprim value
-cabol_family_driver_open_regular_at_nofollow(value directory_value,
+cabol_secure_os_open_regular_at_nofollow(value directory_value,
     value leaf_value)
 {
   CAMLparam2(directory_value, leaf_value);
-  const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
   int descriptor;
-  if (memchr(leaf, '\0', length) != NULL) {
-    caml_invalid_argument("Driver_d2 snapshot leaf contains NUL");
+  validate_entry_leaf(leaf_value);
+  descriptor = open_entry_at_nofollow(Int_val(directory_value),
+      String_val(leaf_value), 1);
+  if (descriptor < 0) {
+    caml_uerror("openat-regular", leaf_value);
   }
-  if (length == 0U || memchr(leaf, '/', length) != NULL
-      || (length == 1U && leaf[0] == '.')
-      || (length == 2U && leaf[0] == '.' && leaf[1] == '.')) {
-    caml_invalid_argument("Driver_d2 snapshot leaf is not canonical");
-  }
-  descriptor = openat(Int_val(directory_value), leaf,
-      O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+  CAMLreturn(Val_int(descriptor));
+}
+
+CAMLprim value
+cabol_secure_os_open_entry_at_nofollow(value directory_value,
+    value leaf_value)
+{
+  CAMLparam2(directory_value, leaf_value);
+  int descriptor;
+  validate_entry_leaf(leaf_value);
+  descriptor = open_entry_at_nofollow(Int_val(directory_value),
+      String_val(leaf_value), 0);
   if (descriptor < 0) {
     caml_uerror("openat", leaf_value);
   }
@@ -445,7 +531,7 @@ cabol_family_driver_open_regular_at_nofollow(value directory_value,
 }
 
 CAMLprim value
-cabol_family_driver_unlinkat(value directory_value, value leaf_value,
+cabol_secure_os_unlinkat(value directory_value, value leaf_value,
     value directory_flag_value)
 {
   CAMLparam3(directory_value, leaf_value, directory_flag_value);
@@ -461,7 +547,7 @@ cabol_family_driver_unlinkat(value directory_value, value leaf_value,
 }
 
 CAMLprim value
-cabol_family_driver_entry_matches_descriptor(value parent_value,
+cabol_secure_os_entry_matches_descriptor(value parent_value,
     value leaf_value, value descriptor_value)
 {
   CAMLparam3(parent_value, leaf_value, descriptor_value);
@@ -483,42 +569,14 @@ cabol_family_driver_entry_matches_descriptor(value parent_value,
       && (entry.st_mode & S_IFMT) == (opened.st_mode & S_IFMT)));
 }
 
-static int
-publication_leaf_is_valid(const char *leaf, size_t length)
-{
-  return length > 0U && length <= 128U
-      && memchr(leaf, '\0', length) == NULL
-      && memchr(leaf, '/', length) == NULL
-      && !(length == 1U && leaf[0] == '.')
-      && !(length == 2U && leaf[0] == '.' && leaf[1] == '.');
-}
-
 CAMLprim value
-cabol_family_driver_mkdirat_private(value parent_value, value leaf_value)
-{
-  CAMLparam2(parent_value, leaf_value);
-  const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Driver_d3 directory leaf is not canonical");
-  }
-  if (mkdirat(Int_val(parent_value), leaf, 0700) != 0) {
-    caml_uerror("mkdirat", leaf_value);
-  }
-  CAMLreturn(Val_unit);
-}
-
-CAMLprim value
-cabol_family_driver_open_directory_at_nofollow(value parent_value,
+cabol_secure_os_open_directory_at_nofollow(value parent_value,
     value leaf_value)
 {
   CAMLparam2(parent_value, leaf_value);
   const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
   int descriptor;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Driver_d3 directory leaf is not canonical");
-  }
+  validate_entry_leaf(leaf_value);
   descriptor = openat(Int_val(parent_value), leaf,
       O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
   if (descriptor < 0) {
@@ -528,35 +586,12 @@ cabol_family_driver_open_directory_at_nofollow(value parent_value,
 }
 
 CAMLprim value
-cabol_family_driver_open_exclusive_regular_at(value parent_value,
-    value leaf_value)
+cabol_secure_os_entry_exists_at(value parent_value, value leaf_value)
 {
   CAMLparam2(parent_value, leaf_value);
   const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
-  int descriptor;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Driver_d3 file leaf is not canonical");
-  }
-  descriptor = openat(Int_val(parent_value), leaf,
-      O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY,
-      0600);
-  if (descriptor < 0) {
-    caml_uerror("openat-create", leaf_value);
-  }
-  CAMLreturn(Val_int(descriptor));
-}
-
-CAMLprim value
-cabol_family_driver_entry_exists_at(value parent_value, value leaf_value)
-{
-  CAMLparam2(parent_value, leaf_value);
-  const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
   struct stat entry;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Driver_d3 entry leaf is not canonical");
-  }
+  validate_entry_leaf(leaf_value);
   if (fstatat(Int_val(parent_value), leaf, &entry, AT_SYMLINK_NOFOLLOW) == 0) {
     CAMLreturn(Val_true);
   }
@@ -567,29 +602,7 @@ cabol_family_driver_entry_exists_at(value parent_value, value leaf_value)
 }
 
 CAMLprim value
-cabol_family_driver_entry_kind_at(value parent_value, value leaf_value)
-{
-  CAMLparam2(parent_value, leaf_value);
-  const char *leaf = String_val(leaf_value);
-  size_t length = (size_t)caml_string_length(leaf_value);
-  struct stat entry;
-  if (!publication_leaf_is_valid(leaf, length)) {
-    caml_invalid_argument("Driver_d3 entry leaf is not canonical");
-  }
-  if (fstatat(Int_val(parent_value), leaf, &entry, AT_SYMLINK_NOFOLLOW) != 0) {
-    caml_uerror("fstatat", leaf_value);
-  }
-  if (S_ISREG(entry.st_mode)) {
-    CAMLreturn(Val_int(0));
-  }
-  if (S_ISDIR(entry.st_mode)) {
-    CAMLreturn(Val_int(1));
-  }
-  CAMLreturn(Val_int(2));
-}
-
-CAMLprim value
-cabol_family_driver_list_directory(value descriptor_value)
+cabol_secure_os_list_directory(value descriptor_value)
 {
   CAMLparam1(descriptor_value);
   CAMLlocal2(result, item);
@@ -676,26 +689,169 @@ cabol_family_driver_list_directory(value descriptor_value)
   CAMLreturn(result);
 }
 
-CAMLprim value
-cabol_family_driver_renameat_noreplace(value parent_value,
-    value source_value, value destination_value)
+static value
+stat_value(const struct stat *information)
 {
-  CAMLparam3(parent_value, source_value, destination_value);
+  CAMLparam0();
+  CAMLlocal1(result);
+  int kind;
+  if (S_ISREG(information->st_mode)) {
+    kind = 0;
+  } else if (S_ISDIR(information->st_mode)) {
+    kind = 1;
+  } else {
+    kind = 2;
+  }
+  result = caml_alloc_tuple(8);
+  Store_field(result, 0, Val_int(kind));
+  Store_field(result, 1, Val_long((intnat)information->st_dev));
+  Store_field(result, 2, Val_long((intnat)information->st_ino));
+  Store_field(result, 3, Val_long((intnat)information->st_uid));
+  Store_field(result, 4, Val_long((intnat)(information->st_mode & 07777)));
+  Store_field(result, 5, Val_long((intnat)information->st_nlink));
+  Store_field(result, 6, Val_long((intnat)information->st_size));
+  Store_field(result, 7, Val_long((intnat)information->st_gid));
+  CAMLreturn(result);
+}
+
+CAMLprim value
+cabol_secure_os_descriptor_info(value descriptor_value)
+{
+  CAMLparam1(descriptor_value);
+  struct stat information;
+  if (fstat(Int_val(descriptor_value), &information) != 0) {
+    caml_uerror("fstat", Nothing);
+  }
+  CAMLreturn(stat_value(&information));
+}
+
+CAMLprim value
+cabol_secure_os_entry_info_at(value parent_value, value leaf_value)
+{
+  CAMLparam2(parent_value, leaf_value);
+  const char *leaf = String_val(leaf_value);
+  struct stat information;
+  validate_entry_leaf(leaf_value);
+  if (fstatat(Int_val(parent_value), leaf, &information,
+        AT_SYMLINK_NOFOLLOW) != 0) {
+    caml_uerror("fstatat", leaf_value);
+  }
+  CAMLreturn(stat_value(&information));
+}
+
+CAMLprim value
+cabol_secure_os_open_exclusive_regular_at_mode(value parent_value,
+    value leaf_value, value mode_value)
+{
+  CAMLparam3(parent_value, leaf_value, mode_value);
+  const char *leaf = String_val(leaf_value);
+  int descriptor;
+  validate_entry_leaf(leaf_value);
+  descriptor = openat(Int_val(parent_value), leaf,
+      O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY,
+      (mode_t)Int_val(mode_value));
+  if (descriptor < 0) {
+    caml_uerror("openat-create", leaf_value);
+  }
+  CAMLreturn(Val_int(descriptor));
+}
+
+CAMLprim value
+cabol_secure_os_open_lock_at(value parent_value, value leaf_value,
+    value mode_value)
+{
+  CAMLparam3(parent_value, leaf_value, mode_value);
+  const char *leaf = String_val(leaf_value);
+  int descriptor;
+  struct stat information;
+  int stat_result;
+  int saved_errno;
+  validate_entry_leaf(leaf_value);
+  descriptor = openat(Int_val(parent_value), leaf,
+      O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY,
+      (mode_t)Int_val(mode_value));
+  if (descriptor < 0) {
+    caml_uerror("openat-lock", leaf_value);
+  }
+  stat_result = fstat(descriptor, &information);
+  if (stat_result != 0 || !S_ISREG(information.st_mode)) {
+    saved_errno = stat_result != 0 ? errno : EINVAL;
+    (void)close(descriptor);
+    errno = saved_errno;
+    caml_uerror("openat-lock", leaf_value);
+  }
+  CAMLreturn(Val_int(descriptor));
+}
+
+CAMLprim value
+cabol_secure_os_mkdirat_mode(value parent_value, value leaf_value,
+    value mode_value)
+{
+  CAMLparam3(parent_value, leaf_value, mode_value);
+  const char *leaf = String_val(leaf_value);
+  validate_entry_leaf(leaf_value);
+  if (mkdirat(Int_val(parent_value), leaf, (mode_t)Int_val(mode_value)) != 0) {
+    caml_uerror("mkdirat", leaf_value);
+  }
+  CAMLreturn(Val_unit);
+}
+
+CAMLprim value
+cabol_secure_os_fchmod(value descriptor_value, value mode_value)
+{
+  CAMLparam2(descriptor_value, mode_value);
+  if (fchmod(Int_val(descriptor_value), (mode_t)Int_val(mode_value)) != 0) {
+    caml_uerror("fchmod", Nothing);
+  }
+  CAMLreturn(Val_unit);
+}
+
+CAMLprim value
+cabol_secure_os_fsync(value descriptor_value)
+{
+  CAMLparam1(descriptor_value);
+  if (fsync(Int_val(descriptor_value)) != 0) {
+    caml_uerror("fsync", Nothing);
+  }
+  CAMLreturn(Val_unit);
+}
+
+CAMLprim value
+cabol_secure_os_renameat_replace(value source_parent_value,
+    value source_value, value destination_parent_value,
+    value destination_value)
+{
+  CAMLparam4(source_parent_value, source_value, destination_parent_value,
+      destination_value);
   const char *source = String_val(source_value);
   const char *destination = String_val(destination_value);
-  size_t source_length = (size_t)caml_string_length(source_value);
-  size_t destination_length = (size_t)caml_string_length(destination_value);
-  int result;
-  if (!publication_leaf_is_valid(source, source_length)
-      || !publication_leaf_is_valid(destination, destination_length)) {
-    caml_invalid_argument("Driver_d3 rename leaf is not canonical");
+  validate_entry_leaf(source_value);
+  validate_entry_leaf(destination_value);
+  if (renameat(Int_val(source_parent_value), source,
+        Int_val(destination_parent_value), destination) != 0) {
+    caml_uerror("renameat", destination_value);
   }
+  CAMLreturn(Val_unit);
+}
+
+CAMLprim value
+cabol_secure_os_renameat_noreplace_between(value source_parent_value,
+    value source_value, value destination_parent_value,
+    value destination_value)
+{
+  CAMLparam4(source_parent_value, source_value, destination_parent_value,
+      destination_value);
+  const char *source = String_val(source_value);
+  const char *destination = String_val(destination_value);
+  int result;
+  validate_entry_leaf(source_value);
+  validate_entry_leaf(destination_value);
 #ifdef __APPLE__
-  result = renameatx_np(Int_val(parent_value), source, Int_val(parent_value),
-      destination, RENAME_EXCL);
+  result = renameatx_np(Int_val(source_parent_value), source,
+      Int_val(destination_parent_value), destination, RENAME_EXCL);
 #elif defined(__linux__) && defined(SYS_renameat2)
-  result = (int)syscall(SYS_renameat2, Int_val(parent_value), source,
-      Int_val(parent_value), destination, RENAME_NOREPLACE);
+  result = (int)syscall(SYS_renameat2, Int_val(source_parent_value), source,
+      Int_val(destination_parent_value), destination, RENAME_NOREPLACE);
 #else
   errno = ENOTSUP;
   result = -1;

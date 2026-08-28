@@ -505,10 +505,6 @@ let flagship_of_string = function
   | "fc05" -> Some Fc05
   | _ -> None
 
-let native_of_string = function
-  | "bounded-auth" -> Some Bounded_auth
-  | _ -> None
-
 type parser_config = {
   allow_compile_options : bool;
   require_flagship : bool;
@@ -563,14 +559,8 @@ let parse_args config args =
           (match flagship_of_string value with
            | None -> error (index + 1) (Printf.sprintf "unknown --flagship value %S" value)
            | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) native rest)
-    | "--native" :: [] when config.allow_compile_options ->
-        error index "--native requires a value"
-    | "--native" :: value :: rest when config.allow_compile_options ->
-        if native <> None then error index "duplicate --native"
-        else
-          (match native_of_string value with
-           | None -> error (index + 1) (Printf.sprintf "unknown --native value %S" value)
-           | Some parsed -> loop (index + 2) file output_file source_map selected (Some parsed) rest)
+    | "--native" :: _ when config.allow_compile_options ->
+        error index "retired option --native (bounded-auth is the default route)"
     | token :: _ when String.length token > 0 && token.[0] = '-' ->
         error index (Printf.sprintf "%s %S" config.unknown_option_label token)
     | path :: rest ->
@@ -1297,10 +1287,55 @@ let compile_flagship ~input_file flagship =
   | Error message -> Error message
   | Ok compiled -> compile_artifact ~input_file compiled
 
+let legacy_line_surface (source : string) : bool =
+  let looks_typed line =
+    let t = String.lowercase_ascii (String.trim line) in
+    String.length t >= 5 && String.sub t 0 5 = "pred "
+  in
+  if String.split_on_char '\n' source |> List.exists looks_typed then false
+  else
+    let legacy_keyword line =
+      let t = String.lowercase_ascii (String.trim line) in
+      String.length t >= 4
+      && (String.sub t 0 4 = "fact"
+         || (String.length t >= 9 && String.sub t 0 9 = "threshold")
+         || (String.length t >= 9 && String.sub t 0 9 = "predicate")
+         || (String.length t >= 6 && String.sub t 0 6 = "column"))
+    in
+    String.split_on_char '\n' source |> List.exists legacy_keyword
+
+let compile_surface ~input_file source =
+  let out = Surface.compile ~name:input_file source in
+  match out.Cabol_backend.Compile.artifacts with
+  | None ->
+      Error
+        (String.concat "; "
+           (List.map Cabol_backend.Diagnostic.to_string
+              out.Cabol_backend.Compile.diagnostics))
+  | Some arts ->
+      Ok
+        { uplc_text = arts.uplc_text;
+          compact_uplc =
+            Option.value arts.uplc_compact_text ~default:arts.uplc_text;
+          source_map = Option.value arts.source_map_v3 ~default:"";
+          build_fingerprint = arts.build_fingerprint;
+          residual_mode = arts.residual_mode }
+
 let compile_bounded_auth ~input_file =
-  match prepare_bounded_auth ~input_file with
-  | Error message -> Error message
-  | Ok prepared -> compile_artifact_of_prepared prepared
+  match read_file input_file with
+  | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
+  | Ok source ->
+      if legacy_line_surface source then
+        Error
+          "legacy line-oriented surface is not reachable on the default route \
+           (use cardalog compile with --flagship or a typed/residual family port)"
+      else
+        match prepare_bounded_auth ~input_file with
+        | Ok prepared -> compile_artifact_of_prepared prepared
+        | Error _ -> (
+            match compile_surface ~input_file source with
+            | Ok artifact -> Ok artifact
+            | Error message -> Error message)
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an

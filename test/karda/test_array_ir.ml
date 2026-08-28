@@ -3,8 +3,8 @@ open Cabol_karda
 
 module S = Karda.Syntax
 module T = Karda.Typed
-module I = Karda.Array_ir
-module R = Karda.Reference
+module I = Array_ir
+module R = Reference
 
 let contains_sub ~sub value =
   let length = String.length sub in

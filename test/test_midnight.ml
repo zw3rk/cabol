@@ -3459,7 +3459,7 @@ let verified_official_proof_tool_pin () =
     ~binary_tool_name:"zkir"
     ~version_probe_command:"zkir --version"
     ~compile_command:
-      "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+      "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
     ~supported_cli_subcommands:[ "compile" ]
     ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
     ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -3890,27 +3890,28 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
      \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
-     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+     \  bzkir=\"${2%.zkir}.bzkir\"\n\
      \  official_dir=$(dirname \"$2\")\n\
      \  root_dir=$(dirname \"$(dirname \"$official_dir\")\")\n\
      \  circuit=$(basename \"$2\" .zkir)\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
-     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
-     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
-     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+     \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
+     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
+     \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
      \  raw_ref=\"$root_dir/direct-zkir/raw-artifact/$circuit.zkir.experimental\"\n\
      \  if [ -s \"$raw_ref\" ]; then\n\
      \    cp \"$raw_ref\" \"$root_dir/zkir/$circuit.zkir\"\n\
      \  else\n\
      \    printf 'fake-managed-zkir:%s\\n' \"$2\" > \"$root_dir/zkir/$circuit.zkir\"\n\
      \  fi\n\
-     \  cp \"$5\" \"$root_dir/zkir/$circuit.bzkir\"\n\
-     \  cp \"$6\" \"$root_dir/keys/$circuit.prover\"\n\
-     \  cp \"$7\" \"$root_dir/keys/$circuit.verifier\"\n\
-     \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
+     \  cp \"$bzkir\" \"$root_dir/zkir/$circuit.bzkir\"\n\
+     \  cp \"$3\" \"$root_dir/keys/$circuit.prover\"\n\
+     \  cp \"$4\" \"$root_dir/keys/$circuit.verifier\"\n\
+     \  printf 'generated %s %s %s\\n' \"$bzkir\" \"$3\" \"$4\"\n\
      \  exit 0\n\
      fi\n\
-     printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
+     printf 'unexpected proof arguments: %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" >&2\n\
      exit 31\n"
   in
   let post_runner_script =
@@ -4432,15 +4433,16 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
-     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
-     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
-     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
-     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
-     \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+     \  bzkir=\"${2%.zkir}.bzkir\"\n\
+     \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
+     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
+     \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
+     \  printf 'generated %s %s %s\\n' \"$bzkir\" \"$3\" \"$4\"\n\
      \  exit 0\n\
      fi\n\
-     printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
+     printf 'unexpected proof arguments: %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" >&2\n\
      exit 31\n"
   in
   let runner_script =
@@ -9651,7 +9653,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ~binary_tool_name:"zkir"
         ~version_probe_command:"zkir --version"
         ~compile_command:
-          "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+          "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
         ~supported_cli_subcommands:[ "compile" ]
         ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
         ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -10324,8 +10326,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"commandContract": {|} success_manifest;
   assert_contains "external proof lifecycle records compile subcommand"
     {|"compile"|} success_manifest;
-  assert_contains "external proof lifecycle records ABI input"
-    {|"midnight-abi-with-proof-plan"|} success_manifest;
+  assert_contains "external proof lifecycle records official text input"
+    {|"official-zkir-text"|} success_manifest;
+  assert_not_contains
+    "external proof lifecycle drops retired abi cli input"
+    "midnight-abi-with-proof-plan" success_manifest;
   assert_contains "external proof lifecycle records generated artifacts"
     {|"generatedOfficialProofArtifacts": [|} success_manifest;
   assert_contains "external proof lifecycle records generated bzkir"
@@ -10662,7 +10667,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
         ~binary_tool_name:"zkir" ~version_probe_command:"zkir --version"
         ~compile_command:
-          "zkir build <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+          "zkir build <official-zkir-text> <prover-key-output> <verifier-key-output>"
         ~supported_cli_subcommands:[ "compile" ]
         ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
         ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -10728,7 +10733,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
             "ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
           ~binary_tool_name:"zkir" ~version_probe_command:"zkir --version"
           ~compile_command:
-            "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+            "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
           ~supported_cli_subcommands:[ "compile" ]
           ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
           ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -20570,10 +20575,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
-     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
-     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
-     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
+     \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
      \  exit 0\n\
      fi\n\
      exit 31\n"
@@ -23099,7 +23104,7 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "sourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199",
   "binaryToolName": "zkir",
   "versionProbeCommand": "zkir --version",
-  "compileCommand": "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>",
+  "compileCommand": "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>",
   "supportedCliSubcommands": [ "compile" ],
   "acceptedInputExtensions": [ ".zkir", ".zkir.map.json", ".json" ],
   "generatedOutputExtensions": [ ".bzkir", ".prover", ".verifier" ],
@@ -23209,7 +23214,7 @@ let test_midnight_official_proof_tool_pin_validation _ =
       ?(binary_tool_name = "zkir")
       ?(version_probe_command = "zkir --version")
       ?(compile_command =
-        "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>")
+        "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>")
       ?(supported_cli_subcommands = [ "compile" ])
       ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
       ?(generated_output_extensions = [ ".bzkir"; ".prover"; ".verifier" ])
@@ -23348,29 +23353,54 @@ let test_midnight_official_proof_tool_pin_validation _ =
        ~binary_tool_name:"midnight-proof-tool"
        ~version_probe_command:"midnight-proof-tool --version"
        ~compile_command:
-         "midnight-proof-tool compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+         "midnight-proof-tool compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
        ());
   assert_pin_validation_failure
     "proof tool command pin requires compile subcommand"
     "compile-command-must-name-subcommand"
     (selected_proof_tool_command_pin_json
        ~compile_command:
-         "zkir build <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+         "zkir build <official-zkir-text> <prover-key-output> <verifier-key-output>"
        ());
   assert_pin_validation_failure
     "proof tool command pin compile command must name binary tool"
     "compile-command-binary-mismatch"
     (selected_proof_tool_command_pin_json
        ~compile_command:
-         "midnight-proof-tool compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+         "midnight-proof-tool compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
        ());
   assert_pin_validation_failure
-    "proof tool command pin requires source map placeholder"
-    "compile-command-missing-official-zkir-source-map-placeholder"
+    "proof tool command pin rejects retired source map placeholder"
+    "compile-command-has-retired-placeholder"
     (selected_proof_tool_command_pin_json
        ~compile_command:
-         "zkir compile <official-zkir-text> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+         "zkir compile <official-zkir-text> <official-zkir-source-map> <prover-key-output> <verifier-key-output>"
        ());
+  assert_pin_validation_failure
+    "proof tool command pin rejects retired abi placeholder"
+    "compile-command-has-retired-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-text> <contract.midnight-abi.json> <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
+    "proof tool command pin rejects retired binary zkir placeholder"
+    "compile-command-has-retired-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-text> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
+    "proof tool command pin requires prover key placeholder"
+    "compile-command-missing-prover-key-output-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-text> <verifier-key-output>" ());
+  assert_pin_validation_failure
+    "proof tool command pin requires verifier key placeholder"
+    "compile-command-missing-verifier-key-output-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:"zkir compile <official-zkir-text> <prover-key-output>" ());
   assert_pin_validation_failure
     "proof tool command pin requires declared compile subcommand"
     "supported-cli-subcommands-missing-compile"
@@ -44241,11 +44271,15 @@ let assert_midnight_abi_golden_matches name source_file =
     Cabol_midnight.Backend.midnight_abi
       ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
   in
-  assert_equal
-    (read_file
-       (project_file
-          (Filename.concat dir "contract.midnight-abi.json.golden")))
-    actual_midnight_abi
+  let golden_path =
+    project_file (Filename.concat dir "contract.midnight-abi.json.golden")
+  in
+  (* Opt-in regeneration for the Phase-1 ABI freeze fixture matrix:
+     CABOL_MIDNIGHT_ABI_GOLDEN_WRITE=1 refreshes the frozen bytes before the
+     strict comparison. Review any diff before committing. *)
+  if Sys.getenv_opt "CABOL_MIDNIGHT_ABI_GOLDEN_WRITE" = Some "1" then
+    write_text_file golden_path actual_midnight_abi;
+  assert_equal (read_file golden_path) actual_midnight_abi
 
 let test_midnight_bulletin_board_matches_golden _ =
   assert_midnight_golden_matches "privacy_bulletin_board"
@@ -44260,6 +44294,99 @@ let test_midnight_ledger_read_abi_matches_golden _ =
 
 let test_midnight_map_insert_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "map_insert_abi" "map_insert_abi.cabol"
+
+let test_midnight_scalar_public_return_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "scalar_public_return"
+    "scalar_public_return.cabol"
+
+let test_midnight_field_public_return_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "field_public_return"
+    "field_public_return.cabol"
+
+let test_midnight_ledger_group_leaf_read_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "ledger_group_leaf_read"
+    "ledger_group_leaf_read.cabol"
+
+let test_midnight_disclosed_scalar_ledger_write_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "disclosed_scalar_ledger_write"
+    "disclosed_scalar_ledger_write.cabol"
+
+let test_midnight_vector_boundary_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "vector_boundary" "vector_boundary.cabol"
+
+(* Phase-1 ABI freeze packet: one malformed replay-input fixture per boundary
+   family, frozen under test/golden/midnight/<family>/replay.malformed.json.
+   Each must be rejected by the official replay-input validator with the
+   pinned stable machine failure naming that family's boundary contract
+   (phase is encoded in the failure string: input-adapter or proof-setup). *)
+let midnight_malformed_replay_expectations =
+  [
+    ( "scalar_public_return",
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_value"
+    );
+    ( "field_public_return",
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_field"
+    );
+    ( "pure_hash_commitment",
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"
+    );
+    ( "ledger_read_abi",
+      "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:board_status"
+    );
+    ( "ledger_group_leaf_read",
+      "official-proof-runner-replay-missing-integer:input-adapter:ledgerSnapshots:account_balance"
+    );
+    ( "map_insert_abi",
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:account_key"
+    );
+    ( "privacy_bulletin_board",
+      "official-proof-runner-replay-missing-input:proof-setup:witnessReturns:get_local_witness"
+    );
+    ( "disclosed_scalar_ledger_write",
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:new_value"
+    );
+    ( "vector_boundary",
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:public_vector"
+    );
+  ]
+
+let test_midnight_malformed_replay_fixture (family, expected_failure) =
+  let dir = midnight_golden_dir family in
+  let program = parse_midnight_golden family (family ^ ".cabol") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let abi_json =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
+  in
+  let out_dir = make_temp_dir ("cabol_midnight_malformed_" ^ family) in
+  let proof_artifacts_file =
+    Filename.concat out_dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let replay_path =
+    project_file (Filename.concat dir "replay.malformed.json")
+  in
+  let result =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:out_dir ~midnight_abi:abi_json
+      ~proof_artifacts_file ~replay_input_path:(Some replay_path)
+  in
+  if Sys.getenv_opt "CABOL_MIDNIGHT_MALFORMED_PROBE" = Some "1" then
+    print_endline
+      (Printf.sprintf "PROBE %s: status=%s failures=%s" family
+         result.replay_input_status
+         (String.concat " | " result.replay_input_failures));
+  assert_bool
+    (family ^ ": malformed replay input must be rejected")
+    (not result.replay_input_valid);
+  assert_bool
+    (family ^ ": rejection must carry machine failures")
+    (result.replay_input_failures <> []);
+  assert_contains
+    (family ^ ": rejection must pin the family machine failure")
+    expected_failure
+    (String.concat "\n" result.replay_input_failures)
 
 let test_midnight_configured_compact_toolchain_success_manifest _ =
   let program = parse_bulletin_board () in
@@ -62969,6 +63096,23 @@ let suite =
          >:: test_midnight_ledger_read_abi_matches_golden;
          "map insert ABI matches golden"
          >:: test_midnight_map_insert_abi_matches_golden;
+         "scalar public return ABI matches golden"
+         >:: test_midnight_scalar_public_return_abi_matches_golden;
+         "field public return ABI matches golden"
+         >:: test_midnight_field_public_return_abi_matches_golden;
+         "ledger group-leaf read ABI matches golden"
+         >:: test_midnight_ledger_group_leaf_read_abi_matches_golden;
+         "disclosed scalar ledger write ABI matches golden"
+         >:: test_midnight_disclosed_scalar_ledger_write_abi_matches_golden;
+         "vector boundary ABI matches golden"
+         >:: test_midnight_vector_boundary_abi_matches_golden;
+         "malformed replay fixtures rejected per family"
+         >::
+         (fun _ ->
+            List.iter
+              (fun case ->
+                 test_midnight_malformed_replay_fixture case)
+              midnight_malformed_replay_expectations) ;
          "configured compact toolchain success manifest"
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"

@@ -1,4 +1,4 @@
-(** PasCard CLI — line-oriented surface → UPLC.
+(** PasCard CLI — v2 Pascal surface → UPLC.
 
     {[
       pascard compile FILE.pascard [-o OUT.uplc]
@@ -11,6 +11,15 @@
 open Cabol_pascard
 open Cabol_backend
 
+module Eval = Eval_reference
+let mode_label (arts : Backend_artifacts.t) = match arts.residual_mode with Some Backend_artifacts.Host_fold -> "host-fold" | Some Backend_artifacts.Residual -> "residual" | Some Backend_artifacts.Fixture_residual -> "fixture-residual" | None -> "host-fold"
+let mode_stamp (arts : Backend_artifacts.t) = Backend_artifacts.cli_stamp_of_option arts.residual_mode
+let read_file path = try Ok (In_channel.with_open_text path In_channel.input_all) with Sys_error msg -> Error msg
+
+let emit_machine_diagnostic diags =
+  if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
+  else print_diagnostics diags
+
 let version_string =
   Printf.sprintf "pascard %s (language_id=%s)" Pascard.language_version
     Pascard.language_id
@@ -18,42 +27,14 @@ let version_string =
 let usage () =
   prerr_endline
     "Usage:\n\
-    \  pascard compile FILE.pascard [-o OUT.uplc] [--language-version 1|2] [--source-map] \
+    \  pascard compile FILE.pascard [-o OUT.uplc] [--source-map] \
      [--cost-report] [--blueprint]\n\
     \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
+    \  pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]\n\
+    \  pascard cost FILE.pascard\n\
     \  pascard version\n\
     \  pascard help"
-
-let body_kind (s : Pascard.Ast.stmt) : string =
-  match s with
-  | Pascard.Ast.Accept -> "accept"
-  | Pascard.Ast.Reject _ -> "reject"
-  | Pascard.Ast.If _ -> "if"
-  | Pascard.Ast.Seq _ -> "seq"
-  | Pascard.Ast.Let _ -> "let"
-  | Pascard.Ast.Require _ -> "require"
-  | Pascard.Ast.Require_cardano _ -> "require-cardano"
-  | Pascard.Ast.RequireLovelaceLeq _ -> "require-lovelace-leq"
-  | Pascard.Ast.RequireValueLeq _ -> "require-value-leq"
-  | Pascard.Ast.Call_stmt _ -> "call"
-  | Pascard.Ast.Case _ -> "case"
-  | Pascard.Ast.Narrow _ -> "narrow"
-
-let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
-  match p with
-  | None -> "None (default Spending at compile)"
-  | Some purp ->
-      "Some " ^ Cabol_kernel.Script_context.purpose_to_string purp
-
-let redeemer_kind (r : Pascard.Ast.redeemer_tag option) : string =
-  match r with
-  | None -> "None"
-  | Some Pascard.Ast.Unit -> "Some unit"
-  | Some (Pascard.Ast.Int n) -> Printf.sprintf "Some %d" n
-  | Some (Pascard.Ast.Bool true) -> "Some true"
-  | Some (Pascard.Ast.Bool false) -> "Some false"
-  | Some Pascard.Ast.Opaque -> "Some opaque"
 
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
@@ -85,31 +66,44 @@ let cmd_version () =
   print_endline version_string;
   0
 
+let v2_body_kind = function
+  | Cabol_pascard.Pascore.V2_accept _ -> "accept"
+  | Cabol_pascard.Pascore.V2_require _ -> "require"
+  | Cabol_pascard.Pascore.V2_case _ -> "case"
+
 let cmd_parse path =
-  match Pascard.Parse.of_file path with
-  | Error msg ->
+  match In_channel.with_open_text path In_channel.input_all with
+  | src -> (
+      match Pascard.Canonical_v2.parse ~filename:path src with
+      | Error err ->
+          prerr_endline (Cabol_pascard.Surface_bridge.error_to_string err);
+          1
+      | Ok parsed ->
+          let prog = parsed.typed in
+          Printf.printf "name: %s\n" prog.name;
+          Printf.printf "params: [%s]\n"
+            (String.concat ", "
+               (List.map (fun (b : Cabol_pascard.Pascore.binding) -> b.spelling)
+                  prog.parameters));
+          Printf.printf "body: [%s]\n"
+            (String.concat "; "
+               (List.map v2_body_kind prog.body));
+          0)
+  | exception Sys_error msg ->
       prerr_endline msg;
       1
-  | Ok prog ->
-      Printf.printf "name: %s\n" prog.name;
-      Printf.printf "params: [%s]\n"
-        (String.concat ", " prog.params);
-      Printf.printf "purpose: %s\n" (purpose_kind prog.purpose);
-      Printf.printf "redeemer: %s\n" (redeemer_kind prog.redeemer);
-      Printf.printf "body: %s\n" (body_kind prog.body);
-      0
 
 (** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
     When [~cost_report], emit one [cost_report_json] line on stdout after
     UPLC (PASC-5). When [~blueprint], emit [blueprint_stub_json] (or a
     one-line error marker when [None]). *)
-let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~surface_version =
+let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnostic =
   let output_file =
     match out_opt with
     | Some output -> Some output
     | None -> Some (default_uplc_path path)
   in
-  let out = Pascard.compile_file ~surface_version ?output_file path in
+  let out = Pascard.compile_file ?output_file path in
   let emit_stubs () =
     if cost_report then print_endline (Pascard.cost_report_json out);
     if blueprint then
@@ -120,9 +114,13 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~surface_versio
             {|{"ok":false,"pascardStub":true,"error":"no artifacts"}|}
   in
   if Diagnostic.has_error out.diagnostics then (
-    print_diagnostics out.diagnostics;
-    emit_stubs ();
-    1)
+    if family_diagnostic then (
+      emit_machine_diagnostic out.diagnostics;
+      1)
+    else (
+      print_diagnostics out.diagnostics;
+      emit_stubs ();
+      1))
   else
     match out.artifacts with
     | None ->
@@ -170,12 +168,16 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~surface_versio
             0)
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
-let cmd_check path =
+let cmd_check path ~family_diagnostic =
   let out = Pascard.compile_file path in
   if Diagnostic.has_error out.diagnostics then (
-    prerr_endline (Printf.sprintf "fail: %s" path);
-    print_diagnostics out.diagnostics;
-    1)
+    if family_diagnostic then (
+      emit_machine_diagnostic out.diagnostics;
+      1)
+    else (
+      prerr_endline (Printf.sprintf "fail: %s" path);
+      print_diagnostics out.diagnostics;
+      1))
   else
     match out.artifacts with
     | None ->
@@ -189,50 +191,75 @@ let cmd_check path =
         print_diagnostics out.diagnostics;
         0
 
+
+let cmd_eval path ctx_args =
+  match read_file path with Error msg -> prerr_endline msg; 2 | Ok _ -> (
+    let signers = ref ["ben"] and validity = ref 2000 in
+    let rec parse = function [] -> Ok () | "--tx-signer"::k::rest when String.length k > 0 -> signers:=!signers@[k]; parse rest
+      | "--tx-validity-lower"::n::rest -> (match int_of_string_opt n with None->Error "pascard eval: --tx-validity-lower expects an integer" | Some v->validity:=v; parse rest)
+      | "--tx-signer"::_ | "--tx-validity-lower"::_ -> Error "pascard eval: flag requires a value"
+      | flag::_ -> Error (Printf.sprintf "pascard eval: unknown flag %S" flag) in
+    match parse ctx_args with Error msg -> prerr_endline msg; 2 | Ok () -> (
+      let out = Pascard.compile_file path in
+      if Diagnostic.has_error out.diagnostics then (print_diagnostics out.diagnostics; 1)
+      else match out.artifacts with None -> prerr_endline "pascard eval: compile failed"; 1 | Some arts -> (
+        let data = Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:!signers ~validity_lower:!validity ~output_addrs:[]
+          (Cabol_kernel.Sc_fixture.Spending {tx_id="pascard-eval"; out_index=0; redeemer_int=0; deadline_posix_ms=1000; lovelace_have=100; lovelace_need=40; datum_beneficiary="ben"}) in
+        let ev = Eval.evaluate_validator_with_data arts data in
+        Printf.printf "eval: %s (fixture=teaching-spending)\n" (Eval.string_of_outcome ev);
+        if Eval.is_unit_success ev then 0 else if Eval.is_unsupported ev then 3 else 1)))
+
+let cmd_cost path =
+  match read_file path with Error msg -> prerr_endline msg; 1 | Ok _ -> (
+    let out = Pascard.compile_file path in
+    if Diagnostic.has_error out.diagnostics || out.artifacts = None then (print_diagnostics out.diagnostics; prerr_endline "pascard cost: compile failed"; 1)
+    else match Pascard.pluc_costs (Option.get out.artifacts).uplc_text with
+    | None -> prerr_endline "pascard cost: pluc not on PATH or evaluation failed"; 1
+    | Some (cpu,mem) -> let arts = Option.get out.artifacts in Printf.printf "cost: cpu=%d mem=%d (mode=%s stamp=%s)\n" cpu mem (mode_label arts) (mode_stamp arts); 0)
+
 (** Parse [compile FILE [-o OUT] [--source-map] [--cost-report] [--blueprint]]. *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool * bool * bool * Pascard.surface_version, string) result =
-  let rec loop path out source_map cost_report blueprint version_seen surface_version = function
+    (string * string option * bool * bool * bool * bool, string) result =
+  let rec loop path out source_map cost_report blueprint family_diagnostic =
+    function
     | [] -> (
         match path with
         | None -> Error "pascard compile: missing FILE.pascard"
-        | Some p -> Ok (p, out, source_map, cost_report, blueprint, surface_version))
+        | Some p ->
+            Ok (p, out, source_map, cost_report, blueprint, family_diagnostic))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "pascard compile: duplicate -o"
-        else loop path (Some out_path) source_map cost_report blueprint version_seen surface_version rest
+        else loop path (Some out_path) source_map cost_report blueprint
+          family_diagnostic rest
     | "-o" :: [] -> Error "pascard compile: -o requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "pascard compile: duplicate --source-map"
-        else loop path out true cost_report blueprint version_seen surface_version rest
+        else loop path out true cost_report blueprint family_diagnostic rest
     | "--cost-report" :: rest ->
         if cost_report then Error "pascard compile: duplicate --cost-report"
-        else loop path out source_map true blueprint version_seen surface_version rest
+        else loop path out source_map true blueprint family_diagnostic rest
     | "--blueprint" :: rest ->
         if blueprint then Error "pascard compile: duplicate --blueprint"
-        else loop path out source_map cost_report true version_seen surface_version rest
-    | "--language-version" :: [] ->
-        Error "pascard compile: --language-version requires 1 or 2"
-    | "--language-version" :: value :: rest ->
-        let selected =
-          match value with
-          | "1" -> Ok Pascard.V1
-          | "2" -> Ok Pascard.V2
-          | _ -> Error (Printf.sprintf "pascard compile: unknown language version %S" value)
-        in
-        (match selected with
-         | Error message -> Error message
-         | Ok version ->
-             if version_seen then
-               Error "pascard compile: duplicate --language-version"
-             else loop path out source_map cost_report blueprint true version rest)
+        else loop path out source_map cost_report true family_diagnostic rest
+    | "--family-diagnostic" :: rest ->
+        if family_diagnostic then
+          Error "pascard compile: duplicate --family-diagnostic"
+        else
+          loop path out source_map cost_report blueprint true rest
+    | "--language-version" :: _ ->
+        Error
+          "pascard compile: --language-version is retired; v2 Pascal is the \
+           only supported surface"
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "pascard compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then
           Error "pascard compile: unexpected extra argument"
-        else loop (Some file) out source_map cost_report blueprint version_seen surface_version rest
+        else
+          loop (Some file) out source_map cost_report blueprint family_diagnostic
+            rest
   in
-  loop None None false false false false Pascard.V1 args
+  loop None None false false false false args
 
 let main () =
   match Array.to_list Sys.argv with
@@ -248,18 +275,25 @@ let main () =
   | _ :: "parse" :: _ ->
       prerr_endline "Usage: pascard parse FILE.pascard";
       1
-  | _ :: "check" :: path :: [] -> cmd_check path
+  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
+      cmd_check path ~family_diagnostic:true
+  | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
   | _ :: "check" :: _ ->
       prerr_endline "Usage: pascard check FILE.pascard";
       1
+  | _ :: "eval" :: path :: rest -> cmd_eval path rest
+  | _ :: "eval" :: _ -> prerr_endline "Usage: pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]"; 1
+  | _ :: "cost" :: path :: [] -> cmd_cost path
+  | _ :: "cost" :: _ -> prerr_endline "Usage: pascard cost FILE.pascard"; 1
   | _ :: "compile" :: rest -> (
       match parse_compile_args rest with
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok (path, out_opt, source_map, cost_report, blueprint, surface_version) ->
+      | Ok (path, out_opt, source_map, cost_report, blueprint, family_diagnostic)
+        ->
           cmd_compile path out_opt ~source_map ~cost_report ~blueprint
-            ~surface_version)
+            ~family_diagnostic)
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

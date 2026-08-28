@@ -1047,8 +1047,9 @@ let test_family_cells_share_one_backend_artifact _ =
      list is what makes the L3 claim worth something. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC00-always-accept"; "FC03-multisig-threshold";
-      "FC05-vault-claim-cancel"; "FC07-gift-simple" ]
+    [ "FC00-always-accept"; "FC02-hello-owner"; "FC03-multisig-threshold";
+      "FC04-nft-mint-one-shot"; "FC05-vault-claim-cancel"; "FC06-htlc-hashlock";
+      "FC07-gift-simple" ]
     (List.sort compare !differing)
 
 (** How many cells the language's OWN grammar accepts.
@@ -1067,9 +1068,21 @@ let test_cells_accepted_by_the_language_grammar _ =
   skip_if (cells = []) "family contracts absent";
   let grammar lang src =
     match lang with
-    | "pascard" -> Result.is_ok (Cabol_pascard.Parse.of_string src)
+    | "pascard" ->
+        Result.is_ok (Cabol_pascard.Parse.of_string src)
+        || Result.is_ok (Cabol_pascard.Canonical_v2.parse ~filename:"<input>" src)
     | "karda" -> Result.is_ok (Cabol_karda.Syntax.parse src)
-    | "adabasic" -> Result.is_ok (Cabol_adabasic.Surface.parse_program src)
+    | "adabasic" -> (
+        match Cabol_adabasic.Adabasic_canonical_cli.route_source ~filename:"<input>" src with
+        | Narrowing -> (
+            match Cabol_adabasic.Residual_sc_surface.try_compile src with
+            | Some _ -> true
+            | None -> false)
+        | Canonical -> (
+            match Cabol_adabasic.Adabasic_canonical_cli.check_source ~filename:"<input>" src with
+            | Ok _ -> true
+            | Error _ -> false)
+        | Legacy_program -> Result.is_ok (Cabol_adabasic.Surface.parse_program src))
     | "cardalog" -> (
         match Cabol_cardalog.Surface.parse src with
         | Error _ -> false

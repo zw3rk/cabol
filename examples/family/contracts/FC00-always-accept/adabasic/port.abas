@@ -1,13 +1,6 @@
-' FC00 always accept — a genuine unit residual.
-'
-' REQUIRE ALWAYS_ACCEPT states that the program imposes no condition of its
-' own. The shared S-02 purpose gate still refuses any ScriptContext that is
-' not Spending. It lowers to a residual that binds the context and halts
-' on unit.
-'
-' This replaces the bare ACCEPT, which took the host path and produced no
-' residual ScriptContext program at all — the same defect W10-D007 closed for
-' PasCard, found still live here by independent review.
-PROGRAM FamilyAlwaysAccept
-REQUIRE ALWAYS_ACCEPT
+CONTRACT FamilyAlwaysAccept
+TARGET Cardano.PlutusV3
+VALIDATOR Port SPENDING
 ACCEPT
+END VALIDATOR
+END CONTRACT

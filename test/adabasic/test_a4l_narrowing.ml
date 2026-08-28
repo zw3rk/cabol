@@ -547,6 +547,26 @@ let test_old_surfaces_still_build _ =
        (vesting_context ~beneficiary:"cust" ~deadline:1000
           ~signatories:[ "ben" ] ~validity_lower:2000))
 
+(** m8: the public CLI compile path shares [compile_source], not only
+    [Surface.parse_and_compile]. *)
+let test_compile_source_narrowing_route _ =
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source ~filename:"vesting.abas"
+      source
+  in
+  match out.Backend.Compile.artifacts with
+  | Some artifacts ->
+      assert_bool "compile_source narrowing accepts ben/ben/late"
+        (accepted artifacts
+           (vesting_context ~beneficiary:"ben" ~deadline:1000
+              ~signatories:[ "ben" ] ~validity_lower:2000))
+  | None ->
+      let rendered =
+        String.concat "; "
+          (List.map Backend.Diagnostic.to_string out.Backend.Compile.diagnostics)
+      in
+      assert_failure ("compile_source narrowing failed: " ^ rendered)
+
 let suite =
   "a4l-narrowing"
   >::: [
@@ -560,6 +580,7 @@ let suite =
          "variant-fields-reachable" >:: test_variant_fields_reachable;
          "version-seam" >:: test_version_seam;
          "old-surfaces-still-build" >:: test_old_surfaces_still_build;
+         "compile-source-narrowing-route" >:: test_compile_source_narrowing_route;
        ]
 
 let () = run_test_tt_main suite

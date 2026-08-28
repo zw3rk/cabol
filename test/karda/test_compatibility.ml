@@ -3,8 +3,8 @@ open Cabol_karda
 
 module S = Karda.Syntax
 module T = Karda.Typed
-module R = Karda.Reference
-module I = Karda.Array_ir
+module R = Reference
+module I = Array_ir
 module C = Cabol_karda.Compatibility
 
 let parse source =

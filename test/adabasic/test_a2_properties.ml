@@ -20,11 +20,6 @@ let sample =
   | Some path -> resolve_dependency path
   | None -> resolve_dependency Adabasic_a2_properties_paths.sample
 
-let compile_example =
-  match Sys.getenv_opt "ADABASIC_A2_COMPILE_EXAMPLE" with
-  | Some path -> resolve_dependency path
-  | None -> resolve_dependency Adabasic_a2_properties_paths.compile_example
-
 let read path = In_channel.with_open_bin path In_channel.input_all
 
 let write path text =
@@ -339,7 +334,8 @@ let test_program_route_and_anti_template _ =
    | Error error -> assert_failure (Syntax.error_to_string error)
    | Ok program -> assert_equal "StructuredPropertyGate" program.envelope.name.spelling);
   with_temp_dir "adabasic-a2-route-" (fun directory ->
-    let compile_target = compile_example in
+    let examples_dir = Filename.dirname (Filename.dirname sample) in
+    let compile_target = Filename.concat examples_dir "shared_signer.abas" in
     let output = Filename.concat directory "shared_signer.uplc" in
     let compile_result =
       run_cli ~directory

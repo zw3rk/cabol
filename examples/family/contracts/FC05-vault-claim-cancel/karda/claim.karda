@@ -1,7 +1,21 @@
-% W9-002/003 vault Stage S3 residual SC — multi-leg K/APL vector identity.
-% Compiles via Surface.compile_auto → compile_residual_sc_legs (ONE residual UPLC).
-% Array-only route; the tabular dialect is retired. Stamp: [RESIDUAL-SC]
+% FC05 vault claim — canonical Karda array syntax.
+%
+% Policy: beneficiary "ben" signed, validity lower bound 1000, and at least
+% 40 lovelace paid to "ben". Same three legs as the PasCard/AdaBasic/CardaLog
+% claim ports, traversing Syntax.parse, Typed.family_policy_schema,
+% Family_policy.recognise, and the shared Residual_sc_pred leg builder.
 
-ASSERT "ben" IN SIGNERS
-VALID-LOWER >= 1000
-PAID-TO "ben" >= 40
+credentials: credential' tx`outputs`address
+matches: credentials = "ben"
+selected: tx`outputs`value where matches
+paid: +/ selected
+paid_lovelace: lovelace' paid
+paid_ok: paid_lovelace >= 40
+authorized: ["ben"]
+signed: authorized in tx`signatories
+flags: int' signed
+count: +/ flags
+signer_ok: count >= 1
+unlocked: tx`validity`from >= 1000
+ok: signer_ok & unlocked & paid_ok
+require["FC05 claim"] ok

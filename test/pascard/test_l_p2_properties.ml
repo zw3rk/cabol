@@ -280,7 +280,7 @@ let assert_generated_case (case : specimen) =
     formatted formatted_again;
   let artifact =
     assert_artifact (Printf.sprintf "case %d public compile" case.index)
-      (Smoke.compile_source source)
+      (Smoke.compile_source ~surface_version:Smoke.V1 source)
   in
   assert_semantics (Printf.sprintf "case %d" case.index) case.accepts public artifact
 
@@ -347,7 +347,8 @@ let test_alpha_renaming_and_lexical_metamorphisms _ =
     let formatted = ok (label ^ " format") (Pretty.wirth_program program) in
     let reparsed = ok (label ^ " formatted parse") (P.of_string formatted) in
     assert_equal ~msg:(label ^ " format AST preservation") program reparsed;
-    let artifact = assert_artifact (label ^ " compile") (Smoke.compile_source source) in
+    let artifact = assert_artifact (label ^ " compile")
+        (Smoke.compile_source ~surface_version:Smoke.V1 source) in
     assert_semantics label true program artifact;
     assert_bool (label ^ ": non-empty UPLC") (String.length artifact.uplc_text > 0);
     assert_bool (label ^ ": structural validation")
@@ -381,13 +382,16 @@ let test_alpha_renaming_and_lexical_metamorphisms _ =
 
 let test_example_positive_negative_and_v2_boundary _ =
   let path = Filename.concat project_root
-      "examples/pascard/wirth_arithmetic_gate.pascard"
+      "examples/pascard/legacy/wirth_arithmetic_gate.pascard"
   in
   let source = read_file path in
   assert_bool "example is not a canonical predicate spelling"
     (not (contains source "Context.Tx"));
   let program = ok "named example parse" (P.of_string source) in
-  let artifact = assert_artifact "named example compile" (Smoke.compile_source source) in
+  let artifact =
+    assert_artifact "named example compile"
+      (Smoke.compile_source ~surface_version:Smoke.V1 source)
+  in
   assert_semantics "named example positive" true program artifact;
   let negative_source =
     let needle = "combine(seed, 3)" in
@@ -405,19 +409,18 @@ let test_example_positive_negative_and_v2_boundary _ =
   let negative_program = ok "named example negative parse" (P.of_string negative_source) in
   let negative_artifact =
     assert_artifact "named example negative compile"
-      (Smoke.compile_source negative_source)
+      (Smoke.compile_source ~surface_version:Smoke.V1 negative_source)
   in
   assert_semantics "named example negative" false negative_program negative_artifact;
-  let v2 = Smoke.compile_source ~surface_version:Smoke.V2 source in
+  let v2 = Smoke.compile_source source in
   assert_equal None v2.Cabol_backend.Compile.artifacts;
-  assert_bool "non-flagship source is rejected by V2 route"
+  assert_bool "non-flagship source is rejected by default v2 route"
     (Diagnostic.has_error v2.Cabol_backend.Compile.diagnostics);
   let v2_minting =
-    Smoke.compile_source ~surface_version:Smoke.V2
-      ~purpose:(Some Cabol_kernel.Script_context.Minting) source
+    Smoke.compile_source ~purpose:(Some Cabol_kernel.Script_context.Minting) source
   in
   assert_equal None v2_minting.Cabol_backend.Compile.artifacts;
-  assert_bool "V2 remains closed for non-Spending/non-flagship input"
+  assert_bool "v2 remains closed for non-Spending/non-flagship input"
     (Diagnostic.has_error v2_minting.Cabol_backend.Compile.diagnostics)
 
 let assert_located_parse_error label ~code source =
@@ -453,7 +456,7 @@ let test_invalid_wirth_families_fail_closed _ =
     | Error message -> String.equal message
         "PasCard host_eval: function \"combine\" arity mismatch"
     | Ok _ -> false);
-  let arity_out = Smoke.compile_source arity_source in
+  let arity_out = Smoke.compile_source ~surface_version:Smoke.V1 arity_source in
   assert_equal None arity_out.Cabol_backend.Compile.artifacts;
   match arity_out.Cabol_backend.Compile.diagnostics with
   | [ diagnostic ] ->
@@ -467,10 +470,15 @@ let test_invalid_wirth_families_fail_closed _ =
         ^ String.concat " | " (List.map Diagnostic.to_string diagnostics))
 
 let test_existing_v1_compatibility _ =
-  let path = Filename.concat project_root "examples/pascard/always_accept.pascard" in
+  let path = Filename.concat project_root
+      "examples/pascard/legacy/always_accept.pascard"
+  in
   let source = read_file path in
   let program = ok "existing V1 parse" (P.of_string source) in
-  let artifact = assert_artifact "existing V1 compile" (Smoke.compile_source source) in
+  let artifact =
+    assert_artifact "existing V1 compile"
+      (Smoke.compile_source ~surface_version:Smoke.V1 source)
+  in
   assert_semantics "existing V1" true program artifact
 
 let suite =

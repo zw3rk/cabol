@@ -5,7 +5,7 @@
 **Branch:** `family/pascard-dev`
 **ACL (write only):** `src/pascard`, `test/pascard`, `examples/pascard`
 **Test target:** `make test-pascard`
-**Base tip:** `03beba68`
+**Base tip:** `f1153f91`
 
 ## Goal
 

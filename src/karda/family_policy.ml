@@ -8,9 +8,9 @@
     scanner (L2-D001).
 
     This module recognises the shape the family ports DO state — a signer
-    threshold conjoined with an optional validity lower bound — and hands the
-    legs to the shared [Residual_sc_pred] builders, the same ones the scanner
-    uses. Same policy, same artifact, different route.
+    threshold conjoined with optional validity lower bound and paid-to legs —
+    and hands the legs to the shared [Residual_sc_pred] builders, the same ones
+    the scanner uses. Same policy, same artifact, different route.
 
     Recognition runs only after {!Typed.check_program} has accepted the program
     under {!Typed.family_policy_schema}, so the source really has traversed the
@@ -40,6 +40,7 @@ type legs = {
           diagnostic, never a host [Failure] out of the hex decoder. *)
   authority : (string * int) option;
   mints_one : bool;
+  paid : (string * int) option;
 }
 
 (** Follow [Name] bindings to the expression they stand for.
@@ -193,6 +194,64 @@ let validity_datum_bound env fuel left right =
       true
   | _ -> false
 
+(** The shared paid-to fold with a literal credential. Binding names are free;
+    the chain is matched structurally. *)
+let paid_to_leg env fuel : (string * int) option =
+  let step expression = resolve env fuel expression in
+  let rec find_paid = function
+    | [] -> None
+    | (_, value) :: rest -> (
+        match step value with
+        | Some (S.Greater_equal (left, right)) -> (
+            match (step left, right.S.node) with
+            | Some (S.Lovelace_of summed), S.Integer_literal need
+              when Z.fits_int need -> (
+                match step summed with
+                | Some (S.Reduction (S.Sum, selected)) -> (
+                    match step selected with
+                    | Some (S.Mask_where (source, mask)) -> (
+                        match step source with
+                        | Some (S.Projection [ "tx"; "outputs"; "value" ]) -> (
+                            let matches_bound =
+                              match mask.S.node with
+                              | S.Name name -> List.assoc_opt name env
+                              | _ -> None
+                            in
+                            (match matches_bound with
+                             | None -> None
+                             | Some bound -> (
+                                 match step bound with
+                                 | Some (S.Equality_each (left, right')) -> (
+                                     match (left.S.node, step right') with
+                                     | S.Name credentials_name,
+                                       Some (S.String_literal addr) -> (
+                                         match List.assoc_opt credentials_name env with
+                                         | Some credentials_expr -> (
+                                             match step credentials_expr with
+                                             | Some (S.Credential_each source) -> (
+                                                 match step source with
+                                                 | Some
+                                                     (S.Projection
+                                                        [ "tx"; "outputs"; "address" ])
+                                                   -> Some (addr, Z.to_int need)
+                                                 | _ -> None)
+                                             | _ -> None)
+                                         | None -> None)
+                                     | _ -> None)
+                                 | _ -> None)))
+                        | _ -> None)
+                    | _ -> None)
+                | _ -> None)
+            | _ -> None)
+        | _ -> find_paid rest)
+  in
+  find_paid env
+
+let empty_legs paid =
+  { authorized = []; threshold = 0; deadline = None; beneficiary = false;
+    deadline_datum = false; message = None; sha256 = None; authority = None;
+    mints_one = false; paid }
+
 let recognise (program : S.program) : legs option =
   let env =
     List.filter_map
@@ -218,6 +277,12 @@ let recognise (program : S.program) : legs option =
           let beneficiary = ref false and deadline_datum = ref false in
           let message = ref None and sha256 = ref None in
           let authority = ref None and minted_one = ref false in
+          let paid = paid_to_leg env fuel in
+          let is_paid_threshold left right =
+            match (resolve env fuel left, right) with
+            | Some (S.Lovelace_of _), S.Integer_literal _ -> true
+            | _ -> false
+          in
           List.iter
             (fun (part, span) ->
               match part with
@@ -233,6 +298,9 @@ let recognise (program : S.program) : legs option =
                           if validity_datum_bound env fuel left right then
                             if !deadline_datum then other := true
                             else deadline_datum := true
+                          else if paid <> None
+                                 && is_paid_threshold left right.S.node
+                          then ()
                           else other := true))
               | S.Membership (needle, haystack) ->
                   if datum_beneficiary_signed env fuel needle haystack then
@@ -248,6 +316,8 @@ let recognise (program : S.program) : legs option =
                       if mints_one env fuel left right.S.node
                          && not !minted_one
                       then minted_one := true
+                      else if paid <> None && is_paid_threshold left right.S.node
+                      then ()
                       else other := true)
               | S.Reduction (S.Any, operand) -> (
                   match authority_spent env fuel operand with
@@ -266,18 +336,14 @@ let recognise (program : S.program) : legs option =
                than pick. *)
             None
           else
-              (* A minting policy has no signer leg: it is a MINTING validator,
-                 not a Spending one, so the signer requirement below does not
-                 apply to it. *)
               if !authority <> None || !minted_one then
                 if !signer <> None || !deadline <> None || !message <> None
                    || !sha256 <> None || !beneficiary || !deadline_datum
+                   || paid <> None
                 then None
                 else
                   Some
-                    { authorized = []; threshold = 0; deadline = None;
-                      beneficiary = false; deadline_datum = false;
-                      message = None; sha256 = None; authority = !authority;
+                    { (empty_legs None) with authority = !authority;
                       mints_one = !minted_one }
               else if !beneficiary then
                 (* The datum-bound vesting shape: the beneficiary comes from
@@ -286,21 +352,31 @@ let recognise (program : S.program) : legs option =
                    different policy, so it is refused here and surfaces as the
                    checker's located "unknown projection" (the default schema
                    has no datum fields) rather than being half-lowered. *)
-                if !signer <> None || !message <> None || !sha256 <> None then
-                  None
+                if !signer <> None || !message <> None || !sha256 <> None
+                   || paid <> None
+                then None
                 else
                   Some
-                    { authorized = []; threshold = 0; deadline = !deadline;
-                      beneficiary = true; deadline_datum = !deadline_datum;
-                      message = None; sha256 = None; authority = None;
-                      mints_one = false }
+                    { (empty_legs None) with deadline = !deadline;
+                      beneficiary = true; deadline_datum = !deadline_datum }
               else
                 match !signer with
-                | None -> None
+                | None ->
+                    if !message <> None || !sha256 <> None then None
+                    else if !deadline <> None && paid = None && not !deadline_datum
+                    then
+                      Some ({ (empty_legs None) with deadline = !deadline })
+                    else if paid <> None && !deadline = None && not !deadline_datum
+                    then Some (empty_legs paid)
+                    else None
                 | Some (authorized, threshold) ->
-                    Some
-                      { authorized; threshold; deadline = !deadline;
-                        beneficiary = false; deadline_datum = false;
-                        message = !message; sha256 = !sha256; authority = None;
-                        mints_one = false })
+                    if paid <> None && threshold <> List.length authorized then
+                      None
+                    else
+                      Some
+                        { authorized; threshold; deadline = !deadline;
+                          beneficiary = false; deadline_datum = !deadline_datum;
+                          message = !message; sha256 = !sha256; authority = None;
+                          mints_one = false; paid })
+
   | _ -> None

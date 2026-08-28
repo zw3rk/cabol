@@ -27,7 +27,7 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=134", result.stdout)
+        self.assertIn("inventory=144", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -246,8 +246,10 @@ class CensusTests(unittest.TestCase):
         src = law.source_rows(manifest, law.tracked_files())
         law.equality_check(manifest, src)
         bad = copy.deepcopy(manifest)
-        bad["equivalence_rows"][0][3] = list(reversed(bad["equivalence_rows"][0][3]))
-        with self.assertRaises(ValueError): law.equality_check(bad, src)
+        if bad["equivalence_rows"]:
+            bad["equivalence_rows"][0][3] = list(reversed(bad["equivalence_rows"][0][3]))
+            with self.assertRaises(ValueError):
+                law.equality_check(bad, src)
         self.assertEqual(law.derive_level({}, [], {}, {}, [])[0], "L0")
         root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
                 "artifact_digest": "a", "adapter_root": "d"}
@@ -260,12 +262,69 @@ class CensusTests(unittest.TestCase):
             implementation, [], evidence,
             {("FC00", "PasCard", "always-accept"): root}, [])
         self.assertEqual(level, "L3")
-        self.assertIn("typed publication validator", reason)
+        self.assertIn("invalid l4_facts schema", reason)
+        evidence["l4_facts"] = {
+            "schema": law.L4_FACTS_SCHEMA,
+            "publication_input_root": "c" * 64,
+            "reproducibility_root": "d" * 64,
+            "route_enrolled": False,
+            "publication_provenance": law.L4_FACTS_TRUSTED_PROVENANCE,
+            "diagnostic": {
+                "schema": law.DIAGNOSTIC_SCHEMA,
+                "code": "PASC-E1001",
+                "span": {"line_start": 1, "column_start": 1,
+                         "line_end": 1, "column_end": 1},
+            },
+        }
+        evidence["results"] = [
+            {"id": "x", "observed": "accept", "expected": "accept",
+             "artifact_digest": "a"},
+        ]
+        level, reason = law.derive_level(
+            implementation, [], evidence,
+            {("FC00", "PasCard", "always-accept"): root},
+            [{"id": "x"}])
+        self.assertEqual(level, "L3")
+        self.assertIn("route not enrolled", reason)
+        synthetic_l4 = {
+            "schema": law.L4_FACTS_SCHEMA,
+            "publication_input_root": "a" * 64,
+            "reproducibility_root": "b" * 64,
+            "route_enrolled": True,
+            "diagnostic": {
+                "schema": law.DIAGNOSTIC_SCHEMA,
+                "code": "PASC-E1001",
+                "span": {"line_start": 1, "column_start": 1,
+                         "line_end": 1, "column_end": 1},
+            },
+        }
+        level, reason = law.derive_level(
+            implementation, [], dict(evidence, l4_facts=synthetic_l4),
+            {("FC00", "PasCard", "always-accept"): root},
+            [{"id": "x", "observed": True, "expected": True,
+              "artifact_digest": "a"}])
+        self.assertEqual(level, "L3")
+        self.assertIn("synthetic l4_facts retired", reason)
+        merged = law.merge_l4_facts_field({"l4_facts": {"old": True}, "x": 1}, {"new": True})
+        self.assertEqual(merged, {"x": 1, "l4_facts": {"new": True}})
+        self.assertEqual(
+            law.merge_l4_facts_field(merged, {"new": True}),
+            {"x": 1, "l4_facts": {"new": True}})
+        with self.assertRaises(ValueError):
+            law.loads_strict_json('{"l4_facts":1,"l4_facts":2}', "TEST")
+        level, reason = law.derive_level(
+            {"policy": "FC00", "language": "Karda", "variant": "always-accept"},
+            [], dict(evidence, l4_facts=None),
+            {("FC00", "Karda", "always-accept"): root},
+            [{"id": "x", "observed": True, "expected": True,
+              "artifact_digest": "a"}])
+        self.assertEqual(level, "L2")
+        self.assertIn("threshold surrogate", reason)
         manifest_path = law.MANIFEST
         original = manifest_path.read_bytes()
         try:
             mutated = json.loads(original)
-            mutated["cell_rows"][0][2] = "L4"
+            mutated["cell_rows"][0][2] = "L0"
             manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
             result = self.run_cli("--audit")
             self.assertEqual(result.returncode, 2)
@@ -273,6 +332,36 @@ class CensusTests(unittest.TestCase):
             self.assertNotIn("EXPECTED-INCOMPLETE", result.stdout)
         finally:
             manifest_path.write_bytes(original)
+
+    def test_review_ledger_overlay_binding(self):
+        manifest = json.loads(law.MANIFEST.read_text())
+        law.check_review_ledger_overlay(manifest)
+        borrowed = {"FC01/PasCard/port": {"schema": law.L4_FACTS_SCHEMA,
+                                          "route_enrolled": True}}
+        overlay_path = law.OVERLAY
+        original_overlay = overlay_path.read_bytes()
+        original_review = law.REVIEW.read_bytes()
+        try:
+            overlay_path.write_text(json.dumps(borrowed) + "\n")
+            with self.assertRaises(ValueError) as borrowed_err:
+                law.load_l4_facts_overlay(manifest)
+            self.assertIn("OVERLAY-UNDECLARED", str(borrowed_err.exception))
+            review = json.loads(law.REVIEW.read_text())
+            review["accepted"][0]["l4_facts"] = {"schema": law.L4_FACTS_SCHEMA}
+            law.REVIEW.write_text(json.dumps(review) + "\n")
+            overlay_path.write_text("{}\n")
+            with self.assertRaises(ValueError) as ledger_err:
+                law.check_review_ledger_overlay(manifest)
+            self.assertIn("LEDGER-WITHOUT-OVERLAY", str(ledger_err.exception))
+        finally:
+            overlay_path.write_bytes(original_overlay)
+            law.REVIEW.write_bytes(original_review)
+
+    def test_completeness_honest_demotion(self):
+        result = self.run_cli("--completeness")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("EXPECTED-INCOMPLETE", result.stdout)
+        self.assertIn("L4=0", result.stdout)
 
     def test_generated_subprocess_contract(self):
         path = law.DOCS[0]

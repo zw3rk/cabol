@@ -3,8 +3,10 @@
 # Formal methods: bank_*/ctf_* are proof-corpus fixture IDs only.
 #
 # Runs Make product theorems under prep-CEK + productize (root-cache false).
-# Writes per-fixture logs under SCRATCH and evidence receipts under
-# test/blaster_evidence/ when Valid/timeout/error is observed.
+# Writes per-fixture logs under SCRATCH. Valid runs atomically publish sealed v2
+# receipts; timeout/error/falsification records go to the separate attempts
+# archive and never replace a canonical Valid receipt. Receipt writing fails
+# closed unless the retained log and runner exit agree with their exact outcome.
 #
 # Env:
 #   BLASTER_DIRECT_CASES   comma-separated subset (default: all 17)
@@ -122,7 +124,8 @@ for id in "${CASES[@]}"; do
   fi
   echo -e "${id}\t${result}\t${wall}\t${tgt}" | tee -a "$summary"
   python3 scripts/write_blaster_evidence_receipt.py "$id" \
-    --result "$result" --log "$log" --wall-clock-seconds "$wall" \
+    --result "$result" --runner-exit "$rc" \
+    --log "$log" --wall-clock-seconds "$wall" \
     --note "direct-matrix $(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     | tee -a "$SCRATCH/receipts.log"
   if [ "$result" = "Valid" ]; then

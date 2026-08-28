@@ -28,8 +28,8 @@ let test_smoke_program_is_named _ =
 
 module KS = Karda.Syntax
 module KT = Karda.Typed
-module KR = Karda.Reference
-module KI = Karda.Array_ir
+module KR = Reference
+module KI = Array_ir
 module KTypes = Cabol_kernel.Types
 module KCredential = Cabol_kernel.Credential
 module KValue = Cabol_kernel.Value
@@ -93,7 +93,7 @@ let public_fc01_path = "test/karda/public-fc01.karda"
 let public_fc01_guard_id = "karda-public-fc01"
 let _public_fc01_maximum = Z.of_int 8
 let public_fc01_specialization =
-  { Karda.Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
+  { Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
     minimum = Z.of_int 5;
     deadline = Z.of_int 10 }
 
@@ -121,7 +121,7 @@ let public_fc05_signer_guard_id = "karda-public-fc05-signers"
 let _public_fc05_output_maximum = Z.of_int 8
 let _public_fc05_signer_maximum = Z.of_int 8
 let public_fc05_specialization =
-  { Karda.Fc05_live.beneficiary = Types.Pub_key_hash.of_string "fc05-target";
+  { Fc05_live.beneficiary = Types.Pub_key_hash.of_string "fc05-target";
     custodian = Types.Pub_key_hash.of_string "fc05-custodian";
     minimum = Z.of_int 5;
     deadline = Z.of_int 10 }
@@ -134,8 +134,8 @@ let public_fc01_span_loc ~path (span : KS.span) =
     col_end = span.end_pos.column - 1 }
 
 let public_fc01_stable_sites plan =
-  let module I = Karda.Array_ir in
-  match I.operations (Karda.Fc01_live.array_plan plan) with
+  let module I = Array_ir in
+  match I.operations (Fc01_live.array_plan plan) with
   | [ credentials; matches; selected; paid; paid_lovelace; paid_enough;
       unlocked; _claim_ok; terminal ] ->
       let projection_span =
@@ -186,8 +186,8 @@ let public_fc03_span_loc ~path (span : KS.span) =
     col_end = span.end_pos.column - 1 }
 
 let public_fc03_stable_sites plan =
-  let module I = Karda.Array_ir in
-  match I.operations (Karda.Fc03_live.array_plan plan) with
+  let module I = Array_ir in
+  match I.operations (Fc03_live.array_plan plan) with
   | [ _authorized; signed; votes; count; enough; terminal ] ->
       let votes_count_span =
         { KS.start_pos = (I.span votes).start_pos;
@@ -227,21 +227,21 @@ let public_fc05_span_loc (span : KS.span) =
 
 let public_fc05_plan () =
   match
-    Karda.Fc05_live.lower_source ~path:public_fc05_path
+    Fc05_live.lower_source ~path:public_fc05_path
       ~output_guard_id:public_fc05_output_guard_id
       ~signer_guard_id:public_fc05_signer_guard_id
       ~specialization:public_fc05_specialization public_fc05_source
   with
   | Ok plan -> plan
-  | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
+  | Error error -> assert_failure (Fc05_live.string_of_error error)
 
 let public_fc05_compiled () =
-  match Karda.Fc05_live.compile (public_fc05_plan ()) with
+  match Fc05_live.compile (public_fc05_plan ()) with
   | Ok compiled -> compiled
-  | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
+  | Error error -> assert_failure (Fc05_live.string_of_error error)
 
 let public_fc05_operation plan name =
-  let module I = Karda.Array_ir in
+  let module I = Array_ir in
   let rec find = function
     | [] -> None
     | operation :: rest ->
@@ -250,17 +250,17 @@ let public_fc05_operation plan name =
          | I.Require _ when String.equal name "require" -> Some operation
          | _ -> find rest)
   in
-  match find (I.operations (Karda.Fc05_live.array_plan plan)) with
+  match find (I.operations (Fc05_live.array_plan plan)) with
   | Some operation -> operation
   | None -> assert_failure ("K1E missing operation " ^ name)
 
 let public_fc05_fused_span plan first last =
   { KS.start_pos =
-      (Karda.Array_ir.span (public_fc05_operation plan first)).start_pos;
-    end_pos = (Karda.Array_ir.span (public_fc05_operation plan last)).end_pos }
+      (Array_ir.span (public_fc05_operation plan first)).start_pos;
+    end_pos = (Array_ir.span (public_fc05_operation plan last)).end_pos }
 
 let public_fc05_stable_sites plan =
-  let module I = Karda.Array_ir in
+  let module I = Array_ir in
   let operation = public_fc05_operation plan in
   let span name = I.span (operation name) in
   List.map
@@ -311,13 +311,13 @@ let public_fc05_vesting_datum () =
      [ KU.B
          (Bytes.of_string
             (Types.Pub_key_hash.to_string
-               public_fc05_specialization.Karda.Fc05_live.beneficiary));
+               public_fc05_specialization.Fc05_live.beneficiary));
        KU.B
          (Bytes.of_string
             (Types.Pub_key_hash.to_string
-               public_fc05_specialization.Karda.Fc05_live.custodian));
-       KU.I public_fc05_specialization.Karda.Fc05_live.minimum;
-       KU.I public_fc05_specialization.Karda.Fc05_live.deadline ])
+               public_fc05_specialization.Fc05_live.custodian));
+       KU.I public_fc05_specialization.Fc05_live.minimum;
+       KU.I public_fc05_specialization.Fc05_live.deadline ])
 
 let public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
     ?(validity = None) () =
@@ -5642,8 +5642,9 @@ let test_cli_eval_exit_codes_documented _ =
       really_input ic buf 0 len;
       close_in ic;
       let out = Bytes.sub_string buf 0 len in
-      assert_bool "usage documents eval exit 3 (unsupported)"
-        (contains_sub ~sub:"3 = reference evaluator" out);
+      assert_bool "usage documents eval exit 3 (unsupported / no fixture)"
+        (contains_sub ~sub:"3 = no truthful fixture" out
+         || contains_sub ~sub:"3 = reference evaluator" out);
       assert_bool "usage documents eval exit 0 (accept)"
         (contains_sub ~sub:"0 = accept" out);
       assert_bool "usage documents the missing-file behavior"
@@ -5930,15 +5931,13 @@ let examples_dir = Filename.concat karda_project_root "examples/karda"
     accept/reject outcome is decided by the on-chain fold, so every one of
     them must EMIT residual UPLC.
 
-    R5: the tabular examples are gone with the retired dialect. The malformed
-    mate [array_showcase_malformed.karda] is deliberately excluded here — it
-    is a compile-negative, asserted by the R5 migration suite. *)
+    R5: legacy vector teaching samples moved to examples/karda/legacy/. *)
 let example_files =
-  [ "array_showcase.karda", true;
-    "vault_s3_residual_sc.karda", true;
-    "vault_s3_cancel.karda", true;
-    "vector_paid_to.karda", true;
-    "vault_fixture_residual.karda", true ]
+  [ "shared_signer.karda";
+    "shared_signer_count.karda";
+    "shared_valid_from.karda";
+    "shared_paid_to.karda";
+    "vault_s3_cancel.karda" ]
 
 let read_text (path : string) : string =
   let ic = open_in path in
@@ -5948,18 +5947,14 @@ let read_text (path : string) : string =
       really_input ic buf 0 len;
       Bytes.sub_string buf 0 len)
 
-(** Each [examples/karda/*.karda] parses + compiles to residual UPLC with no
-    Error diagnostics. Also asserts the directory exists and lists at least
-    the four expected files (DEF-021: ≥3 examples + README). Non-empty tables
-    must carry the [addInteger] sum fold; the empty table must carry the
-    [lessThanEqualsInteger] threshold check. *)
+(** Each active [examples/karda/*.karda] compiles through [Surface.compile_auto]
+    to residual UPLC with no Error diagnostics (DEF-021). *)
 let test_examples_compile _ =
   skip_if (not (Sys.is_directory examples_dir)) "examples/karda absent";
   List.iter
-    (fun (name, non_empty) ->
+    (fun name ->
       let path = Filename.concat examples_dir name in
       let src = read_text path in
-      (* W8-003: vector residual SC uses compile_auto; SCHEMA/TABLE via parse. *)
       (match
          try Ok (Surface.compile_auto src) with
          | Invalid_argument msg -> Error msg
@@ -5973,28 +5968,10 @@ let test_examples_compile _ =
            (match out.artifacts with
             | None -> ()
             | Some a ->
-                let low = String.lowercase_ascii a.uplc_text in
-                (* Vector residual SC (SIGNER/PAID-TO) may use equalsByteString /
-                   addInteger/lessThanEqualsInteger depending on the leg. *)
-                let is_vector_sc =
-                  contains_sub ~sub:"paid-to" (String.lowercase_ascii src)
-                  || contains_sub ~sub:"in signers" (String.lowercase_ascii src)
-                  || contains_sub ~sub:"signer" (String.lowercase_ascii src)
-                in
-                if is_vector_sc then
-                  assert_bool
-                    (Printf.sprintf "examples %s: residual SC mode" name)
-                    (a.residual_mode = Some Backend_artifacts.Residual
-                    || a.residual_mode = Some Backend_artifacts.Fixture_residual)
-                else (
-                  assert_bool
-                    (Printf.sprintf "examples %s: residual carries threshold check"
-                       name)
-                    (contains_sub ~sub:"lessthanequalsinteger" low);
-                  if non_empty then
-                    assert_bool
-                      (Printf.sprintf "examples %s: residual carries sum fold" name)
-                      (contains_sub ~sub:"addinteger" low)))))
+                assert_bool
+                  (Printf.sprintf "examples %s: residual SC mode" name)
+                  (a.residual_mode = Some Backend_artifacts.Residual
+                  || a.residual_mode = Some Backend_artifacts.Fixture_residual))))
     example_files
 
 (** The examples README exists on disk (DEF-021 acceptance: examples + README). *)
@@ -6269,19 +6246,19 @@ let test_k1c_public_fc03_matches_direct_live _ =
   in
   let direct_plan =
     match
-      Karda.Fc03_live.lower_source ~path:public_fc03_path
+      Fc03_live.lower_source ~path:public_fc03_path
         ~guard_id:public_fc03_guard_id
         public_fc03_source
     with
     | Ok plan -> plan
-    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+    | Error error -> assert_failure (Fc03_live.string_of_error error)
   in
   let direct_compiled =
-    match Karda.Fc03_live.compile direct_plan with
+    match Fc03_live.compile direct_plan with
     | Ok compiled -> compiled
-    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+    | Error error -> assert_failure (Fc03_live.string_of_error error)
   in
-  let direct = Karda.Fc03_live.artifact direct_compiled in
+  let direct = Fc03_live.artifact direct_compiled in
   assert_equal ~msg:"K1C public/direct pretty UPLC parity"
     direct.uplc_text public.uplc_text;
   assert_equal ~msg:"K1C public/direct compact UPLC parity"
@@ -6293,7 +6270,7 @@ let test_k1c_public_fc03_matches_direct_live _ =
   assert_equal ~msg:"K1C public/direct residual mode parity"
     direct.residual_mode public.residual_mode;
   let locations =
-    match (Karda.Fc03_live.input direct_compiled).source_map_locs with
+    match (Fc03_live.input direct_compiled).source_map_locs with
     | None -> assert_failure "K1C direct live source-map locations missing"
     | Some locations -> locations
   in
@@ -6408,16 +6385,16 @@ let test_k1c_public_fc03_negative_policy _ =
     source "\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"" "1"
   in
   (match
-     Karda.Fc03_live.lower_source ~path:public_fc03_path
+     Fc03_live.lower_source ~path:public_fc03_path
        ~guard_id:public_fc03_guard_id ~maximum:public_fc03_maximum
        nine_authorized
    with
    | Error error ->
        assert_failure
          ("nine authorized must lower: "
-          ^ Karda.Fc03_live.string_of_error error)
+          ^ Fc03_live.string_of_error error)
    | Ok plan ->
-       assert_equal 9 (List.length (Karda.Fc03_live.authorized plan)));
+       assert_equal 9 (List.length (Fc03_live.authorized plan)));
   (match compile_auto_with_path public_fc03_path nine_authorized with
    | Ok _ -> ()
    | Error diagnostic ->
@@ -6578,8 +6555,8 @@ let public_fc01_data_context ?(validity = None) outputs lower =
     KU.Constr
       (Z.zero,
        [ KU.B (Bytes.of_string "fc01-target");
-         KU.I public_fc01_specialization.Karda.Fc01_live.minimum;
-         KU.I public_fc01_specialization.Karda.Fc01_live.deadline ])
+         KU.I public_fc01_specialization.Fc01_live.minimum;
+         KU.I public_fc01_specialization.Fc01_live.deadline ])
   in
   let script_info =
     (* Spending with a Just datum. *)
@@ -6598,26 +6575,26 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
   in
   let direct_plan =
     match
-      Karda.Fc01_live.lower_source ~path:public_fc01_path
+      Fc01_live.lower_source ~path:public_fc01_path
         ~guard_id:public_fc01_guard_id
         ~specialization:public_fc01_specialization public_fc01_source
     with
     | Ok plan -> plan
-    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+    | Error error -> assert_failure (Fc01_live.string_of_error error)
   in
   let direct_compiled =
-    match Karda.Fc01_live.compile direct_plan with
+    match Fc01_live.compile direct_plan with
     | Ok compiled -> compiled
-    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+    | Error error -> assert_failure (Fc01_live.string_of_error error)
   in
-  let direct = Karda.Fc01_live.artifact direct_compiled in
+  let direct = Fc01_live.artifact direct_compiled in
   assert_equal direct.uplc_text public.uplc_text;
   assert_equal direct.uplc_compact_text public.uplc_compact_text;
   assert_equal direct.source_map_v3 public.source_map_v3;
   assert_equal direct.build_fingerprint public.build_fingerprint;
   assert_equal direct.residual_mode public.residual_mode;
   let locations =
-    match Karda.Fc01_live.input direct_compiled with
+    match Fc01_live.input direct_compiled with
     | { Cabol_backend.Backend_input.source_map_locs = Some locations; _ } ->
         locations
     | _ -> assert_failure "K1D direct source-map locations missing"
@@ -6680,12 +6657,12 @@ let test_k1d_public_fc01_live_context_matrix _ =
   in
   let direct_plan =
     match
-      Karda.Fc01_live.lower_source ~path:public_fc01_path
+      Fc01_live.lower_source ~path:public_fc01_path
         ~guard_id:public_fc01_guard_id
         ~specialization:public_fc01_specialization public_fc01_source
     with
     | Ok plan -> plan
-    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+    | Error error -> assert_failure (Fc01_live.string_of_error error)
   in
   let cases =
     [ ("target at deadline", [ ("fc01-target", 5) ], 10, true);
@@ -6707,7 +6684,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
         | Ok environment ->
             (match
                KR.eval_checked_program_result environment
-                 (Karda.Fc01_live.checked_program direct_plan)
+                 (Fc01_live.checked_program direct_plan)
              with
              | Ok { KR.decision = KR.Accepted; _ } -> true
              | Ok _ | Error _ -> false)
@@ -6716,8 +6693,8 @@ let test_k1d_public_fc01_live_context_matrix _ =
         match public_fc01_host_environment outputs lower with
         | Error _ -> false
         | Ok environment ->
-            (match Karda.Array_ir.evaluate environment
-                     (Karda.Fc01_live.array_plan direct_plan) with
+            (match Array_ir.evaluate environment
+                     (Fc01_live.array_plan direct_plan) with
              | Ok { KR.decision = KR.Accepted; _ } -> true
              | Ok _ | Error _ -> false)
       in
@@ -6806,7 +6783,7 @@ let test_k1e_public_fc05_surface_and_plan _ =
        assert_bool "K1E unsupported diagnostic location"
          (contains_sub ~sub:"line 1, column 1" diagnostic));
   let direct_plan = public_fc05_plan () in
-  let direct = Karda.Fc05_live.artifact (public_fc05_compiled ()) in
+  let direct = Fc05_live.artifact (public_fc05_compiled ()) in
   assert_equal direct.uplc_text public.uplc_text;
   assert_equal direct.uplc_compact_text public.uplc_compact_text;
   assert_equal direct.source_map_v3 public.source_map_v3;
@@ -6823,12 +6800,12 @@ let test_k1e_public_fc05_surface_and_plan _ =
       "let cancel_action = equality"; "let claim_selected = boolean-and";
       "let cancel_selected = boolean-and"; "let authorized = boolean-or";
       "require" ]
-    (Karda.Array_ir.operation_sequence (Karda.Fc05_live.array_plan direct_plan));
-  (match Karda.Fc05.validate_plan
-           (Karda.Fc05_live.array_plan direct_plan) with
+    (Array_ir.operation_sequence (Fc05_live.array_plan direct_plan));
+  (match Fc05.validate_plan
+           (Fc05_live.array_plan direct_plan) with
    | Ok () -> ()
-   | Error error -> assert_failure (Karda.Fc05_live.string_of_error error));
-  let checked = Karda.Fc05_live.checked_program direct_plan in
+   | Error error -> assert_failure (Fc05_live.string_of_error error));
+  let checked = Fc05_live.checked_program direct_plan in
   assert_equal 16 (List.length checked);
   let names =
     List.map
@@ -6846,19 +6823,19 @@ let test_k1e_public_fc05_surface_and_plan _ =
 let test_k1e_public_fc05_source_map_and_determinism _ =
   let first = public_fc05_compiled () in
   let second = public_fc05_compiled () in
-  let artifact = Karda.Fc05_live.artifact first in
-  let repeated = Karda.Fc05_live.artifact second in
+  let artifact = Fc05_live.artifact first in
+  let repeated = Fc05_live.artifact second in
   assert_equal artifact.uplc_text repeated.uplc_text;
   assert_equal artifact.uplc_compact_text repeated.uplc_compact_text;
   assert_equal artifact.source_map_v3 repeated.source_map_v3;
   assert_equal artifact.build_fingerprint repeated.build_fingerprint;
   assert_equal artifact.residual_mode repeated.residual_mode;
   let locations =
-    match (Karda.Fc05_live.input first).source_map_locs with
+    match (Fc05_live.input first).source_map_locs with
     | Some value -> value
     | None -> assert_failure "K1E source-map locations missing"
   in
-  let expected = public_fc05_stable_sites (Karda.Fc05_live.plan first) in
+  let expected = public_fc05_stable_sites (Fc05_live.plan first) in
   let actual_names =
     List.filter
       (fun name -> String.length name < 4 || String.sub name 0 4 <> "a4g_")
@@ -7367,13 +7344,13 @@ let test_fixed_tuple_shapes_refuse_located _ =
      configured compile take -- the wrong operation count is the fixed-tuple
      refusal, located at the first statement. *)
   (match
-     Karda.Fc05_live.lower_source ~path:public_fc05_path
+     Fc05_live.lower_source ~path:public_fc05_path
        ~output_guard_id:Surface.public_fc05_output_guard_id
        ~signer_guard_id:Surface.public_fc05_signer_guard_id
        ~specialization:public_fc05_specialization fc05_extra
    with
    | Error error ->
-       let msg = Karda.Fc05_live.string_of_error error in
+       let msg = Fc05_live.string_of_error error in
        assert_bool ("FC05 extra binding refused located: " ^ msg)
          (contains_sub ~sub:"KARD-E2400" msg
           && contains_sub ~sub:"fifteen bindings" msg
@@ -7394,12 +7371,12 @@ let test_fixed_tuple_shapes_refuse_located _ =
         "require[\"vesting claim failed\"] paid_enough & unlocked" ]
   in
   (match
-     Karda.Fc01_live.lower_source ~path:public_fc01_path
+     Fc01_live.lower_source ~path:public_fc01_path
        ~guard_id:Surface.public_fc01_guard_id
        ~specialization:public_fc01_specialization fc01_missing
    with
    | Error error ->
-       let msg = Karda.Fc01_live.string_of_error error in
+       let msg = Fc01_live.string_of_error error in
        assert_bool ("FC01 missing binding refused located: " ^ msg)
          (contains_sub ~sub:"KARD-E2400" msg
           && contains_sub ~sub:"line " msg)

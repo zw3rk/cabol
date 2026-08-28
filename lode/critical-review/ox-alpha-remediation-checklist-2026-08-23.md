@@ -13,6 +13,18 @@ Status markers:
 - `[ ]` — implementation, verification, integration, or a user decision is
   still required.
 
+## Post-L4 continuation (2026-08-28)
+
+The critical re-review at
+`lode/critical-review/four-language-post-l4-audit-2026-08-28/` is the active
+continuation of this checklist. Its Wave -1 reopens OX-A07 because the current
+L4 producer does not execute the enrolled routes and its merge is
+non-idempotent. It also reopens the affected L3 claims: Karda FC00 is a
+threshold surrogate, FC05 lacks common action dispatch, and FC06 lacks the
+refund path. Its later waves cover frozen semantics, purpose, diagnostics,
+artifact shape, measurement, and census topology. A green completeness count
+is not closure until the complete governing requirement audit passes.
+
 ## A. Same-day independent-review findings and qualification
 
 - [x] **OX-A01 — no-inline-datum fail-closed bug.**
@@ -29,74 +41,25 @@ Status markers:
   `make test-language-sample-parity-audit`.
 - [x] **OX-A05 — stale AdaBasic FC05 Source Map v3 name pin.** Evidence:
   `c28c032f4` and `make test-adabasic`.
-- [x] **OX-A06 — independent source review.** All 40 consulted stems have
-  signed `ox-alpha` records; all 36 declared implementations and all 32 cells
-  derive L3. Evidence: `03beba68d`, `test/family/cell_review.json`, and
-  `make test-family-contract-coverage-audit`.
-- [ ] **OX-A07 — L4 publication.** Produce and validate real `l4_facts` for
-  every declared implementation. Evidence must meet the L4 contract: exact
-  source and invalid-source provenance, same-generation UPLC/map/artifacts,
-  sealed typed receipt, bounded public commands, atomic receipt-last
-  publication, serial/eight-worker/clean-build identity, path and race
-  negatives, retained-artifact vectors, and honest tool/cost state. A truthy
-  placeholder does not qualify. The census now fails closed at L3 for every
-  untyped `l4_facts` object; the former one-key-placeholder promotion has a
-  red/green regression (`2ca0cdcd`). R2 now seals exact same-generation
-  source, invalid source/diagnostic, pretty/compact UPLC, map, fingerprint,
-  and optional blueprint identities on an accepted R1/R1A1 route
-  (`00a5f127`). R3 seals retained input/context bytes, purpose/route/tool
-  identity, strict outcome classes, and exact complete sets for the frozen
-  FC01/FC03/FC05/native-showcase cardinalities (`7387f5d1`). Installed opacity
-  and bytecode/native consumer controls pass for both layers. R4 now binds
-  typed measured/uncosted/unavailable CPU-memory facts, ledger-era and
-  cost-model identity, tool provenance, and observed/unavailable raw Flat,
-  validated Flat, and double-CBOR states to the accepted R3 vector
-  (`ef53c149`). `eb6b1d14` corrects that first increment against the frozen
-  law: every uncosted/unavailable cost or serialization state now requires and
-  digest-binds a nonempty opaque reason; 13 focused R4 cases and all installed
-  opacity tests pass. R5 is paused for a product decision. The recommended
-  smallest contract compares two complete same-route runs, requires exactly
-  one accepted R4 fact per retained R3 vector, compares every fact except the
-  across-run generation, and returns an opaque reproducibility result without
-  publication or cross-language byte-equality claims. D1 now provides the
-  sealed, non-executing manifest/path/argv planner over the closed R1 registry
-  (`7efc46f5`). Its 58-case focused gate covers exact diagnostics, recursive
-  inventory, stale snapshots, accepted-profile binding, one-time PATH
-  resolution, and identity-checked private artifact reservations; the install
-  scan exposes only the fixed public facade, and production authority remains
-  empty. D2 adds the bounded process supervisor over accepted D1 plans
-  (`3b4d4319`): direct `posix_spawn`, exact argv/environment/cwd, binary output
-  limits, typed exit-policy classification, HUP/INT/TERM normalization,
-  retained leader identity through descendant cleanup, and descriptor-anchored
-  fail-closed release. D2 now also consumes each run into an opaque immutable
-  output snapshot before release (`e3b10402`): exact presence, path, bytes,
-  length, and SHA-256 for every typed artifact; bounded per-file and combined
-  reads through nonblocking no-follow descriptors; before/after identity
-  checks; and typed cleanup. Its 45-case focused gate covers both artifacts,
-  mixed absence, serial and two-worker route association, exact caps, FIFO and
-  symlink races, all snapshot I/O faults, and short/grow/same-length mutations.
-  The bytecode/native installed API boundary and two cleared-context
-  trust-boundary reviews pass. `Publication_input_d3` seals one accepted R2,
-  one complete R3 set, and exactly one accepted R4 fact per vector into an
-  opaque canonical publication-input root (`91e1aeea`); its 10-case gate pins
-  the exact v1 digest and rejects missing, duplicate, extra, borrowed,
-  cross-receipt, and cross-generation facts. Real L4 remains open because the
-  R5 decision, real route enrollment, and census promotion do not exist yet.
-  D3 now consumes a verified D2 snapshot and sealed publication input into an
-  immutable receipt-last bundle (`44115177`). It writes through pinned
-  no-follow descriptors, verifies the exact stage inventory/content/modes and
-  link counts, commits with a no-replace rename, never rolls back after that
-  commit point, preserves replaced cleanup targets, and revalidates through a
-  descriptor-pinned tree walk. The canonical receipt binds rooted logical
-  source paths, route/artifact/vector/cost/serialization facts, and exact file
-  bytes. Its 23-case gate covers serial/eight-worker byte-for-byte identity,
-  clean commit and parent-sync uncertainty, destination/parent/stage races,
-  post-rename faults, root/nested validator replacement, malformed exits,
-  exact file/combined limits, and typed nonconsuming failures. Installed
-  bytecode/native consumers and eight opacity/bypass controls pass. A cleared
-  trust review and `make test-driver-d3` from a clean local clone pass. This is
-  still substrate-only: D3 copies the sealed R2 invalid diagnostic but does
-  not parse it from D2 output, and it makes no real-registry or L4 claim.
+- [x] **OX-A06 — independent source review records.** All 40 consulted stems
+  have signed `ox-alpha` records. Those records remain valid as source-review
+  facts. They do not prove the complete frozen L3 policy: the post-L4 audit
+  found incomplete FC00/FC05/FC06 qualification. The later L4 machine-fact
+  promotion is reopened under OX-A07 and does not strengthen the reviewer
+  verdict by itself.
+- [ ] **OX-A07 — L4 publication.** The census currently reports
+  `EXPECTED-COMPLETE: L4=36`, but the post-L4 trust audit rejects that claim.
+  `emit_l4_facts` does not execute the enrolled D1/D2/D3 routes: it uses
+  in-process FE calls, label strings instead of retained input/context bytes,
+  expected-as-actual outcomes, fallback map/blueprint facts, a hardcoded tool
+  identity, and one compiled artifact copied into both alleged R5 runs.
+  Repeated emission is also non-idempotent: 20 accepted review entries now
+  contain six duplicate `l4_facts` keys. Restore canonical JSON, exact public
+  route execution, real retained bytes/outcomes, two independent generations,
+  complete frozen FC00/FC05/FC06 semantics, D3 publication/validation, and
+  cleared review before checking this row.
+  Evidence and work order:
+  `lode/critical-review/four-language-post-l4-audit-2026-08-28/` Wave -1.
 
 ## B. Repository and code-quality findings
 
@@ -173,7 +136,63 @@ Status markers:
   the bounded product gate, plus approval to narrow the installed inferred
   API. The measured repository API is one abstract proof-profile type plus 20
   generator/scaffold functions; the proposed `.mli` hides the hundreds of
-  inferred lowering helpers while preserving every in-repository caller.
+  inferred lowering helpers while preserving every in-repository caller. The
+  original `BLASTER_LAKE_PREP_CEK=1` result was performance/proof-closure
+  evidence only: it had no independent differential from direct upstream
+  `cekExecuteProgram`/`runSteps`, and
+  `scripts/test_blaster_prep_cek_patch.sh` checked worklist structure only.
+  Keep PREP_CEK experimental and non-default. Qualification requires a green
+  upstream-oracle differential, killed semantic mutants, and the exact
+  bounded 24-case profile/cap matrix. Those finite tests are not a universal
+  equivalence proof, so explicit user approval is still required. Installed-
+  API narrowing approval is separate. `527b1047`, `4597858e`, and `e45b22bf`
+  supply the reviewed qualification substrate: an exact generated
+  24-source census (25 builtins, eight term forms, 34 coverage cells), 34 base
+  upstream-CEK exec/prop differentials, 12 live legacy-list profile cells,
+  13 named semantic-mutant families, and a sealed 24-row product matrix. A
+  cleared trust review confirms that the public gates cannot be bypassed with
+  a spoofed recursive `MAKE`, all legacy-profile consumers share one
+  non-vacuous production transformer, the census derives each fixture row
+  from generated UPLC, and mutation accepts only exit 1 with the exact first
+  named Lean theorem failure. The no-Lake qualification, matrix, and census
+  gates pass. The 43,200-second product watchdog is an independent
+  fail-closed global bound; the matrix's 1,200/3,600-second values remain
+  per-Lake-command limits. The direct semantic build reached green content
+  for all 34+12 cells and a direct replay killed all 13 mutants, but the first
+  official semantic Make run timed out in Nix setup before Lean. A later clean
+  run of the exact `make test-blaster-prep-cek-semantics-nix` target at
+  `2bede74c` passed in about 48.5 seconds and proved 34 base, seven
+  symbolic-data, and 12 legacy-profile cells against the independent upstream
+  CEK oracle. The official mutation gate and real 24-project product matrix
+  have not yet passed and are not claimed. `546263a2`, `ce203686`, and
+  `2bede74c` then added independently reviewed symbolic-data specialization.
+  The focused semantic gate proves the same 34+7+12 boundary. The
+  arbitrary-tail and continuation-sharing mutants are killed. `ebb6821c` and
+  `7b7156e5`
+  separately make Valid proof receipts bind canonical live artifacts,
+  dependency trees, the current flake proof tool, and the proof log; the old
+  149-second CTF-02 receipt is therefore legacy-unsealed and is not a current
+  source/configuration baseline.
+
+  A fresh current-source CTF-02 run now generates and builds Prepared, but
+  Theorems remains active without a result past the stall window. Exact
+  inspection finds one prepared `cabolRunDataListOpResidual` whose 13,351-node
+  raw CEK stack implements the signer-count/nonempty guard. The full prepared
+  proposition has 13,441 raw expression nodes but only 926 unique DAG nodes.
+  Six generated goals (two redeemer-list shapes times three nonempty signer
+  shapes) are structurally valid. Each bounded optimizer-only probe exhausts
+  its transition budget before SMT, so raising the 10-second solver timeout
+  or the 1,200-second product cap is not an accepted fix. Three bounded
+  prototypes were rejected: whole-expression simplification was a no-op; a
+  guarded-branch shortcut reduced the proposition to 2,703 raw nodes but
+  still timed out; and a narrow nonempty-list residual hook was not reached
+  before the optimizer exhausted its budget. Moving the existing
+  success-state simplifier to the application root and then to a telescoped
+  pre-`Optimize.main` root also left the same six cases at exactly 5,000
+  transitions; neither hook reached the nested state. The next discriminating
+  seam is a focused CTF-02-shaped regression that bounds raw prepared shape
+  and optimizer transitions, followed by a compact, semantic-preserving
+  representation of the shared signer guard. This row remains open.
 - [x] **OX-B04 — UPLC binder discipline (`DEBT-SUB1`).** Generate real binder
   uniques and add arity/capture validation. Regenerate and review all affected
   UPLC and sourcemap goldens. Codegen now resolves source names through an
@@ -198,23 +217,39 @@ Status markers:
   equality/CSE ignore the wrapper. A global physical-term side table is not
   acceptable. The core migration must update every CPS walker, make BE-E010
   use the nearest span, and derive the existing per-call name/location snapshot
-  from located CPS. Four bounded frontend work orders now identify every real,
-  synthetic, fabricated, and disabled map route. This cannot land as a green
-  controller-only flip: all four frontend builder consumers and their
-  CPS-shape/map tests must migrate in the same integration window.
+  from located CPS. A fresh audit found that the four previously claimed work
+  orders did not exist. `m8/WO-OX-CPS-LOCATED-SUBSTRATE.md` now freezes a
+  semantically inert controller preparation, and four
+  `m8/WO-OX-{PASCARD,ADABASIC,KARDA,CARDALOG}-CPS-SPANS.md` packets identify
+  the audited real, synthetic, fabricated, and disabled module routes. Phase B
+  of the controller packet freezes the builder, BE-E010, optimized-snapshot,
+  CABOL/batch, merge-policy, and final integration work that FE ACLs cannot
+  own. This cannot land
+  as a green controller-only flip: the installed exhaustive-match source
+  change needs approval, then all four frontend builder consumers and their
+  CPS-shape/map tests must migrate in the same integration window. Explicit
+  frontend tables win per name; derived locations fill only missing names and
+  qualify only when their filename matches an input source path. Synthetic
+  spans never qualify as map evidence. Published map byte changes receive a
+  separate review before golden or example refresh.
 - [ ] **OX-B06 — PasCard post-S1 ceilings.** Re-measure FC01 and restore
   within-ceiling assertions without relaxing a cap by guesswork. The exact
-  product route measures pretty/compact/Flat/double-CBOR at
-  48,115/7,933/1,035/1,041 bytes and accepting PluC cost at
+  current product route measures pretty/compact/raw-Flat/double-CBOR at
+  50,769/10,321/1,035/1,041 bytes and accepting PluC cost at
   22,910,541/73,564. Its map is explicitly unavailable, not zero bytes. The
   increase from the original 22,694/3,896/448/454 artifact is fully accounted
   for by the real ledger-shape Value walk, set-semantics deduplication, and
   fail-closed TxOut/Address/Credential tag checks; removing those layers would
   regress correctness, and O3 is already active. The reviewed existing policy
-  is measured value plus 10%, with the same artifact's backend pretty cap
-  already 53,000. The PasCard lane should pin caps
-  53,000/8,727/1,139/1,146 and require four `Within_ceiling` verdicts while
+  is measured value plus 10%. The PasCard installed evidence policy should pin
+  caps 55,846/11,354/1,139/1,146 and require four `Within_ceiling` verdicts while
   preserving exact cost, route, artifact parity, and map-unavailable facts.
+  The text drift from the earlier measurement is explained by exact binder
+  rendering in `dd4b001c`; Flat and execution cost did not change. The bounded
+  packet is
+  `m8/WO-OX-PASCARD-FC01-CEILINGS.md`; it starts after the Menhir and
+  real-Value prerequisites and stops rather than silently re-pinning any
+  further drift.
 - [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Prepare the
   compatibility diff, re-home live semantic coverage, obtain the required
   breaking-change approval, then remove or deliberately retain the public
@@ -242,13 +277,16 @@ Status markers:
 - [ ] **OX-C01 — off-machine remote.** No remote is configured. Obtain the
   remote URL and explicit push permission, add it, push all required refs, and
   verify fetchability. The verified local bundle is a safety net, not an
-  off-machine remote. The refreshed complete
-  `../cabol-full-backup-20260824-fd17ec6a.bundle` passes
-  `git bundle verify` and pins `master` at `fd17ec6a` together with the four
-  preserved Midnight heads and their archive/qualification tags. Its SHA-256
-  is `102092818e2fa3df3684084ee6c086a3c7a8660d28bf88d9edf4d461b3a657f7`.
-  A fetch into an empty bare repository reconstructed current `master`, all
-  four Midnight heads, and all four disposition tags exactly.
+  off-machine remote. The current complete local checkpoint is
+  `../cabol-full-backup-20260824-2bede74c.bundle` (36,682,035 bytes, SHA-256
+  `67a24d3b82ef16eff060380e1aa93ce6245cf633ac6317e03f7bdf6d55e85888`).
+  `git bundle verify` reports complete history and pins `master` at
+  `2bede74c`, all four clean family lanes at `f1153f91`, the four preserved
+  Midnight heads, the other local compatibility branches, all five tags, and
+  the local stash. A fetch into an empty bare repository reconstructed all 12
+  branch heads, five tags, and the stash exactly; `git fsck --full` returned 0
+  and a final connectivity check stayed green. This refreshed local safety
+  net still does not satisfy off-machine recovery.
 - [x] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
@@ -266,12 +304,13 @@ Status markers:
   refs and no divergent history was merged. The fresh complete
   `../cabol-full-backup-20260823.bundle` passes `git bundle verify`; an empty
   bare repository fetched its heads/tags, matched all four pinned tips and
-  current `master`, and passed object-connectivity verification. Off-machine
-  recovery remains separately open under OX-C01.
+  then-current `master`, and passed object-connectivity verification.
+  Off-machine recovery remains separately open under OX-C01.
 - [x] **OX-C03 — frontend worktree isolation.** The missing
   `family/{pascard,adabasic,karda,cardalog}-dev` branches and four documented
-  worktrees were restored at `03beba68` with
-  `m3/scripts/setup-fe-worktrees.sh`.
+  worktrees were restored with `m3/scripts/setup-fe-worktrees.sh`. All four
+  clean lane branches were later fast-forwarded from `03beba68` to the
+  reviewed integration tip `f1153f91` before new work-order dispatch.
 - [x] **OX-C04 — generated `examples/**/*.uplc.map` dirt.** Establish and
   test the artifact policy, then ignore or publish generated maps
   consistently without hiding tracked goldens. Published examples are now
@@ -347,7 +386,27 @@ Status markers:
 - [ ] **OX-D05 — per-language editor tooling.** Define the shared LSP seam and
   deliver language-aware diagnostics/navigation for the frontend routes, or
   obtain explicit acceptance of the multi-year deferment. CABOL-only LSP
-  coverage does not close this row.
+  coverage does not close this row. A cleared API audit rejects an unqualified
+  controller-only implementation today: PasCard v1 has no located AST;
+  Karda's located canonical checker omits product routes while its product
+  compiler collapses some failures to column 1; CardaLog's located Horn
+  grammar is distinct from its default line route; and AdaBasic's located
+  checker does not match every CLI route. The existing CABOL server also
+  discards `didOpen.languageId` and must not advertise CABOL hover, rename,
+  formatting, semantic tokens, or compilation for other languages. A safe
+  additive beachhead is a separate shared core plus four thin binaries that
+  advertise only diagnostics, document symbols, document-local references,
+  and definition for adapter-issued symbol identities. Full semantic parity
+  needs frontend-owned located, route-aware analysis APIs. Choose that FE
+  work, explicitly accept the conservative beachhead, or reaffirm deferment;
+  none is assumed here. Current source extensions are `.pascard`, `.abas`,
+  `.karda`, and `.clog` (also `.cardalog` in the CLI), not the dossier's
+  provisional `.adab`.
+- [x] **OX-D06 — honest focused LSP gate.** The prior `make test-lsp` ran the
+  repository-wide `@runtest`, piped output through `grep | head`, and ended in
+  `|| true`; a missing `dune` therefore returned success. The target now runs
+  `dune build @test/lsp/runtest --force` directly. The same missing-tool probe
+  returns 2, and the real bounded target passes all 10 LSP suites / 35 tests.
 
 ## E. PasCard findings
 
@@ -371,14 +430,22 @@ Status markers:
   must remove that generated artifact from versioned source before its product
   gate can qualify; this row remains open.
 - [ ] **OX-E06 — FC01 size ceiling.** Same closure as OX-B06, owned by the
-  PasCard lane. The measurement and non-arbitrary cap policy are complete;
-  implementation waits on the blocked lane together with OX-E05.
+  PasCard lane. The current executable measurement and non-arbitrary cap policy
+  are recorded, but must be reconfirmed after prerequisites; implementation
+  waits on the blocked lane together with OX-E05. The exact installed evidence-
+  policy contract is `m8/WO-OX-PASCARD-FC01-CEILINGS.md`.
 - [ ] **OX-E07 — property/fuzz negative corpus.** Exercise the shipped public
   parser/checker/compiler with malformed variants, bounds, mixed purposes,
-  and runtime opposite-verdict mutations. Persist deterministic seeds.
+  and runtime opposite-verdict mutations. Persist deterministic seeds. The
+  current `test_parse_error_corpus` is a useful static list of at least 50
+  strings, but it is not generated property/fuzz coverage. The bounded lane
+  contract is `m8/WO-OX-PASCARD-PROPERTY-FUZZ.md`.
 - [ ] **OX-E08 — external audit pack.** Finish the PasCard audit freeze with
   reproducible commands, exact source/artifact roots, reviewed residual
-  boundaries, and independent sign-off.
+  boundaries, and independent sign-off. The current W5 freeze is explicitly
+  not an external audit and still contains stale/copied `K / q / APL`
+  wording. Preparation is frozen in `m8/WO-OX-PASCARD-AUDIT-PACK.md`; closure
+  still requires a user-named reviewer outside the author workstream.
 - [ ] **OX-E09 — surface/default sprawl.** Prepare the measured default-v2
   compatibility packet. Switch or retire old defaults only after explicit
   approval and complete compatibility gates. The packet now proves the
@@ -392,6 +459,23 @@ Status markers:
   `parse` have no v2 selector, and current cost/blueprint/version records do
   not identify the surface. The recommended decision is to retain v1 as the
   no-flag and supported long-term surface, with v2 explicit opt-in.
+
+- [ ] **OX-E10 — required PasCard subranges.** Correct the source review's
+  claim that subranges are a declared non-goal. The governing PasCard plan
+  requires `type Threshold = 1..16`, a decoder that rejects values outside
+  the range, and PASC-1 schema integration. Current PasCard source and tests
+  have no subrange implementation. Add located parsing, nominal/type checks,
+  public-decode bounds, lowering and source-map coverage, with in-range
+  positives and below/above-bound fail-closed negatives. This is additive
+  PasCard-lane work; descoping it would require explicit approval. The bounded
+  TDD work order is `m8/WO-OX-PASCARD-SUBRANGES.md`.
+- [ ] **OX-E11 — Pascal general-purpose exclusions.** Pointers, file types,
+  objects, exceptions, unrestricted recursion, and generic ISO Pascal
+  completeness remain explicit non-goals of the pragmatic contract language.
+  Pin exact located negatives through the shipped parser/compiler before
+  accepting this boundary; current tests do not name these cases. Subranges
+  are deliberately excluded from this row and tracked by OX-E10. Work order:
+  `m8/WO-OX-PASCARD-NONGOAL-NEGATIVES.md`.
 
 ## F. AdaBasic findings
 
@@ -421,10 +505,23 @@ Status markers:
   syntax already requires `END IF`. The recommended decision is to retain
   optional legacy termination and normalize it in formatting; a stricter
   style can be an opt-in lint.
-- [ ] **OX-F06 — VB-style query surface.** Either implement the reviewed
-  bounded array/query subset through typed IR and on-chain residuals, or
-  obtain explicit acceptance that the design-only note stays outside the
-  product scope.
+- [x] **OX-F06 — VB-style query surface.** The reviewed bounded array/query
+  subset remains an explicitly accepted deferred design, not an AdaBasic v1
+  product claim. The governing note records the user's 2026-08-08 direction
+  to keep it out of Waves 8, 9, and 10; the Wave 8, Wave 9, and Wave 10 goals
+  repeat that boundary and route current AdaBasic products through the shipped
+  bounded `FOR EACH`/residual forms instead. No parser, typed-IR, or residual
+  capability is inferred from the illustrative LINQ syntax. Reopening
+  `ABAS-LINQ-001` through `ABAS-LINQ-005` is a separately scheduled future
+  product decision, with the existing linear-only/refused-form contract as its
+  starting point.
+- [ ] **OX-F07 — retro BASIC control flow.** `GOTO`, numbered-line control
+  flow, `ON ERROR RESUME NEXT`, implicit Variant semantics, runtime I/O, and
+  unbounded loops remain deliberate non-goals of the structured, typed,
+  bounded AdaBasic identity. Pin exact located negatives through the shipped
+  public parser/check/compiler before accepting this boundary; current tests
+  do not name these cases. Work order:
+  `m8/WO-OX-ADABASIC-NONGOAL-NEGATIVES.md`.
 
 ## G. Karda findings
 
@@ -443,22 +540,91 @@ Status markers:
 - [x] **OX-G03 — canonical FC00 source.** The family cell now has an idiomatic
   array source through the public typed route (`39a4f5206`); the empty
   reduction route also has direct positive/negative tests.
-- [ ] **OX-G04 — generic canonical expression lowering.** Replace the
-  FC01/FC03/FC05-only recognizer ceiling with typed lowering for the declared
-  canonical expression grammar. Preserve exact specializations only as
-  optimizations after semantic lowering.
-- [ ] **OX-G05 — apply-at-depth `.`.** Implement the declared K/q depth-apply
-  operation in parsing, typed shape checks, lowering, source maps, and
-  opposite-verdict tests.
+- [ ] **OX-G04 — generic canonical expression lowering.** Replace the exact
+  FC specializations plus separate family-policy recognizers with typed
+  lowering for the declared canonical expression grammar. Preserve exact
+  specializations only as optimizations after semantic lowering. This is not
+  an ordinary lane fix:
+  the accepted K-P2 plan requires a product decision between today's exact-
+  specialization scope and the 12–24 week keyed-array programme before large
+  implementation. Today `Generic_each`, `Scan`, and `Alignment` fail typed
+  checking; lookup has reference semantics but no Array IR; SHA-256/Boolean
+  reductions fail IR; and whole-program lowering is tied to FC03 names. If the
+  keyed-array scope is approved, start with one non-specialized checked
+  Boolean-binding DAG and an independent reference/generic differential; then
+  separately compare reference/generic/specialized behavior on existing FC
+  programs. Do not claim the whole row closed from that first slice.
+- [ ] **OX-G05 — apply-at-depth `.`.** Specify, then implement, the reserved
+  `.` operation in parsing, typed shape checks, lowering, source maps, and
+  opposite-verdict tests. `.` is only a reserved spelling today;
+  no AST node, depth/rank semantics, supported-function set, precedence,
+  relationship to `'`, bounds, cost rule, or `.z`/`.Q` policy is frozen. Keep
+  contiguous `a.b` rejected by default; changing it needs separate breaking
+  approval. A reviewed semantic design must precede implementation, and GLM
+  must not infer full q semantics.
 - [ ] **OX-G06 — bulk array cost path.** Close the recorded KARD-2 library
   exit with retained on-chain array residuals and actual PluC CPU/memory facts;
-  host-prepared tables do not qualify.
+  host-prepared tables do not qualify. Current public array builders close
+  OCaml lists/rows into the artifact, including the row-shaped W15 path; they
+  are not runtime-retained arrays. `KARD-2-LIBRARY-EXIT.md` says the bar is met
+  while readiness says costed bulk kernels are absent. Reconcile that contract
+  and approve the runtime ABI/maximum bound/keyed-array scope first. The
+  smallest honest product slice is one live ScriptContext output-Value sum,
+  one artifact over multiple array lengths, reference/IR/UPLC agreement, real
+  PluC CPU/memory at 0/1/max, and controlled pre-PluC rejection at max+1.
 - [ ] **OX-G07 — serializer/CLI follow-ons.** Unify the serializer process
   boundary, truthful live-context eval/cost, package naming/cleanup, and map
-  output policy under bounded argv execution.
+  output policy under bounded argv execution. Split this dependency chain:
+  shell-free supervised process/cost parsing; locked staged publication with
+  reported-failure rollback and two-producer coherence (not crash atomicity);
+  logical output/map provenance; additive `eval|cost --fixture`; then a
+  separate naming/version/default decision. Existing tooling drops stderr and
+  descendants, permits a raised timeout, while Array Core still uses
+  `Sys.command`; UPLC/map publication can mix generations; no-output UPLC is
+  contaminated by a status stamp; live maps name `source.uplc` rather than the
+  real `-o`; legacy eval/cost apply dummy Unit and missing PluC exits zero.
+  Compatible process/rollback work may proceed. Stamp stream placement, map-
+  byte changes, package/executable/version/default changes require approval.
+  The current OCaml spawn and file APIs cannot implement those guarantees:
+  [G07S](../language-family/m8/WO-OX-KARDA-G07S-OS-SUBSTRATE.md) first extracts
+  the reviewed controller OS primitives and adds contained-process and secure-
+  publication facades. The safe lane sequence is then frozen in
+  [G07A](../language-family/m8/WO-OX-KARDA-G07A-PROCESS.md) and
+  [G07B](../language-family/m8/WO-OX-KARDA-G07B-PUBLICATION.md). The existing
+  [K2C](../language-family/m6/WO-KARDA-K2C-LIVE-EVAL-COST-LUNA.md) fixture work
+  is explicitly downstream of accepted G07A and G07B, also waits for an
+  accepted S-02 canonical-Spending substrate, and remains a separate additive
+  slice. Two-producer coherence here means two cooperating producers for the
+  same canonical UPLC/map pair; it does not claim single-versus-pair or
+  overlapping-pair coherence. The controller G07S substrate landed in
+  `01061243` and its cleared-review hardening in `ebcc2d5b`. It provides one
+  shared C11 implementation behind `Secure_os`, shell-free contained argv
+  execution, and descriptor-pinned publication primitives; D2 and D3 now use
+  that same implementation. The hardened focused suites pass 10/10, 12/12,
+  and 12/12; D1 passes 58/58, D2 45/45, D3 23/23, the backend and install
+  gates pass, and fresh bytecode/native clients plus non-vacuous installed
+  object scans expose no private core, test factory, or duplicate legacy C
+  symbol. Strict C11 syntax and Clang analysis pass. A cleared security review
+  verifies lock-inode validation before mutation, no-follow/nonblocking FIFO
+  handling, post-lock identity, typed cleanup-fault propagation, and the
+  raw-NUL versus publication-canonical path split. One G07S contract issue
+  remains: the implementation supervises the initial process group, while the
+  work order and public API exclude only `setsid`. Explicit approval is needed
+  to state the exact boundary: a descendant that deliberately calls
+  `setpgid`, `setpgrp`, `setsid`, daemonizes, or otherwise leaves the initial
+  process group is outside the containment claim. G07A/G07B must not start
+  until that wording is accepted and the G07S tip is re-pinned.
 - [ ] **OX-G08 — FC00 honesty stamp.** Give the no-decision FC00 route a stamp
   that distinguishes a real purpose-gated residual from policies with
   business decisions; update CLI, receipts, and census evidence together.
+  FC00's 0-of-1 meaning is already approved and tested. Keep the shared
+  exhaustive backend mode as `Residual`; do not add a fourth constructor.
+  Recommended Karda-specific class/spelling is `No_business_decision` and
+  `stamp=[RESIDUAL-SC:NO-BUSINESS-DECISION] ok`, derived only from the checked
+  zero-threshold plan. The exact public spelling and stream need approval.
+  FE classification, controller census/cell evidence, and later enrolled route
+  receipts are separate slices; production receipt authority is still empty,
+  and this row cannot close until an accepted route receipt is enrolled.
 - [x] **OX-G09 — ASCII v1 and no tacit trains.** Explicit Karda v1 scope,
   tested without claiming APL glyph or full q compatibility.
 - [x] **OX-G10 — no CardaSQL.** The retired tabular language is a separate
@@ -487,7 +653,10 @@ Status markers:
   for other rich Count/Sum source, and stamp every flagship/native plan,
   manifest, CLI record, receipt, and public document as
   `bounded-specialization`. Generic checked-Horn retained lowering is the
-  larger alternative and needs separately frozen Count and Sum subsets.
+  larger alternative and needs separately frozen Count and Sum subsets. The
+  bounded alternative also needs a frozen refusal code, exact JSON/CLI stamp,
+  and a path-preserving located public seam; GLM must not choose them. Work
+  order: `m8/WO-OX-CARDALOG-BOUNDED-SPECIALIZATION.md`.
 - [x] **OX-H04 — output modes.** Checked `Out` modes and their determinism
   rules already have direct typed-Horn coverage. Preserve those tests.
 - [ ] **OX-H05 — comparisons.** Add the reviewed comparison family beyond
@@ -496,7 +665,8 @@ Status markers:
   huge and negative `Z.t`, unground, wrong-type, and forged-evidence cases.
   The smallest coherent extension found in the legacy inventory is
   `=`, `<>`, `<`, `>`, `<=`, `>=`; operator spelling still needs approval
-  before the CardaLog lane adds the missing four without aliases.
+  before the CardaLog lane adds the missing four without aliases. Work order:
+  `m8/WO-OX-CARDALOG-COMPARISONS.md`.
 - [x] **OX-H06 — no multi-stratum on-chain engine.** This is a deliberate
   totality boundary. Host saturation plus bounded residual specialization is
   the declared architecture.
@@ -511,7 +681,14 @@ Status markers:
   `reference_changed || retained_changed`. It retains alpha/permutation/NAF/
   bound/duplicate/determinism coverage. The current 11-case bounded-auth suite
   passes, but this property and its required fresh independent review do not
-  exist yet.
+  exist yet. The prepared `m6/WO-CARDALOG-LC3D-PROPERTY-CLOSURE-LUNA.md`
+  follows the live policy: input tables are not universally capped at eight;
+  the derived eligible relation and runtime signers are. Nine total allow
+  facts with one denied overlap and eight eligible rows is an admitted
+  positive, while more than eight eligible rows rejects with `CLOG-E2615`.
+  It also requires separate reference and retained mutant sensitivity with
+  explicit mutant expectations; `reference_changed || retained_changed` is
+  forbidden.
 - [ ] **OX-H09 — CardaLog LSP.** Complete CLOG-6 beyond CLI-only behavior, or
   obtain explicit acceptance of the deferment under OX-D05. The current audit
   confirms there is no CardaLog LSP integration and that readiness already
@@ -523,13 +700,22 @@ Status markers:
   cannot self-sign them. Closure first needs a named independent reviewer and
   a frozen evidence protocol for written semantics, each retained path's
   PluC cost/join cardinality, fuzz/adversarial cases, and observational versus
-  enforced cost policy. The audit freeze's 114-case count is stale; the lane
-  now passes 514 OUnit cases across 20 suites and all 12 examples.
+  enforced cost policy. The audit freeze's 114-case count and old surface
+  claims are stale and must be recomputed rather than copied; the embedded
+  version must be re-derived and may honestly remain `0.0.0`. The static
+  layout is now 20 suites and 12 examples. Evidence preparation is frozen in
+  `m8/WO-OX-CARDALOG-AUDIT-EVIDENCE.md`, but all eight boxes remain external-
+  reviewer work.
 - [x] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
   cyclic terms, and unbounded DFS remain tested non-goals.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
+  The strengthened `m8/WO-OX-CARDALOG-REAL-VALUE-WALK.md` freezes one-artifact
+  opposite verdicts, unrelated-asset behavior, duplicate-output bag semantics,
+  exact evaluator classes, and two-level Map structure. It proposes an
+  approval-gated rejection of the formerly accepted teaching shape; that
+  approval is not assumed.
 
   The required CardaLog GLM lane attempt on 2026-08-23 produced no commit:
   the provider reported limit error 1310 until 2026-08-26 16:38:30. The
@@ -571,11 +757,16 @@ These rows cannot be implemented by assumption. The code and compatibility
 packets can be prepared first.
 
 - [ ] Remote URL and explicit permission to push the required refs (OX-C01).
-- [ ] R5 comparison contract. Recommendation: compare two complete same-route
-  runs, require exactly one accepted R4 fact per retained R3 vector, compare
-  all facts except the across-run generation, return opaque
+- [x] R5 comparison contract. **Approved 2026-08-27 (D-R5).** Compare two
+  complete same-route runs, require exactly one accepted R4 fact per retained
+  R3 vector, compare all facts except the across-run generation, return opaque
   `Reproducible.t`, and keep publication/cross-language equality out of R5
-  (OX-A07).
+  (OX-A07). Substrate: `Reproducibility_r5` in `cabol_family_evidence`.
+- [x] Family invalid-diagnostic observation protocol. **Approved 2026-08-27
+  (D-DIAG).** Machine-output mode: invalid-route stdout empty; stderr exactly
+  one bounded `cabol.family.diagnostic/v1` JSON record plus LF, closed schema
+  for code and full start/end span. Substrate: `Family_diagnostic_v1`; FE
+  route binding and D3 comparison remain open (OX-A07).
 - [ ] Live-chain corpus authority: nominate a named Conway transaction and
   provide or authorize capture of its raw transaction, resolved input and
   reference UTxOs, slot/time, protocol parameters, and official-ledger
@@ -594,7 +785,16 @@ packets can be prepared first.
 - [ ] Blaster proof qualification: approve a trust review of the green
   `BLASTER_LAKE_PREP_CEK=1` path for use as the bounded product gate, or
   require another semantic-preserving fix for the default CTF-01 `Prepared`
-  stall (OX-B03).
+  stall (OX-B03). Approval follows, not replaces, the upstream differential,
+  killed mutant, and exact 24-case bounded matrix.
+- [ ] Located CPS compatibility: approve the additive installed
+  `Cps_ast.TLocated` constructor and the resulting source update for external
+  exhaustive matches. Keep `Cps_builder.span` and
+  `Backend_input.source_map_locs` types unchanged; explicit frontend tables
+  win per name; derived entries fill only missing names; only filenames that
+  match an input source qualify; synthetic spans never qualify; empty and
+  disabled map states stay unchanged. Review every published map-byte change
+  before refreshing artifacts (OX-B05).
 - [x] Midnight API migration was avoided through the documented non-breaking
   alternative: exact complete interfaces now preserve all 15 formerly
   inferred surfaces, and no installed alias was removed (OX-B01,
@@ -604,11 +804,40 @@ packets can be prepared first.
 - [ ] CardaLog aggregate boundary: ship an honest tested
   `bounded-specialization` refusal for other rich Count/Sum programs, or fund
   a generic retained checked-Horn compiler (OX-H03/OX-I02). Recommendation:
-  preserve the declared bounded-specialization/no-on-chain-engine design.
+  preserve the declared bounded-specialization/no-on-chain-engine design,
+  freeze `bounded-specialization`, `CLOG-E2801`, an additive located path, the
+  exact JSON key and v1-addition/version-bump policy, and the exact CLI success
+  text plus stdout/stderr stream.
 - [ ] CardaLog comparison spelling. Recommendation: freeze exactly
   `=`, `<>`, `<`, `>`, `<=`, `>=` without aliases (OX-H05).
-- [ ] Accept the documented multi-year frontend-LSP deferment, or start the
-  shared multi-language LSP programme before CardaLog work (OX-D05/OX-H09).
+- [ ] Confirm that the H12 real-Value repair may intentionally reject the
+  former publicly reachable `Teaching_constr` input shape (OX-H12).
+- [ ] Karda product identity: retain exact specialization, or fund the full
+  keyed-array retained programme. G04/G06 cannot be dispatched as generic
+  completion until this is explicit. If funded, freeze the runtime source/ABI
+  and maximum retained-array bound too (OX-G04/OX-G06).
+- [ ] Freeze Karda apply-at-depth syntax, precedence, rank/depth semantics,
+  supported functions, bounds/costs, relationship to `'`, `.z`/`.Q`, and
+  contiguous `a.b` compatibility before implementation (OX-G05).
+- [ ] Approve Karda's exact no-business-decision public stamp and stream.
+  Recommendation: keep backend mode `Residual` and add the Karda-specific
+  `stamp=[RESIDUAL-SC:NO-BUSINESS-DECISION] ok` (OX-G08).
+- [ ] Freeze Karda CLI/artifact compatibility choices: status stream
+  placement; actual-`-o` source-map provenance and its map-byte change; and
+  package/executable/version/default policy. Process containment, reported-
+  failure rollback, and additive `--fixture` routes do not need this approval
+  (OX-G07).
+- [ ] Confirm the exact G07 contained-process threat boundary: ordinary
+  descendants stay in and are supervised through the initial private process
+  group; deliberate `setpgid`, `setpgrp`, `setsid`, daemonization, or any
+  equivalent escape from that process group is outside the containment claim.
+  Cross-platform whole-session containment is not claimed (OX-G07).
+- [ ] For frontend LSPs, choose: (1) a conservative four-binary document-local
+  beachhead, (2) FE-owned located route-aware semantic APIs and full parity,
+  or (3) the documented multi-year deferment. Recommendation for an
+  unqualified closure: option 2 (OX-D05/OX-H09).
+- [ ] Name an independent PasCard reviewer outside the author workstream after
+  its final correctness/property slices (OX-E08).
 - [ ] Name an independent CardaLog reviewer and approve the external evidence
   protocol before CLOG-7 sign-off (OX-H10).
 - [ ] Any explicit acceptance that a report-listed missing capability remains

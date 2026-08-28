@@ -1,21 +1,7 @@
-% FC07 gift simple — canonical Karda array syntax.
-%
-% Policy: the beneficiary "ben" must have signed. Nothing else is required.
-%
-% Written in canonical Karda rather than the vector-leg `SIGNER "ben"` form so
-% the source traverses the real route -- Syntax.parse, the typed check,
-% Semantic_specialization.classify, the FC03 typed plan and the shared backend
-% -- which is what L2 asks for and what a line scanner may not stand in for.
-%
-% Stated as a 1-of-1 threshold because that is how this array language says
-% "this key must be among the signatories": build the authorized vector, test
-% membership against tx`signatories, count the hits, require at least one.
-% Semantically identical to signer membership, and the shared vectors check
-% exactly that.
-
+% FC07 gift — canonical array syntax.
 authorized: ["ben"]
 signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags
-enough: count >= 1
-require["the beneficiary must sign"] enough
+signer_ok: count >= 1
+require["gift failed"] signer_ok

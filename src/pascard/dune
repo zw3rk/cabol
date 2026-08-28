@@ -4,8 +4,7 @@
 (ocamllex lexer)
 
 (menhir
- (modules parser)
- (flags --explain))
+ (modules parser))
 
 (library
  (name cabol_pascard)
@@ -19,6 +18,7 @@
   surface_resolve
   surface_bridge
   canonical_v2
+  v2_teaching
   assign
   lower
   lexer

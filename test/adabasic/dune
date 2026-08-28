@@ -12,8 +12,7 @@
 (rule
  (targets adabasic_a2_properties_paths.ml)
  (deps ../../src/adabasic/adabasic_main.exe
-       ../../examples/adabasic/fixtures/structured_property_gate.abas
-       ../../examples/adabasic/shared_signer.abas)
+       ../../examples/adabasic/fixtures/structured_property_gate.abas)
  (action
   (with-stdout-to %{targets}
    (echo
@@ -21,8 +20,6 @@
     %{dep:../../src/adabasic/adabasic_main.exe}
     "\"\nlet sample = \""
     %{dep:../../examples/adabasic/fixtures/structured_property_gate.abas}
-    "\"\nlet compile_example = \""
-    %{dep:../../examples/adabasic/shared_signer.abas}
     "\"\n"))))
 
 (test
@@ -31,7 +28,6 @@
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix yojson)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../examples/adabasic/fixtures/structured_property_gate.abas
-       ../../examples/adabasic/shared_signer.abas
        adabasic_a2_properties_paths.ml)
  (action
   (setenv ADABASIC_A2_CLI %{dep:../../src/adabasic/adabasic_main.exe}

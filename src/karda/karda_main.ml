@@ -1,38 +1,15 @@
-(** Karda CLI — line-oriented TABLE/ROW/THRESHOLD surface → residual UPLC.
+(** Karda CLI — canonical array + vector-leg sugar → residual UPLC.
 
-    The Karda frontend lowers a finite table to a residual UPLC program whose
-    accept/reject OUTCOME is decided on-chain by a bounded list-walk fold
-    (never a host constant). This CLI drives the surface entry points exposed
-    by [Cabol_karda.Surface]:
-
-    {[
-      karda version                        # language_version + language_id
-      karda compile FILE [-o OUT.uplc] [--map-output FILE]
-                                           # legacy or canonical residual
-      karda eval FILE                      # legacy/dummy-unit CEK outcome
-      karda cost FILE                      # legacy/dummy-unit pluc costs
-      karda help
-    ]}
-
-    [compile] runs [Surface.compile_auto]: it supports legacy residual
-    sources plus the exact canonical FC03 route and configured canonical FC01
-    and FC05 teaching-specialization routes, and writes the UPLC residual
-    (stdout or [-o]). [--map-output] additionally writes the exact source-map
-    artifact and therefore requires [-o]. [--mode residual|fixture-residual]
-    selects the vector-route artifact honesty stamp; a vector source may
-    state the same choice with a [MODE RESIDUAL] / [MODE FIXTURE-RESIDUAL]
-    directive line, and a flag/directive disagreement is refused. [eval] and
-    [cost] retain their
-    existing dummy-[Unit] invocation semantics; they are not live canonical
-    FC01/FC03/FC05 context
-    evaluator/cost commands because those routes need teaching [ScriptContext Data]. For
-    legacy sources, [eval] additionally runs the
-    in-tree [Eval_reference] evaluator and prints the W5-009 table summary;
-    [cost] shells out to [pluc --costs-stdout] (skipped with exit 0 + a note
-    when pluc is not on PATH). *)
+    [compile] runs {!Surface.compile_auto}.  [eval] and [cost] use teaching
+    [ScriptContext Data] fixtures; dummy [Unit] is never treated as a business
+    decision.  See usage text for exit codes. *)
 
 open Cabol_karda
 open Cabol_backend
+
+let emit_machine_diagnostic diags =
+  if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
+  else print_diagnostics diags
 
 (** Version line quoted verbatim by [karda version]. The [language_version] is
     the same string embedded by every compiled residual (see
@@ -48,6 +25,7 @@ let usage () =
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
     \    [--mode residual|fixture-residual]\n\
+    \  karda check FILE\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE] --flagship fc05\n\
     \    --beneficiary PKH --custodian PKH --minimum INT --deadline INT\n\
     \  (--map-output requires -o and a distinct output path)\n\
@@ -55,9 +33,10 @@ let usage () =
     \   with the source's own `MODE RESIDUAL|MODE FIXTURE-RESIDUAL` directive\n\
     \   line and is not accepted with --flagship)\n\
     \  karda eval FILE\n\
-    \    (exit 0 = accept, 1 = reject or error, 3 = reference evaluator\n\
-    \     cannot evaluate the residual)\n\
+    \    (exit 0 = accept under teaching ScriptContext fixture,\n\
+    \     1 = reject or error, 3 = no truthful fixture / unsupported)\n\
     \  karda cost FILE\n\
+    \    (measures cost with the same teaching fixture as eval; requires pluc)\n\
     \  karda plan FILE --flagship fc01 ...\n\
     \  karda audit-normalize FILE --flagship fc01 ...\n\
     \  (a missing or unreadable FILE is a clean error message + exit 1)\n\
@@ -193,8 +172,8 @@ let cmd_compile (path : string) (out_opt : string option)
     (map_output : string option)
     (fc01_specialization : Fc01_live.specialization option)
     (fc05_specialization : Fc05_live.specialization option)
-    (residual_mode : Cabol_backend.Backend_artifacts.residual_mode option) : int
-    =
+    (residual_mode : Cabol_backend.Backend_artifacts.residual_mode option)
+    ~family_diagnostic : int =
   match read_file path with
   | Error message -> unreadable_file path message
   | Ok src -> (
@@ -238,8 +217,12 @@ let cmd_compile (path : string) (out_opt : string option)
   | None -> 1
   | Some out ->
     if Diagnostic.has_error out.diagnostics then begin
-      print_diagnostics out.diagnostics;
-      1
+      if family_diagnostic then (
+        emit_machine_diagnostic out.diagnostics;
+        1)
+      else (
+        print_diagnostics out.diagnostics;
+        1)
     end
     else
       match out.artifacts with
@@ -279,19 +262,52 @@ let cmd_compile (path : string) (out_opt : string option)
                print_diagnostics out.diagnostics;
                0))
 
-(** [karda eval FILE] — parse → residual compile → run the in-tree
-    [Eval_reference] reference evaluator on the artifacts (applies a dummy
-    [Unit] as ScriptContext stand-in). Legacy sources also print the W5-009
-    table summary. FC01/FC03 routes need teaching [ScriptContext Data], so
-    they have no truthful live-context evaluator here. The resulting CEK
-    outcome still has dummy-[Unit] semantics; [eval] is not the live context
-    command, and the legacy summary is unavailable for those routes.
+(** [karda check FILE] — parse + compile; diagnostics only (no UPLC emit). *)
+let cmd_check (path : string) ~family_diagnostic : int =
+  match read_file path with
+  | Error message -> unreadable_file path message
+  | Ok src -> (
+      match Migration.detect src with
+      | Some hit ->
+          if family_diagnostic then
+            emit_machine_diagnostic
+              [ Diagnostic.error ~code:"KARD-E1008"
+                  ~message:(Migration.located ~path hit)
+                  ~language_id:"karda" ~origin:Diagnostic.Parser
+                  ~primary:
+                    { filename = path; line_start = 1; line_end = 1;
+                      col_start = 1; col_end = 1 }
+                  () ];
+          1
+      | None ->
+          match parse_and_compile ~path src with
+          | None -> 1
+          | Some out ->
+              if Diagnostic.has_error out.diagnostics then (
+                if family_diagnostic then (
+                  emit_machine_diagnostic out.diagnostics;
+                  1)
+                else (
+                  print_diagnostics out.diagnostics;
+                  1))
+              else
+                match out.artifacts with
+                | None ->
+                    prerr_endline
+                      "karda check: compile produced no artifacts without Error \
+                       diagnostics (internal)";
+                    1
+                | Some _ ->
+                    print_endline (Printf.sprintf "ok: %s" path);
+                    0)
 
-    Exit codes: [0] the compiled residual accepted the dummy argument,
-    [1] it rejected (or compilation failed), and [3] the reference evaluator
-    cannot evaluate the residual ([Unsupported]) -- reported rather than
-    folded into success, so CI never reads an unevaluated artifact as a
-    passing one. *)
+(** [karda eval FILE] — compile, then evaluate with a teaching ScriptContext
+    fixture selected for the route.  Dummy [Unit] is never treated as a
+    business decision.  When no fixture applies, prints
+    [[RESIDUAL-SC:NO-BUSINESS-DECISION]] and exits [3].
+
+    Exit codes: [0] accept under the teaching fixture, [1] reject or compile
+    error, [3] unsupported / no truthful fixture. *)
 let cmd_eval (path : string) : int =
   match read_file path with
   | Error message -> unreadable_file path message
@@ -311,30 +327,30 @@ let cmd_eval (path : string) : int =
              diagnostics (internal)";
           1
       | Some a ->
-          (* R5: the legacy table eval summary is gone with the tabular
-             dialect. [compile], [eval], and [cost] now share one fail-closed
-             source boundary, so there is no route-specific summary here. *)
-          let ev = Eval_reference.evaluate_validator a in
-          print_endline (Eval_reference.string_of_outcome ev);
-          if Eval_reference.is_unit_success ev then 0
-          else if Eval_reference.is_unsupported ev then begin
-            (* The residual walk builtins may exceed the in-tree reference's
-               coverage (BE-009 fragment). That is a limitation of the
-               evaluator, not a pass: exit 3 says "not evaluated" so CI can
-               tell it apart from both accept (0) and reject (1). *)
-            prerr_endline
-              "karda eval: the reference evaluator does not cover this \
-               residual (unsupported); exit 3";
-            3
-          end
-          else 1
+          let route = Karda_cli_honesty.classify_route src in
+          (match route with
+           | Karda_cli_honesty.Unsupported reason ->
+               prerr_endline
+                 (Printf.sprintf "karda eval: %s"
+                    (Karda_cli_honesty.honesty_stamp route));
+               prerr_endline reason;
+               3
+           | route ->
+               let ev = Karda_cli_honesty.evaluate_artifact route a in
+               Printf.printf "eval: fixture=%s (%s)\n"
+                 (Karda_cli_honesty.honesty_stamp route)
+                 (Eval_reference.string_of_outcome ev);
+               if Eval_reference.is_unit_success ev then 0
+               else if Eval_reference.is_unsupported ev then begin
+                 prerr_endline
+                   "karda eval: the reference evaluator does not cover this \
+                    residual (unsupported); exit 3";
+                 3
+               end
+               else 1)
 
-(** [karda cost FILE] — parse → residual compile → measure the ledger cost via
-    [pluc --costs-stdout]. This retains the dummy [Unit] argument semantics;
-    it is not a truthful live canonical FC01/FC03 cost command because those
-    routes need teaching [ScriptContext Data]. Skips with exit 0 + a note when
-    [pluc] is not on PATH. The residual needs a dummy argument applied to
-    execute the walk, so [--arg '(con unit ())'] is passed. *)
+(** [karda cost FILE] — compile, then measure ledger cost via
+    [pluc --costs-stdout] using the same teaching fixture as [eval]. *)
 let cmd_cost (path : string) : int =
   match read_file path with
   | Error message -> unreadable_file path message
@@ -354,16 +370,32 @@ let cmd_cost (path : string) : int =
              diagnostics (internal)";
           1
       | Some a ->
+          let route = Karda_cli_honesty.classify_route src in
+          (match route with
+           | Karda_cli_honesty.Unsupported reason ->
+               prerr_endline
+                 (Printf.sprintf "karda cost: %s"
+                    (Karda_cli_honesty.honesty_stamp route));
+               prerr_endline reason;
+               3
+           | route ->
           if not (Array_core.pluc_on_path ()) then begin
             prerr_endline "karda cost: pluc not on PATH; skipping cost report";
             0
           end
           else
-            (match
-               Array_core.pluc_cost_of_uplc ~apply:"(con unit ())" a.uplc_text
-             with
-             | Error msg -> prerr_endline msg; 1
-             | Ok cost -> print_endline (Array_core.string_of_pluc_cost cost); 0)
+            (match Karda_cli_honesty.pluc_apply route with
+             | None ->
+                 prerr_endline "karda cost: no teaching fixture apply argument";
+                 3
+             | Some apply ->
+                 (match Array_core.pluc_cost_of_uplc ~apply a.uplc_text with
+                  | Error msg -> prerr_endline msg; 1
+                  | Ok cost ->
+                      Printf.printf "cost: fixture=%s %s\n"
+                        (Karda_cli_honesty.honesty_stamp route)
+                        (Array_core.string_of_pluc_cost cost);
+                      0)))
 
 (** Parse the original no-flag [compile] grammar byte-for-byte, adapting only
     the successful result with no FC05 specialization. [--mode] selects the
@@ -372,8 +404,8 @@ let cmd_cost (path : string) : int =
     [MODE ...] directive and refuses on disagreement with it. *)
 let parse_legacy_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
-     Fc05_live.specialization option * Cabol_backend.Backend_artifacts.residual_mode
-     option, string) result =
+     Fc05_live.specialization option *
+     Cabol_backend.Backend_artifacts.residual_mode option, string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
     | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
@@ -620,12 +652,21 @@ let main () =
       0
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
-  | _ :: "compile" :: rest -> (match parse_compile_args rest with
-    | Error msg -> prerr_endline msg; 1
-    | Ok (path, out_opt, map_output, fc01_specialization, fc05_specialization,
-          residual_mode) ->
-        cmd_compile path out_opt map_output fc01_specialization
-          fc05_specialization residual_mode)
+  | _ :: "compile" :: rest ->
+      let family_diagnostic = List.mem "--family-diagnostic" rest in
+      let rest = List.filter (fun token -> token <> "--family-diagnostic") rest in
+      (match parse_compile_args rest with
+       | Error msg -> prerr_endline msg; 1
+       | Ok (path, out_opt, map_output, fc01_specialization, fc05_specialization,
+             residual_mode) ->
+           cmd_compile path out_opt map_output fc01_specialization
+             fc05_specialization residual_mode ~family_diagnostic)
+  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
+      cmd_check path ~family_diagnostic:true
+  | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
+  | _ :: "check" :: _ ->
+      prerr_endline "Usage: karda check FILE";
+      1
   | _ :: "eval" :: path :: [] -> cmd_eval path
   | _ :: "eval" :: _ ->
       prerr_endline "Usage: karda eval FILE";

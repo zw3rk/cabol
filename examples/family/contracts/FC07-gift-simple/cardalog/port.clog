@@ -1,2 +1,9 @@
-tx_signed_by(ben).
-:- residual_sc.
+% FC07 gift — typed bounded-auth (allow_member ben).
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred allow_member(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred authorized_now(payment_key_hash::out) is semidet.
+
+allow_member(ben).
+
+authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).

@@ -1,12 +1,14 @@
 (library
  (name cabol_backend)
  (public_name cabol.backend)
- (libraries cabol.cps cabol.uplc cabol.common cabol.kernel zarith yojson unix)
+ (libraries cabol.cps cabol.uplc cabol.common cabol.kernel cabol.family_evidence zarith yojson unix)
  (modules
   pluc_process
+  publication_fs
   backend_config
   backend_input
   diagnostic
+  family_diagnostic_emit
   backend_artifacts
   compile
   mock
@@ -19,4 +21,16 @@
   residual_sc_fragment
   residual_line_dsl
   source_map_v3_reader
-  source_map_v3))
+  source_map_v3)
+ ; Seal the operation-parameterized cores in their public facade modules.
+ (preprocessor_deps pluc_process_contained_core.ml publication_fs_core.ml)
+ (preprocess
+  (per_module
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Pluc_process_contained_core = struct'; cat '%{dep:pluc_process_contained_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    pluc_process)
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Publication_fs_core = struct'; cat '%{dep:publication_fs_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    publication_fs))))

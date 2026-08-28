@@ -1,4 +1,6 @@
-# FC07 gift residual SC
-program FamilyGift
-require-tx-signed-by ben
-accept
+program FamilyGiftSimple;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  accept
+end.

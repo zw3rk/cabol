@@ -1,2 +1,7 @@
-% FC01 vesting refund residual SC
-ASSERT "cust" IN SIGNERS
+% FC01 vesting refund — canonical array syntax.
+authorized: ["cust"]
+signed: authorized in tx`signatories
+flags: int' signed
+count: +/ flags
+signer_ok: count >= 1
+require["vesting refund failed"] signer_ok
