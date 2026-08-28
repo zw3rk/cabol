@@ -5,7 +5,7 @@
 **Branch:** `family/karda-dev`
 **ACL (write only):** `src/karda/`, `test/karda/`, `examples/karda/`, `examples/family/contracts/FC00-always-accept/karda/`, `examples/family/contracts/FC01-vesting/karda/`, `examples/family/contracts/FC02-hello-owner/karda/`, `examples/family/contracts/FC07-gift-simple/karda/`
 **Test target:** `make test-karda`; `make test-family-portfolio`
-**Controller baseline:** `BASELINE_SHA`
+**Controller baseline:** `7d4660e2020b791b9c9b89b8fcb673738e7b5bf6`
 
 ## Goal
 
