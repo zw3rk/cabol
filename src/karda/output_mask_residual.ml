@@ -58,6 +58,7 @@ let first_span = function
       let statement_span = function
         | S.{ span; node = S.Binding _ } -> span
         | S.{ span; node = S.Require _ } -> span
+        | S.{ span; node = S.Require_always_accept _ } -> span
       in
       let first_span = statement_span first in
       List.fold_left

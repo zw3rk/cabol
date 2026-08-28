@@ -39,6 +39,7 @@ type checked_require = {
 type checked_statement =
   | Checked_binding of checked_binding
   | Checked_require of checked_require
+  | Checked_require_always_accept of string Syntax.located
 
 type checked_program = checked_statement list
 
@@ -562,7 +563,7 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         match statement.node with
         | Syntax.Binding binding ->
             Some (binding.name.node, statement)
-        | Syntax.Require _ -> None)
+        | Syntax.Require _ | Syntax.Require_always_accept _ -> None)
       program
   in
   let duplicate =
@@ -573,7 +574,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
            | Syntax.Binding binding ->
                if List.mem binding.name.node seen then Some statement
                else find (binding.name.node :: seen) rest
-           | Syntax.Require _ -> find seen rest)
+           | Syntax.Require _ | Syntax.Require_always_accept _ ->
+               find seen rest)
     in
     find [] program
   in
@@ -586,6 +588,9 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                      binding.name.node }
        | Syntax.Require require ->
           Error { code = "KARD-E2007"; span = require.predicate.span;
+                  message = "duplicate binding check encountered a require statement" }
+       | Syntax.Require_always_accept message ->
+          Error { code = "KARD-E2007"; span = message.span;
                   message = "duplicate binding check encountered a require statement" })
   | None ->
       let initial = { states = []; values = [] } in
@@ -649,6 +654,10 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                       Error ({ code = "KARD-E2001"; span = require.predicate.span;
                                message = Printf.sprintf "unknown name `%s`" name },
                              state)
+                  | Syntax.Require_always_accept message ->
+                      Error ({ code = "KARD-E2001"; span = message.span;
+                               message = Printf.sprintf "unknown name `%s`" name },
+                             state)
                   | Syntax.Binding binding ->
                       let state =
                         { state with states = (name, `Visiting) :: state.states }
@@ -699,6 +708,9 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Some { node = Syntax.Require require; _ } ->
             Error ({ code = "KARD-E2001"; span = require.predicate.span;
                      message = Printf.sprintf "unknown name `%s`" name }, state)
+        | Some { node = Syntax.Require_always_accept message; _ } ->
+            Error ({ code = "KARD-E2001"; span = message.span;
+                     message = Printf.sprintf "unknown name `%s`" name }, state)
         | None ->
             Error ({ code = "KARD-E2001";
                      span = { Syntax.start_pos = { line = 1; column = 1 };
@@ -744,7 +756,15 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                            let source_require = { statement with node = require } in
                            check_statements state
                              (Checked_require { source_require; predicate } :: checked)
-                             rest)))
+                             rest))
+             | Syntax.Require_always_accept message ->
+                 (* No predicate to infer: the enrolled policy states nothing
+                    about the context, so there is nothing to resolve and no
+                    schema projection to demand. What the statement IS allowed
+                    to sit next to is the canonical route's decision, not the
+                    checker's. *)
+                 check_statements state
+                   (Checked_require_always_accept message :: checked) rest)
       in
       (match check_statements initial [] program with
        | Error error -> Error error
@@ -953,7 +973,9 @@ let validate_checked_plan (checked : checked_program) =
   in
   let requires =
     List.filter_map
-      (function Checked_require require -> Some require | Checked_binding _ -> None)
+      (function
+        | Checked_require require -> Some require
+        | Checked_binding _ | Checked_require_always_accept _ -> None)
       checked
   in
   let first_span =
@@ -962,6 +984,7 @@ let validate_checked_plan (checked : checked_program) =
               end_pos = { line = 1; column = 1 } }
     | Checked_binding binding :: _ -> binding.source_binding.span
     | Checked_require require :: _ -> require.source_require.span
+    | Checked_require_always_accept message :: _ -> message.span
   in
   match requires with
   | [] ->
@@ -1078,7 +1101,9 @@ let validate_plan_program ?(schema = default_schema) program =
   let requires =
     List.filter
       (fun (statement : Syntax.statement Syntax.located) ->
-        match statement.node with Syntax.Require _ -> true | Syntax.Binding _ -> false)
+        match statement.node with
+        | Syntax.Require _ -> true
+        | Syntax.Binding _ | Syntax.Require_always_accept _ -> false)
       program
   in
   let layout_error =

@@ -11,7 +11,9 @@ let terminal_require checked =
   match List.rev checked with
   | T.Checked_require require :: rest
     when List.for_all
-           (function T.Checked_binding _ -> true | T.Checked_require _ -> false)
+           (function
+             | T.Checked_binding _ -> true
+             | T.Checked_require _ | T.Checked_require_always_accept _ -> false)
            rest ->
       Some
         (require,
@@ -504,5 +506,8 @@ let normalize_checked route checked =
                   | T.Checked_require require ->
                       T.Checked_require
                         { require with
-                          predicate = normalize_expr recognized.aliases require.T.predicate })
+                          predicate = normalize_expr recognized.aliases require.T.predicate }
+                  | T.Checked_require_always_accept _ as statement ->
+                      (* the enrolled policy carries no expression to rename *)
+                      statement)
                 ordered))

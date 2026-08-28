@@ -1,5 +1,6 @@
 (** L2 canonical route for the shared family policy shape: a signer threshold
-    conjoined with optional validity lower bound and paid-to legs.
+    conjoined with optional validity lower bound and paid-to legs, plus the
+    enrolled always-accept policy for FC00.
 
     Exists because the canonical FC01/FC03/FC05 recognisers match richer
     contracts than the family ports state, so no family port could reach a
@@ -27,6 +28,11 @@ type legs = {
   paid : (string * int) option;
       (** address-filtered output lovelace sum ≥ need — the FC01/FC05 paid fold
           with a compile-time credential literal rather than [datum.beneficiary]. *)
+  always : bool;
+      (** [require_always_accept["..."]] as the WHOLE program — the enrolled
+          unconditional policy. True only for the exact single-statement
+          program; any binding or second require around it is a different
+          program than "no condition" and is refused by the lowering. *)
 }
 
 (** [recognise program] is the legs of a whole-program family policy, or

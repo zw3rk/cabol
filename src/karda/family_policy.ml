@@ -12,6 +12,14 @@
     and hands the legs to the shared [Residual_sc_pred] builders, the same ones
     the scanner uses. Same policy, same artifact, different route.
 
+    FC00 is enrolled here as its own leg: [require_always_accept["..."]] as
+    the whole program is the unconditional always-accept policy, lowered to
+    the same shared purpose-gated accept-all residual the other three family
+    languages use. The array language has no vacuous expression to state "no
+    condition" with — [()] is not an expression and an empty array literal is
+    refused — so the policy is a statement, like [require] but with no
+    predicate to state.
+
     Recognition runs only after {!Typed.check_program} has accepted the program
     under {!Typed.family_policy_schema}, so the source really has traversed the
     parser, the checker and the typed IR. What is matched here is the surface
@@ -41,6 +49,11 @@ type legs = {
   authority : (string * int) option;
   mints_one : bool;
   paid : (string * int) option;
+  always : bool;
+      (** [require_always_accept["..."]] — the enrolled unconditional policy.
+          Set only when that statement is the WHOLE program; the recogniser
+          returns [None] for anything around it, and the lowering reports the
+          refusal where the source states it. *)
 }
 
 (** Follow [Name] bindings to the expression they stand for.
@@ -250,7 +263,7 @@ let paid_to_leg env fuel : (string * int) option =
 let empty_legs paid =
   { authorized = []; threshold = 0; deadline = None; beneficiary = false;
     deadline_datum = false; message = None; sha256 = None; authority = None;
-    mints_one = false; paid }
+    mints_one = false; paid; always = false }
 
 let recognise (program : S.program) : legs option =
   let env =
@@ -258,17 +271,25 @@ let recognise (program : S.program) : legs option =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Binding { name; value } -> Some (name.S.node, value)
-        | S.Require _ -> None)
+        | S.Require _ | S.Require_always_accept _ -> None)
       program
   in
   let fuel = List.length env + 1 in
   (* Exactly one terminal require, and it must be the last statement: a
      canonical family port states one policy and states it at the end. *)
   match List.rev program with
+  (* The enrolled always-accept policy IS the whole program. A binding (or a
+     second policy) around it is dead code beside "no condition", which says
+     something different from "no condition" -- refuse rather than silently
+     drop it; the lowering reports the refusal at the statement. *)
+  | { S.node = S.Require_always_accept _; _ } :: [] ->
+      Some { (empty_legs None) with always = true }
   | { S.node = S.Require { predicate; _ }; _ } :: earlier
     when List.for_all
            (fun (s : S.statement S.located) ->
-             match s.S.node with S.Binding _ -> true | S.Require _ -> false)
+             match s.S.node with
+             | S.Binding _ -> true
+             | S.Require _ | S.Require_always_accept _ -> false)
            earlier -> (
       match conjuncts env fuel predicate with
       | None -> None
@@ -374,9 +395,10 @@ let recognise (program : S.program) : legs option =
                       None
                     else
                       Some
-                        { authorized; threshold; deadline = !deadline;
-                          beneficiary = false; deadline_datum = !deadline_datum;
-                          message = !message; sha256 = !sha256; authority = None;
-                          mints_one = false; paid })
+                        { (empty_legs paid) with authorized; threshold;
+                          deadline = !deadline; beneficiary = false;
+                          deadline_datum = !deadline_datum;
+                          message = !message; sha256 = !sha256;
+                          authority = None; mints_one = false })
 
   | _ -> None

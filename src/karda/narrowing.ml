@@ -1120,7 +1120,12 @@ let check_body (env : (string * value) list) (program : S.program) : unit =
           else bindings := (name, binding.S.value) :: !bindings;
           check_expr env !bindings binding.S.value
       | S.Require require ->
-          check_expr env !bindings require.S.predicate)
+          check_expr env !bindings require.S.predicate
+      | S.Require_always_accept _ ->
+          (* the enrolled policy states no predicate, so the narrowing checker
+             has nothing to check for it; whether it may sit inside a narrowed
+             program is the canonical route's decision, not this walk's *)
+          ())
     program
 
 (* {1 Recognising the legs} *)
@@ -1220,7 +1225,7 @@ let recognise_legs (sp : split) (env : (string * value) list)
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Binding binding -> Some (binding.S.name.S.node, binding.S.value)
-        | S.Require _ -> None)
+        | S.Require _ | S.Require_always_accept _ -> None)
       program
   in
   let fuel = List.length bindings + 1 in
@@ -1229,7 +1234,7 @@ let recognise_legs (sp : split) (env : (string * value) list)
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Require _ -> true
-        | S.Binding _ -> false)
+        | S.Binding _ | S.Require_always_accept _ -> false)
       program
   in
   let predicate =
@@ -1255,7 +1260,7 @@ let recognise_legs (sp : split) (env : (string * value) list)
         then
           match terminal.S.node with
           | S.Require require -> require.S.predicate
-          | S.Binding _ -> assert false
+          | S.Binding _ | S.Require_always_accept _ -> assert false
         else
           refuse
             (error ~code:"KARD-E2615" ~span:terminal.S.span

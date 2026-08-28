@@ -1059,7 +1059,7 @@ let eval_checked_program_result environment program =
            Some
              (binding.Typed.source_binding.Syntax.node.name.Syntax.node,
               binding.Typed.value)
-       | Typed.Checked_require _ -> None)
+       | Typed.Checked_require _ | Typed.Checked_require_always_accept _ -> None)
       program
   in
   let memo = { entries = [] } in
@@ -1081,6 +1081,15 @@ let eval_checked_program_result environment program =
               | Error _ as error -> error
               | Ok local_environment ->
                   loop ({ name; value } :: results) local_environment cardinalities rest))
+    | Typed.Checked_require_always_accept message :: rest ->
+        if rest <> [] then
+          Error
+            { code = "KARD-E2205"; span = message.Syntax.span;
+              message =
+                "the enrolled always-accept policy must be the terminal statement" }
+        else
+          (* the policy imposes nothing, so every environment satisfies it *)
+          Ok { bindings = List.rev results; decision = Accepted }
     | Typed.Checked_require require :: rest ->
         if rest <> [] then
           fail_at require.predicate.source "KARD-E2205"

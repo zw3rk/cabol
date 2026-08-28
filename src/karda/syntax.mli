@@ -65,9 +65,12 @@ type require = {
   predicate : expr located;
 }
 
+(** The enrolled always-accept policy: a require that imposes no predicate
+    (see the implementation). The message is the whole payload. *)
 type statement =
   | Binding of binding
   | Require of require
+  | Require_always_accept of string located
 
 type program = statement located list
 

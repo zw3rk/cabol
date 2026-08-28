@@ -1126,6 +1126,18 @@ let compile_without_header ?(name = "Karda-surface-residual")
          Tried only when those routes decline, so FC00/FC03/FC07 keep the
          canonical lowering they already have. *)
       (match family_policy_of program with
+       | Some legs when legs.Family_policy.always ->
+           (* FC00: the enrolled unconditional policy. The recogniser accepts
+              [require_always_accept["..."]] only as the whole program, so
+              this case owns the shape alone. It lowers to the same shared,
+              purpose-gated accept-all residual the other three family
+              languages use: the program reads the ScriptContext, refuses a
+              non-Spending purpose through the S-02 gate at the shared
+              boundary, and imposes no condition of its own. *)
+           Residual_sc_pred.compile_accept_all
+             ~residual_mode:
+               (Option.value ~default:Backend_artifacts.Residual residual_mode)
+             ()
        | Some legs when legs.Family_policy.beneficiary ->
            (* Datum-bound vesting: the beneficiary (and deadline, when stated)
               are read from the datum, not baked into the artifact. The
@@ -1235,6 +1247,25 @@ let compile_without_header ?(name = "Karda-surface-residual")
                     ~authorized:signers ~threshold:legs.Family_policy.threshold ())
        | None -> assert false)
   | Ok ((first_statement :: _) as program) ->
+      (* The enrolled always-accept policy reached this arm, so the family
+         recogniser declined the program: something sits beside the policy
+         statement. Dead code or a second policy next to "no condition" says
+         something different from "no condition" -- refuse it where it was
+         written rather than lowering a program only partly understood. *)
+      List.iter
+        (fun (statement : Syntax.statement Syntax.located) ->
+          match statement.Syntax.node with
+          | Syntax.Require_always_accept _ ->
+              let error : Typed.error =
+                { code = "KARD-E2216";
+                  span = statement.Syntax.span;
+                  message =
+                    "the enrolled always-accept policy is the whole program: \
+                     no binding or further require may sit beside it" }
+              in
+              raise (Invalid_argument (Typed.string_of_error error))
+          | _ -> ())
+        program;
       (match canonical_route program with
        | `Fc01 ->
            (match fc01_specialization with
