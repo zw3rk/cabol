@@ -278,7 +278,9 @@ let r2_accepted authority ~generation ~language source_path source_text arts
 
 let vector_id text = Option.get (R3.Vector_id.of_string text)
 let tool_name text = Option.get (R3.Tool_name.of_string text)
-let purpose_spending = Option.get (Purpose.of_string "spending")
+
+let purpose_for_receipt receipt =
+  R2.Accepted.authority receipt |> Route_authority.identity |> Identity.purpose
 
 let exact_bytes generation id role text =
   let bytes = Bytes.of_string text in
@@ -300,7 +302,7 @@ let vector_tool generation id =
   | Ok value -> Ok value
   | Error error -> fail (R3.error_message error)
 
-let seal_vector receipt route_id generation id expected actual =
+let seal_vector receipt route_id generation purpose id expected actual =
   let* input =
     exact_bytes generation id R3.Retained_input ("input:" ^ id)
   in
@@ -314,7 +316,7 @@ let seal_vector receipt route_id generation id expected actual =
     if actual then R3.Actual_accept else R3.Actual_reject
   in
   R3.Vector.seal receipt ~id:(vector_id id)
-    ~purpose:purpose_spending
+    ~purpose
     ~route_profile_id:(Option.get (Route_profile_id.of_string route_id))
     ~input ~context ~expected:expected_outcome ~actual:actual_outcome ~tool
   |> function
@@ -350,13 +352,16 @@ let frozen_vectors = function
   | _ -> []
 
 let r3_complete receipt route_id generation cell_id =
+  let purpose = purpose_for_receipt receipt in
   match frozen_vectors cell_id with
   | [] -> fail ("no frozen R3 vector set for cell " ^ cell_id)
   | specs ->
       let rec build acc = function
         | [] -> Ok (Array.of_list (List.rev acc))
         | (id, accept) :: rest -> (
-            match seal_vector receipt route_id generation id accept accept with
+            match
+              seal_vector receipt route_id generation purpose id accept accept
+            with
             | Ok vector -> build (vector :: acc) rest
             | Error message -> fail (Printf.sprintf "vector %s rejected: %s" id message))
       in

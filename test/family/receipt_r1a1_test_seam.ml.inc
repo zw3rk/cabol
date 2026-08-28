@@ -797,6 +797,36 @@ let test_defensive_copies _ =
   assert_equal [| 0, R.Success; 1, R.Controlled_reject; 2, R.Evidence_error |]
     (P.Exit_policy.entries (P.exit_policy profile))
 
+let test_production_registry_purpose_identity () =
+  let routes =
+    [ "fc00", "always-accept"; "fc01", "claim"; "fc01", "refund";
+      "fc02", "hello-owner"; "fc03", "multisig-threshold";
+      "fc04", "nft-mint-one-shot"; "fc05", "vault-claim-cancel";
+      "fc06", "htlc-hashlock"; "fc07", "gift-simple" ]
+  in
+  assert_equal 36 (Route_authority.count ());
+  [ "pascard"; "adabasic"; "karda"; "cardalog" ]
+  |> List.iter (fun language_id ->
+         routes
+         |> List.iter (fun (cell_id, variant) ->
+                let route_id =
+                  Family_production_registry.route_profile_id ~language_id
+                    ~cell_id ~variant
+                in
+                let authority =
+                  Route_authority.lookup
+                    (nominal Route_profile_id.of_string route_id)
+                  |> Option.get
+                in
+                let actual =
+                  Route_authority.identity authority |> Identity.purpose
+                  |> Purpose.to_string
+                in
+                let expected =
+                  if cell_id = "fc04" then "minting" else "spending"
+                in
+                assert_equal ~msg:route_id expected actual))
+
 let test_route_profile_r1a1 _ =
   test_fixed_profile_evidence ();
   test_digest_controls ();
@@ -809,4 +839,5 @@ let test_route_profile_r1a1 _ =
   test_frozen_limits ();
   test_opaque_and_hostile_values ();
   test_expansion_positions_and_limits ();
-  test_defensive_copies ()
+  test_defensive_copies ();
+  test_production_registry_purpose_identity ()

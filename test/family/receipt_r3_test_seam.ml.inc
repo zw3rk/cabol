@@ -257,7 +257,8 @@ let expected_vectors cell_id =
 
 let complete_set cell_id =
   let generation = generation ("r3-generation-" ^ cell_id) in
-  let receipt = accepted_r2 ~cell_id generation in
+  let purpose = if cell_id = "fc04" then "minting" else "spending" in
+  let receipt = accepted_r2 ~cell_id ~purpose generation in
   let vectors =
     expected_vectors cell_id
     |> List.map (fun (id, expected) ->
@@ -266,7 +267,7 @@ let complete_set cell_id =
              | R3.Accept -> R3.Actual_accept
              | R3.Reject -> R3.Actual_reject
            in
-           ok_vector ~expected ~actual receipt id)
+           ok_vector ~purpose ~expected ~actual receipt id)
     |> Array.of_list
   in
   receipt, vectors
@@ -318,9 +319,18 @@ let test_complete_set_rejects_cross_receipt_and_unfrozen_cardinality _ =
     (R3.Complete_set.seal underfilled [| one |])
 
 let test_complete_set_enforces_frozen_purpose _ =
-  let generation = generation "fc01-minting-generation" in
-  let receipt = accepted_r2 ~purpose:"minting" generation in
+  let fc01_generation = generation "fc01-minting-generation" in
+  let receipt = accepted_r2 ~purpose:"minting" fc01_generation in
   let vector = ok_vector ~purpose:"minting" receipt "mature-claim-accept" in
+  expect_r3_error R3.Purpose_mismatch
+    (R3.Complete_set.seal receipt [| vector |]);
+  let fc04_generation = generation "fc04-spending-generation" in
+  let receipt =
+    accepted_r2 ~cell_id:"fc04" ~purpose:"spending" fc04_generation
+  in
+  let vector =
+    ok_vector receipt "mint-one-with-authority-accept"
+  in
   expect_r3_error R3.Purpose_mismatch
     (R3.Complete_set.seal receipt [| vector |])
 

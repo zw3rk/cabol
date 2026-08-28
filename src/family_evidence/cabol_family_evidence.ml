@@ -808,6 +808,16 @@ module Family_production_registry_internal = struct
   let zero_digest =
     require "zero digest" (Sha256_hex.of_string (String.make 64 '0'))
 
+  let purpose ~cell_id =
+    let purpose_name =
+      match cell_id with
+      | "fc04" -> Some "minting"
+      | "fc00" | "fc01" | "fc02" | "fc03" | "fc05" | "fc06"
+      | "fc07" | "native-showcase" -> Some "spending"
+      | _ -> None
+    in
+    Option.bind purpose_name Purpose.of_string
+
   let make_slot digest slot_id direction path_policy cardinality output_leaf =
     R.make_slot digest (require "slot id" (R.Slot_id.of_string slot_id))
       direction path_policy cardinality output_leaf
@@ -821,7 +831,7 @@ module Family_production_registry_internal = struct
         require "language version" (Language_version.of_string language_version);
       route_profile_id;
       cell_id = require "cell id" (Cell_id.of_string cell_id);
-      purpose = require "purpose" (Purpose.of_string "spending");
+      purpose = require "cell purpose" (purpose ~cell_id);
       operation = require "operation" (Operation.of_string "compile");
       specialization_id = None;
       route_profile_sha256 = zero_digest;
@@ -2234,9 +2244,8 @@ module Retained_vector_r3_internal = struct
     | _ -> None
 
   let required_purpose cell_id =
-    match Cell_id.to_string cell_id with
-    | "fc01" | "fc03" | "fc05" -> Some "spending"
-    | _ -> None
+    Family_production_registry_internal.purpose
+      ~cell_id:(Cell_id.to_string cell_id)
 
   type complete_set = {
     complete_receipt : R2.Accepted.t;
@@ -2278,12 +2287,17 @@ module Retained_vector_r3_internal = struct
             match required_purpose (Identity.cell_id identity) with
             | None -> true
             | Some expected ->
-                String.equal expected
-                  (Purpose.to_string (Identity.purpose identity))
+                Purpose.equal expected (Identity.purpose identity)
           in
           if not required_purpose_matches then
+            let expected =
+              required_purpose (Identity.cell_id identity)
+              |> Option.map Purpose.to_string
+              |> Option.value ~default:"the registered"
+            in
             r3_error Purpose_mismatch
-              "the frozen common vector set requires Spending purpose"
+              ("the frozen common vector set requires " ^ expected
+             ^ " purpose")
           else if
             not
               (Array.for_all
