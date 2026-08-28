@@ -199,4 +199,34 @@ sleep 0.5
 assert_mock_dead "$mock_pidfile" "slow-timeout cleanup"
 unset MOCK_GLM_PIDFILE MOCK_GLM_HANG_SECONDS
 
+# 8) A TERM-resistant CLI is force-killed within the bounded grace period.
+export MOCK_GLM_MODE=stubborn
+export GLM_BOUNDED_KILL_AFTER_SECONDS=1
+mock_pidfile="$workdir/mock-stubborn.pid"
+export MOCK_GLM_PIDFILE="$mock_pidfile"
+LOGDIR="$workdir/stubborn-timeout"
+mkdir -p "$LOGDIR"
+started_at="$(date +%s)"
+glm_bounded_start 1 "$dispatch" --cwd "$LANE_CWD" --lane stubborn \
+  --prompt "stubborn probe" --logdir "$LOGDIR" --sync
+mock_pid="$(wait_for_mock_pid "$mock_pidfile")"
+glm_bounded_assert_descendant_pgid "$mock_pid" "stubborn mock GLM"
+set +e
+glm_bounded_wait
+ec=$?
+set -e
+elapsed="$(( $(date +%s) - started_at ))"
+case "$ec" in
+  124 | 137) ;;
+  *) echo "stubborn timeout: expected 124/137, got $ec" >&2; exit 1 ;;
+esac
+test "$elapsed" -lt 8
+sleep 0.5
+assert_mock_dead "$mock_pidfile" "stubborn-timeout cleanup"
+if glm_bounded_group_alive; then
+  echo "stubborn-timeout cleanup: process group $GLM_BOUNDED_PGID survived" >&2
+  exit 1
+fi
+unset MOCK_GLM_PIDFILE GLM_BOUNDED_KILL_AFTER_SECONDS
+
 echo "glm lane dispatch regression: PASS"

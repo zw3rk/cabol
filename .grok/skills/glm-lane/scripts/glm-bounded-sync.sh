@@ -16,6 +16,7 @@ glm_bounded_wrapper_pgid() {
 glm_bounded_start() {
   local timeout_sec="$1"
   local dispatch="$2"
+  local kill_after="${GLM_BOUNDED_KILL_AFTER_SECONDS:-10}"
   shift 2
 
   GLM_BOUNDED_WRAPPER_PGID="$(glm_bounded_wrapper_pgid)"
@@ -25,9 +26,10 @@ glm_bounded_start() {
   }
 
   if [[ -n "${GLM_BOUNDED_LOG:-}" ]]; then
-    timeout "$timeout_sec" "$dispatch" "$@" >>"$GLM_BOUNDED_LOG" 2>&1 &
+    timeout --kill-after="${kill_after}s" "$timeout_sec" "$dispatch" "$@" \
+      >>"$GLM_BOUNDED_LOG" 2>&1 &
   else
-    timeout "$timeout_sec" "$dispatch" "$@" &
+    timeout --kill-after="${kill_after}s" "$timeout_sec" "$dispatch" "$@" &
   fi
   GLM_BOUNDED_PID=$!
   glm_bounded_refresh_pgid
@@ -85,9 +87,50 @@ glm_bounded_assert_descendant_pgid() {
 }
 
 glm_bounded_wait() {
-  local ec=0
+  local ec=0 cleanup_ec=0
   wait "$GLM_BOUNDED_PID" || ec=$?
+  glm_bounded_reap_group || cleanup_ec=$?
+  if [[ "$cleanup_ec" -ne 0 ]]; then
+    return 125
+  fi
   return "$ec"
+}
+
+# True while any process remains in the timeout-owned process group. This is
+# deliberately group-based: the timeout leader can exit before a descendant.
+glm_bounded_group_alive() {
+  [[ -n "$GLM_BOUNDED_PGID" ]] || return 1
+  ps -ax -o pgid= | awk -v pg="$GLM_BOUNDED_PGID" '
+    $1 == pg { found=1 }
+    END { exit !found }
+  '
+}
+
+# Reap any descendant that survives timeout's own TERM/KILL policy.
+glm_bounded_reap_group() {
+  local i
+  if glm_bounded_group_alive; then
+    glm_bounded_kill TERM
+    for ((i = 0; i < 20; i++)); do
+      glm_bounded_group_alive || return 0
+      sleep 0.05
+    done
+    glm_bounded_kill KILL
+    for ((i = 0; i < 20; i++)); do
+      glm_bounded_group_alive || return 0
+      sleep 0.05
+    done
+  fi
+  if glm_bounded_group_alive; then
+    echo "glm-bounded-sync: process group $GLM_BOUNDED_PGID survived cleanup" >&2
+    return 1
+  fi
+  return 0
+}
+
+glm_bounded_exit_is_timeout() {
+  local ec="$1"
+  [[ "$ec" -eq 124 || "$ec" -eq 137 ]]
 }
 
 glm_bounded_kill() {

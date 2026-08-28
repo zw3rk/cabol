@@ -48,23 +48,15 @@ record_process_tree() {
   } | tee -a "$proc_log"
 }
 
-kill_pipeline() {
-  glm_bounded_kill "${1:-TERM}"
-}
-
 on_signal() {
   echo "signal received; reaping timeout process group ${GLM_BOUNDED_PGID:-?}" | tee -a "$coord_log"
-  kill_pipeline TERM
-  sleep 1
-  kill_pipeline KILL
+  glm_bounded_reap_group
 }
 
 on_exit() {
   kill "$status_pid" 2>/dev/null || true
   wait "$status_pid" 2>/dev/null || true
-  if kill -0 "${GLM_BOUNDED_PID:-}" 2>/dev/null; then
-    kill_pipeline TERM 2>/dev/null || true
-  fi
+  glm_bounded_reap_group 2>/dev/null || true
 }
 
 trap on_signal INT TERM
@@ -157,7 +149,7 @@ if [[ -f "$meta" ]]; then
 fi
 
 verdict="FAIL"
-if [[ "$dispatch_ec" -eq 124 ]]; then
+if glm_bounded_exit_is_timeout "$dispatch_ec"; then
   reason="outer timeout ${outer_timeout}s (timeout PG ${GLM_BOUNDED_PGID})"
 elif [[ "$log_bytes" -eq 0 ]]; then
   reason="zero-byte log"

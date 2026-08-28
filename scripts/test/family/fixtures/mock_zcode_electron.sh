@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mock ZCode electron entry for glm-dispatch regression tests.
-# Set MOCK_GLM_MODE: ok | zero | fail | slow | hang | commit
+# Set MOCK_GLM_MODE: ok | zero | fail | slow | hang | stubborn | commit
 set -euo pipefail
 
 if [[ -n "${MOCK_GLM_PIDFILE:-}" ]]; then
@@ -39,6 +39,14 @@ case "${MOCK_GLM_MODE:-ok}" in
   hang)
     sleep "${MOCK_GLM_HANG_SECONDS:-120}"
     echo "mock-zcode: hang finished"
+    ;;
+  stubborn)
+    # Model a CLI that ignores timeout's TERM. The bounded wrapper must still
+    # escalate to KILL and reap the complete process group.
+    trap '' TERM
+    while :; do
+      sleep 1 || true
+    done
     ;;
   commit)
     if [[ -n "$CWD" && -d "$CWD/.git" ]]; then
