@@ -88,8 +88,9 @@ let pkh_atoms atoms =
       | _ -> None)
     atoms
 
-(** Authorized-signer facts: quoted 56-hex → 28 bytes via the shared DSL;
-    teaching atom names stay raw. Refusals are located on the fact span. *)
+(** Authorized-signer facts: quoted literals must be exact 56-hex → 28 bytes
+    at this domain boundary; teaching atom names stay raw. Refusals are
+    located on the fact span. *)
 let authorized_signer_values (atoms : Checked.atom list) :
     (string list, Cabol_backend.Compile.compile_outcome) result =
   let rec loop acc = function
@@ -98,16 +99,31 @@ let authorized_signer_values (atoms : Checked.atom list) :
         match atom.arguments with
         | [ arg ] -> (
             match arg.source with
-            | Syntax.String_literal hex -> (
-                match Dsl.normalize_source_keyhash ~line:arg.span.start_pos.line hex
-                with
-                | Ok key -> loop (key :: acc) rest
-                | Error (msg, _line) ->
-                    Error (refused ~code:"CLOG-E2781" ~span:arg.span msg))
+            | Syntax.String_literal hex ->
+                if String.length hex <> 56 then
+                  Error
+                    (refused ~code:"CLOG-E2781" ~span:arg.span
+                       "authorized_signer quoted literal must be exactly 56 \
+                        hexadecimal characters (28 bytes)")
+                else (
+                  match
+                    Dsl.normalize_source_keyhash ~line:arg.span.start_pos.line
+                      hex
+                  with
+                  | Ok key when String.length key = 28 -> loop (key :: acc) rest
+                  | Ok _ ->
+                      Error
+                        (refused ~code:"CLOG-E2781" ~span:arg.span
+                           "authorized_signer quoted literal must be exactly 56 \
+                            hexadecimal characters (28 bytes)")
+                  | Error (msg, _line) ->
+                      Error (refused ~code:"CLOG-E2781" ~span:arg.span msg))
             | Syntax.Atom name -> loop (name :: acc) rest
-            | _ -> Error (refused ~code:"CLOG-E2781" ~span:arg.span
-                            "authorized_signer fact expects a keyhash atom or \
-                             quoted 56-hex literal"))
+            | _ ->
+                Error
+                  (refused ~code:"CLOG-E2781" ~span:arg.span
+                     "authorized_signer fact expects a keyhash atom or quoted \
+                      56-hex literal"))
         | _ ->
             Error
               (refused ~code:"CLOG-E2781" ~span:atom.span
@@ -310,12 +326,54 @@ let rec first_some = function
   | (Some _ as ok) :: _ -> ok
   | None :: rest -> first_some rest
 
+let checked_error_outcome (error : Checked.error) =
+  let column value = max 0 (value - 1) in
+  let primary =
+    {
+      Cabol_backend.Diagnostic.filename = error.span.start_pos.filename;
+      line_start = error.span.start_pos.line;
+      line_end = error.span.end_pos.line;
+      col_start = column error.span.start_pos.column;
+      col_end = column error.span.end_pos.column;
+    }
+  in
+  {
+    Cabol_backend.Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:error.code ~message:error.message
+          ~primary ~origin:Cabol_backend.Diagnostic.Typing
+          ~language_id:"cardalog" ();
+      ];
+  }
+
+let syntax_error_outcome (error : Syntax.parse_error) =
+  let column value = max 0 (value - 1) in
+  let primary =
+    {
+      Cabol_backend.Diagnostic.filename = error.span.start_pos.filename;
+      line_start = error.span.start_pos.line;
+      line_end = error.span.end_pos.line;
+      col_start = column error.span.start_pos.column;
+      col_end = column error.span.end_pos.column;
+    }
+  in
+  {
+    Cabol_backend.Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"CLOG-PARSE"
+          ~message:error.message ~primary
+          ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"cardalog" ();
+      ];
+  }
+
 let try_typed_residual ~filename src =
   match Syntax.parse ~filename src with
-  | Error _ -> None
+  | Error error -> Some (syntax_error_outcome error)
   | Ok syntax -> (
       match Checked.check_declarative_program syntax with
-      | Error _ -> None
+      | Error error -> Some (checked_error_outcome error)
       | Ok checked ->
           first_some
             [ try_bounded ~filename src;

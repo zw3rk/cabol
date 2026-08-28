@@ -1659,7 +1659,27 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
    | None ->
   match parse src with
   | Error e ->
-      invalid_arg (parse_error_message (diagnose_parse_error src e))
+      (* FC03/FC04: malformed 56/64-hex on the public mint/authority route must
+         surface as a located diagnostic (no artifacts), not Invalid_argument.
+         Negative authority index and other parse refusals keep the historical
+         Invalid_argument contract (NEW-3). *)
+      let diagnosed = diagnose_parse_error src e in
+      let msg_l = String.lowercase_ascii diagnosed.msg in
+      let has_sub needle =
+        let n = String.length needle and m = String.length msg_l in
+        let rec go i =
+          i + n <= m && (String.sub msg_l i n = needle || go (i + 1))
+        in
+        n = 0 || go 0
+      in
+      if
+        has_sub "hexadecimal"
+        && (has_sub "txid" || has_sub "keyhash" || has_sub "64" || has_sub "56")
+      then
+        Cabol_backend.Residual_line_dsl.error_outcome ~code:"CLOG-RESIDUAL-SC"
+          ~language_id:"cardalog" ~line:diagnosed.line ~filename:name
+          diagnosed.msg
+      else invalid_arg (parse_error_message diagnosed)
   | Ok prog ->
     (match validate_program prog with
      | Error e -> invalid_arg (parse_error_message e)

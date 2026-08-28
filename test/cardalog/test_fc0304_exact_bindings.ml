@@ -13,6 +13,9 @@ let a2_hex = "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
 let a3_hex = "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
 let authority_txid_hex = String.make 64 '1'
 let current_policy_hex = "717796d2566de37baac32a515e85fe32a0c14219fe990675b1438c76"
+(* 56-hex whose decoded 28 bytes begin with 0x22 '"' and punctuation — proves
+   source-token allow-list runs before decode. *)
+let punctuated_keyhash_hex = "22212c3d0405060708090a0b0c0d0e0f101112131415161718191a1b"
 
 let env name =
   match Sys.getenv_opt name with
@@ -41,17 +44,16 @@ let a2 = decode_hex a2_hex
 let a3 = decode_hex a3_hex
 let authority_txid = decode_hex authority_txid_hex
 let current_policy = decode_hex current_policy_hex
+let punctuated_keyhash = decode_hex punctuated_keyhash_hex
 
 let assert_arts ~label src =
-  try
-    let out = Surface.compile src in
-    match out.artifacts with
-    | Some arts -> arts
-    | None ->
-        assert_failure
-          (label ^ ": compile failed: "
-          ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
-  with Invalid_argument msg -> assert_failure (label ^ ": " ^ msg)
+  let out = Surface.compile src in
+  match out.artifacts with
+  | Some arts -> arts
+  | None ->
+      assert_failure
+        (label ^ ": compile failed: "
+        ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
 
 let hex_of_ascii label =
   let buf = Buffer.create (String.length label * 2) in
@@ -155,43 +157,79 @@ let test_malformed_56_hex_located _ =
        threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
       bad
   in
-  (try
-     let out = Surface.compile src in
-     assert_equal ~msg:"no artifacts" None out.artifacts;
-     assert_bool "CLOG refusal"
-       (List.exists
-          (fun (d : Diagnostic.t) ->
-            d.Diagnostic.code = "CLOG-E2781"
-            || d.Diagnostic.code = "CLOG-RESIDUAL-SC"
-            || String.length d.Diagnostic.message > 0)
-          out.diagnostics);
-     let msg =
-       String.concat " "
-         (List.map (fun d -> d.Diagnostic.message) out.diagnostics)
-     in
-     assert_bool "mentions hexadecimal" (includes msg "hexadecimal");
-     assert_bool "mentions 56" (includes msg "56")
-   with Invalid_argument msg ->
-     assert_bool "mentions hexadecimal" (includes msg "hexadecimal");
-     assert_bool "mentions 56" (includes msg "56"))
+  let out = Surface.compile src in
+  assert_equal ~msg:"no artifacts" None out.artifacts;
+  assert_bool "has Error diagnostic" (Diagnostic.has_error out.diagnostics);
+  let diag =
+    match
+      List.find_opt
+        (fun (d : Diagnostic.t) ->
+          d.Diagnostic.severity = Diagnostic.Error
+          && (includes d.Diagnostic.message "hexadecimal"
+             || includes d.Diagnostic.message "56"))
+        out.diagnostics
+    with
+    | Some d -> d
+    | None -> assert_failure "missing located hex diagnostic"
+  in
+  assert_bool "mentions hexadecimal" (includes diag.message "hexadecimal");
+  assert_bool "mentions 56" (includes diag.message "56");
+  (match diag.primary with
+  | None -> assert_failure "diagnostic missing primary span"
+  | Some loc ->
+      assert_equal ~msg:"primary line is the authorized_signer fact" 5
+        loc.line_start)
 
 let test_malformed_64_hex_located _ =
   let bad = String.make 63 '1' ^ "g" in
   let src =
     Printf.sprintf "authority_spent(\"%s\", 0).\nmints_exactly_one.\n" bad
   in
-  (try
-     let out = Surface.compile src in
-     assert_equal ~msg:"no artifacts" None out.artifacts;
-     let msg =
-       String.concat " "
-         (List.map (fun d -> d.Diagnostic.message) out.diagnostics)
-     in
-     assert_bool "mentions hexadecimal" (includes msg "hexadecimal");
-     assert_bool "mentions 64" (includes msg "64")
-   with Invalid_argument msg ->
-     assert_bool "mentions hexadecimal" (includes msg "hexadecimal");
-     assert_bool "mentions 64" (includes msg "64"))
+  let out = Surface.compile src in
+  assert_equal ~msg:"no artifacts" None out.artifacts;
+  assert_bool "has Error diagnostic" (Diagnostic.has_error out.diagnostics);
+  let diag =
+    match
+      List.find_opt
+        (fun (d : Diagnostic.t) ->
+          d.Diagnostic.severity = Diagnostic.Error
+          && String.equal d.Diagnostic.code "CLOG-RESIDUAL-SC")
+        out.diagnostics
+    with
+    | Some d -> d
+    | None -> assert_failure "missing CLOG-RESIDUAL-SC diagnostic"
+  in
+  assert_equal ~msg:"diagnostic code" "CLOG-RESIDUAL-SC" diag.code;
+  assert_bool "mentions hexadecimal" (includes diag.message "hexadecimal");
+  assert_bool "mentions 64" (includes diag.message "64");
+  (match diag.primary with
+  | None -> assert_failure "diagnostic missing primary span"
+  | Some loc ->
+      assert_equal ~msg:"primary line is authority_spent" 1 loc.line_start)
+
+let test_decoded_bytes_with_quote_punctuation _ =
+  assert_equal ~msg:"fixture begins with 0x22" (Char.code '"')
+    (Char.code punctuated_keyhash.[0]);
+  assert_bool "fixture is not identifier-shaped as decoded bytes"
+    (match punctuated_keyhash.[0] with
+    | 'a' .. 'z' | 'A' .. 'Z' | '_' -> false
+    | _ -> true);
+  let src =
+    Printf.sprintf
+      "tx_signer_count(2,\"%s\",a2,a3).\n:- residual_sc.\n"
+      punctuated_keyhash_hex
+  in
+  let arts = assert_arts ~label:"punctuated-keyhash" src in
+  assert_bool "artifact embeds punctuated keyhash hex"
+    (includes arts.uplc_text punctuated_keyhash_hex);
+  assert_bool "2-of-3 with punctuated key + a2 accepts"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ punctuated_keyhash; "a2" ])));
+  assert_bool "punctuated key alone rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ punctuated_keyhash ])))
 
 let suite =
   "fc0304-exact-bindings"
@@ -200,6 +238,7 @@ let suite =
          "FC04 port exact public route" >:: test_fc04_port_exact_public_route;
          "malformed 56-hex located" >:: test_malformed_56_hex_located;
          "malformed 64-hex located" >:: test_malformed_64_hex_located;
+         "decoded bytes with quote/punctuation" >:: test_decoded_bytes_with_quote_punctuation;
        ]
 
 let () = run_test_tt_main suite

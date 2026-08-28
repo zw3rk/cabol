@@ -208,6 +208,13 @@ let type_mismatch span expected actual =
        (Printf.sprintf "expected type %s, found %s" (string_of_typ expected)
           (string_of_typ actual)))
 
+let is_hex_digit = function
+  | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+  | _ -> false
+
+let is_exact_56_hex value =
+  String.length value = 56 && String.for_all is_hex_digit value
+
 let check_term (variables : variables) (expected : typ)
     (source : Syntax.term Syntax.located) : (term * variables, error) result =
   match source.node with
@@ -215,19 +222,24 @@ let check_term (variables : variables) (expected : typ)
       if typ_equal expected Integer then
         Ok ({ source = source.node; span = source.span; typ = Integer }, variables)
       else type_mismatch source.span expected Integer
-  | Syntax.String_literal _ -> (
-      (* Exact hex PaymentKeyHash / TxId payloads are quoted strings in
-         source against a nominal [payment_key_hash] (or other Named) slot;
-         teaching [string] facts keep the String path. *)
+  | Syntax.String_literal value -> (
       match expected with
       | String ->
           Ok
             ( { source = source.node; span = source.span; typ = String },
               variables )
-      | Named _ ->
+      | Named _ when is_exact_56_hex value ->
+          (* Narrow nominal quoted payloads: only exact 56-hex PaymentKeyHash
+             (etc.) literals. Teaching names stay atoms; arbitrary strings are
+             not Named IR. *)
           Ok
             ( { source = source.node; span = source.span; typ = expected },
               variables )
+      | Named _ ->
+          Error
+            (make_error "CLOG-E2002" source.span
+               "quoted nominal literal must be exactly 56 hexadecimal characters \
+                (28 bytes); teaching names use atoms")
       | Integer -> type_mismatch source.span expected String)
   | Syntax.Atom name -> (
       match expected with

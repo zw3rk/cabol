@@ -188,6 +188,13 @@ let extract_facts (checked : Checked.program) (declaration : Checked.declaration
     if List.length facts = 3 then Ok ()
     else error "CLOG-E2773" declaration.span "authorized source fact count is not three"
   in
+  let is_hex_digit = function
+    | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+    | _ -> false
+  in
+  let is_exact_56_hex value =
+    String.length value = 56 && String.for_all is_hex_digit value
+  in
   let rec check = function
     | [] -> Ok ()
     | (atom : Checked.atom) :: rest ->
@@ -196,9 +203,15 @@ let extract_facts (checked : Checked.program) (declaration : Checked.declaration
              (match term.source with
               | Syntax.Atom name when name <> "" -> check rest
               | Syntax.Atom _ -> error "CLOG-E2773" term.span "empty authorized key atom"
-              | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.String_literal _
-              | Syntax.Compound _ ->
-                  error "CLOG-E2773" term.span "authorized source fact is not a nominal atom")
+              | Syntax.String_literal hex when is_exact_56_hex hex -> check rest
+              | Syntax.String_literal _ ->
+                  error "CLOG-E2773" term.span
+                    "authorized quoted keyhash must be exactly 56 hexadecimal \
+                     characters"
+              | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.Compound _ ->
+                  error "CLOG-E2773" term.span
+                    "authorized source fact is not a nominal atom or exact \
+                     56-hex literal")
          | _ -> error "CLOG-E2773" atom.span "authorized source fact shape changed")
   in
   let* () = check facts in
@@ -214,6 +227,19 @@ let fact_spans (checked : Checked.program) declaration =
     checked
 
 let authorized_bytes facts span =
+  let is_hex_digit = function
+    | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+    | _ -> false
+  in
+  let decode_56 hex =
+    if String.length hex <> 56 || not (String.for_all is_hex_digit hex) then None
+    else
+      try
+        Some
+          (Bytes.init 28 (fun i ->
+               Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
+      with _ -> None
+  in
   let rec loop acc = function
     | [] -> Ok (List.rev acc)
     | (atom : Checked.atom) :: rest ->
@@ -221,8 +247,14 @@ let authorized_bytes facts span =
          | [ term ] ->
              (match term.source with
               | Syntax.Atom name -> loop (Bytes.of_string name :: acc) rest
-              | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.String_literal _
-              | Syntax.Compound _ ->
+              | Syntax.String_literal hex -> (
+                  match decode_56 hex with
+                  | Some bytes -> loop (bytes :: acc) rest
+                  | None ->
+                      error "CLOG-E2773" term.span
+                        "authorized quoted keyhash must be exactly 56 \
+                         hexadecimal characters")
+              | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.Compound _ ->
                   error "CLOG-E2773" term.span "authorized byte extraction lost its atom")
          | _ -> error "CLOG-E2773" atom.span "authorized byte extraction lost its arity")
   in
@@ -379,6 +411,20 @@ let find_catalog_rows (catalog : Fact_catalog.t) name span =
   | None -> error "CLOG-E2773" span "authorized catalog is missing"
 
 let row_values_of_facts facts =
+  let is_hex_digit = function
+    | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+    | _ -> false
+  in
+  let decode_56 hex =
+    if String.length hex <> 56 || not (String.for_all is_hex_digit hex) then None
+    else
+      try
+        Some
+          (Bytes.to_string
+             (Bytes.init 28 (fun i ->
+                  Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2)))))
+      with _ -> None
+  in
   List.map
     (fun (atom : Checked.atom) ->
       match atom.arguments with
@@ -386,8 +432,13 @@ let row_values_of_facts facts =
           (match term.source with
            | Syntax.Atom atom ->
                [ Fact_catalog.Named { type_name = "payment_key_hash"; atom } ]
-           | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.String_literal _
-           | Syntax.Compound _ -> [ Fact_catalog.String "<invalid>" ])
+           | Syntax.String_literal hex -> (
+               match decode_56 hex with
+               | Some atom ->
+                   [ Fact_catalog.Named { type_name = "payment_key_hash"; atom } ]
+               | None -> [ Fact_catalog.String "<invalid>" ])
+           | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.Compound _ ->
+               [ Fact_catalog.String "<invalid>" ])
       | _ -> [ Fact_catalog.String "<invalid>" ])
     facts
 

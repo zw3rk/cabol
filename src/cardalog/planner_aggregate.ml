@@ -12,12 +12,13 @@ let checked_type_matches_source typ source =
   | Checked.Integer, Syntax.Integer_literal _
   | Checked.String, Syntax.String_literal _
   | Checked.Named _, Syntax.Atom _
+  | Checked.Named _, Syntax.String_literal _
   | Checked.Integer, Syntax.Variable _
   | Checked.String, Syntax.Variable _
   | Checked.Named _, Syntax.Variable _ -> true
   | Checked.Integer, (Syntax.String_literal _ | Syntax.Atom _ | Syntax.Compound _)
   | Checked.String, (Syntax.Integer_literal _ | Syntax.Atom _ | Syntax.Compound _)
-  | Checked.Named _, (Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Compound _) ->
+  | Checked.Named _, (Syntax.Integer_literal _ | Syntax.Compound _) ->
       false
 
 let source_consistent_term (term : Checked.term) (source : Syntax.term Syntax.located) =
