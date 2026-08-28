@@ -171,6 +171,24 @@ let teaching_beneficiary_hex =
   done;
   Buffer.contents buffer
 
+(* Single-leg canonical policies for the CLI half. The grammar admits
+   literals only in the two-argument spellings (SIGNER_PRESENT(list,
+   "56-hex") / VALIDITY_STARTS_AT_OR_AFTER(lower, int)), so these are the
+   post-retirement shapes of the old HAS_SIGNER / TX_LOWER_BOUND programs.
+   Fc01Vesting below keeps the AND policy: both legs are required. *)
+let signer_cli_src =
+  "CONTRACT A1cSigner\nTARGET Cardano.PlutusV3\n\
+   TYPE TxSigners AS LIST OF PaymentKeyHash MAX 8\n\
+   VALIDATOR Only SPENDING\nPARAMETER TxSigners AS TxSigners\n\
+   REQUIRE SIGNER_PRESENT(TxSigners, \"" ^ teaching_beneficiary_hex ^ "\")\n\
+   ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let time_cli_src =
+  "CONTRACT A1cTime\nTARGET Cardano.PlutusV3\n\
+   VALIDATOR Only SPENDING\nPARAMETER TxValidityLower AS PosixTime\n\
+   REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000)\n\
+   ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
 module Cli = struct
   let cli =
     match Sys.getenv_opt "ADABASIC_A1C_CLI" with
@@ -213,36 +231,66 @@ let test_cli_eval_signer _ =
   let status, out, err =
     Cli.run_on_source
       [ "eval"; "--tx-signer"; teaching_beneficiary_hex ]
-      fc01_cli_src
+      signer_cli_src
   in
   assert_bool
-    (Printf.sprintf "cli fc01 accept: status=%d out=%S err=%S" status out err)
+    (Printf.sprintf "cli signer accept: status=%d out=%S err=%S" status out err)
     (status = 0 && String.contains out '\n');
-  assert_bool "cli fc01 accept: verdict line" (includes out "eval: accept")
+  assert_bool "cli signer accept: verdict line" (includes out "eval: accept")
 
 let test_cli_eval_signer_absent _ =
-  let status, out, _err = Cli.run_on_source [ "eval" ] fc01_cli_src in
+  let status, out, _err = Cli.run_on_source [ "eval" ] signer_cli_src in
   assert_bool
-    (Printf.sprintf "cli fc01 vacuous: status=%d out=%S" status out)
+    (Printf.sprintf "cli signer vacuous: status=%d out=%S" status out)
     (status = 2 && includes out "eval: reject")
 
 let test_cli_eval_time _ =
   let status_ok, out_ok, _ =
     Cli.run_on_source
       [ "eval"; "--tx-validity-lower"; "2000" ]
-      fc01_cli_src
+      time_cli_src
   in
   assert_bool
-    (Printf.sprintf "cli fc01 time accept: status=%d out=%S" status_ok out_ok)
+    (Printf.sprintf "cli time accept: status=%d out=%S" status_ok out_ok)
     (status_ok = 0 && includes out_ok "eval: accept");
   let status_no, out_no, _ =
     Cli.run_on_source
       [ "eval"; "--tx-validity-lower"; "500" ]
+      time_cli_src
+  in
+  assert_bool
+    (Printf.sprintf "cli time reject: status=%d out=%S" status_no out_no)
+    (status_no = 2 && includes out_no "eval: reject")
+
+(* Fc01Vesting is the AND policy: the beneficiary signature and the validity
+   lower bound are both required, so either leg alone must reject. *)
+let test_cli_eval_fc01_requires_both_legs _ =
+  let both, out_both, _ =
+    Cli.run_on_source
+      [ "eval"; "--tx-signer"; teaching_beneficiary_hex;
+        "--tx-validity-lower"; "2000" ]
       fc01_cli_src
   in
   assert_bool
-    (Printf.sprintf "cli fc01 time reject: status=%d out=%S" status_no out_no)
-    (status_no = 2 && includes out_no "eval: reject")
+    (Printf.sprintf "cli fc01 both legs: status=%d out=%S" both out_both)
+    (both = 0 && includes out_both "eval: accept");
+  let signer_only, out_signer, _ =
+    Cli.run_on_source
+      [ "eval"; "--tx-signer"; teaching_beneficiary_hex ]
+      fc01_cli_src
+  in
+  assert_bool
+    (Printf.sprintf "cli fc01 signer only: status=%d out=%S" signer_only
+       out_signer)
+    (signer_only = 2 && includes out_signer "eval: reject");
+  let time_only, out_time, _ =
+    Cli.run_on_source
+      [ "eval"; "--tx-validity-lower"; "2000" ]
+      fc01_cli_src
+  in
+  assert_bool
+    (Printf.sprintf "cli fc01 time only: status=%d out=%S" time_only out_time)
+    (time_only = 2 && includes out_time "eval: reject")
 
 let test_cli_compile_eval_agree _ =
   let cstatus, _, _ = Cli.run_on_source [ "compile" ] fc01_cli_src in
@@ -308,6 +356,7 @@ let suite =
     "cli_eval_signer" >:: test_cli_eval_signer;
     "cli_eval_signer_absent" >:: test_cli_eval_signer_absent;
     "cli_eval_time" >:: test_cli_eval_time;
+    "cli_eval_fc01_requires_both_legs" >:: test_cli_eval_fc01_requires_both_legs;
     "cli_compile_eval_agree" >:: test_cli_compile_eval_agree;
     "cli_mode_filter_matrix" >:: test_cli_mode_filter_matrix;
   ]

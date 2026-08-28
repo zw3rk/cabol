@@ -17,6 +17,11 @@ val parse_summary : Syntax_ast.program -> string
 val check_source :
   filename:string -> string -> (Basic_core.contract, Syntax.error) result
 
+(** Static-check diagnostics for a [check_source] error: one Parser-origin
+    [ABAS-CHECK] Error and no artifacts, so the CLI can report a failed
+    check without demanding a compiled artifact. *)
+val check_error_outcome : Syntax.error -> Compile.compile_outcome
+
 val format_source :
   filename:string -> string -> (string, Syntax.error) result
 

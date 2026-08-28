@@ -230,7 +230,16 @@ let require_intrinsic (statement : Core.statement) =
   | Core.Require expression -> (
       match expression.Core.node with
       | Core.Transaction_signed_by { signer } -> Ok (`Signer signer)
+      (* SIGNER_PRESENT(TxSigners, "56-hex") is the literal-capable spelling
+         of the same ctx-membership check: the grammar admits a quoted
+         PaymentKeyHash only here, so the teaching route accepts this form
+         (and F1 lowers it identically). *)
+      | Core.Signer_present { signer; _ } -> Ok (`Signer signer)
       | Core.Transaction_validity_starts_at_or_after { deadline } ->
+          Ok (`Validity deadline)
+      (* VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000): integer deadline
+         literals type only in this two-argument spelling. *)
+      | Core.Validity_starts_at_or_after { deadline; _ } ->
           Ok (`Validity deadline)
       | _ -> Error "unsupported REQUIRE for teaching residual compile")
   | _ -> Error "expected REQUIRE before ACCEPT"
@@ -244,7 +253,9 @@ let compile_teaching_validator ~filename source (contract : Core.contract)
       | Ok (`Signer signer), Core.Accept -> (
           match keyhash_literal signer with
           | None ->
-              Error "TRANSACTION_SIGNED_BY teaching compile needs a PaymentKeyHash literal"
+              Error
+                "TRANSACTION_SIGNED_BY / SIGNER_PRESENT teaching compile needs \
+                 a quoted 56-hex PaymentKeyHash literal"
           | Some pkh ->
               let* scope =
                 fragment_result_string validator.span
@@ -269,7 +280,8 @@ let compile_teaching_validator ~filename source (contract : Core.contract)
           match time_literal deadline with
           | None ->
               Error
-                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER teaching compile needs a PosixTime literal"
+                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER / VALIDITY_STARTS_AT_OR_AFTER \
+                 teaching compile needs an integer PosixTime literal"
           | Some bound ->
               let* scope =
                 fragment_result_string validator.span
