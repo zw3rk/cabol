@@ -179,8 +179,8 @@ fi
 } | tee -a "$coord_log"
 
 if [[ "$verdict" == "PASS-CANDIDATE" ]]; then
-  "$review" --meta "$meta" --out "$logdir/pascard-review" \
-    --test "make -C $repo_root test-pascard" 2>&1 | tee -a "$coord_log" || true
+  "$review" --meta "$meta" --out "$logdir/pascard-review.md" \
+    --test-cmd "make test-pascard" 2>&1 | tee -a "$coord_log" || true
 fi
 
 if [[ "$verdict" == "FAIL" ]]; then

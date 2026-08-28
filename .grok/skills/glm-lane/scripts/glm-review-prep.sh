@@ -2,8 +2,10 @@
 # Emit a review dossier for the middle-manager after GLM finishes.
 # Usage:
 #   glm-review-prep.sh --cwd DIR --base TIP [--out FILE] [--log FILE] [--test-cmd "make test-x"]
+#   glm-review-prep.sh --meta PATH.meta.env [--out FILE] [--test-cmd "make test-x"]
 set -euo pipefail
 
+META=""
 CWD=""
 BASE=""
 OUT=""
@@ -12,6 +14,7 @@ TEST_CMD=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --meta) META="${2:?}"; shift 2 ;;
     --cwd) CWD="${2:?}"; shift 2 ;;
     --base) BASE="${2:?}"; shift 2 ;;
     --out) OUT="${2:?}"; shift 2 ;;
@@ -20,6 +23,16 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
+
+if [[ -n "$META" ]]; then
+  [[ -f "$META" ]] || { echo "meta not found: $META" >&2; exit 2; }
+  # Dispatch metadata is controller-generated shell data. It supplies CWD,
+  # BASE_TIP, and LOG while explicit CLI arguments remain available for the
+  # dossier path and test command.
+  # shellcheck disable=SC1090
+  source "$META"
+  BASE="${BASE:-${BASE_TIP:-}}"
+fi
 
 [[ -n "$CWD" && -d "$CWD" ]] || { echo "need --cwd" >&2; exit 2; }
 [[ -n "$BASE" ]] || { echo "need --base tip/sha" >&2; exit 2; }

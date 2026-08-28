@@ -7,11 +7,13 @@ skill_dir="$repo_root/.grok/skills/glm-lane"
 dispatch="$skill_dir/scripts/glm-dispatch.sh"
 wait_sh="$skill_dir/scripts/glm-wait.sh"
 bounded="$skill_dir/scripts/glm-bounded-sync.sh"
+review_prep="$skill_dir/scripts/glm-review-prep.sh"
 mock_electron="$repo_root/scripts/test/family/fixtures/mock_zcode_electron.sh"
 mock_zjs="$repo_root/scripts/test/family/fixtures/mock_zcode.cjs"
 
 test -x "$dispatch"
 test -x "$wait_sh"
+test -x "$review_prep"
 test -x "$mock_electron"
 test -f "$bounded"
 # shellcheck disable=SC1090
@@ -167,7 +169,17 @@ test "$BASE_TIP" = "$base_tip"
 test "$END_TIP" != "$BASE_TIP"
 test "$(wc -c <"$LOG" | tr -d ' ')" -gt 0
 
-# 6) Slow-timeout cleanup via glm-bounded-sync (same PG semantics as canary).
+# 6) Review preparation consumes dispatch metadata and runs tests in the lane.
+review_out="$workdir/success-review.md"
+touch "$LANE_CWD/review-cwd-sentinel"
+"$review_prep" --meta "$meta" --out "$review_out" \
+  --test-cmd "test -f review-cwd-sentinel"
+test -s "$review_out"
+grep -F -- "- **cwd**: \`$LANE_CWD\`" "$review_out" >/dev/null
+grep -F -- "- **base**: \`$BASE_TIP\`" "$review_out" >/dev/null
+grep -F -- "exit=0" "$review_out" >/dev/null
+
+# 7) Slow-timeout cleanup via glm-bounded-sync (same PG semantics as canary).
 export MOCK_GLM_MODE=hang
 export MOCK_GLM_HANG_SECONDS=120
 mock_pidfile="$workdir/mock-hang.pid"
