@@ -352,7 +352,7 @@ let try_typed_residual ~filename src =
   | Error _ -> None
   | Ok syntax -> (
       match Checked.check_declarative_program syntax with
-      | Error error when String.equal error.code "CLOG-E2012" ->
+      | Error error when String.equal error.code "CLOG-E2013" ->
           Some (payment_key_hash_literal_error_outcome error)
       | Error _ -> None
       | Ok checked ->

@@ -123,7 +123,7 @@ let test_payment_key_hash_admits_exact_56_hex_quoted _ =
 let test_malformed_payment_key_hash_literal_distinct_code _ =
   let bad = String.make 55 '0' ^ "g" in
   ignore
-    (assert_code "CLOG-E2012"
+    (assert_code "CLOG-E2013"
        (Printf.sprintf
           "pred p(payment_key_hash::in) is det.\np(\"%s\").\n" bad))
 

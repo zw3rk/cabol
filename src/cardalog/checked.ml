@@ -251,7 +251,7 @@ let check_term (variables : variables) (expected : typ)
                     typ = Named "payment_key_hash";
                   },
                   variables )
-          | Error msg -> Error (make_error "CLOG-E2012" source.span msg))
+          | Error msg -> Error (make_error "CLOG-E2013" source.span msg))
       | Named _ ->
           (* Non-payment Named types keep the prior atom-only contract. *)
           type_mismatch source.span expected String
