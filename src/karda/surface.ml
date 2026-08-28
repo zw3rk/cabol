@@ -1021,6 +1021,186 @@ let compile_family_datum_bound ?(residual_mode = Backend_artifacts.Residual)
   in
   Compile.compile_from_cps config input
 
+(** Compile the FC05 two-arm redeemer-action dispatch.
+
+    The claim arm is the frozen literal policy — every authorized key signs,
+    the validity lower bound holds, the paid fold reaches its minimum — and it
+    is selected by the redeemer tag the teaching ABI gives "CLAIM" (1). The
+    cancel arm is its signer threshold alone, selected by "CANCEL" (2). Any
+    other redeemer tag, or a redeemer that is not an integer, rejects at the
+    dispatch: that is the unknown-action refusal, and it is executable rather
+    than stated. The legs are the source's own literals read by
+    {!Family_policy.recognise}; nothing is baked that the source does not say.
+
+    Composition mirrors the FC05 flagship: the context decodes once, the paid
+    fold wraps the signer legs, validity runs innermost, and the two finished
+    branches hand off to [dispatch_redeemer_int_in_context] under the shared
+    S-02 Spending gate. *)
+let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
+    ~path ~message (claim : Family_policy.action_branch)
+    (cancel : Family_policy.action_branch) : Compile.compile_outcome =
+  let fail what = invalid_arg ("karda family FC05 dispatch: " ^ what) in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  (* The selectors must state the canonical association: the teaching ABI
+     fixes CLAIM=1 and CANCEL=2, so any other literal would compile to a tag
+     the artifact never compares against a name the source never enrolled.
+     Refused at the selector's own span, which [recognise] carried for
+     exactly this. *)
+  let canonical_tag expected (branch : Family_policy.action_branch) =
+    if String.equal branch.Family_policy.tag expected then ()
+    else
+      let error : Typed.error =
+        { code = "KARD-E2217"; span = branch.Family_policy.tag_span;
+          message =
+            Printf.sprintf
+              "the FC05 action dispatch selects its first arm with \"CLAIM\" \
+               and its second with \"CANCEL\"; this selector states %S"
+              branch.Family_policy.tag }
+      in
+      raise (Invalid_argument (Typed.string_of_error error))
+  in
+  canonical_tag "CLAIM" claim;
+  canonical_tag "CANCEL" cancel;
+  let span_loc (span : Syntax.span) =
+    { Cabol_common.Ast.filename = path;
+      line_start = span.Syntax.start_pos.Syntax.line;
+      line_end = span.Syntax.end_pos.Syntax.line;
+      col_start = span.Syntax.start_pos.Syntax.column - 1;
+      col_end = span.Syntax.end_pos.Syntax.column - 1 }
+  in
+  let fuse left right =
+    let earlier = left.Family_policy.tag_span in
+    let later = right.Family_policy.tag_span in
+    let position (a : Syntax.position) (b : Syntax.position) pick =
+      if pick (a.line, a.column) (b.line, b.column) then a else b
+    in
+    { Syntax.start_pos =
+        position earlier.Syntax.start_pos later.Syntax.start_pos (fun a b -> a <= b);
+      end_pos =
+        position earlier.Syntax.end_pos later.Syntax.end_pos (fun a b -> a >= b) }
+  in
+  let site name span : Fragment.site =
+    { Fragment.stable_name = name; loc = span_loc span }
+  in
+  let line_site name : Fragment.site =
+    { Fragment.stable_name = name;
+      loc = { Cabol_common.Ast.filename = path; line_start = 1; line_end = 1;
+              col_start = 0; col_end = 0 } }
+  in
+  let claim_action_site =
+    site "claim-action-branch" claim.Family_policy.tag_span
+  in
+  let cancel_action_site =
+    site "cancel-action-branch" cancel.Family_policy.tag_span
+  in
+  let dispatch_span = fuse claim cancel in
+  let dispatch_site = site "dispatch" dispatch_span in
+  (* The decoded-context route retains a stable projection site for the
+     in-context legs; the dispatcher requires one to exist. It must be its
+     own name: the dispatch site is already "dispatch", and two generated
+     names cannot collide in one artifact. *)
+  let redeemer_projection_site = site "redeemer-projection" dispatch_span in
+  let scope = get (Fragment.scope "karda-fc05-dispatch") in
+  (* Both branches are peers in one artifact, so every generated name must be
+     distinct across them: the signer legs are namespaced per branch or the
+     fragment builder refuses the duplicate. *)
+  let signer_legs context prefix inner keys =
+    List.fold_left
+      (fun (acc, index) key ->
+        ( get
+            (Fragment.signer_present_in_context ~context
+               ~pkh:(Bytes.of_string key)
+               ~site:(line_site (Printf.sprintf "%s-signer-%d" prefix index))
+               ~reject:message ~success:acc ()),
+          index + 1 ))
+      (inner, 0) keys
+    |> fst
+  in
+  let fragment =
+    get
+      (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+         ~context_var:"ctx" ~decoder_use_site:redeemer_projection_site
+         ~stable_projection_site:(Some redeemer_projection_site) ~reject:message
+         ~body:(fun context ->
+           let claim_finish =
+             get (Fragment.unit_success ~scope ~site:(line_site "claim-finish"))
+           in
+           let validity =
+             match claim.Family_policy.deadline with
+             | None -> claim_finish
+             | Some deadline ->
+                 get
+                   (Fragment.validity_starts_at_or_after_in_context ~context
+                      ~deadline ~site:(line_site "fc05-validity") ~reject:message
+                      ~success:claim_finish)
+           in
+           let after_signers =
+             signer_legs context "fc05-claim" validity claim.Family_policy.authorized
+           in
+           let claim_branch =
+             match claim.Family_policy.paid with
+             | None -> after_signers
+             | Some (addr, need) ->
+                 get
+                   (Fragment.bounded_value_paid_to_at_least_in_context ~context
+                      ?max_outputs:None
+                      ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
+                      ~loop_site:(line_site "fc05-output-loop")
+                      ~projection_site:(line_site "fc05-output-projection")
+                      ~filter_site:(line_site "fc05-output-filter")
+                      ~sum_site:(line_site "fc05-paid-sum")
+                      ~threshold_site:(line_site "fc05-paid-enough")
+                      ~overflow_site:(line_site "fc05-output-overflow")
+                      ~reject:message
+                      ~overflow_reject:"tx.outputs length exceeds the checked bound"
+                      ~success:after_signers)
+           in
+           let cancel_finish =
+             get (Fragment.unit_success ~scope ~site:(line_site "cancel-finish"))
+           in
+           let cancel_branch =
+             signer_legs context "fc05-cancel" cancel_finish
+               cancel.Family_policy.authorized
+           in
+           Fragment.dispatch_redeemer_int_in_context ~context ~first_tag:1
+             ~first_branch_site:claim_action_site ~first_branch:claim_branch
+             ~second_tag:2 ~second_branch_site:cancel_action_site
+             ~second_branch:cancel_branch ~dispatch_site:dispatch_site
+             ~reject:message))
+  in
+  let program =
+    Cps_builder.program ~name:"karda-fc05-dispatch" ~params:[ "ctx" ]
+      ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Backend_config.default () in
+    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
+      emit_source_map = false; residual_mode = Some residual_mode }
+  in
+  let input : Backend_input.t =
+    { program; source_files = [ { path; content = None } ];
+      field_strategy = No_fields; language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Compile.compile_from_cps config input
+
+(** The [require] message of a family program, for reject strings that name
+    the policy the source stated. *)
+let family_require_message (program : Syntax.program) =
+  let rec loop = function
+    | [] -> "vault action unauthorized"
+    | statement :: rest -> (
+        match statement.Syntax.node with
+        | Syntax.Require { message; _ } -> message.Syntax.node
+        | _ -> loop rest)
+  in
+  loop program
+
 let compile_vector_sc_legs ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual)
     ?(path = "karda-surface.karda") (legs : vector_sc_legs) :
@@ -1126,6 +1306,20 @@ let compile_without_header ?(name = "Karda-surface-residual")
          Tried only when those routes decline, so FC00/FC03/FC07 keep the
          canonical lowering they already have. *)
       (match family_policy_of program with
+       | Some legs when legs.Family_policy.dispatch <> None -> (
+           (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
+              this shape alone (every other leg field is empty when the
+              dispatch is set), so this case cannot half-capture another
+              policy. The legs are the source's own literals; the selectors
+              must state CLAIM/CANCEL and the lowering refuses anything else
+              at the selector's span. *)
+           match legs.Family_policy.dispatch with
+           | Some (claim, cancel) ->
+               compile_family_fc05_dispatch ~path
+                 ~residual_mode:
+                   (Option.value ~default:Backend_artifacts.Residual residual_mode)
+                 ~message:(family_require_message program) claim cancel
+           | None -> assert false)
        | Some legs when legs.Family_policy.always ->
            (* FC00: the enrolled unconditional policy. The recogniser accepts
               [require_always_accept["..."]] only as the whole program, so
