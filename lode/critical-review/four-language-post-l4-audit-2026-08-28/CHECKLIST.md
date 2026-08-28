@@ -175,6 +175,10 @@ Status markers:
     `glm-wait`, not ZCode; ZCode PID 92126 outside boundary; log 75 bytes
     `Turn was cancelled`; tip stayed `300b8a71d`. Corrected canary wraps
     `--sync` dispatch under `timeout 1800` before any other lane starts.
+  - PasCard canary 14:54 **interrupted** (mock contamination, not infra
+    proof): stale `ZCODE_ELECTRON`/`MOCK_GLM_*` leaked mock_zcode under
+    timeout PG 30262 (PID 30305); zero-byte log; `dispatch_ec=143`; tip
+    `300b8a71d`. Canary now hard-pins real ZCode paths and refuses fixtures.
   - Re-dispatch required with glm-lane Mode A, bounded sync dispatch, nonzero
     log + tip delta or documented FAIL. Do not merge unchanged tips.
 
