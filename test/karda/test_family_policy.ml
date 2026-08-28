@@ -232,6 +232,163 @@ let test_always_accept_refuses_neighbours _ =
   | None -> assert_failure "signer only should still be recognised"
   | Some legs -> assert_bool "signer only is not always-accept" (not legs.FP.always)
 
+(** {1 The FC05 two-arm action dispatch} *)
+
+let fc05_dispatch_port =
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = \"ben\"\n\
+   selected: tx`outputs`value where matches\n\
+   paid: +/ selected\n\
+   paid_lovelace: lovelace' paid\n\
+   paid_ok: paid_lovelace >= 40\n\
+   claim_authorized: [\"ben\"]\n\
+   claim_signed: claim_authorized in tx`signatories\n\
+   claim_flags: int' claim_signed\n\
+   claim_count: +/ claim_flags\n\
+   claim_signer_ok: claim_count >= 1\n\
+   unlocked: tx`validity`from >= 1000\n\
+   claim_ok: claim_signer_ok & unlocked & paid_ok\n\
+   claim_action: redeemer`action = \"CLAIM\"\n\
+   claim_branch: claim_action & claim_ok\n\
+   cancel_authorized: [\"cust\"]\n\
+   cancel_signed: cancel_authorized in tx`signatories\n\
+   cancel_flags: int' cancel_signed\n\
+   cancel_count: +/ cancel_flags\n\
+   cancel_signer_ok: cancel_count >= 1\n\
+   cancel_action: redeemer`action = \"CANCEL\"\n\
+   cancel_branch: cancel_action & cancel_signer_ok\n\
+   authorized: claim_branch | cancel_branch\n\
+   require[\"vault action unauthorized\"] authorized\n"
+
+let test_dispatch_recognised _ =
+  match legs_of fc05_dispatch_port with
+  | None -> assert_failure "the FC05 dispatch should be recognised"
+  | Some legs -> (
+      match legs.FP.dispatch with
+      | None -> assert_failure "dispatch legs should carry the two arms"
+      | Some (claim, cancel) ->
+          assert_equal ~printer:(fun s -> s) "CLAIM" claim.FP.tag;
+          assert_equal ~printer:(fun s -> s) "CANCEL" cancel.FP.tag;
+          assert_equal ~printer:(String.concat ",") [ "ben" ]
+            claim.FP.authorized;
+          assert_equal ~printer:string_of_int 1 claim.FP.threshold;
+          assert_equal
+            ~printer:(function None -> "none" | Some d -> string_of_int d)
+            (Some 1000) claim.FP.deadline;
+          assert_equal
+            ~printer:
+              (function None -> "none" | Some (a, n) -> a ^ "," ^ string_of_int n)
+            (Some ("ben", 40)) claim.FP.paid;
+          assert_equal ~printer:(String.concat ",") [ "cust" ]
+            cancel.FP.authorized;
+          assert_equal ~printer:string_of_int 1 cancel.FP.threshold;
+          assert_equal None cancel.FP.deadline;
+          assert_equal None cancel.FP.paid;
+          (* The arms own their legs: every top-level field stays empty, so
+             the dispatched shape cannot be half-captured by the plain
+             lowerings. *)
+          assert_equal ~printer:(String.concat ",") [] legs.FP.authorized;
+          assert_equal None legs.FP.deadline;
+          assert_equal None legs.FP.paid;
+          assert_bool "not always-accept" (not legs.FP.always))
+
+(** The selector literals travel as stated — including an association the
+    lowering will refuse — so the refusal is located at the selector the
+    source wrote rather than the recogniser guessing the intent. *)
+let test_dispatch_carries_the_stated_tags _ =
+  let with_cancel_tag tag =
+    String.concat "\n"
+      [ "claim_authorized: [\"ben\"]";
+        "claim_signed: claim_authorized in tx`signatories";
+        "claim_flags: int' claim_signed";
+        "claim_count: +/ claim_flags";
+        "claim_ok: claim_count >= 1";
+        "claim_action: redeemer`action = \"CLAIM\"";
+        "claim_branch: claim_action & claim_ok";
+        "cancel_authorized: [\"cust\"]";
+        "cancel_signed: cancel_authorized in tx`signatories";
+        "cancel_flags: int' cancel_signed";
+        "cancel_count: +/ cancel_flags";
+        "cancel_ok: cancel_count >= 1";
+        "cancel_action: redeemer`action = \"" ^ tag ^ "\"";
+        "cancel_branch: cancel_action & cancel_ok";
+        "authorized: claim_branch | cancel_branch";
+        "require[\"x\"] authorized" ]
+  in
+  (match legs_of (with_cancel_tag "REFUND") with
+   | None -> assert_failure "a two-arm dispatch with any tags is recognised"
+   | Some legs -> (
+       match legs.FP.dispatch with
+       | Some (claim, cancel) ->
+           assert_equal ~printer:(fun s -> s) "CLAIM" claim.FP.tag;
+           assert_equal ~printer:(fun s -> s) "REFUND" cancel.FP.tag
+       | None -> assert_failure "dispatch legs expected"));
+  (* Same tag twice cannot select two different guards. *)
+  assert_equal None (legs_of (with_cancel_tag "CLAIM"))
+
+(** Fails closed: an arm the recogniser only partly understands rejects the
+    whole dispatch rather than being lowered with a leg dropped. *)
+let dispatch_source ~claim_guard ~cancel_guard =
+  String.concat "\n"
+    ([ "claim_authorized: [\"ben\"]";
+       "claim_signed: claim_authorized in tx`signatories";
+       "claim_flags: int' claim_signed";
+       "claim_count: +/ claim_flags";
+       "unlocked: tx`validity`from >= 1000" ]
+     @ claim_guard
+     @ [ "claim_action: redeemer`action = \"CLAIM\"";
+         "claim_branch: claim_action & claim_ok";
+         "cancel_authorized: [\"cust\"]";
+         "cancel_signed: cancel_authorized in tx`signatories";
+         "cancel_flags: int' cancel_signed";
+         "cancel_count: +/ cancel_flags" ]
+     @ cancel_guard
+     @ [ "cancel_action: redeemer`action = \"CANCEL\"";
+         "cancel_branch: cancel_action & cancel_ok";
+         "authorized: claim_branch | cancel_branch";
+         "require[\"x\"] authorized" ])
+
+let test_dispatch_unrecognised_arms_reject _ =
+  let ok_claim = [ "claim_signer_ok: claim_count >= 1"; "claim_ok: claim_signer_ok & unlocked" ] in
+  let ok_cancel = [ "cancel_ok: cancel_count >= 1" ] in
+  (* Sanity: the well-formed two-arm source IS recognised. *)
+  (match legs_of (dispatch_source ~claim_guard:ok_claim ~cancel_guard:ok_cancel) with
+   | Some legs -> assert_bool "dispatch expected" (legs.FP.dispatch <> None)
+   | None -> assert_failure "the well-formed dispatch should be recognised");
+  let refuse ~claim_guard ~cancel_guard =
+    assert_equal None
+      (legs_of (dispatch_source ~claim_guard ~cancel_guard))
+  in
+  (* A 0-of-1 threshold in an arm is a no-condition arm stated as a count —
+     the exact surrogate the enrolled policies refuse. *)
+  refuse
+    ~claim_guard:[ "claim_signer_ok: claim_count >= 0"; "claim_ok: claim_signer_ok & unlocked" ]
+    ~cancel_guard:ok_cancel;
+  refuse ~claim_guard:ok_claim ~cancel_guard:[ "cancel_ok: cancel_count >= 0" ];
+  (* A validity bound in the cancel arm: the frozen cancel is the custodian's
+     signature alone, so the extra leg refuses rather than silently drops. *)
+  refuse
+    ~claim_guard:ok_claim
+    ~cancel_guard:
+      [ "cancel_signer_ok: cancel_count >= 1";
+        "cancel_late: tx`validity`from >= 1000";
+        "cancel_ok: cancel_signer_ok & cancel_late" ];
+  (* An unrecognised conjunct in the claim arm rejects the whole dispatch. *)
+  refuse
+    ~claim_guard:
+      [ "claim_signer_ok: claim_count >= 1";
+        "claim_other: tx`validity`to >= 5";
+        "claim_ok: claim_signer_ok & claim_other" ]
+    ~cancel_guard:ok_cancel
+
+(** Undispatched shapes never grow a dispatch leg. *)
+let test_dispatch_never_leaks _ =
+  match legs_of signer_and_validity with
+  | None -> assert_failure "signer + validity should still be recognised"
+  | Some legs ->
+      assert_bool "plain shape has no dispatch" (legs.FP.dispatch = None);
+      assert_bool "plain shape is not always-accept" (not legs.FP.always)
+
 let suite =
   "karda_family_policy"
   >::: [
@@ -248,6 +405,11 @@ let suite =
          "always accept solo" >:: test_always_accept_solo;
          "always accept refuses neighbours" >::
            test_always_accept_refuses_neighbours;
+         "dispatch recognised" >:: test_dispatch_recognised;
+         "dispatch carries the stated tags" >:: test_dispatch_carries_the_stated_tags;
+         "dispatch unrecognised arms reject" >::
+           test_dispatch_unrecognised_arms_reject;
+         "dispatch never leaks" >:: test_dispatch_never_leaks;
        ]
 
 let () = run_test_tt_main suite
