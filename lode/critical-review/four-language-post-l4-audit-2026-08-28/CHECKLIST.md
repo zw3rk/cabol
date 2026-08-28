@@ -156,7 +156,7 @@ Status markers:
   expected result is joined only after execution.
   **Breaks:** incomplete vector tables and synthetic observations are invalid.
 
-- [~] **FL-W-1-08 — Repair FC00 qualification**
+- [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
   **Finding:** FL-C02
   **Work:** Replace the Karda `0-of-1` threshold surrogate with a true-to-form,
@@ -166,8 +166,10 @@ Status markers:
   and wrong-purpose contexts reject through the shared boundary; `make
   test-karda` and the family portfolio pass.
   **Breaks:** Karda FC00 source and artifact roots.
-  **Status:** GLM sync dispatched (`WO-POSTL4-KARDA-FC00.md`, log
-  `/tmp/glm-postl4-20260828-115237/karda-fc00/`).
+  **Evidence (karda worktree `a0b27b814`):** `require_always_accept` canonical
+  route; FC00 artifact 806 bytes aligned with other FEs; `make test-karda` 12/12;
+  portfolio 27/27 in `cabol-karda`. GLM log
+  `/tmp/glm-postl4-20260828-115237/karda-fc00/` exit 0. Controller merge pending.
 
 - [~] **FL-W-1-09 — Repair FC05 action semantics**
   **Owner:** all four FE lanes; controller harness/integration
