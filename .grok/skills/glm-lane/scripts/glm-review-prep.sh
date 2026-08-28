@@ -39,6 +39,7 @@ fi
 
 TIP=$(git -C "$CWD" rev-parse --short HEAD)
 BODY=$(mktemp)
+review_ec=0
 {
   echo "# GLM lane review dossier"
   echo
@@ -82,6 +83,7 @@ BODY=$(mktemp)
     (cd "$CWD" && eval "$TEST_CMD") 2>&1 | tail -40
     ec=${PIPESTATUS[0]}
     set -e
+    review_ec="$ec"
     echo '```'
     echo "exit=$ec"
   fi
@@ -104,3 +106,4 @@ else
   cat "$BODY"
 fi
 rm -f "$BODY"
+exit "$review_ec"

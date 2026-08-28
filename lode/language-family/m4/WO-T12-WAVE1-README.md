@@ -26,7 +26,11 @@
 Copy WO to `$LOGDIR/WO.md` then:
 
 ```bash
-$skill/scripts/glm-dispatch.sh --cwd "$WT" --lane "$LANE" --wo "$LOGDIR/WO.md" --logdir "$LOGDIR"
+source "$skill/scripts/glm-bounded-sync.sh"
+glm_bounded_start 1800 "$skill/scripts/glm-dispatch.sh" \
+  --cwd "$WT" --lane "$LANE" --wo "$LOGDIR/WO.md" \
+  --logdir "$LOGDIR" --sync
+glm_bounded_wait
 ```
 
 Prefer **GLM 5.2**; record model in review dossier.

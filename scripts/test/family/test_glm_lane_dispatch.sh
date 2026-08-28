@@ -135,19 +135,18 @@ set -e
 test "$ec" -eq 2
 assert_contains "$out" "zero-byte log" "sync zero-byte"
 
-# 4) Async completed zero-byte log fails glm-wait.
+# 4) Unsafe asynchronous dispatch is retired.
 export MOCK_GLM_MODE=zero
 LOGDIR="$workdir/async-zero"
 mkdir -p "$LOGDIR"
-"$dispatch" --cwd "$LANE_CWD" --lane asynczero --prompt "probe" --logdir "$LOGDIR" >/dev/null
-meta="$LOGDIR/asynczero.meta.env"
-test -f "$meta"
 set +e
-out="$("$wait_sh" --meta "$meta" --timeout 60 --poll 1 2>&1)"
+out="$("$dispatch" --cwd "$LANE_CWD" --lane asynczero --prompt "probe" \
+  --logdir "$LOGDIR" 2>&1)"
 ec=$?
 set -e
 test "$ec" -eq 2
-assert_contains "$out" "zero-byte GLM log" "async zero-byte wait"
+assert_contains "$out" "async mode retired" "async retirement"
+test ! -e "$LOGDIR/asynczero.pid"
 
 # 5) Nonzero-log success preserves exit=0 and tip metadata.
 export MOCK_GLM_MODE=commit
@@ -178,6 +177,14 @@ test -s "$review_out"
 grep -F -- "- **cwd**: \`$LANE_CWD\`" "$review_out" >/dev/null
 grep -F -- "- **base**: \`$BASE_TIP\`" "$review_out" >/dev/null
 grep -F -- "exit=0" "$review_out" >/dev/null
+
+review_fail_out="$workdir/failed-review.md"
+set +e
+"$review_prep" --meta "$meta" --out "$review_fail_out" --test-cmd "false"
+ec=$?
+set -e
+test "$ec" -eq 1
+grep -F -- "exit=1" "$review_fail_out" >/dev/null
 
 # 7) Slow-timeout cleanup via glm-bounded-sync (same PG semantics as canary).
 export MOCK_GLM_MODE=hang

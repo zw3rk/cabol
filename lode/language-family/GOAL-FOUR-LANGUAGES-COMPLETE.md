@@ -90,7 +90,7 @@ Coordinator (Grok main, …/cabol)
 | Role | Tooling |
 |------|---------|
 | Coordinator | `spawn_subagent` ×4 with `cwd` = worktree; merges; substrate |
-| Middle-manager | `glm-dispatch.sh` → `glm-wait.sh` → `glm-review-prep.sh` + `make test-<lane>` |
+| Middle-manager | bounded `glm-dispatch.sh --sync` → PG reap → `glm-review-prep.sh` + `make test-<lane>` |
 | GLM | Headless `zcode.cjs --cwd <worktree> --mode yolo [--attach WO]` |
 
 ### Hard process law

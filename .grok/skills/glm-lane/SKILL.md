@@ -41,8 +41,9 @@ Scripts:
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/glm-dispatch.sh` | Start one GLM job (async default; `--sync` optional) |
-| `scripts/glm-wait.sh` | Wait on pid/meta; show commits + log tail |
+| `scripts/glm-dispatch.sh` | Run one GLM job synchronously inside a bounded process group |
+| `scripts/glm-bounded-sync.sh` | Own timeout, process group, TERM/KILL escalation, and reaping |
+| `scripts/glm-wait.sh` | Retired; fails with migration guidance |
 | `scripts/glm-status.sh` | Poll one logdir or meta |
 | `scripts/glm-review-prep.sh` | Build review dossier + optional test run |
 
@@ -84,8 +85,8 @@ prompt: |
 
   For each WO:
     1. Write WO file under cwd if needed (e.g. .glm-wo/WO-….md)
-    2. Dispatch GLM via scripts/glm-dispatch.sh
-    3. Wait via scripts/glm-wait.sh
+    2. Dispatch GLM via scripts/glm-bounded-sync.sh + glm-dispatch.sh --sync
+    3. Wait via glm_bounded_wait
     4. Review via scripts/glm-review-prep.sh + make test
     5. On FAIL: one repair WO then re-dispatch (max 2 repair rounds)
     6. On PASS: stop implementing; report to coordinator
@@ -123,34 +124,41 @@ mkdir -p "$logdir" .glm-wo
 
 Write `.glm-wo/WO-<slice>.md` from the template. Keep acceptance testable and non-goals explicit.
 
-### B3 — Dispatch GLM (async)
+### B3 — Dispatch GLM in a bounded synchronous process group
 
 ```bash
 skill_dir="${GLM_LANE_SKILL_DIR:-$HOME/.grok/skills/glm-lane}"
-"$skill_dir/scripts/glm-dispatch.sh" \
+source "$skill_dir/scripts/glm-bounded-sync.sh"
+glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
   --cwd "$cwd" \
   --lane "$lane" \
   --wo "$cwd/.glm-wo/WO-<slice>.md" \
-  --logdir "$logdir"
+  --logdir "$logdir" \
+  --sync
 ```
 
-Capture printed `meta=` path (also `$logdir/<lane>.meta.env`).
+The dispatch metadata is `$logdir/<lane>.meta.env`.
 
 Optional short prompt override only when no WO file:
 
 ```bash
 "$skill_dir/scripts/glm-dispatch.sh" \
-  --cwd "$cwd" --lane "$lane" --logdir "$logdir" \
+  --cwd "$cwd" --lane "$lane" --logdir "$logdir" --sync \
   --prompt "GLM lane $lane: … ACL … make test-… green; commit; exit."
 ```
 
 ### B4 — Wait
 
 ```bash
-"$skill_dir/scripts/glm-wait.sh" \
-  --meta "$logdir/${lane}.meta.env" \
-  --timeout 1800 \
-  --poll 20
+set +e
+glm_bounded_wait
+dispatch_ec=$?
+set -e
+case "$dispatch_ec" in
+  0) ;;
+  124|137) echo "bounded GLM timeout" >&2; exit "$dispatch_ec" ;;
+  *) echo "GLM dispatch failed: $dispatch_ec" >&2; exit "$dispatch_ec" ;;
+esac
 ```
 
 On **timeout (124)** or empty tip delta: read log tail; if HTTP 524 / hang, **shorten WO** and re-dispatch once. Do not thrash.
@@ -230,9 +238,11 @@ Project helpers (optional): `lode/language-family/m4/scripts/dispatch-programme-
 ```bash
 skill_dir=$HOME/.grok/skills/glm-lane
 # dispatch
-$skill_dir/scripts/glm-dispatch.sh --cwd "$WT" --lane pascard --wo "$WT/.glm-wo/WO.md" --logdir "$LOGDIR"
-# wait
-$skill_dir/scripts/glm-wait.sh --meta "$LOGDIR/pascard.meta.env" --timeout 1800
+source "$skill_dir/scripts/glm-bounded-sync.sh"
+glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
+  --cwd "$WT" --lane pascard --wo "$WT/.glm-wo/WO.md" \
+  --logdir "$LOGDIR" --sync
+glm_bounded_wait
 # review dossier + tests
 $skill_dir/scripts/glm-review-prep.sh --cwd "$WT" --base "$BASE" --log "$LOGDIR/pascard.log" \
   --test-cmd "make test-pascard" --out "$LOGDIR/pascard-review.md"

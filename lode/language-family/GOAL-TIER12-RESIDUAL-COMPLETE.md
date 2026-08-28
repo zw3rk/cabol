@@ -111,7 +111,7 @@ to a different implementer without noting it in `TIER12-RESIDUAL-STATUS.md`.
 | Role | Tooling |
 |------|---------|
 | Coordinator | `spawn_subagent` ×4, `cwd` = worktree; substrate; merges; status |
-| Middle-manager | `glm-dispatch.sh` → `glm-wait.sh` → `glm-review-prep.sh` + `make test-<lane>` |
+| Middle-manager | bounded `glm-dispatch.sh --sync` → PG reap → `glm-review-prep.sh` + `make test-<lane>` |
 | GLM 5.2 | Heavy edit/test/commit **only** under ACL |
 
 ### Hard process law

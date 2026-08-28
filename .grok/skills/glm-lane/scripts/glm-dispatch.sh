@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Dispatch one headless GLM (zcode) job in an isolated cwd.
 # Usage:
-#   glm-dispatch.sh --cwd DIR --lane NAME --wo PATH [--logdir DIR] [--sync]
-#   glm-dispatch.sh --cwd DIR --lane NAME --prompt "..." [--logdir DIR]
+#   glm-dispatch.sh --cwd DIR --lane NAME --wo PATH [--logdir DIR] --sync
+#   glm-dispatch.sh --cwd DIR --lane NAME --prompt "..." [--logdir DIR] --sync
 #
 # Env overrides:
 #   ZCODE_ELECTRON  ZCODE_CJS  GLM_MODE (default yolo)
@@ -35,6 +35,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ "$SYNC" -ne 1 ]]; then
+  echo "async mode retired: run --sync under glm-bounded-sync.sh" >&2
+  exit 2
+fi
+
 [[ -n "$CWD" && -d "$CWD" ]] || { echo "need --cwd existing dir" >&2; exit 2; }
 [[ -n "$LANE" ]] || LANE="$(basename "$CWD")"
 [[ -x "$ZAPP" && -f "$ZJS" ]] || {
@@ -47,7 +52,6 @@ if [[ -z "$LOGDIR" ]]; then
 fi
 mkdir -p "$LOGDIR"
 LOG="$LOGDIR/${LANE}.log"
-PIDF="$LOGDIR/${LANE}.pid"
 META="$LOGDIR/${LANE}.meta.env"
 
 BASE_TIP=$(git -C "$CWD" rev-parse --short HEAD 2>/dev/null || echo "nogit")
@@ -75,7 +79,6 @@ fi
   echo "BASE_TIP=$BASE_TIP"
   echo "WO=${WO:-}"
   echo "LOG=$LOG"
-  echo "PIDF=$PIDF"
   echo "DISPATCHED_AT=$(date -u +%Y-%m-%dT%H:%MZ)"
 } >"$META"
 
@@ -96,24 +99,17 @@ run_glm() {
   fi
 }
 
-if [[ "$SYNC" -eq 1 ]]; then
-  set +e
-  run_glm >"$LOG" 2>&1
-  ec=$?
-  set -e
-  echo "EXIT=$ec" >>"$META"
-  TIP=$(git -C "$CWD" rev-parse --short HEAD 2>/dev/null || echo "nogit")
-  echo "END_TIP=$TIP" >>"$META"
-  log_bytes=$(wc -c <"$LOG" | tr -d ' ')
-  if [[ "$log_bytes" -eq 0 ]]; then
-    echo "sync fail lane=$LANE zero-byte log (GLM produced no output)" >&2
-    exit 2
-  fi
-  echo "sync done lane=$LANE exit=$ec tip=$TIP log_bytes=$log_bytes log=$LOG"
-  exit "$ec"
+set +e
+run_glm >"$LOG" 2>&1
+ec=$?
+set -e
+echo "EXIT=$ec" >>"$META"
+TIP=$(git -C "$CWD" rev-parse --short HEAD 2>/dev/null || echo "nogit")
+echo "END_TIP=$TIP" >>"$META"
+log_bytes=$(wc -c <"$LOG" | tr -d ' ')
+if [[ "$log_bytes" -eq 0 ]]; then
+  echo "sync fail lane=$LANE zero-byte log (GLM produced no output)" >&2
+  exit 2
 fi
-
-run_glm >>"$LOG" 2>&1 &
-echo $! >"$PIDF"
-echo "PID=$(cat "$PIDF")" >>"$META"
-echo "started lane=$LANE pid=$(cat "$PIDF") cwd=$CWD base=$BASE_TIP log=$LOG meta=$META"
+echo "sync done lane=$LANE exit=$ec tip=$TIP log_bytes=$log_bytes log=$LOG"
+exit "$ec"

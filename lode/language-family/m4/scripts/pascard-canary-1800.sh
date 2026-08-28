@@ -171,11 +171,20 @@ fi
 } | tee -a "$coord_log"
 
 if [[ "$verdict" == "PASS-CANDIDATE" ]]; then
+  review_ec=0
+  set +e
   "$review" --meta "$meta" --out "$logdir/pascard-review.md" \
-    --test-cmd "make test-pascard" 2>&1 | tee -a "$coord_log" || true
+    --test-cmd "make test-pascard" 2>&1 | tee -a "$coord_log"
+  review_ec=${PIPESTATUS[0]}
+  set -e
+  if [[ "$review_ec" -ne 0 ]]; then
+    echo "REVIEW-VERDICT=FAIL test exit $review_ec" | tee -a "$coord_log"
+    exit 2
+  fi
+  echo "REVIEW-VERDICT=PENDING middle-manager review required" | tee -a "$coord_log"
+  exit 3
 fi
 
 if [[ "$verdict" == "FAIL" ]]; then
   exit 2
 fi
-exit 0
