@@ -333,16 +333,25 @@ class CensusTests(unittest.TestCase):
             {"x": 1, "l4_facts": {"new": True}})
         with self.assertRaises(ValueError):
             law.loads_strict_json('{"l4_facts":1,"l4_facts":2}', "TEST")
+        karda_evidence = {
+            "source_root": "s", "policy_root": "p", "vector_root": "v",
+            "review_verdict": "PASS", "reviewer": "independent", "source_bytes": [],
+            "parser_located": True, "checker_located": True, "artifact_digest": "a",
+            "adapter_root": "d",
+            "results": [{"id": "x", "observed": True, "expected": True,
+                         "artifact_digest": "a"}],
+            "l4_facts": None,
+        }
         level, reason = law.derive_level(
             {"policy": "FC00", "language": "Karda", "variant": "always-accept"},
-            [], dict(evidence, l4_facts=None, semantic_results=[], abi_results=[]),
+            [], karda_evidence,
             {("FC00", "Karda", "always-accept"): root},
             [{"id": "x", "observed": True, "expected": True,
               "artifact_digest": "a"}],
             declared_variant="always-accept",
             semantic_variant="always-accept")
         self.assertEqual(level, "L2")
-        self.assertIn("semantic", reason)
+        self.assertEqual(reason, "semantic execution missing")
         manifest_path = law.MANIFEST
         original = manifest_path.read_bytes()
         try:
@@ -387,6 +396,84 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(claim_ids & refund_ids, set())
         self.assertEqual(law.semantic_variant_for("FC01", "claim"), "vesting-claim")
         self.assertEqual(law.semantic_variant_for("FC01", "refund"), "vesting-refund")
+
+    def test_semantic_abi_promotion_mutants(self):
+        """Each conjunct in derive_level must fail with a distinct reason."""
+        root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
+                "artifact_digest": "a", "adapter_root": "d"}
+        implementation = {"policy": "FC00", "language": "PasCard",
+                          "variant": "always-accept"}
+        accepted = {("FC00", "PasCard", "always-accept"): root}
+        vectors = [{"id": "signed-late-paid", "observed": True,
+                      "expected": True, "artifact_digest": "a"}]
+        required = [{"id": "signed-late-paid"}]
+        semantic, abi = self._semantic_abi("FC00", "always-accept")
+        base = {
+            "source_root": "s", "policy_root": "p", "vector_root": "v",
+            "review_verdict": "PASS", "reviewer": "independent",
+            "source_bytes": [], "parser_located": True, "checker_located": True,
+            "artifact_digest": "a", "adapter_root": "d", "results": vectors,
+        }
+
+        level, reason = law.derive_level(
+            implementation, [], base, accepted, required,
+            declared_variant="always-accept", semantic_variant="always-accept")
+        self.assertEqual((level, reason), ("L2", "semantic execution missing"))
+
+        level, reason = law.derive_level(
+            implementation, [], dict(base, semantic_results=[], abi_results=[]),
+            accepted, required,
+            declared_variant="always-accept", semantic_variant="always-accept")
+        self.assertEqual((level, reason), ("L2", "semantic case set incomplete"))
+
+        partial = semantic[:1]
+        level, reason = law.derive_level(
+            implementation, [], dict(base, semantic_results=partial, abi_results=abi),
+            accepted, required,
+            declared_variant="always-accept", semantic_variant="always-accept")
+        self.assertEqual((level, reason), ("L2", "semantic case set incomplete"))
+
+        wrong_sem = copy.deepcopy(semantic)
+        wrong_sem[0] = dict(wrong_sem[0], observed=not wrong_sem[0]["observed"])
+        level, reason = law.derive_level(
+            implementation, [], dict(base, semantic_results=wrong_sem, abi_results=abi),
+            accepted, required,
+            declared_variant="always-accept", semantic_variant="always-accept")
+        self.assertEqual(level, "L2")
+        self.assertTrue(reason.startswith("semantic outcome mismatch ("))
+
+        level, reason = law.derive_level(
+            implementation, [], dict(base, semantic_results=semantic),
+            accepted, required,
+            declared_variant="always-accept", semantic_variant="always-accept")
+        self.assertEqual((level, reason), ("L2", "abi execution missing"))
+
+        wrong_abi = copy.deepcopy(abi)
+        wrong_abi[0] = dict(wrong_abi[0], observed=True)
+        level, reason = law.derive_level(
+            implementation, [], dict(base, semantic_results=semantic,
+                                     abi_results=wrong_abi),
+            accepted, required,
+            declared_variant="always-accept", semantic_variant="always-accept")
+        self.assertEqual(level, "L2")
+        self.assertTrue(reason.startswith("abi outcome mismatch ("))
+
+    def test_live_fe_semantic_gaps_stay_demoted(self):
+        """Executed FE gaps on FC01/FC02/FC07 must not be relabelled as L3."""
+        manifest = json.loads(law.MANIFEST.read_text())
+        rows, _ = law.promotion_rows(manifest)
+        for policy in ("FC01", "FC02", "FC07"):
+            policy_rows = [row for row in rows if row[0] == policy]
+            self.assertTrue(policy_rows, f"missing promotion rows for {policy}")
+            for row in policy_rows:
+                self.assertNotEqual(row[4], "L3",
+                                    f"{row} must not paper over FE semantic gaps")
+                self.assertNotEqual(row[4], "L4", f"{row} must not reach L4")
+            mismatches = [row for row in policy_rows
+                          if row[4] == "L2"
+                          and row[5].startswith("semantic outcome mismatch")]
+            self.assertEqual(len(mismatches), len(policy_rows),
+                             f"{policy} rows should demote on semantic mismatch")
 
     def test_completeness_honest_demotion(self):
         result = self.run_cli("--completeness")

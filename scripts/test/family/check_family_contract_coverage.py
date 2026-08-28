@@ -1691,8 +1691,49 @@ def self_test():
                                   {"new": 2})
     assert merged == {"reviewer": "x", "l4_facts": {"new": 2}}
     assert merge_l4_facts_field(merged, {"new": 2}) == merged
+    self_test_semantic_mutants()
     self_test_promotion()
     print("family contract coverage self-tests: PASS"); return 0
+
+
+def self_test_semantic_mutants():
+    """Killed mutants must hit distinct semantic/ABI conjuncts, not a substring."""
+    root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
+            "artifact_digest": "a", "adapter_root": "d"}
+    implementation = {"policy": "FC00", "language": "Karda", "variant": "always-accept"}
+    accepted = {("FC00", "Karda", "always-accept"): root}
+    vectors = [{"id": "signed-late-paid", "observed": True,
+                "expected": True, "artifact_digest": "a"}]
+    required = [{"id": "signed-late-paid"}]
+    sem_ids = required_semantic_ids("FC00", "always-accept")
+    abi_ids = required_abi_ids("always-accept")
+    expectations = expected_semantic_outcomes()
+    semantic = [{"id": sid,
+                 "observed": expectations[sid] == "success-unit",
+                 "artifact_digest": "a", "input_sha256": "0" * 64}
+                for sid in sem_ids]
+    abi = [{"id": aid, "observed": False,
+            "artifact_digest": "a", "input_sha256": "0" * 64}
+           for aid in abi_ids]
+    base = {"source_root": "s", "policy_root": "p", "vector_root": "v",
+            "review_verdict": "PASS", "reviewer": "independent", "source_bytes": [],
+            "parser_located": True, "checker_located": True, "artifact_digest": "a",
+            "adapter_root": "d", "results": vectors, "l4_facts": None}
+    level, reason = derive_level(
+        implementation, [], base, accepted, required,
+        declared_variant="always-accept", semantic_variant="always-accept")
+    assert (level, reason) == ("L2", "semantic execution missing")
+    level, reason = derive_level(
+        implementation, [], dict(base, semantic_results=[], abi_results=[]),
+        accepted, required,
+        declared_variant="always-accept", semantic_variant="always-accept")
+    assert (level, reason) == ("L2", "semantic case set incomplete")
+    wrong = [dict(semantic[0], observed=not semantic[0]["observed"])] + semantic[1:]
+    level, reason = derive_level(
+        implementation, [], dict(base, semantic_results=wrong, abi_results=abi),
+        accepted, required,
+        declared_variant="always-accept", semantic_variant="always-accept")
+    assert level == "L2" and reason.startswith("semantic outcome mismatch (")
 
 
 def self_test_promotion():
