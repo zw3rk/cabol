@@ -5,7 +5,7 @@
 **Branch:** `family/pascard-dev`
 **ACL (write only):** `src/pascard/`, `test/pascard/`, `examples/pascard/`, `examples/family/contracts/FC00-always-accept/pascard/`, `examples/family/contracts/FC01-vesting/pascard/`, `examples/family/contracts/FC02-hello-owner/pascard/`, `examples/family/contracts/FC07-gift-simple/pascard/`
 **Test target:** `make test-pascard`; `make test-family-portfolio` (FC00/01/02/07 cells)
-**Controller baseline:** `7d4660e2020b791b9c9b89b8fcb673738e7b5bf6`
+**Controller baseline:** `2acde049cfa6ef949957f4fdb2109bd9ad653d4d`
 
 ## Goal
 
