@@ -427,7 +427,11 @@ let eval a ctx =
   Cabol_backend.Eval_reference.evaluate_validator_with_data a ctx
 
 (** The shipped FC04 source must actually decide on chain: accept the one-shot
-    transaction and reject each way it can fail. Compiling is not evidence. *)
+    transaction and reject each way it can fail. Compiling is not evidence.
+
+    Authority TxId is the exact 64×'1' hex literal (decoded to 32 bytes);
+    index is 0. Mint half remains the recognised quantity-sum proxy — see the
+    port header verified blocker for ScriptInfo-policy selection. *)
 let test_fc04_source_semantics _ =
   let path =
     Filename.concat project_root
@@ -435,8 +439,15 @@ let test_fc04_source_semantics _ =
   in
   skip_if (not (Sys.file_exists path)) "FC04 karda source absent";
   let a = artifacts_of "FC04" (read_text path) in
+  let authority_txid =
+    match
+      Cabol_backend.Residual_line_dsl.decode_hex (String.make 64 '1')
+    with
+    | Some bytes -> Bytes.to_string bytes
+    | None -> assert_failure "authority TxId hex"
+  in
   let good = [ ("pol", [ ("nft", 1) ]) ] in
-  let authority = [ ("other-tx", 0); ("auth-tx", 1) ] in
+  let authority = [ ("other-tx", 0); (authority_txid, 0) ] in
   let ctx ~entries ~input_refs = mint_ctx ~policy:"pol" ~entries ~input_refs in
   assert_bool "FC04 accepts the one-shot mint"
     (Cabol_backend.Eval_reference.is_unit_success
@@ -449,8 +460,9 @@ let test_fc04_source_semantics _ =
         ^ Cabol_backend.Eval_reference.string_of_outcome outcome)
         (Cabol_backend.Eval_reference.is_failure outcome))
     [ ("authority absent", good, [ ("other-tx", 0) ]);
-      ("authority wrong index", good, [ ("auth-tx", 2) ]);
-      ("authority spent twice", good, [ ("auth-tx", 1); ("auth-tx", 1) ]);
+      ("authority wrong index", good, [ (authority_txid, 1) ]);
+      ("authority spent twice", good,
+       [ (authority_txid, 0); (authority_txid, 0) ]);
       ("two token names", [ ("pol", [ ("nft", 1); ("x", 1) ]) ], authority);
       ("quantity two", [ ("pol", [ ("nft", 2) ]) ], authority);
       ("wrong policy", [ ("nope", [ ("nft", 1) ]) ], authority) ];

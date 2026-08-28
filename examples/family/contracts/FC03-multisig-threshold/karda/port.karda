@@ -1,6 +1,9 @@
 % FC03 multisig threshold — canonical Karda array syntax.
 %
 % Policy: at least 2 of the three authorized keys a1, a2, a3 must have signed.
+% Exact 56-hex payment-key-hash literals decode to 28 bytes on the public
+% located route before residual lowering (no label hashing, no ASCII teaching
+% constants as qualifying keys).
 %
 % This port is written in canonical Karda rather than the vector-leg form
 % `SIGNER-COUNT 2 OF "a1" "a2" "a3"`, and the difference matters for
@@ -22,7 +25,7 @@
 % optimised the way the residual leg builder is. The goal puts qualification
 % before optimisation, so the route is chosen first and the size recorded.
 
-authorized: ["a1"; "a2"; "a3"]
+authorized: ["070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"; "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"; "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"]
 signed: authorized in tx`signatories
 flags: int' signed
 count: +/ flags

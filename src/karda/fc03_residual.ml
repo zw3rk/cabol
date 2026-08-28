@@ -41,15 +41,22 @@ let static_shape element axis maximum =
 
 let checked_string = function
   | { T.form = T.Checked_string_literal value;
-      typ = T.Scalar T.String; _ } -> Some value
+      typ = T.Scalar T.String; source; _ } ->
+      Some (value, source.S.span)
   | _ -> None
 
-let rec checked_strings = function
-  | [] -> Some []
-  | value :: rest ->
-      (match checked_string value, checked_strings rest with
-       | Some value, Some rest -> Some (value :: rest)
-       | None, _ | _, None -> None)
+let rec checked_authorized_strings = function
+  | [] -> Ok []
+  | value :: rest -> (
+      match checked_string value with
+      | None -> Error `Not_strings
+      | Some (raw, span) -> (
+          match Hex_literal.decode_payment_key_hash ~span raw with
+          | Error err -> Error (`Decode err)
+          | Ok decoded -> (
+              match checked_authorized_strings rest with
+              | Error _ as e -> e
+              | Ok rest -> Ok (decoded :: rest))))
 
 let checked_integer = function
   | { T.form = T.Checked_integer_literal value;
@@ -206,13 +213,17 @@ let extract ?(guard_id = "fc03-signers")
                   { T.axis = T.Declared_row "authorized";
                     bound = T.Static maximum }) ->
                  (match checked.form with
-                  | T.Checked_array_literal values ->
-                      (match checked_strings values with
-                       | Some values ->
-                           if Z.equal maximum (Z.of_int (List.length values))
-                           then Ok (values, maximum)
-                           else reject body "authorized static bound is not cardinality"
-                       | None -> reject body "authorized must contain only strings")
+                  | T.Checked_array_literal values -> (
+                      match checked_authorized_strings values with
+                      | Error `Not_strings ->
+                          reject body "authorized must contain only strings"
+                      | Error (`Decode err) -> Error err
+                      | Ok values ->
+                          if Z.equal maximum (Z.of_int (List.length values))
+                          then Ok (values, maximum)
+                          else
+                            reject body
+                              "authorized static bound is not cardinality")
                   | _ -> reject body "authorized must be a literal array")
              | _ -> reject body "authorized has the wrong constant type")
       in

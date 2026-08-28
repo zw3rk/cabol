@@ -63,7 +63,7 @@ type legs = {
       (** FC06 leg: [sha256' redeemer.message = "<hex>"].  The literal is
           paired with its source span so a malformed digest is a located
           diagnostic, never a host [Failure] out of the hex decoder. *)
-  authority : (string * int) option;
+  authority : (string * int * S.span) option;
   mints_one : bool;
   paid : (string * int) option;
   always : bool;
@@ -464,7 +464,8 @@ let recognise (program : S.program) : legs option =
                       else other := true)
               | S.Reduction (S.Any, operand) -> (
                   match authority_spent env fuel operand with
-                  | Some found when !authority = None -> authority := Some found
+                  | Some (t, i) when !authority = None ->
+                      authority := Some (t, i, span)
                   | _ -> other := true)
               | _ -> other := true)
             parts;

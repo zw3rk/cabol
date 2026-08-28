@@ -41,8 +41,9 @@ type legs = {
       (** [sha256' redeemer.message = "hex"] -- paired with the span of the
           conjunct that stated it, so a malformed digest is reported where it
           was written. *)
-  authority : (string * int) option;
-      (** [|/ (tx.inputs.txid = t & tx.inputs.index = i)] *)
+  authority : (string * int * Syntax.span) option;
+      (** [|/ (tx.inputs.txid = t & tx.inputs.index = i)] with the txid
+          literal span for exact 64-hex decode diagnostics. *)
   mints_one : bool;  (** [(+/ tx.mint.quantity) = 1] *)
   paid : (string * int) option;
       (** address-filtered output lovelace sum ≥ need — the FC01/FC05 paid fold

@@ -1,23 +1,25 @@
 % FC04 one-shot NFT mint — canonical Karda array syntax.
 %
-% Policy: exactly one token is minted under the policy, AND the authority
-% reference (auth-tx, 1) is spent — which is what makes the mint one-shot.
+% Policy intent: exactly one token minted under the *current* Minting
+% ScriptInfo policy, AND the authority TxOutRef
+% (1111…1 × 64 hex → 32 bytes, index 0) is spent exactly once.
 %
-% The authority check is ONE element-wise conjunction reduced with |/, not two
-% separate matches: `tx`inputs`txid = "auth-tx"` and `tx`inputs`index = 1`
-% matched independently would be satisfied by two different inputs, which is
-% weaker than the leg this compiles to. A source must not say less than its
-% artifact enforces.
+% VERIFIED BLOCKER (WO-FC03-FC04-KARDA §4): normal typed Karda cannot express
+% mint-by-ScriptInfo-policy selection. The typed schema exposes only
+% `tx.mint.quantity` (Asset axis); there is no mint.policy / token-name
+% projection and Mask_where is Output-only. This port therefore still states
+% the recognised proxy `(+/ tx.mint.quantity) = 1`, which the family_policy
+% route lowers through the shared ScriptInfo-dynamic residual. That proxy
+% cannot qualify L2 exact bindings. Do not invent an FC04 recognizer or
+% hardcode a policy digest to fake green.
 %
-% Inputs are split into txid and index components, mirroring how tx.outputs is
-% split into address and value: filter on one, read the other. A TxOutRef is a
-% pair, so two parallel vectors rather than a stringly-typed "txid#index".
-%
-% This is a MINTING validator, so it carries the Minting purpose gate rather
-% than the Spending one.
+% Authority half: exact 64-hex TxId + index 0; the OR-any `|/` shape is what
+% family_policy currently recognises for the residual authority leg (which
+% itself enforces count == 1). A source spelling of count == 1 via int'/+/
+% is expressible in typed Karda but is not yet the recognised family shape.
 
-by_txid: tx`inputs`txid = "auth-tx"
-by_index: tx`inputs`index = 1
+by_txid: tx`inputs`txid = "1111111111111111111111111111111111111111111111111111111111111111"
+by_index: tx`inputs`index = 0
 authority: by_txid & by_index
 spent: |/ authority
 minted: +/ tx`mint`quantity

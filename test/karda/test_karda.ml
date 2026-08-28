@@ -6248,7 +6248,7 @@ let test_k1c_public_fc03_matches_direct_live _ =
   let direct_plan =
     match
       Fc03_live.lower_source ~path:public_fc03_path
-        ~guard_id:public_fc03_guard_id
+        ~guard_id:public_fc03_guard_id ~maximum:public_fc03_maximum
         public_fc03_source
     with
     | Ok plan -> plan
@@ -6332,9 +6332,11 @@ let test_k1c_public_fc03_live_context_and_evidence _ =
       ("one authorized signer", [ "alice" ], false);
       ("duplicate alice", [ "alice"; "alice" ], false);
       ("bob unrelated carol", [ "bob"; "unrelated"; "carol" ], true);
+      (* Public FC03 binds max_signatories=8; a ninth runtime signer fails
+         closed rather than accepting past the checked bound. *)
       ("ninth runtime signer",
        [ "alice"; "bob"; "carol"; "other-0"; "other-1"; "other-2";
-         "other-3"; "other-4"; "other-5" ], true) ]
+         "other-3"; "other-4"; "other-5" ], false) ]
   in
   List.iter
     (fun (label, signers, expected_accept) ->

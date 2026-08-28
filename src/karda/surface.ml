@@ -736,8 +736,16 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
   | Vec_valid deadline ->
       Residual_sc_pred.compile_validity_lower_ok ~residual_mode ~deadline ()
   | Vec_signer_count { threshold; authorized } ->
-      Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
-        ~threshold ()
+      let span : Syntax.span =
+        { start_pos = { line = 1; column = 1 };
+          end_pos = { line = 1; column = 1 } }
+      in
+      (match Hex_literal.decode_payment_key_hash_list ~span authorized with
+       | Error error ->
+           raise (Invalid_argument (Typed.string_of_error error))
+       | Ok authorized ->
+           Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
+             ~threshold ())
 
 module Fragment = Cabol_backend.Residual_sc_fragment
 
@@ -779,6 +787,15 @@ let compile_minting_legs ~path ~residual_mode (legs : vector_sc_legs) :
     match legs.authority with
     | None -> inner
     | Some (line, _, tx_id, index) ->
+        let span : Syntax.span =
+          { start_pos = { line; column = 1 };
+            end_pos = { line; column = 1 } }
+        in
+        let tx_id =
+          match Hex_literal.decode_txid ~span tx_id with
+          | Ok decoded -> decoded
+          | Error error -> fail (Typed.string_of_error error)
+        in
         get
           (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
              ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
@@ -1021,6 +1038,15 @@ let compile_family_datum_bound ?(residual_mode = Backend_artifacts.Residual)
   in
   Compile.compile_from_cps config input
 
+let decode_authorized_keys (keys : string list) =
+  let span : Syntax.span =
+    { start_pos = { line = 1; column = 1 };
+      end_pos = { line = 1; column = 1 } }
+  in
+  match Hex_literal.decode_payment_key_hash_list ~span keys with
+  | Error error -> raise (Invalid_argument (Typed.string_of_error error))
+  | Ok decoded -> decoded
+
 (** Compile the FC05 two-arm redeemer-action dispatch.
 
     The claim arm is the frozen literal policy — every authorized key signs,
@@ -1138,7 +1164,8 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
                       ~success:claim_finish)
            in
            let after_signers =
-             signer_legs context "fc05-claim" validity claim.Family_policy.authorized
+             signer_legs context "fc05-claim" validity
+               (decode_authorized_keys claim.Family_policy.authorized)
            in
            let claim_branch =
              match claim.Family_policy.paid with
@@ -1163,7 +1190,7 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
            in
            let cancel_branch =
              signer_legs context "fc05-cancel" cancel_finish
-               cancel.Family_policy.authorized
+               (decode_authorized_keys cancel.Family_policy.authorized)
            in
            Fragment.dispatch_redeemer_int_in_context ~context ~first_tag:1
              ~first_branch_site:claim_action_site ~first_branch:claim_branch
@@ -1341,12 +1368,28 @@ let compile_without_header ?(name = "Karda-surface-residual")
        | Some legs when legs.Family_policy.authority <> None
                         || legs.Family_policy.mints_one ->
            (* FC04: a MINTING validator, so it carries the Minting purpose
-              gate rather than the Spending one. *)
+              gate rather than the Spending one.
+
+              Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
+              exposes [tx.mint.quantity]; there is no general typed projection
+              for mint policy / token-name / ScriptInfo CurrencySymbol, and
+              [Mask_where] is Output-only. This route still lowers via the
+              shared ScriptInfo-dynamic residual for the recognised proxy
+              shape — it does not qualify L2 exact mint-by-current-policy. *)
+           let authority =
+             match legs.Family_policy.authority with
+             | None -> None
+             | Some (tx_id, index, span) -> (
+                 match Hex_literal.decode_txid ~span tx_id with
+                 | Error error ->
+                     raise (Invalid_argument (Typed.string_of_error error))
+                 | Ok decoded -> Some (decoded, index))
+           in
            Cabol_backend.Residual_sc_pred.compile_minting_legs
              ~scope_name:"karda-fc04-mint" ~accept_site:"fc04-accept"
              ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
              ~mint_one:legs.Family_policy.mints_one
-             ?authority:legs.Family_policy.authority ()
+             ?authority ()
        | Some legs when legs.Family_policy.message <> None
                         || legs.Family_policy.sha256 <> None ->
            (* Redeemer policy (FC02 / FC06). Composes with signer membership
@@ -1390,13 +1433,15 @@ let compile_without_header ?(name = "Karda-surface-residual")
                ~scope_name:"karda-fc02-redeemer" ~accept_site:"fc02-accept"
                ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
                ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
-               ?digest ~signers:legs.Family_policy.authorized ()
+               ?digest
+               ~signers:(decode_authorized_keys legs.Family_policy.authorized) ()
        | Some legs when legs.Family_policy.deadline_datum ->
            compile_datum_deadline_legs ~path
              ~residual_mode:
                (Option.value ~default:Backend_artifacts.Residual residual_mode)
              {
-               signers = legs.Family_policy.authorized;
+               signers =
+                 decode_authorized_keys legs.Family_policy.authorized;
                valid = None;
                paid = None;
                signer_count = None;
@@ -1409,7 +1454,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                mode = None;
              }
        | Some legs ->
-           let signers = legs.Family_policy.authorized in
+           let signers = decode_authorized_keys legs.Family_policy.authorized in
            let deadline = legs.Family_policy.deadline in
            let paid = legs.Family_policy.paid in
            let residual_mode =
@@ -1507,7 +1552,8 @@ let compile_without_header ?(name = "Karda-surface-residual")
                               ] })))
        | `Fc03 ->
         (match
-           Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id src
+           Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
+             ~maximum:(Z.of_int 8) src
          with
          | Error error -> raise (Invalid_argument (Fc03_live.string_of_error error))
          | Ok plan ->
