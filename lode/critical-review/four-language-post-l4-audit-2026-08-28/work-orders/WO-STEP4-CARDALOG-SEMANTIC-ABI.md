@@ -1,11 +1,10 @@
 # WORK ORDER — Step 4 CardaLog semantic + ABI repair
 
 **Lane:** cardalog
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
-**Branch:** `family/cardalog-dev`
-**ACL (write only):** `src/cardalog/`, `test/cardalog/`, `examples/cardalog/`, `examples/family/contracts/FC00-always-accept/cardalog/`, `examples/family/contracts/FC01-vesting/cardalog/`, `examples/family/contracts/FC02-hello-owner/cardalog/`, `examples/family/contracts/FC07-gift-simple/cardalog/`
+**Cwd / branch:** controller supplies a fresh isolated worktree and pinned base at dispatch
+**ACL (write only):** `src/cardalog/`, `test/cardalog/`, `examples/cardalog/`, and CardaLog family-port directories
 **Test target:** `make test-cardalog`; `make test-family-portfolio`
-**Controller baseline:** `bd4d4b44e`
+**Order:** after reviewed FC05/FC06 integration
 
 ## Goal
 
@@ -17,22 +16,32 @@ evidence):
 - FC02 port semantic accepts.
 - FC07 port semantic accepts.
 
-**FL-W2-02 scope (partial):** `Surface.compile` must return structured outcomes
-for controlled rejection. Remove evidence wrapper that invents `CLOG-CHECK` at
-`1:1`. Carry native Horn spans on family compile surfaces touched by this WO.
+Complete FL-W2-03…06: `Surface.compile` returns `compile_outcome` for controlled
+parse/type/route rejection. Remove exception-based control flow and any evidence
+wrapper that invents `CLOG-CHECK` at `1:1`. Carry native Horn spans and honest
+Parser/Typing/Lowering origins. A whitespace-only residual signer-count token
+must return a located structured diagnostic. State FC04 Minting explicitly if
+the surface supports it; otherwise record the accurate FL-W1-04 STATUS wording.
 
 ## Acceptance
 
-1. Census-expected outcomes for listed cases after execution on shipped route.
-2. Structured rejection tests for compile/check on at least one negative family fixture.
-3. FC01 `port` honest distinct surface (FL-W4-01), not claim borrow.
-4. `make test-cardalog` green; portfolio FC00/01/02/07 CardaLog probes pass.
-5. No controller cwd edits; no attribution trailers.
+1. Execute every applicable frozen semantic and ABI case for every CardaLog
+   implementation from exact retained bytes; join expected values afterward.
+2. The listed FC00/01/02/07 gaps close. FC01 `port` is a distinct program,
+   artifact, and route identity.
+3. Malformed typed, Horn, and residual sources return no artifact plus native
+   codes, honest origins, and real primary spans. CLI stderr and library
+   diagnostics agree. No controlled route raises `Invalid_argument`.
+4. `timeout 1200 nix develop -c make test-cardalog`, portfolio, and focused
+   exact-vector/diagnostic tests pass. Emit only temporary evidence and report
+   its digest.
+5. Small trailer-free commits; no controller evidence edits, merge, or push.
+   Stop for GPT-5.6-sol xhigh review.
 
 ## Non-goals
 
-- Full Wave 2 diagnostic sweep outside touched routes
 - L4 emission
+- Filename/vector selectors, expected-answer tables, or borrowed artifacts
 
 ## Handoff
 

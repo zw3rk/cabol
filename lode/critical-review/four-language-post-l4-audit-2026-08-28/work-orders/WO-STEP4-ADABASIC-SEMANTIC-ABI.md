@@ -1,38 +1,45 @@
 # WORK ORDER — Step 4 AdaBasic semantic + ABI repair
 
 **Lane:** adabasic
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-adabasic`
-**Branch:** `family/adabasic-dev`
-**ACL (write only):** `src/adabasic/`, `test/adabasic/`, `examples/adabasic/`, `examples/family/contracts/FC00-always-accept/adabasic/`, `examples/family/contracts/FC01-vesting/adabasic/`, `examples/family/contracts/FC02-hello-owner/adabasic/`, `examples/family/contracts/FC07-gift-simple/adabasic/`
+**Cwd / branch:** controller supplies a fresh isolated worktree and pinned base at dispatch
+**ACL (write only):** `src/adabasic/`, `test/adabasic/`, `examples/adabasic/`, and AdaBasic family-port directories
 **Test target:** `make test-adabasic`; `make test-family-portfolio` (FC00/01/02/07 cells)
-**Controller baseline:** `bd4d4b44e`
+**Order:** after reviewed FC05/FC06 integration
 
 ## Goal
 
-Close recorded frozen semantic and ABI gaps for AdaBasic family ports (same case
-IDs as PasCard evidence):
+Close every remaining frozen semantic and ABI gap for AdaBasic family ports:
 
 - FC00 malformed ABI fail-closed on `abi-always-accept-malformed-consumed-txinfo-or-scriptinfo-field`.
 - FC01 claim/port/refund semantic accept cases.
 - FC02 port semantic accept cases.
 - FC07 port semantic accept cases.
 
-Fix AdaBasic diagnostic origins where checker errors were mislabeled as Parser
-when touching family compile surfaces (preserve other routes).
+Fix AdaBasic checker/semantic diagnostic origins that are mislabeled Parser.
+Keep true parse failures as Parser. If the FC04 surface has an explicit purpose
+declaration, state Minting; otherwise add the accurate existing STATUS wording
+required by FL-W1-04.
 
 ## Acceptance
 
-1. Listed semantic cases match census expected outcomes after execution.
-2. FC00 malformed ABI case rejects.
-3. FC01 `port` is an honest distinct program (FL-W4-01), not claim bytecode reuse.
-4. `make test-adabasic` green; portfolio FC00/01/02/07 AdaBasic probes pass.
-5. Shipped public compile/check entry points only.
+1. Execute every applicable frozen semantic and ABI case for every AdaBasic
+   implementation from the exact retained bytes. Expected values are joined
+   only after observation.
+2. The listed FC00/01/02/07 gaps close without changing frozen expectations.
+3. FC01 `port` is an honest distinct program and artifact, not claim bytecode
+   reuse or borrowed route identity.
+4. Controlled checker failure returns no artifact, a located diagnostic, and
+   a non-Parser origin; parser probes remain Parser and Located.
+5. `timeout 1200 nix develop -c make test-adabasic`, portfolio, and focused
+   exact-vector tests pass. Emit only temporary evidence and report its digest.
+6. Small trailer-free commits; no controller evidence edits, merge, or push.
+   Stop for GPT-5.6-sol xhigh review.
 
 ## Non-goals
 
 - Controller manifest edits (controller merges after review)
 - L4 emission / synthetic publication facts
-- Co-authored-by trailers
+- Filename/vector selectors, expected-answer tables, or borrowed artifacts
 
 ## Handoff
 

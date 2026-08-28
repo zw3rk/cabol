@@ -1,11 +1,10 @@
 # WORK ORDER — Step 4 PasCard semantic + ABI repair
 
 **Lane:** pascard
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
-**Branch:** `family/pascard-dev`
-**ACL (write only):** `src/pascard/`, `test/pascard/`, `examples/pascard/`, `examples/family/contracts/FC00-always-accept/pascard/`, `examples/family/contracts/FC01-vesting/pascard/`, `examples/family/contracts/FC02-hello-owner/pascard/`, `examples/family/contracts/FC07-gift-simple/pascard/`
+**Cwd / branch:** controller supplies a fresh isolated worktree and pinned base at dispatch; never touch the protected `cabol-pascard` WIP
+**ACL (write only):** `src/pascard/`, `test/pascard/`, `examples/pascard/`, and PasCard family-port directories
 **Test target:** `make test-pascard`; `make test-family-portfolio` (FC00/01/02/07 cells)
-**Controller baseline:** `bd4d4b44e`
+**Order:** after reviewed FC05/FC06 integration
 
 ## Goal
 
@@ -22,17 +21,24 @@ only. No expected-answer tables, host oracles, or scanner shortcuts.
 
 ## Acceptance
 
-1. Each listed semantic case observes `success-unit` when the census expects accept; negatives unchanged.
-2. FC00 malformed ScriptContext ABI case observes strict `validator-failure`.
-3. FC01 `port` program is an honest distinct vesting surface (FL-W4-01): do **not** borrow claim route identity or bytecode; if port cannot be qualified yet, document blocker in commit message without faking passes.
-4. `make test-pascard` green; portfolio vectors for affected policies pass PasCard probes.
-5. Shipped CLI entry points only; no controller-cwd edits.
+1. Execute every applicable frozen semantic and ABI case for every PasCard
+   implementation from exact retained bytes; join expected values afterward.
+2. The listed FC00/01/02/07 gaps close without weakening negatives. FC01
+   `port` is a distinct program, artifact, and route identity.
+3. Audit diagnostic origins; preserve PasCard's existing Parser/Typing/Lowering
+   distinctions and located public-route failures.
+4. Run focused exact-vector/public suites and `timeout 1200 nix develop -c
+   make test-pascard`. Compare broad-gate failures with the pinned clean
+   baseline; do not claim a pass when the unchanged baseline is red.
+5. Emit only temporary evidence and report its digest. Preserve the protected
+   WIP byte-for-byte. Small trailer-free commits; no merge or push. Stop for
+   GPT-5.6-sol xhigh review.
 
 ## Non-goals
 
 - L4 publication / `emit_l4_facts`
 - Cost-driven lowering (FL-W3-01…06)
-- Co-authored-by / Generated-by trailers
+- Filename/vector selectors, expected-answer tables, or borrowed artifacts
 
 ## Handoff
 

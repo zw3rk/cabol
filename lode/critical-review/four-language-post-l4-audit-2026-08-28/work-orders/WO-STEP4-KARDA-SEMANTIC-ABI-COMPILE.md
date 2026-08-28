@@ -1,36 +1,42 @@
 # WORK ORDER — Step 4 Karda semantic + ABI + compile_auto
 
 **Lane:** karda
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-karda`
-**Branch:** `family/karda-dev`
-**ACL (write only):** `src/karda/`, `test/karda/`, `examples/karda/`, `examples/family/contracts/FC00-always-accept/karda/`, `examples/family/contracts/FC01-vesting/karda/`, `examples/family/contracts/FC02-hello-owner/karda/`, `examples/family/contracts/FC07-gift-simple/karda/`
+**Cwd / branch:** controller supplies a fresh isolated worktree and pinned base at dispatch
+**ACL (write only):** `src/karda/`, `test/karda/`, `examples/karda/`, and Karda family-port directories
 **Test target:** `make test-karda`; `make test-family-portfolio`
-**Controller baseline:** `bd4d4b44e`
+**Order:** after reviewed FC04 and FC05/FC06 integration
 
 ## Goal
 
 1. **Semantic + ABI gaps** (same IDs as other lanes): FC00 malformed ABI
    fail-closed; FC01/FC02/FC07 port (+ claim/refund) semantic accept cases.
-2. **FL-W2-01:** `compile_auto` returns structured `compile_outcome` for
-   controlled rejection. Remove span-from-message salvage that hides Typing vs
-   Parser origins.
-3. **FC00** if still using forbidden 0-of-1 threshold surrogate: replace with
-   true unconditional always-accept through normal Karda array route (see
-   `WO-POSTL4-KARDA-FC00.md` — still required if port.karda retains threshold).
+2. **FL-W2-01/02/05/07:** `compile_auto` returns structured `compile_outcome`
+   for controlled rejection. Delete span-from-message salvage and preserve
+   honest Parser/Typing/Lowering origins. Malformed `ASSERT … IN SIGNERS` uses
+   the unified vector diagnostic surface; table syntax stays retired.
+3. Preserve the already reviewed true FC00 unconditional route and the general
+   FC04 typed-mint route. Do not revive their old teaching shortcuts.
 
 ## Acceptance
 
-1. Frozen semantic/ABI cases listed in controller evidence observe census-expected outcomes for Karda.
-2. New/updated tests prove `compile_auto` structured rejection (code + span), no invented 1:1 fallback.
-3. FC00 Karda uses canonical always-accept route, not teaching threshold.
-4. `make test-karda` green; portfolio probes for FC00/01/02/07 pass.
-5. Shipped CLI only; no controller cwd edits; no attribution trailers.
+1. Execute every applicable frozen semantic and ABI case for every Karda
+   implementation from exact retained bytes; join expected values afterward.
+2. The listed FC00/01/02/07 gaps close. FC01 `port` is a distinct program,
+   artifact, and route identity.
+3. Public `compile_auto` and `compile_located` return no artifact plus a native
+   located diagnostic for controlled failures; no message parsing or invented
+   `1:1` span remains. Update all callers for the clean API break.
+4. `timeout 1200 nix develop -c make test-karda`, portfolio, and focused
+   exact-vector/diagnostic tests pass. Emit only temporary evidence and report
+   its digest.
+5. Small trailer-free commits; no controller evidence edits, merge, or push.
+   Stop for GPT-5.6-sol xhigh review.
 
 ## Non-goals
 
-- FC05/FC06 (already dispatched earlier unless regressions found)
 - L4 / emit_l4_facts
 - Cost optimization
+- Filename/vector selectors, expected-answer tables, or borrowed artifacts
 
 ## Handoff
 
