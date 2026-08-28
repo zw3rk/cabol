@@ -181,8 +181,9 @@ Status markers:
   **Verify:** claim and cancel positives, each conjunct negative, malformed
   redeemer, and unknown action all execute against the public retained route.
   **Breaks:** source topology and artifact roots may change.
-  **Status:** GLM async for PasCard/AdaBasic/CardaLog; Karda FC05/FC06 WO queued
-  after FC00 (`/tmp/glm-postl4-fc0506/`).
+  **Status:** Karda lane complete at `871361a01` (`make test-karda` 12/12,
+  portfolio 27/27; log `/tmp/glm-postl4-karda-fc0506/` exit 0). PasCard/AdaBasic/
+  CardaLog GLM still in flight (`/tmp/glm-postl4-fc0506/`).
 
 - [~] **FL-W-1-10 — Complete FC06 claim/refund semantics**
   **Owner:** all four FE lanes; controller harness/integration
@@ -194,6 +195,8 @@ Status markers:
   negative, malformed action, and wrong purpose execute through each public
   route.
   **Breaks:** source, ABI/topology, and artifact roots.
+  **Status:** Karda refund dispatch landed in `871361a01` (same GLM run as FC05);
+  three other lanes pending.
 
 - [x] **FL-W-1-11 — Bind ledger, overlay, and unique route authority**
   **Owner:** controller
