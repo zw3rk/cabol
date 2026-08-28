@@ -34,7 +34,10 @@ type sexpr =
   | Boolean_or of sexpr * sexpr
   | Lookup of sexpr * sexpr * sexpr option
 
-type sstatement = Binding of string * sexpr | Require of string * sexpr
+type sstatement =
+  | Binding of string * sexpr
+  | Require of string * sexpr
+  | Require_always_accept of string
 
 let rec semantic expression =
   match expression.S.node with
@@ -68,6 +71,7 @@ let semantic_statement statement =
   match statement.S.node with
   | S.Binding { name; value } -> Binding (name.S.node, semantic value)
   | S.Require { message; predicate } -> Require (message.S.node, semantic predicate)
+  | S.Require_always_accept message -> Require_always_accept message.S.node
 
 let semantic_program program = List.map semantic_statement program
 

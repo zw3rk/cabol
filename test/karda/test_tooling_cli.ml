@@ -769,6 +769,65 @@ let test_legacy_eval_and_cost_parity _ctx =
       assert_equal ~msg:(command ^ ": stdout stays pure") "" stdout)
     [ "eval"; "cost" ]
 
+(** FC00: the enrolled always-accept policy through the shipped CLI. The
+    family port's exact bytes compile green via `karda compile`, and the
+    artifact is the small purpose-gated accept-all residual rather than a
+    threshold lowering. A statement beside the policy is refused with the
+    located E2216 diagnostic on stderr. *)
+let test_fc00_always_accept_cli _ctx =
+  (* The checked-in port, found by walking up from this executable the same
+     way [karda_exe] is: the test binary runs from _build, so neither the cwd
+     nor the binary's own directory names the source tree. *)
+  let port_relative =
+    List.fold_left Filename.concat "examples"
+      [ "family"; "contracts"; "FC00-always-accept"; "karda"; "port.karda" ]
+  in
+  let executable =
+    if Filename.is_relative Sys.executable_name then
+      Filename.concat (Sys.getcwd ()) Sys.executable_name
+    else Sys.executable_name
+  in
+  let rec find_port directory =
+    let candidate = Filename.concat directory port_relative in
+    if Sys.file_exists candidate then Some candidate
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then None else find_port parent
+  in
+  let port_path = find_port (Filename.dirname executable) in
+  skip_if (port_path = None) "FC00 family port absent";
+  let source = read_file (Option.get port_path) in
+  let path = write_source source "-fc00" in
+  let output = path ^ ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> List.iter (fun file -> try Sys.remove file with _ -> ()) [ path; output ])
+    (fun () ->
+      let status, _stdout, stderr = run ~source "compile" [ path; "-o"; output ] in
+      assert_exit "fc00 compile exit 0" 0 (status, "", stderr);
+      assert_bool "fc00 wrote the .uplc artifact" (Sys.file_exists output);
+      assert_bool "fc00 artifact is the small accept-all (< 8k, not the ~56k threshold)"
+        (Sys.file_exists output
+         && (let channel = open_in_bin output in
+             Fun.protect
+               ~finally:(fun () -> close_in_noerr channel)
+               (fun () -> in_channel_length channel) < 8_000)));
+  let stray = "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n" in
+  let stray_path = write_source stray "-fc00-stray" in
+  let stray_output = stray_path ^ ".uplc" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun file -> try Sys.remove file with _ -> ())
+        [ stray_path; stray_output ])
+    (fun () ->
+      let status, stdout, stderr =
+        run ~source:stray "compile" [ stray_path; "-o"; stray_output ]
+      in
+      assert_bool "fc00 stray statement: non-zero exit" (status <> 0);
+      assert_contains "fc00 stray statement" "KARD-E2216" stderr;
+      assert_equal ~msg:"fc00 stray statement: stdout stays pure" "" stdout;
+      assert_bool "fc00 stray statement: no UPLC written"
+        (not (Sys.file_exists stray_output)))
+
 let suite =
   "tooling-cli" >::: [
     "exact Source Map joins" >:: test_exact_source_map_joins;
@@ -781,6 +840,7 @@ let suite =
     "bounded serialization failures" >:: test_serialization_failures_are_bounded;
     "anti-inference and located errors" >:: test_anti_inference_and_located_errors;
     "legacy compile parity" >:: test_legacy_compile_parity;
-    "legacy eval and cost parity" >:: test_legacy_eval_and_cost_parity ]
+    "legacy eval and cost parity" >:: test_legacy_eval_and_cost_parity;
+    "FC00 always accept via shipped CLI" >:: test_fc00_always_accept_cli ]
 
 let () = run_test_tt_main suite

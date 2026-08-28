@@ -203,6 +203,35 @@ let test_datum_bound_mixing_refused _ =
         ok: signed & early & late\n\
         require[\"x\"] ok\n")
 
+(** The enrolled always-accept policy is recognised as its own leg, but only
+    when the policy statement is the WHOLE program: dead code beside "no
+    condition" is a different program than "no condition". *)
+let test_always_accept_solo _ =
+  match legs_of "require_always_accept[\"always accept\"]\n" with
+  | None -> assert_failure "the enrolled always-accept policy should be recognised"
+  | Some legs ->
+      assert_bool "always leg" legs.FP.always;
+      assert_equal ~printer:(String.concat ",") [] legs.FP.authorized;
+      assert_equal None legs.FP.deadline;
+      assert_equal None legs.FP.paid
+
+let test_always_accept_refuses_neighbours _ =
+  (* A binding before the policy is dead code; the second policy statement
+     is a double policy. Both fall out of the family shape so the lowering
+     reports them at the statement instead of silently dropping them. *)
+  assert_equal None
+    (legs_of
+       "authorized: [\"ben\"]\nrequire_always_accept[\"always accept\"]\n");
+  assert_equal None
+    (legs_of
+       "require_always_accept[\"always accept\"]\n\
+        require_always_accept[\"again\"]\n");
+  (* Ordinary legs stay themselves: the always flag never leaks into any
+     other recognised shape. *)
+  match legs_of signer_only with
+  | None -> assert_failure "signer only should still be recognised"
+  | Some legs -> assert_bool "signer only is not always-accept" (not legs.FP.always)
+
 let suite =
   "karda_family_policy"
   >::: [
@@ -216,6 +245,9 @@ let suite =
          "datum bound legs" >:: test_datum_bound_legs;
          "datum bound literal deadline" >:: test_datum_bound_literal_deadline;
          "datum bound mixing refused" >:: test_datum_bound_mixing_refused;
+         "always accept solo" >:: test_always_accept_solo;
+         "always accept refuses neighbours" >::
+           test_always_accept_refuses_neighbours;
        ]
 
 let () = run_test_tt_main suite
