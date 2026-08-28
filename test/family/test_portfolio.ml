@@ -39,6 +39,29 @@ let fam_path parts =
 let read_file path =
   In_channel.with_open_text path In_channel.input_all
 
+let decode_hex_exact label hex =
+  match Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure (label ^ ": invalid frozen hex")
+
+let fc03_a1 =
+  decode_hex_exact "FC03 a1"
+    "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let fc03_a2 =
+  decode_hex_exact "FC03 a2"
+    "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+
+let fc04_authority_txid =
+  decode_hex_exact "FC04 authority TxId" (String.make 64 '1')
+
+let fc04_current_policy =
+  decode_hex_exact "FC04 current policy"
+    "717796d2566de37baac32a515e85fe32a0c14219fe990675b1438c76"
+
+let fc04_other_txid = decode_hex_exact "other TxId" (String.make 64 '2')
+let fc04_other_policy = decode_hex_exact "other policy" (String.make 56 'a')
+
 let sc ~signatories ~validity_lower ~output_addrs =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
@@ -136,21 +159,24 @@ let test_fc04_karda _ =
     Cabol_kernel.Sc_fixture.to_script_context_data
       ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries) ~input_refs
       (Cabol_kernel.Sc_fixture.Minting
-         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+         { currency_symbol = fc04_current_policy; redeemer_int = 0;
+           lovelace_have = 0;
            lovelace_need = 0 })
   in
-  let good = [ ("pol", [ ("nft", 1) ]) ] in
-  let authority = [ ("other-tx", 0); ("auth-tx", 1) ] in
+  let good = [ (fc04_current_policy, [ ("nft", 1) ]) ] in
+  let authority = [ (fc04_other_txid, 0); (fc04_authority_txid, 0) ] in
   assert_bool "FC04 k +"
     (Eval_reference.is_unit_success
        (eval_arts a (mint_ctx ~entries:good ~input_refs:authority)));
   assert_bool "FC04 k −authority"
     (Eval_reference.is_failure
-       (eval_arts a (mint_ctx ~entries:good ~input_refs:[ ("other-tx", 0) ])));
+       (eval_arts a
+          (mint_ctx ~entries:good ~input_refs:[ (fc04_other_txid, 0) ])));
   assert_bool "FC04 k −two tokens"
     (Eval_reference.is_failure
        (eval_arts a
-          (mint_ctx ~entries:[ ("pol", [ ("nft", 1); ("x", 1) ]) ]
+          (mint_ctx
+             ~entries:[ (fc04_current_policy, [ ("nft", 1); ("x", 1) ]) ]
              ~input_refs:authority)))
 
 (** FC04 across all four frontends. Each shipped source is driven by evaluation
@@ -162,11 +188,12 @@ let test_fc04_all_fe _ =
     Cabol_kernel.Sc_fixture.to_script_context_data
       ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries) ~input_refs
       (Cabol_kernel.Sc_fixture.Minting
-         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+         { currency_symbol = fc04_current_policy; redeemer_int = 0;
+           lovelace_have = 0;
            lovelace_need = 0 })
   in
-  let good = [ ("pol", [ ("nft", 1) ]) ] in
-  let authority = [ ("other-tx", 0); ("auth-tx", 1) ] in
+  let good = [ (fc04_current_policy, [ ("nft", 1) ]) ] in
+  let authority = [ (fc04_other_txid, 0); (fc04_authority_txid, 0) ] in
   List.iter
     (fun (label, compile, parts) ->
       let src = read_file (fam_path parts) in
@@ -180,17 +207,23 @@ let test_fc04_all_fe _ =
             (label ^ " −" ^ case)
             (Eval_reference.is_failure
                (eval_arts a (mint_ctx ~entries ~input_refs))))
-        [ ("authority absent", good, [ ("other-tx", 0) ]);
-          ("authority twice", good, [ ("auth-tx", 1); ("auth-tx", 1) ]);
-          ("two tokens", [ ("pol", [ ("nft", 1); ("x", 1) ]) ], authority);
-          ("quantity two", [ ("pol", [ ("nft", 2) ]) ], authority);
-          ("wrong policy", [ ("nope", [ ("nft", 1) ]) ], authority) ];
+        [ ("authority absent", good, [ (fc04_other_txid, 0) ]);
+          ("authority twice", good,
+           [ (fc04_authority_txid, 0); (fc04_authority_txid, 0) ]);
+          ("two tokens",
+           [ (fc04_current_policy, [ ("nft", 1); ("x", 1) ]) ], authority);
+          ("quantity two", [ (fc04_current_policy, [ ("nft", 2) ]) ],
+           authority);
+          ("wrong policy", [ (fc04_other_policy, [ ("nft", 1) ]) ],
+           authority) ];
       (* Unrelated policies must not disturb the decision in any language. *)
       assert_bool (label ^ " + unrelated policy")
         (Eval_reference.is_unit_success
            (eval_arts a
               (mint_ctx
-                 ~entries:[ ("a", [ ("x", 9) ]); ("pol", [ ("nft", 1) ]) ]
+                 ~entries:
+                   [ (fc04_other_policy, [ ("x", 9) ]);
+                     (fc04_current_policy, [ ("nft", 1) ]) ]
                  ~input_refs:authority))))
     [ ("FC04 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ]);
@@ -541,11 +574,11 @@ let check_fc03 ~label compile path =
   let out = compile (read_file path) in
   let a = assert_arts ~label out in
   let sc_ok =
-   sc ~signatories:[ "a1"; "a2" ] ~validity_lower:0
+   sc ~signatories:[ fc03_a1; fc03_a2 ] ~validity_lower:0
      ~output_addrs:[ ("ben", 1) ]
   in
   let sc_bad =
-   sc ~signatories:[ "a1" ] ~validity_lower:0
+   sc ~signatories:[ fc03_a1 ] ~validity_lower:0
      ~output_addrs:[ ("ben", 1) ]
   in
   assert_bool (label ^ " +2-of-3")
@@ -706,7 +739,8 @@ let mint_ctx ~entries ~input_refs =
   Cabol_kernel.Sc_fixture.to_script_context_data
     ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries) ~input_refs
     (Cabol_kernel.Sc_fixture.Minting
-       { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+       { currency_symbol = fc04_current_policy; redeemer_int = 0;
+         lovelace_have = 0;
          lovelace_need = 0 })
 
 let with_redeemer redeemer = function
@@ -882,7 +916,7 @@ let test_every_cell_agrees_across_languages _ =
       ("signed-late-unpaid",
        sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[]);
       ("two-of-three",
-       sc ~signatories:[ "a1"; "a2" ] ~validity_lower:2000
+       sc ~signatories:[ fc03_a1; fc03_a2 ] ~validity_lower:2000
          ~output_addrs:[ ("ben", 50) ]);
       ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
       (* Redeemer-carrying vectors close the FC02 and FC06 gaps: without them
@@ -907,13 +941,15 @@ let test_every_cell_agrees_across_languages _ =
       (* Minting vectors close the FC04 gap. Every other vector here is
          Spending, so a one-shot mint policy could never be exercised: it
          rejected everything and looked vacuous. *)
-      ("mint-one-with-authority", mint_ctx ~entries:[ ("pol", [ ("nft", 1) ]) ]
-                                    ~input_refs:[ ("other-tx", 0); ("auth-tx", 1) ]);
-      ("mint-two-with-authority", mint_ctx ~entries:[ ("pol", [ ("nft", 2) ]) ]
-                                    ~input_refs:[ ("other-tx", 0); ("auth-tx", 1) ]);
+      ("mint-one-with-authority",
+       mint_ctx ~entries:[ (fc04_current_policy, [ ("nft", 1) ]) ]
+         ~input_refs:[ (fc04_other_txid, 0); (fc04_authority_txid, 0) ]);
+      ("mint-two-with-authority",
+       mint_ctx ~entries:[ (fc04_current_policy, [ ("nft", 2) ]) ]
+         ~input_refs:[ (fc04_other_txid, 0); (fc04_authority_txid, 0) ]);
       ("mint-one-without-authority",
-       mint_ctx ~entries:[ ("pol", [ ("nft", 1) ]) ]
-         ~input_refs:[ ("other-tx", 0) ]) ]
+       mint_ctx ~entries:[ (fc04_current_policy, [ ("nft", 1) ]) ]
+         ~input_refs:[ (fc04_other_txid, 0) ]) ]
   in
   let discriminating = ref [] in
   List.iter
