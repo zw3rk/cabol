@@ -39,6 +39,7 @@ absent. Product-equivalence and cost claims remain unproved.
 | Source qualification | explicit role bindings and unique ownership; incomplete FC05/FC06 capped at L2 (`7dce4ca59`) |
 | Production purpose | FC04 Minting; other frozen cells Spending (`4df8a11b2`) |
 | FC03/FC04 exact bindings | FC03 is integrated and independently reviewed in all four languages. FC04 qualifies in AdaBasic, CardaLog, and PasCard; Karda's exact authority is integrated, but its source cannot state current-policy mint cardinality and remains unqualified. |
+| Current behavioral gates | Karda full gate PASS; family portfolio 27/27 PASS with exact frozen fixtures (`91d5066a`); native identity 4/4 PASS. |
 | L4 rebuild | not run; synthetic path remains forbidden. Rebuild starts only through exact public D1/D2/D3 execution, not the temporary lane emitter. |
 | FE dispatch | stopped; no ZCode/GLM/Qwen wait; unsafe async retired (`52b9d4926`) |
 | Independent review | use a cleared GPT-5.6-sol xhigh Codex context |

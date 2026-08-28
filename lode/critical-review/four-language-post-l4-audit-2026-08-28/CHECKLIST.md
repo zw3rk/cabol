@@ -331,6 +331,11 @@ Status markers:
     evidence with the temporary lane emitter and do not run the synthetic L4
     emitter. Rebind these changed sources and artifacts only through the exact
     public D1/D2/D3 work in FL-W-1-02…04, followed by fresh independent review.
+    The controller behavioral harness is separately green: `91d5066a` replaces
+    its stale ASCII FC03 and old FC04 authority/policy fixtures with the
+    approved frozen ledger bytes; `make test-family-portfolio` passes 27/27
+    and `make test-family-native-identity` passes 4/4. These gates do not cure
+    the tracked evidence roots or Karda FC04's source-language blocker.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates

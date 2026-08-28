@@ -47,6 +47,10 @@ the census self-test stops at `EVIDENCE-STALE` on the PasCard FC03 port. The
 older `L0=12,L2=28` implementation distribution is a pre-repair snapshot, not
 current-tree evidence. Rebind only through exact public D1/D2/D3 execution and
 fresh review; do not write temporary lane evidence into the tracked registry.
+The controller behavioral boundary is green after `91d5066a`: the family
+portfolio uses the exact frozen FC03/FC04 ledger fixtures and passes 27/27;
+the native identity harness passes 4/4. This does not qualify Karda FC04 or
+refresh the stale tracked evidence roots.
 The Karda FC04 typed-operations work remains open. The current evidence and
 next actions are in
 [`four-language-post-l4-audit-2026-08-28/CHECKLIST.md`](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md).

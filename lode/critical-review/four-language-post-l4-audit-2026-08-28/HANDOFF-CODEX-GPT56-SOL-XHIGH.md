@@ -53,6 +53,9 @@ Only the intentional `_build_final/`, `_build_iso/`, `_build_iso2/`, and
   focused exact-binding suite 9/9 PASS; temporary evidence reproduced at
   SHA-256
   `918ab84da4da1ded724c620c55f74acdd745de2c606d08b7751fb74f1d3b5092`.
+- Controller portfolio fixtures now use the approved exact FC03 signer bytes
+  and FC04 authority/current-policy bytes (`91d5066a`): family portfolio 27/27
+  PASS; native identity 4/4 PASS.
 - Current census audit and generated-file check stop at `SOURCE-DIGEST`.
   Current census self-test stops at
   `EVIDENCE-STALE:examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard`.
