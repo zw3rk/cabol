@@ -628,11 +628,11 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
 
   let validate_family_invalid_diagnostic observation invalid =
     let route_id = Driver.route_id (Driver.entry observation) in
-    if Driver.stdout observation <> "" then
+    if not (Bytes.equal (Driver.stdout observation) Bytes.empty) then
       make_error "invalid-route-stdout-not-empty" route_id
         "invalid route stdout must be empty in family diagnostic mode"
     else
-      let stderr = Driver.stderr observation in
+      let stderr = Bytes.to_string (Driver.stderr observation) in
       let body, terminated =
         if String.length stderr > 0 && stderr.[String.length stderr - 1] = '\n' then
           (String.sub stderr 0 (String.length stderr - 1), true)
@@ -651,7 +651,7 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
         try
           match
             Cabol_family_evidence.Family_diagnostic_v1.of_json
-              (Yojson.Safe.from_string body)
+              (Yojson.Basic.from_string body)
           with
           | Error _ ->
               make_error "invalid-route-diagnostic-schema" route_id
