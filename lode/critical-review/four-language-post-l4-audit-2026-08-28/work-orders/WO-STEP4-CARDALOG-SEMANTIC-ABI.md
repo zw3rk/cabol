@@ -5,7 +5,7 @@
 **Branch:** `family/cardalog-dev`
 **ACL (write only):** `src/cardalog/`, `test/cardalog/`, `examples/cardalog/`, `examples/family/contracts/FC00-always-accept/cardalog/`, `examples/family/contracts/FC01-vesting/cardalog/`, `examples/family/contracts/FC02-hello-owner/cardalog/`, `examples/family/contracts/FC07-gift-simple/cardalog/`
 **Test target:** `make test-cardalog`; `make test-family-portfolio`
-**Controller baseline:** `2acde049cfa6ef949957f4fdb2109bd9ad653d4d`
+**Controller baseline:** `bd4d4b44e`
 
 ## Goal
 
