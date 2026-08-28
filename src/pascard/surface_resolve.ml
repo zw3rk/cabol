@@ -600,10 +600,46 @@ let v2_type_name = function
   | S.Scalar S.PosixTime -> "PosixTime"
   | S.Named name -> name.S.spelling
 
+(** Decode a quoted hex source literal after the structural length gate.
+    [normalize] is the shared Residual_line_dsl keyhash/TxId normalizer.
+    Teaching (unquoted) literals never enter this helper. *)
+let decode_quoted_hex_literal ~subject ~hex_len ~byte_len ~code ~normalize ~report
+    ~(span : S.span) (value : string) : string option =
+  let length_msg =
+    Printf.sprintf
+      "quoted %s must be exactly %d hexadecimal characters (%d bytes)"
+      subject hex_len byte_len
+  in
+  if String.length value <> hex_len then (
+    report code span length_msg;
+    None)
+  else
+    match normalize ~line:span.start_pos.line value with
+    | Ok decoded when String.length decoded = byte_len -> Some decoded
+    | Error (msg, _) ->
+        report code span msg;
+        None
+    | Ok _ ->
+        report code span length_msg;
+        None
+
 let resolve_v2 (program : S.v2_program) =
   let diagnostics = ref [] in
   let add ?related code primary message =
     diagnostics := v2_diagnostic ?related code primary message :: !diagnostics
+  in
+  let report code span message = add code span message in
+  let decode_quoted_pkh span value =
+    decode_quoted_hex_literal ~subject:"PaymentKeyHash" ~hex_len:56 ~byte_len:28
+      ~code:"PASC-P5-E005"
+      ~normalize:Cabol_backend.Residual_line_dsl.normalize_source_keyhash
+      ~report ~span value
+  in
+  let decode_quoted_txid span value =
+    decode_quoted_hex_literal ~subject:"authority TxId" ~hex_len:64 ~byte_len:32
+      ~code:"PASC-P5-E010"
+      ~normalize:Cabol_backend.Residual_line_dsl.normalize_source_txid
+      ~report ~span value
   in
   let find_ident name names =
     List.find_opt (fun (candidate, _) -> String.equal (key candidate) (key name)) names
@@ -829,26 +865,7 @@ let resolve_v2 (program : S.v2_program) =
           List.filter_map
             (function
               | S.Payment_key_hash_literal { value; _ } -> Some value
-              | S.String_literal { value; span } -> (
-                  if String.length value <> 56 then (
-                    add "PASC-P5-E005" span
-                      "quoted PaymentKeyHash must be exactly 56 hexadecimal \
-                       characters (28 bytes)";
-                    None)
-                  else
-                    match
-                      Cabol_backend.Residual_line_dsl.normalize_source_keyhash
-                        ~line:span.start_pos.line value
-                    with
-                    | Ok decoded when String.length decoded = 28 -> Some decoded
-                    | Error (msg, _) ->
-                        add "PASC-P5-E010" span msg;
-                        None
-                    | Ok _ ->
-                        add "PASC-P5-E005" span
-                          "quoted PaymentKeyHash must be exactly 56 \
-                           hexadecimal characters (28 bytes)";
-                        None)
+              | S.String_literal { value; span } -> decode_quoted_pkh span value
               | expr ->
                   add "PASC-P5-E005" (S.span_of_expr expr)
                     "bounded-set members must have type PaymentKeyHash";
@@ -895,25 +912,9 @@ let resolve_v2 (program : S.v2_program) =
     match expr with
     | S.Payment_key_hash_literal { value; _ } -> value
     | S.String_literal { value; span } -> (
-        if String.length value <> 56 then (
-          add "PASC-P5-E005" span
-            "quoted PaymentKeyHash must be exactly 56 hexadecimal characters \
-             (28 bytes)";
-          "<invalid>")
-        else
-          match
-            Cabol_backend.Residual_line_dsl.normalize_source_keyhash
-              ~line:span.start_pos.line value
-          with
-          | Ok decoded when String.length decoded = 28 -> decoded
-          | Error (msg, _) ->
-              add "PASC-P5-E010" span msg;
-              "<invalid>"
-          | Ok _ ->
-              add "PASC-P5-E005" span
-                "quoted PaymentKeyHash must be exactly 56 hexadecimal \
-                 characters (28 bytes)";
-              "<invalid>")
+        match decode_quoted_pkh span value with
+        | Some decoded -> decoded
+        | None -> "<invalid>")
     | S.Datum_field_ref { field; _ } -> field.S.spelling
     | _ ->
         add "PASC-P5-E005" (S.span_of_expr expr)
@@ -972,25 +973,9 @@ let resolve_v2 (program : S.v2_program) =
           match tx_id with
           | S.Payment_key_hash_literal { value; _ } -> value
           | S.String_literal { value; span = lit_span } -> (
-              if String.length value <> 64 then (
-                add "PASC-P5-E010" lit_span
-                  "quoted authority TxId must be exactly 64 hexadecimal \
-                   characters (32 bytes)";
-                "")
-              else
-                match
-                  Cabol_backend.Residual_line_dsl.normalize_source_txid
-                    ~line:lit_span.start_pos.line value
-                with
-                | Ok decoded when String.length decoded = 32 -> decoded
-                | Error (msg, _) ->
-                    add "PASC-P5-E010" lit_span msg;
-                    ""
-                | Ok _ ->
-                    add "PASC-P5-E010" lit_span
-                      "quoted authority TxId must be exactly 64 hexadecimal \
-                       characters (32 bytes)";
-                    "")
+              match decode_quoted_txid lit_span value with
+              | Some decoded -> decoded
+              | None -> "")
           | _ ->
               add "PASC-P5-E010" (S.span_of_expr tx_id)
                 "expected an authority tx id literal";

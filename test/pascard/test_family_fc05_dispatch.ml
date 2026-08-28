@@ -499,6 +499,67 @@ let minting_ctx ~entries ~input_refs =
          lovelace_need = 0;
        })
 
+let minting_ctx_policy ~policy ~entries ~input_refs =
+  Fx.to_script_context_data
+    ~mint:(Fx.data_mint_value entries)
+    ~input_refs
+    (Fx.Minting
+       {
+         currency_symbol = policy;
+         redeemer_int = 0;
+         lovelace_have = 0;
+         lovelace_need = 0;
+       })
+
+let assert_located_refusal ~label ~code ~line src =
+  let out = Cabol_pascard.Pascard.compile_source src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let matching =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
+        && String.equal d.Cabol_backend.Diagnostic.code code)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  match matching with
+  | [] ->
+      assert_failure
+        (label ^ ": missing " ^ code ^ " among "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+  | diag :: _ -> (
+      match diag.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": diagnostic missing primary span")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": primary line") line
+            loc.Cabol_backend.Diagnostic.line_start)
+
+let fc03_set_program quoted_member =
+  Printf.sprintf
+    "program FamilyMultisigThreshold;\n\
+     params Context\n\
+     type AuthorizerSet = set of PaymentKeyHash max 3;\n\
+     const Authorizers: AuthorizerSet = set(\"%s\");\n\
+     begin\n\
+       require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 1;\n\
+       accept\n\
+     end.\n"
+    quoted_member
+
+let fc04_authority_program quoted_txid =
+  Printf.sprintf
+    "program FamilyOneShotMint;\n\
+     params Context\n\
+     purpose minting\n\
+     begin\n\
+       require Context.Tx.AuthoritySpent(\"%s\", 0);\n\
+       require Context.Tx.MintsExactlyOne();\n\
+       accept\n\
+     end.\n"
+    quoted_txid
+
 let test_fc03_exact_hex_public_route _ =
   let src = read_file fc03_port_path in
   assert_bool "port carries a1 hex" (includes src a1_hex);
@@ -535,12 +596,14 @@ let test_fc03_exact_hex_public_route _ =
        (Eval.evaluate_validator_with_data arts
           (spending_ctx (List.init 9 (fun _ -> a1)))))
 
+let alternate_policy_hex = String.make 56 'a'
+let alternate_policy = decode_hex alternate_policy_hex
+
 let test_fc04_exact_hex_public_route _ =
   let src = read_file fc04_port_path in
   assert_bool "port carries authority TxId hex" (includes src authority_txid_hex);
-  assert_bool "port uses authority index 0"
-    (includes src ("AuthoritySpent(\"" ^ authority_txid_hex ^ "\", 0)")
-     || includes src ", 0)");
+  assert_bool "port uses exact AuthoritySpent spelling"
+    (includes src ("AuthoritySpent(\"" ^ authority_txid_hex ^ "\", 0)"));
   assert_bool "port has no auth-tx teaching token"
     (not (includes src "auth-tx"));
   let arts = assert_public_arts ~label:"FC04" src in
@@ -551,12 +614,20 @@ let test_fc04_exact_hex_public_route _ =
     (not (includes uplc ("#" ^ hex_of_ascii "auth-tx")));
   assert_bool "artifact has no hardcoded current-policy digest"
     (not (includes uplc current_policy_hex));
+  assert_bool "artifact has no hardcoded alternate-policy digest"
+    (not (includes uplc alternate_policy_hex));
   let good = [ (current_policy, [ ("nft", 1) ]) ] in
   let two = [ (current_policy, [ ("nft", 2) ]) ] in
+  let alt_good = [ (alternate_policy, [ ("nft", 1) ]) ] in
   assert_bool "authority+mint-one accept"
     (Eval.is_unit_success
        (Eval.evaluate_validator_with_data arts
           (minting_ctx ~entries:good
+             ~input_refs:[ (authority_txid, 0) ])));
+  assert_bool "dynamic alternate ScriptInfo policy accepts"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data arts
+          (minting_ctx_policy ~policy:alternate_policy ~entries:alt_good
              ~input_refs:[ (authority_txid, 0) ])));
   assert_bool "wrong authority index reject"
     (Eval.is_failure
@@ -577,6 +648,26 @@ let test_fc04_exact_hex_public_route _ =
        (Eval.evaluate_validator_with_data arts
           (spending_ctx [ a1 ])))
 
+let test_quoted_keyhash_wrong_length_located _ =
+  let bad = String.make 55 '0' in
+  assert_located_refusal ~label:"pkh wrong length" ~code:"PASC-P5-E005" ~line:4
+    (fc03_set_program bad)
+
+let test_quoted_keyhash_nonhex_located _ =
+  let bad = String.make 55 '0' ^ "g" in
+  assert_located_refusal ~label:"pkh nonhex" ~code:"PASC-P5-E005" ~line:4
+    (fc03_set_program bad)
+
+let test_quoted_txid_wrong_length_located _ =
+  let bad = String.make 63 '1' in
+  assert_located_refusal ~label:"txid wrong length" ~code:"PASC-P5-E010" ~line:5
+    (fc04_authority_program bad)
+
+let test_quoted_txid_nonhex_located _ =
+  let bad = String.make 63 '1' ^ "g" in
+  assert_located_refusal ~label:"txid nonhex" ~code:"PASC-P5-E010" ~line:5
+    (fc04_authority_program bad)
+
 let suite =
   "family-fc05-dispatch" >:::
   [ "public compile artifact" >:: test_public_compile_artifact;
@@ -588,6 +679,12 @@ let suite =
     "stems agree with dispatch" >:: test_stems_agree_with_dispatch;
     "family sources through public cli" >:: test_family_sources_through_public_cli;
     "FC03 exact hex public route" >:: test_fc03_exact_hex_public_route;
-    "FC04 exact hex public route" >:: test_fc04_exact_hex_public_route ]
+    "FC04 exact hex public route" >:: test_fc04_exact_hex_public_route;
+    "quoted keyhash wrong length located"
+    >:: test_quoted_keyhash_wrong_length_located;
+    "quoted keyhash nonhex located" >:: test_quoted_keyhash_nonhex_located;
+    "quoted txid wrong length located"
+    >:: test_quoted_txid_wrong_length_located;
+    "quoted txid nonhex located" >:: test_quoted_txid_nonhex_located ]
 
 let () = run_test_tt_main suite
