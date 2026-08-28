@@ -1,3 +1,4 @@
+% legacy inventory alias; semantics match examples/adabasic/shared_paid_to.abas
 CONTRACT SharedPaidTo
 TARGET Cardano.PlutusV3
 VALIDATOR Main SPENDING

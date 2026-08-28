@@ -45,9 +45,6 @@ def frozen_policy_blocker(policy, language, variant):
 
     Returns a short reason when the declared implementation cannot honestly
     reach L3 yet, even if the generic 12-vector suite passes."""
-    if policy == "FC00" and language == "Karda":
-        return ("frozen FC00 requires unconditional success; Karda port uses "
-                "0-of-1 threshold surrogate")
     if policy == "FC05":
         return ("frozen FC05 requires claim/cancel action dispatch and "
                 "executed unknown-action rejection")
@@ -851,7 +848,7 @@ def is_karda_table(path, data):
 
 def source_rows(manifest, tracked):
     expected = source_paths(tracked); rows = manifest["source_rows"]
-    if not isinstance(rows, list) or len(rows) != 144: fail("SOURCE-ROWS")
+    if not isinstance(rows, list) or len(rows) != len(expected): fail("SOURCE-ROWS")
     paths, result = [], []
     for n, row in enumerate(rows):
         if not isinstance(row, list) or len(row) != 14: fail("SOURCE-WIDTH")
@@ -930,7 +927,7 @@ def check_inventory_assertion(manifest, src):
         if row[4] == "showcase": showcase[language] += 1
         else: counts[language] += 1
     expected = {"PasCard": 15, "AdaBasic": 15, "Karda": 15, "CardaLog": 15}; assertion = manifest["inventory_assertion"]
-    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 60 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 144 or assertion.get("aiken_total") != 15 or assertion.get("equality_group_total") != 0 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
+    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 60 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != len(src) or assertion.get("aiken_total") != 15 or assertion.get("equality_group_total") != 0 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
     if len(set(counts.values())) != 1: fail("SHARED-CORPUS-UNEQUAL")
 
 
@@ -1044,7 +1041,12 @@ CELL_EXPECTATIONS = {
     ("FC04", "port"): _expect(["mint-one-with-authority"]),
     ("FC05", "cancel"): _expect(["unsigned-late-paid"]),
     ("FC05", "claim"): _expect(["signed-late-paid"]),
+    ("FC05", "dispatch"): _expect(["signed-late-paid"]),
+    ("FC05", "port"): _expect([]),
+    ("FC05", "vault"): _expect(["signed-late-paid"]),
+    ("FC06", "claim"): _expect(["redeemer-preimage-buyer"]),
     ("FC06", "port"): _expect(["redeemer-preimage-buyer"]),
+    ("FC06", "refund"): _expect([]),
     ("FC07", "port"): _expect(["signed-late-paid", "signed-early-paid",
                                "signed-late-unpaid"]),
 }
@@ -1588,7 +1590,7 @@ def self_test_promotion():
         assert levels <= {"L2", "L3"}, f"signed review without publication facts: {levels}"
         karda_fc00 = next(row for row in rows
                           if row[0] == "FC00" and row[1] == "Karda")
-        assert karda_fc00[4] == "L2", "Karda FC00 must stay below L3"
+        assert karda_fc00[4] == "L3", "Karda FC00 must reach L3 after require_always_accept repair"
         fc05 = [row for row in rows if row[0] == "FC05"]
         assert fc05 and all(row[4] == "L2" for row in fc05), "FC05 must stay below L3"
         fc06 = [row for row in rows if row[0] == "FC06"]

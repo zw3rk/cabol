@@ -787,9 +787,19 @@ let test_fc00_always_accept_cli _ctx =
       Filename.concat (Sys.getcwd ()) Sys.executable_name
     else Sys.executable_name
   in
+  let path_has_substring path sub =
+    let lp = String.length path and ls = String.length sub in
+    let rec loop i =
+      if i + ls > lp then false
+      else if String.sub path i ls = sub then true
+      else loop (i + 1)
+    in
+    ls = 0 || loop 0
+  in
   let rec find_port directory =
     let candidate = Filename.concat directory port_relative in
-    if Sys.file_exists candidate then Some candidate
+    if Sys.file_exists candidate && not (path_has_substring candidate "_build")
+    then Some candidate
     else
       let parent = Filename.dirname directory in
       if parent = directory then None else find_port parent

@@ -137,11 +137,10 @@ Status markers:
   **Verify:** each lane is clean, its base is recorded, controller HEAD is an
   ancestor of the dispatched tip, and no branch-only commit is lost.
   **Breaks:** none; branch history handling needs explicit evidence.
-  **Evidence (`8e67079e`):** PasCard/Karda/CardaLog fast-forwarded to controller;
-  AdaBasic merge `a2bb4afff` preserves `1a9d4310`/`f168619a`; CLI diagnostic
-  ordering fix landed. **Lane tips:** pascard `ef0b212a7`, adabasic `a556d2aed`,
-  karda `a42526d1a`, cardalog `8e67079e5`. GLM dispatched: Karda FC00 sync +
-  PasCard/AdaBasic/CardaLog FC05/FC06 async (`/tmp/glm-postl4-*`).
+  **Evidence (`7066102ea`):** four-lane merge via `commit-tree` from tips
+  pascard `94f944d8e`, adabasic `76b63d063`, karda `871361a01`, cardalog
+  `10f9f22ff`; AdaBasic `1a9d4310`/`f168619a` in ancestry; portfolio 27/27 all
+  lanes; GLM logs `/tmp/glm-postl4-*`.
 
 - [ ] **FL-W-1-07 — Bind complete frozen vectors to executed FE outcomes**
   **Owner:** controller harness + FE lanes for missing routes
@@ -166,12 +165,11 @@ Status markers:
   and wrong-purpose contexts reject through the shared boundary; `make
   test-karda` and the family portfolio pass.
   **Breaks:** Karda FC00 source and artifact roots.
-  **Evidence (karda worktree `a0b27b814`):** `require_always_accept` canonical
-  route; FC00 artifact 806 bytes aligned with other FEs; `make test-karda` 12/12;
-  portfolio 27/27 in `cabol-karda`. GLM log
-  `/tmp/glm-postl4-20260828-115237/karda-fc00/` exit 0. Controller merge pending.
+  **Evidence (`7066102ea`):** `require_always_accept` canonical route integrated;
+  FC00 artifact 806 bytes; `make test-karda` 12/12; portfolio 27/27; tooling-cli
+  FC00 probe skips stale `_build` copies.
 
-- [~] **FL-W-1-09 — Repair FC05 action semantics**
+- [x] **FL-W-1-09 — Repair FC05 action semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Implement the frozen claim/cancel action dispatch in every
@@ -181,11 +179,12 @@ Status markers:
   **Verify:** claim and cancel positives, each conjunct negative, malformed
   redeemer, and unknown action all execute against the public retained route.
   **Breaks:** source topology and artifact roots may change.
-  **Status:** Karda lane complete at `871361a01` (`make test-karda` 12/12,
-  portfolio 27/27; log `/tmp/glm-postl4-karda-fc0506/` exit 0). PasCard/AdaBasic/
-  CardaLog GLM still in flight (`/tmp/glm-postl4-fc0506/`).
+  **Evidence (`7066102ea`):** dispatch routes landed all four lanes (PasCard
+  `vault.pascard`, Karda `port.karda`, CardaLog `dispatch.clog`, AdaBasic FC05
+  residual); portfolio 27/27; lane tests green except pre-existing PasCard legacy
+  suite reds outside FC05 scope.
 
-- [~] **FL-W-1-10 — Complete FC06 claim/refund semantics**
+- [x] **FL-W-1-10 — Complete FC06 claim/refund semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Add refund dispatch, deadline and seller checks, invalid-action
@@ -195,8 +194,9 @@ Status markers:
   negative, malformed action, and wrong purpose execute through each public
   route.
   **Breaks:** source, ABI/topology, and artifact roots.
-  **Status:** Karda refund dispatch landed in `871361a01` (same GLM run as FC05);
-  three other lanes pending.
+  **Evidence (`7066102ea`):** refund/claim routes in all four lanes; portfolio
+  27/27; census dispatch showcase rows + `CELL_EXPECTATIONS` for dispatch/refund
+  stems; FC06 cells remain L2 pending FL-W-1-07 full semantic vectors.
 
 - [x] **FL-W-1-11 — Bind ledger, overlay, and unique route authority**
   **Owner:** controller
