@@ -970,12 +970,22 @@ let fc03_a2 =
   exact_pkh "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
 let fc03_a3 =
   exact_pkh "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
+let fc03_other =
+  exact_pkh "865a8e2ab14d2dc3b6f68e244b03af75c9bdaa6e0d62b8ae57ca0458"
 let fc04_authority_txid = exact_txid (String.make 64 '1')
+(** Ledger-shaped current policy bytes (ScriptInfo CurrencySymbol stand-in).
+    Never compiled into the residual as a policy constant — only supplied via
+    Minting ScriptInfo / mint map keys in Sc_fixture. *)
+let fc04_current_policy =
+  exact_pkh "717796d2566de37baac32a515e85fe32a0c14219fe990675b1438c76"
+let fc04_unrelated_policy = exact_pkh (String.make 56 'd')
+let fc04_wrong_policy = exact_pkh (String.make 56 'f')
 
 let test_fc03_exact_binding_substrate_only _ =
   assert_equal ~printer:string_of_int 28 (String.length fc03_a1);
   assert_equal ~printer:string_of_int 28 (String.length fc03_a2);
   assert_equal ~printer:string_of_int 28 (String.length fc03_a3);
+  assert_equal ~printer:string_of_int 28 (String.length fc03_other);
   let fragment =
     signer_count_fragment
       ~authorized:[ fc03_a1; fc03_a2; fc03_a3 ]
@@ -985,9 +995,9 @@ let test_fc03_exact_binding_substrate_only _ =
   let ctx signatories = context ~outputs:[] ~signatories ~lower:0 in
   assert_success_eval arts (ctx [ fc03_a1; fc03_a2 ]);
   assert_success_eval arts (ctx [ fc03_a1; fc03_a1; fc03_a2 ]);
-  assert_success_eval arts (ctx [ fc03_a1; fc03_a2; "other" ]);
+  assert_success_eval arts (ctx [ fc03_a1; fc03_a2; fc03_other ]);
   assert_failure_eval arts (ctx [ fc03_a1; fc03_a1 ]);
-  assert_failure_eval arts (ctx [ fc03_a1; "other" ]);
+  assert_failure_eval arts (ctx [ fc03_a1; fc03_other ]);
   assert_failure_eval arts (ctx [ fc03_a1 ]);
   assert_failure_eval arts (ctx []);
   assert_failure_eval arts
@@ -1012,9 +1022,10 @@ let one_shot_exact_fragment () =
 
 let test_fc04_exact_binding_substrate_only _ =
   assert_equal ~printer:string_of_int 32 (String.length fc04_authority_txid);
+  assert_equal ~printer:string_of_int 28 (String.length fc04_current_policy);
   let arts, _ = assert_artifacts (one_shot_exact_fragment ()) "fc04-exact-substrate.uplc" in
-  (* Policy bytes come from Minting ScriptInfo (dynamic), not a checker digest. *)
-  let policy = "live-policy-bytes" in
+  (* Policy bytes come only from Minting ScriptInfo / mint keys (dynamic). *)
+  let policy = fc04_current_policy in
   let ctx ~entries ~input_refs =
     minting_context_full ~policy ~entries ~input_refs
   in
@@ -1026,7 +1037,7 @@ let test_fc04_exact_binding_substrate_only _ =
   assert_success_eval arts
     (ctx
        ~entries:
-         [ (policy, [ ("bb", 1) ]); ("unrelated-policy", [ ("ee", 2) ]) ]
+         [ (policy, [ ("bb", 1) ]); (fc04_unrelated_policy, [ ("ee", 2) ]) ]
        ~input_refs:authority);
   assert_failure_eval arts (ctx ~entries:good ~input_refs:[]);
   assert_failure_eval arts
@@ -1037,7 +1048,11 @@ let test_fc04_exact_binding_substrate_only _ =
   assert_failure_eval arts
     (ctx ~entries:[ (policy, [ ("bb", 0) ]) ] ~input_refs:authority);
   assert_failure_eval arts
-    (ctx ~entries:[ ("other-policy", [ ("bb", 1) ]) ] ~input_refs:authority)
+    (ctx ~entries:[ (policy, [ ("bb", 2) ]) ] ~input_refs:authority);
+  assert_failure_eval arts
+    (ctx ~entries:[ (policy, [ ("bb", -1) ]) ] ~input_refs:authority);
+  assert_failure_eval arts
+    (ctx ~entries:[ (fc04_wrong_policy, [ ("bb", 1) ]) ] ~input_refs:authority)
 
 (** W10-D001 / FC02: exact redeemer message equality, composed with the signer
     leg so the fragment states "message ok AND owner signed". *)
