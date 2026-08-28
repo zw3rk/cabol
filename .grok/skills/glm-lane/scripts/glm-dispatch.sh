@@ -58,7 +58,10 @@ if [[ -n "$WO" ]]; then
   [[ -f "$WO" ]] || { echo "WO not found: $WO" >&2; exit 2; }
   dest="$CWD/.glm-wo/$(basename "$WO")"
   mkdir -p "$(dirname "$dest")"
-  cp "$WO" "$dest"
+  if [[ "$(cd "$(dirname "$WO")" && pwd -P)/$(basename "$WO")" != \
+        "$(cd "$(dirname "$dest")" && pwd -P)/$(basename "$dest")" ]]; then
+    cp "$WO" "$dest"
+  fi
   ATTACH_ARGS=(--attach "$dest")
   PROMPT_FINAL="${PROMPT:-GLM lane ${LANE}: execute the attached WORK ORDER completely. Respect ACL in the WO. Prefer small commits. Run the make test target named in the WO (or project default). Commit when green. Never mark a multi-session goal complete. Never edit outside ACL. No Co-authored-by trailers.}"
 else
@@ -101,13 +104,16 @@ if [[ "$SYNC" -eq 1 ]]; then
   echo "EXIT=$ec" >>"$META"
   TIP=$(git -C "$CWD" rev-parse --short HEAD 2>/dev/null || echo "nogit")
   echo "END_TIP=$TIP" >>"$META"
-  echo "sync done lane=$LANE exit=$ec tip=$TIP log=$LOG"
+  log_bytes=$(wc -c <"$LOG" | tr -d ' ')
+  if [[ "$log_bytes" -eq 0 ]]; then
+    echo "sync fail lane=$LANE zero-byte log (GLM produced no output)" >&2
+    exit 2
+  fi
+  echo "sync done lane=$LANE exit=$ec tip=$TIP log_bytes=$log_bytes log=$LOG"
   exit "$ec"
 fi
 
-(
-  run_glm
-) >"$LOG" 2>&1 &
+run_glm >>"$LOG" 2>&1 &
 echo $! >"$PIDF"
 echo "PID=$(cat "$PIDF")" >>"$META"
 echo "started lane=$LANE pid=$(cat "$PIDF") cwd=$CWD base=$BASE_TIP log=$LOG meta=$META"

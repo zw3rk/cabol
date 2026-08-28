@@ -70,6 +70,11 @@ if [[ -n "${CWD:-}" && -n "${BASE_TIP:-}" && "$BASE_TIP" != "nogit" && "$END_TIP
   git -C "$CWD" status --porcelain -- src test examples 2>/dev/null | head -30 || true
 fi
 if [[ -n "${LOG:-}" && -f "$LOG" ]]; then
+  log_bytes=$(wc -c <"$LOG" | tr -d ' ')
+  if [[ "$log_bytes" -eq 0 ]]; then
+    echo "FAIL: zero-byte GLM log ($LOG)" >&2
+    exit 2
+  fi
   echo "--- log tail (80) ---"
   tail -80 "$LOG" || true
 fi

@@ -161,10 +161,14 @@ Status markers:
   `--completeness` → `EXPECTED-INCOMPLETE: L0=8,L1=0,L2=28,L3=0,L4=0`.
   Recorded FE mismatches (FC01/FC02/FC07 semantic accepts; FC00 malformed ABI
   fail-open) and missing fresh independent semantic review remain open until
-  Step 4 lane work closes them. **Step 4 dispatch failure (2026-08-28):**
-  four async coordinator `glm-dispatch.sh` jobs exited immediately with
-  zero-byte logs and unchanged lane tips; unbounded sync retry was stopped as
-  a process violation. Step 4 must use glm-lane Mode A middle-managers only.
+  Step 4 lane work closes them. **Step 4 dispatch (2026-08-28):**
+  - Coordinator async dispatch: four jobs, zero-byte logs, unchanged tips (FAIL).
+  - Mode A middle-managers (pascard/adabasic/cardalog FAIL; karda pending):
+    GLM/zcode exits or `Turn was cancelled` before edits; no ACL diff; no merge.
+  - Harness fix: `glm-dispatch.sh` drops subshell wrapper; `glm-wait.sh` rejects
+    zero-byte logs; lanes restored to FE tips merged with controller `300b8a71d`.
+  - Re-dispatch required with `--sync` and full 1800s wait (no outer timeout
+    that cancels the zcode turn). Step 4 must use glm-lane Mode A only.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
