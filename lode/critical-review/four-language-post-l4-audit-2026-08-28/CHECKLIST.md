@@ -188,9 +188,21 @@ Status markers:
     (traceId `db5203c7-2ce1-41e9-9913-1e19761193c4`); PG descendants gone.
     Uncommitted lane WIP left for continuation only (not a handoff commit):
     `test/pascard/dbg_census.ml` + `test/pascard/dune` dbg executable stanza.
-  - One continuation canary (same WO + worktree + real ZCode pin) allowed;
-    if that also times out, record repeated ZCode cancel/timeout blocker and
-    stop (no further PasCard loops; no other lanes).
+  - PasCard continuation canary 15:32 **FAIL** (repeated blocker; stop):
+    logdir `…/glm-pascard-canary-20260828-153238`; real pinned ZCode;
+    `timeout_pid=timeout_pgid=72802 ≠ wrapper_pgid=72753`; outer timeout
+    1800s; `dispatch_ec=124`; base=end tip `300b8a71d`; log 75 bytes
+    `Turn was cancelled` (traceId `def824d1-ebec-4262-995c-4893041f0e44`);
+    all PG 72802 descendants gone; inherited WIP
+    `test/pascard/{dune,dbg_census.ml}` remained unchanged and uncommitted.
+  - **Repeated blocker (external unblock required):** headless ZCode/GLM
+    under bounded sync + WO attach produces no tip delta and ends with
+    `Turn was cancelled` after the 1800s outer timeout (twice on real
+    pinned ZCode: PGs 48979 and 72802). Controller harness/process-law
+    gates are satisfied; further PasCard canary loops are stopped. Do not
+    start AdaBasic/Karda/CardaLog until an external ZCode/GLM path can
+    complete a turn with nonzero log + tip delta (or a user-authorized
+    alternate offload). Preserve lane WIP untouched; do not merge.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
