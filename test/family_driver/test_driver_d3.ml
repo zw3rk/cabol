@@ -163,7 +163,7 @@ let helper_path () =
   Filename.concat (Filename.dirname Sys.executable_name) "d2_helper.exe"
   |> Unix.realpath
 
-let fixture root ?(positive = "publish") ?(invalid = "exit 2") () =
+let fixture root ?(positive = "publish") ?(invalid = "family-diag") () =
   let make leaf = let path = Filename.concat root leaf in mkdir path; path in
   let discover_root = make "discover"
   and artifact_parent = make "artifacts"
@@ -272,7 +272,7 @@ let evidence () =
       artifact_group_sha256=sha "artifact-group";
       source=exact "sources/valid.pascard" "publish";
       invalid_source=
-        { invalid_file=exact "sources/invalid.pascard" "exit 2";
+        { invalid_file=exact "sources/invalid.pascard" "family-diag";
           diagnostic_code="PASC-E1001"; diagnostic_span=(1, 1, 1, 7) };
       artifacts; retained_set_sha256=sha "retained-set";
       fact_root=sha "fact-root"; vectors=[|vector|] }
@@ -305,6 +305,49 @@ let publish fixture ?(jobs=1) ?hooks evidence =
       D3.publish_with ~hooks ~destination_parent:fixture.destination_parent
         ~destination_leaf:"bundle" ~evidence ~run ()
 
+let evidence_with_invalid text =
+  let value = evidence () in
+  Driver_d3_core_testable.
+    { value with
+      invalid_source=
+        { value.invalid_source with
+          invalid_file=exact "sources/invalid.pascard" text } }
+
+(** Direct red/green coverage for validate_family_invalid_diagnostic's bytes
+    path: empty stdout as bytes, stderr decoded to string, LF-terminated
+    diagnostic JSON accepted, and non-empty stdout / malformed JSON rejected. *)
+let test_family_diagnostic_valid_newline_terminated_json _ =
+  with_temp @@ fun root ->
+  let fixture = fixture root ~invalid:"family-diag" () in
+  let publication =
+    publish fixture (evidence_with_invalid "family-diag") |> get_ok
+  in
+  let directory = D3.Publication.directory publication in
+  let stdout = read (Filename.concat directory "commands/invalid.stdout") in
+  let stderr = read (Filename.concat directory "commands/invalid.stderr") in
+  assert_equal ~printer:Fun.id "" stdout;
+  assert_bool "invalid stderr must end with LF"
+    (String.length stderr > 0 && stderr.[String.length stderr - 1] = '\n');
+  let body = String.sub stderr 0 (String.length stderr - 1) in
+  let json = Yojson.Basic.from_string body in
+  assert_equal ~printer:Fun.id "cabol.family.diagnostic/v1"
+    Yojson.Basic.Util.(json |> member "schema" |> to_string);
+  assert_equal ~printer:Fun.id "PASC-E1001"
+    Yojson.Basic.Util.(json |> member "code" |> to_string);
+  assert_equal D3.Durable (D3.Publication.durability publication)
+
+let test_family_diagnostic_rejects_nonempty_stdout_bytes _ =
+  with_temp @@ fun root ->
+  let fixture = fixture root ~invalid:"family-diag-stdout" () in
+  assert_error_at "invalid-route-stdout-not-empty" "invalid-route"
+    (publish fixture (evidence_with_invalid "family-diag-stdout"))
+
+let test_family_diagnostic_rejects_malformed_json _ =
+  with_temp @@ fun root ->
+  let fixture = fixture root ~invalid:"family-diag-bad-json" () in
+  assert_error_at "invalid-route-diagnostic-json" "invalid-route"
+    (publish fixture (evidence_with_invalid "family-diag-bad-json"))
+
 let test_exact_receipt_last_publication _ = with_temp @@ fun root ->
   let fixture = fixture root () in
   let events = ref [] in
@@ -315,7 +358,7 @@ let test_exact_receipt_last_publication _ = with_temp @@ fun root ->
   let publication = publish fixture ~hooks (evidence ()) |> get_ok in
   assert_equal D3.Durable (D3.Publication.durability publication);
   assert_equal ~printer:Fun.id
-    "48bfdf87df0b90016fa4305cee128b31cba92de97a721a8785a69c1c040f9a41"
+    "b3d8f0ec344a8c295376b5cf2b251196d45c7965d0cc3ad0b7106154671877bf"
     (D3.Publication.content_sha256 publication
      |> Cabol_family_evidence.Sha256_hex.to_string);
   let directory = D3.Publication.directory publication in
@@ -833,6 +876,12 @@ let test_parent_fsync_failure_is_committed_uncertain _ = with_temp @@ fun root -
 let suite =
   "driver-d3" >::: [
     "public surface exists" >:: test_public_surface_exists;
+    "family diagnostic valid newline-terminated json"
+    >:: test_family_diagnostic_valid_newline_terminated_json;
+    "family diagnostic rejects nonempty stdout bytes"
+    >:: test_family_diagnostic_rejects_nonempty_stdout_bytes;
+    "family diagnostic rejects malformed json"
+    >:: test_family_diagnostic_rejects_malformed_json;
     "exact receipt-last publication" >:: test_exact_receipt_last_publication;
     "serial parallel identity" >:: test_serial_and_parallel_content_identity;
     "validate exact publication" >:: test_validate_exact_publication;

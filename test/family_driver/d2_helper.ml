@@ -94,6 +94,25 @@ let run command =
       output_string stdout "misleading-success\n";
       flush stdout;
       int status
+  | ["family-diag"] ->
+      (* Empty stdout + one LF-terminated cabol.family.diagnostic/v1 line. *)
+      output_string stderr
+        {|{"schema":"cabol.family.diagnostic/v1","code":"PASC-E1001","span":{"line_start":1,"column_start":1,"line_end":1,"column_end":7}}|};
+      output_char stderr '\n';
+      flush stderr;
+      2
+  | ["family-diag-stdout"] ->
+      output_string stdout "noise\n";
+      flush stdout;
+      output_string stderr
+        {|{"schema":"cabol.family.diagnostic/v1","code":"PASC-E1001","span":{"line_start":1,"column_start":1,"line_end":1,"column_end":7}}|};
+      output_char stderr '\n';
+      flush stderr;
+      2
+  | ["family-diag-bad-json"] ->
+      output_string stderr "{not-json\n";
+      flush stderr;
+      2
   | ["raw"] ->
       output_char stdout '\000';
       output_char stdout '\255';
