@@ -165,14 +165,42 @@ let canonical_name expected actual =
   String.equal (key expected) (key actual)
 
 let check_canonical_envelope (contract : Core.contract) =
-  if not (canonical_name "RecoveryVault" contract.name) then
-    error_at contract.span canonical_envelope
-      "FC05 contract identity must be RecoveryVault"
-  else if contract.functions <> [] then
+  let reject_functions () =
     error_at contract.span canonical_envelope
       "FC05 canonical envelope does not admit FUNCTION declarations"
-  else
-    match contract.validators with
+  in
+  (* Family ports (2026-08-28 FC05+FC06 work order) carry one action per
+     file — claim.abas holds only Claim, cancel.abas only Cancel — so the
+     frozen single-action envelopes are accepted beside the canonical
+     two-validator RecoveryVault. The per-validator body laws are unchanged:
+     the same claim_shape / cancel_shape checks run either way. *)
+  match key contract.name with
+  | "familyvaultclaim" | "familyvaultcancel" -> (
+      if contract.functions <> [] then reject_functions ()
+      else
+        let expected = match key contract.name with
+          | "familyvaultclaim" -> "Claim"
+          | _ -> "Cancel"
+        in
+        match contract.validators with
+        | [ only ] when canonical_name expected only.name -> (
+            if only.purpose <> Core.Spending then
+              error_at only.span unsupported_validator
+                "FC05 validators must have SPENDING purpose"
+            else Ok ())
+        | _ ->
+            error_at contract.span canonical_envelope
+              (Printf.sprintf
+                 "FC05 %s family envelope requires exactly one %s validator"
+                 contract.name expected))
+  | _ ->
+      if not (canonical_name "RecoveryVault" contract.name) then
+        error_at contract.span canonical_envelope
+          "FC05 contract identity must be RecoveryVault"
+      else if contract.functions <> [] then
+        reject_functions ()
+      else
+        match contract.validators with
     | [ claim; cancel ]
       when canonical_name "Claim" claim.name
            && canonical_name "Cancel" cancel.name
