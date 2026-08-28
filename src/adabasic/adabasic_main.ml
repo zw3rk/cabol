@@ -30,6 +30,9 @@
 open Cabol_adabasic
 open Cabol_backend
 
+let print_diagnostics (diags : Diagnostic.t list) =
+  List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
+
 let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else print_diagnostics diags
@@ -65,9 +68,6 @@ let usage () =
       "  adabasic help";
       "  existing generic commands use the canonical CONTRACT route (compile, compile-contract, check, format, explain, eval, cost).";
       "  compile --mode filters by residual-honesty mode: host or residual." ]
-
-let print_diagnostics (diags : Diagnostic.t list) =
-  List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
 (** W5-008: the [--mode=host|residual] filter selects which residual-honesty
     mode [compile] reports/admits.
@@ -304,7 +304,14 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
                   0)
             end
 
-(** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
+(** Parse + compile; print ok/fail diagnostics only (no UPLC emit).
+
+    2026-08-28: canonical CONTRACT sources are checked STATICALLY
+    (parse + Basic_check). The retirement had rerouted [check] through the
+    full compile, which conflated checking with lowering and refused every
+    teaching CONTRACT whose statements have no residual artifact — the
+    structured-property sample among them. Narrowing sources keep the
+    compile-based check: their grammar has no separate static checker. *)
 let cmd_check path ~family_diagnostic =
   match read_file path with
   | Error msg ->
@@ -312,6 +319,22 @@ let cmd_check path ~family_diagnostic =
       1
   | Ok src when reject_legacy_program ~command:"check" ~filename:path src -> 1
   | Ok src -> (
+      match Adabasic_canonical_cli.route_source ~filename:path src with
+      | Adabasic_canonical_cli.Canonical -> (
+          match Adabasic_canonical_cli.check_source ~filename:path src with
+          | Ok _ ->
+              print_endline (Printf.sprintf "ok: %s" path);
+              0
+          | Error error ->
+              let out = Adabasic_canonical_cli.check_error_outcome error in
+              if family_diagnostic then (
+                emit_machine_diagnostic out.diagnostics;
+                1)
+              else (
+                prerr_endline (Printf.sprintf "fail: %s" path);
+                print_diagnostics out.diagnostics;
+                1))
+      | _ -> (
       let out = Adabasic_canonical_cli.compile_source ~filename:path src in
       if Diagnostic.has_error out.diagnostics then (
         if family_diagnostic then (
@@ -331,7 +354,7 @@ let cmd_check path ~family_diagnostic =
             1
         | Some _ ->
             print_endline (Printf.sprintf "ok: %s" path);
-            0)
+            0))
 
 (** Eval: parse + compile + run [Eval_reference] over the compiled artifact.
 

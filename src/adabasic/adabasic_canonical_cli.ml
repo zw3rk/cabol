@@ -11,6 +11,7 @@ module Runtime = Basic_signer_runtime
 module F1 = Basic_fc01_residual
 module F3 = Basic_fc03_residual
 module F5 = Basic_fc05_residual
+module F6 = Basic_fc06_residual
 module Core = Basic_core
 
 let ( let* ) = Result.bind
@@ -23,6 +24,25 @@ let teaching_signer_b = Bytes.init 28 (fun index -> Char.chr (index + 1))
 let teaching_signer_c = Bytes.init 28 (fun index -> Char.chr (index + 2))
 let teaching_deadline = Z.of_int 1000
 let teaching_minimum = Z.of_int 10
+
+(* Frozen family-port operands (FC05+FC06 work order, 2026-08-28): the
+   teaching credentials, deadline, claim minimum, and sha256("open-sesame")
+   hashlock that every language's family ports freeze in source, so the
+   AdaBasic cells return the same verdicts as the PasCard/Karda/CardaLog
+   cells on the shared portfolio vectors. *)
+let family_beneficiary = Bytes.of_string "ben"
+let family_custodian = Bytes.of_string "cust"
+let family_buyer = Bytes.of_string "buyer"
+let family_seller = Bytes.of_string "seller"
+let family_deadline = Z.of_int 1000
+let family_minimum = Z.of_int 40
+let family_hashlock_hex = "d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7"
+
+let family_hashlock_digest =
+  match Cabol_backend.Residual_line_dsl.decode_hex family_hashlock_hex with
+  | Some digest when Bytes.length digest = 32 -> digest
+  | Some _ | None ->
+      invalid_arg "family_hashlock_hex: frozen digest is not 64-hex/32-byte"
 
 let legacy_retire_message ~command =
   Printf.sprintf
@@ -230,7 +250,16 @@ let require_intrinsic (statement : Core.statement) =
   | Core.Require expression -> (
       match expression.Core.node with
       | Core.Transaction_signed_by { signer } -> Ok (`Signer signer)
+      (* SIGNER_PRESENT(TxSigners, "56-hex") is the literal-capable spelling
+         of the same ctx-membership check: the grammar admits a quoted
+         PaymentKeyHash only here, so the teaching route accepts this form
+         (and F1 lowers it identically). *)
+      | Core.Signer_present { signer; _ } -> Ok (`Signer signer)
       | Core.Transaction_validity_starts_at_or_after { deadline } ->
+          Ok (`Validity deadline)
+      (* VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000): integer deadline
+         literals type only in this two-argument spelling. *)
+      | Core.Validity_starts_at_or_after { deadline; _ } ->
           Ok (`Validity deadline)
       | _ -> Error "unsupported REQUIRE for teaching residual compile")
   | _ -> Error "expected REQUIRE before ACCEPT"
@@ -244,7 +273,9 @@ let compile_teaching_validator ~filename source (contract : Core.contract)
       | Ok (`Signer signer), Core.Accept -> (
           match keyhash_literal signer with
           | None ->
-              Error "TRANSACTION_SIGNED_BY teaching compile needs a PaymentKeyHash literal"
+              Error
+                "TRANSACTION_SIGNED_BY / SIGNER_PRESENT teaching compile needs \
+                 a quoted 56-hex PaymentKeyHash literal"
           | Some pkh ->
               let* scope =
                 fragment_result_string validator.span
@@ -269,7 +300,8 @@ let compile_teaching_validator ~filename source (contract : Core.contract)
           match time_literal deadline with
           | None ->
               Error
-                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER teaching compile needs a PosixTime literal"
+                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER / VALIDITY_STARTS_AT_OR_AFTER \
+                 teaching compile needs an integer PosixTime literal"
           | Some bound ->
               let* scope =
                 fragment_result_string validator.span
@@ -300,19 +332,103 @@ let fc_compile_outcome compiled outcome_of =
 module RSS = Residual_sc_surface
 module R = Cabol_backend.Residual_sc_pred
 
-let family_residual_source name =
-  match key name with
-  | "sharedsigner" -> Some "PROGRAM X\nREQUIRE HAS_SIGNER ben\nACCEPT"
-  | "sharedvalidfrom" -> Some "PROGRAM X\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT"
-  | "sharedpaidto" -> Some "PROGRAM X\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT"
-  | "sharedsignercount" ->
-      Some "PROGRAM X\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT"
-  | _ -> None
-
-let try_family_residual name =
-  match family_residual_source name with
-  | None -> None
-  | Some residual -> RSS.try_compile residual
+(* The shared native corpus (examples/adabasic/shared_*.abas) are canonical
+   CONTRACT envelopes whose policy operands are teaching names and bare
+   integers — spellings the canonical grammar cannot state (a keyhash
+   literal must be 56-hex). The legs are therefore lowered directly from
+   the shared fragment builders with the frozen operands, exactly the walk
+   the residual scanner produced for the same policy, but with source-map
+   locs anchored at the validator — the scanner route never emitted maps,
+   which broke `adabasic compile --source-map` on these examples. *)
+let try_family_shared ~filename ~source name (contract : Core.contract) =
+  let shared_key = key name in
+  let known =
+    match shared_key with
+    | "sharedsigner" | "sharedvalidfrom" | "sharedpaidto" | "sharedsignercount"
+      -> true
+    | _ -> false
+  in
+  if not known then None
+  else
+    let anchor (validator : Core.validator) = validator.Core.span in
+    match contract.Core.validators with
+    | [ validator ] ->
+        let span = anchor validator in
+        let site label = fragment_site label span in
+        let scope_name = "adabasic-family-shared-" ^ shared_key in
+        let outcome =
+          let* scope = fragment_result span (Fragment.make_scope scope_name) in
+          let* success =
+            fragment_result span
+              (Fragment.unit_success ~scope ~site:(site "accept"))
+          in
+          let* fragment =
+            match shared_key with
+            | "sharedsigner" ->
+                fragment_result span
+                  (Fragment.signer_present ~scope ~context_var:"ctx"
+                     ~pkh:(Bytes.of_string "ben") ~site:(site "signer")
+                     ~reject:"AdaBasic shared signer REQUIRE failed" ~success)
+            | "sharedvalidfrom" ->
+                fragment_result span
+                  (Fragment.validity_starts_at_or_after ~scope
+                     ~context_var:"ctx" ~deadline:1000
+                     ~site:(site "validity")
+                     ~reject:"AdaBasic shared valid-from REQUIRE failed"
+                     ~success)
+            | "sharedpaidto" ->
+                fragment_result span
+                  (Fragment.with_decoded_context
+                     ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+                     ~decoder_use_site:(site "paid") ~stable_projection_site:None
+                     ~reject:"AdaBasic shared paid-to REQUIRE failed"
+                     ~body:(fun context ->
+                       Fragment.bounded_value_paid_to_at_least_in_context
+                         ~context
+                         ~beneficiary_credential:(Bytes.of_string "ben")
+                         ~minimum:40 ~max_outputs:8
+                         ~loop_site:(site "loop")
+                         ~projection_site:(site "projection")
+                         ~filter_site:(site "filter") ~sum_site:(site "sum")
+                         ~threshold_site:(site "threshold")
+                         ~overflow_site:(site "overflow")
+                         ~reject:"AdaBasic shared paid-to REQUIRE failed"
+                         ~overflow_reject:
+                           "AdaBasic shared paid-to transaction output overflow"
+                         ~success))
+            | _ ->
+                fragment_result span
+                  (Fragment.bounded_authorized_signer_count_at_least ~scope
+                     ~context_var:"ctx"
+                     ~authorized:
+                       List.[ Bytes.of_string "a1"; Bytes.of_string "a2";
+                              Bytes.of_string "a3" ]
+                     ~threshold:2 ?max_signatories:None
+                     ~loop_site:(site "loop")
+                     ~membership_site:(site "membership")
+                     ~sum_site:(site "sum") ~threshold_site:(site "threshold")
+                     ~overflow_site:(site "overflow")
+                     ~reject:"AdaBasic shared signer-count REQUIRE failed"
+                     ~overflow_reject:
+                       "AdaBasic shared signer-count signatory overflow"
+                     ~success)
+          in
+          compile_from_fragment ~filename ~source
+            ~version:("adabasic-family-" ^ shared_key)
+            ~residual_mode:Artifacts.Residual ~program_name:contract.Core.name
+            fragment
+        in
+        (match outcome with
+         | Ok out -> Some out
+         | Error error ->
+             Some (backend_error_outcome (Syntax.error_to_string error)))
+    | _ ->
+        Some
+          (backend_error_outcome
+             (Printf.sprintf
+                "adabasic compile: %s shared envelope requires exactly one \
+                 validator"
+                contract.Core.name))
 
 let try_fc_dispatch ~filename source (contract : Core.contract) =
   match key contract.name with
@@ -345,6 +461,34 @@ let try_fc_dispatch ~filename source (contract : Core.contract) =
       with
       | Error error -> Error (F3.error_to_string error)
       | Ok compiled -> fc_compile_outcome compiled F3.compile_outcome)
+  | "familyvaultclaim" -> (
+      match
+        F5.compile_claim_source ~filename ~source
+          ~beneficiary:family_beneficiary ~deadline:family_deadline
+          ~minimum:family_minimum
+      with
+      | Error error -> Error (F5.error_to_string error)
+      | Ok compiled -> fc_compile_outcome compiled F5.compile_outcome)
+  | "familyvaultcancel" -> (
+      match
+        F5.compile_cancel_source ~filename ~source ~custodian:family_custodian
+      with
+      | Error error -> Error (F5.error_to_string error)
+      | Ok compiled -> fc_compile_outcome compiled F5.compile_outcome)
+  | "familyhashlock" -> (
+      match
+        F6.compile_claim_source ~filename ~source ~buyer:family_buyer
+          ~digest:family_hashlock_digest
+      with
+      | Error error -> Error (F6.error_to_string error)
+      | Ok compiled -> fc_compile_outcome compiled F6.compile_outcome)
+  | "familyhashlockrefund" -> (
+      match
+        F6.compile_refund_source ~filename ~source ~seller:family_seller
+          ~deadline:family_deadline
+      with
+      | Error error -> Error (F6.error_to_string error)
+      | Ok compiled -> fc_compile_outcome compiled F6.compile_outcome)
   | _ -> (
       match contract.validators with
       | [ validator ] -> compile_teaching_validator ~filename source contract validator
@@ -383,11 +527,11 @@ let compile_source ~filename source =
           match try_fc_dispatch ~filename source contract with
           | Ok outcome -> outcome
           | Error _ -> (
-              match try_family_residual contract.name with
+              match try_family_shared ~filename ~source contract.name contract with
               | Some out -> out
               | None -> (
                   match compile_teaching_validator ~filename source contract
-                    (List.hd contract.validators)
+                          (List.hd contract.validators)
                   with
                   | Ok out -> out
                   | Error message -> backend_error_outcome message))))
