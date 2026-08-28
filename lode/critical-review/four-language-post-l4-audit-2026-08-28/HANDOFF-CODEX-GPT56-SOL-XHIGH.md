@@ -123,24 +123,21 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
 ## Cursor continuation order
 
 1. Keep the FE lanes stopped. Do not wait for ZCode or Qwen.
-2. **Done (controller, honesty-downgraded):** FC03/FC04 four-language accept
-   mismatch shows verified frozen-vs-FE/fixture binding divergence that
-   correlates with uniform rejects; root cause / causation still open (no
-   aligned-input counterfactual). Regression:
-   `test_fc03_fc04_accept_mismatch_correlates_with_binding_divergence`. Do not
-   revise Step 4 WOs for FC03/FC04 until counterfactual or reviewed alignment.
-3. Revise the Step 4 WOs to cover every remaining FE-owned mismatch only after
-   the common-path diagnosis is causal or explicitly scoped. Do not dispatch
-   them yet.
-4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed
-   (`Bytes.empty` / `Bytes.to_string` + `Yojson.Basic.from_string`) and
-   covered by direct red/green family-diagnostic byte-path tests (valid
-   LF-terminated JSON accept; non-empty stdout and malformed JSON reject).
-   Do not change the stale `public empty authority` test without approval.
+2. **Done (controller):** user-approved FC03/FC04 clean-break recorded.
+   Substrate (`bb328072b`, strengthened `4500117c8`): `normalize_source_txid`
+   + substrate-only Sc_fixture counterfactuals (ledger-shaped other/policy
+   bytes). Correlation regression retained; **do not claim public-route
+   causation** until FE public routes pass unchanged frozen vectors.
+3. FE WOs ready (not dispatched):
+   `work-orders/WO-FC03-FC04-{PASCARD,ADABASIC,KARDA,CARDALOG}-EXACT-BINDINGS.md`
+   (baseline `4500117c8`).
+4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed and
+   covered by family-diagnostic byte-path tests. Do not change the stale
+   `public empty authority` test without approval.
 5. Continue FL-W-1-02…04 only through exact public D1/D2/D3 execution. Do not
    rebuild or promote L4 from synthetic inputs.
-6. For the next independent review, hand the exact diff and gates back to a
-   cleared GPT-5.6-sol xhigh Codex reviewer. Do not wait for ZCode or Qwen.
+6. Hand this tip to cleared GPT-5.6-sol xhigh review. Do not wait for ZCode
+   or Qwen.
 
 Authority for item status:
 `lode/critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md`.

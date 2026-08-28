@@ -184,6 +184,17 @@ Status markers:
   treat divergence as proven cause until a counterfactual or reviewed Spec/FE
   alignment lands. Hold Step 4 WO revision for FC03/FC04 until then. Missing
   fresh independent semantic review also remains open.
+  **User-approved clean-break (2026-08-28):** keep frozen ledger corpus and
+  expected outcomes unchanged. Qualifying bindings use typed exact values
+  (`a1`/`a2`/`a3` 56-hex → 28 bytes; FC04 authority TxId=`11`×32, index=0;
+  64-hex → 32 bytes). No implicit `sha256(label)`, no `a1`/`auth-tx`
+  compatibility magic, no corpus weakening. FC04 policy is dynamic from
+  Minting ScriptInfo. Karda's OR-authority / sum-all-mint proxy cannot
+  qualify. Controller substrate (`bb328072b` + `4500117c8`): `normalize_source_txid` beside
+  keyhash normalize; substrate-only Sc_fixture counterfactuals in
+  `test_residual_sc_fragment` (`FC03/FC04 exact binding substrate-only`) with
+  ledger-shaped other/policy bytes — **not** public-route causation. FE work: WOs
+  `WO-FC03-FC04-*-EXACT-BINDINGS.md` (dispatch separately; lanes stopped).
   **Step 4 dispatch (2026-08-28):**
   - Coordinator async dispatch: four jobs, zero-byte logs, unchanged tips (FAIL).
   - Mode A middle-managers (pascard/adabasic/cardalog FAIL; karda interrupted):

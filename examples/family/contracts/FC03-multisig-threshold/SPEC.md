@@ -4,8 +4,24 @@
 
 ## Policy
 
-Accept iff at least two of the three authorized signers (`a1`, `a2`, `a3`)
-appear in `txInfo.signatories`.
+Accept iff at least two of the three authorized signers appear in
+`txInfo.signatories`, counting each authorized key at most once, and the
+signatory list length is at most eight.
+
+## Exact alias mapping (clean-break)
+
+Qualifying source literals must decode to these PaymentKeyHash bytes. There is
+no `sha256("c32.credential:" ⊕ label)` compatibility path and no teaching-name
+magic for `a1`/`a2`/`a3`.
+
+| Alias | Canonical 56-hex PaymentKeyHash (28 bytes) |
+|-------|--------------------------------------------|
+| `a1` | `070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3` |
+| `a2` | `36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15` |
+| `a3` | `92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb` |
+
+Frozen ledger vectors already use these digests. Public FE ports must emit the
+same 28-byte constants via typed exact hex extraction.
 
 ## Observational scenarios
 
