@@ -231,8 +231,15 @@ let test_type_adversarial _ =
    | Ok { typ = T.Shaped_array (T.Boolean, { axis = T.Output; _ }); _ } -> ()
    | Ok checked -> assert_failure ("unexpected equality type " ^ T.string_of_type checked.typ)
    | Error error -> assert_failure (T.string_of_error error));
-  assert_type_error "KARD-E2304"
-    "datum`beneficiary = credential' tx`outputs`address"
+  (* Scalar broadcast is bidirectional: the same Output-axis equality is
+     legal with the scalar on either side (WO Phase 2 Asset/Input/Output). *)
+  (match T.check_expr ~schema:(schema ())
+           (expression "datum`beneficiary = credential' tx`outputs`address") with
+   | Ok { typ = T.Shaped_array (T.Boolean, { axis = T.Output; _ }); _ } -> ()
+   | Ok checked ->
+       assert_failure
+         ("unexpected reverse equality type " ^ T.string_of_type checked.typ)
+   | Error error -> assert_failure (T.string_of_error error))
 
 let value_with_asset lovelace =
   let asset =

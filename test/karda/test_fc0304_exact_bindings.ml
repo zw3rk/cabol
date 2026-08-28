@@ -3,11 +3,10 @@
     FC03: exact 56-hex a1/a2/a3 → 28 bytes; threshold 2; runtime bound 8;
     duplicate runtime signers count once; >8 fails closed.
 
-    FC04: authority TxId is exact 64×'1' → 32 bytes, index 0. Mint-by-current
-    ScriptInfo policy cannot be expressed in normal typed Karda (schema only
-    has [tx.mint.quantity]); the port documents that verified blocker. The
-    residual artifact remains ScriptInfo-dynamic for the quantity proxy.
-    FC04 remains unqualified. *)
+    FC04: authority TxId is exact 64×'1' → 32 bytes, index 0. Typed source
+    states authority count == 1 and exactly one current-policy asset with
+    quantity 1. Public compile fuses Array IR idioms via Array_live (not
+    Family_policy / vector / hardcoded policy). *)
 
 open OUnit2
 open Cabol_karda
@@ -101,8 +100,6 @@ let minting_ctx ~policy ~entries ~input_refs =
          lovelace_need = 0;
        })
 
-(** Exact-code located refusal: one Error with [code], primary on [line].
-    No message/56/64 fallback — a different parser error must not green this. *)
 let assert_located_refusal ~label ~code ~line src =
   let out = Surface.compile_located ~path:label src in
   assert_equal ~msg:(label ^ ": no artifacts") None out.Compile.artifacts;
@@ -141,16 +138,19 @@ let fc03_program quoted_member =
      require[\"one authorized signer\"] enough\n"
     quoted_member
 
-(** Canonical typed family-policy FC04 shape (same bindings as port.karda). *)
-let fc04_authority_program quoted_txid =
+(** Exact typed minting idiom (same ops as the shipped port). *)
+let fc04_exact_program quoted_txid =
   Printf.sprintf
     "by_txid: tx`inputs`txid = \"%s\"\n\
      by_index: tx`inputs`index = 0\n\
-     authority: by_txid & by_index\n\
-     spent: |/ authority\n\
-     minted: +/ tx`mint`quantity\n\
-     one: minted = 1\n\
-     ok: one & spent\n\
+     authority_matches: by_txid & by_index\n\
+     authority_once: (+/ int' authority_matches) = 1\n\
+     under_current: tx`mint`policy = script_info`current_policy\n\
+     current_asset_count: (+/ int' under_current) = 1\n\
+     selected_qty: tx`mint`quantity where under_current\n\
+     current_quantity: +/ selected_qty\n\
+     mint_exactly_one: current_asset_count & (current_quantity = 1)\n\
+     ok: authority_once & mint_exactly_one\n\
      require[\"one-shot mint\"] ok\n"
     quoted_txid
 
@@ -193,15 +193,19 @@ let test_fc03_exact_hex_public_route _ =
        (Eval_reference.evaluate_validator_with_data arts
           (spending_ctx (List.init 9 (fun _ -> a1)))))
 
-let test_fc04_authority_exact_hex_and_blocker _ =
+let test_fc04_exact_public_route _ =
   let src = read_file fc04_port_path in
   assert_bool "port carries authority TxId hex"
     (includes src authority_txid_hex);
   assert_bool "port uses index 0" (includes src "index = 0");
   assert_bool "port has no auth-tx teaching token"
     (not (includes src "auth-tx"));
-  assert_bool "port documents typed mint blocker"
-    (includes src "VERIFIED BLOCKER");
+  assert_bool "port states current_policy"
+    (includes src "current_policy");
+  assert_bool "port is not Family_policy proxy"
+    (not (includes src "|/"));
+  assert_bool "Family_policy declines shipped port"
+    (Array_live.family_policy_declines src);
   let arts = assert_public_arts ~label:"FC04" src in
   let uplc = arts.Backend_artifacts.uplc_text in
   assert_bool "artifact embeds decoded authority TxId hex"
@@ -219,7 +223,7 @@ let test_fc04_authority_exact_hex_and_blocker _ =
        (Eval_reference.evaluate_validator_with_data arts
           (minting_ctx ~policy:current_policy ~entries:good
              ~input_refs:[ (authority_txid, 0) ])));
-  assert_bool "dynamic alternate ScriptInfo policy accepts (residual proxy)"
+  assert_bool "dynamic alternate ScriptInfo policy accepts"
     (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts
           (minting_ctx ~policy:alternate_policy ~entries:alt_good
@@ -229,6 +233,12 @@ let test_fc04_authority_exact_hex_and_blocker _ =
        (Eval_reference.evaluate_validator_with_data arts
           (minting_ctx ~policy:current_policy ~entries:good
              ~input_refs:[ (authority_txid, 1) ])));
+  assert_bool "missing current-policy mint reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:current_policy
+             ~entries:[ (alternate_policy, [ ("nft", 1) ]) ]
+             ~input_refs:[ (authority_txid, 0) ])));
   assert_bool "mint quantity 2 reject"
     (Eval_reference.is_failure
        (Eval_reference.evaluate_validator_with_data arts
@@ -257,25 +267,26 @@ let test_keyhash_nonhex_located _ =
 let test_txid_wrong_width_located _ =
   let bad = String.make 63 '1' in
   assert_located_refusal ~label:"txid wrong width" ~code:"KARD-E2502" ~line:1
-    (fc04_authority_program bad)
+    (fc04_exact_program bad)
 
 let test_txid_nonhex_located _ =
   let bad = String.make 63 '1' ^ "g" in
   assert_located_refusal ~label:"txid nonhex" ~code:"KARD-E2502" ~line:1
-    (fc04_authority_program bad)
+    (fc04_exact_program bad)
 
-(** Named TxId RHS remains valid: [authority_id: "..."; by_txid: … = authority_id].
-    Decode still uses the resolved literal's own span. *)
 let fc04_named_authority_program quoted_txid =
   Printf.sprintf
     "authority_id: \"%s\"\n\
      by_txid: tx`inputs`txid = authority_id\n\
      by_index: tx`inputs`index = 0\n\
-     authority: by_txid & by_index\n\
-     spent: |/ authority\n\
-     minted: +/ tx`mint`quantity\n\
-     one: minted = 1\n\
-     ok: one & spent\n\
+     authority_matches: by_txid & by_index\n\
+     authority_once: (+/ int' authority_matches) = 1\n\
+     under_current: tx`mint`policy = script_info`current_policy\n\
+     current_asset_count: (+/ int' under_current) = 1\n\
+     selected_qty: tx`mint`quantity where under_current\n\
+     current_quantity: +/ selected_qty\n\
+     mint_exactly_one: current_asset_count & (current_quantity = 1)\n\
+     ok: authority_once & mint_exactly_one\n\
      require[\"one-shot mint\"] ok\n"
     quoted_txid
 
@@ -300,8 +311,6 @@ let test_fc04_named_authority_wrong_width_located _ =
     ~line:1
     (fc04_named_authority_program bad)
 
-(** Near-width hex on the legacy vector SIGNER-COUNT path must stay teaching —
-    decode is scoped to FC03 residual authorized / FC04 family authority only. *)
 let test_vector_signer_count_keeps_near_width_teaching _ =
   let near = String.make 55 '0' in
   let src = Printf.sprintf "SIGNER-COUNT 1 OF \"%s\"\n" near in
@@ -312,14 +321,13 @@ let test_vector_signer_count_keeps_near_width_teaching _ =
       assert_failure
         ("vector SIGNER-COUNT must keep near-width teaching; got "
         ^ String.concat "; "
-            (List.map Diagnostic.to_string out.Compile.diagnostics))
+            (List.map Diagnostic.to_string out.diagnostics))
 
 let suite =
   "fc0304-exact-bindings"
   >::: [
          "FC03 exact hex public route" >:: test_fc03_exact_hex_public_route;
-         "FC04 authority exact hex + typed mint blocker"
-         >:: test_fc04_authority_exact_hex_and_blocker;
+         "FC04 exact public route" >:: test_fc04_exact_public_route;
          "keyhash wrong width located" >:: test_keyhash_wrong_width_located;
          "keyhash nonhex located" >:: test_keyhash_nonhex_located;
          "txid wrong width located" >:: test_txid_wrong_width_located;

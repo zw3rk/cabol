@@ -1,28 +1,25 @@
-% FC04 one-shot NFT mint — canonical Karda array syntax.
+% FC04 one-shot NFT mint — canonical typed Karda (WO Phase 2).
 %
-% Policy intent: exactly one token minted under the *current* Minting
-% ScriptInfo policy, AND the authority TxOutRef
-% (1111…1 × 64 hex → 32 bytes, index 0) is spent exactly once.
+% Authority TxOutRef (64×'1' hex → 32 bytes, index 0) must occur exactly once
+% among inputs. Under the Minting ScriptInfo current policy, exactly one
+% asset row must be minted with quantity 1. Unrelated policies are ignored
+% by the Asset mask; an extra zero-quantity token under the current policy
+% rejects.
 %
-% VERIFIED BLOCKER (WO-FC03-FC04-KARDA §4): normal typed Karda cannot express
-% mint-by-ScriptInfo-policy selection. The typed schema exposes only
-% `tx.mint.quantity` (Asset axis); there is no mint.policy / token-name
-% projection and Mask_where is Output-only. This port therefore still states
-% the recognised proxy `(+/ tx.mint.quantity) = 1`, which the family_policy
-% route lowers through the shared ScriptInfo-dynamic residual. That proxy
-% cannot qualify L2 exact bindings. Do not invent an FC04 recognizer or
-% hardcode a policy digest to fake green.
-%
-% Authority half: exact 64-hex TxId + index 0; the OR-any `|/` shape is what
-% family_policy currently recognises for the residual authority leg (which
-% itself enforces count == 1). A source spelling of count == 1 via int'/+/
-% is expressible in typed Karda but is not yet the recognised family shape.
+% Stated with general typed ops (Input count, Asset equality/mask/sum). Public
+% compile fuses the Array IR idioms through Residual_sc_fragment — not
+% Family_policy, not the vector LINE scanner, and not a hardcoded policy.
 
 by_txid: tx`inputs`txid = "1111111111111111111111111111111111111111111111111111111111111111"
 by_index: tx`inputs`index = 0
-authority: by_txid & by_index
-spent: |/ authority
-minted: +/ tx`mint`quantity
-one: minted = 1
-ok: one & spent
+authority_matches: by_txid & by_index
+authority_once: (+/ int' authority_matches) = 1
+
+under_current: tx`mint`policy = script_info`current_policy
+current_asset_count: (+/ int' under_current) = 1
+selected_qty: tx`mint`quantity where under_current
+current_quantity: +/ selected_qty
+mint_exactly_one: current_asset_count & (current_quantity = 1)
+
+ok: authority_once & mint_exactly_one
 require["one-shot mint"] ok

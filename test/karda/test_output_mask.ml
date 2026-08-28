@@ -247,7 +247,21 @@ let test_schema_isolation_and_scalar_projection _ =
 
 let test_equality_and_mask_adversarial_types _ =
   let schema = equality_schema () in
-  assert_type_error schema "KARD-E2304" "datum`beneficiary = values`items";
+  (* Scalar = matching Output vector is legal broadcast (either order). *)
+  (match check_expr schema "datum`beneficiary = values`items" with
+   | Ok { T.typ = T.Shaped_array (T.Boolean, { T.axis = T.Output; _ }); _ } ->
+       ()
+   | Ok checked ->
+       assert_failure
+         ("unexpected broadcast type " ^ T.string_of_type checked.typ)
+   | Error error -> assert_failure (T.string_of_error error));
+  (match check_expr schema "values`items = datum`beneficiary" with
+   | Ok { T.typ = T.Shaped_array (T.Boolean, { T.axis = T.Output; _ }); _ } ->
+       ()
+   | Ok checked ->
+       assert_failure
+         ("unexpected vector=scalar type " ^ T.string_of_type checked.typ)
+   | Error error -> assert_failure (T.string_of_error error));
   assert_type_error schema "KARD-E2304" "datum`beneficiary = datum`beneficiary";
   assert_type_error schema "KARD-E2304" "values`items = values`items";
   assert_type_error schema "KARD-E2304" "other`items = datum`beneficiary";

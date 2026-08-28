@@ -430,8 +430,7 @@ let eval a ctx =
     transaction and reject each way it can fail. Compiling is not evidence.
 
     Authority TxId is the exact 64×'1' hex literal (decoded to 32 bytes);
-    index is 0. Mint half remains the recognised quantity-sum proxy — see the
-    port header verified blocker for ScriptInfo-policy selection. *)
+    index is 0. Mint half selects under ScriptInfo current policy. *)
 let test_fc04_source_semantics _ =
   let path =
     Filename.concat project_root
