@@ -8,194 +8,194 @@
     [
       "FC00",
       "PasCard",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC00",
       "AdaBasic",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC00",
       "Karda",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC00 requires unconditional success; Karda port uses 0-of-1 threshold surrogate"
     ],
     [
       "FC00",
       "CardaLog",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
       "PasCard",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
       "AdaBasic",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
       "Karda",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
       "CardaLog",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC02",
       "PasCard",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC02",
       "AdaBasic",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC02",
       "Karda",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC02",
       "CardaLog",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC03",
       "PasCard",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC03",
       "AdaBasic",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC03",
       "Karda",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC03",
       "CardaLog",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC04",
       "PasCard",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC04",
       "AdaBasic",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC04",
       "Karda",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC04",
       "CardaLog",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC05",
       "PasCard",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC05 requires claim/cancel action dispatch and executed unknown-action rejection (cancel)"
     ],
     [
       "FC05",
       "AdaBasic",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC05 requires claim/cancel action dispatch and executed unknown-action rejection (cancel)"
     ],
     [
       "FC05",
       "Karda",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC05 requires claim/cancel action dispatch and executed unknown-action rejection (cancel)"
     ],
     [
       "FC05",
       "CardaLog",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC05 requires claim/cancel action dispatch and executed unknown-action rejection (cancel)"
     ],
     [
       "FC06",
       "PasCard",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
       "FC06",
       "AdaBasic",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
       "FC06",
       "Karda",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
       "FC06",
       "CardaLog",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
       "FC07",
       "PasCard",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC07",
       "AdaBasic",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC07",
       "Karda",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC07",
       "CardaLog",
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ]
   ],
   "columns": {
@@ -256,8 +256,8 @@
       [
         "source-025"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC00",
@@ -266,16 +266,16 @@
       [
         "source-022"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC00",
       "Karda",
       "always-accept",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC00 requires unconditional success; Karda port uses 0-of-1 threshold surrogate"
     ],
     [
       "FC00",
@@ -284,8 +284,8 @@
       [
         "source-023"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
@@ -296,8 +296,8 @@
         "source-037",
         "source-038"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
@@ -308,8 +308,8 @@
         "source-037",
         "source-038"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
@@ -320,8 +320,8 @@
         "source-028",
         "source-029"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
@@ -332,24 +332,24 @@
         "source-028",
         "source-029"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
       "Karda",
       "claim",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
       "Karda",
       "refund",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
@@ -360,8 +360,8 @@
         "source-031",
         "source-032"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC01",
@@ -372,8 +372,8 @@
         "source-031",
         "source-032"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC02",
@@ -382,8 +382,8 @@
       [
         "source-043"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC02",
@@ -392,16 +392,16 @@
       [
         "source-040"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC02",
       "Karda",
       "hello-owner",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC02",
@@ -410,8 +410,8 @@
       [
         "source-041"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC03",
@@ -420,8 +420,8 @@
       [
         "source-048"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC03",
@@ -430,8 +430,8 @@
       [
         "source-045"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC03",
@@ -440,8 +440,8 @@
       [
         "source-047"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC03",
@@ -450,40 +450,40 @@
       [
         "source-046"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC04",
       "PasCard",
       "nft-mint-one-shot",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC04",
       "AdaBasic",
       "nft-mint-one-shot",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC04",
       "Karda",
       "nft-mint-one-shot",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC04",
       "CardaLog",
       "nft-mint-one-shot",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC05",
@@ -493,8 +493,8 @@
         "source-057",
         "source-058"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC05 requires claim/cancel action dispatch and executed unknown-action rejection (cancel)"
     ],
     [
       "FC05",
@@ -504,16 +504,16 @@
         "source-051",
         "source-052"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC05 requires claim/cancel action dispatch and executed unknown-action rejection (cancel)"
     ],
     [
       "FC05",
       "Karda",
       "vault-claim-cancel",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC05 requires claim/cancel action dispatch and executed unknown-action rejection (cancel)"
     ],
     [
       "FC05",
@@ -523,40 +523,40 @@
         "source-053",
         "source-054"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC05 requires claim/cancel action dispatch and executed unknown-action rejection (cancel)"
     ],
     [
       "FC06",
       "PasCard",
       "htlc-hashlock",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
       "FC06",
       "AdaBasic",
       "htlc-hashlock",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
       "FC06",
       "Karda",
       "htlc-hashlock",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
       "FC06",
       "CardaLog",
       "htlc-hashlock",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L2",
+      "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
       "FC07",
@@ -565,8 +565,8 @@
       [
         "source-064"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC07",
@@ -575,16 +575,16 @@
       [
         "source-061"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC07",
       "Karda",
       "gift-simple",
       [],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ],
     [
       "FC07",
@@ -593,8 +593,8 @@
       [
         "source-062"
       ],
-      "L4",
-      "reviewed ox-alpha 2026-08-23"
+      "L3",
+      "publication facts missing"
     ]
   ],
   "inventory_assertion": {

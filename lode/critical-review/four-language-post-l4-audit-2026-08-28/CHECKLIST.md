@@ -37,7 +37,7 @@ Status markers:
 
 ## Wave -1 — Restore the L4 evidence trust boundary (controller, blocking)
 
-- [ ] **FL-W-1-00 — Immediate honest demotion**
+- [x] **FL-W-1-00 — Immediate honest demotion**
   **Owner:** controller
   **Finding:** FL-C00, FL-C02
   **Work:** Stop current `l4_facts` from promoting any cell. Re-derive every
@@ -47,8 +47,14 @@ Status markers:
   promote; Karda FC00 and all incomplete FC05/FC06 cells remain below L3;
   completeness reports the honest distribution.
   **Breaks:** the false `L4=36` census claim is retired.
+  **Evidence (Step 1, pending commit):** `validate_l4_facts` requires
+  `publication_provenance=exact_public_route_v1`; synthetic facts retired from
+  `cell_review.json` and `l4_facts_overlay.json`; `frozen_policy_blocker` caps
+  Karda FC00 + all FC05/FC06 at L2; manifest synced to derived levels.
+  **Gates:** `--self-test` PASS (synthetic L4 mutant → L3); `--completeness` →
+  `EXPECTED-INCOMPLETE: L0=0,L1=0,L2=9,L3=27,L4=0`.
 
-- [ ] **FL-W-1-01 — Canonical, idempotent review JSON**
+- [x] **FL-W-1-01 — Canonical, idempotent review JSON**
   **Owner:** controller
   **Finding:** FL-C01
   **Work:** Change `emit_l4_facts.merge_review` to replace, not prepend,
@@ -60,6 +66,12 @@ Status markers:
   is 40; two emitter runs produce identical bytes; a duplicate-key mutant is
   rejected.
   **Breaks:** non-canonical evidence files become invalid (intended).
+  **Evidence (Step 1):** `merge_l4_facts_field` + `replace_l4_facts` replace
+  instead of prepend; `loads_strict_json` on EVIDENCE/REVIEW/OVERLAY; review
+  normalized to 40 entries with zero `l4_facts` keys; comment updated;
+  duplicate-key and merge idempotence regressions in `--self-test` and
+  `test_family_contract_coverage.py`. Emitter guarded (`exit 2`) until exact
+  public route rebuild — two-run emitter byte test deferred to FL-W-1-02.
 
 - [ ] **FL-W-1-02 — Execute enrolled D1/D2/D3 routes**
   **Owner:** controller
@@ -172,7 +184,7 @@ Status markers:
   route.
   **Breaks:** source, ABI/topology, and artifact roots.
 
-- [ ] **FL-W-1-11 — Bind ledger, overlay, and unique route authority**
+- [x] **FL-W-1-11 — Bind ledger, overlay, and unique route authority**
   **Owner:** controller
   **Finding:** FL-C01, FL-M01
   **Work:** Require exactly one canonical ledger fact equal to its overlay fact
@@ -183,6 +195,11 @@ Status markers:
   equals the enrolled implementation count; borrowed, missing, extra, stale,
   and duplicate-authority mutants fail.
   **Breaks:** the 44-row overlay and borrowed FC01 route identities are retired.
+  **Evidence (Step 1):** overlay cleared to `{}`; four FC01 `port` borrow rows
+  retired; AdaBasic ledger/overlay mismatches eliminated by retiring synthetic
+  facts; `check_review_ledger_overlay` wired into `--audit`; borrowed-authority
+  and ledger-without-overlay mutants in `test_family_contract_coverage.py`.
+  **Gates:** `--audit` PASS with empty overlay + clean ledger.
 
 ---
 

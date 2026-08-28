@@ -28,7 +28,23 @@ The L4 emitter also fabricates retained payloads and outcomes instead of
 executing the enrolled routes twice. Repeated emission has produced duplicate
 JSON keys. Product-equivalence and cost claims remain unproved.
 
-## Gate snapshot at baseline
+## Gate snapshot after Step 1 (Wave -1 demotion)
+
+| Gate | Result |
+|------|--------|
+| `check_family_contract_coverage.py --completeness` | `EXPECTED-INCOMPLETE: L2=9,L3=27,L4=0` |
+| `check_family_contract_coverage.py --audit` | PASS |
+| `check_family_contract_coverage.py --self-test` | PASS |
+| `make test-family-portfolio` | 27/27 OK |
+| `test_receipt_r3` / `test_receipt_r5` | 13/13 and 6/6 OK (sequential) |
+| `emit_l4_facts` | blocked (`exit 2`) until exact public-route rebuild |
+| `cell_review.json` | 40 entries, zero `l4_facts`; strict JSON clean |
+| `l4_facts_overlay.json` | `{}` (44-row synthetic overlay retired) |
+| Frozen-policy qualification | **still open**: FC00 Karda; FC05; FC06 (Step 2+) |
+| `check_language_sample_parity.py` | ERROR (PasCard manifest drift; Wave 0) |
+| `--check-generated` | not re-run (Wave 0) |
+
+## Gate snapshot at baseline (pre-remediation)
 
 | Gate | Result |
 |------|--------|

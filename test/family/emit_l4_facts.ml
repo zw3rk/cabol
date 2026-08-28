@@ -501,6 +501,12 @@ let rec basic_to_safe = function
 
 let l4_to_json facts = basic_to_safe (L4.to_json facts)
 
+let replace_l4_facts fields facts =
+  let without =
+    List.filter (fun (key, _) -> key <> "l4_facts") fields
+  in
+  ("l4_facts", l4_to_json facts) :: without
+
 let merge_review overlay =
   let review = Yojson.Safe.from_string (read_file review_path) in
   let* fields = json_assoc review in
@@ -522,14 +528,18 @@ let merge_review overlay =
             | Some key -> (
                 match List.assoc_opt key overlay with
                 | None -> obj
-                | Some facts ->
-                    `Assoc (("l4_facts", l4_to_json facts) :: fields)))
+                | Some facts -> `Assoc (replace_l4_facts fields facts)))
         | other -> other)
       accepted_json
   in
   Ok (`Assoc (List.map (fun (k, v) -> if k = "accepted" then ("accepted", `List updated) else (k, v)) fields))
 
 let () =
+  if Sys.getenv_opt "CABOL_ALLOW_SYNTHETIC_L4_EMISSION" <> Some "1" then (
+    prerr_endline
+      "emit_l4_facts: synthetic emission disabled pending exact public-route \
+       rebuild (set CABOL_ALLOW_SYNTHETIC_L4_EMISSION=1 to override)";
+    exit 2);
   Printf.printf "production routes enrolled: %d (registry=%d)\n"
     (Route_authority.count ()) (Family_production_registry.count ());
   if Route_authority.count () <> 36 then (

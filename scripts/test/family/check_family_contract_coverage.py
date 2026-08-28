@@ -24,6 +24,58 @@ for _fc in range(8):
              ROOT / f"examples/family/contracts/{_name}/STATUS.md"]
 BLOCK_BEGIN, BLOCK_END = "<!-- C32-GENERATED-BEGIN -->", "<!-- C32-GENERATED-END -->"
 
+L4_FACTS_TRUSTED_PROVENANCE = "exact_public_route_v1"
+
+
+def loads_strict_json(text, label):
+    """Parse JSON and reject duplicate object keys at evidence boundaries."""
+    def pairs_hook(pairs):
+        keys = [key for key, _ in pairs]
+        seen = set()
+        for key in keys:
+            if key in seen:
+                fail(f"{label}-DUPLICATE-KEY:{key}")
+            seen.add(key)
+        return dict(pairs)
+    return json.loads(text, object_pairs_hook=pairs_hook)
+
+
+def frozen_policy_blocker(policy, language, variant):
+    """First missing frozen-policy gate from the authoritative goal.
+
+    Returns a short reason when the declared implementation cannot honestly
+    reach L3 yet, even if the generic 12-vector suite passes."""
+    if policy == "FC00" and language == "Karda":
+        return ("frozen FC00 requires unconditional success; Karda port uses "
+                "0-of-1 threshold surrogate")
+    if policy == "FC05":
+        return ("frozen FC05 requires claim/cancel action dispatch and "
+                "executed unknown-action rejection")
+    if policy == "FC06":
+        return ("frozen FC06 requires claim and refund paths with action "
+                "dispatch")
+    return None
+
+
+def declared_implementation_keys(manifest):
+    return {(row[0], row[1], row[2]) for row in manifest["implementation_rows"]}
+
+
+def overlay_entry_key(path):
+    parts = path.split("/")
+    if len(parts) != 3:
+        fail(f"OVERLAY-KEY-SHAPE:{path}")
+    return tuple(parts)
+
+
+def merge_l4_facts_field(fields, facts):
+    """Canonical review merge: exactly one l4_facts key."""
+    if not isinstance(fields, dict):
+        fail("REVIEW-FIELD-SHAPE")
+    merged = {key: value for key, value in fields.items() if key != "l4_facts"}
+    merged["l4_facts"] = facts
+    return merged
+
 # This constant is changed only after the executable evaluator and lock tests pass.
 EXPECTED_SEMANTIC_ROOT = "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8a8c744f81f"
 MANUAL_HASHES = {
@@ -953,6 +1005,7 @@ def check_semantics(manifest):
 
 EVIDENCE = ROOT / "test/family/cell_evidence.json"
 REVIEW = ROOT / "test/family/cell_review.json"
+OVERLAY = ROOT / "test/family/l4_facts_overlay.json"
 
 # What each policy must do on each shared vector, read off the SPEC rather
 # than off the ports. The census owns this table on purpose: a port that
@@ -1015,7 +1068,7 @@ def load_evidence():
     would describe the previous program while appearing current. Checking the
     bytes makes that a loud failure instead of a silent one."""
     if not EVIDENCE.exists(): return None
-    data = json.loads(EVIDENCE.read_text())
+    data = loads_strict_json(EVIDENCE.read_text(), "EVIDENCE")
     if data.get("schema") != "cabol.family.cell_evidence/1": fail("EVIDENCE-SCHEMA")
     if data.get("vector_ids") != CELL_VECTORS: fail("EVIDENCE-VECTORS")
     for row in data["implementations"]:
@@ -1050,6 +1103,56 @@ def load_evidence():
     return data
 
 
+def load_l4_facts_overlay(manifest=None):
+    if not OVERLAY.exists():
+        return {}
+    data = loads_strict_json(OVERLAY.read_text(), "OVERLAY")
+    if not isinstance(data, dict):
+        fail("OVERLAY-SHAPE")
+    if manifest is not None:
+        allowed = declared_implementation_keys(manifest)
+        for path in data:
+            key = overlay_entry_key(path)
+            if key not in allowed:
+                fail(f"OVERLAY-UNDECLARED:{path}")
+        if data and len(data) != len(allowed):
+            fail(f"OVERLAY-COUNT:{len(data)}")
+    return data
+
+
+def check_review_ledger_overlay(manifest):
+    """When publication facts exist, ledger and overlay must agree exactly."""
+    overlay = load_l4_facts_overlay(manifest)
+    if not REVIEW.exists():
+        if overlay:
+            fail("OVERLAY-WITHOUT-REVIEW")
+        return
+    data = loads_strict_json(REVIEW.read_text(), "REVIEW")
+    if data.get("schema") != "cabol.family.cell_review/1":
+        fail("REVIEW-SCHEMA")
+    ledger = {}
+    for entry in data.get("accepted", []):
+        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
+        if key in ledger:
+            fail("REVIEW-DUPLICATE")
+        if not isinstance(entry, dict):
+            fail("REVIEW-ENTRY-SHAPE")
+        if sum(1 for field in entry if field == "l4_facts") > 1:
+            fail(f"REVIEW-DUPLICATE-L4-FACTS:{key[0]}/{key[1]}/{key[2]}")
+        if "l4_facts" in entry:
+            ledger[key] = entry["l4_facts"]
+    for key, facts in ledger.items():
+        path = f"{key[0]}/{key[1]}/{key[2]}"
+        if path not in overlay:
+            fail(f"LEDGER-WITHOUT-OVERLAY:{path}")
+        if overlay[path] != facts:
+            fail(f"LEDGER-OVERLAY-MISMATCH:{path}")
+    for path in overlay:
+        key = overlay_entry_key(path)
+        if key not in ledger:
+            fail(f"OVERLAY-WITHOUT-LEDGER:{path}")
+
+
 def load_accepted_roots():
     """Independent review sign-off, keyed the way derive_level expects.
 
@@ -1057,12 +1160,16 @@ def load_accepted_roots():
     been independently reviewed, which is a fact about the project rather than
     a fault in the census."""
     if not REVIEW.exists(): return {}
-    data = json.loads(REVIEW.read_text())
+    data = loads_strict_json(REVIEW.read_text(), "REVIEW")
     if data.get("schema") != "cabol.family.cell_review/1": fail("REVIEW-SCHEMA")
     roots = {}
     for entry in data.get("accepted", []):
         key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
         if key in roots: fail("REVIEW-DUPLICATE")
+        if not isinstance(entry, dict):
+            fail("REVIEW-ENTRY-SHAPE")
+        if sum(1 for field in entry if field == "l4_facts") > 1:
+            fail(f"REVIEW-DUPLICATE-L4-FACTS:{key[0]}/{key[1]}/{key[2]}")
         roots[key] = entry
     return roots
 
@@ -1192,6 +1299,8 @@ def validate_l4_facts(facts):
         return (False, "invalid diagnostic span")
     if not isinstance(facts.get("route_enrolled"), bool):
         return (False, "route_enrolled must be boolean")
+    if facts.get("publication_provenance") != L4_FACTS_TRUSTED_PROVENANCE:
+        return (False, "synthetic l4_facts retired pending exact public route execution")
     return (True, "")
 
 
@@ -1210,6 +1319,11 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots, re
     if any(item.get("artifact_digest") != evidence["artifact_digest"] for item in results): return ("L2", "artifact drift")
     if any(item.get("observed") != item.get("expected") for item in results): return ("L2", "outcome mismatch")
     if evidence.get("adapter_root") != root.get("adapter_root"): return ("L2", "adapter mismatch")
+    blocker = frozen_policy_blocker(
+        implementation.get("policy"), implementation.get("language"),
+        implementation.get("variant"))
+    if blocker:
+        return ("L2", blocker)
     if not evidence.get("l4_facts"): return ("L3", "publication facts missing")
     ok, reason = validate_l4_facts(evidence["l4_facts"])
     if not ok: return ("L3", reason)
@@ -1225,7 +1339,7 @@ def check_inventory(manifest, tracked):
 
 def audit():
     try:
-        manifest = json.loads(MANIFEST.read_text()); check_manifest_shape(manifest); tracked = tracked_files(); check_inventory(manifest, tracked); check_semantics(manifest)
+        manifest = json.loads(MANIFEST.read_text()); check_manifest_shape(manifest); tracked = tracked_files(); check_inventory(manifest, tracked); check_semantics(manifest); check_review_ledger_overlay(manifest)
         if manifest.get("karda_boundary") != {"public_parser_accepts_table_syntax": False, "claim": "retired in R5; public route rejects the tabular dialect with KARD-E1008"}: fail("KARDA-BOUNDARY")
         print("family contract coverage audit: PASS")
         assertion = manifest["inventory_assertion"]
@@ -1395,6 +1509,43 @@ def self_test():
     assert is_karda_table("x.karda", "TABLE t")
     assert not is_karda_table("x.karda", "% TABLE t\nASSERT \"ben\" IN SIGNERS")
     assert derive_level({}, [], {}, {}, []) == ("L0", "no accepted source review")
+    synthetic = {
+        "schema": L4_FACTS_SCHEMA,
+        "publication_input_root": "a" * 64,
+        "reproducibility_root": "b" * 64,
+        "route_enrolled": True,
+        "diagnostic": {
+            "schema": DIAGNOSTIC_SCHEMA,
+            "code": "PASC-E1001",
+            "span": {"line_start": 1, "column_start": 1,
+                     "line_end": 1, "column_end": 1},
+        },
+    }
+    root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
+            "artifact_digest": "a", "adapter_root": "d"}
+    evidence = {"source_root": "s", "policy_root": "p", "vector_root": "v",
+                "review_verdict": "PASS", "reviewer": "independent",
+                "source_bytes": [], "parser_located": True,
+                "checker_located": True, "artifact_digest": "a",
+                "adapter_root": "d",
+                "results": [{"id": "signed-late-paid", "observed": True,
+                             "expected": True, "artifact_digest": "a"}],
+                "l4_facts": synthetic}
+    level, reason = derive_level(
+        {"policy": "FC07", "language": "PasCard", "variant": "port"},
+        [], evidence,
+        {("FC07", "PasCard", "port"): root},
+        [{"id": "signed-late-paid"}])
+    assert level == "L3" and "synthetic l4_facts retired" in reason
+    try:
+        loads_strict_json('{"a":1,"a":2}', "SELF-TEST")
+        raise AssertionError("duplicate keys must fail")
+    except ValueError as error:
+        assert "SELF-TEST-DUPLICATE-KEY" in str(error)
+    merged = merge_l4_facts_field({"l4_facts": {"old": 1}, "reviewer": "x"},
+                                  {"new": 2})
+    assert merged == {"reviewer": "x", "l4_facts": {"new": 2}}
+    assert merge_l4_facts_field(merged, {"new": 2}) == merged
     self_test_promotion()
     print("family contract coverage self-tests: PASS"); return 0
 
@@ -1417,8 +1568,8 @@ def self_test_promotion():
     global load_accepted_roots
     manifest = json.loads(MANIFEST.read_text())
     evidence = load_evidence()
-    if evidence is None: return
-    if load_accepted_roots(): return  # a real review exists; simulating would lie
+    if evidence is None:
+        return
     signed, unsigned = {}, {}
     for row in evidence["implementations"]:
         key = (row["policy"], row["language"], row["variant"])
@@ -1433,7 +1584,15 @@ def self_test_promotion():
         rows, _ = promotion_rows(manifest)
         assert rows, "promotion produced no rows"
         levels = {row[4] for row in rows}
-        assert levels == {"L3"}, f"a signed review should reach L3, got {levels}"
+        assert "L4" not in levels, "publication facts must not promote without trusted provenance"
+        assert levels <= {"L2", "L3"}, f"signed review without publication facts: {levels}"
+        karda_fc00 = next(row for row in rows
+                          if row[0] == "FC00" and row[1] == "Karda")
+        assert karda_fc00[4] == "L2", "Karda FC00 must stay below L3"
+        fc05 = [row for row in rows if row[0] == "FC05"]
+        assert fc05 and all(row[4] == "L2" for row in fc05), "FC05 must stay below L3"
+        fc06 = [row for row in rows if row[0] == "FC06"]
+        assert fc06 and all(row[4] == "L2" for row in fc06), "FC06 must stay below L3"
         load_accepted_roots = lambda: unsigned
         rows, _ = promotion_rows(manifest)
         assert {row[4] for row in rows} == {"L0"}, "self-review must not promote"
