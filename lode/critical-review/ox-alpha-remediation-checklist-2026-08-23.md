@@ -13,6 +13,18 @@ Status markers:
 - `[ ]` — implementation, verification, integration, or a user decision is
   still required.
 
+## Post-L4 continuation (2026-08-28)
+
+The critical re-review at
+`lode/critical-review/four-language-post-l4-audit-2026-08-28/` is the active
+continuation of this checklist. Its Wave -1 reopens OX-A07 because the current
+L4 producer does not execute the enrolled routes and its merge is
+non-idempotent. It also reopens the affected L3 claims: Karda FC00 is a
+threshold surrogate, FC05 lacks common action dispatch, and FC06 lacks the
+refund path. Its later waves cover frozen semantics, purpose, diagnostics,
+artifact shape, measurement, and census topology. A green completeness count
+is not closure until the complete governing requirement audit passes.
+
 ## A. Same-day independent-review findings and qualification
 
 - [x] **OX-A01 — no-inline-datum fail-closed bug.**
@@ -29,19 +41,25 @@ Status markers:
   `make test-language-sample-parity-audit`.
 - [x] **OX-A05 — stale AdaBasic FC05 Source Map v3 name pin.** Evidence:
   `c28c032f4` and `make test-adabasic`.
-- [x] **OX-A06 — independent source review.** All 40 consulted stems have
-  signed `ox-alpha` records; all 36 declared implementations and all 32 cells
-  derive L4. Evidence: `test/family/cell_review.json` with captured
-  `l4_facts`, and `make test-family-contract-coverage-audit` /
-  `--completeness` (`EXPECTED-COMPLETE: L4=36`).
-- [x] **OX-A07 — L4 publication.** Produce and validate real `l4_facts` for
-  every declared implementation. Evidence meets the L4 contract: 36 enrolled
-  production routes, frozen R3 vector sets for FC00–FC07, AdaBasic located
-  checker/invalid-source probes, `emit_l4_facts` sealing R2→R3→R4→D3→R5→L4
-  for all 36 implementations, and census `declared=L4=32` with
-  `EXPECTED-COMPLETE: L4=36`. Prior substrate items below remain the
-  foundation; the former blockers (route enrollment, FE `--family-diagnostic`,
-  missing frozen cardinalities, AdaBasic L1 probes) are closed.
+- [x] **OX-A06 — independent source review records.** All 40 consulted stems
+  have signed `ox-alpha` records. Those records remain valid as source-review
+  facts. They do not prove the complete frozen L3 policy: the post-L4 audit
+  found incomplete FC00/FC05/FC06 qualification. The later L4 machine-fact
+  promotion is reopened under OX-A07 and does not strengthen the reviewer
+  verdict by itself.
+- [ ] **OX-A07 — L4 publication.** The census currently reports
+  `EXPECTED-COMPLETE: L4=36`, but the post-L4 trust audit rejects that claim.
+  `emit_l4_facts` does not execute the enrolled D1/D2/D3 routes: it uses
+  in-process FE calls, label strings instead of retained input/context bytes,
+  expected-as-actual outcomes, fallback map/blueprint facts, a hardcoded tool
+  identity, and one compiled artifact copied into both alleged R5 runs.
+  Repeated emission is also non-idempotent: 20 accepted review entries now
+  contain six duplicate `l4_facts` keys. Restore canonical JSON, exact public
+  route execution, real retained bytes/outcomes, two independent generations,
+  complete frozen FC00/FC05/FC06 semantics, D3 publication/validation, and
+  cleared review before checking this row.
+  Evidence and work order:
+  `lode/critical-review/four-language-post-l4-audit-2026-08-28/` Wave -1.
 
 ## B. Repository and code-quality findings
 
