@@ -1,0 +1,437 @@
+(* WO-POSTL4-PASCARD-FC05-FC06 — FC05 family dispatch execution.
+
+   The FC05 cell ships claim.pascard and cancel.pascard as separate stems,
+   which the census records as not satisfying the declared
+   `vault-claim-cancel' implementation on its own. vault.pascard is the
+   dispatch layer: one programme whose Context.Redeemer case selects Claim
+   (beneficiary signed, validity at/after the deadline, minimum paid to the
+   beneficiary) or Cancel (custodian signed), with every other action and
+   every malformed redeemer rejecting at runtime.
+
+   This module executes that contract through the public compile route —
+   the same Cabol_pascard.Pascard.compile_source the portfolio harness and
+   the pascard CLI use — against live ScriptContext Data, including the
+   unknown-action and malformed-redeemer negatives the frozen policy
+   requires to be executed rather than only stated. *)
+
+open OUnit2
+
+module Eval = Cabol_backend.Eval_reference
+module Arts = Cabol_backend.Backend_artifacts
+module Fx = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
+
+let project_root =
+  let rec search dir =
+    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else
+      let parent = Filename.dirname dir in
+      if parent = dir then
+        failwith "pascard test: could not find project root (dune-project)"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+let fc05_cell = Filename.concat project_root "examples/family/contracts/FC05-vault-claim-cancel/pascard"
+
+let fc06_cell = Filename.concat project_root "examples/family/contracts/FC06-htlc-hashlock/pascard"
+
+let read_file path = In_channel.with_open_text path In_channel.input_all
+
+let vault_source () =
+  read_file (Filename.concat fc05_cell "vault.pascard")
+
+let vault_artifact () =
+  let out = Cabol_pascard.Pascard.compile_source (vault_source ()) in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        ("vault.pascard did not compile through the public route: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+
+let spending_data ~redeemer ~signatories ~validity_lower ~outputs =
+  Fx.to_script_context_data
+    ~output_addrs:outputs ~signatories ~validity_lower
+    (Fx.Spending
+       { tx_id = "fc05-family-vault"; out_index = 0; redeemer_int = redeemer;
+         deadline_posix_ms = 0; lovelace_have = 100; lovelace_need = 0;
+         datum_beneficiary = "ben" })
+
+let alter_redeemer value = function
+  | U.Constr (context_tag, [ txinfo; _; purpose ]) ->
+      U.Constr (context_tag, [ txinfo; value; purpose ])
+  | data -> data
+
+(* A Rewarding ScriptInfo: Constr 2 [credential]. The vault declares the
+   Spending purpose, so it must refuse this context outright. *)
+let rewarding_purpose = function
+  | U.Constr (context_tag, fields) ->
+      U.Constr
+        ( context_tag,
+          List.mapi
+            (fun index field ->
+               if index = 2 then U.Constr (Z.of_int 2, [ U.B (Bytes.of_string "cred") ])
+               else field)
+            fields )
+  | data -> data
+
+let claim outputs signers lower =
+  spending_data ~redeemer:0 ~signatories:signers ~validity_lower:lower ~outputs
+
+let cancel outputs signers lower =
+  spending_data ~redeemer:1 ~signatories:signers ~validity_lower:lower ~outputs
+
+let accept artifact label data =
+  match Eval.evaluate_validator_with_data artifact data with
+  | Eval.Success (Eval.VConst U.Unit) -> ()
+  | Eval.Failure message -> assert_failure (label ^ " rejected: " ^ message)
+  | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ " returned non-unit success")
+
+let reject artifact label data =
+  match Eval.evaluate_validator_with_data artifact data with
+  | Eval.Failure _ -> ()
+  | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
+
+let test_public_compile_artifact _ =
+  let compiled = vault_artifact () in
+  assert_bool "vault.pascard compiles in residual mode"
+    (compiled.residual_mode = Some Arts.Residual);
+  assert_bool "vault.pascard produced UPLC"
+    (String.length compiled.uplc_text > 0);
+  assert_bool "vault.pascard produced a source map"
+    (Option.is_some compiled.source_map_v3)
+
+let test_claim_arm _ =
+  let compiled = vault_artifact () in
+  accept compiled "claim" (claim [ ("ben", 40) ] [ "ben" ] 1000);
+  accept compiled "claim at extra payment"
+    (claim [ ("ben", 50); ("other", 1) ] [ "ben" ] 1000);
+  reject compiled "claim wrong signer" (claim [ ("ben", 40) ] [ "cust" ] 1000);
+  reject compiled "claim missing signer" (claim [ ("ben", 40) ] [] 1000);
+  reject compiled "claim early" (claim [ ("ben", 40) ] [ "ben" ] 999);
+  reject compiled "claim underpayment" (claim [ ("ben", 39) ] [ "ben" ] 1000);
+  reject compiled "claim paid to wrong address"
+    (claim [ ("cust", 40) ] [ "ben" ] 1000)
+
+let test_cancel_arm _ =
+  let compiled = vault_artifact () in
+  accept compiled "cancel" (cancel [ ("other", 0) ] [ "cust" ] 0);
+  (* Cancel does not read time or payment, exactly like the cancel stem. *)
+  accept compiled "cancel ignores payment and time"
+    (cancel [ ("ben", 40) ] [ "cust" ] 5000);
+  reject compiled "cancel wrong signer" (cancel [ ("other", 0) ] [ "ben" ] 0);
+  reject compiled "cancel unsigned" (cancel [ ("other", 0) ] [] 0)
+
+(* The frozen policy: an action outside the declared Claim/Cancel tags is a
+   runtime rejection, not a fallthrough to either arm. Both arms' evidence is
+   supplied so the rejection can only come from the dispatch itself. *)
+let test_unknown_action _ =
+  let compiled = vault_artifact () in
+  reject compiled "unknown action 9 (claim evidence)"
+    (spending_data ~redeemer:9 ~signatories:[ "ben" ]
+       ~validity_lower:1000 ~outputs:[ ("ben", 40) ]);
+  reject compiled "unknown action 9 (cancel evidence)"
+    (spending_data ~redeemer:9 ~signatories:[ "cust" ]
+       ~validity_lower:0 ~outputs:[ ("other", 0) ]);
+  reject compiled "unknown action 2" (claim [ ("ben", 40) ] [ "ben" ] 1000
+    |> alter_redeemer (U.I (Z.of_int 2)));
+  reject compiled "unknown action -1" (claim [ ("ben", 40) ] [ "ben" ] 1000
+    |> alter_redeemer (U.I Z.minus_one));
+  reject compiled "unknown action large tag" (claim [ ("ben", 40) ] [ "ben" ] 1000
+    |> alter_redeemer (U.I (Z.of_int 123456789)))
+
+(* The frozen policy: a malformed redeemer rejects. The dispatch decodes the
+   redeemer as an integer tag, so anything that is not an integer — a Constr
+   (including the census's wrong-arity C(0, I 1) shape), a byte string, a
+   map, or a list — must fail closed rather than select an arm. *)
+let test_malformed_redeemer _ =
+  let compiled = vault_artifact () in
+  reject compiled "wrong-arity Constr redeemer C(0, I 1)"
+    (alter_redeemer (U.Constr (Z.zero, [ U.I Z.one ]))
+       (claim [ ("ben", 40) ] [ "ben" ] 1000));
+  reject compiled "bare tagless Constr redeemer C(1)"
+    (alter_redeemer (U.Constr (Z.one, []))
+       (cancel [ ("other", 0) ] [ "cust" ] 0));
+  reject compiled "bytes redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+    |> alter_redeemer (U.B (Bytes.of_string "not-an-action")));
+  reject compiled "map redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+    |> alter_redeemer
+         (U.Map ((U.B (Bytes.of_string "k"), U.I Z.zero) :: [])));
+  reject compiled "list redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+    |> alter_redeemer (U.DataList [ U.I Z.zero ]));
+  reject compiled "empty bytes redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+    |> alter_redeemer (U.B Bytes.empty))
+
+let test_purpose_gate _ =
+  let compiled = vault_artifact () in
+  reject compiled "Rewarding ScriptInfo refused"
+    (rewarding_purpose (claim [ ("ben", 40) ] [ "ben" ] 1000));
+  reject compiled "Rewarding ScriptInfo refused on cancel"
+    (rewarding_purpose (cancel [ ("other", 0) ] [ "cust" ] 0))
+
+(* The separate stems stay in the cell and keep their own semantics: the
+   dispatch programme must agree with them arm for arm, which is what makes
+   it the unifying layer rather than a third policy. *)
+let test_stems_agree_with_dispatch _ =
+  let compiled = vault_artifact () in
+  let compile_stem name =
+    let out =
+      Cabol_pascard.Pascard.compile_source
+        (read_file (Filename.concat fc05_cell name))
+    in
+    match out.Cabol_backend.Compile.artifacts with
+    | Some artifact -> artifact
+    | None ->
+        assert_failure
+          (name ^ " no longer compiles through the public route: "
+          ^ String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 out.Cabol_backend.Compile.diagnostics))
+  in
+  let claim_stem = compile_stem "claim.pascard" in
+  let cancel_stem = compile_stem "cancel.pascard" in
+  let same_verdict artifact data =
+    let of_artifact =
+      match Eval.evaluate_validator_with_data artifact data with
+      | Eval.Success (Eval.VConst U.Unit) -> true
+      | Eval.Failure _ -> false
+      | Eval.Unsupported message ->
+          assert_failure ("stem evaluation unsupported: " ^ message)
+      | Eval.Success _ -> false
+    in
+    of_artifact
+  in
+  let claim_ok = claim [ ("ben", 40) ] [ "ben" ] 1000 in
+  let cancel_ok = cancel [ ("other", 0) ] [ "cust" ] 0 in
+  assert_bool "claim stem accepts claim evidence"
+    (same_verdict claim_stem claim_ok);
+  assert_bool "dispatch claim arm agrees with claim stem"
+    (same_verdict compiled claim_ok);
+  assert_bool "claim stem does not implement cancel"
+    (not (same_verdict claim_stem cancel_ok));
+  assert_bool "cancel stem accepts cancel evidence"
+    (same_verdict cancel_stem cancel_ok);
+  assert_bool "dispatch cancel arm agrees with cancel stem"
+    (same_verdict compiled cancel_ok);
+  assert_bool "cancel stem does not implement claim"
+    (not (same_verdict cancel_stem claim_ok))
+
+type cli_process_status =
+  | Cli_process_exited of int
+  | Cli_process_signaled of int
+  | Cli_process_unavailable of string
+
+type cli_process_result = {
+  status : cli_process_status;
+  stdout : (bytes, string) result;
+  stderr : (bytes, string) result;
+  timed_out : bool;
+}
+
+let cli_process_status_description = function
+  | Cli_process_exited code -> Printf.sprintf "exit %d" code
+  | Cli_process_signaled signal -> Printf.sprintf "signal %d" signal
+  | Cli_process_unavailable reason -> reason
+
+let cli_process_run ~command argv =
+  let close_fd fd = try Unix.close fd with Unix.Unix_error _ -> () in
+  let remove_file path = try Sys.remove path with Sys_error _ -> () in
+  let exception_message exn =
+    match exn with
+    | Unix.Unix_error (error, function_name, argument) ->
+        Printf.sprintf "%s(%s): %s" function_name argument
+          (Unix.error_message error)
+    | exn -> Printexc.to_string exn
+  in
+  let read_output path stream =
+    try
+      let fd = Unix.openfile path [ Unix.O_RDONLY ] 0 in
+      Fun.protect ~finally:(fun () -> close_fd fd) (fun () ->
+          let buffer = Buffer.create 256 in
+          let chunk = Bytes.create 4096 in
+          let rec read () =
+            try
+              match Unix.read fd chunk 0 (Bytes.length chunk) with
+              | 0 -> Ok (Bytes.of_string (Buffer.contents buffer))
+              | count ->
+                  Buffer.add_subbytes buffer chunk 0 count;
+                  read ()
+            with
+            | Unix.Unix_error (Unix.EINTR, _, _) -> read ()
+          in
+          read ())
+    with exn -> Error (stream ^ " output unavailable: " ^ exception_message exn)
+  in
+  let process_status_of_unix = function
+    | Unix.WEXITED code -> Cli_process_exited code
+    | Unix.WSIGNALED signal -> Cli_process_signaled signal
+    | Unix.WSTOPPED signal -> Cli_process_signaled signal
+  in
+  let wait_blocking pid =
+    let rec loop () =
+      try Some (snd (Unix.waitpid [] pid)) with
+      | Unix.Unix_error (Unix.EINTR, _, _) -> loop ()
+      | Unix.Unix_error (Unix.ECHILD, _, _) -> None
+    in
+    loop ()
+  in
+  let kill_and_reap pid =
+    (try Unix.kill pid Sys.sigkill with Unix.Unix_error _ -> ());
+    wait_blocking pid
+  in
+  let stdout_path = ref None in
+  let stderr_path = ref None in
+  let stdout_fd = ref None in
+  let stderr_fd = ref None in
+  let stdin_fd = ref None in
+  let child_pid = ref None in
+  let close_ref fd =
+    Option.iter close_fd !fd;
+    fd := None
+  in
+  let cleanup () =
+    close_ref stdout_fd;
+    close_ref stderr_fd;
+    close_ref stdin_fd;
+    Option.iter remove_file !stdout_path;
+    Option.iter remove_file !stderr_path
+  in
+  let unavailable reason =
+    { status = Cli_process_unavailable reason;
+      stdout = Error ("stdout unavailable: " ^ reason);
+      stderr = Error ("stderr unavailable: " ^ reason);
+      timed_out = false }
+  in
+  Fun.protect ~finally:cleanup (fun () ->
+      try
+        stdout_path := Some (Filename.temp_file "pascard-family-stdout-" ".tmp");
+        stderr_path := Some (Filename.temp_file "pascard-family-stderr-" ".tmp");
+        let stdout_path =
+          match !stdout_path with
+          | Some path -> path
+          | None -> failwith "CLI stdout path unavailable"
+        in
+        let stderr_path =
+          match !stderr_path with
+          | Some path -> path
+          | None -> failwith "CLI stderr path unavailable"
+        in
+        stdout_fd :=
+          Some (Unix.openfile stdout_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600);
+        stderr_fd :=
+          Some (Unix.openfile stderr_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600);
+        stdin_fd := Some (Unix.openfile "/dev/null" [ Unix.O_RDONLY ] 0);
+        let pid =
+          match (!stdin_fd, !stdout_fd, !stderr_fd) with
+          | Some input, Some output, Some error ->
+              Unix.create_process command argv input output error
+          | _ -> failwith "CLI process descriptors unavailable"
+        in
+        child_pid := Some pid;
+        close_ref stdout_fd;
+        close_ref stderr_fd;
+        close_ref stdin_fd;
+        let deadline = Unix.gettimeofday () +. 30.0 in
+        let rec wait () =
+          try
+            match Unix.waitpid [ Unix.WNOHANG ] pid with
+            | 0, _ when Unix.gettimeofday () < deadline ->
+                (try ignore (Unix.select [] [] [] 0.01) with
+                 | Unix.Unix_error (Unix.EINTR, _, _) -> ());
+                wait ()
+            | 0, _ ->
+                let status = kill_and_reap pid in
+                (match status with
+                 | Some status -> process_status_of_unix status, true
+                 | None ->
+                     Cli_process_unavailable
+                       "timed-out CLI child could not be reaped", true)
+            | _, status -> process_status_of_unix status, false
+          with
+          | Unix.Unix_error (Unix.EINTR, _, _) -> wait ()
+        in
+        let status, timed_out = wait () in
+        child_pid := None;
+        let stdout = read_output stdout_path "stdout" in
+        let stderr = read_output stderr_path "stderr" in
+        let status =
+          match (stdout, stderr) with
+          | Error reason, _ | _, Error reason -> Cli_process_unavailable reason
+          | Ok _, Ok _ -> status
+        in
+        { status; stdout; stderr; timed_out }
+      with exn ->
+        Option.iter
+          (fun pid ->
+             ignore (kill_and_reap pid);
+             child_pid := None)
+          !child_pid;
+        unavailable (exception_message exn))
+
+let result_exit_code result =
+  match result.status with
+  | Cli_process_exited code -> code
+  | status ->
+      assert_failure ("CLI did not exit cleanly: "
+                      ^ cli_process_status_description status)
+
+(* Acceptance 1 of the work order: every FC05/FC06 family source — the
+   legacy stems and the new dispatch layer — compiles and checks through the
+   public pascard CLI. *)
+let test_family_sources_through_public_cli _ =
+  let executable =
+    Filename.concat project_root "_build/default/src/pascard/pascard_main.exe"
+  in
+  skip_if (not (Sys.file_exists executable)) "pascard_main.exe not built";
+  let sources =
+    [ "FC05 claim stem", Filename.concat fc05_cell "claim.pascard";
+      "FC05 cancel stem", Filename.concat fc05_cell "cancel.pascard";
+      "FC05 dispatch vault", Filename.concat fc05_cell "vault.pascard";
+      "FC06 claim port", Filename.concat fc06_cell "port.pascard" ]
+  in
+  let outputs = ref [] in
+  Fun.protect
+    ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) !outputs)
+    (fun () ->
+       List.iter
+         (fun (label, path) ->
+            skip_if (not (Sys.file_exists path)) (label ^ " absent");
+            let outcome = Filename.temp_file "pascard-family-cli-" ".uplc" in
+            outputs := outcome :: !outputs;
+            let compile_result =
+              cli_process_run ~command:executable
+                (Array.of_list
+                   [ executable; "compile"; path; "-o"; outcome ])
+            in
+            assert_equal ~msg:(label ^ ": pascard compile exit")
+              ~printer:string_of_int 0
+              (result_exit_code compile_result);
+            assert_bool (label ^ ": pascard compile emitted UPLC")
+              (Sys.file_exists outcome
+               && (Unix.stat outcome).Unix.st_size > 0);
+            let check_result =
+              cli_process_run ~command:executable
+                (Array.of_list [ executable; "check"; path ])
+            in
+            assert_equal ~msg:(label ^ ": pascard check exit")
+              ~printer:string_of_int 0
+              (result_exit_code check_result))
+         sources)
+
+let suite =
+  "family-fc05-dispatch" >:::
+  [ "public compile artifact" >:: test_public_compile_artifact;
+    "claim arm executes" >:: test_claim_arm;
+    "cancel arm executes" >:: test_cancel_arm;
+    "unknown action rejects" >:: test_unknown_action;
+    "malformed redeemer rejects" >:: test_malformed_redeemer;
+    "spending purpose gate" >:: test_purpose_gate;
+    "stems agree with dispatch" >:: test_stems_agree_with_dispatch;
+    "family sources through public cli" >:: test_family_sources_through_public_cli ]
+
+let () = run_test_tt_main suite

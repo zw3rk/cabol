@@ -3,10 +3,10 @@
 (tests
  (names test_pascard test_flagship_envelope test_vesting_portfolio
    test_p3_surface_core test_recovery_vault test_threshold_v2
-   test_recovery_vault_v2 test_l_p2_properties)
+   test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch)
  (modules test_pascard test_flagship_envelope test_vesting_portfolio
    test_p3_surface_core test_recovery_vault test_threshold_v2
-   test_recovery_vault_v2 test_l_p2_properties)
+   test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch)
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
@@ -14,5 +14,9 @@
   ../../src/pascard/parser.mly
   ../../src/pascard/parser.conflicts
   (glob_files fixtures/*.pascard)
-  (glob_files ../../examples/pascard/*.pascard))
+  (glob_files ../../examples/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC05-vault-claim-cancel/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC06-htlc-hashlock/pascard/*.pascard))
  (package cabol))
