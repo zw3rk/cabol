@@ -6,10 +6,10 @@
 **ACL (write only):** `src/pascard/`, `test/pascard/`, `examples/pascard/`,
 `examples/family/contracts/FC03-multisig-threshold/pascard/`,
 `examples/family/contracts/FC04-nft-mint-one-shot/pascard/`
-**Controller HEAD (dispatch pin):** `834218c03` (master tip when this WO was
-strengthened). Substrate floor: `bb328072b` must become an ancestor after sync.
-**Status:** BLOCKED until baseline sync + WIP handling below succeed. Not yet
-safely actionable as previously written.
+**Reviewed dispatch floor:** `a2aa4a7b9` (strengthened WO). Substrate floor:
+`bb328072b` must become an ancestor after sync.
+**Status:** CLEARED FOR CONDITIONAL DISPATCH by GPT-5.6-sol xhigh. Execution
+must stop if baseline sync or protected-WIP checks below fail.
 
 ## 0. Baseline sync (mandatory before edits)
 

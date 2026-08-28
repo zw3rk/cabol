@@ -129,11 +129,16 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
    bytes). Docs decision `834218c03` ACCEPT. Correlation regression retained;
    **do not claim public-route causation** until FE public routes pass
    unchanged frozen vectors.
-3. **FE WOs BLOCKED (GPT-5.6-sol xhigh):** four
-   `WO-FC03-FC04-*-EXACT-BINDINGS.md` strengthened (baseline FF + ancestor
-   proof, inline exact hex, TDD/ABI/wrong-purpose, lane-local evidence path,
-   public-route-only, PasCard WIP preserve, Karda exact FC04 typed ops).
-   **Not dispatched** until a later review clears them as safely actionable.
+3. **FE WOs CLEARED FOR CONDITIONAL DISPATCH (GPT-5.6-sol xhigh):** four
+   `WO-FC03-FC04-*-EXACT-BINDINGS.md` strengthened at `a2aa4a7b9`
+   (baseline FF + ancestor proof, inline exact hex, TDD/ABI/wrong-purpose,
+   lane-local evidence path, public-route-only, PasCard WIP preserve, Karda
+   exact FC04 typed ops).
+   Each lane must stop if a stated precondition fails. Per the user's earlier
+   direction, Cursor may execute these WOs directly in the four isolated
+   worktrees without waiting for ZCode/Qwen. This is a scoped execution-route
+   exception, not permission for FE edits in the controller worktree and not
+   a precedent for later language-family work.
 4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed and
    covered by family-diagnostic byte-path tests. Do not change the stale
    `public empty authority` test without approval.

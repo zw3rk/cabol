@@ -6,10 +6,10 @@
 **ACL (write only):** `src/cardalog/`, `test/cardalog/`, `examples/cardalog/`,
 `examples/family/contracts/FC03-multisig-threshold/cardalog/`,
 `examples/family/contracts/FC04-nft-mint-one-shot/cardalog/`
-**Controller HEAD (dispatch pin):** `834218c03`. Substrate floor: `bb328072b`
-must become an ancestor after sync.
-**Status:** BLOCKED until baseline sync below succeeds. Not yet safely
-actionable as previously written.
+**Reviewed dispatch floor:** `a2aa4a7b9` (strengthened WO). Substrate floor:
+`bb328072b` must become an ancestor after sync.
+**Status:** CLEARED FOR CONDITIONAL DISPATCH by GPT-5.6-sol xhigh. Execution
+must stop if baseline sync below fails.
 
 ## 0. Baseline sync (mandatory before edits)
 
