@@ -264,6 +264,42 @@ let test_txid_nonhex_located _ =
   assert_located_refusal ~label:"txid nonhex" ~code:"KARD-E2502" ~line:1
     (fc04_authority_program bad)
 
+(** Named TxId RHS remains valid: [authority_id: "..."; by_txid: … = authority_id].
+    Decode still uses the resolved literal's own span. *)
+let fc04_named_authority_program quoted_txid =
+  Printf.sprintf
+    "authority_id: \"%s\"\n\
+     by_txid: tx`inputs`txid = authority_id\n\
+     by_index: tx`inputs`index = 0\n\
+     authority: by_txid & by_index\n\
+     spent: |/ authority\n\
+     minted: +/ tx`mint`quantity\n\
+     one: minted = 1\n\
+     ok: one & spent\n\
+     require[\"one-shot mint\"] ok\n"
+    quoted_txid
+
+let test_fc04_named_authority_txid_resolves _ =
+  let arts =
+    assert_public_arts ~label:"FC04-named-authority"
+      (fc04_named_authority_program authority_txid_hex)
+  in
+  let uplc = arts.Backend_artifacts.uplc_text in
+  assert_bool "named authority embeds decoded TxId hex"
+    (includes uplc authority_txid_hex);
+  assert_bool "named authority accepts one-shot mint"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:current_policy
+             ~entries:[ (current_policy, [ ("nft", 1) ]) ]
+             ~input_refs:[ (authority_txid, 0) ])))
+
+let test_fc04_named_authority_wrong_width_located _ =
+  let bad = String.make 63 '1' in
+  assert_located_refusal ~label:"named txid wrong width" ~code:"KARD-E2502"
+    ~line:1
+    (fc04_named_authority_program bad)
+
 (** Near-width hex on the legacy vector SIGNER-COUNT path must stay teaching —
     decode is scoped to FC03 residual authorized / FC04 family authority only. *)
 let test_vector_signer_count_keeps_near_width_teaching _ =
@@ -288,6 +324,10 @@ let suite =
          "keyhash nonhex located" >:: test_keyhash_nonhex_located;
          "txid wrong width located" >:: test_txid_wrong_width_located;
          "txid nonhex located" >:: test_txid_nonhex_located;
+         "FC04 named authority TxId resolves"
+         >:: test_fc04_named_authority_txid_resolves;
+         "FC04 named authority wrong width located"
+         >:: test_fc04_named_authority_wrong_width_located;
          "vector SIGNER-COUNT keeps near-width teaching"
          >:: test_vector_signer_count_keeps_near_width_teaching;
        ]

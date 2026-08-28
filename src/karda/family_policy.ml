@@ -93,6 +93,20 @@ let rec resolve env fuel (expression : S.expr S.located) : S.expr option =
         | None -> None)
     | node -> Some node
 
+(** Resolve [expression] to its meaning and report the span of the binding it
+    arrived from, so a refusal about a named leg points at the binding that
+    stated it rather than at the name's use site. *)
+let rec resolve_located env fuel (expression : S.expr S.located) :
+    (S.expr * S.span) option =
+  if fuel < 0 then None
+  else
+    match expression.S.node with
+    | S.Name name -> (
+        match List.assoc_opt name env with
+        | Some bound -> resolve_located env (fuel - 1) bound
+        | None -> None)
+    | node -> Some (node, expression.S.span)
+
 (** Flatten [a & b & c] into its conjuncts, resolving names as it goes.  Each
     conjunct keeps the span of the expression that stated it, so a leg that
     turns out to be malformed can be reported where it was written rather
@@ -161,15 +175,16 @@ let redeemer_equality env fuel left right =
     and the index separately would be satisfied by two different inputs, which
     is weaker than the [minting_authority_input_spent] leg it compiles to.
 
-    Returns the TxId literal's own span (not the conjunct / [|/] span) so
-    exact-hex refusals point at the quoted literal. *)
+    The TxId RHS may be a direct string literal or a name that resolves to one
+    ([authority_id: "..."; by_txid: tx`inputs`txid = authority_id]). The span
+    is always the resolved literal's own span, not the conjunct / [|/] span. *)
 let authority_spent env fuel operand =
   let step expression = resolve env fuel expression in
   let txid_literal = function
     | S.Equality_each (left, right) -> (
-        match step left, right with
+        match step left, resolve_located env fuel right with
         | Some (S.Projection [ "tx"; "inputs"; "txid" ]),
-          { S.node = S.String_literal t; span; _ } ->
+          Some (S.String_literal t, span) ->
             Some (t, span)
         | _ -> None)
     | _ -> None
@@ -300,20 +315,6 @@ let empty_legs paid =
   { authorized = []; threshold = 0; deadline = None; beneficiary = false;
     deadline_datum = false; message = None; sha256 = None; authority = None;
     mints_one = false; paid; always = false; dispatch = None }
-
-(** Resolve [expression] to its meaning and report the span of the binding it
-    arrived from, so a refusal about a named leg points at the binding that
-    stated it rather than at the name's use site. *)
-let rec resolve_located env fuel (expression : S.expr S.located) :
-    (S.expr * S.span) option =
-  if fuel < 0 then None
-  else
-    match expression.S.node with
-    | S.Name name -> (
-        match List.assoc_opt name env with
-        | Some bound -> resolve_located env (fuel - 1) bound
-        | None -> None)
-    | node -> Some (node, expression.S.span)
 
 (** [redeemer`action = "<tag>"] — the FC05 dispatch selector, with the span of
     the binding that stated the equality. *)
