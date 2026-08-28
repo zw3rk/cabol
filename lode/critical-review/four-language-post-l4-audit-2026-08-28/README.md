@@ -15,18 +15,32 @@ independent reproducibility. Breaking API and artifact changes remain in scope.
 |------|------|
 | [`WRITEUP.md`](./WRITEUP.md) | Full review writeup: findings, evidence, cross-language matrix, recommended programme |
 | [`CHECKLIST.md`](./CHECKLIST.md) | Actionable remediation checklist (owner, severity, acceptance, verification) |
-| [`CURSOR-REMEDIATION-PROMPT.md`](./CURSOR-REMEDIATION-PROMPT.md) | Bounded execution order for the sibling Cursor controller |
+| [`CURSOR-REMEDIATION-PROMPT.md`](./CURSOR-REMEDIATION-PROMPT.md) | Original execution directive; superseded by the processed xhigh handoff |
 | [`CLEARED-REVIEW.md`](./CLEARED-REVIEW.md) | Verbatim cleared read-only review by Herschel; 10,477 bytes; SHA-256 `6867dda02ff19afa5eb28f85f84afd6581a7ae189cf0521ef82a02a1e724e8ba` |
+| [`GPT56-SOL-XHIGH-CLEARED-REVIEW.md`](./GPT56-SOL-XHIGH-CLEARED-REVIEW.md) | Verbatim cleared handoff review; 11,359 bytes; SHA-256 `d18b178ad159a93ba5236d05de3edec69676b4774fc134c2651fb76864b6d370` |
+| [`HANDOFF-CODEX-GPT56-SOL-XHIGH.md`](./HANDOFF-CODEX-GPT56-SOL-XHIGH.md) | Processed GPT-5.6-sol xhigh findings, exact current boundary, and Cursor continuation |
+| [`evidence/SHA256SUMS`](./evidence/SHA256SUMS) | Hashes for the two preserved raw PasCard canary log sets |
 
 ## One-line verdict
 
-Portfolio outcomes agree across all four languages on the current generic
-12-vector suite. The census reports **L4-complete**, but both L3 and L4 are
-false-green against the authoritative goal. Karda FC00 is a forbidden threshold
-surrogate, FC05 lacks common action dispatch, and FC06 lacks the refund path.
-The L4 emitter also fabricates retained payloads and outcomes instead of
-executing the enrolled routes twice. Repeated emission has produced duplicate
-JSON keys. Product-equivalence and cost claims remain unproved.
+At the rejected baseline, portfolio outcomes agreed on the generic 12-vector
+suite and the census reported **L4-complete**, but L3 and L4 were false-green
+against the authoritative goal. Karda FC00 and duplicate JSON evidence are now
+repaired. FC05/FC06 topology remains incomplete, 28 implementations remain at
+L2 with executable mismatches, and exact public D1/D2/D3 execution is still
+absent. Product-equivalence and cost claims remain unproved.
+
+## Current snapshot after GPT-5.6-sol xhigh processing
+
+| Gate | Result |
+|------|--------|
+| Census completeness | `EXPECTED-INCOMPLETE: L0=12,L1=0,L2=28,L3=0,L4=0` (implementations) |
+| Declared cells | `L0=12,L2=20` |
+| Source qualification | explicit role bindings and unique ownership; incomplete FC05/FC06 capped at L2 (`7dce4ca59`) |
+| Production purpose | FC04 Minting; other frozen cells Spending (`4df8a11b2`) |
+| L4 rebuild | not run; synthetic path remains forbidden |
+| FE dispatch | stopped; no ZCode/GLM/Qwen wait; unsafe async retired (`52b9d4926`) |
+| Independent review | use a cleared GPT-5.6-sol xhigh Codex context |
 
 ## Gate snapshot after Step 1 (Wave -1 demotion)
 

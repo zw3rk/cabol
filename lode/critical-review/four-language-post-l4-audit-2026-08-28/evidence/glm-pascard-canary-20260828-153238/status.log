@@ -1,0 +1,539 @@
+--- status 2026-08-28T06:32Z ---
+log_bytes=0 (missing)
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 env ELECTRON_RUN_AS_NODE=1 /Applications/ZCode.app/Contents/MacOS/ZCode /Applications/ZCode.app/Contents/Resources/glm/zcode.cjs --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --mode yolo --attach /Users/angerman/Projects/zw3rk/cabol-pascard/.glm-wo/WO-STEP4-PASCARD-SEMANTIC-ABI.md --prompt GLM lane pascard: execute the attached WORK ORDER completely. Respect ACL in the WO. Prefer small commits. Run the make test target named in the WO (or project default). Commit when green. Never mark a multi-session goal complete. Never edit outside ACL. No Co-authored-by trailers.
+--- status 2026-08-28T06:33Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:33Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:34Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:34Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:35Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:35Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:36Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:36Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:37Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:37Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:38Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:38Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:39Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:39Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:40Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:40Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:41Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:41Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:42Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:42Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:43Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:43Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:44Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:44Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:45Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:45Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:46Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:46Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:47Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:47Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:48Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:48Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:49Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:49Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:50Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:50Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:51Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:51Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:52Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:52Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:53Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:53Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:54Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:54Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:55Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:55Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:56Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:56Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:57Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:57Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:58Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:58Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:59Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T06:59Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T07:00Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T07:00Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T07:01Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T07:01Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   
+--- status 2026-08-28T07:02Z ---
+log_bytes=0
+tip=300b8a71d (base=300b8a71d)
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+72802 72769 72802 timeout 1800 /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72806 72802 72802 bash /Users/angerman/Projects/zw3rk/cabol/.grok/skills/glm-lane/scripts/glm-dispatch.sh --cwd /Users/angerman/Projects/zw3rk/cabol-pascard --lane pascard --wo /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md --logdir /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 --sync
+72847 72806 72802 zcode-cli         
+73247 72847 72802 zcode-node-repl-mcp   

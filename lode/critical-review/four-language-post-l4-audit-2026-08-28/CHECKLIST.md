@@ -161,9 +161,18 @@ Status markers:
   gates `--audit`/`--self-test`/unit tests PASS;
   `--completeness` → `EXPECTED-INCOMPLETE: L0=12,L1=0,L2=28,L3=0,L4=0`
   (implementations; derived cells `L0=12,L2=20`).
-  Recorded FE mismatches (FC01/FC02/FC07 semantic accepts; FC00 malformed ABI
-  fail-open) and missing fresh independent semantic review remain open until
-  Step 4 lane work closes them. **Step 4 dispatch (2026-08-28):**
+  Explicit source roles and evidence ownership landed in `7dce4ca59`; empty,
+  unknown, duplicate, cross-policy, cross-language, non-frontend, orphaned,
+  and unbound evidence mutants fail. Missing FC05/FC06 roles cap promotion at
+  L2.
+  The exact 28 L2 mismatches are: FC01 claim/refund accepts ×8; FC02 accepts
+  ×4; FC03 accepts ×4; FC04 accepts ×4; FC07 accepts ×4; FC00 malformed ABI
+  fail-open ×3; and PasCard FC06 claim accept ×1. The existing Step 4 WOs
+  cover FC00/FC01/FC02/FC07 only and therefore cannot close this boundary.
+  Hold them. Diagnose the common controller input/evaluator/ABI/substrate path
+  for the four-language FC03/FC04 accepts before assigning FE repairs.
+  Missing fresh independent semantic review also remains open.
+  **Step 4 dispatch (2026-08-28):**
   - Coordinator async dispatch: four jobs, zero-byte logs, unchanged tips (FAIL).
   - Mode A middle-managers (pascard/adabasic/cardalog FAIL; karda interrupted):
     GLM/zcode exits or `Turn was cancelled` before edits; no ACL diff; no merge.
@@ -185,24 +194,32 @@ Status markers:
     `/Applications/ZCode.app/Contents/MacOS/ZCode` + `zcode-cli` under PG
     48979 (no mock); outer timeout 1800s; `dispatch_ec=124`; tip unchanged
     `300b8a71d`; log 75 bytes `Turn was cancelled`
-    (traceId `db5203c7-2ce1-41e9-9913-1e19761193c4`); PG descendants gone.
+    (traceId `db5203c7-2ce1-41e9-9913-1e19761193c4`). The end snapshot still
+    shows orphaned `zcode-cli` PID 49015 and its ZCode child in PG 48979.
     Uncommitted lane WIP left for continuation only (not a handoff commit):
     `test/pascard/dbg_census.ml` + `test/pascard/dune` dbg executable stanza.
   - PasCard continuation canary 15:32 **FAIL** (repeated blocker; stop):
     logdir `…/glm-pascard-canary-20260828-153238`; real pinned ZCode;
     `timeout_pid=timeout_pgid=72802 ≠ wrapper_pgid=72753`; outer timeout
     1800s; `dispatch_ec=124`; base=end tip `300b8a71d`; log 75 bytes
-    `Turn was cancelled` (traceId `def824d1-ebec-4262-995c-4893041f0e44`);
-    all PG 72802 descendants gone; inherited WIP
+    `Turn was cancelled` (traceId `def824d1-ebec-4262-995c-4893041f0e44`).
+    The end snapshot still shows orphaned `zcode-cli` PID 72847 and its ZCode
+    child in PG 72802. Inherited WIP
     `test/pascard/{dune,dbg_census.ml}` remained unchanged and uncommitted.
   - **Repeated blocker (external unblock required):** headless ZCode/GLM
     under bounded sync + WO attach produces no tip delta and ends with
     `Turn was cancelled` after the 1800s outer timeout (twice on real
-    pinned ZCode: PGs 48979 and 72802). Controller harness/process-law
-    gates are satisfied; further PasCard canary loops are stopped. Do not
+    pinned ZCode: PGs 48979 and 72802). These historical runs had an isolated
+    timeout group but did not reap its descendants. Future cleanup is fixed
+    and TERM-resistant-tested by `c087eee8e`; unsafe async dispatch is retired
+    by `52b9d4926`. The real canaries were not rerun. Further PasCard canary
+    loops are stopped. Do not
     start AdaBasic/Karda/CardaLog until an external ZCode/GLM path can
     complete a turn with nonzero log + tip delta (or a user-authorized
-    alternate offload). Preserve lane WIP untouched; do not merge.
+    alternate offload). Preserve lane WIP untouched; do not merge. Exact raw
+    logs are tracked under `evidence/glm-pascard-canary-*`; the 12-file
+    `evidence/SHA256SUMS` digest is
+    `339e3d860636c5aa940b2938d632cfec259d5679f1efb1e14e52f0c26ca8292f`.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
@@ -218,7 +235,7 @@ Status markers:
   FC00 artifact 806 bytes; `make test-karda` 12/12; portfolio 27/27; tooling-cli
   FC00 probe skips stale `_build` copies.
 
-- [x] **FL-W-1-09 — Repair FC05 action semantics**
+- [~] **FL-W-1-09 — Repair FC05 action semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Implement the frozen claim/cancel action dispatch in every
@@ -228,12 +245,14 @@ Status markers:
   **Verify:** claim and cancel positives, each conjunct negative, malformed
   redeemer, and unknown action all execute against the public retained route.
   **Breaks:** source topology and artifact roots may change.
-  **Evidence (`7066102ea`):** dispatch routes landed all four lanes (PasCard
-  `vault.pascard`, Karda `port.karda`, CardaLog `dispatch.clog`, AdaBasic FC05
-  residual); portfolio 27/27; lane tests green except pre-existing PasCard legacy
-  suite reds outside FC05 scope.
+  **Evidence (partial):** PasCard `vault.pascard`, Karda `port.karda`, and
+  CardaLog `dispatch.clog` provide action dispatch. AdaBasic has separate
+  claim/cancel support sources only; its CLI rejects an unknown action before
+  source execution, which is not the required public retained dispatch.
+  `7dce4ca59` records these roles explicitly and caps AdaBasic at L2 until the
+  dispatch route exists or a reviewed architecture change is accepted.
 
-- [x] **FL-W-1-10 — Complete FC06 claim/refund semantics**
+- [~] **FL-W-1-10 — Complete FC06 claim/refund semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Add refund dispatch, deadline and seller checks, invalid-action
@@ -243,9 +262,12 @@ Status markers:
   negative, malformed action, and wrong purpose execute through each public
   route.
   **Breaks:** source, ABI/topology, and artifact roots.
-  **Evidence (`7066102ea`):** refund/claim routes in all four lanes; portfolio
-  27/27; census dispatch showcase rows + `CELL_EXPECTATIONS` for dispatch/refund
-  stems; FC06 cells remain L2 pending FL-W-1-07 full semantic vectors.
+  **Evidence (partial):** PasCard has only a claim source. AdaBasic, Karda, and
+  CardaLog have separate claim/refund sources. No language has the required
+  combined action-dispatch source and executable invalid-action route.
+  `7dce4ca59` records the exact roles and makes each missing role a promotion
+  blocker. A different split-source architecture needs reviewed user
+  acceptance before this item can close.
 
 - [x] **FL-W-1-11 — Bind ledger, overlay, and unique route authority**
   **Owner:** controller
@@ -349,7 +371,7 @@ generated/manual refresh after the corrected roots and levels settle.
 FL-W-1-02 rebuilds real route evidence. Do not re-seal synthetic evidence with
 a corrected purpose and call it publication.
 
-- [ ] **FL-W1-01 — Per-cell purpose in production route registry**
+- [x] **FL-W1-01 — Per-cell purpose in production route registry**
   **Owner:** controller
   **Finding:** FL-H03
   **Work:** Stop hardcoding `Purpose.of_string "spending"` in
@@ -361,8 +383,11 @@ a corrected purpose and call it publication.
   receipt/R1 tests updated; `Route_authority.lookup` enrolls exactly the honest
   implementation total after FL-W4-01.
   **Breaks:** any consumer assuming all family routes are Spending.
+  **Evidence (`4df8a11b2`):** one production cell-purpose registry assigns
+  Minting to FC04 and Spending to all other frozen cells. The production seam
+  checks all 36 enrolled route identities.
 
-- [ ] **FL-W1-02 — `emit_l4_facts` seals R3 with route purpose**
+- [x] **FL-W1-02 — `emit_l4_facts` seals R3 with route purpose**
   **Owner:** controller
   **Finding:** FL-H03
   **Work:** Replace `purpose_spending` constant with purpose from the enrolled
@@ -371,8 +396,10 @@ a corrected purpose and call it publication.
   **Verify:** the R3 seam rejects Spending for FC04 and accepts Minting; do not
   run the old production emitter.
   **Breaks:** none externally; regenerates fact digests.
+  **Evidence (`4df8a11b2`):** vector sealing takes purpose from the accepted
+  route receipt. `emit_l4_facts.exe` builds. No L4 facts were rebuilt.
 
-- [ ] **FL-W1-03 — Align required_purpose / frozen R3 purpose checks**
+- [x] **FL-W1-03 — Align required_purpose / frozen R3 purpose checks**
   **Owner:** controller
   **Finding:** FL-H03
   **Work:** Replace the partial purpose table with a complete per-cell
@@ -380,6 +407,10 @@ a corrected purpose and call it publication.
   spending. Update `receipt_r3_test_seam.ml.inc` purpose tests for all cells.
   **Verify:** `dune exec test/family/test_receipt_r3.exe` green.
   **Breaks:** tests that assumed FC04 Spending.
+  **Evidence (`4df8a11b2`):** R3 uses the production cell-purpose registry for
+  every frozen cell; all correct complete sets pass; FC01 Minting and FC04
+  Spending mutants fail with `Purpose_mismatch`. R3 13/13, D3 input 10/10,
+  and R5 6/6 pass.
 
 - [ ] **FL-W1-04 — AdaBasic / CardaLog FC04 purpose surface honesty**
   **Owner:** AdaBasic + CardaLog lanes
@@ -607,9 +638,11 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
   **Breaks:** census shape (expected).
   **Evidence (controller partial):** manifest FC01 claim/refund/port source stems
   no longer borrow FC00/showcase paths; `implementation_total=40`; audit PASS
-  with derived cell boundary `L0=12,L2=20`.
+  with derived cell boundary `L0=12,L2=20`. Commit `7dce4ca59` replaces stale
+  positional claims with checked `[source_id, role]` bindings and requires
+  unique canonical ownership plus bound evidence for all 40 implementations.
 
-- [ ] **FL-W4-02 — Do not substitute FC05 source stems for action dispatch**
+- [~] **FL-W4-02 — Do not substitute FC05 source stems for action dispatch**
   **Owner:** controller
   **Finding:** related to L3-D002 note on FC05
   **Work:** After FL-W-1-09, make the topology describe the real frozen
@@ -619,6 +652,11 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
   **Verify:** executable unknown-action rejection is load-bearing in promotion;
   deleting either branch or dispatch test demotes the cell.
   **Breaks:** old two-stem qualification logic is retired.
+  **Evidence (controller complete, FE open; `7dce4ca59`):** promotion selects
+  only explicitly bound `action-dispatch` evidence when present. A split
+  claim/cancel pair cannot rise above L2. AdaBasic still lacks the qualifying
+  dispatch source and executable unknown-action evidence, so the programme
+  item remains partial.
 
 ---
 

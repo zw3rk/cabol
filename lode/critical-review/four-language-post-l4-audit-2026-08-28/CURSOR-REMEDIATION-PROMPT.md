@@ -1,5 +1,14 @@
 # Cursor remediation execution directive
 
+> **STATUS (2026-08-28): SUPERSEDED FOR EXECUTION.** Preserve the original
+> directive below as audit history, but do not execute its FE dispatch or old
+> wave order. Read
+> [`HANDOFF-CODEX-GPT56-SOL-XHIGH.md`](./HANDOFF-CODEX-GPT56-SOL-XHIGH.md)
+> and the live checklist first. Keep all FE lanes stopped. Do not wait for or
+> invoke ZCode, GLM, or Qwen. Diagnose the common controller-owned FC03/FC04
+> path, then return independent review to a cleared GPT-5.6-sol xhigh Codex
+> context.
+
 Work autonomously from the current controller `master` in
 `/Users/angerman/Projects/zw3rk/cabol`. Implement the permitted remediations in
 this directive. Continue until the corrected coverage boundary is accepted or

@@ -1,0 +1,2 @@
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+ZCODE_CJS=/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs

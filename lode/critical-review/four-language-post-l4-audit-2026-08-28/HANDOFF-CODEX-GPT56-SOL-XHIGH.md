@@ -1,66 +1,130 @@
-# Codex handoff — post-L4 remediation (PasCard Step 4 stop)
+# Cursor handoff — GPT-5.6-sol xhigh review processed
 
-**Route:** Codex controller · **model:** GPT-5.6-sol · **reasoning:** xhigh · **context:** cleared review (no ZCode / GLM / Qwen).
+**Review route:** cleared Codex subagent · **model:** GPT-5.6-sol ·
+**reasoning:** xhigh · **context:** no ZCode, GLM, Qwen, or prior review
+context.
 
-**Do not:** start FE lanes; merge PasCard WIP; push; invoke ZCode/GLM/Qwen; self-sign L4; edit `_build_*`.
+**Do not:** start FE lanes; merge PasCard WIP; push; invoke ZCode/GLM/Qwen;
+self-sign L4; edit `_build_*`; run the old synthetic L4 emitter.
 
----
+The cleared review rejected parts of the earlier handoff. The main corrections
+are now implemented. Continue from the controller commits below. Do not wait
+for another external model. Return independent review work to a cleared
+GPT-5.6-sol xhigh Codex context.
 
-## Controller HEAD (clean, trailer-free)
+## Controller commits to retain
 
-| SHA (short) | Subject |
-|-------------|---------|
-| `dc027b29f` | Record repeated PasCard ZCode Turn-was-cancelled blocker and stop. |
-| `32d8669a8` | Record PasCard real-canary 1800s FAIL evidence on the checklist. |
-| `984b202c7` | Pin PasCard canary to real ZCode and refuse mock env leakage. |
-| `10eb23b48` | Harden bounded GLM dispatch and land FC01 port topology (Option A). |
-| `ea4a7a6c7` | Harden glm-lane dispatch logging and record Step 4 manager FAILs. |
+| SHA (short) | Subject | Result |
+|-------------|---------|--------|
+| `4df8a11b2` | Bind family evidence purposes to cell identity. | FC04 is Minting in the production registry and R3/L4 emission path. No L4 rebuild was run. |
+| `52b9d4926` | Retire unsafe asynchronous GLM dispatch. | Dispatch is bounded sync only; review failures propagate; automated PASS remains review-pending. |
+| `7dce4ca59` | Bind census promotion to explicit source roles. | Correct source bindings; reject borrowed/orphaned evidence; cap incomplete FC05/FC06 at L2; print live counts. |
+| `c087eee8e` | Guarantee bounded GLM process-group cleanup. | Future bounded jobs use TERM/KILL escalation and verified group reaping. |
+| `d05623927` | Repair PasCard pass-candidate review handoff. | Review prep consumes dispatch metadata and runs tests in the lane cwd. |
+| `5fe5ab2af` | Add Codex GPT-5.6-sol xhigh handoff for remediations after PasCard stop. | Reviewed baseline; this file supersedes its original claims. |
 
-Full HEAD: `dc027b29f95f22ad2dcf46528590dac449dce051`
-Branch: `master` (no upstream; **not pushed**).
-Working tree: only intentional untracked `_build_final/` `_build_iso/` `_build_iso2/` `_build_iso3/`.
+Branch: `master`. No commit was pushed. Every new commit is trailer-free.
+Only the intentional `_build_final/`, `_build_iso/`, `_build_iso2/`, and
+`_build_iso3/` directories remain untracked in the controller worktree.
 
-**Checklist (authority):**
-`lode/critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md`
+## Verified controller boundary
 
----
+- Census audit: PASS — 151 sources, 15 Aiken references, 40
+  implementations, 32 cells; declared cells `L0=12,L2=20`.
+- Census completeness: expected incomplete — implementation distribution
+  `L0=12,L1=0,L2=28,L3=0,L4=0`.
+- Census self-test, 32 Python unit tests, and generated-file check: PASS.
+- GLM lane dispatch regression and modified-shell syntax checks: PASS.
+- Production purpose test: the 36 enrolled routes are Spending except all
+  four FC04 routes, which are Minting.
+- Receipt tests: selected production-registry seam PASS; R3 13/13, D3 input
+  10/10, and R5 6/6 PASS; `emit_l4_facts.exe` builds.
+- Diagnostic protocol evidence remains a schema/test seam. It does not prove
+  an exact public CLI route probe.
 
-## Verification (controller, at HEAD)
+Known reds outside these focused gates:
 
-- `--audit` PASS — inventory 151 / aiken 15 / **implementations 40** / cells 32; declared cells **L0=12, L2=20**
-- `--completeness` → `EXPECTED-INCOMPLETE: L0=12,L1=0,L2=28,L3=0,L4=0` (impl-level; not a fake PASS)
-- Shell: `test_glm_lane_dispatch.sh`, `test_glm_canary_env.sh`, diagnostic protocol — green at land of `984b202c7` / `10eb23b48`
-- FL-W4-01 Option A: 40 impls; FC01 `port` rows honest L0; purpose registry FC04 minting / others spending
+- The full `test_receipt_r1a1` suite has one unchanged stale assertion named
+  `public empty authority`: it expects zero production authorities while the
+  documented production registry contains 36. Project rules require user
+  approval before changing a test that appears wrong.
+- A broad `dune build @install` stops in unchanged
+  `src/family_driver/driver_d3.pp.ml`: it compares Driver stdout bytes with a
+  string. Diagnose this separately; do not hide it in the purpose commit.
 
----
+## Corrected frozen-policy boundary
 
-## PasCard canaries (exact; do not merge)
+The 28 L2 implementations are not limited to the original Step 4 WO scope:
 
-| Run | logdir | PG | Result |
-|-----|--------|----|--------|
-| 14:54 | `…/glm-pascard-canary-20260828-144000` | mock contamination | **interrupted** — not infra proof |
-| 15:00 | `…/glm-pascard-canary-20260828-150012` | `48979=48979≠48928` real ZCode | **FAIL** 1800s, `dispatch_ec=124`, tip `300b8a71d`, log 75 B `Turn was cancelled` (`db5203c7-…`) |
-| 15:32 continuation | `…/glm-pascard-canary-20260828-153238` | `72802=72802≠72753` real ZCode | **FAIL** same pattern (`def824d1-…`); WIP unchanged |
+| Mismatch | Count |
+|----------|------:|
+| FC01 claim/refund accept | 8 |
+| FC02 accept | 4 |
+| FC03 accept | 4 |
+| FC04 accept | 4 |
+| FC07 accept | 4 |
+| FC00 malformed ABI fail-open | 3 |
+| PasCard FC06 claim accept | 1 |
 
-**Repeated blocker:** headless ZCode under bounded sync+WO attach cancels after 1800s with no tip delta. Controller process-law OK. **Stop further PasCard loops** until external ZCode/GLM path works or user authorizes alternate offload.
+The existing four `WO-STEP4-*` files cover FC00/FC01/FC02/FC07 only. They omit
+all four FC03 cases, all four FC04 cases, and the PasCard FC06 case. Put those
+WOs on hold. First diagnose the common input/evaluator/ABI/substrate path for
+FC03 and FC04 because all four languages fail the same accepts. Revise the WOs
+only after that diagnosis separates controller work from genuine FE defects.
 
----
+FC05 and FC06 remain incomplete under the frozen topology law:
 
-## Preserved PasCard WIP (worktree only — do not commit/merge)
+- AdaBasic FC05 has separate claim/cancel support sources but no shared
+  action-dispatch source. CLI validator rejection before source execution is
+  not executable unknown-action dispatch.
+- PasCard FC06 has a claim source but no refund source. AdaBasic, Karda, and
+  CardaLog have separate claim/refund sources. None has the required combined
+  action dispatch. A different architecture needs a reviewed decision and
+  explicit user acceptance.
 
-Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard` · tip `300b8a71d`
+`7dce4ca59` makes these gaps load-bearing in census promotion. It does not
+claim that FE semantics are repaired.
 
-- `M test/pascard/dune` — dbg `dbg_census` executable stanza
-- `?? test/pascard/dbg_census.ml` — Step 4 debug census driver (not suite)
+## Corrected canary record
 
----
+The two real canaries established a repeated ZCode cancellation and no tip
+delta. They did **not** establish clean process-group teardown. Their end
+snapshots show orphaned descendants after `timeout` exited:
 
-## Remaining remediation scope (review focus)
+| Run | Result after timeout |
+|-----|----------------------|
+| 15:00 (`PG 48979`) | orphaned `zcode-cli` PID 49015 and ZCode child remained |
+| 15:32 (`PG 72802`) | orphaned `zcode-cli` PID 72847 and ZCode child remained |
 
-1. **External unblock** for FE offload (or explicit user exception) before any lane restart.
-2. **Step 4 FE:** semantic/ABI mismatches (FC01/FC02/FC07 accepts; FC00 malformed ABI fail-open) — still open; need reviewed PASS + tip delta + ACL review + lane tests before merge.
-3. **Controller next (when FE unblocked or substrate-only):** FL-W-1-02… exact public route / L4 rebuild only after correctness+identity+topology+diagnostics; no synthetic L4; no self-signed `cell_review`.
-4. **FC01 port L0:** stay L0 until accepted source review exists for four port identities.
+Exact raw logs are preserved under `evidence/glm-pascard-canary-*`.
+`evidence/SHA256SUMS` contains 12 file hashes and itself has SHA-256
+`339e3d860636c5aa940b2938d632cfec259d5679f1efb1e14e52f0c26ca8292f`.
+Commit `c087eee8e` fixes and tests future TERM-resistant process-group cleanup.
+The real canaries were not rerun.
 
-**WOs (ready, unused until unblock):**
-`lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-*.md`
+## Preserved PasCard WIP — do not commit or merge
+
+Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
+
+- tip: `300b8a71d1f1a2528427a3c42dee96241e967502`
+- `test/pascard/dune`: modified, 1158 bytes, SHA-256
+  `a406b71c8b429ce54dae110072bbb31ce8cb548f8d5e1a007a390f5865435135`
+- `test/pascard/dbg_census.ml`: untracked, 3273 bytes, SHA-256
+  `6c175243254db7e5a4de237ce15b6be68c6e85656e04bd5b3cab06050e3f7cc2`
+
+## Cursor continuation order
+
+1. Keep the FE lanes stopped. Do not wait for ZCode or Qwen.
+2. Diagnose the common FC03/FC04 accept mismatch at the controller
+   input/evaluator/ABI/substrate boundary. Add red/green regression cases.
+3. Revise the Step 4 WOs to cover every remaining FE-owned mismatch only after
+   the common-path diagnosis. Do not dispatch them yet.
+4. Diagnose the unrelated `driver_d3` bytes/string build red. Ask before
+   changing the stale `public empty authority` test.
+5. Continue FL-W-1-02…04 only through exact public D1/D2/D3 execution. Do not
+   rebuild or promote L4 from synthetic inputs.
+6. For the next independent review, hand the exact diff and gates back to a
+   cleared GPT-5.6-sol xhigh Codex reviewer. Do not wait for ZCode or Qwen.
+
+Authority for item status:
+`lode/critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md`.

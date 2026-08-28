@@ -1,0 +1,11 @@
+=== PasCard canary start 2026-08-28T06:32Z ===
+repo=/Users/angerman/Projects/zw3rk/cabol lane=/Users/angerman/Projects/zw3rk/cabol-pascard wo=/Users/angerman/Projects/zw3rk/cabol/lode/critical-review/four-language-post-l4-audit-2026-08-28/work-orders/WO-STEP4-PASCARD-SEMANTIC-ABI.md logdir=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 outer=1800s mode=sync-default-timeout-pg
+ZCODE_ELECTRON=/Applications/ZCode.app/Contents/MacOS/ZCode
+ZCODE_CJS=/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs
+BASE_TIP=300b8a71d
+timeout_pid=72802 timeout_pgid=72802 wrapper_pgid=72753
+=== PasCard canary end 2026-08-28T07:02Z ===
+VERDICT=FAIL reason=outer timeout 1800s (timeout PG 72802) dispatch_ec=124 exit_meta=?
+BASE_TIP=300b8a71d END_TIP=300b8a71d LOG_BYTES=75
+timeout_pgid=72802 wrapper_pgid=72753
+logdir=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238 meta=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238/pascard.meta.env proc_log=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-pascard-canary-20260828-153238/process-tree.log
