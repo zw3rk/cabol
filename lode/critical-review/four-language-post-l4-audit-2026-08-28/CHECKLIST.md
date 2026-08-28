@@ -179,8 +179,18 @@ Status markers:
     proof): stale `ZCODE_ELECTRON`/`MOCK_GLM_*` leaked mock_zcode under
     timeout PG 30262 (PID 30305); zero-byte log; `dispatch_ec=143`; tip
     `300b8a71d`. Canary now hard-pins real ZCode paths and refuses fixtures.
-  - Re-dispatch required with glm-lane Mode A, bounded sync dispatch, nonzero
-    log + tip delta or documented FAIL. Do not merge unchanged tips.
+  - PasCard real canary 15:00 **FAIL** (not progress; do not merge):
+    logdir `…/glm-pascard-canary-20260828-150012`;
+    `timeout_pid=timeout_pgid=48979 ≠ wrapper_pgid=48928`; real
+    `/Applications/ZCode.app/Contents/MacOS/ZCode` + `zcode-cli` under PG
+    48979 (no mock); outer timeout 1800s; `dispatch_ec=124`; tip unchanged
+    `300b8a71d`; log 75 bytes `Turn was cancelled`
+    (traceId `db5203c7-2ce1-41e9-9913-1e19761193c4`); PG descendants gone.
+    Uncommitted lane WIP left for continuation only (not a handoff commit):
+    `test/pascard/dbg_census.ml` + `test/pascard/dune` dbg executable stanza.
+  - One continuation canary (same WO + worktree + real ZCode pin) allowed;
+    if that also times out, record repeated ZCode cancel/timeout blocker and
+    stop (no further PasCard loops; no other lanes).
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
