@@ -193,8 +193,15 @@ Status markers:
   qualify. Controller substrate (`bb328072b` + `4500117c8`): `normalize_source_txid` beside
   keyhash normalize; substrate-only Sc_fixture counterfactuals in
   `test_residual_sc_fragment` (`FC03/FC04 exact binding substrate-only`) with
-  ledger-shaped other/policy bytes — **not** public-route causation. FE work: WOs
-  `WO-FC03-FC04-*-EXACT-BINDINGS.md` (dispatch separately; lanes stopped).
+  ledger-shaped other/policy bytes — **not** public-route causation. FE WOs
+  `WO-FC03-FC04-*-EXACT-BINDINGS.md` exist but are **BLOCKED (not yet safely
+  actionable)** until strengthened after GPT-5.6-sol xhigh review: baseline
+  FF from `300b8a71d` (~19 behind master; `bb328072b` not an ancestor), inline
+  exact hex values, TDD + full semantic/ABI including wrong purpose, lane-local
+  `emit_cell_evidence` to `/tmp/<lane>-fc0304-cell-evidence.json`,
+  `timeout 1200 make test-<lane>`, public-route-only qualification, and PasCard
+  protected WIP / Karda exact FC04 typed semantics. Do **not** dispatch until
+  a later review clears them as actionable.
   **Step 4 dispatch (2026-08-28):**
   - Coordinator async dispatch: four jobs, zero-byte logs, unchanged tips (FAIL).
   - Mode A middle-managers (pascard/adabasic/cardalog FAIL; karda interrupted):

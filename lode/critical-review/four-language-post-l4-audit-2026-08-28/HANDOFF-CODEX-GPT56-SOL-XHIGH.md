@@ -126,11 +126,14 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
 2. **Done (controller):** user-approved FC03/FC04 clean-break recorded.
    Substrate (`bb328072b`, strengthened `4500117c8`): `normalize_source_txid`
    + substrate-only Sc_fixture counterfactuals (ledger-shaped other/policy
-   bytes). Correlation regression retained; **do not claim public-route
-   causation** until FE public routes pass unchanged frozen vectors.
-3. FE WOs ready (not dispatched):
-   `work-orders/WO-FC03-FC04-{PASCARD,ADABASIC,KARDA,CARDALOG}-EXACT-BINDINGS.md`
-   (baseline `4500117c8`).
+   bytes). Docs decision `834218c03` ACCEPT. Correlation regression retained;
+   **do not claim public-route causation** until FE public routes pass
+   unchanged frozen vectors.
+3. **FE WOs BLOCKED (GPT-5.6-sol xhigh):** four
+   `WO-FC03-FC04-*-EXACT-BINDINGS.md` strengthened (baseline FF + ancestor
+   proof, inline exact hex, TDD/ABI/wrong-purpose, lane-local evidence path,
+   public-route-only, PasCard WIP preserve, Karda exact FC04 typed ops).
+   **Not dispatched** until a later review clears them as safely actionable.
 4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed and
    covered by family-diagnostic byte-path tests. Do not change the stale
    `public empty authority` test without approval.
