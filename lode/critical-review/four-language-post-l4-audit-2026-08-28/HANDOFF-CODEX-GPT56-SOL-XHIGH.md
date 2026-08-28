@@ -49,11 +49,19 @@ Only the intentional `_build_final/`, `_build_iso/`, `_build_iso2/`, and
 
 ## Verified controller boundary
 
-- Census audit: PASS — 151 sources, 15 Aiken references, 40
-  implementations, 32 cells; declared cells `L0=12,L2=20`.
-- Census completeness: expected incomplete — implementation distribution
-  `L0=12,L1=0,L2=28,L3=0,L4=0`.
-- Census self-test, 33 Python unit tests, and generated-file check: PASS.
+- Karda integration: `timeout 1200 nix develop -c make test-karda` PASS;
+  focused exact-binding suite 9/9 PASS; temporary evidence reproduced at
+  SHA-256
+  `918ab84da4da1ded724c620c55f74acdd745de2c606d08b7751fb74f1d3b5092`.
+- Current census audit and generated-file check stop at `SOURCE-DIGEST`.
+  Current census self-test stops at
+  `EVIDENCE-STALE:examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard`.
+  This is the honest boundary after the reviewed FE source/artifact root
+  changes. Do not replace tracked evidence with the temporary lane emitter.
+- Last accepted pre-repair census snapshot: 151 sources, 15 Aiken references,
+  40 implementations, 32 cells; declared cells `L0=12,L2=20`;
+  implementation distribution `L0=12,L1=0,L2=28,L3=0,L4=0`. These counts are
+  historical until exact public D1/D2/D3 evidence is regenerated and reviewed.
 - `test_driver_d3` sequential suite: 26/26 PASS, including family-diagnostic
   byte-path accept/reject coverage.
 - GLM lane dispatch regression and modified-shell syntax checks: PASS.
@@ -70,9 +78,6 @@ Known reds outside these focused gates:
   `public empty authority`: it expects zero production authorities while the
   documented production registry contains 36. Project rules require user
   approval before changing a test that appears wrong.
-- A broad `dune build @install` stops in unchanged
-  `src/family_driver/driver_d3.pp.ml`: it compares Driver stdout bytes with a
-  string. Diagnose this separately; do not hide it in the purpose commit.
 
 ## Corrected frozen-policy boundary
 

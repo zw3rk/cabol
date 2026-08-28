@@ -321,6 +321,16 @@ Status markers:
     port still states an OR-any authority / sum-all-quantities proxy and marks
     the verified blocker. No all-language FC04 closure, L3/L4 promotion, or
     publication is claimed.
+  - **Post-repair tracked-evidence boundary (2026-08-28):** after all reviewed
+    FE roots landed, `make test-family-contract-coverage-audit` and
+    `check-family-contract-coverage-generated` stop at `SOURCE-DIGEST`;
+    `make test-family-contract-coverage-self-test` stops at
+    `EVIDENCE-STALE:examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard`.
+    The earlier `L0=12,L2=28` implementation distribution is the last accepted
+    pre-repair snapshot, not current-tree evidence. Do not overwrite tracked
+    evidence with the temporary lane emitter and do not run the synthetic L4
+    emitter. Rebind these changed sources and artifacts only through the exact
+    public D1/D2/D3 work in FL-W-1-02…04, followed by fresh independent review.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates

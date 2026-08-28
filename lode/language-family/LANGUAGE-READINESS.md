@@ -42,6 +42,11 @@ selection, cardinality, and lowering. Do not use a special recognizer or a
 hardcoded policy digest.
 The changed source/artifact roots invalidate the older independent-review
 pins for these sources. Do not infer L3/L4 or publication from these repairs.
+The current census audit and generated-file check stop at `SOURCE-DIGEST`;
+the census self-test stops at `EVIDENCE-STALE` on the PasCard FC03 port. The
+older `L0=12,L2=28` implementation distribution is a pre-repair snapshot, not
+current-tree evidence. Rebind only through exact public D1/D2/D3 execution and
+fresh review; do not write temporary lane evidence into the tracked registry.
 The Karda FC04 typed-operations work remains open. The current evidence and
 next actions are in
 [`four-language-post-l4-audit-2026-08-28/CHECKLIST.md`](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md).
