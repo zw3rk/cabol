@@ -896,7 +896,13 @@ let family_policy_schema ~guard_id ~source ?maximum () =
       (* The redeemer as an opaque payload, distinct from FC05's
          [redeemer.action] dispatch selector. Sharing that name would make
          `redeemer.action = "Hello, World!"` read as a nonsense action. *)
-      ([ "redeemer"; "message" ], String) ]
+      ([ "redeemer"; "message" ], String);
+      (* The FC05 dispatch selector, same spelling the datum-bound flagship
+         schema carries: `redeemer.action = "CLAIM"` selects the claim branch,
+         `"CANCEL"` the cancel branch. The teaching ABI encodes the redeemer
+         as an integer (CLAIM=1, CANCEL=2), so this projection names the
+         selection, never a payload field. *)
+      ([ "redeemer"; "action" ], String) ]
 
 
 let fc05_schema ~output_guard_id ~signer_guard_id ~output_source
