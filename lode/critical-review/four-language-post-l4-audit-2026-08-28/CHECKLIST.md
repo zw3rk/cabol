@@ -299,7 +299,28 @@ Status markers:
     `make test-pascard` gate remains red with the same 38 error lines and 13
     unique error IDs as the pinned clean baseline; no new error ID was added.
     The two protected lane WIP files remain unstaged and byte-identical.
-    Karda remains open; no all-language causation or promotion is claimed.
+  - **Karda FC03 integrated and independently reviewed; FC04 blocked
+    (`674d8246c..a6a62b405`; lane tip `c678e0f16`):** the canonical FC03
+    route decodes the exact 56-hex authorized literals at their real source
+    spans, counts unique authorized signatories with maximum eight, and fails
+    closed above the bound. The canonical FC04 route decodes the exact 64-hex
+    authority TxId at index 0; named TxId bindings retain their literal span.
+    Decoding is deliberately absent from vector, FC02, FC05, FC06, datum, and
+    other generic signer paths, so teaching-label semantics do not drift.
+    Exact malformed literals return one located `KARD-E2501`/`KARD-E2502`
+    diagnostic with no artifact. Independent `timeout 1200 nix develop -c
+    make test-karda` and the focused 9/9 suite passed. The controller
+    reproduced evidence SHA-256
+    `918ab84da4da1ded724c620c55f74acdd745de2c606d08b7751fb74f1d3b5092`;
+    FC03 has 8 semantic + 6 ABI observations aligned, artifact
+    `be744bda…556314`. FC04's residual artifact
+    `1d7e673e…142fbd` aligns with 12 semantic + 6 ABI observations, but this
+    does **not** qualify the source: normal typed Karda exposes only
+    `tx.mint.quantity`, not the current Minting ScriptInfo policy, mint policy,
+    token name, or required Asset-axis selection/cardinality operations. The
+    port still states an OR-any authority / sum-all-quantities proxy and marks
+    the verified blocker. No all-language FC04 closure, L3/L4 promotion, or
+    publication is claimed.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates

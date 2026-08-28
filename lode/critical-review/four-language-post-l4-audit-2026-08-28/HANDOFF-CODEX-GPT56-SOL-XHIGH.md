@@ -30,10 +30,14 @@ GPT-5.6-sol xhigh Codex context.
 | `78dd75b36` | AdaBasic FC03/FC04 exact hex bindings on the public route. | Independently reviewed; all applicable temporary semantic/ABI evidence aligned. |
 | `23202c5b3..47ebf5983` | CardaLog FC03/FC04 exact bindings and reviewed follow-ups. | Independently reviewed; nominal typing, diagnostics, unique counting, and all applicable temporary semantic/ABI evidence aligned. |
 | `63446b430..243e179c2` | PasCard FC03/FC04 exact bindings and reviewed follow-up. | Independently reviewed; exact decoding, located malformed-literal diagnostics, dynamic FC04 policy, and all applicable temporary semantic/ABI evidence aligned. |
+| `674d8246c..a6a62b405` | Karda FC03 exact binding and reviewed scope/diagnostic follow-ups. | FC03 qualifies. FC04 exact authority and residual evidence land, but typed Karda cannot state current-policy mint cardinality, so FC04 remains unqualified. |
 
-CardaLog's current reviewed integration tip is `47ebf5983`.
-AdaBasic, CardaLog, and PasCard now pass the unchanged frozen FC03/FC04 vectors
-through their public routes. Karda remains open, so no all-language closure or
+CardaLog's current reviewed integration tip is `47ebf5983`; Karda's reviewed
+lane tip is `c678e0f16`. FC03 exact bindings now qualify in all four languages.
+AdaBasic, CardaLog, and PasCard also qualify FC04. Karda's FC04 retained
+artifact aligns with the unchanged frozen vectors, but its source states a
+weaker proxy because the typed language lacks current-policy mint selection
+and cardinality. It remains unqualified, so no all-language FC04 closure or
 promotion is claimed. PasCard's focused controller gate is green. Its broad
 `make test-pascard` gate remains red with the same 38 error lines and 13 unique
 error IDs as the pinned pre-change baseline; the exact-binding change adds no
@@ -159,8 +163,16 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
    review and `timeout 1200 nix develop -c make test-cardalog` passed; all
    temporary FC03/FC04 semantic and ABI observations align (evidence SHA-256
    `d1241bed6ad060f09bf09615212924a1ec44273b16d6493f16e2edc1772a9275`).
-   Preserve and resolve the PasCard WIP before that lane, then leave Karda's
-   exact typed FC04 route for the final lane.
+   **PasCard is done and integrated at `63446b430..243e179c2`:** focused
+   exact-binding suites and temporary evidence pass; the broad gate retains
+   only its pinned pre-existing failures.
+   **Karda FC03 is done and integrated at `674d8246c..a6a62b405`:** independent
+   `make test-karda`, focused 9/9, and temporary evidence pass. Karda FC04 is
+   stopped at a verified source-language blocker. Do not qualify it from the
+   stronger residual artifact. The next Karda FC04 work must add general typed
+   projections and lowering for the current Minting ScriptInfo policy, mint
+   policy/token-name Asset fields, selection, and exact cardinality; a special
+   FC04 recognizer or hardcoded policy is not acceptable.
 4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed and
    covered by family-diagnostic byte-path tests. Do not change the stale
    `public empty authority` test without approval.
