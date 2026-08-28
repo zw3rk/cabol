@@ -159,13 +159,28 @@ let redeemer_equality env fuel left right =
 
     Both halves must sit under ONE element-wise conjunction: matching the txid
     and the index separately would be satisfied by two different inputs, which
-    is weaker than the [minting_authority_input_spent] leg it compiles to. *)
+    is weaker than the [minting_authority_input_spent] leg it compiles to.
+
+    Returns the TxId literal's own span (not the conjunct / [|/] span) so
+    exact-hex refusals point at the quoted literal. *)
 let authority_spent env fuel operand =
   let step expression = resolve env fuel expression in
-  let component path = function
+  let txid_literal = function
     | S.Equality_each (left, right) -> (
-        match (step left, step right) with
-        | Some (S.Projection p), Some value when p = path -> Some value
+        match step left, right with
+        | Some (S.Projection [ "tx"; "inputs"; "txid" ]),
+          { S.node = S.String_literal t; span; _ } ->
+            Some (t, span)
+        | _ -> None)
+    | _ -> None
+  in
+  let index_literal = function
+    | S.Equality_each (left, right) -> (
+        match step left, step right with
+        | Some (S.Projection [ "tx"; "inputs"; "index" ]),
+          Some (S.Integer_literal i)
+          when Z.fits_int i ->
+            Some (Z.to_int i)
         | _ -> None)
     | _ -> None
   in
@@ -174,19 +189,17 @@ let authority_spent env fuel operand =
       match (step left, step right) with
       | Some l, Some r ->
           let txid =
-            match component [ "tx"; "inputs"; "txid" ] l with
+            match txid_literal l with
             | Some v -> Some v
-            | None -> component [ "tx"; "inputs"; "txid" ] r
+            | None -> txid_literal r
           in
           let index =
-            match component [ "tx"; "inputs"; "index" ] l with
+            match index_literal l with
             | Some v -> Some v
-            | None -> component [ "tx"; "inputs"; "index" ] r
+            | None -> index_literal r
           in
           (match (txid, index) with
-           | Some (S.String_literal t), Some (S.Integer_literal i)
-             when Z.fits_int i ->
-               Some (t, Z.to_int i)
+           | Some (t, span), Some i -> Some (t, i, span)
            | _ -> None)
       | _ -> None)
   | _ -> None
@@ -464,8 +477,8 @@ let recognise (program : S.program) : legs option =
                       else other := true)
               | S.Reduction (S.Any, operand) -> (
                   match authority_spent env fuel operand with
-                  | Some (t, i) when !authority = None ->
-                      authority := Some (t, i, span)
+                  | Some found when !authority = None ->
+                      authority := Some found
                   | _ -> other := true)
               | _ -> other := true)
             parts;

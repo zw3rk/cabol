@@ -1,10 +1,12 @@
-(** Exact 56/64-hex source literals → 28/32 bytes on the public Karda route.
+(** Exact 56/64-hex source literals → 28/32 bytes on the two approved Karda
+    canonical paths only:
 
-    Reuses the shared Residual_line_dsl normalizers. Teaching labels (short
-    non-hex-width strings such as ["alice"] / ["a1"] / ["auth-tx"]) stay
-    unchanged. A hex-alphabet string whose width is wrong for a keyhash or
-    TxId is refused located — that is the family wrong-width regression —
-    without turning ordinary teaching tokens into errors. *)
+    - FC03 authorized array members in {!Fc03_residual} extraction
+    - FC04 Family_policy authority TxId literal
+
+    Teaching labels (["alice"], ["a1"], ["auth-tx"], …) stay unchanged.
+    Wrong-width refusals apply only to near-digest hex-alphabet lengths on
+    those two paths — never to unrelated family/vector policies. *)
 
 module S = Syntax
 module T = Typed
@@ -18,9 +20,12 @@ let is_hex_alphabet value =
          | _ -> false)
        value
 
-(** Lengths at or above this look like botched digests, not teaching names. *)
-let keyhash_wrong_width_floor = 8
-let txid_wrong_width_floor = 16
+(** Near-digest widths only: botched 56-hex attempts, not short teaching
+    tokens such as ["a1"] / ["deadbeef"]. *)
+let keyhash_near_width len = len >= 54 && len <= 58 && len <> 56
+
+(** Near-digest widths only: botched 64-hex attempts, not ["auth-tx"]. *)
+let txid_near_width len = len >= 62 && len <= 66 && len <> 64
 
 let error code span message = Error { T.code; span; message }
 
@@ -37,7 +42,7 @@ let decode_payment_key_hash ~(span : S.span) (value : string) :
              "quoted payment key hash must be exactly 56 hexadecimal \
               characters (28 bytes), got %d characters"
              len)
-  else if is_hex_alphabet value && len >= keyhash_wrong_width_floor then
+  else if is_hex_alphabet value && keyhash_near_width len then
     error "KARD-E2501" span
       (Printf.sprintf
          "quoted payment key hash must be exactly 56 hexadecimal characters \
@@ -57,21 +62,10 @@ let decode_txid ~(span : S.span) (value : string) : (string, T.error) result =
              "quoted authority TxId must be exactly 64 hexadecimal characters \
               (32 bytes), got %d characters"
              len)
-  else if is_hex_alphabet value && len >= txid_wrong_width_floor then
+  else if is_hex_alphabet value && txid_near_width len then
     error "KARD-E2502" span
       (Printf.sprintf
          "quoted authority TxId must be exactly 64 hexadecimal characters \
           (32 bytes), got %d characters"
          len)
   else Ok value
-
-let decode_payment_key_hash_list ~(span : S.span) (values : string list) :
-    (string list, T.error) result =
-  let rec go acc = function
-    | [] -> Ok (List.rev acc)
-    | value :: rest -> (
-        match decode_payment_key_hash ~span value with
-        | Error _ as e -> e
-        | Ok decoded -> go (decoded :: acc) rest)
-  in
-  go [] values

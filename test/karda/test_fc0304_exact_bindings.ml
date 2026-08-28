@@ -6,7 +6,8 @@
     FC04: authority TxId is exact 64×'1' → 32 bytes, index 0. Mint-by-current
     ScriptInfo policy cannot be expressed in normal typed Karda (schema only
     has [tx.mint.quantity]); the port documents that verified blocker. The
-    residual artifact remains ScriptInfo-dynamic for the quantity proxy. *)
+    residual artifact remains ScriptInfo-dynamic for the quantity proxy.
+    FC04 remains unqualified. *)
 
 open OUnit2
 open Cabol_karda
@@ -100,32 +101,35 @@ let minting_ctx ~policy ~entries ~input_refs =
          lovelace_need = 0;
        })
 
+(** Exact-code located refusal: one Error with [code], primary on [line].
+    No message/56/64 fallback — a different parser error must not green this. *)
 let assert_located_refusal ~label ~code ~line src =
   let out = Surface.compile_located ~path:label src in
   assert_equal ~msg:(label ^ ": no artifacts") None out.Compile.artifacts;
-  assert_bool (label ^ ": has Error") (Diagnostic.has_error out.diagnostics);
-  let matching =
+  let errors =
     List.filter
-      (fun (d : Diagnostic.t) ->
-        d.Diagnostic.severity = Diagnostic.Error
-        && (String.equal d.Diagnostic.code code
-           || includes d.Diagnostic.message "hexadecimal"
-           || includes d.Diagnostic.message "56"
-           || includes d.Diagnostic.message "64"))
+      (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
       out.diagnostics
   in
-  match matching with
-  | [] ->
-      assert_failure
-        (label ^ ": missing located hex diagnostic among "
-        ^ String.concat "; "
-            (List.map Diagnostic.to_string out.diagnostics))
-  | diag :: _ -> (
-      match diag.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": diagnostic missing primary span")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": primary line") line
-            loc.Diagnostic.line_start)
+  (match errors with
+   | [ diag ] ->
+       assert_equal ~msg:(label ^ ": diagnostic code") code
+         diag.Diagnostic.code;
+       (match diag.Diagnostic.primary with
+        | None -> assert_failure (label ^ ": diagnostic missing primary span")
+        | Some loc ->
+            assert_equal ~msg:(label ^ ": primary line") line
+              loc.Diagnostic.line_start)
+   | [] ->
+       assert_failure
+         (label ^ ": missing Error diagnostic among "
+         ^ String.concat "; "
+             (List.map Diagnostic.to_string out.diagnostics))
+   | many ->
+       assert_failure
+         (label ^ ": expected exactly one Error, got "
+         ^ string_of_int (List.length many) ^ ": "
+         ^ String.concat "; " (List.map Diagnostic.to_string many)))
 
 let fc03_program quoted_member =
   Printf.sprintf
@@ -137,8 +141,18 @@ let fc03_program quoted_member =
      require[\"one authorized signer\"] enough\n"
     quoted_member
 
+(** Canonical typed family-policy FC04 shape (same bindings as port.karda). *)
 let fc04_authority_program quoted_txid =
-  Printf.sprintf "AUTHORITY \"%s\" 0\nMINT-ONE\n" quoted_txid
+  Printf.sprintf
+    "by_txid: tx`inputs`txid = \"%s\"\n\
+     by_index: tx`inputs`index = 0\n\
+     authority: by_txid & by_index\n\
+     spent: |/ authority\n\
+     minted: +/ tx`mint`quantity\n\
+     one: minted = 1\n\
+     ok: one & spent\n\
+     require[\"one-shot mint\"] ok\n"
+    quoted_txid
 
 let test_fc03_exact_hex_public_route _ =
   let src = read_file fc03_port_path in
@@ -250,6 +264,20 @@ let test_txid_nonhex_located _ =
   assert_located_refusal ~label:"txid nonhex" ~code:"KARD-E2502" ~line:1
     (fc04_authority_program bad)
 
+(** Near-width hex on the legacy vector SIGNER-COUNT path must stay teaching —
+    decode is scoped to FC03 residual authorized / FC04 family authority only. *)
+let test_vector_signer_count_keeps_near_width_teaching _ =
+  let near = String.make 55 '0' in
+  let src = Printf.sprintf "SIGNER-COUNT 1 OF \"%s\"\n" near in
+  let out = Surface.compile_located ~path:"vector-teaching-near-width" src in
+  match out.Compile.artifacts with
+  | Some _ -> ()
+  | None ->
+      assert_failure
+        ("vector SIGNER-COUNT must keep near-width teaching; got "
+        ^ String.concat "; "
+            (List.map Diagnostic.to_string out.Compile.diagnostics))
+
 let suite =
   "fc0304-exact-bindings"
   >::: [
@@ -260,6 +288,8 @@ let suite =
          "keyhash nonhex located" >:: test_keyhash_nonhex_located;
          "txid wrong width located" >:: test_txid_wrong_width_located;
          "txid nonhex located" >:: test_txid_nonhex_located;
+         "vector SIGNER-COUNT keeps near-width teaching"
+         >:: test_vector_signer_count_keeps_near_width_teaching;
        ]
 
 let () = run_test_tt_main suite
