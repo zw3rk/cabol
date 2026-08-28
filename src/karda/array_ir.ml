@@ -218,6 +218,64 @@ let lower_output_mask checked =
                      end_pos = { line = 1; column = 1 } }
                    "output mask plan is empty")
 
+(** Lower any checked program: every binding becomes a [Let], in source order,
+    and the single terminal [require] becomes the plan root. No canonical
+    binding-name list — unlike {!lower} (FC03) and {!lower_output_mask}.
+
+    Calls {!Typed.validate_checked_program_layout} (not the FC03-specific
+    {!Typed.validate_checked_plan}) so missing / multiple / non-terminal
+    require refusals keep their located codes without inspecting names. *)
+let lower_program (checked : Typed.checked_program) =
+  match Typed.validate_checked_program_layout checked with
+  | Error error -> Error error
+  | Ok () -> (
+      match List.rev checked with
+      | Typed.Checked_require require :: prefix_rev ->
+          let bindings =
+            List.filter_map
+              (function
+                | Typed.Checked_binding binding -> Some binding
+                | Typed.Checked_require _ | Typed.Checked_require_always_accept _
+                  -> None)
+              (List.rev prefix_rev)
+          in
+          let rec lower_definitions acc = function
+            | [] -> (
+                match lower_expr require.predicate with
+                | Error _ as e -> e
+                | Ok predicate ->
+                    let root =
+                      make
+                        (Require
+                           ( require.source_require.node.message.node,
+                             predicate ))
+                        require.predicate.typ require.source_require.span
+                    in
+                    Ok
+                      {
+                        root;
+                        operations = List.rev acc @ [ root ];
+                        checked;
+                      })
+            | binding :: rest -> (
+                match lower_expr binding.Typed.value with
+                | Error _ as e -> e
+                | Ok body ->
+                    let definition =
+                      make
+                        (Let (binding.source_binding.node.name.node, body))
+                        binding.Typed.value.typ
+                        binding.Typed.value.source.span
+                    in
+                    lower_definitions (definition :: acc) rest)
+          in
+          lower_definitions [] bindings
+      | _ ->
+          error "KARD-E2203"
+            { Syntax.start_pos = { line = 1; column = 1 };
+              end_pos = { line = 1; column = 1 } }
+            "array program requires exactly one terminal require")
+
 let lower_checked_expr (checked : Typed.checked_expr) = lower_expr checked
 
 let operations plan = plan.operations
@@ -621,24 +679,26 @@ let evaluate environment plan =
                  (fun value ->
                     match expected_element, value with
                     | Typed.Value, Reference.Value _
+                    | Typed.Integer, Reference.Integer _
                     | Typed.Boolean, Reference.Boolean _ -> true
                     | _ -> false)
                  array.payload
              in
-             let valid_shape operation expected_element
+             let valid_shape operation expected_element expected_axis
                  (array : Reference.array) =
                match operation.typ with
-               | Typed.Array (element, Typed.Output) ->
+               | Typed.Array (element, axis) ->
                    element = expected_element
+                   && axis = expected_axis
                    && array.element = expected_element
-                   && array.axis = Typed.Output
+                   && array.axis = expected_axis
                    && array.bound = Typed.Unbounded
                    && payload_ok expected_element array
                | Typed.Shaped_array (element, shape) ->
                    element = expected_element
-                   && shape.axis = Typed.Output
+                   && shape.axis = expected_axis
                    && array.element = expected_element
-                   && array.axis = Typed.Output
+                   && array.axis = expected_axis
                    && array.bound = shape.bound
                    && payload_ok expected_element array
                | _ -> false
@@ -651,16 +711,26 @@ let evaluate environment plan =
                | _ -> ir_error operation "KARD-E2305"
                         "where mask payload contains a non-Boolean"
              in
-             if not (valid_shape source Typed.Value source_array)
-                || not (valid_shape mask Typed.Boolean mask_array) then
+             let source_ok, mask_ok, axis_label =
+               if valid_shape source Typed.Value Typed.Output source_array
+                  && valid_shape mask Typed.Boolean Typed.Output mask_array
+               then (true, true, "Output")
+               else if
+                 valid_shape source Typed.Integer Typed.Asset source_array
+                 && valid_shape mask Typed.Boolean Typed.Asset mask_array
+               then (true, true, "Asset")
+               else (false, false, "")
+             in
+             if not (source_ok && mask_ok) then
                ir_error operation "KARD-E2305"
-                 "where runtime arrays do not match Output shape and bound"
+                 "where runtime arrays do not match Output or Asset shape and bound"
              else if List.length source_array.payload <> List.length mask_array.payload then
                ir_error operation "KARD-E2305" "where mask cardinality mismatch"
              else
                (match filter [] source_array.payload mask_array.payload with
                | Error _ as error -> error
                | Ok payload ->
+                   let _ = axis_label in
                    Ok (Reference.Array { source_array with payload }, extended))
          | Ok (left, _), Ok (right, _) ->
              ir_error operation "KARD-E2305"

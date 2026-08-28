@@ -34,6 +34,9 @@ val lower_checked_expr : Typed.checked_expr -> (operation, Typed.error) result
    complete checked plan; it does not connect the plan to live ScriptContext
    decoding or the CPS/UPLC compiler. *)
 val lower_output_mask : Typed.checked_program -> (plan, Typed.error) result
+(* Lower any checked program to Array IR: bindings become Lets in order and
+   the single terminal require is the root. No canonical binding-name list. *)
+val lower_program : Typed.checked_program -> (plan, Typed.error) result
 val operations : plan -> operation list
 val root : plan -> operation
 val operation_sequence : plan -> string list
