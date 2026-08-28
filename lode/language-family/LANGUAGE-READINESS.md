@@ -6,8 +6,8 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
-**Updated:** 2026-08-28 (all four FC03 repairs and three FC04 repairs reviewed;
-Karda FC04 typed-operations blocker recorded; historical measurements preserved)
+**Updated:** 2026-08-29 (all four FC03 and FC04 repairs independently reviewed;
+combined FC05/FC06 action semantics are the next FE blocker)
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
@@ -21,8 +21,8 @@ Karda FC04 typed-operations blocker recorded; historical measurements preserved)
 reviewed. FC03 now qualifies in all four public routes: each decodes the frozen
 28-byte signer keyhashes, uses unique authorized-axis counting with the
 eight-signatory bound, and aligns with all 8 semantic + 6 ABI observations.
-AdaBasic, CardaLog, and PasCard also qualify FC04 with the frozen 32-byte
-authority TxId and dynamic current-policy semantics. CardaLog additionally
+All four languages also qualify FC04 with the frozen 32-byte authority TxId
+and dynamic current-policy semantics. CardaLog additionally
 restricts quoted 56-hex nominal literals to `payment_key_hash`, preserves
 atom-only teaching nominals, and returns located diagnostics for malformed
 exact-binding hex.
@@ -31,15 +31,13 @@ wrong-width and nonhex literals, and proves that FC04 reads its policy from
 Minting ScriptInfo by accepting one artifact under two policy IDs. Its focused
 tests pass; its broad gate remains red with the same 13 unique error IDs as the
 pinned pre-change baseline.
-Karda FC03 passes the full Karda gate and focused 9/9 suite. Its canonical FC04
-route decodes the exact authority TxId and its residual artifact aligns with
-12 semantic + 6 ABI observations. FC04 remains **unqualified**, because the
-typed source exposes only `tx.mint.quantity`; it cannot state selection under
-the current Minting ScriptInfo policy or exact token-name cardinality. The
-source therefore remains a weaker proxy despite the stronger residual. The
-next repair must add general typed mint/ScriptInfo projections, Asset-axis
-selection, cardinality, and lowering. Do not use a special recognizer or a
-hardcoded policy digest.
+Karda FC03 passes the full Karda gate and focused 9/9 suite. Karda FC04 now
+adds general typed mint/ScriptInfo projections, Asset-axis selection and
+cardinality, generic checked-program Array-IR lowering, and structural idiom
+fusion through shared residual fragments (`349acab49..5dfa9f09b`). It does not
+inspect FC04 binding names or file names and does not hardcode a policy digest.
+The focused Array-live suite passes 17/17; the full Karda gate and family
+portfolio 27/27 pass; all 12 semantic + 6 ABI temporary observations align.
 The changed source/artifact roots invalidate the older independent-review
 pins for these sources. Do not infer L3/L4 or publication from these repairs.
 The current census audit and generated-file check stop at `SOURCE-DIGEST`;
@@ -47,11 +45,12 @@ the census self-test stops at `EVIDENCE-STALE` on the PasCard FC03 port. The
 older `L0=12,L2=28` implementation distribution is a pre-repair snapshot, not
 current-tree evidence. Rebind only through exact public D1/D2/D3 execution and
 fresh review; do not write temporary lane evidence into the tracked registry.
-The controller behavioral boundary is green after `91d5066a`: the family
+The controller behavioral boundary is green after `91d5066a` and
+`349acab49..5dfa9f09b`: the family
 portfolio uses the exact frozen FC03/FC04 ledger fixtures and passes 27/27;
-the native identity harness passes 4/4. This does not qualify Karda FC04 or
-refresh the stale tracked evidence roots.
-The Karda FC04 typed-operations work remains open. The current evidence and
+the native identity harness passes 4/4. This qualifies all four FC03/FC04 FE
+routes but does not refresh the stale tracked evidence roots. Combined FC05
+and FC06 action semantics are the next FE blocker. The current evidence and
 next actions are in
 [`four-language-post-l4-audit-2026-08-28/CHECKLIST.md`](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md).
 

@@ -25,10 +25,11 @@ independent reproducibility. Breaking API and artifact changes remain in scope.
 
 At the rejected baseline, portfolio outcomes agreed on the generic 12-vector
 suite and the census reported **L4-complete**, but L3 and L4 were false-green
-against the authoritative goal. Karda FC00 and duplicate JSON evidence are now
-repaired. FC05/FC06 topology remains incomplete, 28 implementations remain at
-L2 with executable mismatches, and exact public D1/D2/D3 execution is still
-absent. Product-equivalence and cost claims remain unproved.
+against the authoritative goal. Karda FC00, duplicate JSON evidence, and all
+four FC03/FC04 exact FE bindings are now repaired and independently reviewed.
+FC05/FC06 topology and action semantics remain incomplete. The tracked census
+is deliberately stale until exact public D1/D2/D3 execution replaces the
+synthetic path. Product-equivalence and cost claims remain unproved.
 
 ## Current status and last accepted census snapshot
 
@@ -38,11 +39,11 @@ absent. Product-equivalence and cost claims remain unproved.
 | Declared cells | Last accepted pre-repair snapshot: `L0=12,L2=20` |
 | Source qualification | explicit role bindings and unique ownership; incomplete FC05/FC06 capped at L2 (`7dce4ca59`) |
 | Production purpose | FC04 Minting; other frozen cells Spending (`4df8a11b2`) |
-| FC03/FC04 exact bindings | FC03 is integrated and independently reviewed in all four languages. FC04 qualifies in AdaBasic, CardaLog, and PasCard; Karda's exact authority is integrated, but its source cannot state current-policy mint cardinality and remains unqualified. |
-| Current behavioral gates | Karda full gate PASS; family portfolio 27/27 PASS with exact frozen fixtures (`91d5066a`); native identity 4/4 PASS. |
+| FC03/FC04 exact bindings | Integrated and independently reviewed in all four languages. Karda FC04 now states current-policy mint cardinality through general typed Asset operations and generic Array-IR idiom fusion (`349acab49..5dfa9f09b`); its 12 semantic + 6 ABI temporary observations align. |
+| Current behavioral gates | Karda full gate PASS; focused Karda Array-live 17/17; family portfolio 27/27 PASS with exact frozen fixtures; native identity 4/4 PASS. |
 | L4 rebuild | not run; synthetic path remains forbidden. Rebuild starts only through exact public D1/D2/D3 execution, not the temporary lane emitter. |
 | FE dispatch | stopped; no ZCode/GLM/Qwen wait; unsafe async retired (`52b9d4926`) |
-| Independent review | use a cleared GPT-5.6-sol xhigh Codex context |
+| Independent review | Karda FC04 reviewed in a cleared GPT-5.6-sol xhigh Codex context; final exact-evidence review still required after D1/D2/D3 |
 
 ## Gate snapshot after Step 1 (Wave -1 demotion)
 

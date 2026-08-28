@@ -174,20 +174,25 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
    **PasCard is done and integrated at `63446b430..243e179c2`:** focused
    exact-binding suites and temporary evidence pass; the broad gate retains
    only its pinned pre-existing failures.
-   **Karda FC03 is done and integrated at `674d8246c..a6a62b405`:** independent
-   `make test-karda`, focused 9/9, and temporary evidence pass. Karda FC04 is
-   stopped at a verified source-language blocker. Do not qualify it from the
-   stronger residual artifact. The next Karda FC04 work must add general typed
-   projections and lowering for the current Minting ScriptInfo policy, mint
-   policy/token-name Asset fields, selection, and exact cardinality; a special
-   FC04 recognizer or hardcoded policy is not acceptable.
+   **Karda FC03 and FC04 are done and integrated at
+   `674d8246c..a6a62b405` and `349acab49..5dfa9f09b`:** independent
+   `make test-karda`, focused 9/9 exact bindings, focused Array-live 17/17,
+   portfolio 27/27, and temporary evidence pass. FC04 uses general typed Asset
+   projections and generic Array-IR idiom fusion, not an FC04/file recognizer
+   or a hardcoded policy. Its 12 semantic + 6 ABI observations align; evidence
+   SHA-256 is
+   `0447abef5db97a5b2409d3c06c105a1446c6704836ee0c22cafb99917ad731f6`.
 4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed and
    covered by family-diagnostic byte-path tests. Do not change the stale
    `public empty authority` test without approval.
-5. Continue FL-W-1-02…04 only through exact public D1/D2/D3 execution. Do not
-   rebuild or promote L4 from synthetic inputs.
-6. Hand this tip to cleared GPT-5.6-sol xhigh review. Do not wait for ZCode
-   or Qwen.
+5. Execute the four combined FC05/FC06 WOs, one fresh isolated FE worktree at a
+   time, beginning with AdaBasic. Keep the frozen action-dispatch and invalid-
+   action law; do not accept split source stems as qualification.
+6. Then complete purpose, diagnostic API, and topology work before FL-W-1-02…04.
+   Run exact public D1/D2/D3 only after those prerequisites. Never rebuild or
+   promote L4 from synthetic inputs.
+7. Hand each lane tip and the final evidence roots to cleared GPT-5.6-sol xhigh
+   review. Do not wait for ZCode, GLM, Qwen, or another external model.
 
 Authority for item status:
 `lode/critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md`.

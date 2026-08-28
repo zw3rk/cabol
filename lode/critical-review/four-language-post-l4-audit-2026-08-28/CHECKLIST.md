@@ -299,28 +299,35 @@ Status markers:
     `make test-pascard` gate remains red with the same 38 error lines and 13
     unique error IDs as the pinned clean baseline; no new error ID was added.
     The two protected lane WIP files remain unstaged and byte-identical.
-  - **Karda FC03 integrated and independently reviewed; FC04 blocked
-    (`674d8246c..a6a62b405`; lane tip `c678e0f16`):** the canonical FC03
+  - **Karda FC03 and FC04 integrated and independently reviewed
+    (`674d8246c..a6a62b405`, `349acab49..5dfa9f09b`):** the canonical FC03
     route decodes the exact 56-hex authorized literals at their real source
     spans, counts unique authorized signatories with maximum eight, and fails
-    closed above the bound. The canonical FC04 route decodes the exact 64-hex
-    authority TxId at index 0; named TxId bindings retain their literal span.
+    closed above the bound. FC04 adds general typed Asset-axis mint projections,
+    the current Minting ScriptInfo policy, bidirectional scalar broadcast,
+    Asset quantity masks, generic checked-program Array-IR lowering, and
+    structural typed-idiom fusion through shared residual fragments. The route
+    decodes the exact 64-hex authority TxId at index 0; named TxId bindings
+    retain their literal span.
     Decoding is deliberately absent from vector, FC02, FC05, FC06, datum, and
     other generic signer paths, so teaching-label semantics do not drift.
     Exact malformed literals return one located `KARD-E2501`/`KARD-E2502`
-    diagnostic with no artifact. Independent `timeout 1200 nix develop -c
-    make test-karda` and the focused 9/9 suite passed. The controller
-    reproduced evidence SHA-256
-    `918ab84da4da1ded724c620c55f74acdd745de2c606d08b7751fb74f1d3b5092`;
+    diagnostic with no artifact. FC04 fusion inspects no binding names or file
+    names, accepts renamed/reordered authority-only and mint-only idioms, reads
+    the policy dynamically, permits more than eight unrelated policies, and
+    refuses incomplete/deleted conjuncts semantically. Unrelated scalar
+    programs retain the default `KARD-E2304` route. Independent `timeout 1200
+    nix develop -c make test-karda`, focused Array-live 17/17, focused exact
+    binding 9/9, and `timeout 600 nix develop -c make test-family-portfolio`
+    27/27 passed on the isolated lane and again on controller `master`.
+    The controller reproduced FC04 temporary evidence SHA-256
+    `0447abef5db97a5b2409d3c06c105a1446c6704836ee0c22cafb99917ad731f6`;
     FC03 has 8 semantic + 6 ABI observations aligned, artifact
-    `be744bda…556314`. FC04's residual artifact
-    `1d7e673e…142fbd` aligns with 12 semantic + 6 ABI observations, but this
-    does **not** qualify the source: normal typed Karda exposes only
-    `tx.mint.quantity`, not the current Minting ScriptInfo policy, mint policy,
-    token name, or required Asset-axis selection/cardinality operations. The
-    port still states an OR-any authority / sum-all-quantities proxy and marks
-    the verified blocker. No all-language FC04 closure, L3/L4 promotion, or
-    publication is claimed.
+    `be744bda…556314`. FC04 has 12 semantic + 6 ABI observations aligned,
+    artifact `64b31861…de86960`, including wrong purpose, duplicate authority,
+    dynamic second-policy acceptance, and malformed consumed-field rejection.
+    This closes the four-language FC03/FC04 FE repair only. It does not refresh
+    tracked census roots or claim L3/L4/publication.
   - **Post-repair tracked-evidence boundary (2026-08-28):** after all reviewed
     FE roots landed, `make test-family-contract-coverage-audit` and
     `check-family-contract-coverage-generated` stop at `SOURCE-DIGEST`;
@@ -335,7 +342,8 @@ Status markers:
     its stale ASCII FC03 and old FC04 authority/policy fixtures with the
     approved frozen ledger bytes; `make test-family-portfolio` passes 27/27
     and `make test-family-native-identity` passes 4/4. These gates do not cure
-    the tracked evidence roots or Karda FC04's source-language blocker.
+    the tracked evidence roots. All four FC03/FC04 public FE routes now align;
+    combined FC05/FC06 semantics remain the next FE qualification blocker.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
