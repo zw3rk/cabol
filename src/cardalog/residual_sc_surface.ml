@@ -510,8 +510,10 @@ let parse_signer_count_fact ~lineno line =
                             operator token %S"
                            token)
                     else
-                      (* Exact 56-hex → 28 bytes; teaching names stay raw.
-                         Duplicate checks run on the normalized axis. *)
+                      (* Order: raw stripped-token integrity above, then
+                         exact 56-hex → 28 bytes, then duplicate/threshold on
+                         the normalized axis. Binary values are not rechecked
+                         as identifiers. *)
                       let rec normalize_all acc = function
                         | [] -> Ok (List.rev acc)
                         | pkh :: rest -> (

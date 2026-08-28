@@ -591,38 +591,13 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "tx_signer_count" -> (
         match policy_args () with
         | Some (n :: names)
-          when int_of_string_opt n <> None && names <> [] -> (
-            (* Match the residual scanner: nested/extra parentheses and
-               operator/structural CSV tokens are hard errors, never a
-               silently accepted teaching name. *)
-            if
-              List.exists
-                (fun name ->
-                  let t = unquote name in
-                  String.contains name '(' || String.contains name ')'
-                  || Residual_sc_surface.is_signer_operator t
-                  || Residual_sc_surface.is_signer_structural t
-                  || Residual_sc_surface.is_reserved_signer_token t)
-                names
-            then
-              err ~line ~raw
-                "tx_signer_count authorized signer CSV contains an invalid token"
-            else
-              let rec normalize_all acc = function
-                | [] -> Ok (List.rev acc)
-                | name :: rest -> (
-                    match
-                      Cabol_backend.Residual_line_dsl.normalize_source_keyhash
-                        ~line (unquote name)
-                    with
-                    | Ok key -> normalize_all (key :: acc) rest
-                    | Error (msg, err_line) ->
-                        Error { line = err_line; msg; raw })
-              in
-              match normalize_all [] names with
-              | Error e -> Error e
-              | Ok authorized ->
-                  cardano (Clog_signer_count (int_of_string n, authorized)))
+          when int_of_string_opt n <> None && names <> [] ->
+            (* Strip quotes only here. Raw structural allow-list and 56-hex
+               normalization run in [compile_cardano_policy] so junk tokens
+               still fall through to the residual scanner's located refusals
+               (operator / extra parenthesis), matching the pre-exact-binding
+               route. *)
+            cardano (Clog_signer_count (int_of_string n, List.map unquote names))
         | _ -> err ~line ~raw "tx_signer_count expects (N, name, ...)")
     | "tx_redeemer_message" -> (
         match policy_args () with
@@ -1539,49 +1514,69 @@ let compile_cardano_policy (legs : cardano_predicate list) :
     | _ -> (
         match threshold with
         | Some (n, authorized) ->
-            (* Reuse the SCANNER's predicate rather than re-deriving it. Doing
-               the same thing in AdaBasic missed four separate malformed shapes
-               in a row before this lesson stuck; here it is applied first. The
-               quote rule is structural: unquoting has already run, so a quote
-               still present means the token was malformed. After 56-hex
-               normalization the authorized list may hold binary keyhashes
-               (length 28); teaching names keep the identifier shape. *)
-            let distinct =
-              List.length (List.sort_uniq compare authorized)
-              = List.length authorized
+            (* Order (exact-binding review): (1) raw stripped-token structural
+               allow-list, (2) 56-hex → 28-byte normalization, (3) duplicate /
+               threshold checks on the normalized axis. Binary keyhashes are
+               never rechecked as identifiers. Junk that fails the allow-list
+               returns [None] so the residual scanner keeps the located
+               refusals for operator / extra-parenthesis cases. *)
+            let is_hex_digit = function
+              | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+              | _ -> false
             in
-            let looks_decoded_keyhash a = String.length a = 28 in
+            let is_exact_56_hex a =
+              String.length a = 56 && String.for_all is_hex_digit a
+            in
             let identifier_shaped a =
+              (* Allow-list the shape rather than blacklist junk: an operator
+                 `=`, a stray `)` from an extra parenthesis, or an embedded
+                 quote all fail this, and enumerating them one at a time is
+                 what kept missing cases in the AdaBasic pass. *)
               a <> ""
               && (match a.[0] with
                  | 'a' .. 'z' | 'A' .. 'Z' | '_' -> true
                  | _ -> false)
               && String.for_all
                    (function
-                     | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' | ' '
-                       ->
-                         true
+                     | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' -> true
                      | _ -> false)
                    a
             in
-            let clean =
-              List.for_all
-                (fun a ->
-                  a <> ""
-                  && (not (String.contains a '"'))
-                  && (not (Residual_sc_surface.is_reserved_signer_token a))
-                  && (not (Residual_sc_surface.is_signer_operator a))
-                  && (not (Residual_sc_surface.is_signer_structural a))
-                  && (looks_decoded_keyhash a || identifier_shaped a))
-                authorized
+            let raw_ok a =
+              a <> ""
+              && (not (String.contains a '"'))
+              && (not (Residual_sc_surface.is_reserved_signer_token a))
+              && (not (Residual_sc_surface.is_signer_operator a))
+              && (not (Residual_sc_surface.is_signer_structural a))
+              && (identifier_shaped a || is_exact_56_hex a)
             in
             if signers <> [] || deadline <> None || paid <> None then None
             else if n < 1 || n > List.length authorized then None
-            else if (not distinct) || not clean then None
+            else if not (List.for_all raw_ok authorized) then None
             else
-              Some
-                (Residual_sc_surface.compile_signer_count_ge ~authorized
-                   ~threshold:n ())
+              let rec normalize_all acc = function
+                | [] -> Ok (List.rev acc)
+                | pkh :: rest -> (
+                    match
+                      Cabol_backend.Residual_line_dsl.normalize_source_keyhash
+                        ~line:0 pkh
+                    with
+                    | Ok key -> normalize_all (key :: acc) rest
+                    | Error (msg, _) -> Error msg)
+              in
+              (match normalize_all [] authorized with
+              | Error _ -> None
+              | Ok authorized ->
+                  let distinct =
+                    List.length (List.sort_uniq compare authorized)
+                    = List.length authorized
+                  in
+                  if not distinct then None
+                  else if n > List.length authorized then None
+                  else
+                    Some
+                      (Residual_sc_surface.compile_signer_count_ge ~authorized
+                         ~threshold:n ()))
         | None ->
             if signers = [] && deadline = None && paid = None then None
             else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
