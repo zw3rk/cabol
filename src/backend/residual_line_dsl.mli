@@ -196,6 +196,16 @@ val compile_mint_route :
     literal that is not hex is unambiguously a mangled keyhash and is a
     located refusal. Any other spelling (a short teaching name such as
     ["ben"]) is kept as raw bytes, as before. Returns the bytes to compare
-    with, as a string. *)
+    with, as a string. Never hashes a label. *)
 val normalize_source_keyhash :
+  line:int -> string -> (string, string * int) result
+
+(** {2 Source-literal TxId parity}
+
+    A 64-hex-character source literal is a real transaction id: hex-decode
+    it so the on-chain comparison sees the 32 decoded bytes. A 64-char
+    literal that is not hex is a located refusal. Any other spelling (a
+    short teaching name such as ["auth-tx"]) is kept as raw bytes. Never
+    hashes a label. *)
+val normalize_source_txid :
   line:int -> string -> (string, string * int) result

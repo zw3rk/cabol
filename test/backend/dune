@@ -19,6 +19,12 @@
  (package cabol))
 
 (tests
+ (names test_residual_line_dsl)
+ (modules test_residual_line_dsl)
+ (libraries cabol.backend cabol.common ounit2 str)
+ (package cabol))
+
+(tests
  (names test_source_map_v3)
  (modules test_source_map_v3)
  (libraries cabol.backend ounit2)

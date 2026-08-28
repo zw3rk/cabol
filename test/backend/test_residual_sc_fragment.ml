@@ -945,6 +945,100 @@ let test_s02_one_shot_is_purpose_gated _ =
     (with_script_info (canonical_spending_script_info ())
        (context ~outputs:[] ~signatories:[ "ben" ] ~lower:0))
 
+(** Substrate-only clean-break counterfactuals (not public FE artifact proof).
+
+    Exact 56-hex PaymentKeyHash / 64-hex TxId normalize to 28/32 bytes; shared
+    fragments evaluated against Sc_fixture. Labels are never hashed. *)
+
+let exact_pkh hex =
+  match Residual_line_dsl.normalize_source_keyhash ~line:1 hex with
+  | Ok value -> value
+  | Error (message, line) ->
+      assert_failure
+        (Printf.sprintf "keyhash normalize line %d: %s" line message)
+
+let exact_txid hex =
+  match Residual_line_dsl.normalize_source_txid ~line:1 hex with
+  | Ok value -> value
+  | Error (message, line) ->
+      assert_failure
+        (Printf.sprintf "TxId normalize line %d: %s" line message)
+
+let fc03_a1 =
+  exact_pkh "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+let fc03_a2 =
+  exact_pkh "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+let fc03_a3 =
+  exact_pkh "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
+let fc04_authority_txid = exact_txid (String.make 64 '1')
+
+let test_fc03_exact_binding_substrate_only _ =
+  assert_equal ~printer:string_of_int 28 (String.length fc03_a1);
+  assert_equal ~printer:string_of_int 28 (String.length fc03_a2);
+  assert_equal ~printer:string_of_int 28 (String.length fc03_a3);
+  let fragment =
+    signer_count_fragment
+      ~authorized:[ fc03_a1; fc03_a2; fc03_a3 ]
+      ~threshold:2 ~max_signatories:8 ()
+  in
+  let arts, _ = assert_artifacts fragment "fc03-exact-substrate.uplc" in
+  let ctx signatories = context ~outputs:[] ~signatories ~lower:0 in
+  assert_success_eval arts (ctx [ fc03_a1; fc03_a2 ]);
+  assert_success_eval arts (ctx [ fc03_a1; fc03_a1; fc03_a2 ]);
+  assert_success_eval arts (ctx [ fc03_a1; fc03_a2; "other" ]);
+  assert_failure_eval arts (ctx [ fc03_a1; fc03_a1 ]);
+  assert_failure_eval arts (ctx [ fc03_a1; "other" ]);
+  assert_failure_eval arts (ctx [ fc03_a1 ]);
+  assert_failure_eval arts (ctx []);
+  assert_failure_eval arts
+    (ctx
+       [ fc03_a1; fc03_a1; fc03_a1; fc03_a1; fc03_a1; fc03_a1; fc03_a1; fc03_a1;
+         fc03_a1 ])
+
+let one_shot_exact_fragment () =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "exact-finish" 70)) in
+  let mint_leg =
+    get
+      (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies:8
+         ~site:(site "exact-mint" 71) ~reject:"not a one-token mint"
+         ~success:done_f)
+  in
+  get
+    (F.minting_authority_input_spent ~scope:sc ~context_var:"ctx"
+       ~tx_id:(Bytes.of_string fc04_authority_txid) ~index:0 ~max_inputs:8
+       ~site:(site "exact-authority" 72) ~reject:"authority not spent once"
+       ~success:mint_leg)
+
+let test_fc04_exact_binding_substrate_only _ =
+  assert_equal ~printer:string_of_int 32 (String.length fc04_authority_txid);
+  let arts, _ = assert_artifacts (one_shot_exact_fragment ()) "fc04-exact-substrate.uplc" in
+  (* Policy bytes come from Minting ScriptInfo (dynamic), not a checker digest. *)
+  let policy = "live-policy-bytes" in
+  let ctx ~entries ~input_refs =
+    minting_context_full ~policy ~entries ~input_refs
+  in
+  let authority = [ (fc04_authority_txid, 0) ] in
+  let good = [ (policy, [ ("bb", 1) ]) ] in
+  assert_success_eval arts (ctx ~entries:good ~input_refs:authority);
+  assert_success_eval arts
+    (ctx ~entries:[ (policy, [ ("cc", 1) ]) ] ~input_refs:authority);
+  assert_success_eval arts
+    (ctx
+       ~entries:
+         [ (policy, [ ("bb", 1) ]); ("unrelated-policy", [ ("ee", 2) ]) ]
+       ~input_refs:authority);
+  assert_failure_eval arts (ctx ~entries:good ~input_refs:[]);
+  assert_failure_eval arts
+    (ctx ~entries:good
+       ~input_refs:[ (fc04_authority_txid, 0); (fc04_authority_txid, 0) ]);
+  assert_failure_eval arts
+    (ctx ~entries:[ (policy, [ ("bb", 1); ("cc", 0) ]) ] ~input_refs:authority);
+  assert_failure_eval arts
+    (ctx ~entries:[ (policy, [ ("bb", 0) ]) ] ~input_refs:authority);
+  assert_failure_eval arts
+    (ctx ~entries:[ ("other-policy", [ ("bb", 1) ]) ] ~input_refs:authority)
+
 (** W10-D001 / FC02: exact redeemer message equality, composed with the signer
     leg so the fragment states "message ok AND owner signed". *)
 let fc02_fragment ~message ~pkh =
@@ -4667,6 +4761,10 @@ let suite =
          "S-02 minting one-shot composition" >:: test_s02_minting_one_shot;
          "S-02 one-shot is purpose gated"
          >:: test_s02_one_shot_is_purpose_gated;
+         "FC03 exact binding substrate-only"
+         >:: test_fc03_exact_binding_substrate_only;
+         "FC04 exact binding substrate-only"
+         >:: test_fc04_exact_binding_substrate_only;
          "FC02 redeemer message equality" >:: test_fc02_redeemer_message;
          "FC06 hashlock preimage" >:: test_fc06_hashlock;
          "FC01 datum-projected deadline" >:: test_fc01_datum_deadline;

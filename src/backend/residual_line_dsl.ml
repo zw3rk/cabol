@@ -370,3 +370,17 @@ let normalize_source_keyhash ~(line : int) (literal : string) :
                hexadecimal; a keyhash is 56 hex characters (28 bytes)"
               literal,
             line )
+
+let normalize_source_txid ~(line : int) (literal : string) :
+    (string, string * int) result =
+  if String.length literal <> 64 then Ok literal
+  else
+    match decode_hex literal with
+    | Some bytes -> Ok (Bytes.to_string bytes)
+    | None ->
+        Error
+          ( Printf.sprintf
+              "residual SC surface: the 64-character TxId %S is not \
+               hexadecimal; a TxId is 64 hex characters (32 bytes)"
+              literal,
+            line )
