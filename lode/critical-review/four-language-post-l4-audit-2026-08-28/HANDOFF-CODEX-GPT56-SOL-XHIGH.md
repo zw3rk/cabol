@@ -4,8 +4,10 @@
 **reasoning:** xhigh · **context:** no ZCode, GLM, Qwen, or prior review
 context.
 
-**Do not:** start FE lanes; merge PasCard WIP; push; invoke ZCode/GLM/Qwen;
-self-sign L4; edit `_build_*`; run the old synthetic L4 emitter.
+**Do not:** edit FE paths in the controller worktree; merge or discard the
+PasCard WIP before preserving it; push; invoke ZCode/GLM/Qwen; self-sign L4;
+edit `_build_*`; run the old synthetic L4 emitter. Cursor is the approved
+alternate executor in isolated FE worktrees for the four exact-binding WOs.
 
 The cleared review rejected parts of the earlier handoff. The main corrections
 are now implemented. Continue from the controller commits below. Do not wait
@@ -25,9 +27,13 @@ GPT-5.6-sol xhigh Codex context.
 | `55df04825` | Fix driver_d3 family-diagnostic stdout/stderr bytes handling. | `@install` typechecks; bytes path still needed executable coverage. |
 | `909b4ad9a` | Pin FC03/FC04 four-language accept reds to frozen binding divergence. | Later honesty-downgraded: correlation only. |
 | `2c694823e` | Add driver_d3 family-diagnostic byte-path red/green regression. | Executable stdout/stderr bytes + JSON accept/reject coverage. |
+| `78dd75b36` | AdaBasic FC03/FC04 exact hex bindings on the public route. | Independently reviewed; all applicable temporary semantic/ABI evidence aligned. |
+| `23202c5b3..47ebf5983` | CardaLog FC03/FC04 exact bindings and reviewed follow-ups. | Independently reviewed; nominal typing, diagnostics, unique counting, and all applicable temporary semantic/ABI evidence aligned. |
 
-HEAD (this tip): Downgrade FC03/FC04 accept diagnosis to verified correlation —
-divergence/correlation only; root cause still open.
+CardaLog's current reviewed integration tip is `47ebf5983`.
+AdaBasic and CardaLog now pass the unchanged frozen FC03/FC04 vectors through
+their public routes. PasCard and Karda remain open, so no all-language closure
+or promotion is claimed.
 
 Branch: `master`. No commit was pushed. Every new commit is trailer-free.
 Only the intentional `_build_final/`, `_build_iso/`, `_build_iso2/`, and
@@ -122,7 +128,9 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
 
 ## Cursor continuation order
 
-1. Keep the FE lanes stopped. Do not wait for ZCode or Qwen.
+1. Keep ZCode/GLM/Qwen stopped. Use Cursor only in one isolated FE worktree at
+   a time under the approved exact-binding WOs; controller review remains
+   mandatory before integration.
 2. **Done (controller):** user-approved FC03/FC04 clean-break recorded.
    Substrate (`bb328072b`, strengthened `4500117c8`): `normalize_source_txid`
    + substrate-only Sc_fixture counterfactuals (ledger-shaped other/policy
@@ -143,8 +151,12 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
    `timeout 1200 nix develop -c make test-adabasic` passed; lane-local FC03
    and FC04 semantic/ABI evidence is fully aligned (temporary evidence SHA-256
    `24112db318fb2f2e451990262e74f515ff6db6798428f76c6f30216fd20f76a3`).
-   Continue with CardaLog, then preserve and resolve the PasCard WIP before
-   that lane, and leave Karda's exact typed FC04 route for the final lane.
+   **CardaLog is done and integrated at `23202c5b3..47ebf5983`:** independent
+   review and `timeout 1200 nix develop -c make test-cardalog` passed; all
+   temporary FC03/FC04 semantic and ABI observations align (evidence SHA-256
+   `d1241bed6ad060f09bf09615212924a1ec44273b16d6493f16e2edc1772a9275`).
+   Preserve and resolve the PasCard WIP before that lane, then leave Karda's
+   exact typed FC04 route for the final lane.
 4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed and
    covered by family-diagnostic byte-path tests. Do not change the stale
    `public empty authority` test without approval.

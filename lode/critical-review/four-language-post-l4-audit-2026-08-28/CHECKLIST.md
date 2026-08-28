@@ -265,8 +265,25 @@ Status markers:
     `24112db318fb2f2e451990262e74f515ff6db6798428f76c6f30216fd20f76a3`.
     Controller review found no remaining AdaBasic FC03/FC04 defect and
     `timeout 1200 nix develop -c make test-adabasic` passed. The tracked
-    census evidence was not overwritten. CardaLog, PasCard, and Karda remain
-    open; no all-language causation or promotion is claimed.
+    census evidence was not overwritten.
+  - **CardaLog integrated and independently reviewed
+    (`23202c5b3..47ebf5983`; lane tip `f8aa99c94`):** the public typed and
+    line-policy routes decode exact 56-hex keyhashes and the 64-hex authority
+    TxId. FC03 uses the shared bounded unique-authorized-axis counter; runtime
+    duplicates count once and more than eight signatories fail closed. Quoted
+    nominal hex is limited to `payment_key_hash`; other nominal types remain
+    atom-only. Malformed keyhash and TxId hex return a located no-artifact
+    outcome, while the existing negative authority-index contract and test
+    remain unchanged. All FC03 8 semantic + 6 ABI and FC04 12 semantic + 6 ABI
+    observations align, including wrong purpose. Artifact digests are
+    `38183e26…bb89f6e5` / `4b948eca…f5fd0373`; temporary evidence SHA-256 is
+    `d1241bed6ad060f09bf09615212924a1ec44273b16d6493f16e2edc1772a9275`.
+    Controller review caught and corrected broad nominal-type acceptance,
+    duplicated decoders, unrelated diagnostic-contract drift, and an error-
+    code collision before integration. Independent `timeout 1200 nix develop
+    -c make test-cardalog` passed. Tracked census evidence was not overwritten.
+    PasCard and Karda remain open; no all-language causation or promotion is
+    claimed.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
