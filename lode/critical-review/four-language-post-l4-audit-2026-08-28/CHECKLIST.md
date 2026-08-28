@@ -250,6 +250,23 @@ Status markers:
     logs are tracked under `evidence/glm-pascard-canary-*`; the 12-file
     `evidence/SHA256SUMS` digest is
     `339e3d860636c5aa940b2938d632cfec259d5679f1efb1e14e52f0c26ca8292f`.
+  - **User-authorized alternate execution route:** Cursor may execute the four
+    exact-binding WOs directly in their isolated FE worktrees. This does not
+    permit FE edits in the controller worktree and is not a precedent for
+    later language-family work.
+  - **AdaBasic integrated and independently reviewed (`78dd75b36`):** the
+    public `Surface.parse_and_compile` route now decodes the exact FC03
+    56-hex keyhashes and FC04 64-hex TxId, and FC03 uses the shared bounded
+    unique-authorized-axis counter (duplicate runtime signatories count once;
+    more than eight fail closed). Lane-local evidence has all FC03 8 semantic
+    + 6 ABI and FC04 12 semantic + 6 ABI observations aligned, including
+    wrong purpose. Artifact digests are `af0e4571…` / `596b707b…`; temporary
+    evidence SHA-256 is
+    `24112db318fb2f2e451990262e74f515ff6db6798428f76c6f30216fd20f76a3`.
+    Controller review found no remaining AdaBasic FC03/FC04 defect and
+    `timeout 1200 nix develop -c make test-adabasic` passed. The tracked
+    census evidence was not overwritten. CardaLog, PasCard, and Karda remain
+    open; no all-language causation or promotion is claimed.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates

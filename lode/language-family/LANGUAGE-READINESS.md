@@ -6,9 +6,7 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
-**Updated:** 2026-08-22 (adversarial-review fix wave `fix/adv0821`: Karda
-status corrected to landed, residual ScriptContext ABI boundary updated to
-real Plutus V3 shapes, signer+mint per-FE policy recorded; historical
+**Updated:** 2026-08-28 (active post-L4 FC03/FC04 repair recorded; historical
 measurements preserved)
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
@@ -16,6 +14,16 @@ measurements preserved)
 **Historical residual/full-WP goal (closed):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
 **Active complete-contract coverage goal:** [`GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`](./GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal)
+
+**Active post-L4 repair note (2026-08-28):** AdaBasic FC03/FC04 exact ledger
+bindings are integrated at `78dd75b36`. Its public route decodes the frozen
+28-byte signer keyhashes and 32-byte authority TxId, uses unique authorized-
+axis counting with the eight-signatory bound, and passes all lane-local FC03
+and FC04 semantic plus ABI cases. The changed source/artifact roots invalidate
+the older independent-review pins for these two sources. Do not infer L3/L4 or
+publication from this repair. CardaLog, PasCard, and Karda exact-binding lanes
+remain open. The current evidence and next actions are in
+[`four-language-post-l4-audit-2026-08-28/CHECKLIST.md`](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md).
 
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 

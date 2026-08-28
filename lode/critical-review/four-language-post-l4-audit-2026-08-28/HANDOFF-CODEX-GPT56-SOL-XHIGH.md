@@ -139,6 +139,12 @@ Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard`
    worktrees without waiting for ZCode/Qwen. This is a scoped execution-route
    exception, not permission for FE edits in the controller worktree and not
    a precedent for later language-family work.
+   **AdaBasic is done and integrated at `78dd75b36`:** independent review and
+   `timeout 1200 nix develop -c make test-adabasic` passed; lane-local FC03
+   and FC04 semantic/ABI evidence is fully aligned (temporary evidence SHA-256
+   `24112db318fb2f2e451990262e74f515ff6db6798428f76c6f30216fd20f76a3`).
+   Continue with CardaLog, then preserve and resolve the PasCard WIP before
+   that lane, and leave Karda's exact typed FC04 route for the final lane.
 4. **Done (controller):** `driver_d3` bytes/string `@install` red fixed and
    covered by family-diagnostic byte-path tests. Do not change the stale
    `public empty authority` test without approval.
