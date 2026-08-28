@@ -236,12 +236,12 @@ let rec infer ?(names = []) ?resolve_name schema expression =
            let vector_scalar vector scalar =
              match shape_of_type vector.typ, scalar.typ with
              | Some shape, Scalar element
-               (* Output was the only axis that could be compared against a
-                  scalar. Input joins it for FC04, which filters inputs by
-                  txid exactly as FC05 filters outputs by address. Signer and
-                  Asset stay out: membership is the idiom for signatories, and
-                  an asset comparison would need the policy alongside. *)
-               when (shape.axis = Output || shape.axis = Input)
+               (* Output and Input compare against scalars for filter masks.
+                  Asset joins them so a source can say
+                  [tx.mint.policy = script_info.current_policy] (WO Phase 2).
+                  Signer stays on membership. *)
+               when (shape.axis = Output || shape.axis = Input
+                     || shape.axis = Asset)
                     && (match vector.typ with
                         | Shaped_array (e, _) | Option_array (e, _)
                         | Array (e, _) -> e = element
@@ -266,16 +266,23 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                  | Some typ ->
                      Ok { source; typ; form = Checked_equality_each (left, right) }
                  | None ->
-                     error ~code:"KARD-E2304" expression
-                       "equality requires same-typed scalar operands or a bounded Output vector and matching scalar")))
+                     (match vector_scalar right left with
+                      | Some typ ->
+                          Ok
+                            { source; typ;
+                              form = Checked_equality_each (right, left) }
+                      | None ->
+                          error ~code:"KARD-E2304" expression
+                            "equality requires same-typed scalar operands or a \
+                             bounded Output/Input/Asset vector and matching scalar"))))
   | Syntax.Mask_where (source_expr, mask_expr) ->
       (match infer ~names ?resolve_name schema source_expr,
              infer ~names ?resolve_name schema mask_expr with
        | Error error, _ | _, Error error -> Error error
        | Ok source, Ok mask ->
-           let same_output_shape (left : shape) (right : shape) =
-             left.axis = Output
-             && right.axis = Output
+           let same_axis_shape axis (left : shape) (right : shape) =
+             left.axis = axis
+             && right.axis = axis
              && match left.bound, right.bound with
                 | Static left, Static right -> left = right
                 | Dynamic left, Dynamic right ->
@@ -289,15 +296,27 @@ let rec infer ?(names = []) ?resolve_name schema expression =
            (match source.typ, mask.typ with
             | Shaped_array (Value, source_shape),
               Shaped_array (Boolean, mask_shape)
-              when same_output_shape source_shape mask_shape ->
+              when same_axis_shape Output source_shape mask_shape ->
                 Ok { source = expression; typ = Shaped_array (Value, source_shape);
                      form = Checked_mask_where (source, mask) }
             | Array (Value, Output), Array (Boolean, Output) ->
                 Ok { source = expression; typ = Array (Value, Output);
                      form = Checked_mask_where (source, mask) }
+            | Shaped_array (Integer, source_shape),
+              Shaped_array (Boolean, mask_shape)
+              when same_axis_shape Asset source_shape mask_shape ->
+                Ok
+                  { source = expression;
+                    typ = Shaped_array (Integer, source_shape);
+                    form = Checked_mask_where (source, mask) }
+            | Array (Integer, Asset), Array (Boolean, Asset) ->
+                Ok
+                  { source = expression; typ = Array (Integer, Asset);
+                    form = Checked_mask_where (source, mask) }
             | _ ->
                 error ~code:"KARD-E2305" expression
-                  "where requires matching Value[output] and Boolean[output] arrays"))
+                  "where requires matching Value[output]/Boolean[output] or \
+                   Integer[asset]/Boolean[asset] arrays"))
   | Syntax.Reduction (Syntax.Sum, operand) ->
       (match infer ~names ?resolve_name schema operand with
        | Error _ as error -> error
@@ -904,6 +923,61 @@ let family_policy_schema ~guard_id ~source ?maximum () =
          selection, never a payload field. *)
       ([ "redeemer"; "action" ], String) ]
 
+(** Schema for general typed minting-array programs (WO Phase 2).
+
+    Bounds Input and Asset walks, enables scalar equality for count/quantity
+    comparisons against literals, and exposes [script_info.current_policy]
+    plus aligned [tx.mint.{policy,token_name,quantity}] Asset projections.
+    Available to any minting-purpose policy — not an FC04-only schema. *)
+let minting_array_schema ~guard_id ?maximum () =
+  let bound_of source =
+    match maximum with
+    | None -> Unbounded
+    | Some maximum -> Dynamic { guard_id; source; maximum }
+  in
+  let with_bound schema ~path ~element ~axis ~source =
+    update_projection_bound schema ~path ~element ~axis
+      ~bound:(bound_of source)
+  in
+  match
+    with_bound default_schema ~path:[ "tx"; "inputs"; "txid" ] ~element:String
+      ~axis:Input ~source:"tx.inputs length"
+  with
+  | Error _ as e -> e
+  | Ok schema -> (
+      match
+        with_bound schema ~path:[ "tx"; "inputs"; "index" ] ~element:Integer
+          ~axis:Input ~source:"tx.inputs length"
+      with
+      | Error _ as e -> e
+      | Ok schema -> (
+          match
+            with_bound schema ~path:[ "tx"; "mint"; "policy" ] ~element:String
+              ~axis:Asset ~source:"tx.mint asset rows"
+          with
+          | Error _ as e -> e
+          | Ok schema -> (
+              match
+                with_bound schema ~path:[ "tx"; "mint"; "token_name" ]
+                  ~element:String ~axis:Asset ~source:"tx.mint asset rows"
+              with
+              | Error _ as e -> e
+              | Ok schema -> (
+                  match
+                    with_bound schema ~path:[ "tx"; "mint"; "quantity" ]
+                      ~element:Integer ~axis:Asset
+                      ~source:"tx.mint asset rows"
+                  with
+                  | Error _ as e -> e
+                  | Ok schema -> (
+                      match
+                        add_scalar_projection schema
+                          ~path:[ "script_info"; "current_policy" ]
+                          ~element:String
+                      with
+                      | Error _ as e -> e
+                      | Ok schema ->
+                          Ok { schema with allow_scalar_equality = true })))))
 
 let fc05_schema ~output_guard_id ~signer_guard_id ~output_source
     ~signer_source ?output_maximum ?signer_maximum () =
@@ -957,6 +1031,71 @@ let fc05_schema ~output_guard_id ~signer_guard_id ~output_source
                     (Ok schema) scalars with
                    | Error _ as error -> error
                    | Ok schema -> Ok (with_scalar_equality schema))))
+
+(** Generic checked-program layout for Array-IR {!Array_ir.lower_program}.
+
+    Inspects no binding names. Accepts arbitrary binding sets. Refuses
+    [Checked_require_always_accept] on this route. Does not replace
+    {!validate_checked_plan}, which remains the FC03 canonical contract. *)
+let validate_checked_program_layout (checked : checked_program) =
+  let first_span =
+    match checked with
+    | [] ->
+        { Syntax.start_pos = { line = 1; column = 1 };
+          end_pos = { line = 1; column = 1 } }
+    | Checked_binding binding :: _ -> binding.source_binding.span
+    | Checked_require require :: _ -> require.source_require.span
+    | Checked_require_always_accept message :: _ -> message.span
+  in
+  let always =
+    List.find_map
+      (function
+        | Checked_require_always_accept message -> Some message
+        | Checked_binding _ | Checked_require _ -> None)
+      checked
+  in
+  match always with
+  | Some message ->
+      Error
+        { code = "KARD-E2624";
+          span = message.span;
+          message =
+            "require_always_accept is not supported on the generic array route" }
+  | None -> (
+      let requires =
+        List.filter_map
+          (function
+            | Checked_require require -> Some require
+            | Checked_binding _ | Checked_require_always_accept _ -> None)
+          checked
+      in
+      match requires with
+      | [] ->
+          Error
+            { code = "KARD-E2203";
+              span = first_span;
+              message = "array program requires exactly one terminal require" }
+      | first :: _ :: _ ->
+          Error
+            { code = "KARD-E2204";
+              span = first.source_require.span;
+              message = "array program requires exactly one require statement" }
+      | [ require ]
+        when (match List.rev checked with
+              | Checked_require _ :: _ -> false
+              | _ -> true) ->
+          Error
+            { code = "KARD-E2205";
+              span = require.source_require.span;
+              message = "require must be the terminal statement" }
+      | [ require ] -> (
+          match require.predicate.typ with
+          | Scalar Boolean -> Ok ()
+          | _ ->
+              Error
+                { code = "KARD-E2206";
+                  span = require.source_require.span;
+                  message = "require predicate must be scalar Boolean" }))
 
 let validate_checked_plan (checked : checked_program) =
   let value name =

@@ -183,6 +183,11 @@ val family_policy_schema :
   guard_id:string -> source:string -> ?maximum:Z.t -> unit ->
   (schema, schema_error) result
 
+(** Schema for general typed minting-array programs: bounded Input/Asset
+    projections, [script_info.current_policy], and scalar equality. *)
+val minting_array_schema :
+  guard_id:string -> ?maximum:Z.t -> unit -> (schema, schema_error) result
+
 (* Schema for the typed output-mask foundation.  Address and value projections
    share one bounded output-axis guard; [datum.beneficiary] is scalar. *)
 val output_mask_schema :
@@ -201,6 +206,15 @@ val validate_plan_program :
   Syntax.program ->
   (checked_program, error) result
 
+(** FC03-only: layout plus the canonical authorized/signed/votes/count/enough
+    binding contract. Do not use for generic Array-IR programs. *)
 val validate_checked_plan : checked_program -> (unit, error) result
+
+(** Generic Array-IR layout only: exactly one terminal [Checked_require] with
+    a scalar Boolean predicate; no [Checked_require_always_accept]. Inspects
+    no binding names, so arbitrary names (including [count] or [authorized])
+    do not change the outcome. Used by {!Array_ir.lower_program}. *)
+val validate_checked_program_layout : checked_program -> (unit, error) result
+
 val string_of_schema_error : schema_error -> string
 val string_of_error : error -> string

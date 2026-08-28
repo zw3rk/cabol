@@ -127,6 +127,14 @@ let default_schema =
         bound = Unbounded };
       { path = [ "tx"; "signatories" ]; element = Payment_key_hash;
         axis = Signer; bound = Unbounded };
+      (* Aligned mint Asset rows: policy, token name, and quantity share the
+         Asset axis so a source can mask quantities by current-policy equality
+         (WO Phase 2). [script_info.current_policy] is intentionally not here —
+         it lives only on {!Typed.minting_array_schema}. *)
+      { path = [ "tx"; "mint"; "policy" ]; element = String;
+        axis = Asset; bound = Unbounded };
+      { path = [ "tx"; "mint"; "token_name" ]; element = String;
+        axis = Asset; bound = Unbounded };
       { path = [ "tx"; "mint"; "quantity" ]; element = Integer;
         axis = Asset; bound = Unbounded };
       (* Input components, mirroring how tx.outputs is split into address and
