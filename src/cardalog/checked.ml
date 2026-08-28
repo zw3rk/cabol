@@ -215,10 +215,20 @@ let check_term (variables : variables) (expected : typ)
       if typ_equal expected Integer then
         Ok ({ source = source.node; span = source.span; typ = Integer }, variables)
       else type_mismatch source.span expected Integer
-  | Syntax.String_literal _ ->
-      if typ_equal expected String then
-        Ok ({ source = source.node; span = source.span; typ = String }, variables)
-      else type_mismatch source.span expected String
+  | Syntax.String_literal _ -> (
+      (* Exact hex PaymentKeyHash / TxId payloads are quoted strings in
+         source against a nominal [payment_key_hash] (or other Named) slot;
+         teaching [string] facts keep the String path. *)
+      match expected with
+      | String ->
+          Ok
+            ( { source = source.node; span = source.span; typ = String },
+              variables )
+      | Named _ ->
+          Ok
+            ( { source = source.node; span = source.span; typ = expected },
+              variables )
+      | Integer -> type_mismatch source.span expected String)
   | Syntax.Atom name -> (
       match expected with
       | Named nominal ->

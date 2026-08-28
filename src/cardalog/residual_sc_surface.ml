@@ -417,7 +417,7 @@ let field_spec_of ~subject (spec : string) : (datum_field, string) result =
                          "residual SC surface: %s must be annotated ::bytes or ::int, found ::%S"
                          subject kind))
 
-let parse_signer_count_fact line =
+let parse_signer_count_fact ~lineno line =
   let prefix = "tx_signer_count" in
   let s = String.trim line in
   let n = String.length s in
@@ -509,15 +509,30 @@ let parse_signer_count_fact line =
                            "tx_signer_count authorized signer CSV contains \
                             operator token %S"
                            token)
-                    else if duplicate_strings authorized then
-                      malformed
-                        "tx_signer_count authorized signer CSV contains duplicates"
-                    else if threshold > List.length authorized then
-                      malformed
-                        (Printf.sprintf
-                           "tx_signer_count threshold %d exceeds authorized signer count %d"
-                           threshold (List.length authorized))
-                    else Ok { threshold; authorized })
+                    else
+                      (* Exact 56-hex → 28 bytes; teaching names stay raw.
+                         Duplicate checks run on the normalized axis. *)
+                      let rec normalize_all acc = function
+                        | [] -> Ok (List.rev acc)
+                        | pkh :: rest -> (
+                            match
+                              Dsl.normalize_source_keyhash ~line:lineno pkh
+                            with
+                            | Ok key -> normalize_all (key :: acc) rest
+                            | Error (msg, _) -> Error msg)
+                      in
+                      match normalize_all [] authorized with
+                      | Error msg -> Error msg
+                      | Ok authorized ->
+                          if duplicate_strings authorized then
+                            malformed
+                              "tx_signer_count authorized signer CSV contains duplicates"
+                          else if threshold > List.length authorized then
+                            malformed
+                              (Printf.sprintf
+                                 "tx_signer_count threshold %d exceeds authorized signer count %d"
+                                 threshold (List.length authorized))
+                          else Ok { threshold; authorized })
 
 let parse_signer_count_surface lines =
   let count = ref None in
@@ -531,7 +546,7 @@ let parse_signer_count_surface lines =
       if !err = None then err_line := Some lineno;
       if !err = None then
         if is_count_candidate line then
-          (match parse_signer_count_fact line with
+          (match parse_signer_count_fact ~lineno line with
           | Error msg -> err := Some msg
           | Ok fact ->
               if !count = None then count := Some fact
@@ -1016,14 +1031,19 @@ let parse_record_surface lines =
                       | [ tx; index ] -> (
                           let tx_id = strip_q (String.trim tx) in
                           match int_of_string_opt (String.trim index) with
-                          | Some value when value >= 0 && tx_id <> "" ->
-                              if !authority <> None then
-                                fail lineno
-                                  "residual SC surface: duplicate \
-                                   authority_spent facts"
-                              else (
-                                authority := Some (tx_id, value);
-                                mint_line := lineno)
+                          | Some value when value >= 0 && tx_id <> "" -> (
+                              match
+                                Dsl.normalize_source_txid ~line:lineno tx_id
+                              with
+                              | Ok tx_norm ->
+                                  if !authority <> None then
+                                    fail lineno
+                                      "residual SC surface: duplicate \
+                                       authority_spent facts"
+                                  else (
+                                    authority := Some (tx_norm, value);
+                                    mint_line := lineno)
+                              | Error (msg, line) -> fail line msg)
                           | _ ->
                               fail lineno
                                 "residual SC surface: authority_spent expects \
@@ -1401,9 +1421,16 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                   | [ tx; index ] -> (
                       let tx_id = strip_q (String.trim tx) in
                       match int_of_string_opt (String.trim index) with
-                      | Some value when value >= 0 && tx_id <> "" ->
-                          mint_seen := true;
-                          authority := Some (tx_id, value)
+                      | Some value when value >= 0 && tx_id <> "" -> (
+                          match
+                            Dsl.normalize_source_txid ~line:lineno tx_id
+                          with
+                          | Ok tx_norm ->
+                              mint_seen := true;
+                              authority := Some (tx_norm, value)
+                          | Error (msg, line) ->
+                              err := Some msg;
+                              err_line := Some line)
                       | _ ->
                           err :=
                             Some
@@ -1929,7 +1956,76 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
 
 let compile_signer_count ?(residual_mode = Arts.Residual)
     ({ threshold; authorized } : signer_count) =
-  R.compile_signer_count_ge ~residual_mode ~authorized ~threshold ()
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail msg =
+    Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog" msg
+  in
+  let loc line : Cabol_common.Ast.loc =
+    {
+      filename = cardalog_fe.fe_filename;
+      line_start = line;
+      line_end = line;
+      col_start = 0;
+      col_end = 0;
+    }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let ( let* ) = Result.bind in
+  let built =
+    let* scope = Fragment.scope "cardalog-fc03-signer-count" in
+    let* success =
+      Fragment.unit_success ~scope ~site:(site "fc03-accept" 1)
+    in
+    Fragment.bounded_authorized_signer_count_at_least ~scope
+      ~context_var:"ctx"
+      ~authorized:(List.map Bytes.of_string authorized)
+      ~threshold ~max_signatories:8 ~loop_site:(site "fc03-count-loop" 2)
+      ~membership_site:(site "fc03-count-membership" 3)
+      ~sum_site:(site "fc03-count-sum" 4)
+      ~threshold_site:(site "fc03-count-threshold" 5)
+      ~overflow_site:(site "fc03-count-overflow" 6)
+      ~reject:"cardalog: signer count below threshold"
+      ~overflow_reject:"cardalog: too many signatories" ~success
+  in
+  match built with
+  | Error e -> fail (Fragment.error_message e)
+  | Ok fragment ->
+      let program =
+        Cabol_backend.Cps_builder.program
+          ~name:"cardalog-fc03-signer-count" ~params:[ "ctx" ]
+          ~body:(Fragment.term fragment) ()
+      in
+      let config =
+        let c = Cabol_backend.Backend_config.default () in
+        {
+          c with
+          language_id = "cardalog";
+          language_version = cardalog_fe.fe_language_version;
+          pretty = true;
+          emit_source_map = false;
+          residual_mode = Some residual_mode;
+        }
+      in
+      let input : Cabol_backend.Backend_input.t =
+        {
+          program;
+          source_files = [];
+          field_strategy = No_fields;
+          language_id = "cardalog";
+          language_version = cardalog_fe.fe_language_version;
+          purpose = Some Cabol_kernel.Script_context.Spending;
+          source_map_locs = None;
+        }
+      in
+      Cabol_backend.Compile.compile_from_cps config input
+
+(** Public entry used by the typed family port and the line-policy route so
+    both share one unique-count lowering after keyhash normalization. *)
+let compile_signer_count_ge ?(residual_mode = Arts.Residual) ~authorized
+    ~threshold () =
+  compile_signer_count ~residual_mode { threshold; authorized }
 
 (** The record-view compiler: what the source declared, lowered through the
     fragment API.

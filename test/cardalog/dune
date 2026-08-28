@@ -136,3 +136,18 @@
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog)
        (package cabol))
+
+(test
+ (name test_fc0304_exact_bindings)
+ (modules test_fc0304_exact_bindings)
+ (libraries cabol.cardalog cabol.backend cabol.kernel ounit2)
+ (deps
+  ../../examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+  ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog)
+ (action
+  (setenv CARDALOG_FC03_PORT
+    %{dep:../../examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog}
+   (setenv CARDALOG_FC04_PORT
+     %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test}))))))

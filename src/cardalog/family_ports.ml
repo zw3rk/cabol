@@ -7,6 +7,7 @@
 module BA = Bounded_auth_plan
 module BAC = Bounded_auth_cps
 module R = Cabol_backend.Residual_sc_pred
+module Dsl = Cabol_backend.Residual_line_dsl
 
 let typed_shape src =
   let lines = String.split_on_char '\n' src in
@@ -87,6 +88,33 @@ let pkh_atoms atoms =
       | _ -> None)
     atoms
 
+(** Authorized-signer facts: quoted 56-hex → 28 bytes via the shared DSL;
+    teaching atom names stay raw. Refusals are located on the fact span. *)
+let authorized_signer_values (atoms : Checked.atom list) :
+    (string list, Cabol_backend.Compile.compile_outcome) result =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | (atom : Checked.atom) :: rest -> (
+        match atom.arguments with
+        | [ arg ] -> (
+            match arg.source with
+            | Syntax.String_literal hex -> (
+                match Dsl.normalize_source_keyhash ~line:arg.span.start_pos.line hex
+                with
+                | Ok key -> loop (key :: acc) rest
+                | Error (msg, _line) ->
+                    Error (refused ~code:"CLOG-E2781" ~span:arg.span msg))
+            | Syntax.Atom name -> loop (name :: acc) rest
+            | _ -> Error (refused ~code:"CLOG-E2781" ~span:arg.span
+                            "authorized_signer fact expects a keyhash atom or \
+                             quoted 56-hex literal"))
+        | _ ->
+            Error
+              (refused ~code:"CLOG-E2781" ~span:atom.span
+                 "authorized_signer fact expects one payment_key_hash argument"))
+  in
+  loop [] atoms
+
 let ge_ints (body : Checked.goal list) =
   List.filter_map
     (fun (goal : Checked.goal) ->
@@ -136,18 +164,27 @@ let has_aggregate (body : Checked.goal list) =
 let head_name (rule : Checked.rule) = rule.head.predicate
 
 let try_signer_count (checked : Checked.program) =
-  let authorized = pkh_atoms (facts checked "authorized_signer") in
-  if authorized = [] then None
+  let signer_facts = facts checked "authorized_signer" in
+  if signer_facts = [] then None
   else
-    match rules checked with
-    | rules when List.length rules = 2 -> (
-        match
-          le_int_left (List.concat_map (fun (r : Checked.rule) -> r.body) rules)
-        with
-        | Some n when Z.gt n Z.zero ->
-            Some (R.compile_signer_count_ge ~authorized ~threshold:(Z.to_int n) ())
+    match authorized_signer_values signer_facts with
+    | Error outcome -> Some outcome
+    | Ok authorized -> (
+        match rules checked with
+        | rules when List.length rules = 2 -> (
+            match
+              le_int_left
+                (List.concat_map (fun (r : Checked.rule) -> r.body) rules)
+            with
+            | Some n when Z.gt n Z.zero ->
+                (* Unique authorized-axis count + max eight signatories — the
+                   teaching [compile_signer_count_ge] occurrence fold cannot
+                   qualify against the frozen vectors. *)
+                Some
+                  (Residual_sc_surface.compile_signer_count_ge ~authorized
+                     ~threshold:(Z.to_int n) ())
+            | _ -> None)
         | _ -> None)
-    | _ -> None
 
 let try_fc05_claim (checked : Checked.program) =
   match pkh_atoms (facts checked "beneficiary"), rules checked with

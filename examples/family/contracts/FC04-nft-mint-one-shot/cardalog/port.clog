@@ -1,3 +1,4 @@
 % FC04 one-shot mint — residual minting legs.
-authority_spent(auth-tx, 1).
+% Exact 64-hex authority TxId (32 bytes of 0x11) at index 0; no teaching label.
+authority_spent("1111111111111111111111111111111111111111111111111111111111111111", 0).
 mints_exactly_one.

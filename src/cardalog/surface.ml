@@ -591,8 +591,38 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "tx_signer_count" -> (
         match policy_args () with
         | Some (n :: names)
-          when int_of_string_opt n <> None && names <> [] ->
-            cardano (Clog_signer_count (int_of_string n, List.map unquote names))
+          when int_of_string_opt n <> None && names <> [] -> (
+            (* Match the residual scanner: nested/extra parentheses and
+               operator/structural CSV tokens are hard errors, never a
+               silently accepted teaching name. *)
+            if
+              List.exists
+                (fun name ->
+                  let t = unquote name in
+                  String.contains name '(' || String.contains name ')'
+                  || Residual_sc_surface.is_signer_operator t
+                  || Residual_sc_surface.is_signer_structural t
+                  || Residual_sc_surface.is_reserved_signer_token t)
+                names
+            then
+              err ~line ~raw
+                "tx_signer_count authorized signer CSV contains an invalid token"
+            else
+              let rec normalize_all acc = function
+                | [] -> Ok (List.rev acc)
+                | name :: rest -> (
+                    match
+                      Cabol_backend.Residual_line_dsl.normalize_source_keyhash
+                        ~line (unquote name)
+                    with
+                    | Ok key -> normalize_all (key :: acc) rest
+                    | Error (msg, err_line) ->
+                        Error { line = err_line; msg; raw })
+              in
+              match normalize_all [] names with
+              | Error e -> Error e
+              | Ok authorized ->
+                  cardano (Clog_signer_count (int_of_string n, authorized)))
         | _ -> err ~line ~raw "tx_signer_count expects (N, name, ...)")
     | "tx_redeemer_message" -> (
         match policy_args () with
@@ -604,7 +634,7 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
         | _ -> err ~line ~raw "tx_redeemer_sha256 expects one hex digest")
     | "authority_spent" -> (
         match policy_args () with
-        | Some [ tx; i ] when tx <> "" && int_of_string_opt i <> None ->
+        | Some [ tx; i ] when tx <> "" && int_of_string_opt i <> None -> (
             let index = int_of_string i in
             if index < 0 then
               (* The residual scanner rejects a negative output index
@@ -614,7 +644,13 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
                  the authority line. *)
               err ~line ~raw
                 "authority_spent: output index must be non-negative"
-            else cardano (Clog_authority (unquote tx, index))
+            else
+              match
+                Cabol_backend.Residual_line_dsl.normalize_source_txid ~line
+                  (unquote tx)
+              with
+              | Ok tx_norm -> cardano (Clog_authority (tx_norm, index))
+              | Error (msg, err_line) -> err ~line:err_line ~raw msg)
         | _ -> err ~line ~raw "authority_spent expects (tx-id, index)")
     | _ when String.trim body = ":- residual_sc" ->
         cardano Clog_residual_sc_goal
@@ -1507,37 +1543,45 @@ let compile_cardano_policy (legs : cardano_predicate list) :
                the same thing in AdaBasic missed four separate malformed shapes
                in a row before this lesson stuck; here it is applied first. The
                quote rule is structural: unquoting has already run, so a quote
-               still present means the token was malformed. *)
+               still present means the token was malformed. After 56-hex
+               normalization the authorized list may hold binary keyhashes
+               (length 28); teaching names keep the identifier shape. *)
             let distinct =
               List.length (List.sort_uniq compare authorized)
               = List.length authorized
             in
+            let looks_decoded_keyhash a = String.length a = 28 in
             let identifier_shaped a =
-              (* Allow-list the shape rather than blacklist junk: an operator
-                 `=`, a stray `)` from an extra parenthesis, or an embedded
-                 quote all fail this, and enumerating them one at a time is
-                 what kept missing cases in the AdaBasic pass. *)
               a <> ""
               && (match a.[0] with
                  | 'a' .. 'z' | 'A' .. 'Z' | '_' -> true
                  | _ -> false)
               && String.for_all
                    (function
-                     | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' -> true
+                     | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' | ' '
+                       ->
+                         true
                      | _ -> false)
                    a
             in
             let clean =
               List.for_all
                 (fun a ->
-                  identifier_shaped a
-                  && not (Residual_sc_surface.is_reserved_signer_token a))
+                  a <> ""
+                  && (not (String.contains a '"'))
+                  && (not (Residual_sc_surface.is_reserved_signer_token a))
+                  && (not (Residual_sc_surface.is_signer_operator a))
+                  && (not (Residual_sc_surface.is_signer_structural a))
+                  && (looks_decoded_keyhash a || identifier_shaped a))
                 authorized
             in
             if signers <> [] || deadline <> None || paid <> None then None
             else if n < 1 || n > List.length authorized then None
             else if (not distinct) || not clean then None
-            else Some (R.compile_signer_count_ge ~authorized ~threshold:n ())
+            else
+              Some
+                (Residual_sc_surface.compile_signer_count_ge ~authorized
+                   ~threshold:n ())
         | None ->
             if signers = [] && deadline = None && paid = None then None
             else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))

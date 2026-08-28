@@ -757,14 +757,20 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                                 pat_spelling other (* refused below, nonempty *)
                           in
                           (match int_of_string_opt idx with
-                           | Some index when index >= 0 && tx_name <> "" ->
-                               if !authority <> None then
-                                 fail lineno
-                                   "residual SC surface: duplicate \
-                                    authority_spent facts"
-                               else (
-                                 authority := Some (tx_name, index);
-                                 mint_line := lineno)
+                           | Some index when index >= 0 && tx_name <> "" -> (
+                               match
+                                 Cabol_backend.Residual_line_dsl
+                                 .normalize_source_txid ~line:lineno tx_name
+                               with
+                               | Ok tx_norm ->
+                                   if !authority <> None then
+                                     fail lineno
+                                       "residual SC surface: duplicate \
+                                        authority_spent facts"
+                                   else (
+                                     authority := Some (tx_norm, index);
+                                     mint_line := lineno)
+                               | Error (msg, line) -> fail line msg)
                            | _ ->
                                fail lineno
                                  "residual SC surface: authority_spent expects \
