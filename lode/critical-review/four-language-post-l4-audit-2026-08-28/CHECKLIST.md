@@ -127,7 +127,7 @@ Status markers:
   and exact review roots.
   **Breaks:** temporary honest census demotion (required).
 
-- [ ] **FL-W-1-06 — Reconcile isolated FE worktrees before dispatch**
+- [x] **FL-W-1-06 — Reconcile isolated FE worktrees before dispatch**
   **Owner:** controller / lane middle-managers
   **Finding:** FL-M07
   **Work:** Rebase or recreate PasCard, Karda, and CardaLog from the reviewed
@@ -137,6 +137,11 @@ Status markers:
   **Verify:** each lane is clean, its base is recorded, controller HEAD is an
   ancestor of the dispatched tip, and no branch-only commit is lost.
   **Breaks:** none; branch history handling needs explicit evidence.
+  **Evidence (`8e67079e`):** PasCard/Karda/CardaLog fast-forwarded to controller;
+  AdaBasic merge `a2bb4afff` preserves `1a9d4310`/`f168619a`; CLI diagnostic
+  ordering fix landed. **Lane tips:** pascard `ef0b212a7`, adabasic `a556d2aed`,
+  karda `a42526d1a`, cardalog `8e67079e5`. GLM dispatched: Karda FC00 sync +
+  PasCard/AdaBasic/CardaLog FC05/FC06 async (`/tmp/glm-postl4-*`).
 
 - [ ] **FL-W-1-07 — Bind complete frozen vectors to executed FE outcomes**
   **Owner:** controller harness + FE lanes for missing routes
@@ -151,7 +156,7 @@ Status markers:
   expected result is joined only after execution.
   **Breaks:** incomplete vector tables and synthetic observations are invalid.
 
-- [ ] **FL-W-1-08 — Repair FC00 qualification**
+- [~] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
   **Finding:** FL-C02
   **Work:** Replace the Karda `0-of-1` threshold surrogate with a true-to-form,
@@ -161,8 +166,10 @@ Status markers:
   and wrong-purpose contexts reject through the shared boundary; `make
   test-karda` and the family portfolio pass.
   **Breaks:** Karda FC00 source and artifact roots.
+  **Status:** GLM sync dispatched (`WO-POSTL4-KARDA-FC00.md`, log
+  `/tmp/glm-postl4-20260828-115237/karda-fc00/`).
 
-- [ ] **FL-W-1-09 — Repair FC05 action semantics**
+- [~] **FL-W-1-09 — Repair FC05 action semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Implement the frozen claim/cancel action dispatch in every
@@ -172,8 +179,10 @@ Status markers:
   **Verify:** claim and cancel positives, each conjunct negative, malformed
   redeemer, and unknown action all execute against the public retained route.
   **Breaks:** source topology and artifact roots may change.
+  **Status:** GLM async for PasCard/AdaBasic/CardaLog; Karda FC05/FC06 WO queued
+  after FC00 (`/tmp/glm-postl4-fc0506/`).
 
-- [ ] **FL-W-1-10 — Complete FC06 claim/refund semantics**
+- [~] **FL-W-1-10 — Complete FC06 claim/refund semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Add refund dispatch, deadline and seller checks, invalid-action
