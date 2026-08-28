@@ -1,24 +1,15 @@
-% FC00 always accept — canonical Karda array syntax.
+% FC00 always accept — the enrolled always-accept policy.
 %
-% Policy: no condition of its own. The program still reads the ScriptContext
-% and still decides on-chain; it simply imposes nothing.
+% Policy: no condition of its own. The program is still a genuine on-chain
+% residual: it takes the ScriptContext and decides, refusing any context
+% whose purpose is not Spending through the shared S-02 gate, and accepting
+% everything else about the context unconditionally.
 %
-% Written as a 0-of-1 threshold, which is how this array language says "no
-% condition" while remaining a genuine residual: it projects tx`signatories,
-% tests membership, counts the hits and compares. `count >= 0` is vacuously
-% true, but the comparison is performed on-chain over real context data.
-%
-% The obvious spellings are unavailable, and that is why this form was chosen:
-% `&/ ()` is not canonical (a statement is `name: expr`, and `()` is not an
-% expression), and `&/ []` is refused because array literals must be nonempty
-% -- a deliberate rule. `&/ ()` survives only as a vector-leg form.
-%
-% It is not unconditional: the shared S-02 purpose gate still refuses any
-% ScriptContext that is not Spending.
-
-authorized: ["ben"]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-ok: count >= 0
-require["always accept"] ok
+% `require_always_accept` is the array language's canonical spelling of that
+% policy — the same statement family as require["..."], naming the enrolled
+% policy instead of stating a predicate. The obvious spellings remain
+% unavailable on purpose: `&/ ()` is not an expression, `&/ []` is refused
+% because array literals must be nonempty, and a comparison over live
+% context data (a 0-of-1 threshold count) says "no condition" only by
+% surrogate — it teaches a threshold where the policy states none.
+require_always_accept["always accept"]

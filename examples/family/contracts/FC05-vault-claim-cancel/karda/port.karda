@@ -1,0 +1,39 @@
+% FC05 vault claim/cancel — one program, dispatched on the redeemer action.
+%
+% Policy: the redeemer names the release mode. CLAIM releases to the
+% beneficiary ("ben" signed, validity lower bound 1000, at least 40 lovelace
+% paid to "ben"); CANCEL is the custodian's ("cust" signed, nothing else).
+% Any other action rejects: the dispatch compares the redeemer against
+% exactly the two enrolled tags, CLAIM=1 and CANCEL=2 in the teaching ABI,
+% so an unknown tag or a non-integer redeemer fails closed.
+%
+% The claim legs are the same three the claim/cancel ports state, and the
+% dispatch shape is the flagship's: traverses Syntax.parse, the family-policy
+% typed check, the Family_policy recogniser and the shared fragment legs —
+% no line scanner, and the separate claim/cancel files are not the only
+% qualification evidence for this variant.
+
+credentials: credential' tx`outputs`address
+matches: credentials = "ben"
+selected: tx`outputs`value where matches
+paid: +/ selected
+paid_lovelace: lovelace' paid
+paid_ok: paid_lovelace >= 40
+claim_authorized: ["ben"]
+claim_signed: claim_authorized in tx`signatories
+claim_flags: int' claim_signed
+claim_count: +/ claim_flags
+claim_signer_ok: claim_count >= 1
+unlocked: tx`validity`from >= 1000
+claim_ok: claim_signer_ok & unlocked & paid_ok
+claim_action: redeemer`action = "CLAIM"
+claim_branch: claim_action & claim_ok
+cancel_authorized: ["cust"]
+cancel_signed: cancel_authorized in tx`signatories
+cancel_flags: int' cancel_signed
+cancel_count: +/ cancel_flags
+cancel_signer_ok: cancel_count >= 1
+cancel_action: redeemer`action = "CANCEL"
+cancel_branch: cancel_action & cancel_signer_ok
+authorized: claim_branch | cancel_branch
+require["vault action unauthorized"] authorized

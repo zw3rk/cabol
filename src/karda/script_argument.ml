@@ -538,7 +538,9 @@ let program_argument_projections (program : S.program) :
     (fun (statement : S.statement S.located) ->
       match statement.S.node with
       | S.Binding binding -> argument_projections binding.S.value
-      | S.Require require -> argument_projections require.S.predicate)
+      | S.Require require -> argument_projections require.S.predicate
+      | S.Require_always_accept _ -> [])
+      (* the enrolled policy reads nothing, so it demands no argument field *)
     program
 
 let field_of (fields : field list) (name : string) : field option =
@@ -679,7 +681,7 @@ let recognise_legs (program : S.program) : leg list =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Binding binding -> Some (binding.S.name.S.node, binding.S.value)
-        | S.Require _ -> None)
+        | S.Require _ | S.Require_always_accept _ -> None)
       program
   in
   let fuel = List.length env + 1 in
@@ -688,7 +690,7 @@ let recognise_legs (program : S.program) : leg list =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Require _ -> true
-        | S.Binding _ -> false)
+        | S.Binding _ | S.Require_always_accept _ -> false)
       program
   in
   let predicate =
@@ -714,7 +716,7 @@ let recognise_legs (program : S.program) : leg list =
         then
           match terminal.S.node with
           | S.Require require -> require.S.predicate
-          | S.Binding _ -> assert false
+          | S.Binding _ | S.Require_always_accept _ -> assert false
         else
           refuse
             (error ~code:"KARD-E2511" ~span:terminal.S.span

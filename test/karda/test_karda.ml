@@ -417,7 +417,8 @@ let semantic_program (program : KS.program) =
       match statement.node with
       | KS.Binding binding ->
           (binding.name.node, semantic_expr binding.value)
-      | KS.Require _ -> assert_failure "unexpected require in legacy semantic test")
+      | KS.Require _ | KS.Require_always_accept _ ->
+          assert_failure "unexpected require in legacy semantic test")
     program
 
 let test_syntax_positive_ast _ =
@@ -6811,7 +6812,8 @@ let test_k1e_public_fc05_surface_and_plan _ =
     List.map
       (function
         | Karda.Typed.Checked_binding binding -> binding.source_binding.node.name.node
-        | Karda.Typed.Checked_require _ -> "require")
+        | Karda.Typed.Checked_require _ -> "require"
+        | Karda.Typed.Checked_require_always_accept _ -> "require-always-accept")
       checked
   in
   assert_equal
@@ -7382,6 +7384,144 @@ let test_fixed_tuple_shapes_refuse_located _ =
           && contains_sub ~sub:"line " msg)
    | Ok _ -> assert_failure "FC01 missing binding must be refused")
 
+(** {1 FC00: the enrolled always-accept policy}
+
+    The family port for FC00 states "no condition of its own" as
+    [require_always_accept["..."]], the canonical statement for the enrolled
+    policy. What is pinned here: the shipped port compiles through the
+    canonical route to the SHARED purpose-gated accept-all residual (the same
+    artifact the other three family languages produce -- not a threshold
+    count over live context data, and materially smaller than the retired
+    ~56k threshold surrogate); the residual still decides on-chain (accepts
+    materially different Spending contexts, refuses a Minting context through
+    the S-02 purpose gate and a malformed context through the shared
+    boundary); and a policy statement with anything beside it is a located
+    refusal, never a silent drop. *)
+
+let fc00_port_source () =
+  let path =
+    Filename.concat karda_project_root "examples/family/contracts/FC00-always-accept/karda/port.karda"
+  in
+  let ic = open_in path in
+  let contents = really_input_string ic (in_channel_length ic) in
+  close_in ic;
+  contents
+
+let test_fc00_port_compiles_to_shared_accept_all _ =
+  let out = Surface.compile_auto ~path:"port.karda" (fc00_port_source ()) in
+  let artifact = assert_surface_artifacts ~label:"FC00 port" out in
+  assert_equal ~msg:"FC00 port residual mode" (Some Backend_artifacts.Residual)
+    artifact.residual_mode;
+  (* Not a threshold lowering: the artifact is byte-identical to the shared
+     accept-all builder the other family languages route through, so the
+     purpose gate is the one decision the program makes. *)
+  let shared = Residual_sc_pred.compile_accept_all () in
+  (match shared.artifacts with
+   | None -> assert_failure "shared accept-all builder produced no artifact"
+   | Some shared_artifact ->
+       assert_equal
+         ~msg:"FC00 port must be the shared accept-all artifact, not a threshold"
+         ~printer:(fun s -> String.length s |> string_of_int)
+         shared_artifact.uplc_text artifact.uplc_text);
+  (* Materially smaller than the retired ~56k threshold pipeline. *)
+  assert_bool "FC00 artifact is materially smaller than the 56k threshold pipeline"
+    (String.length artifact.uplc_text < 8_000)
+
+let test_fc00_always_accept_evaluates _ =
+  let artifact =
+    assert_surface_artifacts ~label:"FC00 always accept"
+      (Surface.compile_auto "require_always_accept[\"always accept\"]\n")
+  in
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let spending ~signatories ~validity_lower ~output_addrs =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+      ~validity_lower ~output_addrs fx
+  in
+  (* Two materially different satisfying contexts: this is what
+     distinguishes "no guard" from "a guard that happens to hold". *)
+  let sc_rich = spending ~signatories:[ "ben" ] ~validity_lower:2000
+      ~output_addrs:[ ("ben", 50) ] in
+  let sc_empty = spending ~signatories:[] ~validity_lower:0
+      ~output_addrs:[ ("other", 0) ] in
+  let eval context =
+    Eval_reference.evaluate_validator_with_data artifact context
+  in
+  assert_bool "FC00 accepts a satisfying Spending context"
+    (Eval_reference.is_unit_success (eval sc_rich));
+  assert_bool "FC00 accepts an unrelated Spending context"
+    (Eval_reference.is_unit_success (eval sc_empty));
+  (* The S-02 purpose gate is the one decision: a Minting context is
+     refused even though the policy imposes no condition of its own. *)
+  let mint_ctx =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~mint:
+        (Cabol_kernel.Sc_fixture.data_mint_value [ ("pol", [ ("nft", 1) ]) ])
+      ~input_refs:[ ("other-tx", 0) ]
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  assert_bool "FC00 refuses a Minting context (S-02 purpose gate)"
+    (Eval_reference.is_failure (eval mint_ctx));
+  (* Malformed ScriptContext data is refused by the shared boundary rather
+     than accepted by a program that never read it. *)
+  assert_bool "FC00 refuses malformed context data"
+    (Eval_reference.is_failure (eval (KU.B (Bytes.of_string "not-a-context"))))
+
+(** The enrolled policy is the whole program. A binding or a second policy
+    beside it says something different from "no condition" and must be a
+    located refusal, never a silently dropped statement. *)
+let test_fc00_always_accept_sole_statement _ =
+  (match compile_message "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n"
+   with
+   | Ok _ -> assert_failure "binding beside the policy must be refused"
+   | Error message ->
+       assert_bool "binding beside the policy: located E2216 refusal"
+         (contains_sub ~sub:"KARD-E2216" message
+          && contains_sub ~sub:"whole program" message
+          && contains_sub ~sub:"line 2" message));
+  (match
+     compile_message
+       "require_always_accept[\"x\"]\nrequire_always_accept[\"y\"]\n"
+   with
+   | Ok _ -> assert_failure "a second policy statement must be refused"
+   | Error message ->
+       assert_bool "second policy: located E2216 refusal"
+         (contains_sub ~sub:"KARD-E2216" message));
+  (match compile_message "require_always_accept[\"x\"]\nextra: 1\n" with
+   | Ok _ -> assert_failure "a statement after the policy must be refused"
+   | Error message ->
+       assert_bool "statement after the policy: located E2216 refusal"
+         (contains_sub ~sub:"KARD-E2216" message))
+
+(** The statement parses like the rest of the array language: located errors
+    for an empty message and for trailing text, and the serializer
+    round-trips the canonical spelling. *)
+let test_fc00_always_accept_syntax _ =
+  assert_equal
+    ~msg:"canonical serialization"
+    ~printer:(function Ok s -> s | Error e -> KS.string_of_parse_error e)
+    (Ok "require_always_accept[\"always accept\"]")
+    (KS.format_source "require_always_accept[\"always accept\"]\n");
+  (match KS.parse "require_always_accept[]\n" with
+   | Ok _ -> assert_failure "empty message must be a located parse error"
+   | Error error ->
+       assert_bool "empty message: located"
+         (contains_sub ~sub:"line 1" (KS.string_of_parse_error error)));
+  (match KS.parse "require_always_accept[\"x\"] junk\n" with
+   | Ok _ -> assert_failure "trailing text must be a located parse error"
+   | Error error ->
+       assert_bool "trailing text: located, names the junk"
+         (contains_sub ~sub:"line 1" (KS.string_of_parse_error error)
+          && contains_sub ~sub:"unexpected text"
+               (KS.string_of_parse_error error)));
+  (* A binding cannot take the policy keyword as its name. *)
+  (match KS.parse "require_always_accept: 1\n" with
+   | Ok _ -> assert_failure "the policy keyword is reserved"
+   | Error error ->
+       assert_bool "reserved keyword: located"
+         (contains_sub ~sub:"line 1" (KS.string_of_parse_error error)))
+
 let suite =
 
   "karda"
@@ -7731,6 +7871,14 @@ let suite =
            >:: test_cli_mode_flag;
          "S3: fixed-tuple shapes refuse with located errors"
            >:: test_fixed_tuple_shapes_refuse_located;
+         "FC00: shipped port compiles to the shared accept-all"
+           >:: test_fc00_port_compiles_to_shared_accept_all;
+         "FC00: enrolled policy evaluates (spend/mint/malformed)"
+           >:: test_fc00_always_accept_evaluates;
+         "FC00: enrolled policy is the whole program (E2216)"
+           >:: test_fc00_always_accept_sole_statement;
+         "FC00: policy statement syntax (parse/serialize)"
+           >:: test_fc00_always_accept_syntax;
          "K4: karda CLI version (API + binary)"
            >:: test_cli_version;
          "K4: karda CLI compile (API + binary)"

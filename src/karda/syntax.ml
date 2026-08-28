@@ -43,7 +43,21 @@ and expr =
 
 type binding = { name : string located; value : expr located }
 type require = { message : string located; predicate : expr located }
-type statement = Binding of binding | Require of require
+
+(** The enrolled always-accept policy: a require that imposes no predicate.
+
+    FC00 states "no condition of its own" as a program, and the array
+    language has no vacuous expression to state it with -- [()] is not an
+    expression, an empty array literal is refused, and a comparison over
+    live context data ([count >= 0]) is a threshold surrogate rather than
+    the policy itself. So the policy is enrolled as its own statement, the
+    same shape as [require] with the predicate replaced by the policy's
+    name. It is the whole program: the recogniser in {!Family_policy}
+    accepts it alone and the lowering refuses anything around it. *)
+type statement =
+  | Binding of binding
+  | Require of require
+  | Require_always_accept of string located
 type program = statement located list
 
 type parse_error = { span : span; message : string }
@@ -613,6 +627,39 @@ let parse_require_line ~line_no line =
                 | _ -> parse_fail p "require message must be a nonempty string"))
       | _ -> parse_fail p "expected `require`"
 
+(* The enrolled always-accept policy. Lexed with the same token stream as
+   [require] -- underscores keep the keyword one identifier token -- but the
+   statement ends at the closing bracket: there is no predicate to parse, and
+   trailing text after it is refused rather than ignored. *)
+let parse_require_always_accept_line ~line_no line =
+  match lex ~line_no line with
+  | Error _ as e -> e
+  | Ok tokens ->
+      let p = { line_no; tokens = Array.of_list tokens; index = 0 } in
+      match current p with
+      | Some { kind = Ident "require_always_accept"; _ } ->
+          ignore (take p);
+          (match expect p Lbracket
+                   "expected `[` after `require_always_accept`" with
+           | Error _ as e -> e
+           | Ok _ ->
+               (match take p with
+                | Some { kind = String message; first = mf; last = ml }
+                  when message <> "" ->
+                    (match expect p Rbracket
+                             "expected `]` after require message" with
+                     | Error _ as e -> e
+                     | Ok _ when current p <> None ->
+                         parse_fail p "unexpected text after the policy statement"
+                     | Ok _ ->
+                         Ok
+                           (Require_always_accept
+                              (located p message mf (ml - 1))))
+                | Some { kind = String _; _ } ->
+                    parse_fail p "require message must be a nonempty string"
+                | _ -> parse_fail p "require message must be a nonempty string"))
+      | _ -> parse_fail p "expected `require_always_accept`"
+
 let parse source =
   let lines = String.split_on_char '\n' source in
   let rec loop line_no acc names = function
@@ -639,10 +686,15 @@ let parse source =
           loop (line_no + 1) acc names rest
         else
           let parsed =
-            if String.length line - first >= 7 &&
-               String.sub line first 7 = "require" &&
-               (first + 7 = String.length line
-                || not (is_ident_char line.[first + 7]))
+            if String.length line - first >= 21 &&
+               String.sub line first 21 = "require_always_accept" &&
+               (first + 21 = String.length line
+                || not (is_ident_char line.[first + 21]))
+            then parse_require_always_accept_line ~line_no line
+            else if String.length line - first >= 7 &&
+                    String.sub line first 7 = "require" &&
+                    (first + 7 = String.length line
+                     || not (is_ident_char line.[first + 7]))
             then parse_require_line ~line_no line
             else parse_binding_line ~line_no line
           in
@@ -661,11 +713,14 @@ let parse source =
                                   end_pos = b.value.span.end_pos }
                  | Require r -> { start_pos =
                                     position ~line:line_no ~column:(first + 1);
-                                  end_pos = r.predicate.span.end_pos } } in
+                                  end_pos = r.predicate.span.end_pos }
+                 | Require_always_accept m ->
+                     { start_pos = position ~line:line_no ~column:(first + 1);
+                       end_pos = m.span.end_pos } } in
                loop (line_no + 1) (s :: acc)
                  (match statement with
                   | Binding b -> b.name.node :: names
-                  | Require _ -> names) rest))
+                  | Require _ | Require_always_accept _ -> names) rest))
   in loop 1 [] [] lines
 
 let escape_string value =
@@ -696,6 +751,9 @@ let validate_binding_name value =
   validate_identifier "binding names" value;
   if value = "require" then
     invalid_shape "binding names must not be the reserved `require` keyword"
+  else if value = "require_always_accept" then
+    invalid_shape
+      "binding names must not be the reserved `require_always_accept` keyword"
 
 let validate_string kind value =
   if String.contains value '\n' then
@@ -879,6 +937,11 @@ let serialize program =
              if message.node = "" then
                invalid_shape "require messages must be nonempty strings";
              validate_expr predicate;
+             validate_program names rest
+         | Require_always_accept message ->
+             validate_string "require messages" message.node;
+             if message.node = "" then
+               invalid_shape "require messages must be nonempty strings";
              validate_program names rest)
   in
   validate_program [] program;
@@ -886,7 +949,10 @@ let serialize program =
     match statement.node with
     | Binding b -> b.name.node ^ ": " ^ serialize_expr b.value
     | Require r -> "require[" ^ Printf.sprintf "\"%s\"" (escape_string r.message.node)
-                   ^ "] " ^ serialize_expr r.predicate) program
+                   ^ "] " ^ serialize_expr r.predicate
+    | Require_always_accept m ->
+        "require_always_accept["
+        ^ Printf.sprintf "\"%s\"" (escape_string m.node) ^ "]") program
   |> String.concat "\n"
 
 let pretty = serialize

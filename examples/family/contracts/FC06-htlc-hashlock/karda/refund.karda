@@ -1,0 +1,26 @@
+% FC06 HTLC refund — the seller reclaims after the deadline.
+%
+% Policy: the counterpart to the hashlock claim port. The claim path
+% (port.karda) opens the hashlock with the preimage and the buyer's
+% signature; this path releases the funds back to "seller" once the
+% transaction's validity starts at or after the deadline the locked output's
+% datum carries. The deadline is read from the datum, never written into the
+% source, so one artifact serves every agreement.
+%
+% Claim and refund are intentionally separate residual programs, the same
+% design every language in the family uses for FC01: the claim redeemer is
+% the bare preimage this language's hashlock leg hashes, so it cannot also
+% carry the dispatch tag a single-program variant would need.
+%
+% Traverses Syntax.parse, the family-policy typed check, the Family_policy
+% recogniser and the shared datum-deadline + signer fragment legs — no line
+% scanner.
+
+authorized: ["seller"]
+signed: authorized in tx`signatories
+flags: int' signed
+count: +/ flags
+signer_ok: count >= 1
+unlocked: tx`validity`from >= datum`deadline
+ok: signer_ok & unlocked
+require["refund"] ok

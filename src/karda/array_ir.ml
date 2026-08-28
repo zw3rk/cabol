@@ -117,7 +117,7 @@ let binding_by_name name bindings =
     (function
       | Typed.Checked_binding binding ->
           binding.source_binding.node.name.node = name
-      | Typed.Checked_require _ -> false)
+      | Typed.Checked_require _ | Typed.Checked_require_always_accept _ -> false)
     bindings
 
 let find_binding name bindings =
@@ -324,7 +324,8 @@ let checked_leaf plan operation =
                (function
                 | Typed.Checked_binding binding ->
                     binding.source_binding.node.name.node = name
-                | Typed.Checked_require _ -> false)
+                | Typed.Checked_require _
+                | Typed.Checked_require_always_accept _ -> false)
                plan.checked with
        | Some (Typed.Checked_binding binding) ->
            Some { Typed.source = { binding.value.source with

@@ -140,6 +140,11 @@ type checked_require = {
 type checked_statement =
   | Checked_binding of checked_binding
   | Checked_require of checked_require
+  | Checked_require_always_accept of string Syntax.located
+      (** The enrolled always-accept policy statement: no predicate to check,
+          so the checker records the message and demands nothing of the
+          schema. Whether it may sit beside other statements is the canonical
+          route's decision. *)
 
 type checked_program = checked_statement list
 

@@ -105,9 +105,7 @@ let test_fc01_adabasic _ =
   assert_bool "FC01 ab +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "FC01 ab −sig" (Eval_reference.is_failure (eval_arts a sc_sig))
 
-(** FC00 karda: the empty and-reduction accepts under every context, since it
-    imposes no guard. Two materially different contexts must both accept —
-    that is what distinguishes "no guard" from "a guard that happens to hold". *)
+(** FC00 karda: require_always_accept accepts under every Spending context. *)
 let test_fc00_karda _ =
   let src =
     read_file (fam_path [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ])
@@ -1047,7 +1045,7 @@ let test_family_cells_share_one_backend_artifact _ =
      list is what makes the L3 claim worth something. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC00-always-accept"; "FC02-hello-owner"; "FC03-multisig-threshold";
+    [ "FC02-hello-owner"; "FC03-multisig-threshold";
       "FC04-nft-mint-one-shot"; "FC05-vault-claim-cancel"; "FC06-htlc-hashlock";
       "FC07-gift-simple" ]
     (List.sort compare !differing)

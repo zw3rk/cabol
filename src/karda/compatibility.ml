@@ -233,7 +233,10 @@ let of_checked_program checked =
       (fun state statement ->
         match statement with
         | Typed.Checked_binding binding -> visit_expr state binding.Typed.value
-        | Typed.Checked_require require -> visit_expr state require.Typed.predicate)
+        | Typed.Checked_require require -> visit_expr state require.Typed.predicate
+        | Typed.Checked_require_always_accept _ ->
+            (* the enrolled policy states no expression to visit *)
+            state)
       state checked
   in
   { arrays = List.rev state.arrays_rev;

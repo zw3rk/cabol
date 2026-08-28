@@ -12,6 +12,22 @@
     and hands the legs to the shared [Residual_sc_pred] builders, the same ones
     the scanner uses. Same policy, same artifact, different route.
 
+    FC00 is enrolled here as its own leg: [require_always_accept["..."]] as
+    the whole program is the unconditional always-accept policy, lowered to
+    the same shared purpose-gated accept-all residual the other three family
+    languages use. The array language has no vacuous expression to state "no
+    condition" with — [()] is not an expression and an empty array literal is
+    refused — so the policy is a statement, like [require] but with no
+    predicate to state.
+
+    FC05 is enrolled here as a two-arm redeemer-action dispatch: the terminal
+    predicate is [(action & claim_guard) | (action & cancel_guard)], the same
+    selector spelling the datum-bound flagship uses. The claim arm states the
+    frozen literal policy (signer threshold, validity bound, paid fold); the
+    cancel arm is its signer threshold alone. The lowering owns the
+    CLAIM/CANCEL tag association and the integer tags the teaching ABI gives
+    them, and refuses any other selector where it was written.
+
     Recognition runs only after {!Typed.check_program} has accepted the program
     under {!Typed.family_policy_schema}, so the source really has traversed the
     parser, the checker and the typed IR. What is matched here is the surface
@@ -19,6 +35,15 @@
     typed check is what proves the projections are legal, not this walk. *)
 
 module S = Syntax
+
+type action_branch = {
+  tag : string;
+  tag_span : S.span;
+  authorized : string list;
+  threshold : int;
+  deadline : int option;
+  paid : (string * int) option;
+}
 
 type legs = {
   authorized : string list;
@@ -41,6 +66,17 @@ type legs = {
   authority : (string * int) option;
   mints_one : bool;
   paid : (string * int) option;
+  always : bool;
+      (** [require_always_accept["..."]] — the enrolled unconditional policy.
+          Set only when that statement is the WHOLE program; the recogniser
+          returns [None] for anything around it, and the lowering reports the
+          refusal where the source states it. *)
+  dispatch : (action_branch * action_branch) option;
+      (** FC05: [(claim, cancel)] — the terminal predicate is a two-arm
+          redeemer-action dispatch. Every top-level leg field is empty when
+          this is set; the arms carry their own. The tag literals travel with
+          their spans so the lowering can refuse a non-canonical association
+          at the selector that stated it. *)
 }
 
 (** Follow [Name] bindings to the expression they stand for.
@@ -250,7 +286,89 @@ let paid_to_leg env fuel : (string * int) option =
 let empty_legs paid =
   { authorized = []; threshold = 0; deadline = None; beneficiary = false;
     deadline_datum = false; message = None; sha256 = None; authority = None;
-    mints_one = false; paid }
+    mints_one = false; paid; always = false; dispatch = None }
+
+(** Resolve [expression] to its meaning and report the span of the binding it
+    arrived from, so a refusal about a named leg points at the binding that
+    stated it rather than at the name's use site. *)
+let rec resolve_located env fuel (expression : S.expr S.located) :
+    (S.expr * S.span) option =
+  if fuel < 0 then None
+  else
+    match expression.S.node with
+    | S.Name name -> (
+        match List.assoc_opt name env with
+        | Some bound -> resolve_located env (fuel - 1) bound
+        | None -> None)
+    | node -> Some (node, expression.S.span)
+
+(** [redeemer`action = "<tag>"] — the FC05 dispatch selector, with the span of
+    the binding that stated the equality. *)
+let action_selector env fuel (expression : S.expr S.located) :
+    (string * S.span) option =
+  match resolve_located env fuel expression with
+  | Some (S.Equality_each (left, right), span) -> (
+      match (resolve env fuel left, right.S.node) with
+      | Some (S.Projection [ "redeemer"; "action" ]), S.String_literal tag ->
+          Some (tag, span)
+      | _ -> None)
+  | _ -> None
+
+(** One dispatch arm: [selector & guard]. The guard states a signer threshold,
+    and — where [allow_validity] / [allow_paid] admit it — a literal validity
+    bound and the paid fold. The frozen FC05 claim arm states all three; the
+    cancel arm is the signer threshold alone, so its extras are refused here
+    rather than silently dropped. *)
+let dispatch_arm env fuel ~allow_validity ~allow_paid (arm : S.expr S.located) :
+    action_branch option =
+  match resolve env fuel arm with
+  | Some (S.Boolean_and (selector, guard)) -> (
+      match action_selector env fuel selector with
+      | Some (tag, tag_span) -> (
+          match conjuncts env fuel guard with
+          | None -> None
+          | Some parts ->
+              let signer = ref None and deadline = ref None in
+              let other = ref false and used_paid = ref false in
+              let is_paid_threshold left right =
+                match (resolve env fuel left, right) with
+                | Some (S.Lovelace_of _), S.Integer_literal _ -> true
+                | _ -> false
+              in
+              List.iter
+                (fun (part, _) ->
+                  match part with
+                  | S.Greater_equal (left, right) -> (
+                      match signer_threshold env fuel left right.S.node with
+                      | Some found when !signer = None -> signer := Some found
+                      | Some _ -> other := true
+                      | None -> (
+                          match validity_bound env fuel left right.S.node with
+                          | Some found
+                            when allow_validity && !deadline = None ->
+                              deadline := Some found
+                          | Some _ -> other := true
+                          | None ->
+                              if is_paid_threshold left right.S.node then
+                                if allow_paid then used_paid := true
+                                else other := true
+                              else other := true))
+                  | _ -> other := true)
+                parts;
+              let paid =
+                if not !used_paid then None
+                else match paid_to_leg env fuel with
+                  | Some found -> Some found
+                  | None -> other := true; None
+              in
+              (match !signer with
+               | Some (authorized, threshold)
+                 when not !other && threshold = List.length authorized ->
+                   Some { tag; tag_span; authorized; threshold;
+                          deadline = !deadline; paid }
+               | _ -> None))
+      | None -> None)
+  | _ -> None
 
 let recognise (program : S.program) : legs option =
   let env =
@@ -258,18 +376,43 @@ let recognise (program : S.program) : legs option =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Binding { name; value } -> Some (name.S.node, value)
-        | S.Require _ -> None)
+        | S.Require _ | S.Require_always_accept _ -> None)
       program
   in
   let fuel = List.length env + 1 in
   (* Exactly one terminal require, and it must be the last statement: a
      canonical family port states one policy and states it at the end. *)
   match List.rev program with
+  (* The enrolled always-accept policy IS the whole program. A binding (or a
+     second policy) around it is dead code beside "no condition", which says
+     something different from "no condition" -- refuse rather than silently
+     drop it; the lowering reports the refusal at the statement. *)
+  | { S.node = S.Require_always_accept _; _ } :: [] ->
+      Some { (empty_legs None) with always = true }
   | { S.node = S.Require { predicate; _ }; _ } :: earlier
     when List.for_all
            (fun (s : S.statement S.located) ->
-             match s.S.node with S.Binding _ -> true | S.Require _ -> false)
+             match s.S.node with
+             | S.Binding _ -> true
+             | S.Require _ | S.Require_always_accept _ -> false)
            earlier -> (
+      (* The FC05 shape first: a two-arm redeemer-action dispatch. Tried
+         before the plain conjunct walk because that walk fails every OR
+         predicate; tried only when the whole predicate IS an OR, so no
+         undispatched program can be pulled in here. *)
+      match resolve_located env fuel predicate with
+      | Some (S.Boolean_or (claim_arm, cancel_arm), _) -> (
+          match
+            ( dispatch_arm env fuel ~allow_validity:true ~allow_paid:true
+                claim_arm,
+              dispatch_arm env fuel ~allow_validity:false ~allow_paid:false
+                cancel_arm )
+          with
+          | Some claim, Some cancel
+            when not (String.equal claim.tag cancel.tag) ->
+              Some { (empty_legs None) with dispatch = Some (claim, cancel) }
+          | _ -> None)
+      | _ -> (
       match conjuncts env fuel predicate with
       | None -> None
       | Some parts ->
@@ -374,9 +517,10 @@ let recognise (program : S.program) : legs option =
                       None
                     else
                       Some
-                        { authorized; threshold; deadline = !deadline;
-                          beneficiary = false; deadline_datum = !deadline_datum;
-                          message = !message; sha256 = !sha256; authority = None;
-                          mints_one = false; paid })
+                        { (empty_legs paid) with authorized; threshold;
+                          deadline = !deadline; beneficiary = false;
+                          deadline_datum = !deadline_datum;
+                          message = !message; sha256 = !sha256;
+                          authority = None; mints_one = false }))
 
   | _ -> None

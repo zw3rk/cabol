@@ -1,11 +1,31 @@
 (** L2 canonical route for the shared family policy shape: a signer threshold
-    conjoined with optional validity lower bound and paid-to legs.
+    conjoined with optional validity lower bound and paid-to legs, plus the
+    enrolled always-accept policy for FC00 and the FC05 two-arm redeemer-action
+    dispatch.
 
     Exists because the canonical FC01/FC03/FC05 recognisers match richer
     contracts than the family ports state, so no family port could reach a
     canonical route. See the implementation for why the legs are read off the
     surface program while {!Typed.check_program} is what proves the
     projections legal. *)
+
+(** One arm of a redeemer-action dispatch: the selector equality and the
+    guard legs that arm states. The frozen FC05 shape is a claim arm (signer
+    threshold + optional validity bound + optional paid fold) beside a cancel
+    arm (signer threshold only); anything richer is refused by [recognise]
+    rather than half-lowered. The threshold must equal the authorized
+    cardinality — every authorized key signs — since a genuine N-of-M inside
+    one dispatch arm has no shared lowering yet. *)
+type action_branch = {
+  tag : string;  (** the literal the arm selects on, ["CLAIM"] or ["CANCEL"] *)
+  tag_span : Syntax.span;
+      (** where the selector equality was stated, so a non-canonical tag is
+          refused at its own site by the lowering rather than generically. *)
+  authorized : string list;
+  threshold : int;
+  deadline : int option;
+  paid : (string * int) option;
+}
 
 type legs = {
   authorized : string list;
@@ -27,6 +47,17 @@ type legs = {
   paid : (string * int) option;
       (** address-filtered output lovelace sum ≥ need — the FC01/FC05 paid fold
           with a compile-time credential literal rather than [datum.beneficiary]. *)
+  always : bool;
+      (** [require_always_accept["..."]] as the WHOLE program — the enrolled
+          unconditional policy. True only for the exact single-statement
+          program; any binding or second require around it is a different
+          program than "no condition" and is refused by the lowering. *)
+  dispatch : (action_branch * action_branch) option;
+      (** [(claim, cancel)] — the whole program is a two-arm redeemer-action
+          dispatch ([...] & claim_ok | [...] & cancel_ok). Exclusive with every
+          other leg: the top-level fields are empty when this is set. The
+          lowering owns the CLAIM/CANCEL tag association and refuses anything
+          else where the selector was written. *)
 }
 
 (** [recognise program] is the legs of a whole-program family policy, or
