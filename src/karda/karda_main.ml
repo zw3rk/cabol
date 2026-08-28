@@ -7,6 +7,9 @@
 open Cabol_karda
 open Cabol_backend
 
+let print_diagnostics (diags : Diagnostic.t list) =
+  List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
+
 let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else print_diagnostics diags
@@ -41,9 +44,6 @@ let usage () =
     \  karda audit-normalize FILE --flagship fc01 ...\n\
     \  (a missing or unreadable FILE is a clean error message + exit 1)\n\
     \  karda help"
-
-let print_diagnostics (diags : Diagnostic.t list) =
-  List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
 (** Read the whole input file.  A missing or unreadable path is [Error] --
     reported as a clean one-line message and a non-zero exit -- rather than
