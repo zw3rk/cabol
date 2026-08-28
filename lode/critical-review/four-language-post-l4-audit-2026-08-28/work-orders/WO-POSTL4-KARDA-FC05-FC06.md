@@ -1,29 +1,51 @@
 # WORK ORDER — Karda / FC05+FC06 frozen-policy repair
 
 **Lane:** karda  
-**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-karda`  
-**Branch:** `family/karda-dev`  
+**Cwd/branch:** controller supplies a fresh isolated worktree and pinned base at dispatch
 **ACL:** `src/karda/`, `test/karda/`, `examples/karda/`, `examples/family/contracts/FC05-vault-claim-cancel/karda/`, `examples/family/contracts/FC06-htlc-hashlock/karda/`  
 **Test target:** `make test-karda`, FC05/FC06 portfolio cells  
-**Note:** Run **after** or **in parallel with** `WO-POSTL4-KARDA-FC00.md` only if FC00 changes do not conflict; prefer FC00 first.
+**Note:** Run only after the reviewed Karda FC04 typed-mint work is integrated.
 
 ## Goal
 
-Implement frozen FC05 action dispatch and FC06 claim/refund in canonical Karda
-array syntax through normal routes (FC01/FC03/FC05 flagship paths where
-applicable). No line-scanner-only shortcuts. Separate claim/cancel files must
-not be the sole qualification evidence for `vault-claim-cancel`.
+Preserve and verify the existing FC05 combined array program. Replace split
+FC06 qualification with one canonical Karda array program and one retained
+artifact through the normal typed route.
+
+FC05 redeemer ABI: `Constr 0 []` Claim, `Constr 1 []` Cancel. Datum:
+`Constr 0 [beneficiary bytes, custodian bytes, deadline int, minimum int]`.
+Claim reads all four datum parameters and requires beneficiary signed,
+validity lower >= deadline, and summed lovelace paid to beneficiary >= minimum.
+Cancel requires only custodian signed.
+
+FC06 redeemer ABI: `Constr 0 [preimage bytes]` Claim, `Constr 1 []` Refund.
+Datum: `Constr 0 [buyer bytes, seller bytes, hashlock bytes, deadline int]`.
+Claim requires `sha2_256(preimage) = hashlock` and buyer signed. Refund requires
+validity lower >= deadline and seller signed. Unknown tags, wrong arities,
+malformed datum, wrong purpose, and malformed ScriptContext reject. Each branch
+must ignore fields that belong only to the other branch.
 
 ## Acceptance
 
-1. FC05 unknown-action rejection and claim/cancel dispatch executable.
-2. FC06 refund path (deadline + seller) plus claim path (hashlock + buyer).
-3. `make test-karda` green; portfolio FC05/FC06 pass.
-4. No 0-of-1 teaching surrogates for policies that require unconditional or
-   single-signer semantics.
-5. No attribution trailers.
+1. Red tests first. The existing one-artifact FC05 route passes all 13 frozen
+   FC05 semantic cases and six FC05 ABI cases from
+   `test/family/frozen_semantic_cases.json` using the exact retained bytes.
+2. One compiled FC06 artifact passes all 16 frozen FC06 semantic cases and six
+   FC06 ABI cases. Separate claim/refund stems are support material only.
+3. Add anti-specialization tests using a second datum parameter set for each
+   policy. Compile each source once across its cases.
+4. Use general typed schema/IR/lowering operations. Do not add another
+   `Family_policy` recognizer or a policy-specific lowering shortcut.
+5. Controlled invalid source returns no artifact plus a native, located,
+   structured diagnostic. Do not recover spans from diagnostic message text.
+6. `timeout 1200 nix develop -c make test-karda` and focused exact-vector tests
+   pass. Report artifact digests and case totals. Keep evidence temporary; do
+   not overwrite tracked census evidence or run the synthetic L4 emitter.
+7. Make small, meaningful, trailer-free commits. Do not merge or push. Stop for
+   GPT-5.6-sol xhigh review.
 
 ## Non-goals
 
-- FC00 (separate WO)
 - Cost optimization
+- Filename/source recognizers, fixture selectors, expected-answer tables, or
+  separate artifacts chosen by action/vector
