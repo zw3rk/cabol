@@ -33,7 +33,14 @@
     "Synthetic `l4_facts` from the rejected 70fb4c89 promotion were retired",
     "2026-08-28 per the cleared post-L4 audit. Publication facts are absent",
     "everywhere until exact public-route D1/D2/D3 evidence is rebuilt and",
-    "independently reviewed. Every promoted cell stops honestly at L3 or below."
+    "independently reviewed.",
+    "",
+    "Since FL-W-1-07, accepted entries must also bind semantic_root,",
+    "semantic_execution_root, and abi_execution_root against the checker-owned",
+    "frozen law and the complete executed semantic/ABI evidence for that source.",
+    "Ox-alpha entries predate that evidence and cannot authorize L3 until a fresh",
+    "independent reviewer re-signs the new roots. The census never copies current",
+    "roots into this file on its own."
   ],
   "accepted": [
     {

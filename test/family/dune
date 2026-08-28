@@ -192,7 +192,7 @@
 ; running it can never promote a cell on its own.
 (executable
  (name emit_cell_evidence)
- (modules emit_cell_evidence family_frozen_data)
+ (modules emit_cell_evidence family_frozen_data family_strict_json)
  (libraries
   cabol.common
   cabol.backend
@@ -203,6 +203,11 @@
   cabol.cardalog
   cabol.karda
   yojson))
+
+(executable
+ (name test_family_strict_json)
+ (modules test_family_strict_json family_strict_json)
+ (libraries ounit2))
 
 ; L4 facts emitter: publication/reproducibility overlay from cell evidence.
 (executable

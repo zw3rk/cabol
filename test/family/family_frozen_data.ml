@@ -91,7 +91,9 @@ let parse_abi_case : Yojson.Safe.t -> abi_case = function
   | _ -> fail "abi case shape"
 
 let load path =
-  let json = Yojson.Safe.from_file path in
+  let text = In_channel.with_open_text path In_channel.input_all in
+  Family_strict_json.check_no_duplicate_keys text;
+  let json = Yojson.Safe.from_string text in
   match json with
   | `Assoc fields -> (
       let find key =

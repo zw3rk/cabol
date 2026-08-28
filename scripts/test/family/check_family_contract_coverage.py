@@ -95,7 +95,7 @@ def export_frozen_cases():
             })
     bundle = root_bundle(semantic_rows(), abi_rows())
     payload = {
-        "schema": "cabol.family.frozen-cases/1",
+        "schema": FROZEN_CASES_SCHEMA,
         "semantic_root": bundle["semantic_root"],
         "semantic_cases": semantic_export,
         "abi_cases": abi_export,
@@ -103,6 +103,142 @@ def export_frozen_cases():
     FROZEN_CASES.write_text(cjson(payload) + "\n")
     print(f"exported frozen cases: semantic={len(semantic_export)} abi={len(abi_export)}")
     return 0
+
+
+FROZEN_CASES_SCHEMA = "cabol.family.frozen-cases/1"
+_FROZEN_AUTHORITY = None
+
+
+def authority_frozen_cases():
+    """Checker-owned frozen inputs — never trust exporter or emitter values."""
+    semantic = []
+    for case in CASES:
+        tree = materialize(case)
+        semantic.append({
+            "id": case.id,
+            "policy": case.policy,
+            "variant": case.variant,
+            "input": tree,
+            "input_sha256": digest("c32.input", tree),
+        })
+    abi = []
+    for variant_entry in VARIANTS:
+        policy, variant = variant_entry.split(":")
+        base = BASE_FOR_VARIANT[variant]
+        tree = clone(BASES[base])
+        for category in ABI_CATEGORIES:
+            _, _before, after, path = abi_transform(tree, category)
+            transformed = clone(tree)
+            if path:
+                put(transformed, path, after)
+            else:
+                transformed = clone(after)
+            abi.append({
+                "id": f"abi-{variant}-{category}",
+                "policy": policy,
+                "variant": variant,
+                "input": transformed,
+                "input_sha256": digest("c32.input", transformed),
+            })
+    bundle = root_bundle(semantic_rows(), abi_rows())
+    by_id = {row["id"]: row for row in semantic + abi}
+    return {
+        "schema": FROZEN_CASES_SCHEMA,
+        "semantic_root": bundle["semantic_root"],
+        "semantic_cases": semantic,
+        "abi_cases": abi,
+        "by_id": by_id,
+        "semantic_ids": {row["id"] for row in semantic},
+        "abi_ids": {row["id"] for row in abi},
+    }
+
+
+def current_semantic_root():
+    return root_bundle(semantic_rows(), abi_rows())["semantic_root"]
+
+
+def execution_results_root(domain, rows):
+    if not isinstance(rows, list):
+        return None
+    canonical = sorted(
+        [{"id": item["id"],
+          "observed": item["observed"],
+          "input_sha256": item["input_sha256"],
+          "artifact_digest": item["artifact_digest"]}
+         for item in rows],
+        key=lambda item: item["id"])
+    return digest(domain, canonical)
+
+
+def validate_frozen_cases(data, label="FROZEN"):
+    if data.get("schema") != FROZEN_CASES_SCHEMA:
+        fail(f"{label}-SCHEMA")
+    authority = authority_frozen_cases()
+    if data.get("semantic_root") != authority["semantic_root"]:
+        fail(f"{label}-SEMANTIC-ROOT")
+    for field, expected_len, auth_cases in (
+        ("semantic_cases", 76, authority["semantic_cases"]),
+        ("abi_cases", 54, authority["abi_cases"]),
+    ):
+        cases = data.get(field)
+        if not isinstance(cases, list) or len(cases) != expected_len:
+            fail(f"{label}-{field.upper()}-COUNT")
+        seen = set()
+        auth_by_id = {case["id"]: case for case in auth_cases}
+        for case in cases:
+            if not isinstance(case, dict):
+                fail(f"{label}-CASE-SHAPE")
+            case_id = case.get("id")
+            if case_id in seen:
+                fail(f"{label}-DUPLICATE-ID:{case_id}")
+            seen.add(case_id)
+            auth = auth_by_id.get(case_id)
+            if auth is None:
+                fail(f"{label}-UNKNOWN-ID:{case_id}")
+            for key in ("policy", "variant", "input", "input_sha256"):
+                if case.get(key) != auth[key]:
+                    fail(f"{label}-CASE-MISMATCH:{case_id}:{key}")
+            if digest("c32.input", case["input"]) != case["input_sha256"]:
+                fail(f"{label}-INPUT-DIGEST:{case_id}")
+        if seen != set(auth_by_id):
+            fail(f"{label}-{field.upper()}-ID-SET")
+    return authority
+
+
+def validate_frozen_cases_file():
+    if not FROZEN_CASES.exists():
+        fail("FROZEN-MISSING")
+    return validate_frozen_cases(loads_strict_json(FROZEN_CASES.read_text(), "FROZEN"))
+
+
+def frozen_authority():
+    global _FROZEN_AUTHORITY
+    if _FROZEN_AUTHORITY is None:
+        _FROZEN_AUTHORITY = validate_frozen_cases_file()
+    return _FROZEN_AUTHORITY
+
+
+def load_manifest():
+    return loads_strict_json(MANIFEST.read_text(), "MANIFEST")
+
+
+def validate_execution_rows(rows, required_ids, authority_by_id, label):
+    if not isinstance(rows, list):
+        fail(f"{label}-SHAPE")
+    present = [row.get("id") for row in rows]
+    if len(present) != len(set(present)):
+        fail(f"{label}-DUPLICATE-ID")
+    if set(present) != required_ids:
+        fail(f"{label}-ID-SET")
+    for row in rows:
+        case_id = row.get("id")
+        auth = authority_by_id.get(case_id)
+        if auth is None:
+            fail(f"{label}-UNKNOWN-ID:{case_id}")
+        if row.get("input_sha256") != auth["input_sha256"]:
+            fail(f"{label}-INPUT-SHA256:{case_id}")
+        if not re.fullmatch(r"[0-9a-f]{64}", row.get("input_sha256", "")):
+            fail(f"{label}-INPUT-SHA256-FORMAT:{case_id}")
 
 
 FC05_DISPATCH_STEMS = frozenset({"vault", "dispatch", "port"})
@@ -116,6 +252,10 @@ def semantic_variant_for(policy, stem, declared_variant=None):
         ("FC01", "claim"): "vesting-claim",
         ("FC01", "port"): "vesting-claim",
         ("FC01", "refund"): "vesting-refund",
+        ("FC02", "port"): "hello-owner",
+        ("FC03", "port"): "multisig-threshold",
+        ("FC04", "port"): "nft-mint-one-shot",
+        ("FC07", "port"): "gift-simple",
         ("FC06", "claim"): "htlc-claim",
         ("FC06", "port"): "htlc-claim",
         ("FC06", "refund"): "htlc-refund",
@@ -126,6 +266,20 @@ def semantic_variant_for(policy, stem, declared_variant=None):
         return "vault-claim-cancel"
     if declared_variant:
         return declared_variant
+    return stem
+
+
+def abi_variant_for_stem(policy, stem, semantic_variant=None):
+    if policy == "FC01":
+        return "vesting-refund" if stem == "refund" else "vesting-claim"
+    if policy == "FC05":
+        return "vault-claim-cancel"
+    if policy == "FC06":
+        return "htlc-hashlock"
+    if stem == "port":
+        return semantic_variant_for(policy, stem)
+    if semantic_variant:
+        return semantic_variant
     return stem
 
 
@@ -1146,9 +1300,28 @@ def load_evidence():
     would describe the previous program while appearing current. Checking the
     bytes makes that a loud failure instead of a silent one."""
     if not EVIDENCE.exists(): return None
+    authority = frozen_authority()
+    checker_root = authority["semantic_root"]
     data = loads_strict_json(EVIDENCE.read_text(), "EVIDENCE")
     if data.get("schema") != "cabol.family.cell_evidence/1": fail("EVIDENCE-SCHEMA")
     if data.get("vector_ids") != CELL_VECTORS: fail("EVIDENCE-VECTORS")
+    for row in data["implementations"]:
+        if row.get("semantic_root") != checker_root:
+            fail(f"EVIDENCE-SEMANTIC-ROOT:{row['policy']}/{row['language']}/{row['variant']}")
+        stem = row["variant"]
+        policy = row["policy"]
+        sem_variant = semantic_variant_for(policy, stem)
+        validate_execution_rows(
+            row.get("semantic_results"),
+            required_semantic_ids(policy, sem_variant),
+            authority["by_id"],
+            f"EVIDENCE-SEMANTIC:{row['policy']}/{row['language']}/{stem}")
+        abi_variant = abi_variant_for_stem(policy, stem, sem_variant)
+        validate_execution_rows(
+            row.get("abi_results"),
+            required_abi_ids(abi_variant),
+            authority["by_id"],
+            f"EVIDENCE-ABI:{row['policy']}/{row['language']}/{stem}")
     for row in data["implementations"]:
         path = ROOT / row["source_path"]
         if not path.exists(): fail(f"EVIDENCE-SOURCE-MISSING:{row['source_path']}")
@@ -1409,6 +1582,23 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots,
     root = accepted_roots[key]
     if evidence.get("source_root") != root.get("source_root") or evidence.get("policy_root") != root.get("policy_root") or evidence.get("vector_root") != root.get("vector_root"): return ("L0", "root mismatch")
     if evidence.get("review_verdict") != "PASS" or evidence.get("reviewer") in {None, "worker", "self"}: return ("L0", "independent review missing")
+    checker_root = current_semantic_root()
+    if root.get("semantic_root") != checker_root:
+        return ("L0", "semantic review root stale")
+    if not root.get("semantic_execution_root"):
+        return ("L0", "semantic execution review missing")
+    if not root.get("abi_execution_root"):
+        return ("L0", "abi execution review missing")
+    sem_rows = evidence.get("semantic_results")
+    abi_rows_ev = evidence.get("abi_results")
+    if isinstance(sem_rows, list):
+        expected_sem_exec = execution_results_root("cabol.family.semantic-execution", sem_rows)
+        if root.get("semantic_execution_root") != expected_sem_exec:
+            return ("L0", "semantic execution review stale")
+    if isinstance(abi_rows_ev, list):
+        expected_abi_exec = execution_results_root("cabol.family.abi-execution", abi_rows_ev)
+        if root.get("abi_execution_root") != expected_abi_exec:
+            return ("L0", "abi execution review stale")
     if evidence.get("source_bytes") != validated_sources: return ("L1", "source review only")
     if not evidence.get("parser_located") or not evidence.get("checker_located") or not evidence.get("artifact_digest"): return ("L1", "L2 facts missing")
     if evidence.get("artifact_digest") != root.get("artifact_digest"): return ("L1", "artifact mismatch")
@@ -1417,18 +1607,29 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots,
     if any(item.get("artifact_digest") != evidence["artifact_digest"] for item in results): return ("L2", "artifact drift")
     if any(item.get("observed") != item.get("expected") for item in results): return ("L2", "outcome mismatch")
     if evidence.get("adapter_root") != root.get("adapter_root"): return ("L2", "adapter mismatch")
+    checker_root = current_semantic_root()
+    if not evidence.get("semantic_root"):
+        return ("L2", "semantic root missing")
+    if evidence.get("semantic_root") != checker_root:
+        return ("L2", "semantic root mismatch")
+    authority = frozen_authority()
     policy = implementation.get("policy")
     sem = evidence.get("semantic_results")
     if not isinstance(sem, list):
         return ("L2", "semantic execution missing")
     required_sem = required_semantic_ids(policy, semantic_variant)
-    present_sem = {item.get("id") for item in sem}
-    if present_sem != required_sem:
+    present_sem = [item.get("id") for item in sem]
+    if len(present_sem) != len(set(present_sem)):
+        return ("L2", "semantic case duplicate id")
+    if set(present_sem) != required_sem:
         return ("L2", "semantic case set incomplete")
     expectations = expected_semantic_outcomes()
     for item in sem:
         if item.get("artifact_digest") != evidence["artifact_digest"]:
             return ("L2", "semantic artifact drift")
+        auth = authority["by_id"].get(item["id"])
+        if auth is None or item.get("input_sha256") != auth["input_sha256"]:
+            return ("L2", f"semantic input hash mismatch ({item.get('id')})")
         expected = expectations.get(item["id"])
         observed = "success-unit" if item.get("observed") else "validator-failure"
         if expected is None or observed != expected:
@@ -1439,18 +1640,19 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots,
     if not isinstance(abi, list):
         return ("L2", "abi execution missing")
     required_abi = required_abi_ids(declared_variant)
-    present_abi = {item.get("id") for item in abi}
-    if present_abi != required_abi:
+    present_abi = [item.get("id") for item in abi]
+    if len(present_abi) != len(set(present_abi)):
+        return ("L2", "abi case duplicate id")
+    if set(present_abi) != required_abi:
         return ("L2", "abi case set incomplete")
     for item in abi:
         if item.get("artifact_digest") != evidence["artifact_digest"]:
             return ("L2", "abi artifact drift")
+        auth = authority["by_id"].get(item["id"])
+        if auth is None or item.get("input_sha256") != auth["input_sha256"]:
+            return ("L2", f"abi input hash mismatch ({item.get('id')})")
         if item.get("observed") is not False:
             return ("L2", f"abi outcome mismatch ({item.get('id')})")
-    if evidence.get("semantic_root") and FROZEN_CASES.exists():
-        frozen = loads_strict_json(FROZEN_CASES.read_text(), "FROZEN")
-        if frozen.get("semantic_root") != evidence.get("semantic_root"):
-            return ("L2", "semantic root mismatch")
     blocker = frozen_policy_blocker(
         policy, implementation.get("language"), implementation.get("variant"))
     if blocker:
@@ -1470,7 +1672,9 @@ def check_inventory(manifest, tracked):
 
 def audit():
     try:
-        manifest = json.loads(MANIFEST.read_text()); check_manifest_shape(manifest); tracked = tracked_files(); check_inventory(manifest, tracked); check_semantics(manifest); check_review_ledger_overlay(manifest)
+        manifest = load_manifest(); check_manifest_shape(manifest); tracked = tracked_files(); check_inventory(manifest, tracked); check_semantics(manifest); check_review_ledger_overlay(manifest)
+        if EVIDENCE.exists():
+            validate_frozen_cases_file()
         if manifest.get("karda_boundary") != {"public_parser_accepts_table_syntax": False, "claim": "retired in R5; public route rejects the tabular dialect with KARD-E1008"}: fail("KARDA-BOUNDARY")
         print("family contract coverage audit: PASS")
         assertion = manifest["inventory_assertion"]
@@ -1494,7 +1698,7 @@ def completeness():
     # The census is complete only when every declared implementation reaches
     # L4 (reviewed AND published). Anything below that is reported honestly
     # from the recorded evidence instead of a pinned constant.
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = load_manifest()
     rows, _ = promotion_rows(manifest)
     counts = {}
     for row in rows:
@@ -1523,9 +1727,11 @@ def generated_block(manifest):
         for level in LEVEL_ORDER if level in promotion_dist)
     qualification = (
         "- Qualification boundary: declared implementation levels are "
-        f"evidence-derived ({promotion_summary}). Independent source review, "
-        "compilation, artifact, and vector facts are recorded. L4 remains "
-        "blocked on validated publication facts."
+        f"evidence-derived ({promotion_summary}). Independent review must "
+        "bind semantic_root, semantic_execution_root, and abi_execution_root "
+        "before any cell may reach L3; publication facts remain absent until "
+        "exact public-route D1/D2/D3 evidence is rebuilt and independently "
+        "reviewed."
         if promotion else
         "- Qualification boundary: no declared implementation evidence is "
         "recorded."
@@ -1602,17 +1808,17 @@ def promotion_text(manifest):
 
 def report_text(manifest):
     assertion = manifest["inventory_assertion"]
-    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest), "", "## Inventory", "", f"- Shared corpus (canonical family ports + cross-language shared examples): PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']}. These must be equal; the checker fails on drift.", f"- Language showcases (native demos, legitimately unequal): PasCard {assertion['showcase_by_language']['PasCard']}, AdaBasic {assertion['showcase_by_language']['AdaBasic']}, Karda {assertion['showcase_by_language']['Karda']}, CardaLog {assertion['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {assertion['frontend_total']}.", f"- CABOL references: {assertion['cabol_total']}; Aiken references: {assertion['aiken_total']}; total source rows: {assertion['source_total']}.", f"- Equality groups: {assertion['equality_group_total']}; implementations: {assertion['implementation_total']}; cells: {assertion['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route -- library and CLI -- rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 has a canonical Karda source again: a 0-of-1 threshold written as immutable array bindings, signer projection/membership, integer conversion, reduction, and `count >= 0`. It is purpose-gated and performs a real on-chain decision.", "", "## Declared cells", "", *promotion_text(manifest), ""])
+    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest), "", "## Inventory", "", f"- Shared corpus (canonical family ports + cross-language shared examples): PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']}. These must be equal; the checker fails on drift.", f"- Language showcases (native demos, legitimately unequal): PasCard {assertion['showcase_by_language']['PasCard']}, AdaBasic {assertion['showcase_by_language']['AdaBasic']}, Karda {assertion['showcase_by_language']['Karda']}, CardaLog {assertion['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {assertion['frontend_total']}.", f"- CABOL references: {assertion['cabol_total']}; Aiken references: {assertion['aiken_total']}; total source rows: {assertion['source_total']}.", f"- Equality groups: {assertion['equality_group_total']}; implementations: {assertion['implementation_total']}; cells: {assertion['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route — library and CLI — rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 uses the enrolled unconditional always-accept route (`require_always_accept`); it must accept materially different valid Spending contexts and reject malformed and wrong-purpose inputs through the shared ABI boundary.", "", "## Declared cells", "", *promotion_text(manifest), ""])
 
 
 def generate():
-    manifest = json.loads(MANIFEST.read_text()); check_manifest_shape(manifest); check_manual_hashes(); REPORT.write_text(report_text(manifest)); block = generated_block(manifest)
+    manifest = load_manifest(); check_manifest_shape(manifest); check_manual_hashes(); REPORT.write_text(report_text(manifest)); block = generated_block(manifest)
     for path in DOCS: replace_block(path, block)
     print("generated family contract coverage: PASS"); return 0
 
 
 def check_generated():
-    manifest = json.loads(MANIFEST.read_text()); expected = generated_block(manifest); check_manual_hashes()
+    manifest = load_manifest(); expected = generated_block(manifest); check_manual_hashes()
     if REPORT.read_text() != report_text(manifest): print("AUDIT-ERROR: GENERATED: primary report drift"); return 2
     for path in DOCS:
         text = path.read_text()
@@ -1654,30 +1860,43 @@ def self_test():
     }
     root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
             "artifact_digest": "a", "adapter_root": "d"}
+    authority = authority_frozen_cases()
     sem_ids = required_semantic_ids("FC07", "gift-simple")
     abi_ids = required_abi_ids("gift-simple")
     expectations = expected_semantic_outcomes()
+    semantic_results = [
+        {"id": sid,
+         "observed": expectations[sid] == "success-unit",
+         "artifact_digest": "a",
+         "input_sha256": authority["by_id"][sid]["input_sha256"]}
+        for sid in sem_ids]
+    abi_results = [
+        {"id": aid, "observed": False,
+         "artifact_digest": "a",
+         "input_sha256": authority["by_id"][aid]["input_sha256"]}
+        for aid in abi_ids]
+    checker_root = current_semantic_root()
+    signed_root = dict(root,
+                       semantic_root=checker_root,
+                       semantic_execution_root=execution_results_root(
+                           "cabol.family.semantic-execution", semantic_results),
+                       abi_execution_root=execution_results_root(
+                           "cabol.family.abi-execution", abi_results))
     evidence = {"source_root": "s", "policy_root": "p", "vector_root": "v",
+                "semantic_root": checker_root,
                 "review_verdict": "PASS", "reviewer": "independent",
                 "source_bytes": [], "parser_located": True,
                 "checker_located": True, "artifact_digest": "a",
                 "adapter_root": "d",
                 "results": [{"id": "signed-late-paid", "observed": True,
                              "expected": True, "artifact_digest": "a"}],
-                "semantic_results": [
-                    {"id": sid,
-                     "observed": expectations[sid] == "success-unit",
-                     "artifact_digest": "a", "input_sha256": "0" * 64}
-                    for sid in sem_ids],
-                "abi_results": [
-                    {"id": aid, "observed": False,
-                     "artifact_digest": "a", "input_sha256": "0" * 64}
-                    for aid in abi_ids],
+                "semantic_results": semantic_results,
+                "abi_results": abi_results,
                 "l4_facts": synthetic}
     level, reason = derive_level(
         {"policy": "FC07", "language": "PasCard", "variant": "port"},
         [], evidence,
-        {("FC07", "PasCard", "port"): root},
+        {("FC07", "PasCard", "port"): signed_root},
         [{"id": "signed-late-paid"}],
         declared_variant="gift-simple",
         semantic_variant="gift-simple")
@@ -1691,17 +1910,29 @@ def self_test():
                                   {"new": 2})
     assert merged == {"reviewer": "x", "l4_facts": {"new": 2}}
     assert merge_l4_facts_field(merged, {"new": 2}) == merged
+    self_test_frozen_trust()
     self_test_semantic_mutants()
     self_test_promotion()
     print("family contract coverage self-tests: PASS"); return 0
 
 
+def self_test_frozen_trust():
+    validate_frozen_cases_file()
+    bad = loads_strict_json(FROZEN_CASES.read_text(), "FROZEN")
+    bad["semantic_root"] = "0" * 64
+    try:
+        validate_frozen_cases(bad)
+        raise AssertionError("semantic root mutant must fail")
+    except ValueError as error:
+        assert "FROZEN-SEMANTIC-ROOT" in str(error)
+
+
 def self_test_semantic_mutants():
     """Killed mutants must hit distinct semantic/ABI conjuncts, not a substring."""
+    authority = authority_frozen_cases()
     root = {"source_root": "s", "policy_root": "p", "vector_root": "v",
             "artifact_digest": "a", "adapter_root": "d"}
     implementation = {"policy": "FC00", "language": "Karda", "variant": "always-accept"}
-    accepted = {("FC00", "Karda", "always-accept"): root}
     vectors = [{"id": "signed-late-paid", "observed": True,
                 "expected": True, "artifact_digest": "a"}]
     required = [{"id": "signed-late-paid"}]
@@ -1710,12 +1941,30 @@ def self_test_semantic_mutants():
     expectations = expected_semantic_outcomes()
     semantic = [{"id": sid,
                  "observed": expectations[sid] == "success-unit",
-                 "artifact_digest": "a", "input_sha256": "0" * 64}
+                 "artifact_digest": "a",
+                 "input_sha256": authority["by_id"][sid]["input_sha256"]}
                 for sid in sem_ids]
     abi = [{"id": aid, "observed": False,
-            "artifact_digest": "a", "input_sha256": "0" * 64}
+            "artifact_digest": "a",
+            "input_sha256": authority["by_id"][aid]["input_sha256"]}
            for aid in abi_ids]
+    checker_root = current_semantic_root()
+    signed_root = dict(root,
+                       semantic_root=checker_root,
+                       semantic_execution_root=execution_results_root(
+                           "cabol.family.semantic-execution", semantic),
+                       abi_execution_root=execution_results_root(
+                           "cabol.family.abi-execution", abi))
+    signed_empty = dict(root,
+                        semantic_root=checker_root,
+                        semantic_execution_root=execution_results_root(
+                            "cabol.family.semantic-execution", []),
+                        abi_execution_root=execution_results_root(
+                            "cabol.family.abi-execution", []))
+    accepted = {("FC00", "Karda", "always-accept"): signed_root}
+    accepted_empty = {("FC00", "Karda", "always-accept"): signed_empty}
     base = {"source_root": "s", "policy_root": "p", "vector_root": "v",
+            "semantic_root": checker_root,
             "review_verdict": "PASS", "reviewer": "independent", "source_bytes": [],
             "parser_located": True, "checker_located": True, "artifact_digest": "a",
             "adapter_root": "d", "results": vectors, "l4_facts": None}
@@ -1725,13 +1974,20 @@ def self_test_semantic_mutants():
     assert (level, reason) == ("L2", "semantic execution missing")
     level, reason = derive_level(
         implementation, [], dict(base, semantic_results=[], abi_results=[]),
-        accepted, required,
+        accepted_empty, required,
         declared_variant="always-accept", semantic_variant="always-accept")
     assert (level, reason) == ("L2", "semantic case set incomplete")
     wrong = [dict(semantic[0], observed=not semantic[0]["observed"])] + semantic[1:]
+    signed_wrong = dict(root,
+                        semantic_root=checker_root,
+                        semantic_execution_root=execution_results_root(
+                            "cabol.family.semantic-execution", wrong),
+                        abi_execution_root=execution_results_root(
+                            "cabol.family.abi-execution", abi))
+    accepted_wrong = {("FC00", "Karda", "always-accept"): signed_wrong}
     level, reason = derive_level(
         implementation, [], dict(base, semantic_results=wrong, abi_results=abi),
-        accepted, required,
+        accepted_wrong, required,
         declared_variant="always-accept", semantic_variant="always-accept")
     assert level == "L2" and reason.startswith("semantic outcome mismatch (")
 
@@ -1752,7 +2008,7 @@ def self_test_promotion():
     could certify its own output, which is the single thing the ladder exists
     to prevent."""
     global load_accepted_roots
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = load_manifest()
     evidence = load_evidence()
     if evidence is None:
         return
@@ -1771,7 +2027,7 @@ def self_test_promotion():
         assert rows, "promotion produced no rows"
         levels = {row[4] for row in rows}
         assert "L4" not in levels, "publication facts must not promote without trusted provenance"
-        assert levels <= {"L2", "L3"}, f"signed review without publication facts: {levels}"
+        assert levels <= {"L0", "L2", "L3"}, f"signed review without publication facts: {levels}"
         karda_fc00 = next(row for row in rows
                           if row[0] == "FC00" and row[1] == "Karda")
         assert karda_fc00[4] in {"L0", "L2", "L3"}, "Karda FC00 must not self-promote to L4"
@@ -1779,6 +2035,7 @@ def self_test_promotion():
         assert fc05 and all(row[4] in {"L0", "L2", "L3"} for row in fc05), "FC05 must stay below L4"
         fc06 = [row for row in rows if row[0] == "FC06"]
         assert fc06 and all(row[4] in {"L0", "L2", "L3"} for row in fc06), "FC06 must stay below L4"
+        assert any(row[4] == "L0" for row in rows), "stale reviews must demote at least one row"
         load_accepted_roots = lambda: unsigned
         rows, _ = promotion_rows(manifest)
         assert {row[4] for row in rows} == {"L0"}, "self-review must not promote"

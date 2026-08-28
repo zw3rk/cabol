@@ -8,13 +8,13 @@
     [
       "FC00",
       "PasCard",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC00",
       "AdaBasic",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -26,103 +26,103 @@
     [
       "FC00",
       "CardaLog",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC01",
       "PasCard",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC01",
       "AdaBasic",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC01",
       "Karda",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC01",
       "CardaLog",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC02",
       "PasCard",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC02",
       "AdaBasic",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC02",
       "Karda",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC02",
       "CardaLog",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC03",
       "PasCard",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC03",
       "AdaBasic",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC03",
       "Karda",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC03",
       "CardaLog",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC04",
       "PasCard",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC04",
       "AdaBasic",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC04",
       "Karda",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC04",
       "CardaLog",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -152,7 +152,7 @@
     [
       "FC06",
       "PasCard",
-      "L2",
+      "L0",
       "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
@@ -176,25 +176,25 @@
     [
       "FC07",
       "PasCard",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC07",
       "AdaBasic",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC07",
       "Karda",
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
       "FC07",
       "CardaLog",
-      "L2",
+      "L0",
       "publication facts missing"
     ]
   ],
@@ -256,7 +256,7 @@
       [
         "source-025"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -266,7 +266,7 @@
       [
         "source-022"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -284,7 +284,7 @@
       [
         "source-023"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -296,7 +296,7 @@
         "source-037",
         "source-038"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -308,7 +308,7 @@
         "source-037",
         "source-038"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -320,7 +320,7 @@
         "source-028",
         "source-029"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -332,7 +332,7 @@
         "source-028",
         "source-029"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -340,7 +340,7 @@
       "Karda",
       "claim",
       [],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -348,7 +348,7 @@
       "Karda",
       "refund",
       [],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -360,7 +360,7 @@
         "source-031",
         "source-032"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -372,7 +372,7 @@
         "source-031",
         "source-032"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -382,7 +382,7 @@
       [
         "source-043"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -392,7 +392,7 @@
       [
         "source-040"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -400,7 +400,7 @@
       "Karda",
       "hello-owner",
       [],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -410,7 +410,7 @@
       [
         "source-041"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -420,7 +420,7 @@
       [
         "source-048"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -430,7 +430,7 @@
       [
         "source-045"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -440,7 +440,7 @@
       [
         "source-047"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -450,7 +450,7 @@
       [
         "source-046"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -458,7 +458,7 @@
       "PasCard",
       "nft-mint-one-shot",
       [],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -466,7 +466,7 @@
       "AdaBasic",
       "nft-mint-one-shot",
       [],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -474,7 +474,7 @@
       "Karda",
       "nft-mint-one-shot",
       [],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -482,7 +482,7 @@
       "CardaLog",
       "nft-mint-one-shot",
       [],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -531,7 +531,7 @@
       "PasCard",
       "htlc-hashlock",
       [],
-      "L2",
+      "L0",
       "frozen FC06 requires claim and refund paths with action dispatch"
     ],
     [
@@ -565,7 +565,7 @@
       [
         "source-064"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -575,7 +575,7 @@
       [
         "source-061"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -583,7 +583,7 @@
       "Karda",
       "gift-simple",
       [],
-      "L2",
+      "L0",
       "publication facts missing"
     ],
     [
@@ -593,7 +593,7 @@
       [
         "source-062"
       ],
-      "L2",
+      "L0",
       "publication facts missing"
     ]
   ],

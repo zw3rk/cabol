@@ -142,7 +142,7 @@ Status markers:
   `10f9f22ff`; AdaBasic `1a9d4310`/`f168619a` in ancestry; portfolio 27/27 all
   lanes; GLM logs `/tmp/glm-postl4-*`.
 
-- [~] **FL-W-1-07 — Bind complete frozen vectors to executed FE outcomes**
+- [x] **FL-W-1-07 — Bind complete frozen vectors to executed FE outcomes**
   **Owner:** controller harness + FE lanes for missing routes
   **Finding:** FL-C02
   **Work:** Execute every applicable one of the 76 semantic and 54 ABI cases
@@ -154,15 +154,17 @@ Status markers:
   and invalid-action mutants fail at the implementation boundary. Every
   expected result is joined only after execution.
   **Breaks:** incomplete vector tables and synthetic observations are invalid.
-  **Evidence (pending commit):** `frozen_semantic_cases.json` export;
-  `family_frozen_data.ml` + `emit_cell_evidence` execute 76+54 cases per stem
-  with census-owned join; per-stem `semantic_variant_for` scoping; manifest
-  synced to `L0=8,L2=28,L3=0`; stale review roots pruned (4 entries); gates
-  `--audit`/`--self-test` PASS, `--completeness` →
-  `EXPECTED-INCOMPLETE: L0=8,L1=0,L2=28,L3=0,L4=0`. Remaining L2 blockers are
-  honest FE semantic/ABI gaps (FC01–FC07 accept cases, FC00 malformed ABI) and
-  L0 review gaps on FC05/FC06 dispatch stems — FE lane work, not harness
-  relabelling.
+  **Evidence (Step 3 trust boundary):** `load_evidence` independently validates
+  `frozen_semantic_cases.json` (76+54 IDs, policy/variant, canonical input,
+  recomputed `input_sha256`, checker `semantic_root`); `derive_level` binds
+  `semantic_root`, per-row `input_sha256`, and review
+  `semantic_execution_root`/`abi_execution_root`; stale ox-alpha reviews demote
+  to L0 (no self-sign); strict JSON duplicate-key gate in
+  `family_strict_json.ml` + unit tests; manifest synced to honest
+  `L0=36,L1=0,L2=0,L3=0,L4=0`; gates `--audit`/`--self-test`/28 unit tests PASS,
+  `--completeness` → `EXPECTED-INCOMPLETE: L0=36,…,L4=0`. Recorded FE gaps
+  (FC01/FC02/FC07 semantic accepts; FC00 malformed ABI fail-open on all four
+  languages) remain visible — Step 4 lane dispatch, not harness relabelling.
 
 - [x] **FL-W-1-08 — Repair FC00 qualification**
   **Owner:** Karda lane; controller reviews/integrates
