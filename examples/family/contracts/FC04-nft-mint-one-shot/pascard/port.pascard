@@ -2,7 +2,7 @@ program FamilyOneShotMint;
 params Context
 purpose minting
 begin
-  require Context.Tx.AuthoritySpent(auth-tx, 1);
+  require Context.Tx.AuthoritySpent("1111111111111111111111111111111111111111111111111111111111111111", 0);
   require Context.Tx.MintsExactlyOne();
   accept
 end.
