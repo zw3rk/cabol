@@ -462,6 +462,12 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   the source declares. PasCard's approved typed `PaymentKeyHash` constant is
   the first additive binding step; a family-wide unknown-identifier semantic
   change remains approval-gated.
+  **Status 2026-08-29:** the isolated PasCard implementation now has correct
+  scalar/set values and runtime behavior, but the second GPT-5.6-sol xhigh
+  review rejected `966dc018c..099370c02`. Paid-beneficiary and scalar-set
+  member source-map sites still lose their exact use spans, and three required
+  initializer negatives are not retained. The range remains unintegrated;
+  see `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic

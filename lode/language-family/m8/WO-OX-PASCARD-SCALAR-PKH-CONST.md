@@ -137,3 +137,30 @@ The review otherwise confirmed that the focused 18 tests, the 9 FC05/FC06
 tests, full PasCard gate, and 27-case family portfolio are green; ACL and
 trailer rules are clean. Those green gates do not override the semantic
 blockers above.
+
+## Independent-review rejection after the first repair
+
+GPT-5.6-sol xhigh rejected `966dc018c..099370c02` on 2026-08-29. The second
+verbatim review is appended to the same durable review record. Do not merge
+that range unchanged. Continue it with one focused red commit and one focused
+green commit that close these remaining defects:
+
+1. Carry exact use spans for every decoded `PaymentKeyHash` operand, not only
+   signer operands. FC01 `paid.filter` must map to the beneficiary token. FC05
+   `claim.paid.filter` must map to its beneficiary token. Whole-predicate spans
+   remain correct only for whole-clause loop sites.
+2. Change the typed set representation so each member retains its exact source
+   use span. `set(ben)` membership must map to the `ben` token, while its
+   signatory-list walk may continue to map to the enclosing requirement.
+3. Add committed negative tests for a typed `PaymentKeyHash` scalar initialized
+   with an integer, initialized with a Boolean, and followed by extra tokens.
+   Assert the current exact located diagnostics and no artifact.
+4. Replace the two tests that currently pin whole-predicate paid-filter sites
+   with exact beneficiary-token locations. Add a retained FC03 scalar-set map
+   probe that distinguishes the member token from the declaration span.
+
+The second review confirmed that FC05 runtime semantics, scalar/set value
+equality, duplicate and related evidence, formatter behavior, source
+sensitivity, rename and unused-constant invariance, malformed-context behavior,
+ACL, trailers, and all requested gates are otherwise correct. Preserve those
+properties.
