@@ -173,3 +173,48 @@ The final invariant is stronger than an H11-code filter: positive recursion
 and planner-cycle errors must dominate every retained public compile route.
 Every public refusal must have empty success stdout and leave all requested
 artifacts absent.
+
+## Independent-review rejection of the third implementation
+
+A third fresh GPT-5.6-sol xhigh review rejected the full
+`b2c6ec6ca..5a9c8f31c` range on 2026-08-29. Do not merge that range unchanged.
+The historical recursion miscompiles are repaired, but the public fallback
+still accepts non-exact programs and can emit UPLC that ignores source
+statements. The full review is preserved verbatim in
+`lode/critical-review/ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
+
+Commit new failing tests before the next implementation repair. Retain these
+requirements:
+
+1. Validate the complete checked statement inventory. An exact supported
+   custodian source followed by `?- custodian(cust).` must not compile. A
+   canonical FC05 dispatch source followed by an unrelated `ghost`
+   declaration must not compile. Cover extra declarations, facts, rules, and
+   queries for every retained family recognizer. Do not silently filter an
+   unconsumed `Checked.statement_form`.
+2. Validate exact declaration semantics, not only predicate-name sets. Modes,
+   argument types and arity, determinism, and multiplicity must match the
+   residual program that will be emitted. The review's noncanonical
+   `tx_output(... ) is semidet` paid-sum program must not compile.
+3. Narrow the bounded-auth recursion exemption to a candidate that has passed
+   the complete exact bounded-auth semantic shape. A derived rule containing
+   an additional self-call such as `eligible(Other)` must retain
+   `CLOG-E2815`; it must not become a specialization miss.
+4. A successful fallback artifact must contain a valid, decodable Source Map
+   v3 with the actual input source and meaningful semantic locations. Empty
+   string/default map substitution is a compiler failure, not success. The
+   hostile-filename regression must decode and validate both maps, not only
+   compare empty strings.
+5. Preserve diagnostics as structured values across the Surface/family
+   boundary. `--family-diagnostic` must emit schema, actual code, source path,
+   phase/stage, complete span, notes, and related evidence where applicable.
+   It must not collapse an actual family error such as `CLOG-E2780` into
+   human-only `CLOG-SURFACE` at a different span. Tests must assert every
+   required JSON field rather than ignore the residual object.
+6. For each negative public compile probe, assert nonzero exit, empty success
+   stdout, no success stamp, and absence of every requested UPLC/map/Flat/CBOR
+   artifact. Keep the two already repaired historical miscompile regressions.
+
+The next review range starts at `5a9c8f31c`. Request another fresh cleared
+review only after the new RED and GREEN commits and every focused/full gate
+pass.

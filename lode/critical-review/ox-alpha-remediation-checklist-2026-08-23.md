@@ -773,21 +773,21 @@ is not closure until the complete governing requirement audit passes.
   reviewer work.
 - [ ] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
   cyclic terms, and unbounded DFS are architecturally excluded, but the
-  retained repair is not yet safe. Two GPT-5.6-sol xhigh reviews rejected the
-  isolated `cabol-cardalog-ox-h11` branch. The second review of
-  `b2c6ec6ca..299b75b49` proved a semantic miscompile: `check` rejects a
-  recursive typed program, while `compile` falls through to the loose
-  custodian recognizer, returns `stamp=[RESIDUAL-SC] ok`, and writes UPLC plus
-  a map that discards the recursive and negated source semantics. A negative
-  self-cycle likewise returns `CLOG-E2201` from `check` but compiles. Public
-  `--family-diagnostic` is empty for H11 failures because the CLI reruns an
-  unrelated surface compiler and converts the exception to `[]`. Keep this
-  row open until typed ownership/errors dominate every fallback, the CLI
-  retains structured code/phase/full span/notes/related evidence, all public
-  failures have empty success output and no artifacts, and a fresh cleared
-  review approves the result. The exact counterexamples and repair invariant
-  are frozen in `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`; the second review is
-  preserved verbatim in
+  retained repair is not yet safe. Three GPT-5.6-sol xhigh reviews rejected
+  the isolated `cabol-cardalog-ox-h11` branch. The third review of the full
+  `b2c6ec6ca..5a9c8f31c` range confirms the two historical recursion
+  miscompiles are fixed, but proves that fallback can still ignore a legal
+  source query, an extra FC05 declaration, and noncanonical declaration
+  semantics. Successful fallback also emits an empty map; the recursion
+  exemption remains too broad; machine diagnostics omit path/phase/notes and
+  collapse Surface errors to human-only `CLOG-SURFACE`. Keep this row open
+  until every recognizer validates the exact whole checked program and
+  declaration signatures, recursion dominates before specialization,
+  successful artifacts carry valid semantic Source Map v3 output, structured
+  diagnostics survive every boundary, all public failures have empty success
+  output and no artifacts, and a fresh cleared review approves the result.
+  The exact counterexamples and repair invariant are frozen in
+  `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`; all review verdicts are preserved in
   `ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with

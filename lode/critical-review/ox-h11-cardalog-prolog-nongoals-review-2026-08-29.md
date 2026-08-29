@@ -158,3 +158,106 @@ empty
 Reviewed range: `b2c6ec6ca..299b75b49`, six commits.
 
 Minimal repair invariant: once the typed route owns a source and returns a checked, planner, or bounded-auth error, public compile must never pass that source to a recognizer that can ignore rejected statements. Preserve a structured error value containing at least phase, code, span, and message until the CLI boundary. Any fallback recognizer must validate the whole checked program. Positive recursion and planner-cycle errors must dominate all retained compile routes and guarantee empty stdout plus no artifacts.
+
+---
+
+## Third cleared review — full repaired range
+
+**Reviewed range:** `b2c6ec6ca..5a9c8f31c`
+**Verdict:** **REJECT**
+
+The response below is preserved verbatim.
+
+---
+
+REJECT
+
+1. Critical — fallback still compiles a non-exact whole program and discards a legal query.
+
+   `Bounded_auth_plan` classifies source queries as specialization `CLOG-LC2-E-SHAPE` ([bounded_auth_plan.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/bounded_auth_plan.ml:469)). The public compile route then permits Surface fallback for every specialization failure ([cardalog_tooling.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_tooling.ml:1463)). Family recognizers omit `Checked.Query` from their program inventory ([family_ports.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:69), [fc05_dispatch_family.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/fc05_dispatch_family.ml:64)).
+
+   This exact custodian program plus `?- custodian(cust).` compiled successfully:
+
+   ```text
+   exit=0
+   stdout=stamp=[RESIDUAL-SC] ok
+   uplc_bytes=2961
+   map_bytes=1
+   ```
+
+   A canonical FC05 dispatch program plus an unrelated `pred ghost(integer::in) is semidet.` also compiled successfully. This repeats the prior unsafe pattern: one route rejects a source statement, then a looser recognizer ignores it and emits unrelated UPLC.
+
+2. High — successful fallback source maps are empty.
+
+   `compile_surface` substitutes `""` when the outcome has no V3 source map ([cardalog_tooling.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_tooling.ml:1429)). The valid hostile-filename fallback test only compares both maps for equality; it does not decode them or require semantic locations ([test_ox_h11_prolog_nongoals.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/test/cardalog/test_ox_h11_prolog_nongoals.ml:609)).
+
+   The exact valid custodian fallback produced a 2,961-byte UPLC file and a one-byte `.map` containing only the writer’s newline. Thus both hostile filenames use the same route, but neither has a valid source map.
+
+3. High — generic family recognizers do not validate declaration semantics.
+
+   `residual_program_ok` compares only unique declaration names, fact predicate names, rule count, and body slots ([family_ports.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:143), [family_ports.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:262)). It does not validate modes, determinism, multiplicity, or complete statement inventory.
+
+   This noncanonical program compiled with exit 0 and a residual stamp:
+
+   ```prolog
+   pred tx_output(payment_key_hash::out, integer::out) is semidet.
+   pred shared_paid_to(integer::out) is semidet.
+   shared_paid_to(Paid) :-
+     sum(tx_output(ben, Amount), Amount, Paid), Paid >= 40.
+   ```
+
+   The recognizer therefore duplicates external/planner semantics without enforcing the declaration contract it lowers.
+
+4. High — the recursion exemption remains broader than the exact bounded-auth family.
+
+   `auth_rule_family` removes positive goals whose predicate equals the derived head while computing the allow set ([bounded_auth_plan.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/bounded_auth_plan.ml:334)). `build_authoritative` then exempts recursion on every returned family name ([bounded_auth_plan.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/bounded_auth_plan.ml:394)).
+
+   A rule containing `eligible(Other)` plus the otherwise auth-shaped allow/signatory/deny goals returned `CLOG-LC2-E-SHAPE`, not `CLOG-E2815`. It did not emit an artifact in this probe, but positive recursion no longer dominates before specialization fallback as required.
+
+5. High — machine diagnostics do not meet the retained contract.
+
+   The changed adapter creates a phase note internally ([cardalog_tooling.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_tooling.ml:907)), but `--family-diagnostic` emits only schema, code, and span. Actual H11 output was:
+
+   ```json
+   {"schema":"cabol.family.diagnostic/v1","code":"CLOG-E2812","span":{"line_start":3,"column_start":9,"line_end":3,"column_end":15}}
+   ```
+
+   It has no path, stage/phase, notes, or related evidence. The test explicitly ignores `path` and the remaining JSON object rather than asserting those fields ([test_ox_h11_prolog_nongoals.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/test/cardalog/test_ox_h11_prolog_nongoals.ml:1058), [test_ox_h11_prolog_nongoals.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/test/cardalog/test_ox_h11_prolog_nongoals.ml:1091)).
+
+   Surface fallback failures are worse: diagnostics are formatted into strings ([cardalog_tooling.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_tooling.ml:1423)) and wrapped as `CLOG-SURFACE` ([cardalog_tooling.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_tooling.ml:1475)). An invalid FC06 hashlock under `--family-diagnostic` emitted a human `CLOG-SURFACE` diagnostic at the rule instead of machine JSON with the actual `CLOG-E2780` fact span.
+
+Verified repairs:
+
+- Both historical miscompiles now fail under `check` and `compile`, with empty stdout and no UPLC/map:
+
+  - Recursive custodian case: `CLOG-E2815`.
+  - Negative self-cycle: `CLOG-E2201`.
+
+- Bare `=` remains `CLOG-LC2-E-PARSE`.
+- Checked errors do not reach an artifact route.
+- Requested term-identity guards are present for FC05, FC06, paid sum, signer count, and validity comparisons.
+- Key P0 tests predate fixes: `aaf551c6e` before `7c424ef2d`, `2b10ed672` before `9d462fb03`, and `26a2ea34c` before `5a9c8f31c`. The later co-landed hardening tests are meaningful, but miss the cases above.
+- All 17 changed paths are under `src/cardalog/**` or `test/cardalog/**`.
+- Eight commits have no attribution trailers.
+- Worktree is clean.
+
+Commands and outcomes:
+
+```text
+timeout 600 nix develop -c dune build @test/cardalog/ox-h11-prolog-nongoals --force
+exit 0 — 37 tests, OK
+
+timeout 1200 nix develop -c make test-cardalog
+exit 0 — 603 tests plus five examples, OK
+
+timeout 600 nix develop -c make test-family-native-identity
+exit 0 — 4 tests, OK
+
+git diff --check
+exit 0
+
+git status --short
+empty
+```
+
+Reviewed range: `b2c6ec6ca..5a9c8f31c`.
