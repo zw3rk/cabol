@@ -1,14 +1,18 @@
-(** OX-H11 — Prolog non-goal negatives.
+(** OX-H11 — Prolog non-goal negatives + review-repair characterizations.
 
     Cut, dynamic-database assert/retract, meta-call, and unbounded recursive
     public routes fail at the earliest correct phase with stable
     [CLOG-E281x] diagnostics. Ordinary declared relations named
-    [assertion], [assert], [retracted_value], or [callback_allowed] remain
-    legal and have no magic semantics.
+    [assertion], [assert], [call], [retracted_value], or [callback_allowed]
+    remain legal and have no magic semantics.
 
     Cyclic/self-containing [X = f(X)] is not given a dedicated H11 code:
     bare [=] stays the pre-existing located generic lex refusal pending the
-    OX-H05 equality freeze (approval-gated). *)
+    OX-H05 equality freeze (approval-gated).
+
+    Review repair (f3ff4345): typed fallback suppression, exact name+arity
+    classification, recursion refusal independent of unrelated
+    [tx_signatory], full public coverage, and exact structured diagnostics. *)
 
 open OUnit2
 open Cabol_cardalog
@@ -17,6 +21,7 @@ let cut_code = "CLOG-E2811"
 let dynamic_code = "CLOG-E2812"
 let meta_code = "CLOG-E2813"
 let unbounded_code = "CLOG-E2815"
+let undeclared_code = "CLOG-E2001"
 let generic_parse_code = "CLOG-LC2-E-PARSE"
 
 let project_root =
@@ -33,6 +38,13 @@ let cardalog_exe =
   Filename.concat project_root "_build/default/src/cardalog/cardalog_main.exe"
 
 type command_result = { stdout : string; stderr : string; status : int }
+
+type public_diagnostic = {
+  code : string;
+  path : string;
+  line : int;
+  column : int;
+}
 
 let read_all channel =
   let buffer = Buffer.create 1024 in
@@ -76,6 +88,19 @@ let with_temp_source ~prefix source f =
       write_file path source;
       f path)
 
+let with_named_temp_source ~basename source f =
+  let dir = Filename.temp_file "ox_h11_dir_" "" in
+  Sys.remove dir;
+  Unix.mkdir dir 0o700;
+  let path = Filename.concat dir basename in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove path with _ -> ());
+      try Unix.rmdir dir with _ -> ())
+    (fun () ->
+      write_file path source;
+      f path)
+
 let contains haystack needle =
   let n = String.length needle in
   let rec loop i =
@@ -84,11 +109,53 @@ let contains haystack needle =
   in
   n = 0 || loop 0
 
+(** Parse [cardalog check|compile: CODE: path:line:col-eline:ecol: message].
+    Path may contain spaces; it must not be matched by substring alone. *)
+let parse_public_diagnostic ~command stderr =
+  let prefix = Printf.sprintf "cardalog %s: " command in
+  let lines = String.split_on_char '\n' stderr in
+  let line =
+    List.find_opt (fun l -> contains l prefix) lines
+    |> Option.value ~default:stderr
+  in
+  let rest =
+    if String.length line >= String.length prefix
+       && String.sub line 0 (String.length prefix) = prefix
+    then String.sub line (String.length prefix)
+           (String.length line - String.length prefix)
+    else line
+  in
+  match String.index_opt rest ':' with
+  | None -> assert_failure ("missing diagnostic code: " ^ stderr)
+  | Some code_end ->
+      let code = String.sub rest 0 code_end in
+      let after_code =
+        let i = code_end + 1 in
+        if i < String.length rest && rest.[i] = ' ' then i + 1 else i
+      in
+      let span_and_msg = String.sub rest after_code (String.length rest - after_code) in
+      (* SPAN = path:line:col-eline:ecol — locate the terminal span marker. *)
+      let re =
+        Str.regexp {|:\([0-9]+\):\([0-9]+\)-\([0-9]+\):\([0-9]+\): |}
+      in
+      (try
+         let _ = Str.search_forward re span_and_msg 0 in
+         let path = String.sub span_and_msg 0 (Str.match_beginning ()) in
+         {
+           code;
+           path;
+           line = int_of_string (Str.matched_group 1 span_and_msg);
+           column = int_of_string (Str.matched_group 2 span_and_msg);
+         }
+       with Not_found ->
+         assert_failure
+           ("structured diagnostic span/fields missing: " ^ stderr))
+
 let assert_no_artifacts ~uplc ~map =
   assert_bool "no UPLC artifact on refusal" (not (Sys.file_exists uplc));
   assert_bool "no source-map artifact on refusal" (not (Sys.file_exists map))
 
-let assert_public_refusal ~code ~line source =
+let assert_public_refusal ~code ~line ~column source =
   with_temp_source ~prefix:"ox_h11_" source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
       let map = uplc ^ ".map" in
@@ -98,14 +165,11 @@ let assert_public_refusal ~code ~line source =
       let check = run_cli [ "check"; path ] in
       assert_bool "check exits nonzero" (check.status <> 0);
       assert_equal ~msg:"check stdout empty" "" check.stdout;
-      assert_bool ("check stderr carries " ^ code)
-        (contains check.stderr code);
-      assert_bool "check stderr carries source path"
-        (contains check.stderr path);
-      assert_bool "check stderr carries line"
-        (contains check.stderr (Printf.sprintf ":%d:" line)
-         || contains check.stderr (Printf.sprintf "line %d" line)
-         || contains check.stderr (string_of_int line));
+      let check_diag = parse_public_diagnostic ~command:"check" check.stderr in
+      assert_equal ~msg:"check diagnostic code" code check_diag.code;
+      assert_equal ~msg:"check diagnostic path" path check_diag.path;
+      assert_equal ~msg:"check diagnostic line" line check_diag.line;
+      assert_equal ~msg:"check diagnostic column" column check_diag.column;
       assert_bool "check has no fallback stamp"
         (not (contains check.stderr "stamp="));
       let compile =
@@ -113,10 +177,13 @@ let assert_public_refusal ~code ~line source =
       in
       assert_bool "compile exits nonzero" (compile.status <> 0);
       assert_equal ~msg:"compile stdout empty" "" compile.stdout;
-      assert_bool ("compile stderr carries " ^ code)
-        (contains compile.stderr code);
-      assert_bool "compile stderr carries source path"
-        (contains compile.stderr path);
+      let compile_diag =
+        parse_public_diagnostic ~command:"compile" compile.stderr
+      in
+      assert_equal ~msg:"compile diagnostic code" code compile_diag.code;
+      assert_equal ~msg:"compile diagnostic path" path compile_diag.path;
+      assert_equal ~msg:"compile diagnostic line" line compile_diag.line;
+      assert_equal ~msg:"compile diagnostic column" column compile_diag.column;
       assert_bool "compile has no fallback stamp"
         (not (contains compile.stderr "stamp="));
       assert_no_artifacts ~uplc ~map)
@@ -127,11 +194,9 @@ let assert_parse_code ~code ~line ~column source =
   | Error error ->
       assert_equal ~msg:"parse line" line error.span.start_pos.line;
       assert_equal ~msg:"parse column" column error.span.start_pos.column;
-      let classified = Nongoal.parse_code_from_message error.message in
-      assert_bool ("parse message classifies as " ^ code)
-        (classified = Some code
-        || contains error.message code
-        || contains (Syntax.format_error error) code)
+      assert_bool ("parse message is cut text for " ^ code)
+        (String.equal error.message Nongoal.cut_message
+        || contains error.message code)
 
 let assert_checked_code ~code ~line source =
   match Syntax.parse ~filename:"ox-h11.clog" source with
@@ -187,6 +252,16 @@ let call_source =
    pred ok(integer::in) is det.\n\
    ok(1) :- call(known(1)).\n"
 
+let call2_source =
+  "pred known(integer::in) is det.\n\
+   pred ok(integer::in) is det.\n\
+   ok(1) :- call(known(1), known(1)).\n"
+
+let assert2_source =
+  "pred known(integer::in) is det.\n\
+   pred ok(integer::in) is det.\n\
+   ok(1) :- assert(known(1), known(1)).\n"
+
 let assert_fact_source = "assert(known(1)).\n"
 
 (** Residual (WO): [X = f(X)] cannot get a dedicated cyclic-term diagnostic
@@ -202,11 +277,20 @@ let recursive_path_source =
    path(1).\n\
    path(X) :- path(X).\n"
 
+let recursive_path_with_signatory_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred path(integer::out) is nondet.\n\
+   path(1).\n\
+   path(X) :- path(X).\n"
+
 let legal_assertion_source =
   "pred assertion(integer::in) is det.\nassertion(1).\n"
 
 let legal_assert_source =
   "pred assert(integer::in) is det.\nassert(1).\n"
+
+let legal_call_source =
+  "pred call(integer::in) is det.\ncall(1).\n"
 
 let legal_retracted_source =
   "pred retracted_value(integer::in) is det.\nretracted_value(1).\n"
@@ -220,10 +304,23 @@ let legal_acyclic_source =
    edge(1, 2).\n\
    hop(X, Y) :- edge(X, Y).\n"
 
+let bounded_auth_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred allow_member(payment_key_hash::in) is semidet.\n\
+   pred blocked_member(payment_key_hash::in) is semidet.\n\
+   pred authorized_now(payment_key_hash::out) is semidet.\n\
+   allow_member(alice).\n\
+   allow_member(bob).\n\
+   allow_member(carol).\n\
+   blocked_member(bob).\n\
+   authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not \
+blocked_member(Key).\n"
+
 let test_cut_parse _ =
   assert_parse_code ~code:cut_code ~line:3 ~column:27 cut_source
 
-let test_cut_public _ = assert_public_refusal ~code:cut_code ~line:3 cut_source
+let test_cut_public _ =
+  assert_public_refusal ~code:cut_code ~line:3 ~column:27 cut_source
 
 let test_assert_goal_checked _ =
   assert_checked_code ~code:dynamic_code ~line:3 assert_goal_source
@@ -241,13 +338,46 @@ let test_assert_fact_checked _ =
   assert_checked_code ~code:dynamic_code ~line:1 assert_fact_source
 
 let test_assert_public _ =
-  assert_public_refusal ~code:dynamic_code ~line:3 assert_goal_source
+  assert_public_refusal ~code:dynamic_code ~line:3 ~column:10 assert_goal_source
+
+let test_asserta_public _ =
+  assert_public_refusal ~code:dynamic_code ~line:3 ~column:10 asserta_source
+
+let test_assertz_public _ =
+  assert_public_refusal ~code:dynamic_code ~line:3 ~column:10 assertz_source
+
+let test_retract_public _ =
+  assert_public_refusal ~code:dynamic_code ~line:3 ~column:10 retract_source
 
 let test_call_checked _ =
   assert_checked_code ~code:meta_code ~line:3 call_source
 
 let test_call_public _ =
-  assert_public_refusal ~code:meta_code ~line:3 call_source
+  assert_public_refusal ~code:meta_code ~line:3 ~column:10 call_source
+
+let test_call2_not_meta_call _ =
+  match Syntax.parse ~filename:"ox-h11.clog" call2_source with
+  | Error error -> assert_failure error.message
+  | Ok program -> (
+      match Checked.check_program program with
+      | Ok _ -> assert_failure "undeclared call/2 must not succeed"
+      | Error error ->
+          assert_equal ~msg:"call/2 is undeclared, not call/1 meta-call"
+            undeclared_code error.code;
+          assert_bool "must not claim CLOG-E2813 for call/2"
+            (error.code <> meta_code))
+
+let test_assert2_not_dynamic_db _ =
+  match Syntax.parse ~filename:"ox-h11.clog" assert2_source with
+  | Error error -> assert_failure error.message
+  | Ok program -> (
+      match Checked.check_program program with
+      | Ok _ -> assert_failure "undeclared assert/2 must not succeed"
+      | Error error ->
+          assert_equal ~msg:"assert/2 is undeclared, not assert/1 dynamic-db"
+            undeclared_code error.code;
+          assert_bool "must not claim CLOG-E2812 for assert/2"
+            (error.code <> dynamic_code))
 
 let test_cyclic_parse_generic _ =
   match Syntax.parse ~filename:"ox-h11.clog" cyclic_source with
@@ -262,10 +392,6 @@ let test_cyclic_parse_generic _ =
         (Nongoal.parse_code_from_message error.message)
 
 let test_cyclic_public_generic _ =
-  (* Check maps generic lex to CLOG-LC2-E-PARSE. Compile still falls through
-     to Surface for non-H11 prepare failures (preserves FC05 family-port
-     behavior); pin the same located `invalid character '='` text, not a
-     fabricated CLOG-E2814. *)
   with_temp_source ~prefix:"ox_h11_cyclic_" cyclic_source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
       let map = uplc ^ ".map" in
@@ -273,13 +399,14 @@ let test_cyclic_public_generic _ =
       let check = run_cli [ "check"; path ] in
       assert_bool "check exits nonzero" (check.status <> 0);
       assert_equal ~msg:"check stdout empty" "" check.stdout;
-      assert_bool "check carries CLOG-LC2-E-PARSE"
-        (contains check.stderr generic_parse_code);
+      let check_diag = parse_public_diagnostic ~command:"check" check.stderr in
+      assert_equal ~msg:"check generic parse code" generic_parse_code
+        check_diag.code;
+      assert_equal ~msg:"check path" path check_diag.path;
+      assert_equal ~msg:"check line" 3 check_diag.line;
+      assert_equal ~msg:"check column" 21 check_diag.column;
       assert_bool "check carries invalid character '='"
         (contains check.stderr "invalid character '='");
-      assert_bool "check carries source path" (contains check.stderr path);
-      assert_bool "check carries line"
-        (contains check.stderr (Printf.sprintf ":%d:" 3));
       assert_bool "check has no fallback stamp"
         (not (contains check.stderr "stamp="));
       let compile =
@@ -321,17 +448,21 @@ let test_recursive_path_plans_deferred _ =
               assert_equal Planner.Positive_recursion_deferred path.recursion))
 
 let test_recursive_path_public _ =
-  assert_public_refusal ~code:unbounded_code ~line:1 recursive_path_source
+  assert_public_refusal ~code:unbounded_code ~line:1 ~column:1
+    recursive_path_source
+
+let test_recursive_path_with_signatory_still_refused _ =
+  assert_public_refusal ~code:unbounded_code ~line:2 ~column:1
+    recursive_path_with_signatory_source
 
 let test_legal_assertion _ = assert_checked_ok legal_assertion_source
 let test_legal_assert_name _ = assert_checked_ok legal_assert_source
+let test_legal_call_name _ = assert_checked_ok legal_call_source
 let test_legal_retracted_value _ = assert_checked_ok legal_retracted_source
 let test_legal_callback_allowed _ = assert_checked_ok legal_callback_source
 let test_legal_acyclic_rule _ = assert_checked_ok legal_acyclic_source
 
 let test_legal_assert_has_no_magic _ =
-  (* Declared [assert/1] is an ordinary relation: facts type-check and are
-     not rewritten into dynamic-database operations. *)
   match Syntax.parse ~filename:"legal-assert.clog" legal_assert_source with
   | Error error -> assert_failure error.message
   | Ok program -> (
@@ -348,6 +479,79 @@ let test_legal_assert_has_no_magic _ =
           in
           assert_equal [ "assert" ] facts)
 
+let test_legal_call_has_no_magic _ =
+  match Syntax.parse ~filename:"legal-call.clog" legal_call_source with
+  | Error error -> assert_failure error.message
+  | Ok program -> (
+      match Checked.check_program program with
+      | Error error -> assert_failure (error.code ^ ": " ^ error.message)
+      | Ok checked ->
+          let facts =
+            List.filter_map
+              (fun (statement : Checked.statement) ->
+                match statement.form with
+                | Checked.Fact atom -> Some atom.predicate
+                | _ -> None)
+              checked
+          in
+          assert_equal [ "call" ] facts)
+
+let read_file path =
+  let channel = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr channel)
+    (fun () -> really_input_string channel (in_channel_length channel))
+
+let test_hostile_filename_same_compile_route _ =
+  (* Prepare fails with LC2-SIGNATORY for this source; compile must fall
+     through to Surface for both basenames. Scanning the formatted
+     diagnostic must not treat the basename [Prolog meta-call.clog] as a
+     CLOG-E2813 hit and suppress that fallback. *)
+  let compile_named basename =
+    with_named_temp_source ~basename legal_acyclic_source (fun path ->
+        let uplc = Filename.chop_extension path ^ ".uplc" in
+        let map = uplc ^ ".map" in
+        List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+        let result =
+          run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+        in
+        assert_bool (basename ^ " compile exits nonzero") (result.status <> 0);
+        assert_no_artifacts ~uplc ~map;
+        result.stderr)
+  in
+  let ctrl = compile_named "control.clog" in
+  let host = compile_named "Prolog meta-call.clog" in
+  assert_bool "hostile name must not invent E2813 from path text"
+    (not (contains host meta_code));
+  let surfaceish text =
+    contains text "typed Datalog" || contains text "surface"
+    || contains text "line-oriented"
+  in
+  assert_bool "control uses surface/family-port fallthrough"
+    (surfaceish ctrl);
+  assert_bool "hostile must use the same surface/family-port fallthrough"
+    (surfaceish host)
+
+let test_hostile_filename_success_same_uplc _ =
+  let compile_named basename =
+    with_named_temp_source ~basename bounded_auth_source (fun path ->
+        let uplc = Filename.chop_extension path ^ ".uplc" in
+        let map = uplc ^ ".map" in
+        List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+        let result =
+          run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+        in
+        assert_equal ~msg:(basename ^ " compile exit") 0 result.status;
+        assert_bool (basename ^ " wrote UPLC") (Sys.file_exists uplc);
+        let uplc_text = read_file uplc in
+        List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+        uplc_text)
+  in
+  let ctrl = compile_named "control.clog" in
+  let host = compile_named "Prolog meta-call.clog" in
+  assert_equal ~msg:"successful compile ignores hostile basename for UPLC"
+    ctrl host
+
 let suite =
   "OX-H11 Prolog non-goals"
   >::: [
@@ -359,20 +563,35 @@ let suite =
          "retract checked CLOG-E2812" >:: test_retract_checked;
          "assert fact checked CLOG-E2812" >:: test_assert_fact_checked;
          "assert public check/compile" >:: test_assert_public;
+         "asserta public check/compile" >:: test_asserta_public;
+         "assertz public check/compile" >:: test_assertz_public;
+         "retract public check/compile" >:: test_retract_public;
          "call checked CLOG-E2813" >:: test_call_checked;
          "call public check/compile" >:: test_call_public;
+         "call/2 is undeclared not meta-call" >:: test_call2_not_meta_call;
+         "assert/2 is undeclared not dynamic-db" >:: test_assert2_not_dynamic_db;
          "cyclic = residual generic lex refusal" >:: test_cyclic_parse_generic;
-         "cyclic = public generic refuse (no E2814)" >:: test_cyclic_public_generic;
+         "cyclic = public generic refuse (no E2814)"
+         >:: test_cyclic_public_generic;
          "recursive path plans deferred" >:: test_recursive_path_plans_deferred;
          "recursive path public refuses unbounded"
          >:: test_recursive_path_public;
+         "recursive path + tx_signatory still E2815"
+         >:: test_recursive_path_with_signatory_still_refused;
          "legal assertion identifier" >:: test_legal_assertion;
          "legal declared assert relation" >:: test_legal_assert_name;
+         "legal declared call relation" >:: test_legal_call_name;
          "legal retracted_value identifier" >:: test_legal_retracted_value;
          "legal callback_allowed identifier" >:: test_legal_callback_allowed;
          "legal acyclic typed-Horn rule" >:: test_legal_acyclic_rule;
          "declared assert has no magic semantics"
          >:: test_legal_assert_has_no_magic;
+         "declared call has no magic semantics"
+         >:: test_legal_call_has_no_magic;
+         "hostile Prolog meta-call filename same compile route"
+         >:: test_hostile_filename_same_compile_route;
+         "hostile filename success preserves UPLC"
+         >:: test_hostile_filename_success_same_uplc;
        ]
 
 let () = run_test_tt_main suite
