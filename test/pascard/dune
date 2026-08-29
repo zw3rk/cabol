@@ -93,11 +93,22 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
-; Public Set_members of expr list source-compat (fourth OX scalar rejection).
+; Pre-lane v2_const_decl.elements installed API (audit correction).
 (test
- (name test_set_members_source_compat)
- (modules test_set_members_source_compat)
+ (name test_v2_const_elements_api)
+ (modules test_v2_const_elements_api)
  (libraries cabol.pascard ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Authority-index Z.fits_int refusal without Z.Overflow.
+(test
+ (name test_authority_index_overflow)
+ (modules test_authority_index_overflow)
+ (libraries cabol.pascard cabol.backend unix ounit2)
+ (deps ../../src/pascard/pascard_main.exe)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
