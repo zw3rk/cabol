@@ -26,6 +26,16 @@ route truth, source truth, bounds/purpose, canonical V3, frozen semantics,
 diagnostics, artifact shape, measurement, and census topology. A green count
 is not closure until the complete governing requirement audit passes.
 
+The fresh scored GPT-5.6-sol xhigh audit at
+`four-language-post-l4-audit-2026-08-28/GPT56-SOL-XHIGH-FULL-LANGUAGE-SUPPORT-REVIEW-2026-08-30.md`
+is also part of this checklist. It does not replace the rows below. It makes
+their completion boundary stricter: parser/checker support is not complete
+until the accepted construct truthfully lowers, or fails with a stable located
+unsupported diagnostic and no artifacts. Its general-language work remains
+indexed by OX-I02 and FL-W6-01…11. Its verified PasCard installed-API and
+cross-language source-map findings are tracked explicitly by OX-E12 and
+OX-I05.
+
 ## A. Same-day independent-review findings and qualification
 
 - [x] **OX-A01 — no-inline-datum fail-closed bug.**
@@ -522,6 +532,24 @@ is not closure until the complete governing requirement audit passes.
   OX-I03 harness/parser/routing repair, `timeout 1200 nix develop -c make
   test-pascard` passes every PasCard stanza, including the 407-case main suite.
 
+- [ ] **OX-E12 — scalar constant API compatibility and checked authority
+  indices.** Scalar `PaymentKeyHash` constants and exact opaque-byte behavior
+  were integrated through `2c7c50816`, but the scored full-language audit
+  found that the installed dispatch-base
+  `v2_const_decl.elements : expr list` record field had been replaced by
+  `init : v2_const_init`. The focused compatibility test protected a
+  lane-local constructor, not the actual old record API. Restore the exact
+  public record shape and carry scalar/set classification plus aggregate
+  `set(...)` spans through private per-parse metadata. Add a real external
+  installed-package client. In the same TDD slice, stop an oversized positive
+  or negative authority index after exact located `PASC-P5-E010`; never call
+  `Z.to_int` after the failed bound check. Cursor is executing this work in
+  isolated branch `family/pascard-ox-scalar-api` from controller `8885d16b`.
+  Closure requires separate trailer-free RED/GREEN commits, all focused and
+  installed-client gates, family portfolio/native identity, and a fresh
+  cleared GPT-5.6-sol xhigh review. Do not use the shared source-map golden
+  rebaseline to hide a PasCard failure.
+
 ## F. AdaBasic findings
 
 - [x] **OX-F01 — bounded/host teaching scope.** The two compilation stories
@@ -790,6 +818,17 @@ is not closure until the complete governing requirement audit passes.
   The exact counterexamples and repair invariant are frozen in
   `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`; all review verdicts are preserved in
   `ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
+  **Status 2026-08-30:** a fifth review rejected `c9cacc625` because its map
+  describes discarded `Span_final_complete` text, not the emitted `Uplc_pp`
+  document. The corrective test-only RED `ca164e458` exposes that mismatch,
+  and controller `5c02e676` repairs the shared writer ordering. Cursor stopped
+  and reverted an invalid draft that changed the fixture text and pinned
+  unrelated predicate names to discovered builtin tokens. The branch is clean
+  at merge `89ad3dde8`. Three RED source-span expectations are themselves
+  factually wrong because OCaml line continuation removes their apparent
+  indentation; their approval-gated correction is recorded under OX-I05.
+  After that correction, implement only lowering-owned semantic mappings for
+  the exact published UPLC and obtain a sixth cleared review.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
@@ -845,6 +884,25 @@ is not closure until the complete governing requirement audit passes.
   `_build_iso2/`, and `_build_iso3/`; do not delete them to manufacture a
   clean-tree claim.
 
+- [ ] **OX-I05 — Source Map v3 must describe the exact emitted UPLC.** The
+  fifth CardaLog H11 review proved that one route generated mappings for
+  `Span_final_complete` text, discarded that text, and attached the map to a
+  different `Uplc_pp` document. Controller RED `d59b6505` exposed a separate
+  shared writer-order defect; GREEN `5c02e676` now emits each line's segments
+  left-to-right. Controller RED `cfdbf60c` and GREEN `013bb15a` add the
+  installed `Source_map_v3_reader.validate_generated_text` boundary with
+  stable missing-line/column codes `SMAP-E020/E021`; focused 40/40, full
+  backend, and `dune build @install` pass. This is necessary but not complete.
+  CardaLog H11 still needs lowering-owned semantic mappings for the exact text
+  it publishes. The cross-language gate after the writer repair has only
+  source-map assertion fallout: PasCard one size pin, AdaBasic two size/golden
+  pins, and Karda five prefix/golden assertions; CardaLog passes. Validate the
+  new maps semantically, replace raw VLQ-prefix assertions with decoded
+  invariants, and deliberately rebaseline only changed map bytes and derived
+  sizes. Then require the shared emitted-text validator on every published
+  frontend map route and run all language, family, example-map, golden-map,
+  and install gates. A changed golden is not evidence by itself.
+
 ## Decisions that require the user
 
 These rows cannot be implemented by assumption. The code and compatibility
@@ -890,6 +948,14 @@ packets can be prepared first.
   match an input source qualify; synthetic spans never qualify; empty and
   disabled map states stay unchanged. Review every published map-byte change
   before refreshing artifacts (OX-B05).
+- [ ] Correct the CardaLog H11 RED's verified fixture-coordinate error and
+  rebaseline source-map-only evidence after semantic validation (OX-I05).
+  The OCaml `\n\` continuation removes the apparent indentation, so the actual
+  predicate identifier spans are `7:1–11`, `9:1–7`, and `10:1–13`, not the
+  committed `7:4–14`, `9:4–10`, and `10:4–16`. Preserve the fixture bytes; do
+  not insert indentation to satisfy the old assertion. Approval also covers
+  updating exact map-byte/size goldens caused solely by the corrected
+  left-to-right writer, after decoded source/text invariants pass.
 - [x] Midnight API migration was avoided through the documented non-breaking
   alternative: exact complete interfaces now preserve all 15 formerly
   inferred surfaces, and no installed alias was removed (OX-B01,
