@@ -168,22 +168,32 @@ let read_text path =
 
 type cli_result = { status : int; stdout : string; stderr : string }
 
-let run_cli ~(command : string) ~(source : string) : string * cli_result =
+let run_cli_argv ~(args : string list) ~(source : string)
+    ~out_path:_ : string * cli_result =
   let path = Filename.temp_file "karda_r5" ".karda" in
-  let out_path = path ^ ".out" and err_path = path ^ ".err" in
+  let out_log = path ^ ".out" and err_log = path ^ ".err" in
   let oc = open_out path in
   output_string oc source;
   close_out oc;
+  let argv =
+    List.map
+      (fun arg -> if arg = "<FILE>" then path else arg)
+      args
+  in
   let status =
     Sys.command
-      (Printf.sprintf "%s %s %s >%s 2>%s" (Filename.quote karda_exe) command
-         (Filename.quote path) (Filename.quote out_path) (Filename.quote err_path))
+      (String.concat " "
+         (List.map Filename.quote (karda_exe :: argv)
+          @ [ ">"; Filename.quote out_log; "2>"; Filename.quote err_log ]))
   in
   let result =
-    { status; stdout = read_text out_path; stderr = read_text err_path }
+    { status; stdout = read_text out_log; stderr = read_text err_log }
   in
-  List.iter (fun p -> try Sys.remove p with _ -> ()) [ path; out_path; err_path ];
+  List.iter (fun p -> try Sys.remove p with _ -> ()) [ path; out_log; err_log ];
   (path, result)
+
+let run_cli ~(command : string) ~(source : string) : string * cli_result =
+  run_cli_argv ~args:[ command; "<FILE>" ] ~source ~out_path:None
 
 (** Every retired form, on compile / eval / cost: non-zero exit, pure stdout,
     and the located diagnostic naming the actual path, line, and column. *)
@@ -216,6 +226,48 @@ let test_cli_rejects_every_retired_form _ =
             (String.trim result.stdout = ""))
         sources)
     [ "compile"; "eval"; "cost" ]
+
+(** OX-G01/G02: the same located KARD-E1008 on every remaining public route that
+    consumes source — [compile --flagship], [plan], and [audit-normalize]. *)
+let test_cli_rejects_tabular_on_flagship_plan_audit_normalize _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let source = "TABLE t\nROW a 10\nTHRESHOLD 25\n" in
+  let check ~tag ~args ~out_path =
+    let path, result = run_cli_argv ~args ~source ~out_path in
+    assert_bool (tag ^ ": expected non-zero exit") (result.status <> 0);
+    assert_bool
+      (tag ^ ": expected KARD-E1008, stderr=" ^ result.stderr)
+      (contains ~sub:"KARD-E1008" result.stderr);
+    assert_bool (tag ^ ": diagnostic names the source path")
+      (contains ~sub:path result.stderr);
+    assert_bool (tag ^ ": diagnostic carries line:column")
+      (contains ~sub:":1:1:" result.stderr);
+    assert_bool (tag ^ ": stdout must stay pure")
+      (String.trim result.stdout = "");
+    match out_path with
+    | None -> ()
+    | Some uplc ->
+        assert_bool (tag ^ ": no UPLC artifact") (not (Sys.file_exists uplc))
+  in
+  let out = Filename.temp_file "karda_ox_flagship" ".uplc" in
+  Sys.remove out;
+  check ~tag:"compile --flagship"
+    ~args:
+      [ "compile"; "<FILE>"; "--flagship"; "fc05"; "--beneficiary"; "b";
+        "--custodian"; "c"; "--minimum"; "1"; "--deadline"; "2"; "-o"; out ]
+    ~out_path:(Some out);
+  check ~tag:"plan"
+    ~args:
+      [ "plan"; "<FILE>"; "--flagship"; "fc01"; "--guard-id"; "cli-ox-g01";
+        "--maximum"; "8"; "--beneficiary"; "b"; "--minimum"; "1"; "--deadline";
+        "2" ]
+    ~out_path:None;
+  check ~tag:"audit-normalize"
+    ~args:
+      [ "audit-normalize"; "<FILE>"; "--flagship"; "fc01";
+        "--guard-id"; "cli-ox-g01"; "--maximum"; "8"; "--beneficiary"; "b";
+        "--minimum"; "1"; "--deadline"; "2" ]
+    ~out_path:None
 
 (** A tabular source must leave no UPLC behind, even with an explicit -o. *)
 let test_cli_writes_no_artifact_on_rejection _ =
@@ -331,7 +383,78 @@ let test_facade_does_not_expose_table _ =
 let compile_result src =
   try Ok (Karda.Surface.compile_auto src) with Invalid_argument m -> Error m
 
-(** `&/ ()` is the and-reduction of an empty guard vector, so it accepts. It
+(** OX-G01: legal canonical bindings named [row:] and [constraint:] are ordinary
+    Karda names, not the retired ROW/CONSTRAINT statement keywords. The public
+    compile route must accept them. *)
+let test_public_route_accepts_row_binding _ =
+  let src =
+    "authorized: [\"ben\"]\n\
+     row: authorized in tx`signatories\n\
+     flags: int' row\n\
+     count: +/ flags\n\
+     enough: count >= 1\n\
+     require[\"ok\"] enough\n"
+  in
+  assert_clean ~msg:"row: binding is not tabular" src;
+  match compile_result src with
+  | Error msg -> assert_failure ("row: public route: " ^ msg)
+  | Ok out -> (
+      assert_bool "row: no Error diagnostics"
+        (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
+      match out.artifacts with
+      | None -> assert_failure "row: expected artifacts"
+      | Some a ->
+          assert_bool "row: non-empty UPLC"
+            (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0))
+
+let test_public_route_accepts_constraint_binding _ =
+  let src =
+    "authorized: [\"ben\"]\n\
+     signed: authorized in tx`signatories\n\
+     flags: int' signed\n\
+     count: +/ flags\n\
+     constraint: count >= 1\n\
+     require[\"ok\"] constraint\n"
+  in
+  assert_clean ~msg:"constraint: binding is not tabular" src;
+  match compile_result src with
+  | Error msg -> assert_failure ("constraint: public route: " ^ msg)
+  | Ok out -> (
+      assert_bool "constraint: no Error diagnostics"
+        (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
+      match out.artifacts with
+      | None -> assert_failure "constraint: expected artifacts"
+      | Some a ->
+          assert_bool "constraint: non-empty UPLC"
+            (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0))
+
+(** OX-G02: a digit-leading credential is still the vector ASSERT form. The
+    migration lexer starts identifiers on letters, so [0011ff] is not one Word;
+    the public route must still accept it. *)
+let test_public_route_accepts_digit_leading_assert_credential _ =
+  let src = "ASSERT 0011ff IN SIGNERS\n" in
+  assert_clean ~msg:"digit-leading ASSERT is vector form" src;
+  match compile_result src with
+  | Error msg -> assert_failure ("digit-leading ASSERT: " ^ msg)
+  | Ok out -> (
+      assert_bool "digit-leading ASSERT: no Error diagnostics"
+        (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
+      match out.artifacts with
+      | None -> assert_failure "digit-leading ASSERT: expected artifacts"
+      | Some a ->
+          let sc =
+            Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "0011ff" ]
+              (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+          in
+          let ev =
+            Cabol_backend.Eval_reference.evaluate_validator_with_data a sc
+          in
+          assert_bool
+            ("digit-leading ASSERT: expected unit success, got "
+            ^ Cabol_backend.Eval_reference.string_of_outcome ev)
+            (Cabol_backend.Eval_reference.is_unit_success ev))
+
+(** [&/ ()] is the and-reduction of an empty guard vector, so it accepts. It
     must reach real UPLC through the public route, not a host constant. *)
 let test_empty_and_reduce_accepts _ =
   List.iter
@@ -521,6 +644,8 @@ let suite =
          "no installed table artifact" >:: test_no_installed_table_artifact;
          "facade does not expose Table" >:: test_facade_does_not_expose_table;
          "CLI rejects every retired form" >:: test_cli_rejects_every_retired_form;
+         "CLI rejects tabular on flagship/plan/audit-normalize"
+         >:: test_cli_rejects_tabular_on_flagship_plan_audit_normalize;
          "CLI writes no artifact on rejection"
          >:: test_cli_writes_no_artifact_on_rejection;
          "CLI malformed array is not migration input"
@@ -541,6 +666,12 @@ let suite =
          >:: test_string_contents_are_not_triggers;
          "identifiers containing retired words"
          >:: test_identifiers_containing_retired_words;
+         "public route accepts row: binding"
+         >:: test_public_route_accepts_row_binding;
+         "public route accepts constraint: binding"
+         >:: test_public_route_accepts_constraint_binding;
+         "public route accepts digit-leading ASSERT credential"
+         >:: test_public_route_accepts_digit_leading_assert_credential;
          "ASSERT IN SIGNERS stays valid" >:: test_vector_assert_stays_valid;
          "live vector sources stay clean" >:: test_live_vector_sources_stay_clean;
          "code and message body" >:: test_code_and_message_body;
