@@ -106,7 +106,7 @@ let pretty (program : S.v2_program) =
     List.map
       (fun (decl : S.v2_const_decl) ->
         match decl.S.init with
-        | S.Set_members elements ->
+        | S.Set_members (elements, _) ->
             Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
               (type_ref_name decl.S.typ)
               (String.concat ", " (List.map expr_text elements))
@@ -994,11 +994,7 @@ let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option
                    ~decoder_use_site:(site "pascard.v2.fc03.context" clause_span)
                    ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
                    ~body:(fun context ->
-                     let membership_span =
-                       match p.set_value.P.elements with
-                       | member :: _ -> member.P.span
-                       | [] -> p.set_value.P.span
-                     in
+                     let membership_span = p.set_value.P.span in
                      F.bounded_authorized_signer_count_at_least_in_context
                        ~context
                        ~authorized:

@@ -611,8 +611,10 @@ end.|}
        (Eval.evaluate_validator_with_data al (spending ~signatories:[ upper ])))
 
 (** Third xhigh rejection: three-member FC03 set with distinct columns must
-    retain honest membership mapping for every compared member — never all
-    comparisons at the first token only. *)
+    retain honest membership mapping. Backend residual lowering is one
+    authorized-axis walk with a single membership site, so maps use the exact
+    aggregate [set(...)] expression span — not every comparison pinned to the
+    first member token, and not a false claim of per-member sites. *)
 let test_fc03_three_member_membership_maps_all_member_tokens _ =
   let filename = "maps/three-member-membership.pascard" in
   let src =
@@ -656,10 +658,10 @@ end.|}
       | Error error ->
           assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
       | Ok parsed -> (
-          let member_spans =
+          let decl_span, set_expr_span, member_spans =
             match List.rev parsed.V2.surface.S.constants with
-            | { S.init = S.Set_members members; _ } :: _ ->
-                List.map S.span_of_expr members
+            | { S.init = S.Set_members (members, set_span); span; _ } :: _ ->
+                span, set_span, List.map S.span_of_expr members
             | _ -> assert_failure "expected set(a, b, c) constant"
           in
           assert_equal ~msg:"three distinct member tokens" 3
@@ -669,6 +671,14 @@ end.|}
           in
           assert_bool "member columns are pairwise distinct"
             (List.length (List.sort_uniq compare columns) = 3);
+          (match parsed.V2.typed.P.constants with
+           | [ set_value ] ->
+               assert_equal ~msg:"typed cardinality three" 3
+                 (List.length set_value.P.elements);
+               assert_equal ~msg:"typed set span is aggregate set(...)"
+                 set_expr_span.S.start_pos.column
+                 set_value.P.span.S.start_pos.column
+           | _ -> assert_failure "expected one Authorizers set");
           let encoded_name text =
             let buffer = Buffer.create (String.length text * 3) in
             String.iter
@@ -695,23 +705,26 @@ end.|}
                   decoded.named_mappings
           in
           let first = List.hd member_spans in
-          List.iter
-            (fun (sp : S.span) ->
-              assert_bool
-                (Printf.sprintf
-                   "membership maps member token at %d:%d (not only the first)"
-                   sp.S.start_pos.line sp.S.start_pos.column)
-                (map_has_site ~stable_name:"pascard.v2.fc03.membership"
-                   ~line:sp.S.start_pos.line ~column:sp.S.start_pos.column))
-            member_spans;
-          (* Guard: the defect was collapsing every comparison onto the first
-             token. With three retained sites this cannot hold unless the
-             other columns also appear (asserted above). *)
-          assert_bool "first member column alone is insufficient evidence"
-            (List.exists
-               (fun (sp : S.span) ->
-                 sp.S.start_pos.column <> first.S.start_pos.column)
-               member_spans)))
+          assert_bool
+            "aggregate set(...) span starts before the first member token"
+            (set_expr_span.S.start_pos.column < first.S.start_pos.column);
+          assert_bool "membership maps the aggregate set(...) expression"
+            (map_has_site ~stable_name:"pascard.v2.fc03.membership"
+               ~line:set_expr_span.S.start_pos.line
+               ~column:set_expr_span.S.start_pos.column);
+          assert_bool
+            "membership must not collapse onto only the first member token"
+            (not
+               (map_has_site ~stable_name:"pascard.v2.fc03.membership"
+                  ~line:first.S.start_pos.line
+                  ~column:first.S.start_pos.column
+                && set_expr_span.S.start_pos.column = first.S.start_pos.column));
+          assert_bool
+            "membership must not pin only the const declaration start"
+            (not
+               (map_has_site ~stable_name:"pascard.v2.fc03.membership"
+                  ~line:decl_span.S.start_pos.line
+                  ~column:decl_span.S.start_pos.column))))
 
 let test_malformed_hex_length_at_literal _ =
   let bad = String.make 55 '0' in
@@ -951,8 +964,9 @@ end.|}
     (Eval.is_failure (Eval.evaluate_validator_with_data a malformed))
     (Eval.is_failure (Eval.evaluate_validator_with_data b malformed))
 
-(** Second xhigh rejection: FC03 membership must map to the set(ben) member
-    token, not the enclosing const declaration span. *)
+(** Second/third xhigh rejection: FC03 membership uses the aggregate
+    [set(...)] expression span (single authorized-axis walk), not the
+    enclosing const declaration and not a false per-member claim. *)
 let test_fc03_scalar_set_membership_maps_member_token _ =
   let filename = "maps/scalar-set-membership.pascard" in
   let src =
@@ -994,17 +1008,19 @@ end.|}
       | Error error ->
           assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
       | Ok parsed -> (
-          let decl_span, member_span =
+          let decl_span, set_expr_span, member_span =
             match parsed.V2.surface.S.constants with
-            | [ _; { S.init = S.Set_members [ member ]; span; _ } ] ->
-                span, S.span_of_expr member
+            | [ _; { S.init = S.Set_members ([ member ], set_span); span; _ } ] ->
+                span, set_span, S.span_of_expr member
             | _ ->
                 assert_failure
                   "expected scalar + set(ben) constant declarations"
           in
-          assert_bool "member token span differs from declaration span"
-            (member_span.S.start_pos.column <> decl_span.S.start_pos.column
-             || member_span.S.start_pos.line <> decl_span.S.start_pos.line);
+          assert_bool "set(...) span differs from declaration span"
+            (set_expr_span.S.start_pos.column <> decl_span.S.start_pos.column
+             || set_expr_span.S.start_pos.line <> decl_span.S.start_pos.line);
+          assert_bool "set(...) span starts before the member token"
+            (set_expr_span.S.start_pos.column < member_span.S.start_pos.column);
           let encoded_name text =
             let buffer = Buffer.create (String.length text * 3) in
             String.iter
@@ -1030,10 +1046,10 @@ end.|}
                     | _ -> false)
                   decoded.named_mappings
           in
-          assert_bool "membership maps to set(ben) member token"
+          assert_bool "membership maps aggregate set(ben) expression"
             (map_has_site ~stable_name:"pascard.v2.fc03.membership"
-               ~line:member_span.S.start_pos.line
-               ~column:member_span.S.start_pos.column);
+               ~line:set_expr_span.S.start_pos.line
+               ~column:set_expr_span.S.start_pos.column);
           assert_bool
             "membership must not pin only the const declaration start"
             (not

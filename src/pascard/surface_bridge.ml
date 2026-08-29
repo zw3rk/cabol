@@ -403,7 +403,15 @@ let v2_parse_const ~filename cursor const_token =
             (v2_error ~code:"PASC-P5-E004" (v2_eof_span ~filename)
                "constant type is not PaymentKeyHash or a bounded set"))
   | S.Named _ ->
-      let* set_word, cursor = v2_take_ident ~filename ~what:"set" cursor in
+        let* set_token, cursor =
+          v2_take ~filename ~what:"set"
+            (fun t ->
+              match t.token with
+              | Parser.IDENT _ -> true
+              | _ -> false)
+            cursor
+        in
+        let* set_word = v2_ident_from_token set_token in
       if not (String.equal (String.lowercase_ascii set_word.S.spelling) "set")
       then
         Error (v2_error ~code:"PASC-P5-E010" set_word.S.span "expected set initializer")
@@ -422,14 +430,15 @@ let v2_parse_const ~filename cursor const_token =
               | _ -> Ok (List.rev (element :: acc), cursor)
         in
         let* elements, cursor = elements [] cursor in
-        let* _, cursor =
+        let* rparen, cursor =
           v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
         in
         let* semi, cursor =
           v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor
         in
+        let set_expr_span = v2_span set_token rparen in
         Ok
-          ( { S.name; typ; init = S.Set_members elements;
+          ( { S.name; typ; init = S.Set_members (elements, set_expr_span);
               span = v2_span const_token semi },
             cursor )
 

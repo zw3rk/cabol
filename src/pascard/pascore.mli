@@ -134,6 +134,9 @@ type set_value = {
   (** Each member retains its exact source use span (token of a scalar
       reference or quoted literal), not only the enclosing const span. *)
   elements : set_member list;
+  (** Aggregate [set(...)] expression span. FC03 membership lowering is one
+      authorized-axis walk with a single site, so maps use this span rather
+      than falsely claiming per-member comparison sites. *)
   span : Surface_ast.span;
 }
 

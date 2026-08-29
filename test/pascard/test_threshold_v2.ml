@@ -480,10 +480,10 @@ let test_fc03_source_map _ =
        | Error message -> assert_failure ("invalid v2 source map: " ^ message)
        | Ok metrics -> assert_bool "nonempty mapped segments" (metrics.decoded_vlq_segments > 0));
       let value = parsed ~filename:"maps/canonical_threshold_v2.pascard" fc03_source in
-      let member_span =
+      let set_expr_span =
         match value.surface.S.constants with
-        | [ { S.init = S.Set_members (first :: _); _ } ] -> S.span_of_expr first
-        | _ -> assert_failure "FC03 source map: missing first set member span"
+        | [ { S.init = S.Set_members (_, set_span); _ } ] -> set_span
+        | _ -> assert_failure "FC03 source map: missing set(...) expression span"
       in
       let clause_span, threshold_span, runtime_span =
         match value.surface.S.body with
@@ -499,9 +499,10 @@ let test_fc03_source_map _ =
       in
       check "pascard.v2.fc03.context" clause_span;
       check "pascard.v2.fc03.signatories" clause_span;
-      (* Membership must map to the first member token (a1), not the whole
-         const Authorizers declaration span. *)
-      check "pascard.v2.fc03.membership" member_span;
+      (* Membership is one aggregate authorized-axis walk: map the exact
+         [set(...)] expression span, not the first member token alone and not
+         the whole const declaration. *)
+      check "pascard.v2.fc03.membership" set_expr_span;
       check "pascard.v2.fc03.sum" clause_span;
       check "pascard.v2.fc03.threshold" threshold_span;
       check "pascard.v2.fc03.overflow" runtime_span

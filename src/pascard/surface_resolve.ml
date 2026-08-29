@@ -831,12 +831,15 @@ let resolve_v2 (program : S.v2_program) =
   List.iter (fun (decl, action) -> validate_action decl action) action_entries;
   let actions = List.map snd action_entries in
   let normalize (members : P.set_member list) =
+    (* Decoded PaymentKeyHash values are opaque bytes. Do not pass them
+       through identifier case-folding; exact byte equality preserves
+       distinct keys such as 0x41… and 0x61…. Teaching residuals that are
+       not 28-byte PKHs also compare exactly after resolution. *)
     let rec loop seen result = function
       | [] -> List.rev result
       | (member : P.set_member) :: rest ->
-          let normalized = key member.P.value in
-          if List.mem normalized seen then loop seen result rest
-          else loop (normalized :: seen) (member :: result) rest
+          if List.mem member.P.value seen then loop seen result rest
+          else loop (member.P.value :: seen) (member :: result) rest
     in
     loop [] [] members
   in
@@ -894,7 +897,7 @@ let resolve_v2 (program : S.v2_program) =
       List.filter_map
         (fun (constant : S.v2_const_decl) ->
           match constant.S.typ, constant.S.init with
-          | S.Named name, S.Set_members elements ->
+          | S.Named name, S.Set_members (elements, set_expr_span) ->
               let set_type =
                 match find_ident name.S.spelling set_types with
                 | Some typ -> typ
@@ -918,7 +921,9 @@ let resolve_v2 (program : S.v2_program) =
                   "configured bounded set must not be empty";
               Some
                 { P.name = constant.S.name.S.spelling; typ = set_type; elements;
-                  span = constant.S.span }
+                  (* Aggregate [set(...)] expression span. FC03 membership
+                     lowering is one authorized-axis walk (single site). *)
+                  span = set_expr_span }
           | S.Scalar S.PaymentKeyHash, S.Scalar_value _ -> None
           | S.Scalar _, S.Set_members _
           | S.Named _, S.Scalar_value _
