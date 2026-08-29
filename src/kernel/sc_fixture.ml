@@ -54,6 +54,7 @@ let constr tag fields = U.Constr (Z.of_int tag, fields)
 let list xs = U.DataList xs
 
 let _nothing = constr P.Maybe.nothing_tag []
+let _no_output_datum = constr P.OutputDatum.no_datum_tag []
 let just (d : U.data) = constr P.Maybe.just_tag [ d ]
 
 (** VestingDatum product (matches PasCard Host_codec / KERN-007a order):
@@ -209,7 +210,7 @@ let data_teaching_txout ~(address : string) ~(lovelace : int)
     | Map_ada -> data_map_value_ada ~lovelace
   in
   constr P.TxOut.constr_tag
-    [ data_ledger_address ~pkh:address; value; _nothing; _nothing ]
+    [ data_ledger_address ~pkh:address; value; _no_output_datum; _nothing ]
 
 (** TxInInfo in the REAL Plutus V3 shape (S1; name kept):
 

@@ -1302,11 +1302,16 @@ let test_sc_fixture_outputs_list_x2 _ctxt =
       ( _,
         [ Constr ( _, [ Constr (zt0, [ B pkh ]); Constr (zt1, []) ]);
           Map _;
-          _;
-          _ ] )
-    when Z.equal zt0 Z.zero && Z.equal zt1 Z.one ->
+          Constr (zt2, []);
+          Constr (zt3, []) ] )
+    when Z.equal zt0 Z.zero
+         && Z.equal zt1 (Z.of_int P.Maybe.nothing_tag)
+         && Z.equal zt2 (Z.of_int P.OutputDatum.no_datum_tag)
+         && Z.equal zt3 (Z.of_int P.Maybe.nothing_tag) ->
       assert_equal ~printer:(fun b -> Bytes.to_string b) (Bytes.of_string "a") pkh
-  | _ -> assert_failure "ledger TxOut shape (Address constr + Map Value)");
+  | _ ->
+      assert_failure
+        "ledger TxOut shape (Address + Map Value + NoOutputDatum + Nothing)");
   (* Multi-output list (A1 FOR EACH substrate) *)
   (match
      Kernel.Sc_fixture.project_output_lovelaces_from_ctx
