@@ -448,9 +448,8 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record
   let* program =
     match S.parse padded with
     | Error pe ->
-        Error
-          (error ~code:"KARD-E2626" ~span:(span_of_line (arm.header_line + 1))
-             (S.string_of_parse_error pe))
+        (* Padding makes [pe.span] absolute in the original source. *)
+        Error (error ~code:"KARD-E2626" ~span:pe.span pe.message)
     | Ok p -> Ok p
   in
   let* () =

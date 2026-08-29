@@ -440,6 +440,8 @@ extra: 1
   in
   let out = compile_source ~path:"other-trail.karda" src in
   let d = assert_no_artifact ~msg:"content after other:" out in
+  (* Absolute layout: `other:` is line 16; first significant trailer `extra: 1`
+     is line 17 (not 18 — there is no blank line between them). *)
   assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:17 ~col:1
     ~filename:"other-trail.karda" d
 
@@ -471,6 +473,8 @@ other: reject "unknown"
   in
   let out = compile_source ~path:"pad-span.karda" src in
   let d = assert_no_artifact ~msg:"unsupported equality with padded spans" out in
+  (* Policy: point at the equality expression (`d`beneficiary…`), which begins
+     at column 10 after `  decoy: `, not at the binding name (column 3). *)
   assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:14 ~col:10
     ~filename:"pad-span.karda" d
 
@@ -645,6 +649,53 @@ other: reject "unknown"
   let _ = assert_no_artifact ~msg:"malformed Constr fields" out in
   ()
 
+(* Typed.check_program must refuse Syntax.Greater_than (KARD-E2511), never
+   rewrite it as Checked_greater_equal. Constr-case still lowers `>` via
+   Narrowing.typecheck_program + Validity_gt. *)
+let test_typed_check_program_refuses_greater_than _ =
+  let src = "unlocked: tx`validity`from > 1000\nrequire[\"x\"] unlocked\n" in
+  match Syntax.parse src with
+  | Error pe -> assert_failure (Syntax.string_of_parse_error pe)
+  | Ok program -> (
+      match Typed.check_program program with
+      | Ok _ ->
+          assert_failure
+            "Typed.check_program must refuse `>`, not accept as greater-equal"
+      | Error e ->
+          assert_equal ~msg:"code" ~printer:(fun s -> s) "KARD-E2511" e.code;
+          assert_equal ~msg:"line" ~printer:string_of_int 1
+            e.span.Syntax.start_pos.Syntax.line;
+          (* Span is the Greater_than expression, which begins at the left
+             operand `tx`… (column 11 after `unlocked: `), not only the `>`
+             glyph. *)
+          assert_equal ~msg:"column of greater-than expression"
+            ~printer:string_of_int 11 e.span.Syntax.start_pos.Syntax.column)
+
+(* Arm body parse errors keep Syntax.parse spans (padding makes them absolute). *)
+let test_malformed_arm_expression_located _ =
+  let src =
+    "plutus: v3\n"
+    ^ "ctx: ScriptContext\n"
+    ^ "VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]\n"
+    ^ "Claim: Constr 0 []\n"
+    ^ "Cancel: Constr 1 []\n"
+    ^ "\n"
+    ^ "s: Spending $ ctx`script\n"
+    ^ "d: VaultDatum $ s`datum\n"
+    ^ "\n"
+    ^ "on Claim:\n"
+    ^ "  signed: !!!\n"
+    ^ "  require[\"claim\"] signed\n"
+    ^ "on Cancel:\n"
+    ^ "  signed: d`custodian in ctx`tx`signatories\n"
+    ^ "  require[\"cancel\"] signed\n"
+    ^ "other: reject \"unknown\"\n"
+  in
+  let out = compile_source ~path:"arm-parse.karda" src in
+  let d = assert_no_artifact ~msg:"malformed arm expression" out in
+  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:11 ~col:11
+    ~filename:"arm-parse.karda" d
+
 let suite =
   "karda_constr_case_review"
   >::: [ "strict_gt_rejects_equality" >:: test_strict_gt_rejects_equality;
@@ -668,6 +719,10 @@ let suite =
          "missing_arm_refused" >:: test_missing_arm_refused;
          "duplicate_arm_refused" >:: test_duplicate_arm_refused;
          "malformed_constr_fields_refused"
-         >:: test_malformed_constr_fields_refused ]
+         >:: test_malformed_constr_fields_refused;
+         "typed_check_program_refuses_greater_than"
+         >:: test_typed_check_program_refuses_greater_than;
+         "malformed_arm_expression_located"
+         >:: test_malformed_arm_expression_located ]
 
 let () = run_test_tt_main suite

@@ -200,25 +200,31 @@ let build_fragment (plan : plan) : (F.fragment, F.error) result =
     ~constr_tag:plan.datum_constr_tag ~constr_arity:plan.datum_constr_arity
     ~site:plan.datum_guard_site ~reject:plan.datum_guard_reject ~success:inner
 
-let outcome_of_fragment_error ~path (error : F.error) :
+let outcome_of_fragment_error ~(site : site) (error : F.error) :
     Cabol_backend.Compile.compile_outcome =
   let primary : Cabol_backend.Diagnostic.loc =
-    { filename = path; line_start = 1; line_end = 1; col_start = 1; col_end = 1 }
+    { filename = site.loc.filename;
+      line_start = site.loc.line_start;
+      line_end = site.loc.line_end;
+      col_start = site.loc.col_start;
+      col_end = site.loc.col_end }
   in
   { Cabol_backend.Compile.artifacts = None;
     diagnostics =
       [ Cabol_backend.Diagnostic.error ~code:(F.error_code error)
           ~message:("karda constr-dispatch: " ^ F.error_message error)
           ~primary ~language_id:"karda"
-          ~origin:Cabol_backend.Diagnostic.Typing () ] }
+          ~origin:Cabol_backend.Diagnostic.Lowering () ] }
 
 let compile_plan ~path ~name (plan : plan) :
     Cabol_backend.Compile.compile_outcome =
   match build_fragment plan with
-  | Error error -> outcome_of_fragment_error ~path error
+  | Error error ->
+      outcome_of_fragment_error ~site:plan.dispatch_site error
   | Ok fragment -> (
       match F.to_source_map_locs ~output_file:(path ^ ".uplc") fragment with
-      | Error error -> outcome_of_fragment_error ~path error
+      | Error error ->
+          outcome_of_fragment_error ~site:plan.dispatch_site error
       | Ok locs ->
           let program =
             Cabol_backend.Cps_builder.program ~name ~params:[ plan.context_var ]

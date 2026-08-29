@@ -405,8 +405,14 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                   (Printf.sprintf
                      "membership requires String in PaymentKeyHash[signer], got %s in %s"
                      (string_of_type left) (string_of_type right))))
-  | Syntax.Greater_equal (left_source, right_source)
-  | Syntax.Greater_than (left_source, right_source) ->
+  | Syntax.Greater_than _ ->
+      (* Never rewrite `>` as `>=`. Routes that cannot lower strict-after
+         (including Typed.check_program consumers) refuse here. Constr-case
+         typechecks via Narrowing.typecheck_program and lowers Validity_gt. *)
+      error ~code:"KARD-E2511" expression
+        "strict `>` is not supported on this typed route; use `>=` for \
+         at-or-after, or a Constr-case route that lowers strict-after"
+  | Syntax.Greater_equal (left_source, right_source) ->
       (match infer ~names ?resolve_name schema left_source,
              infer ~names ?resolve_name schema right_source with
        | Error error, _ | _, Error error -> Error error
