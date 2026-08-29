@@ -654,17 +654,18 @@ a corrected purpose and call it publication.
 
 ## Wave 2 — Diagnostic APIs (FE + harness)
 
-- [ ] **FL-W2-01 — Karda `compile_auto` returns `compile_outcome`**
+- [ ] **FL-W2-01 — Make Karda `compile_located` natively structured**
   **Owner:** Karda lane
   **Finding:** FL-H00 / L2-D003
-  **Work:** Change public compile entry to return
-  `{ artifacts; diagnostics }`. Propagate structured
-  codes/spans from Typed / Syntax / residual paths. Update all raise-based
-  call sites (~16).
+  **Work:** Carry filename, codes, phases, and spans structurally from Syntax,
+  Typed, migration, narrowing, and residual paths into the existing additive
+  `compile_located : compile_outcome` API. Keep the established
+  `compile_auto` return/exception contract for installed callers and deprecate
+  it for new diagnostic consumers; do not change its type in place.
   **Verify:** `make test-karda`; family portfolio; `compile_located` no longer
   recovers spans from strings; DEFECTS L2-D003 marked closed with evidence.
-  **Breaks:** **yes** — public API; all `try … with Invalid_argument` compile
-  callers must change.
+  **Breaks:** none in this step. A later removal or type change for
+  `compile_auto` needs separate explicit approval.
 
 - [ ] **FL-W2-02 — Delete Karda span-from-message salvage**
   **Owner:** Karda lane
@@ -674,17 +675,19 @@ a corrected purpose and call it publication.
   recovery helpers remain for success path.
   **Breaks:** none beyond FL-W2-01.
 
-- [ ] **FL-W2-03 — CardaLog public `compile` returns `compile_outcome`**
+- [ ] **FL-W2-03 — Make CardaLog public `compile` total and structured**
   **Owner:** CardaLog lane
   **Finding:** FL-H00
-  **Work:** Replace controlled `invalid_arg` parse/type/route rejections with
-  structured `Diagnostic.t` outcomes carrying native codes, origins, and
-  spans. Update raise-based public call sites. Delete the emitter wrapper that
-  catches the exception and invents `CLOG-CHECK` at `1:1`.
+  **Work:** Preserve the existing `compile_outcome` return type, but replace
+  every controlled `invalid_arg` parse/type/route escape with structured
+  `Diagnostic.t` outcomes carrying native codes, origins, and spans. Delete
+  the emitter wrapper that catches the exception and invents `CLOG-CHECK` at
+  `1:1`.
   **Verify:** `make test-cardalog`; malformed typed and residual sources return
   no artifacts plus located diagnostics; CLI exact stderr agrees with the
   library outcome; family portfolio remains green.
-  **Breaks:** **yes** — public error API and pinned exception call sites.
+  **Breaks:** no type break; controlled-error exception behavior and exact
+  diagnostics change intentionally.
 
 - [ ] **FL-W2-04 — CardaLog Horn primary spans**
   **Owner:** CardaLog lane
