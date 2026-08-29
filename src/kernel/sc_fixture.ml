@@ -257,13 +257,12 @@ let data_teaching_signatories (pkhs : string list) : U.data =
     (closed-lower/strict-upper), and the [Value] inside each TxOut defaults
     to the chain-shaped Map form — in-tree fixtures are real-chain-shaped
     Data.  [~value_encoding:Teaching_constr] opts a context back into the
-    legacy [Constr 0 [I lovelace]] stand-in for the fenced legacy FE walks
-    (AdaBasic residual Tx.Outputs, CardaLog relcore outputs-sum, PasCard
-    smoke T12-W1), which decode only that form and fail closed on
-    chain-shaped Values.  The authoritative consumer list is
-    DEBT-S1-LEGACY-WALKS in lode/DEBT.md — entries there are struck as
-    each FE lane ports its walk (the AdaBasic S1 port removes the first
-    one). *)
+    legacy [Constr 0 [I lovelace]] stand-in for fenced compatibility tests.
+    The CardaLog relcore outputs-sum walk is the one remaining decoder that
+    accepts only that form and fails closed on chain-shaped Values. AdaBasic
+    and PasCard now use real nested-Map Value walks; both retain the teaching
+    form only as a malformed-input negative. The authoritative consumer list
+    is DEBT-S1-LEGACY-WALKS in lode/DEBT.md. *)
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)

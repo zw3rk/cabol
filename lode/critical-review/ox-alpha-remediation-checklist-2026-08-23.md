@@ -449,20 +449,15 @@ is not closure until the complete governing requirement audit passes.
   located diagnostics; no signer requirement is silently dropped. This closes
   the retired mixed-residual negative only, not current v2 FC04 purpose or
   composability support.
-- [ ] **OX-E05 — legacy teaching-Value walk.** Port the test-only T12 output
-  walk to real nested-map Value data, with malformed and teaching-shape
-  negatives.
-  The required PasCard GLM lane attempt on 2026-08-23 produced no commit: the
-  provider reported limit error 1310 until 2026-08-26 16:38:30. The recorded
-  Menhir generated-output blocker is stale at `743d22f8c`: the current
-  PasCard Menhir rule has no `--explain`, Dune `--force` is not passed to
-  Menhir, and a fresh external build of `src/pascard/pascard_main.exe`
-  completes with the expected 16-state/26-shift-reduce warnings and no
-  permission error. The full external-build-dir gate instead exposes
-  unrelated test root/source-map assumptions. `parser.conflicts` remains a
-  deliberate conflict-set pin regenerated separately in a temporary
-  directory. The real-Value port itself remains open, but it is no longer
-  blocked on deleting that file.
+- [x] **OX-E05 — legacy teaching-Value walk.** `21a822e22` adds a red
+  same-artifact suite for real Map-Ada acceptance, amount/policy/token opposite
+  verdicts, empty and malformed maps, duplicate-key aggregation, negative
+  quantities, and teaching-shape rejection. `5ccb8e762` replaces the PasCard
+  T12 walk with the real nested `Map CurrencySymbol (Map TokenName Integer)`
+  decoder. The focused suite passes 1/1 and the full PasCard gate passes its
+  407-test main suite plus all focused executables. A fresh GPT-5.6-sol xhigh
+  review approved the range with no material findings; its durable record is
+  `lode/critical-review/ox-e05-pascard-real-value-review-2026-08-29.md`.
 - [ ] **OX-E06 — FC01 size ceiling.** Same closure as OX-B06, owned by the
   PasCard lane. The old packet and its 50,769/10,321/1,035/1,041 measurements
   are stale; current tests observe 215,662/102,122/1,707/1,713 against still

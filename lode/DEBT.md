@@ -668,22 +668,26 @@ migrated fully to chain-shaped (default) contexts and the
 `~value_encoding:Teaching_constr` opt-in survives there only as the
 malformed-Value fail-closed negative test.
 
-Two FE residual walks still decode only the legacy teaching Value form
-`Constr 0 [I lovelace]` and therefore FAIL CLOSED on chain-shaped data
-(both test-only, no non-test callers):
+**PORTED (2026-08-29, PasCard lane):**
+`src/pascard/smoke.ml` — `residual_project_output_lovelace_cps` now walks
+the real nested Map Value, aggregates every matching Ada policy/token entry,
+and rejects empty, malformed, unrelated-only, and teaching-constructor Values.
+One compiled artifact is tested against amount, policy, token, malformed-map,
+duplicate-key, and old-teaching-shape variants. See OX-E05 and `5ccb8e762`.
+
+One FE residual walk still decodes only the legacy teaching Value form
+`Constr 0 [I lovelace]` and therefore FAILS CLOSED on chain-shaped data
+(test-only, no non-test callers):
 
 - `src/cardalog/relcore.ml` — `residual_sc_outputs_sum_body` (the
-  CardaLog DEF-003 outputs-sum residual);
-- `src/pascard/smoke.ml` — `residual_project_output_lovelace_cps`
-  (the PasCard T12-W1 outputs walk).
+  CardaLog DEF-003 outputs-sum residual).
 
-Their CEK tests keep anti-theater coverage by evaluating the same
-compiled artifacts against locally built
-`~value_encoding:Teaching_constr` contexts (the encoding survives as an
-opt-in on `to_script_context_data`). Migrating these two walks needs
-FE-lane edits: either port them to the shared fragment core (preferred —
-they duplicate it) or re-encode them onto the Map Value walk the way the
-AdaBasic lane did. Until then they are fenced: they reject chain-shaped
+Its CEK tests keep anti-theater coverage by evaluating the same
+compiled artifact against a locally built
+`~value_encoding:Teaching_constr` context (the encoding survives as an
+opt-in on `to_script_context_data`). Migrating this remaining walk needs a
+CardaLog-lane edit: either port it to the shared fragment core or re-encode it
+onto the Map Value walk. Until then it is fenced: it rejects chain-shaped
 Values rather than mis-reading them.
 
 ### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin
