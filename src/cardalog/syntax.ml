@@ -353,8 +353,6 @@ let lex ?(filename = "<string>") source =
           scan next line (column + (next - i)) (tok :: acc)
       | '!' ->
           lex_fail (point_span filename line column) Nongoal.cut_message
-      | '=' ->
-          lex_fail (point_span filename line column) Nongoal.cyclic_term_message
       | c ->
           lex_fail
             (point_span filename line column)

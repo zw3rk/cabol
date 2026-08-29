@@ -1,22 +1,22 @@
 (** OX-H11 — CardaLog Prolog non-goal codes and classifiers.
 
     CardaLog does not provide Prolog cut, dynamic-database mutation,
-    meta-call, cyclic/unification terms, or unbounded DFS on retained
-    public routes. Ordinary declared relations whose {e names} contain
-    [assert]/[retract], or [call] remain legal and have no magic behavior. *)
+    meta-call, or unbounded DFS on retained public routes. Ordinary
+    declared relations whose {e names} contain [assert], [retract], or
+    [call] remain legal and have no magic behavior.
+
+    Cyclic / self-containing compound terms via unification ([X = f(X)])
+    are {e not} given a dedicated H11 code: bare [=] remains the existing
+    located generic lex refusal. Distinguishing that shape from general
+    equality spelling is OX-H05 and approval-gated. *)
 
 let cut = "CLOG-E2811"
 let dynamic_database = "CLOG-E2812"
 let meta_call = "CLOG-E2813"
-let cyclic_term = "CLOG-E2814"
 let unbounded_recursion = "CLOG-E2815"
 
 let cut_message =
   "Prolog cut (!) is not CardaLog; finite typed Horn has no operational cut"
-
-let cyclic_term_message =
-  "invalid character '=': Prolog unification / cyclic terms (= / occurs-check) \
-   are not CardaLog; finite typed Horn has no cyclic term surface"
 
 let dynamic_database_message name =
   Printf.sprintf
@@ -59,9 +59,6 @@ let parse_code_from_message message =
   if starts_with ~prefix:(cut ^ ":") message
      || contains ~needle:"Prolog cut (!)" message
   then Some cut
-  else if starts_with ~prefix:(cyclic_term ^ ":") message
-          || contains ~needle:"Prolog unification / cyclic terms" message
-  then Some cyclic_term
   else if starts_with ~prefix:(dynamic_database ^ ":") message
           || contains ~needle:"Prolog dynamic-database" message
   then Some dynamic_database

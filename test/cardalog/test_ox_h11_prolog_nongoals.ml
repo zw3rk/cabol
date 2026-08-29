@@ -1,10 +1,14 @@
-(** OX-H11 — Prolog non-goal negatives (red characterization).
+(** OX-H11 — Prolog non-goal negatives.
 
-    Cut, dynamic-database assert/retract, meta-call, cyclic/unification
-    terms, and unbounded recursive public routes must fail at the earliest
-    correct phase with stable [CLOG-E281x] diagnostics. Ordinary declared
-    relations named [assertion]/[assert]/[retracted_value], or
-    [callback_allowed] remain legal and have no magic semantics. *)
+    Cut, dynamic-database assert/retract, meta-call, and unbounded recursive
+    public routes fail at the earliest correct phase with stable
+    [CLOG-E281x] diagnostics. Ordinary declared relations named
+    [assertion], [assert], [retracted_value], or [callback_allowed] remain
+    legal and have no magic semantics.
+
+    Cyclic/self-containing [X = f(X)] is not given a dedicated H11 code:
+    bare [=] stays the pre-existing located generic lex refusal pending the
+    OX-H05 equality freeze (approval-gated). *)
 
 open OUnit2
 open Cabol_cardalog
@@ -12,8 +16,8 @@ open Cabol_cardalog
 let cut_code = "CLOG-E2811"
 let dynamic_code = "CLOG-E2812"
 let meta_code = "CLOG-E2813"
-let cyclic_code = "CLOG-E2814"
 let unbounded_code = "CLOG-E2815"
+let generic_parse_code = "CLOG-LC2-E-PARSE"
 
 let project_root =
   let rec loop directory =
@@ -185,6 +189,9 @@ let call_source =
 
 let assert_fact_source = "assert(known(1)).\n"
 
+(** Residual (WO): [X = f(X)] cannot get a dedicated cyclic-term diagnostic
+    without deciding general equality/unification spelling (OX-H05). Pin the
+    existing located generic lex refusal instead of inventing CLOG-E2814. *)
 let cyclic_source =
   "pred wrap(integer::in) is det.\n\
    pred ok(integer::in) is det.\n\
@@ -242,11 +249,51 @@ let test_call_checked _ =
 let test_call_public _ =
   assert_public_refusal ~code:meta_code ~line:3 call_source
 
-let test_cyclic_parse _ =
-  assert_parse_code ~code:cyclic_code ~line:3 ~column:21 cyclic_source
+let test_cyclic_parse_generic _ =
+  match Syntax.parse ~filename:"ox-h11.clog" cyclic_source with
+  | Ok _ -> assert_failure "expected generic located refusal for '='"
+  | Error error ->
+      assert_equal ~msg:"parse line" 3 error.span.start_pos.line;
+      assert_equal ~msg:"parse column" 21 error.span.start_pos.column;
+      assert_bool "message is generic invalid character '='"
+        (contains error.message "invalid character '='");
+      assert_equal ~msg:"must not classify as H11 cyclic code"
+        None
+        (Nongoal.parse_code_from_message error.message)
 
-let test_cyclic_public _ =
-  assert_public_refusal ~code:cyclic_code ~line:3 cyclic_source
+let test_cyclic_public_generic _ =
+  (* Check maps generic lex to CLOG-LC2-E-PARSE. Compile still falls through
+     to Surface for non-H11 prepare failures (preserves FC05 family-port
+     behavior); pin the same located `invalid character '='` text, not a
+     fabricated CLOG-E2814. *)
+  with_temp_source ~prefix:"ox_h11_cyclic_" cyclic_source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let check = run_cli [ "check"; path ] in
+      assert_bool "check exits nonzero" (check.status <> 0);
+      assert_equal ~msg:"check stdout empty" "" check.stdout;
+      assert_bool "check carries CLOG-LC2-E-PARSE"
+        (contains check.stderr generic_parse_code);
+      assert_bool "check carries invalid character '='"
+        (contains check.stderr "invalid character '='");
+      assert_bool "check carries source path" (contains check.stderr path);
+      assert_bool "check carries line"
+        (contains check.stderr (Printf.sprintf ":%d:" 3));
+      assert_bool "check has no fallback stamp"
+        (not (contains check.stderr "stamp="));
+      let compile =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_bool "compile exits nonzero" (compile.status <> 0);
+      assert_equal ~msg:"compile stdout empty" "" compile.stdout;
+      assert_bool "compile carries invalid character '='"
+        (contains compile.stderr "invalid character '='");
+      assert_bool "compile must not invent CLOG-E2814"
+        (not (contains compile.stderr "CLOG-E2814"));
+      assert_bool "compile has no fallback stamp"
+        (not (contains compile.stderr "stamp="));
+      assert_no_artifacts ~uplc ~map)
 
 let test_recursive_path_plans_deferred _ =
   match Syntax.parse ~filename:"path.clog" recursive_path_source with
@@ -314,8 +361,8 @@ let suite =
          "assert public check/compile" >:: test_assert_public;
          "call checked CLOG-E2813" >:: test_call_checked;
          "call public check/compile" >:: test_call_public;
-         "cyclic = parse CLOG-E2814" >:: test_cyclic_parse;
-         "cyclic = public check/compile" >:: test_cyclic_public;
+         "cyclic = residual generic lex refusal" >:: test_cyclic_parse_generic;
+         "cyclic = public generic refuse (no E2814)" >:: test_cyclic_public_generic;
          "recursive path plans deferred" >:: test_recursive_path_plans_deferred;
          "recursive path public refuses unbounded"
          >:: test_recursive_path_public;

@@ -1,13 +1,14 @@
-(** OX-H11 Prolog non-goal diagnostic codes. *)
+(** OX-H11 Prolog non-goal diagnostic codes.
+
+    Bare [=] / cyclic-term unification is intentionally {e not} owned here;
+    that residual waits on the OX-H05 equality freeze. *)
 
 val cut : string
 val dynamic_database : string
 val meta_call : string
-val cyclic_term : string
 val unbounded_recursion : string
 
 val cut_message : string
-val cyclic_term_message : string
 val dynamic_database_message : string -> string
 val meta_call_message : string
 val unbounded_recursion_message : string -> string

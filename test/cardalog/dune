@@ -120,7 +120,7 @@
        (deps ../../src/cardalog/cardalog_main.exe)
        (package cabol))
 
-; OX-H11 Prolog non-goals (cut / assert / call / cyclic / unbounded recursion).
+; OX-H11 Prolog non-goals (cut / assert / call / unbounded recursion; = residual).
 (test
  (name test_ox_h11_prolog_nongoals)
  (modules test_ox_h11_prolog_nongoals)
