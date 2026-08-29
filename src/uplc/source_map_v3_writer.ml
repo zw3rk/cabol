@@ -45,7 +45,9 @@ let mappings_to_segments_with_names mappings name_index source_index =
   let rec group_by_line mappings current_line acc_lines acc_line =
     match mappings with
     | [] -> 
-        let lines = if acc_line = [] then acc_lines else acc_line :: acc_lines in
+        let lines =
+          if acc_line = [] then acc_lines else List.rev acc_line :: acc_lines
+        in
         List.rev lines
     | m :: rest ->
         if m.generated_pos.line = current_line then
@@ -134,7 +136,7 @@ let mappings_to_segments_with_names mappings name_index source_index =
         
         segment
       end
-    ) (List.rev line_mappings)  (* Reverse to get original order *)
+    ) line_mappings
   ) line_groups
 
 (** Convert mappings to VLQ segments with delta encoding *)
@@ -152,7 +154,9 @@ let mappings_to_segments mappings =
   let rec group_by_line mappings current_line acc_lines acc_line =
     match mappings with
     | [] -> 
-        let lines = if acc_line = [] then acc_lines else acc_line :: acc_lines in
+        let lines =
+          if acc_line = [] then acc_lines else List.rev acc_line :: acc_lines
+        in
         List.rev lines
     | m :: rest ->
         if m.generated_pos.line = current_line then
@@ -220,7 +224,7 @@ let mappings_to_segments mappings =
       
       (* Create segment: [genCol, sourceIdx, sourceLine, sourceCol] *)
       [gen_col_delta; source_idx_delta; source_line_delta; source_col_delta]
-    ) (List.rev line_mappings)  (* Reverse to get original order *)
+    ) line_mappings
   ) line_groups
 
 let generate ~input_file:_ ~output_file ~mappings =
