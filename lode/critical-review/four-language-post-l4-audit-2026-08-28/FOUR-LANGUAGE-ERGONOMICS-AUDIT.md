@@ -37,6 +37,31 @@ rejected (`lode/FULL-COMPLETION-STATUS.md:31-39`), and
 next frontend blocker
 (`lode/language-family/LANGUAGE-READINESS.md:48-55`).
 
+## Fresh independent re-review — 2026-08-29
+
+A fresh read-only GPT-5.6-sol xhigh audit tested this report against the
+current public routes and all four green language suites. Its complete
+response is preserved verbatim in
+`FRESH-FULL-LANGUAGE-SUPPORT-REVIEW-2026-08-29.md`.
+
+The re-review confirms the ranking and every major language-completeness
+conclusion below. It also reproduced two P0 semantic miscompiles that make the
+route/source-truth work immediately blocking:
+
+- AdaBasic compiles an unconditional `REJECT` body to the frozen paid-to
+  residual when the contract is named `SharedPaidTo`.
+- CardaLog `check` rejects recursive/negated typed programs, while public
+  `compile` can fall through to a loose family recognizer and emit UPLC plus a
+  map that discards the rejected semantics.
+
+The re-review also confirms these decisions: `DIM` is single-assignment and a
+second write must fail static checking; every AdaBasic `IF` requires `END IF`;
+no language gets binary floating point; optional fixed/decimal arithmetic uses
+scaled integers with an explicit scale and rounding; functions are pure,
+deterministic, and nonrecursive unless a construct has an explicit finite
+bound; every collection traversal is statically or dynamically bounded; and
+Midnight is a later target-specific backend, not a current completion claim.
+
 ## Executive result
 
 None of the four frontends is a general ancestor-shaped language compiler from

@@ -445,6 +445,12 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   dispatch, or retained-source recognizer. Keep `parse`, `check`, and
   `compile` as distinct phases. Generate a support manifest that labels each
   example `end-to-end`, `check-only`, `fixture`, or `historical`.
+  **Status 2026-08-29:** fresh public-route probes reproduce a P0 CardaLog
+  miscompile: typed `check` rejects recursive/negated sources, but public
+  `compile` can discard that error, select the custodian residual, and write
+  UPLC plus a map. OX-H11 remains open on an isolated repair branch. Typed
+  parse/check/planner ownership must dominate every fallback before that
+  branch can integrate.
   **Verify:** malformed current syntax cannot compile through a fallback;
   every enrolled D1 command reports the same route identity as D2/D3; deleting
   or reordering a fallback does not change an enrolled artifact; support
@@ -462,6 +468,11 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   the source declares. PasCard's approved typed `PaymentKeyHash` constant is
   the first additive binding step; a family-wide unknown-identifier semantic
   change remains approval-gated.
+  **P0 reproduction 2026-08-29:** public AdaBasic compile accepts a
+  `CONTRACT SharedPaidTo` whose validator body is only
+  `REJECT "always reject"`, then emits the frozen paid-to residual. Closure
+  requires a retained hostile body/source-name mutant that cannot compile to
+  unrelated success semantics.
   **Status 2026-08-29:** the isolated PasCard implementation now has correct
   scalar/set values and runtime behavior, but the second GPT-5.6-sol xhigh
   review rejected `966dc018c..099370c02`. Paid-beneficiary and scalar-set
@@ -971,6 +982,8 @@ ISO-complete host-language compatibility.
   contradiction: `Basic_check` permits a second assignment to `DIM`, while
   `Basic_eval` rejects it with `ABAS-EVAL-SECOND-ASSIGNMENT`. Make the checker
   reject the second assignment before lowering single-assignment `DIM`.
+  Require `END IF` for inline and block conditionals; the approved source rule
+  has no optional terminator form.
   **Verify:** checked-core feature matrix is generated from end-to-end tests;
   reference evaluator and retained UPLC agree on positive and negative cases,
   including first-assignment (+) and second-assignment (-) tests.
@@ -1054,7 +1067,11 @@ ISO-complete host-language compatibility.
   historical, and deliberate non-goals explicitly. The 76 semantic and 54 ABI
   cases define expected behavior; they count as current four-frontend evidence
   only when the ledger links them to retained artifacts from each enrolled
-  public route.
+  public route. Use the per-language acceptance gates in
+  `FRESH-FULL-LANGUAGE-SUPPORT-REVIEW-2026-08-29.md`: no feature reaches
+  supported status until parser, checker, language IR, lowerer, public route,
+  retained evaluation, maps, malformed-input negatives, and bound/cost
+  evidence agree.
   **Verify:** deleting a lowerer or changing a route demotes the corresponding
   capability automatically; prose cannot claim more than the ledger.
   **Breaks:** stale manual capability claims become invalid.
