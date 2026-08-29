@@ -14,8 +14,10 @@ type typ =
   | PaymentKeyHash
   | Credential
   | TxOutput
+  | ScriptContext
   | Enum of type_ref
   | Record of type_ref
+  | Constr of type_ref
   | List of type_ref * typ * Z.t
 
 and type_ref = {
@@ -55,9 +57,24 @@ type list_declaration = {
   span : Syntax.span;
 }
 
+type constr_field = {
+  constr_name : string;
+  field_name : string;
+  typ : typ;
+  span : Syntax.span;
+}
+
+type constr_declaration = {
+  constr_name : string;
+  tag : Z.t;
+  fields : constr_field list;
+  span : Syntax.span;
+}
+
 type type_declaration =
   | Enum_declaration of enum_declaration
   | Record_declaration of record_declaration
+  | Constr_declaration of constr_declaration
   | List_declaration of list_declaration
 
 type ty = typ
@@ -139,6 +156,9 @@ and expr_node =
   | Output_paid_to of { output : expr; beneficiary : expr }
   | Transaction_signed_by of { signer : expr }
   | Transaction_validity_starts_at_or_after of { deadline : expr }
+  | Transaction_validity_starts_after of { deadline : expr }
+  | Value_paid_to_at_least of { beneficiary : expr; minimum : expr }
+  | Sha2_256_equals of { preimage : expr; digest : expr }
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field
@@ -179,6 +199,14 @@ and statement_node =
   | Require of expr
   | Accept
   | Reject of string
+  | With_as of expr * typ * statement list
+  | Match_as of expr * match_arm list * statement list
+
+and match_arm = {
+  constr : constr_declaration;
+  body : statement list;
+  span : Syntax.span;
+}
 
 and case = {
   pattern : expr;
@@ -190,6 +218,7 @@ type validator = {
   name : string;
   purpose : purpose;
   parameters : binding list;
+  context : string option;
   body : statement list;
   span : Syntax.span;
 }

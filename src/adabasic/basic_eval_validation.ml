@@ -21,9 +21,11 @@ let typ_equal left right =
     | Basic_core.Lovelace, Basic_core.Lovelace
     | Basic_core.PaymentKeyHash, Basic_core.PaymentKeyHash
     | Basic_core.Credential, Basic_core.Credential
-    | Basic_core.TxOutput, Basic_core.TxOutput -> true
+    | Basic_core.TxOutput, Basic_core.TxOutput
+    | Basic_core.ScriptContext, Basic_core.ScriptContext -> true
     | Basic_core.Enum left, Basic_core.Enum right
-    | Basic_core.Record left, Basic_core.Record right ->
+    | Basic_core.Record left, Basic_core.Record right
+    | Basic_core.Constr left, Basic_core.Constr right ->
         String.equal (key left.name) (key right.name)
     | Basic_core.List (left_ref, left_type, left_max),
       Basic_core.List (right_ref, right_type, right_max) ->
@@ -66,12 +68,14 @@ let build_declarations (contract : Basic_core.contract) =
           match declaration with
           | Basic_core.Enum_declaration declaration -> declaration.enum_name
           | Basic_core.Record_declaration declaration -> declaration.record_name
+          | Basic_core.Constr_declaration declaration -> declaration.constr_name
           | Basic_core.List_declaration declaration -> declaration.list_name
         in
         let span =
           match declaration with
           | Basic_core.Enum_declaration declaration -> declaration.span
           | Basic_core.Record_declaration declaration -> declaration.span
+          | Basic_core.Constr_declaration declaration -> declaration.span
           | Basic_core.List_declaration declaration -> declaration.span
         in
         if String.length name = 0 then Error (span, "type name must not be empty")
@@ -89,6 +93,8 @@ let build_declarations (contract : Basic_core.contract) =
           | Basic_core.List_declaration declaration ->
               loop names enums records (String_map.add (key name) declaration lists)
                 rest
+          | Basic_core.Constr_declaration _ ->
+              loop names enums records lists rest
   in
   loop String_map.empty String_map.empty String_map.empty String_map.empty
     contract.type_declarations
@@ -98,7 +104,7 @@ let rec valid_type declarations span typ =
   match typ with
   | Basic_core.Integer | Basic_core.Boolean | Basic_core.ByteString
   | Basic_core.PosixTime | Basic_core.Lovelace | Basic_core.PaymentKeyHash
-  | Basic_core.Credential ->
+  | Basic_core.Credential | Basic_core.ScriptContext ->
       Ok ()
   | Basic_core.TxOutput ->
       invalid "TxOutput is context-only and may not occur in an ordinary type"
@@ -108,6 +114,7 @@ let rec valid_type declarations span typ =
   | Basic_core.Record reference ->
       if Option.is_some (find_record declarations reference.name) then Ok ()
       else invalid (Printf.sprintf "unknown record type %S" reference.name)
+  | Basic_core.Constr _ -> Ok ()
   | Basic_core.List (reference, element, max_size) ->
       if Z.sign max_size < 0 then invalid "list bound must not be negative"
       else
@@ -158,6 +165,7 @@ let validate_declarations declarations =
         if Z.sign declaration.max_size < 0 then
           Error (declaration.span, "list bound must not be negative")
         else valid_type declarations declaration.span declaration.element_type
+    | Basic_core.Constr_declaration _ -> Ok ()
   in
   let rec loop = function
     | [] -> Ok ()
@@ -386,6 +394,35 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
          | Ok () ->
              bad expression.span
                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER type is inconsistent")
+    | Basic_core.Transaction_validity_starts_after { deadline } ->
+        (match check deadline with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal deadline.typ Basic_core.PosixTime
+                && typ_equal expression.typ Basic_core.Boolean -> Ok ()
+         | Ok () ->
+             bad expression.span
+               "TRANSACTION_VALIDITY_STARTS_AFTER type is inconsistent")
+    | Basic_core.Value_paid_to_at_least { beneficiary; minimum } ->
+        (match check beneficiary, check minimum with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal beneficiary.typ Basic_core.PaymentKeyHash
+                && (typ_equal minimum.typ Basic_core.Lovelace
+                   || typ_equal minimum.typ Basic_core.Integer)
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok () ->
+             bad expression.span "VALUE_PAID_TO_AT_LEAST type is inconsistent")
+    | Basic_core.Sha2_256_equals { preimage; digest } ->
+        (match check preimage, check digest with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal preimage.typ Basic_core.ByteString
+                && typ_equal digest.typ Basic_core.ByteString
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok () -> bad expression.span "SHA2_256_EQ type is inconsistent")
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error
@@ -707,7 +744,17 @@ let preflight_statements declarations functions environment statements =
                         if flow || List.exists (fun branch -> branch) flows then
                           list environment rest
                         else terminal ()
-                    | Error error -> Error error))))
+                    | Error error -> Error error)))
+        | Basic_core.With_as (_, _, body) -> list environment body
+        | Basic_core.Match_as (_, arms, default_body) ->
+            let rec arms_loop = function
+              | [] -> list environment default_body
+              | (arm : Basic_core.match_arm) :: rest -> (
+                  match list environment arm.body with
+                  | Error error -> Error error
+                  | Ok _ -> arms_loop rest)
+            in
+            arms_loop arms)
   in
   list environment statements
 

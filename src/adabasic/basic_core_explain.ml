@@ -20,8 +20,10 @@ let type_name = function
   | PaymentKeyHash -> "PAYMENTKEYHASH"
   | Credential -> "CREDENTIAL"
   | TxOutput -> "TXOUTPUT"
+  | ScriptContext -> "SCRIPTCONTEXT"
   | Enum reference -> reference.name
   | Record reference -> reference.name
+  | Constr reference -> reference.name
   | List (reference, _, _) -> reference.name
 
 let purpose_name = Basic_core.purpose_name
@@ -53,6 +55,8 @@ let precedence (node : Basic_core.expr_node) =
   | Keyhash _
   | Signer_present _ | Validity_starts_at_or_after _ | Output_paid_to _
   | Transaction_signed_by _ | Transaction_validity_starts_at_or_after _
+  | Transaction_validity_starts_after _
+  | Value_paid_to_at_least _ | Sha2_256_equals _
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ -> 5
@@ -98,6 +102,15 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Transaction_validity_starts_at_or_after { deadline } ->
         Printf.sprintf "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(%s)"
           (expression deadline)
+    | Transaction_validity_starts_after { deadline } ->
+        Printf.sprintf "TRANSACTION_VALIDITY_STARTS_AFTER(%s)"
+          (expression deadline)
+    | Value_paid_to_at_least { beneficiary; minimum } ->
+        Printf.sprintf "VALUE_PAID_TO_AT_LEAST(%s, %s)" (expression beneficiary)
+          (expression minimum)
+    | Sha2_256_equals { preimage; digest } ->
+        Printf.sprintf "SHA2_256_EQ(%s, %s)" (expression preimage)
+          (expression digest)
     | Transaction_outputs { max_outputs; _ } ->
         Printf.sprintf "TRANSACTION OUTPUTS UP TO %s" (Z.to_string max_outputs)
     | Call (signature, arguments) ->
@@ -163,6 +176,23 @@ let render_type_declaration declaration =
          (located list.span
             (Printf.sprintf "TYPE %s AS LIST OF %s MAX %s" list.list_name
                (type_name list.element_type) (Z.to_string list.max_size)))]
+  | Basic_core.Constr_declaration constr ->
+      let header =
+        line ~level:2
+          (located constr.span
+             (Printf.sprintf "TYPE %s AS CONSTR %s ("
+                constr.constr_name (Z.to_string constr.tag)))
+      in
+      let fields =
+        List.map
+          (fun (field : Basic_core.constr_field) ->
+            line ~level:4
+              (located field.span
+                 (Printf.sprintf "%s AS %s," field.field_name
+                    (type_name field.typ))))
+          constr.fields
+      in
+      header :: fields @ [ line ~level:2 ")" ]
 
 let render_function (definition : Basic_core.function_definition) =
   let signature = definition.signature in
@@ -281,12 +311,36 @@ and render_statement ~level (statement : Basic_core.statement) =
                reduction.accumulator.declared_name));
        line ~level:(level + 2) "END IF";
        line ~level (Printf.sprintf "NEXT %s" reduction.output.declared_name)]
+  | Basic_core.With_as (path, typ, body) ->
+      [ at
+          (Printf.sprintf "WITH %s AS %s"
+             (expression path) (type_name typ)) ]
+      @ render_statements ~level:(level + 2) body
+      @ [ line ~level "END WITH" ]
+  | Basic_core.Match_as (path, arms, default_body) ->
+      [ at (Printf.sprintf "MATCH %s" (expression path)) ]
+      @ List.concat_map
+          (fun (arm : Basic_core.match_arm) ->
+            [ line ~level
+                (located arm.span
+                   (Printf.sprintf "WHEN AS %s" arm.constr.constr_name)) ]
+            @ render_statements ~level:(level + 2) arm.body)
+          arms
+      @ [ line ~level "WHEN OTHER" ]
+      @ render_statements ~level:(level + 2) default_body
+      @ [ line ~level "END MATCH" ]
 
 let render_validator_lines (validator : Basic_core.validator) =
   [line ~level:2
      (located validator.span
         (Printf.sprintf "VALIDATOR %s %s" validator.name
            (purpose_name validator.purpose)))]
+  @ (match validator.context with
+     | None -> []
+     | Some name ->
+         [ line ~level:4
+             (located validator.span
+                (Printf.sprintf "CONTEXT %s AS SCRIPTCONTEXT" name)) ])
   @ List.map
       (fun (parameter : Basic_core.binding) ->
         line ~level:4

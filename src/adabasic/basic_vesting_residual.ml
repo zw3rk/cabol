@@ -121,11 +121,13 @@ let list_declaration (contract : Core.contract) name =
     (function
       | Core.List_declaration declaration ->
           String.equal (key declaration.Core.list_name) (key name)
-      | Core.Enum_declaration _ | Core.Record_declaration _ -> false)
+      | Core.Enum_declaration _ | Core.Record_declaration _
+      | Core.Constr_declaration _ -> false)
     contract.Core.type_declarations
   |> Option.map (function
        | Core.List_declaration declaration -> declaration
-       | Core.Enum_declaration _ | Core.Record_declaration _ ->
+       | Core.Enum_declaration _ | Core.Record_declaration _
+       | Core.Constr_declaration _ ->
            assert false)
 
 let name_operand (expression : Core.expr) expected_binding =

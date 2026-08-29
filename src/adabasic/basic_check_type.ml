@@ -9,9 +9,11 @@ let rec same_type left right =
   | Basic_core.Lovelace, Basic_core.Lovelace
   | Basic_core.PaymentKeyHash, Basic_core.PaymentKeyHash
   | Basic_core.Credential, Basic_core.Credential
-  | Basic_core.TxOutput, Basic_core.TxOutput -> true
+  | Basic_core.TxOutput, Basic_core.TxOutput
+  | Basic_core.ScriptContext, Basic_core.ScriptContext -> true
   | Basic_core.Enum left, Basic_core.Enum right
-  | Basic_core.Record left, Basic_core.Record right ->
+  | Basic_core.Record left, Basic_core.Record right
+  | Basic_core.Constr left, Basic_core.Constr right ->
       String.equal (key left.name) (key right.name)
   | Basic_core.List (left_ref, left_element, left_max),
     Basic_core.List (right_ref, right_element, right_max) ->

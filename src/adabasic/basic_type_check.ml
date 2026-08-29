@@ -39,6 +39,7 @@ let builtin_type spelling =
   | "paymentkeyhash" | "pubkeyhash" -> Some Basic_core.PaymentKeyHash
   | "credential" -> Some Basic_core.Credential
   | "txoutput" -> Some Basic_core.TxOutput
+  | "scriptcontext" -> Some Basic_core.ScriptContext
   | _ -> None
 
 type raw_registry = {
@@ -49,6 +50,7 @@ let type_declaration_name (declaration : Syntax_ast.type_declaration) =
   match declaration.node with
   | Syntax_ast.Enum (name, _)
   | Syntax_ast.Record (name, _)
+  | Syntax_ast.Constr (name, _, _)
   | Syntax_ast.List (name, _, _, _) ->
       name
 
@@ -97,6 +99,8 @@ let rec resolve_type_from_registry registry (name : type_name) =
                 Ok (Basic_core.Enum (type_ref declaration_name))
             | Syntax_ast.Record _ ->
                 Ok (Basic_core.Record (type_ref declaration_name))
+            | Syntax_ast.Constr _ ->
+                Ok (Basic_core.Constr (type_ref declaration_name))
             | Syntax_ast.List (_, element, bound, bound_span) ->
                 if Z.sign bound < 0
                    || Z.compare bound max_static_collection_bound > 0 then
@@ -142,6 +146,15 @@ let rec first_context_only_type registry seen (name : type_name) =
                 walk_fields record_fields
             | Syntax_ast.List (_, element, _, _) ->
                 first_context_only_type registry seen element
+            | Syntax_ast.Constr (_, _, fields) ->
+                let rec walk_fields = function
+                  | [] -> None
+                  | (field : Syntax_ast.constr_field) :: rest ->
+                      (match first_context_only_type registry seen field.type_name with
+                       | Some _ as found -> found
+                       | None -> walk_fields rest)
+                in
+                walk_fields fields
 
 let resolve_ordinary_source_type registry (name : type_name) =
   match resolve_type_from_registry registry name with
@@ -222,6 +235,36 @@ let resolve_declaration registry (declaration : Syntax_ast.type_declaration) =
                (Basic_core.List_declaration
                   { list_name = name.spelling; element_type;
                     max_size = bound; span = declaration.span }))
+  | Syntax_ast.Constr (name, tag, fields) ->
+      if Z.sign tag < 0 then
+        error_at name.span invalid_collection_bound
+          "CONSTR tag must be a nonnegative integer"
+      else
+        let rec collect seen reversed = function
+          | [] ->
+              Ok
+                (Basic_core.Constr_declaration
+                   { constr_name = name.spelling; tag;
+                     fields = List.rev reversed; span = declaration.span })
+          | (field : Syntax_ast.constr_field) :: rest ->
+              let field_key = key field.name.spelling in
+              if String_set.mem field_key seen then
+                error_at field.name.span duplicate_field
+                  (Printf.sprintf "duplicate or case-folded CONSTR field %S"
+                     field.name.spelling)
+              else
+                (match resolve_ordinary_source_type registry field.type_name with
+                 | Error error -> Error error
+                 | Ok typ ->
+                     let value =
+                       { Basic_core.constr_name = name.spelling;
+                         field_name = field.name.spelling; typ;
+                         span = field.span }
+                     in
+                     collect (String_set.add field_key seen)
+                       (value :: reversed) rest)
+        in
+        collect String_set.empty [] fields
 
 type resolver = {
   registry : raw_registry;
@@ -253,6 +296,7 @@ let build_constructor_index
               String_map.add constructor_key (constructor :: previous) index)
             index enum.constructors
       | Basic_core.Record_declaration _
+      | Basic_core.Constr_declaration _
       | Basic_core.List_declaration _ -> index)
     String_map.empty declarations
 
@@ -292,6 +336,11 @@ and validate_nominal_shapes registry source_declarations =
             field.type_name, field.type_name.span)
           fields
     | Syntax_ast.List (_, element, _, _) -> [ element, element.span ]
+    | Syntax_ast.Constr (_, _, fields) ->
+        List.map
+          (fun (field : Syntax_ast.constr_field) ->
+            field.type_name, field.type_name.span)
+          fields
   in
   let rec visit stack (name : type_name) =
     match type_declaration registry name with
@@ -334,6 +383,7 @@ and validate_collection_nesting registry source_declarations =
     | Some { node = Syntax_ast.Enum _; _ } -> Some `Enum
     | Some { node = Syntax_ast.Record _; _ } -> Some `Record
     | Some { node = Syntax_ast.List _; _ } -> Some `List
+    | Some { node = Syntax_ast.Constr _; _ } -> Some `Constr
   in
   let rec record_contains_list seen (name : type_name) =
     let name_key = key name.spelling in
@@ -353,7 +403,7 @@ and validate_collection_nesting registry source_declarations =
                      (match record_contains_list seen field.type_name with
                       | Error error -> Error error
                       | Ok () -> walk_fields rest)
-                 | Some `Enum | None -> walk_fields rest)
+                 | Some `Enum | Some `Constr | None -> walk_fields rest)
           in
           walk_fields record_fields
       | _ -> Ok ()
@@ -371,8 +421,9 @@ and validate_collection_nesting registry source_declarations =
                   (match record_contains_list String_set.empty element with
                    | Error error -> Error error
                    | Ok () -> declarations rest)
-              | Some `Enum | None -> declarations rest)
-         | Syntax_ast.Enum _ | Syntax_ast.Record _ -> declarations rest)
+               | Some `Enum | Some `Constr | None -> declarations rest)
+         | Syntax_ast.Enum _ | Syntax_ast.Record _ | Syntax_ast.Constr _ ->
+             declarations rest)
   in
   declarations source_declarations
 
@@ -431,6 +482,38 @@ let resolve_constructor resolver ?expected (identifier : Syntax_ast.identifier) 
              { constructor;
                typ = Basic_core.Enum reference })
 
+let find_constr_declaration resolver (type_name : Syntax_ast.type_name) :
+    (Basic_core.constr_declaration, error) result =
+  let name_key = key type_name.spelling in
+  match
+    List.find_opt
+      (function
+        | Basic_core.Constr_declaration declaration ->
+            String.equal (key declaration.constr_name) name_key
+        | _ -> false)
+      resolver.declarations
+  with
+  | Some (Basic_core.Constr_declaration declaration) -> Ok declaration
+  | _ ->
+      error_at type_name.span unknown_type
+        (Printf.sprintf "unknown CONSTR type %S" type_name.spelling)
+
+let find_record_declaration resolver (type_name : Syntax_ast.type_name) :
+    (Basic_core.record_declaration, error) result =
+  let name_key = key type_name.spelling in
+  match
+    List.find_opt
+      (function
+        | Basic_core.Record_declaration declaration ->
+            String.equal (key declaration.record_name) name_key
+        | _ -> false)
+      resolver.declarations
+  with
+  | Some (Basic_core.Record_declaration declaration) -> Ok declaration
+  | _ ->
+      error_at type_name.span unknown_type
+        (Printf.sprintf "unknown RECORD type %S" type_name.spelling)
+
 let find_record_field resolver (reference : Basic_core.type_ref)
     (field : Syntax_ast.identifier) =
   match String_map.find_opt (key reference.name) resolver.registry.types with
@@ -453,6 +536,7 @@ let find_record_field resolver (reference : Basic_core.type_ref)
                   | Basic_core.Record_declaration record ->
                       String.equal (key record.record_name) (key reference.name)
                   | Basic_core.Enum_declaration _
+                  | Basic_core.Constr_declaration _
                   | Basic_core.List_declaration _ -> false)
                 resolver.declarations
             with

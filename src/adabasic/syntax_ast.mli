@@ -62,9 +62,12 @@ type record_field = {
   span : Syntax.span;
 }
 
+type constr_field = record_field
+
 type type_declaration_node =
   | Enum of identifier * identifier list
   | Record of identifier * record_field list
+  | Constr of identifier * Z.t * constr_field list
   | List of identifier * type_name * Z.t * Syntax.span
 
 type type_declaration = {
@@ -91,6 +94,8 @@ type statement_node =
   | If of expr * block * block
   | Select of expr * case_arm list * default_arm option
   | For_each of identifier * expr * block
+  | With_as of expr * type_name * block
+  | Match_as of expr * match_arm list * default_arm
 
 and statement = {
   node : statement_node;
@@ -113,6 +118,12 @@ and case_arm = {
 }
 
 and default_arm = {
+  body : block;
+  span : Syntax.span;
+}
+
+and match_arm = {
+  type_name : type_name;
   body : block;
   span : Syntax.span;
 }
@@ -160,6 +171,7 @@ type validator = {
   name : identifier;
   purpose : purpose;
   parameters : parameter list;
+  context : identifier option;
   items : item list;
   span : Syntax.span;
 }

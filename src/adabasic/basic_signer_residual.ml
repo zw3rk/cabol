@@ -108,7 +108,8 @@ let list_declaration (contract : Core.contract) name =
         if String.equal (key declaration.Core.list_name) (key name) then
           Some declaration
         else find rest
-    | Core.Enum_declaration _ :: rest | Core.Record_declaration _ :: rest ->
+    | Core.Enum_declaration _ :: rest | Core.Record_declaration _ :: rest
+    | Core.Constr_declaration _ :: rest ->
         find rest
   in
   find contract.Core.type_declarations
@@ -180,7 +181,10 @@ let rec validate_expression (expression : Core.expr) :
   | Core.Int _ | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _ | Core.Call _
   | Core.Validity_starts_at_or_after _
   | Core.Output_paid_to _ | Core.Transaction_signed_by _
-  | Core.Transaction_validity_starts_at_or_after _ | Core.Transaction_outputs _
+  | Core.Transaction_validity_starts_at_or_after _
+  | Core.Transaction_validity_starts_after _
+  | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
+  | Core.Transaction_outputs _
   | Core.Field_projection _ | Core.Unary _ | Core.Binary _ ->
       error_at expression.Core.span unsupported_core_expression
         "unsupported Core expression in the A4c lowering wedge"
@@ -307,7 +311,8 @@ let rec validate_sequence (statements : Core.statement list) :
        | Core.Accept | Core.Reject _ ->
            validate_tail { intrinsic = []; falls_through = false }
        | Core.Declare _ | Core.Assign _ | Core.Bind _ | Core.Select _
-       | Core.For_each _ | Core.Reduce_transaction_outputs _ ->
+       | Core.For_each _ | Core.Reduce_transaction_outputs _
+       | Core.With_as _ | Core.Match_as _ ->
            error_at statement.Core.span unsupported_core_statement
              "unsupported Core statement in the A4c lowering wedge")
 
@@ -828,7 +833,8 @@ and lower_statement prepared state ~membership_var (statement : Core.statement)
                           condition,
                         state))))
   | Core.Declare _ | Core.Assign _ | Core.Bind _ | Core.Select _
-  | Core.For_each _ | Core.Reduce_transaction_outputs _ ->
+  | Core.For_each _ | Core.Reduce_transaction_outputs _
+  | Core.With_as _ | Core.Match_as _ ->
       error_at statement.Core.span unsupported_core_statement
         "unsupported Core statement reached the A4c lowerer"
 

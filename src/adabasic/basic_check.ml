@@ -260,6 +260,23 @@ let rec check_expr resolver
                 else
                   error_at field.span unknown_field
                     (Printf.sprintf "unknown TxOutput field %S" field.spelling)
+            | Basic_core.ScriptContext ->
+                if
+                  String.equal (key field.spelling) "script"
+                  || String.equal (key field.spelling) "redeemer"
+                then
+                  Ok
+                    (expr source.span Basic_core.ScriptContext
+                       (Basic_core.Field_projection
+                          (checked_receiver,
+                           { Basic_core.record_name = "ScriptContext";
+                             field_name = field.spelling;
+                             typ = Basic_core.ScriptContext;
+                             span = field.span })))
+                else
+                  error_at field.span unknown_field
+                    (Printf.sprintf "unknown ScriptContext field %S"
+                       field.spelling)
             | _ ->
                 error_at source.span invalid_projection_receiver
                   "record projection requires a record receiver"))
@@ -455,8 +472,80 @@ let immutable_kind = function
   | Basic_core.Const -> "CONST binding"
   | Basic_core.Loop_variable -> "FOR EACH loop variable"
   | Basic_core.Dim -> ""
+let narrow_error = "ABAS-E-NARROW"
+
+let purpose_of_narrowing_name (name : string) =
+  match String.uppercase_ascii name with
+  | "SPENDING" -> Some Basic_core.Spending
+  | "MINTING" -> Some Basic_core.Minting
+  | "CERTIFYING" -> Some Basic_core.Certifying
+  | "REWARDING" -> Some Basic_core.Rewarding
+  | "VOTING" -> Some Basic_core.Voting
+  | "PROPOSING" -> Some Basic_core.Proposing
+  | _ -> None
+
+let rec path_spelling (expression : Syntax_ast.expr) =
+  match expression.node with
+  | Syntax_ast.Identifier name -> [ key name.spelling ]
+  | Syntax_ast.Field_projection (receiver, field) ->
+      path_spelling receiver @ [ key field.spelling ]
+  | _ -> []
+
+let path_is_datum expression =
+  match path_spelling expression with
+  | [ "datum" ] -> true
+  | _ -> false
+
+let path_ends_with expression suffix =
+  match List.rev (path_spelling expression) with
+  | head :: _ -> String.equal head suffix
+  | [] -> false
+
+let open_record_bindings (record : Basic_core.record_declaration) environment
+    scope_keys assigned =
+  List.fold_left
+    (fun acc (field : Basic_core.record_field) ->
+      let binding =
+        { Basic_core.declared_name = field.field_name; typ = field.typ;
+          kind = Basic_core.Parameter; span = field.span }
+      in
+      match acc with
+      | Error error -> Error error
+      | Ok (environment, scope_keys, assigned) -> (
+          match add_binding environment scope_keys assigned binding field.span with
+          | Error error -> Error error
+          | Ok (environment, assigned) ->
+              Ok
+                ( environment,
+                  String_set.add (key field.field_name) scope_keys,
+                  String_set.add (key field.field_name) assigned )))
+    (Ok (environment, scope_keys, assigned))
+    record.fields
+
+let open_constr_bindings (constr : Basic_core.constr_declaration) environment
+    scope_keys assigned =
+  List.fold_left
+    (fun acc (field : Basic_core.constr_field) ->
+      let binding =
+        { Basic_core.declared_name = field.field_name; typ = field.typ;
+          kind = Basic_core.Parameter; span = field.span }
+      in
+      match acc with
+      | Error error -> Error error
+      | Ok (environment, scope_keys, assigned) -> (
+          match add_binding environment scope_keys assigned binding field.span with
+          | Error error -> Error error
+          | Ok (environment, assigned) ->
+              Ok
+                ( environment,
+                  String_set.add (key field.field_name) scope_keys,
+                  String_set.add (key field.field_name) assigned )))
+    (Ok (environment, scope_keys, assigned))
+    constr.fields
+
 let rec check_items resolver
-    ?(functions : function_environment = String_map.empty) environment scope_keys
+    ?(functions : function_environment = String_map.empty)
+    ?(validator_purpose = Basic_core.Spending) environment scope_keys
     assigned next_id items =
   match items with
   | [] ->
@@ -465,7 +554,8 @@ let rec check_items resolver
           falls_through = true; next_id }
   | item :: rest ->
       (match
-         check_item resolver ~functions environment scope_keys assigned next_id item
+         check_item resolver ~functions ~validator_purpose environment scope_keys
+           assigned next_id item
        with
        | Error error -> Error error
        | Ok first ->
@@ -482,8 +572,8 @@ let rec check_items resolver
                     "unreachable statement after a terminal")
            else
              (match
-                check_items resolver ~functions first.environment first.scope_keys
-                  first.assigned first.next_id rest
+                check_items resolver ~functions ~validator_purpose first.environment
+                  first.scope_keys first.assigned first.next_id rest
               with
               | Error error -> Error error
               | Ok tail ->
@@ -495,7 +585,8 @@ let rec check_items resolver
                       falls_through = tail.falls_through;
       next_id = tail.next_id }))
 and check_item resolver
-    ?(functions : function_environment = String_map.empty) environment scope_keys
+    ?(functions : function_environment = String_map.empty)
+    ?(validator_purpose = Basic_core.Spending) environment scope_keys
     assigned next_id = function
   | Declaration declaration ->
       (match declaration.node with
@@ -528,8 +619,8 @@ and check_item resolver
            check_binding_declaration resolver ~functions environment scope_keys
             assigned next_id declaration name source Basic_core.Const)
   | Statement source ->
-      check_statement resolver ~functions environment scope_keys assigned next_id
-        source
+      check_statement resolver ~functions ~validator_purpose environment scope_keys
+        assigned next_id source
 and check_binding_declaration resolver
    ?(functions : function_environment = String_map.empty) environment scope_keys
    assigned next_id declaration name source kind =
@@ -558,8 +649,191 @@ and check_binding_declaration resolver
                            String_set.add (key name.spelling) scope_keys;
                          assigned;
                          falls_through = true; next_id }))
+and check_with_as resolver ~functions ~validator_purpose environment scope_keys
+    assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
+    (type_name : Syntax_ast.type_name) (items : Syntax_ast.item list) =
+  let statement_id = next_id in
+  let body_next_id = next_id + 1 in
+  if path_is_datum path then
+    (match Basic_type_check.find_record_declaration resolver type_name with
+     | Error error -> Error error
+     | Ok record ->
+         let checked_path =
+           expr path.span Basic_core.ScriptContext
+             (Basic_core.Name
+                { Basic_core.declared_name = "DATUM";
+                  typ = Basic_core.ScriptContext; kind = Basic_core.Parameter;
+                  span = path.span })
+         in
+         (match open_record_bindings record environment scope_keys assigned with
+          | Error error -> Error error
+          | Ok (environment, scope_keys, assigned) ->
+              (match
+                 check_items resolver ~functions ~validator_purpose environment
+                   scope_keys assigned body_next_id items
+               with
+               | Error error -> Error error
+               | Ok flow ->
+                   if flow.falls_through then
+                     error_at stmt.span missing_terminal
+                       "WITH block must terminate on every path"
+                   else
+                     let checked =
+                       statement statement_id stmt.span
+                         (Basic_core.With_as
+                            (checked_path,
+                             Basic_core.Record
+                               { name = record.record_name; span = record.span },
+                             flow.statements))
+                     in
+                     Ok
+                       { statements = [ checked ]; environment; scope_keys;
+                         assigned = flow.assigned; falls_through = false;
+                         next_id = flow.next_id })))
+  else
+    match check_expr resolver ~functions environment assigned path with
+    | Error error -> Error error
+    | Ok _ when not (path_ends_with path "script") ->
+        error_at path.span narrow_error
+          "WITH path must narrow DATUM or … SCRIPT for CONTEXT validators"
+    | Ok checked_path -> (
+        match purpose_of_narrowing_name type_name.spelling with
+        | None ->
+            error_at type_name.span narrow_error
+              (Printf.sprintf
+                 "WITH … SCRIPT AS %S is not a supported script purpose"
+                 type_name.spelling)
+        | Some narrowed when narrowed <> validator_purpose ->
+            error_at type_name.span narrow_error
+              (Printf.sprintf
+                 "WITH … SCRIPT AS %S disagrees with validator purpose %s"
+                 type_name.spelling
+                 (Basic_core.purpose_name validator_purpose))
+        | Some _ -> (
+            match
+              check_items resolver ~functions ~validator_purpose environment
+                scope_keys assigned body_next_id items
+            with
+            | Error error -> Error error
+            | Ok flow ->
+                if flow.falls_through then
+                  error_at stmt.span missing_terminal
+                    "WITH block must terminate on every path"
+                else
+                  let checked =
+                    statement statement_id stmt.span
+                      (Basic_core.With_as
+                         (checked_path,
+                          Basic_core.Enum
+                            { name = type_name.spelling; span = type_name.span },
+                          flow.statements))
+                  in
+                  Ok
+                    { statements = [ checked ]; environment; scope_keys;
+                      assigned = flow.assigned; falls_through = false;
+                      next_id = flow.next_id }))
+
+and check_match_as resolver ~functions ~validator_purpose environment scope_keys
+    assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
+    (arms : Syntax_ast.match_arm list) (default_arm : Syntax_ast.default_arm) =
+  if not (path_ends_with path "redeemer") then
+    error_at path.span narrow_error
+      "MATCH path must narrow the script redeemer (… REDEEMER)"
+  else
+    let statement_id = next_id in
+    let body_next_id = next_id + 1 in
+    (match check_expr resolver ~functions environment assigned path with
+     | Error error -> Error error
+     | Ok checked_path ->
+         let rec validate_match_arm_tags seen = function
+           | [] -> Ok ()
+           | (arm : Syntax_ast.match_arm) :: rest ->
+               (match
+                  Basic_type_check.find_constr_declaration resolver arm.type_name
+                with
+                | Error error -> Error error
+                | Ok constr ->
+                    let tag_key = Z.to_string constr.tag in
+                    if String_map.mem tag_key seen then
+                      error_at arm.span duplicate_type
+                        (Printf.sprintf
+                           "MATCH arms %S and %S share CONSTR tag %s; tags \
+                            must be distinct within one MATCH"
+                           (String_map.find tag_key seen)
+                           arm.type_name.spelling tag_key)
+                    else
+                      validate_match_arm_tags
+                        (String_map.add tag_key arm.type_name.spelling seen)
+                        rest)
+         in
+         (match validate_match_arm_tags String_map.empty arms with
+          | Error error -> Error error
+          | Ok () ->
+              let rec check_arms next_id reversed =
+                function
+                | [] -> Ok (List.rev reversed, next_id)
+                | (arm : Syntax_ast.match_arm) :: rest ->
+                    (match
+                       Basic_type_check.find_constr_declaration resolver
+                         arm.type_name
+                     with
+                     | Error error -> Error error
+                     | Ok constr ->
+                         (match
+                            open_constr_bindings constr environment
+                              String_set.empty assigned
+                          with
+                          | Error error -> Error error
+                          | Ok (environment, _, assigned) ->
+                              (match
+                                 check_items resolver ~functions
+                                   ~validator_purpose environment
+                                   (binding_keys environment) assigned next_id
+                                   arm.body.items
+                               with
+                               | Error error -> Error error
+                               | Ok flow ->
+                                   if flow.falls_through then
+                                     error_at arm.span missing_terminal
+                                       "MATCH arm must terminate on every path"
+                                   else
+                                     let checked_arm =
+                                       { Basic_core.constr;
+                                         body = flow.statements;
+                                         span = arm.span }
+                                     in
+                                     check_arms flow.next_id
+                                       (checked_arm :: reversed) rest)))
+              in
+              (match check_arms body_next_id [] arms with
+               | Error error -> Error error
+               | Ok (checked_arms, next_id) ->
+                   (match
+                      check_items resolver ~functions ~validator_purpose
+                        environment scope_keys assigned next_id
+                        default_arm.body.items
+                    with
+                    | Error error -> Error error
+                    | Ok default_flow ->
+                        if default_flow.falls_through then
+                          error_at default_arm.span missing_terminal
+                            "WHEN OTHER must terminate on every path"
+                        else
+                          let checked =
+                            statement statement_id stmt.span
+                              (Basic_core.Match_as
+                                 (checked_path, checked_arms,
+                                  default_flow.statements))
+                          in
+                          Ok
+                            { statements = [ checked ]; environment;
+                              scope_keys; assigned = default_flow.assigned;
+                              falls_through = false;
+                              next_id = default_flow.next_id }))))
+
 and check_statement resolver
-    ?(functions : function_environment = String_map.empty) environment scope_keys
+    ?(functions : function_environment = String_map.empty)
+    ?(validator_purpose = Basic_core.Spending) environment scope_keys
     assigned next_id source =
   match source.node with
   | Require expression ->
@@ -780,7 +1054,13 @@ and check_statement resolver
                          next_id =
                            (match default_flow with
                             | Some flow -> flow.next_id
-                            | None -> next_id) })))
+                             | None -> next_id) })))
+  | With_as (path, type_name, body) ->
+      check_with_as resolver ~functions ~validator_purpose environment scope_keys
+        assigned next_id source path type_name body.items
+  | Match_as (path, arms, default_arm) ->
+      check_match_as resolver ~functions ~validator_purpose environment scope_keys
+        assigned next_id source path arms default_arm
 and lookup_assigned_or_declared environment (name : Syntax_ast.identifier) =
   match String_map.find_opt (key name.spelling) environment with
   | None ->
@@ -826,13 +1106,17 @@ let source_validator (program : Syntax_ast.program) =
   | _ :: _ -> program.validators
   | [] ->
       [ { name = program.envelope.name; purpose = Spending; parameters = [];
-          items = program.items; span = program.span } ]
+          context = None; items = program.items; span = program.span } ]
 let check_validator resolver
     ?(functions : function_environment = String_map.empty)
     (validator : Syntax_ast.validator) =
   match purpose validator.purpose with
   | Error error -> Error error
   | Ok purpose ->
+      if Option.is_some validator.context && validator.parameters <> [] then
+        error_at validator.span narrow_error
+          "CONTEXT validators cannot declare PARAMETER bindings"
+      else
       let rec parameters environment scope_keys assigned next_id reversed = function
         | [] -> Ok (environment, scope_keys, assigned, next_id, List.rev reversed)
         | (parameter : Syntax_ast.parameter) :: rest ->
@@ -854,15 +1138,32 @@ let check_validator resolver
                         (String_set.add (key parameter.name.spelling) assigned)
                         next_id (binding :: reversed) rest))
       in
+      let context_env =
+        match validator.context with
+        | None -> String_map.empty
+        | Some name ->
+            String_map.add (key name.spelling)
+              { Basic_core.declared_name = name.spelling;
+                typ = Basic_core.ScriptContext; kind = Basic_core.Parameter;
+                span = name.span }
+              String_map.empty
+      in
+      let context_scope =
+        match validator.context with
+        | None -> String_set.empty
+        | Some name -> String_set.add (key name.spelling) String_set.empty
+      in
+      let context_assigned = context_scope in
       (match
-         parameters String_map.empty String_set.empty String_set.empty 0 []
+         parameters context_env context_scope context_assigned 0 []
            validator.parameters
        with
        | Error error -> Error error
        | Ok (environment, _scope_keys, assigned, next_id, parameters) ->
            (match
-              check_items resolver ~functions environment
-                (binding_keys environment) assigned next_id validator.items
+              check_items resolver ~functions ~validator_purpose:purpose
+                environment (binding_keys environment) assigned next_id
+                validator.items
             with
             | Error error -> Error error
             | Ok flow ->
@@ -872,17 +1173,26 @@ let check_validator resolver
                        "validator %S must terminate on every path"
                        validator.name.spelling)
                 else
-                  Ok
-                    { Basic_core.name = validator.name.spelling;
-                      purpose; parameters; body = flow.statements;
-                      span = validator.span }))
+                  let checked_validator : Basic_core.validator =
+                    { name = validator.name.spelling;
+                      purpose;
+                      parameters;
+                      context =
+                        Option.map
+                          (fun (name : Syntax_ast.identifier) -> name.spelling)
+                          validator.context;
+                      body = flow.statements;
+                      span = validator.span }
+                  in
+                  Ok checked_validator))
 
 let source_type_names (program : Syntax_ast.program) =
   List.fold_left
     (fun names (declaration : Syntax_ast.type_declaration) ->
       let name =
         match declaration.node with
-        | Enum (name, _) | Record (name, _) | List (name, _, _, _) -> name
+        | Enum (name, _) | Record (name, _) | Constr (name, _, _)
+        | List (name, _, _, _) -> name
       in
       String_set.add (key name.spelling) names)
     String_set.empty program.type_declarations

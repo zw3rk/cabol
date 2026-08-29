@@ -22,6 +22,12 @@ let rec function_calls (expression : Basic_core.expr) =
   | Basic_core.Transaction_signed_by { signer } -> function_calls signer
   | Basic_core.Transaction_validity_starts_at_or_after { deadline } ->
       function_calls deadline
+  | Basic_core.Transaction_validity_starts_after { deadline } ->
+      function_calls deadline
+  | Basic_core.Value_paid_to_at_least { beneficiary; minimum } ->
+      function_calls beneficiary @ function_calls minimum
+  | Basic_core.Sha2_256_equals { preimage; digest } ->
+      function_calls preimage @ function_calls digest
   | Basic_core.Transaction_outputs _ -> []
   | Basic_core.Field_projection (receiver, _) ->
       function_calls receiver

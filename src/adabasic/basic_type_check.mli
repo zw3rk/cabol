@@ -46,3 +46,9 @@ val find_record_field :
   Basic_core.type_ref ->
   Syntax_ast.identifier ->
   (Basic_core.record_field, error) result
+
+val find_record_declaration :
+  resolver -> Syntax_ast.type_name -> (Basic_core.record_declaration, error) result
+
+val find_constr_declaration :
+  resolver -> Syntax_ast.type_name -> (Basic_core.constr_declaration, error) result
