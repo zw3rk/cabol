@@ -162,6 +162,12 @@ type v2_set_decl = {
   span : span;
 }
 
+(** Additive public initializer shape for installed-library clients.
+    [v2_const_decl] keeps [elements]; this type is not a record field. *)
+type v2_const_init =
+  | Set_members of expr list
+  | Scalar_value of expr
+
 type v2_const_decl = {
   name : ident;
   typ : type_ref;
