@@ -977,18 +977,25 @@ ISO-complete host-language compatibility.
 - [ ] **FL-W6-03 — Lower AdaBasic's existing checked core**
   **Owner:** AdaBasic lane
   **Work:** Compile checked constants, functions, records, enums, Constr,
-  bounded lists, `DIM` single assignment, `IF`, `SELECT`, `FOR EACH`, `WITH`,
-  and `MATCH` without exact-shape or contract-name dispatch. Preserve its
-  readable Ada/BASIC spirit and existing bans on jumps, implicit conversion,
-  global state, float, and unbounded loops. First close the current semantic
-  contradiction: `Basic_check` permits a second assignment to `DIM`, while
-  `Basic_eval` rejects it with `ABAS-EVAL-SECOND-ASSIGNMENT`. Make the checker
-  reject the second assignment before lowering single-assignment `DIM`.
+  bounded lists, local `DIM` bindings/rebinding, `IF`, `SELECT`, `FOR EACH`,
+  `WITH`, and `MATCH` without exact-shape or contract-name dispatch. Preserve
+  its readable Ada/BASIC spirit and existing bans on jumps, implicit
+  conversion, global state, float, and unbounded loops. First close the
+  current semantic contradiction: `Basic_check` permits a second assignment
+  to `DIM`, while `Basic_eval` rejects it with
+  `ABAS-EVAL-SECOND-ASSIGNMENT`. The authoritative dossier specifies pure
+  functions with source-level local rebinding lowered to SSA
+  (`dossier/08-ADABASIC-LANGUAGE-PLAN.md:249-263,370-391`). Implement that
+  design unless the user explicitly approves the alternative breaking
+  single-assignment language rule. Track definite assignment separately from
+  compiler-internal SSA versions.
   Require `END IF` for inline and block conditionals; the approved source rule
   has no optional terminator form.
   **Verify:** checked-core feature matrix is generated from end-to-end tests;
   reference evaluator and retained UPLC agree on positive and negative cases,
-  including first-assignment (+) and second-assignment (-) tests.
+  including use-before-assignment, mutually exclusive branches, loop-carried
+  rebinding, and source-rebinding-to-SSA behavior selected by the approved
+  decision.
   **Breaks:** general lowering changes artifact bytes and costs even when the
   source API stays compatible.
 

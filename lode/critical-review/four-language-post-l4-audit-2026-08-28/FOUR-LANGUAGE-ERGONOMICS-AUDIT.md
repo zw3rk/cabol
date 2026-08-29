@@ -54,18 +54,34 @@ route/source-truth work immediately blocking:
   `compile` can fall through to a loose family recognizer and emit UPLC plus a
   map that discards the rejected semantics.
 
-The re-review also confirms these decisions: `DIM` is single-assignment and a
-second write must fail static checking; every AdaBasic `IF` requires `END IF`;
-no language gets binary floating point; optional fixed/decimal arithmetic uses
-scaled integers with an explicit scale and rounding; functions are pure,
-deterministic, and nonrecursive unless a construct has an explicit finite
-bound; every collection traversal is statically or dynamically bounded; and
-Midnight is a later target-specific backend, not a current completion claim.
+The first re-review proposed that `DIM` be single-assignment. A second, deeper
+GPT-5.6-sol xhigh audit found that this was not an approved decision and
+conflicts with the authoritative AdaBasic dossier: source-level local
+rebinding is lowered to SSA, while parameters and constants remain immutable.
+The complete second audit is preserved in
+`GPT56-SOL-XHIGH-DEEP-LANGUAGE-SUPPORT-REVIEW-2026-08-29.md`. Treat `DIM`
+semantics as approval-gated until the user chooses between the dossier design
+and a breaking single-assignment language change.
+
+The second audit also found that `Backend_input.purpose` is explicitly
+pass-through metadata and `Compile.compile_from_cps` does not enforce it.
+Purpose support must therefore be proved per emitted route by an inserted
+gate and wrong-purpose runtime tests. Metadata, enum parsing, and route labels
+are not enforcement. The remaining decisions stand: every AdaBasic `IF`
+requires `END IF`; no language gets binary floating point; optional
+fixed/decimal arithmetic uses scaled integers with explicit scale and
+rounding; functions are pure and deterministic; every recursive or collection
+traversal has an explicit finite bound; and Midnight is a later target-specific
+backend, not a current completion claim.
 
 ## Executive result
 
 None of the four frontends is a general ancestor-shaped language compiler from
 source to UPLC.
+
+The second audit's qualitative completion estimates are approximately:
+AdaBasic one-third, CardaLog one-quarter, Karda one-quarter, and PasCard
+one-sixth. These are engineering assessments, not passing-test percentages.
 
 - **AdaBasic** has the strongest parser, checker, lexical-scope model, and
   conventional source ergonomics. Its checked core is much larger than its
@@ -178,7 +194,7 @@ every case.
 | Procedures/subroutines | **P** retired block-function calls | **Ø** | Not suitable; **Ø** | Not suitable; **Ø** |
 | Parameters/returns | Active v2 only Context; retired untyped function formals | Typed validator and function parameters/returns | No callable parameters | Typed predicate arguments, modes, determinism |
 | Lexical scope | **P** good retired DA; active v2 has little usable binding | **E** duplicate/shadow/use-before-assign checks | Immutable top-level dependency names | Per-rule variables and mode-safe scheduling |
-| Mutable variables | **Ø** active; retired `Let`/Wirth sugar | `DIM` is single-assignment, not general mutation | Intentionally immutable | Declarative |
+| Mutable variables | **Ø** active; retired `Let`/Wirth sugar | Dossier specifies local rebinding lowered to SSA; current checker/evaluator disagree; decision open | Intentionally immutable | Declarative |
 | Constants | **P** bounded sets; scalar constants broken | **E** check/reference, **P** lowering | Immutable bindings, no explicit typed constants | Facts are finite constants; chain nominal literals are inconsistent |
 | Records/ADTs/enums | **P** retired records/enums/variants; active v2 action enum only | **P** enum/record/Constr/list parse/check/reference | Typed arrays/keyed arrays/options; no user ADT | Compound terms parse but execution is deferred |
 | Pattern/control | Active case/requires only; retired if/case | If/select/for/with/match parse/check/reference | Array data flow; no statement control | Rules, NAF, aggregates/reference scheduling |
@@ -371,11 +387,15 @@ route accepts exactly one recognized `REQUIRE` followed by `ACCEPT`
 
 There is also a checked/reference semantic mismatch for `DIM`. The checker
 tracks whether a binding has been assigned but does not reject a second
-assignment. The reference evaluator treats `DIM` as single-assignment and
-rejects the second write with `ABAS-EVAL-SECOND-ASSIGNMENT`. Resolve this before
-general lowering: either reject the second assignment statically, as the
-current bounded-language direction implies, or define and implement true local
-mutation consistently. Do not leave two meanings behind the same checked core.
+assignment. The reference evaluator rejects the second write with
+`ABAS-EVAL-SECOND-ASSIGNMENT`. The dossier specifies pure functions with local
+rebinding converted to SSA
+(`lode/language-family/dossier/08-ADABASIC-LANGUAGE-PLAN.md:249-263,370-391`).
+That design is not ledger mutation: each source assignment creates a fresh
+internal value. Implementing it is the documented direction. Replacing it
+with source-level single assignment is a breaking design change that still
+needs explicit approval. Do not let the evaluator silently decide the source
+language.
 
 The worst source-sensitivity defect is `try_family_shared`. It dispatches by
 contract name and inserts frozen `ben`, `1000`, `40`, and `a1`–`a3` values
@@ -470,9 +490,13 @@ iteration (`lode/language-family/dossier/09-CARDALOG-LANGUAGE-PLAN.md:302-327`).
      (`src/pascard/pascard.mli:440-461`).
 3. **No coherent name/literal/constant model.** Chain identities, source
    variables, symbolic atoms, and teaching strings are conflated.
-4. **Purpose coverage is declarative more often than usable.** Substrate
-   support for six V3 purposes does not imply full frontend source, decoder,
-   diagnostic, and artifact support.
+4. **Purpose coverage is declarative more often than usable.**
+   `Backend_input.purpose` is metadata-only
+   (`src/backend/backend_input.mli:41-49`) and is not read by
+   `Compile.compile_from_cps`. Substrate enums and metadata for six V3
+   purposes do not imply enforcement. Each emitted route must insert a real
+   purpose gate and reject the other five ScriptInfo constructors in runtime
+   tests.
 5. **No uniform structured diagnostic API.** Karda's established public
    compiler raises `Invalid_argument`, and its additive wrapper recovers codes
    and locations by parsing strings
