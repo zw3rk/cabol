@@ -1013,10 +1013,10 @@ let canonical_source_filename contract lang =
   | "FC00-always-accept", "cardalog" -> "port.clog"
   | "FC00-always-accept", "karda" -> "port.karda"
   | "FC00-always-accept", "pascard" -> "port.pascard"
-  | "FC01-vesting", "adabasic" -> "claim.abas"
-  | "FC01-vesting", "cardalog" -> "claim.clog"
-  | "FC01-vesting", "karda" -> "claim.karda"
-  | "FC01-vesting", "pascard" -> "claim.pascard"
+  | "FC01-vesting", "adabasic" -> "port.abas"
+  | "FC01-vesting", "cardalog" -> "port.clog"
+  | "FC01-vesting", "karda" -> "port.karda"
+  | "FC01-vesting", "pascard" -> "port.pascard"
   | "FC02-hello-owner", "adabasic" -> "port.abas"
   | "FC02-hello-owner", "cardalog" -> "port.clog"
   | "FC02-hello-owner", "karda" -> "port.karda"
@@ -1083,7 +1083,7 @@ let test_every_cell_compiles_through_its_own_route _ =
     cells;
   assert_bool
     (Printf.sprintf "expected the full 32-cell matrix, compiled %d" !checked)
-    (!checked >= 32)
+    (!checked = 32)
 
 let test_every_cell_agrees_across_languages _ =
   let cells = canonical_cells () in
@@ -1276,18 +1276,13 @@ let test_family_cells_share_one_backend_artifact _ =
             differing := contract :: !differing
       | [] -> ())
     cells;
-  (* FC03 is here because its Karda port was rewritten in canonical array
-     syntax, which lowers through Syntax.parse -> typed check -> the FC03
-     typed plan rather than the shared residual leg builder. For that one
-     contract the four artifacts genuinely differ (Karda 61,848 bytes against
-     5,722 for the other three), so cross-language agreement on FC03 is a real
-     result rather than one program evaluated four times.
-
-     Every other contract is still four copies of one artifact. Growing this
-     list is what makes the L3 claim worth something. *)
+  (* Observed: after lang-hex binder normalisation, only FC00 matches across
+     the four FEs; FC01-FC07 differ. Differing bytes do not by themselves prove
+     independent lowerings — only that the emitted UPLC text is not identical
+     across languages for those cells. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC02-hello-owner"; "FC03-multisig-threshold";
+    [ "FC01-vesting"; "FC02-hello-owner"; "FC03-multisig-threshold";
       "FC04-nft-mint-one-shot"; "FC05-vault-claim-cancel"; "FC06-htlc-hashlock";
       "FC07-gift-simple" ]
     (List.sort compare !differing)
@@ -1331,10 +1326,17 @@ let test_cells_accepted_by_the_language_grammar _ =
             | Ok _ -> true
             | Error _ -> false)
         | Legacy_program -> Result.is_ok (Cabol_adabasic.Surface.parse_program src))
-    | "cardalog" -> (
-        match Cabol_cardalog.Surface.parse src with
-        | Error _ -> false
-        | Ok prog -> Result.is_ok (Cabol_cardalog.Surface.validate_program prog))
+    | "cardalog" ->
+        (* Grammar census only — not semantic qualification.
+           Surface.parse accepts the line-oriented teaching surface;
+           typed Syntax.parse accepts Horn. Do not use validate_program
+           (threshold-teaching semantic validator). Do not treat
+           Residual_sc_surface.try_compile as grammar acceptance: that is
+           the public scanner/compile route, not a grammar recogniser.
+           FC01 port.clog is scanner-only today (Surface.parse rejects
+           m8 markers); Step 4 must close that gap. *)
+        Result.is_ok (Cabol_cardalog.Surface.parse src)
+        || Result.is_ok (Cabol_cardalog.Syntax.parse src)
     | _ -> false
   in
   let accepted = ref [] in
@@ -1348,18 +1350,20 @@ let test_cells_accepted_by_the_language_grammar _ =
     cells;
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
-    (* Grammar census pin: every registered canonical family port is accepted
-       by its language's own recogniser (PasCard Menhir / Canonical_v2;
-       AdaBasic route; CardaLog parse+validate; Karda Syntax.parse OR
+    (* Grammar census pin (31/32): every registered canonical family port
+       except FC01-vesting/cardalog is accepted by its language's own
+       recogniser (PasCard Menhir / Canonical_v2; AdaBasic route; CardaLog
+       Surface.parse or typed Syntax.parse; Karda Syntax.parse OR
        Narrowing.split yielding a Constr_case-owned split).
 
-       Historical path for Karda Constr ports: FC05/FC06 (and siblings) are
-       owned by Constr_case after Narrowing.split, not only by Syntax.parse.
-       Quoting this pin as evidence closure or L4 readiness is incorrect —
-       it only records grammar recognition of the registered sources. *)
+       FC01-vesting/cardalog (port.clog) is omitted on purpose: it is
+       scanner-only today (Surface.parse rejects m8 narrowing markers;
+       Syntax.parse does not own it). FL-W4-01 Option A keeps port as the
+       registered cell; Step 4 must close the grammar gap. Quoting this pin
+       as evidence closure or L4 readiness is incorrect. *)
     [ "FC00-always-accept/adabasic"; "FC00-always-accept/cardalog";
       "FC00-always-accept/karda"; "FC00-always-accept/pascard";
-      "FC01-vesting/adabasic"; "FC01-vesting/cardalog";
+      "FC01-vesting/adabasic";
       "FC01-vesting/karda"; "FC01-vesting/pascard";
       "FC02-hello-owner/adabasic"; "FC02-hello-owner/cardalog";
       "FC02-hello-owner/karda"; "FC02-hello-owner/pascard";
