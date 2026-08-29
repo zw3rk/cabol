@@ -313,39 +313,42 @@ let build_authoritative ~filename source : (candidate, error) result =
     | Ok program -> Ok program
     | Error check_error -> Error (convert_checked check_error)
   in
-  (* OX-H11: for typed Horn that is not a bounded-auth attempt (no
-     tx_signatory), refuse positive recursion before later LC2 shape noise.
-     Auth-shaped programs keep the more specific LC2 diagnostics. *)
+  (* OX-H11 recursion gate (no invented bounds):
+     - Without [tx_signatory], refuse any positive-recursion-deferred predicate.
+     - With [tx_signatory], refuse only recursion on predicates that are not
+       auth-shaped (one-arg payment_key_hash / tx_signatory). Auth-shaped
+       recursion keeps the existing LC2 diagnostic ordering (e.g. DERIVED).
+     - Unrelated [path] recursion beside an unused [tx_signatory] still
+       yields CLOG-E2815. Propagate real planner classification errors. *)
   let* () =
-    match
-      List.find_opt
-        (fun (declaration : Checked.declaration) ->
-          String.equal declaration.name "tx_signatory")
-        (declarations checked)
-    with
-    | Some _ -> Ok ()
-    | None -> (
-        let bounds =
-          List.map
-            (fun (declaration : Checked.declaration) ->
-              { Planner.predicate = declaration.name; maximum = Z.of_int 8 })
-            (declarations checked)
+    match Planner.positive_recursion_predicates checked with
+    | Error planner_error -> Error (convert_planner planner_error)
+    | Ok deferred ->
+        let decls = declarations checked in
+        let has_signatory =
+          List.exists
+            (fun (d : Checked.declaration) ->
+              String.equal d.name "tx_signatory")
+            decls
         in
-        match Planner.analyze ~bounds checked with
-        | Error _ -> Ok ()
-        | Ok plan -> (
-            match
-              List.find_opt
-                (fun (predicate : Planner.predicate_plan) ->
-                  match predicate.recursion with
-                  | Planner.Positive_recursion_deferred -> true
-                  | Planner.Acyclic -> false)
-                plan.predicates
-            with
-            | None -> Ok ()
-            | Some predicate ->
-                error Nongoal.unbounded_recursion predicate.declaration_span
-                  (Nongoal.unbounded_recursion_message predicate.name)))
+        let auth_shaped (d : Checked.declaration) =
+          String.equal d.name "tx_signatory"
+          || one_arg_pkh_mode Checked.In d
+          || one_arg_pkh_mode Checked.Out d
+        in
+        let unrelated =
+          List.filter
+            (fun (name, _span) ->
+              match declaration_for name decls with
+              | Some d when has_signatory && auth_shaped d -> false
+              | _ -> true)
+            deferred
+        in
+        match unrelated with
+        | [] -> Ok ()
+        | (name, span) :: _ ->
+            error Nongoal.unbounded_recursion span
+              (Nongoal.unbounded_recursion_message name)
   in
   let* () =
     if queries checked = [] then Ok ()

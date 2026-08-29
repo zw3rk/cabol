@@ -3,7 +3,8 @@
     CardaLog does not provide Prolog cut, dynamic-database mutation,
     meta-call, or unbounded DFS on retained public routes. Ordinary
     declared relations whose {e names} contain [assert], [retract], or
-    [call] remain legal and have no magic behavior.
+    [call] are legal when declared; prohibited shapes are exact name plus
+    arity (assert/1, asserta/1, assertz/1, retract/1, call/1).
 
     Cyclic / self-containing compound terms via unification ([X = f(X)])
     are {e not} given a dedicated H11 code: bare [=] remains the existing
@@ -35,37 +36,34 @@ let unbounded_recursion_message name =
      Prolog resolution)"
     name
 
-let is_dynamic_database_name = function
+let is_prolog_nongoal_code = function
+  | code when String.equal code cut -> true
+  | code when String.equal code dynamic_database -> true
+  | code when String.equal code meta_call -> true
+  | code when String.equal code unbounded_recursion -> true
+  | _ -> false
+
+(** Exact Prolog dynamic-database shapes: name plus arity 1 only. *)
+let is_dynamic_database_shape name arity =
+  arity = 1
+  &&
+  match name with
   | "assert" | "asserta" | "assertz" | "retract" -> true
   | _ -> false
 
-let is_meta_call_name = function
-  | "call" -> true
-  | _ -> false
+(** Exact Prolog meta-call shape: [call/1] only. *)
+let is_meta_call_shape name arity = String.equal name "call" && arity = 1
 
-let starts_with ~prefix message =
-  let n = String.length prefix in
-  String.length message >= n && String.sub message 0 n = prefix
+(** Leading diagnostic code from a [CODE: …] formatted plan/tooling error.
+    Never scans path or message text. *)
+let leading_error_code formatted =
+  match String.index_opt formatted ':' with
+  | None -> None
+  | Some i ->
+      let code = String.sub formatted 0 i in
+      if is_prolog_nongoal_code code then Some code else None
 
-let contains ~needle message =
-  let n = String.length needle in
-  let rec loop i =
-    i + n <= String.length message
-    && (String.sub message i n = needle || loop (i + 1))
-  in
-  n = 0 || loop 0
-
+(** Classify a raw parse message (no path). Exact cut text only — do not
+    substring-scan user-controlled content. *)
 let parse_code_from_message message =
-  if starts_with ~prefix:(cut ^ ":") message
-     || contains ~needle:"Prolog cut (!)" message
-  then Some cut
-  else if starts_with ~prefix:(dynamic_database ^ ":") message
-          || contains ~needle:"Prolog dynamic-database" message
-  then Some dynamic_database
-  else if starts_with ~prefix:(meta_call ^ ":") message
-          || contains ~needle:"Prolog meta-call" message
-  then Some meta_call
-  else if starts_with ~prefix:(unbounded_recursion ^ ":") message
-          || contains ~needle:"positive recursion on" message
-  then Some unbounded_recursion
-  else None
+  if String.equal message cut_message then Some cut else None

@@ -1349,11 +1349,10 @@ let compile_bounded_auth ~input_file =
         match prepare_bounded_auth ~input_file with
         | Ok prepared -> compile_artifact_of_prepared prepared
         | Error prepare_message -> (
-            (* OX-H11 Prolog refusals are authoritative: do not fall through to
-               Surface/Family_ports and replace CLOG-E281x with a different
-               boundary. Other prepare failures (e.g. LC2 shape) may still
-               attempt the surface/family-port compile path. *)
-            match Nongoal.parse_code_from_message prepare_message with
+            (* OX-H11 Prolog refusals are authoritative: suppress Surface
+               fallthrough only when the leading typed error code is a
+               Prolog non-goal code. Never scan path/message text. *)
+            match Nongoal.leading_error_code prepare_message with
             | Some _ -> Error prepare_message
             | None -> (
                 match compile_surface ~input_file source with

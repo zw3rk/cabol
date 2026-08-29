@@ -942,6 +942,50 @@ let plan ~bounds (program : Checked.program) =
 
 let analyze = plan
 
+let positive_recursion_predicates (program : Checked.program) =
+  let* declarations = declarations_of_program program in
+  let* _checked_rules, dependencies = checked_rules declarations program in
+  let nodes =
+    StringMap.bindings declarations |> List.map (fun (name, _) -> name)
+  in
+  let dependencies = List.sort compare_dependency dependencies in
+  let graph = graph_for_nodes nodes dependencies in
+  let components = tarjan graph nodes in
+  let component_of = component_map components in
+  let* () =
+    match
+      List.sort compare_dependency dependencies
+      |> List.find_opt (internal_negative_edge component_of)
+    with
+    | None -> Ok ()
+    | Some edge ->
+        Error
+          (make_error "CLOG-E2201" edge.goal_span
+             (Printf.sprintf
+                "negative dependency cycle: `%s` depends negatively on `%s`"
+                edge.caller edge.callee))
+  in
+  let scc_for name = StringMap.find name component_of in
+  let deferred =
+    List.filter_map
+      (fun (name, ((_declaration : Checked.declaration), span)) ->
+        let id = scc_for name in
+        let members =
+          match
+            List.find_opt
+              (fun (index, _) -> index = id)
+              (List.mapi (fun index members -> (index, members)) components)
+          with
+          | Some (_, members) -> members
+          | None -> []
+        in
+        match recursion_for id members dependencies component_of with
+        | Positive_recursion_deferred -> Some (name, span)
+        | Acyclic -> None)
+      (StringMap.bindings declarations)
+  in
+  Ok deferred
+
 let plan_source ?(filename = "<string>") ~bounds source =
   match Syntax.parse ~filename source with
   | Error parse_error ->
