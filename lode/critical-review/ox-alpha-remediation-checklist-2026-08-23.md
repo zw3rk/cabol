@@ -286,15 +286,15 @@ is not closure until the complete governing requirement audit passes.
   remote URL and explicit push permission, add it, push all required refs, and
   verify fetchability. The verified local bundle is a safety net, not an
   off-machine remote. The current complete local checkpoint is
-  `../cabol-full-backup-20260824-2bede74c.bundle` (36,682,035 bytes, SHA-256
-  `67a24d3b82ef16eff060380e1aa93ce6245cf633ac6317e03f7bdf6d55e85888`).
+  `../cabol-full-backup-20260829-b2c6ec6c.bundle` (37,785,892 bytes, SHA-256
+  `321521f3e97320d0247e22144efcf8f0918ee9da47688228b634ab050834200c`).
   `git bundle verify` reports complete history and pins `master` at
-  `2bede74c`, all four clean family lanes at `f1153f91`, the four preserved
+  `b2c6ec6c`, all current task/default family lane refs, the four preserved
   Midnight heads, the other local compatibility branches, all five tags, and
-  the local stash. A fetch into an empty bare repository reconstructed all 12
-  branch heads, five tags, and the stash exactly; `git fsck --full` returned 0
-  and a final connectivity check stayed green. This refreshed local safety
-  net still does not satisfy off-machine recovery.
+  the local stash. A fetch into an empty bare repository reconstructed all 34
+  published refs exactly; `git fsck --full` returned 0 and a final object check
+  found the pinned controller commit. This refreshed local safety net still
+  does not satisfy off-machine recovery.
 - [x] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
