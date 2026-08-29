@@ -301,6 +301,45 @@ let coarse_admit ~filename (checked : Checked.program)
   Ok { rule; allow_name; deny_name; derived_name; allow_declaration;
        deny_declaration; derived_declaration }
 
+(** Names owned by a bounded-auth candidate rule: [tx_signatory], the rule
+    head (derived), the single negated deny goal, and any other positive
+    allow goals. [None] means the program is not a single auth-shaped rule
+    (so all positive recursion is unrelated to bounded-auth LC2 precedence). *)
+let auth_rule_family (checked : Checked.program) : string list option =
+  match rules checked with
+  | [ rule ] ->
+      let negated =
+        List.filter (fun (goal : Checked.goal) -> goal.negated) rule.body
+      in
+      let positives =
+        List.filter (fun (goal : Checked.goal) -> not goal.negated) rule.body
+      in
+      let has_signatory_goal =
+        List.exists
+          (fun (goal : Checked.goal) ->
+            String.equal goal.atom.predicate "tx_signatory")
+          positives
+      in
+      (match negated, has_signatory_goal with
+       | [ deny_goal ], true ->
+           let derived = rule.head.predicate in
+           let deny = deny_goal.atom.predicate in
+           let allows =
+             List.filter_map
+               (fun (goal : Checked.goal) ->
+                 let name = goal.atom.predicate in
+                 if
+                   (not (String.equal name "tx_signatory"))
+                   && (not (String.equal name derived))
+                   && not (String.equal name deny)
+                 then Some name
+                 else None)
+               positives
+           in
+           Some ("tx_signatory" :: derived :: deny :: allows)
+       | _ -> None)
+  | _ -> None
+
 let build_authoritative ~filename source : (candidate, error) result =
   let parsed =
     match Syntax.parse ~filename source with
@@ -314,35 +353,24 @@ let build_authoritative ~filename source : (candidate, error) result =
     | Error check_error -> Error (convert_checked check_error)
   in
   (* OX-H11 recursion gate (no invented bounds):
-     - Without [tx_signatory], refuse any positive-recursion-deferred predicate.
-     - With [tx_signatory], refuse only recursion on predicates that are not
-       auth-shaped (one-arg payment_key_hash / tx_signatory). Auth-shaped
-       recursion keeps the existing LC2 diagnostic ordering (e.g. DERIVED).
-     - Unrelated [path] recursion beside an unused [tx_signatory] still
-       yields CLOG-E2815. Propagate real planner classification errors. *)
+     Refuse positive recursion that is unrelated to a bounded-auth candidate
+     rule. When a single auth-shaped rule is present (signatory goal + one
+     negated deny), recursion on that rule's family keeps LC2 precedence
+     (e.g. CLOG-LC2-E-DERIVED for wrong-derived-head). Any other deferred
+     recursion — including an unrelated recursive payment_key_hash predicate
+     beside [tx_signatory] — is CLOG-E2815. *)
   let* () =
     match Planner.positive_recursion_predicates checked with
     | Error planner_error -> Error (convert_planner planner_error)
     | Ok deferred ->
-        let decls = declarations checked in
-        let has_signatory =
-          List.exists
-            (fun (d : Checked.declaration) ->
-              String.equal d.name "tx_signatory")
-            decls
-        in
-        let auth_shaped (d : Checked.declaration) =
-          String.equal d.name "tx_signatory"
-          || one_arg_pkh_mode Checked.In d
-          || one_arg_pkh_mode Checked.Out d
-        in
+        let family = auth_rule_family checked in
         let unrelated =
-          List.filter
-            (fun (name, _span) ->
-              match declaration_for name decls with
-              | Some d when has_signatory && auth_shaped d -> false
-              | _ -> true)
-            deferred
+          match family with
+          | None -> deferred
+          | Some names ->
+              List.filter
+                (fun (name, _span) -> not (List.mem name names))
+                deferred
         in
         match unrelated with
         | [] -> Ok ()

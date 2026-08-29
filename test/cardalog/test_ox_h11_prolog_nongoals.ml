@@ -283,6 +283,14 @@ let recursive_path_with_signatory_source =
    path(1).\n\
    path(X) :- path(X).\n"
 
+(** Unrelated recursive payment_key_hash beside [tx_signatory] must still be
+    CLOG-E2815 — not exempted merely because the predicate is auth-typed. *)
+let recursive_pkh_with_signatory_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred ghost(payment_key_hash::out) is nondet.\n\
+   ghost(alice).\n\
+   ghost(X) :- ghost(X).\n"
+
 let legal_assertion_source =
   "pred assertion(integer::in) is det.\nassertion(1).\n"
 
@@ -455,6 +463,10 @@ let test_recursive_path_with_signatory_still_refused _ =
   assert_public_refusal ~code:unbounded_code ~line:2 ~column:1
     recursive_path_with_signatory_source
 
+let test_recursive_pkh_with_signatory_still_refused _ =
+  assert_public_refusal ~code:unbounded_code ~line:2 ~column:1
+    recursive_pkh_with_signatory_source
+
 let test_legal_assertion _ = assert_checked_ok legal_assertion_source
 let test_legal_assert_name _ = assert_checked_ok legal_assert_source
 let test_legal_call_name _ = assert_checked_ok legal_call_source
@@ -578,6 +590,8 @@ let suite =
          >:: test_recursive_path_public;
          "recursive path + tx_signatory still E2815"
          >:: test_recursive_path_with_signatory_still_refused;
+         "recursive pkh + tx_signatory still E2815"
+         >:: test_recursive_pkh_with_signatory_still_refused;
          "legal assertion identifier" >:: test_legal_assertion;
          "legal declared assert relation" >:: test_legal_assert_name;
          "legal declared call relation" >:: test_legal_call_name;
