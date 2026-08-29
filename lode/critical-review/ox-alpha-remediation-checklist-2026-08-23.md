@@ -515,12 +515,22 @@ is not closure until the complete governing requirement audit passes.
   `ABAS-LINQ-001` through `ABAS-LINQ-005` is a separately scheduled future
   product decision, with the existing linear-only/refused-form contract as its
   starting point.
-- [ ] **OX-F07 — retro BASIC control flow.** `GOTO`, numbered-line control
+- [x] **OX-F07 — retro BASIC control flow.** `GOTO`, numbered-line control
   flow, `ON ERROR RESUME NEXT`, implicit Variant semantics, runtime I/O, and
   unbounded loops remain deliberate non-goals of the structured, typed,
-  bounded AdaBasic identity. Pin exact located negatives through the shipped
-  public parser/check/compiler before accepting this boundary; current tests
-  do not name these cases. Work order:
+  bounded AdaBasic identity. `5204df778` adds a private statement-boundary
+  classifier and stable `ABAS-E2301` through `ABAS-E2306` diagnostics;
+  `2838204dc` pins separate numbered-statement, `GOTO`, `ON ERROR RESUME
+  NEXT`, explicit/implicit Variant, `PRINT`, and unbounded `DO`/`LOOP`
+  sources through `Syntax_parser.parse`, `Basic_check.check_source`, legacy
+  `Surface.parse_and_compile`, and the public `check`/`compile` CLI. The tests
+  require exact useful spans, one error, empty failure stdout, no UPLC/map/
+  Flat/double-CBOR artifact, adjacent structured positives, and whole-word
+  identifier non-false-positives. `100353d4b` separately restores the
+  pre-existing `shared_signer.abas` Dune dependency needed by the full gate.
+  Independent verification: `timeout 300 nix develop -c dune exec --
+  test/adabasic/test_ox_f07_nongoal_negatives.exe` (12/12) and `timeout 1200
+  nix develop -c make test-adabasic` (exit 0). Work order:
   `m8/WO-OX-ADABASIC-NONGOAL-NEGATIVES.md`.
 
 ## G. Karda findings
