@@ -105,3 +105,69 @@ new cleared review:
 The first review confirmed that bare `=` must remain the generic located
 invalid-character refusal until OX-H05 decides comparison/unification syntax.
 Do not introduce `CLOG-E2814` as part of H11.
+
+## Independent-review rejection of the second implementation
+
+A fresh GPT-5.6-sol xhigh review rejected `b2c6ec6ca..299b75b49` on
+2026-08-29. Do not merge that range unchanged. The focused and full CardaLog
+gates were green, but the public `compile` route could still emit an unrelated
+custodian artifact after the typed route rejected the source.
+
+Repair and retain regressions for all of these defects:
+
+1. Once the typed route owns a source and returns a checked, planner, or
+   bounded-auth error, public `compile` must not pass that source to a looser
+   recognizer that can ignore rejected statements. Preserve a structured
+   error value containing at least phase, code, span, and message until the
+   CLI boundary. Do not decide fallback from a formatted string.
+2. The following source must fail both public `check` and `compile`. It must
+   write no UPLC or map and emit no success stamp. At `299b75b49`, `check`
+   returned `CLOG-LC2-E-SHAPE`, but `compile` returned success and emitted a
+   custodian artifact that discarded the recursive and negated semantics:
+
+   ```prolog
+   pred tx_signatory(payment_key_hash::out) is nondet.
+   pred custodian(payment_key_hash::in) is semidet.
+   pred blocked_member(payment_key_hash::in) is semidet.
+   pred path(payment_key_hash::out) is semidet.
+   custodian(cust).
+   path(Key) :- path(Key), tx_signatory(Key), not blocked_member(Key).
+   ```
+3. Planner errors must dominate every retained compile route. Add the negative
+   self-cycle below. At `299b75b49`, `check` returned `CLOG-E2201`, while
+   `compile` emitted UPLC and a map:
+
+   ```prolog
+   pred tx_signatory(payment_key_hash::out) is nondet.
+   pred custodian(payment_key_hash::in) is semidet.
+   pred path(payment_key_hash::out) is semidet.
+   custodian(cust).
+   path(Key) :- tx_signatory(Key), not path(Key).
+   ```
+4. `auth_rule_family` is not a sufficient ownership test. A positive
+   `tx_signatory` goal plus one negated goal does not prove the full
+   bounded-auth shape. Do not exempt recursion until the exact candidate has
+   passed the semantic checks that justify bounded-auth diagnostic precedence.
+5. Repair `--family-diagnostic`. H11 failures currently produce empty output
+   because the CLI reruns an unrelated surface compiler and converts the
+   exception to `[]`. Both public `check` and `compile` must emit the actual
+   structured failure. Tests must assert code, path, complete span, stage,
+   notes, and related evidence rather than reparsing human text.
+6. Keep bare `=` on the existing generic refusal, but preserve its stable
+   code, source path, and exact span through public `compile`; do not replace
+   it with the current unstructured `cardalog surface line ...` message.
+7. The hostile-filename success regression must exercise a real successful
+   fallback route. The retained bounded-auth comparison does not test
+   fallback, and the retained typed-Horn fallback case fails under both
+   filenames. Compare route, artifact bytes, map semantics, and diagnostics
+   for `control.clog` and `Prolog meta-call.clog` using the same valid fallback
+   source.
+8. Audit the custodian and other fallback recognizers. They must validate the
+   whole checked program and must not ignore the rule head, extra goals,
+   recursion, negation, or unrelated statements. Prefer the singular typed
+   ownership rule from item 1 over adding more string-based suppression.
+
+The final invariant is stronger than an H11-code filter: positive recursion
+and planner-cycle errors must dominate every retained public compile route.
+Every public refusal must have empty success stdout and leave all requested
+artifacts absent.

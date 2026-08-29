@@ -770,10 +770,20 @@ is not closure until the complete governing requirement audit passes.
   reviewer work.
 - [ ] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
   cyclic terms, and unbounded DFS are architecturally excluded, but the
-  current CardaLog tests do not directly pin those source forms through the
-  public parser/check route. Add exact located fail-closed negatives for each
-  prohibited family, adjacent legal Horn positives, empty failure artifacts,
-  and public-route coverage before calling this retained policy complete.
+  retained repair is not yet safe. Two GPT-5.6-sol xhigh reviews rejected the
+  isolated `cabol-cardalog-ox-h11` branch. The second review of
+  `b2c6ec6ca..299b75b49` proved a semantic miscompile: `check` rejects a
+  recursive typed program, while `compile` falls through to the loose
+  custodian recognizer, returns `stamp=[RESIDUAL-SC] ok`, and writes UPLC plus
+  a map that discards the recursive and negated source semantics. A negative
+  self-cycle likewise returns `CLOG-E2201` from `check` but compiles. Public
+  `--family-diagnostic` is empty for H11 failures because the CLI reruns an
+  unrelated surface compiler and converts the exception to `[]`. Keep this
+  row open until typed ownership/errors dominate every fallback, the CLI
+  retains structured code/phase/full span/notes/related evidence, all public
+  failures have empty success output and no artifacts, and a fresh cleared
+  review approves the result. The exact counterexamples and repair invariant
+  are frozen in `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
