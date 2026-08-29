@@ -328,9 +328,10 @@ let coarse_admit ~filename (checked : Checked.program)
   Ok { rule; allow_name; deny_name; derived_name; allow_declaration;
        deny_declaration; derived_declaration }
 
-(** Exact bounded-auth family for recursion exemption: one signatory goal,
-    one negated deny, and exactly one distinct positive allow goal. A recursive
-    head (or missing allow) is not an auth family — H11 E2815 must dominate. *)
+(** Exact bounded-auth family for recursion exemption: positives must be
+    EXACTLY [{tx_signatory, allow}] (one allow, not a derived self-call) plus
+    exactly one negated deny. Extra positives such as [eligible(Other)] make
+    the family [None] so H11 E2815 owns the route. *)
 let auth_rule_family (checked : Checked.program) : string list option =
   match rules checked with
   | [ rule ] ->
@@ -340,30 +341,22 @@ let auth_rule_family (checked : Checked.program) : string list option =
       let positives =
         List.filter (fun (goal : Checked.goal) -> not goal.negated) rule.body
       in
-      let has_signatory_goal =
-        List.exists
-          (fun (goal : Checked.goal) ->
-            String.equal goal.atom.predicate "tx_signatory")
-          positives
-      in
-      (match negated, has_signatory_goal with
-       | [ deny_goal ], true ->
+      (match negated, positives with
+       | [ deny_goal ], [ first; second ] ->
            let derived = rule.head.predicate in
            let deny = deny_goal.atom.predicate in
-           let allows =
-             List.filter_map
-               (fun (goal : Checked.goal) ->
-                 let name = goal.atom.predicate in
-                 if
-                   (not (String.equal name "tx_signatory"))
-                   && (not (String.equal name derived))
-                   && not (String.equal name deny)
-                 then Some name
-                 else None)
-               positives
+           let classify name =
+             if String.equal name "tx_signatory" then `Signatory
+             else if
+               String.equal name derived || String.equal name deny
+               || String.equal name "tx_signatory"
+             then `Other
+             else `Allow name
            in
-           (match allows with
-            | [ allow ] when not (String.equal allow deny) ->
+           (match classify first.atom.predicate, classify second.atom.predicate with
+            | `Signatory, `Allow allow | `Allow allow, `Signatory
+              when (not (String.equal allow deny))
+                   && not (String.equal allow derived) ->
                 Some [ "tx_signatory"; derived; deny; allow ]
             | _ -> None)
        | _ -> None)

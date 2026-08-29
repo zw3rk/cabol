@@ -494,6 +494,34 @@ let validate_fact_set program span =
   exact_name_set ~code:"CLOG-E2771" ~span ~label:"fact" names
     [ "claim_tag"; "cancel_tag" ]
 
+let validate_declaration_set program span =
+  let names =
+    List.filter_map
+      (fun (statement : Checked.statement) ->
+        match statement.form with
+        | Checked.Predicate declaration -> Some declaration.name
+        | Checked.Fact _ | Checked.Rule _ | Checked.Query _ -> None)
+      program
+  in
+  let expected =
+    List.map (fun (name, _, _) -> name) canonical_declarations
+  in
+  exact_name_set ~code:"CLOG-E2770" ~span ~label:"declaration" names expected
+
+let validate_no_queries program _span =
+  match
+    List.find_map
+      (fun (statement : Checked.statement) ->
+        match statement.form with
+        | Checked.Query query -> Some query.span
+        | _ -> None)
+      program
+  with
+  | None -> Ok ()
+  | Some query_span ->
+      error "CLOG-E2772" query_span
+        "FC05 dispatch port: source queries are outside this finite family route"
+
 let fragment_failure span label fragment_error =
   error "CLOG-E2775" span
     (Printf.sprintf "%s: %s: %s" label (Fragment.error_code fragment_error)
@@ -713,8 +741,10 @@ let compile ~filename ~source (program : Checked.program) =
             end_pos = { filename; line = 1; column = 1 };
           }
     in
+    let* () = validate_no_queries program span in
     let* () = validate_rule_set program span in
     let* () = validate_fact_set program span in
+    let* () = validate_declaration_set program span in
     let* () =
       List.fold_left
         (fun acc expected ->

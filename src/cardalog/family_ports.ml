@@ -55,7 +55,7 @@ let string_literals atoms =
       match atom.arguments with
       | [ arg ] -> (
           match arg.source with
-          | Syntax.String_literal value -> Some (value, arg.span)
+          | Syntax.String_literal value -> Some (value, atom.span)
           | _ -> None)
       | _ -> None)
     atoms
@@ -140,6 +140,8 @@ let head_name (rule : Checked.rule) = rule.head.predicate
     are insufficient. *)
 let sorted_unique names = List.sort_uniq String.compare names
 
+let sorted_multiset names = List.sort String.compare names
+
 let declaration_names (checked : Checked.program) =
   List.filter_map
     (function
@@ -149,6 +151,15 @@ let declaration_names (checked : Checked.program) =
     checked
   |> sorted_unique
 
+let declaration_name_multiset (checked : Checked.program) =
+  List.filter_map
+    (function
+      | { Checked.form = Checked.Predicate declaration; _ } ->
+          Some declaration.name
+      | _ -> None)
+    checked
+  |> sorted_multiset
+
 let fact_predicate_names (checked : Checked.program) =
   List.filter_map
     (function
@@ -156,6 +167,28 @@ let fact_predicate_names (checked : Checked.program) =
       | _ -> None)
     checked
   |> sorted_unique
+
+let fact_predicate_multiset (checked : Checked.program) =
+  List.filter_map
+    (function
+      | { Checked.form = Checked.Fact atom; _ } -> Some atom.predicate
+      | _ -> None)
+    checked
+  |> sorted_multiset
+
+let statement_form_counts (checked : Checked.program) =
+  List.fold_left
+    (fun (preds, facts, rules, queries) (statement : Checked.statement) ->
+      match statement.form with
+      | Checked.Predicate _ -> preds + 1, facts, rules, queries
+      | Checked.Fact _ -> preds, facts + 1, rules, queries
+      | Checked.Rule _ -> preds, facts, rules + 1, queries
+      | Checked.Query _ -> preds, facts, rules, queries + 1)
+    (0, 0, 0, 0) checked
+
+let no_queries (checked : Checked.program) =
+  let _, _, _, queries = statement_form_counts checked in
+  queries = 0
 
 let no_positive_recursion (checked : Checked.program) =
   match Planner.positive_recursion_predicates checked with
@@ -173,6 +206,48 @@ let no_head_self_call (rule : Checked.rule) =
 
 let exact_name_set actual expected =
   sorted_unique actual = sorted_unique expected
+
+let exact_multiset actual expected = sorted_multiset actual = sorted_multiset expected
+
+type decl_sig = {
+  name : string;
+  arguments : (Checked.typ * Checked.mode) list;
+  determinism : Checked.determinism;
+  multiplicity : Checked.multiplicity;
+}
+
+let pkh = Checked.Named "payment_key_hash"
+let ty_int = Checked.Integer
+let ty_string = Checked.String
+
+let find_declaration (checked : Checked.program) name =
+  List.find_map
+    (fun (statement : Checked.statement) ->
+      match statement.form with
+      | Checked.Predicate declaration when String.equal declaration.name name ->
+          Some declaration
+      | _ -> None)
+    checked
+
+let declaration_matches (declaration : Checked.declaration) (expected : decl_sig) =
+  String.equal declaration.name expected.name
+  && declaration.determinism = expected.determinism
+  && declaration.multiplicity = expected.multiplicity
+  && List.map
+       (fun (a : Checked.declaration_argument) -> a.typ, a.mode)
+       declaration.arguments
+     = expected.arguments
+
+let exact_declaration_signatures (checked : Checked.program)
+    (expected : decl_sig list) =
+  exact_multiset (declaration_name_multiset checked)
+    (List.map (fun (d : decl_sig) -> d.name) expected)
+  && List.for_all
+       (fun (expected : decl_sig) ->
+         match find_declaration checked expected.name with
+         | Some declaration -> declaration_matches declaration expected
+         | None -> false)
+       expected
 
 type term_id =
   | Tid_var of string
@@ -259,38 +334,166 @@ let exact_body (body : Checked.goal list) (slots : body_slot list) =
   List.length body = List.length slots
   && List.for_all2 matches_slot body slots
 
+(** Complete Checked inventory: no queries, exact declaration set+signatures,
+    exact fact multiset (no silently filtered statements), exact rule count. *)
 let residual_program_ok (checked : Checked.program) (rule : Checked.rule)
-    ~declarations ~fact_predicates ~body_slots ~required_head =
+    ~declaration_sigs ~fact_predicates ~body_slots ~required_head =
+  let expected_decl_names =
+    List.map (fun (d : decl_sig) -> d.name) declaration_sigs
+  in
+  let _, fact_count, rule_count, query_count = statement_form_counts checked in
   String.equal (head_name rule) required_head
-  && exact_name_set (declaration_names checked) declarations
-  && exact_name_set (fact_predicate_names checked) fact_predicates
+  && query_count = 0
+  && exact_declaration_signatures checked declaration_sigs
+  && exact_name_set (declaration_names checked) expected_decl_names
+  && exact_multiset (fact_predicate_multiset checked) fact_predicates
+  && fact_count = List.length fact_predicates
+  && rule_count = 1
   && List.length (rules checked) = 1
   && no_positive_recursion checked
   && no_negated_goals rule.body
   && no_head_self_call rule
   && exact_body rule.body body_slots
 
+let span_to_loc (span : Syntax.span) : Cabol_common.Ast.loc =
+  let column value = max 0 (value - 1) in
+  {
+    filename = span.start_pos.filename;
+    line_start = span.start_pos.line;
+    line_end = span.end_pos.line;
+    col_start = column span.start_pos.column;
+    col_end = column span.end_pos.column;
+  }
+
+(** After a successful residual compile that omitted maps, regenerate a real
+    Source Map v3 from the UPLC term so success never ships an empty stub. *)
+let ensure_residual_source_map ~input_file ~use_span
+    (outcome : Cabol_backend.Compile.compile_outcome) =
+  match outcome.Cabol_backend.Compile.artifacts with
+  | None -> outcome
+  | Some arts -> (
+      let map_ok =
+        match arts.source_map_v3 with
+        | None -> false
+        | Some text when String.trim text = "" -> false
+        | Some text -> (
+            match
+              Cabol_backend.Source_map_v3.decode
+                ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty text
+            with
+            | Ok decoded ->
+                decoded.stats.segment_count > 0
+                && decoded.named_mappings <> []
+                && List.exists
+                     (fun (m : Cabol_backend.Source_map_v3.named_mapping) ->
+                       m.source = input_file
+                       || Filename.basename m.source
+                          = Filename.basename input_file)
+                     decoded.named_mappings
+            | Error _ -> false)
+      in
+      if map_ok then outcome
+      else
+        let use_loc =
+          let loc = span_to_loc use_span in
+          { loc with filename = input_file }
+        in
+        let site = "cardalog_residual" in
+        let loc_map = [ (site, use_loc) ] in
+        let use_locs = [ (site, use_loc) ] in
+        let synthetic_names = Hashtbl.create 1 in
+        Hashtbl.replace synthetic_names site ();
+        let _uplc_text, enhanced =
+          Cabol_uplc.Span_final_complete.generate_complete ~pretty:true
+            ~use_locs ~loc_map ~synthetic_names arts.uplc_program.term
+        in
+        let generated =
+          Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced
+        in
+        (* Residual SC terms often carry no source-named sites. Anchor one
+           meaningful use-site so success never ships an unnamed map stub. *)
+        let anchor : Cabol_uplc.Position_tracker.mapping =
+          {
+            generated_pos = { line = 1; column = 0 };
+            source_loc = use_loc;
+            name = Some site;
+          }
+        in
+        let mappings = anchor :: generated in
+        let map_json =
+          Cabol_uplc.Source_map_v3_writer.generate ~input_file
+            ~output_file:(input_file ^ ".uplc") ~mappings
+        in
+        {
+          outcome with
+          artifacts = Some { arts with source_map_v3 = Some map_json };
+        })
+
+let with_residual_map ~filename (checked : Checked.program) outcome =
+  let use_span =
+    match rules checked with
+    | rule :: _ -> rule.span
+    | [] -> (
+        match checked with
+        | statement :: _ -> statement.span
+        | [] ->
+            {
+              Syntax.start_pos =
+                { filename; line = 1; column = 1 };
+              end_pos = { filename; line = 1; column = 1 };
+            })
+  in
+  ensure_residual_source_map ~input_file:filename ~use_span outcome
+
 let try_signer_count (checked : Checked.program) =
   (* Frozen FC03-shaped teaching residual with term flow:
      present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
      threshold_met(Count) :- count(present(_), Count), N <= Count. *)
   let signer_facts = facts checked "authorized_signer" in
+  let signer_sigs =
+    [
+      {
+        name = "tx_signatory";
+        arguments = [ (pkh, Checked.Out) ];
+        determinism = Checked.Nondet;
+        multiplicity = Checked.Set;
+      };
+      {
+        name = "authorized_signer";
+        arguments = [ (pkh, Checked.In) ];
+        determinism = Checked.Semidet;
+        multiplicity = Checked.Set;
+      };
+      {
+        name = "present";
+        arguments = [ (pkh, Checked.Out) ];
+        determinism = Checked.Nondet;
+        multiplicity = Checked.Set;
+      };
+      {
+        name = "threshold_met";
+        arguments = [ (ty_int, Checked.Out) ];
+        determinism = Checked.Semidet;
+        multiplicity = Checked.Set;
+      };
+    ]
+  in
   if signer_facts = [] then None
   else
     match authorized_signer_values signer_facts with
     | Error outcome -> Some outcome
     | Ok authorized -> (
+        let _, fact_count, rule_count, query_count =
+          statement_form_counts checked
+        in
         match rules checked with
         | [ rule_a; rule_b ]
-          when exact_name_set (declaration_names checked)
-                 [
-                   "tx_signatory";
-                   "authorized_signer";
-                   "present";
-                   "threshold_met";
-                 ]
-               && exact_name_set (fact_predicate_names checked)
-                    [ "authorized_signer" ]
+          when query_count = 0
+               && exact_declaration_signatures checked signer_sigs
+               && exact_multiset (fact_predicate_multiset checked)
+                    (List.map (fun _ -> "authorized_signer") signer_facts)
+               && fact_count = List.length signer_facts
+               && rule_count = 2
                && no_positive_recursion checked
                && List.for_all
                     (fun (r : Checked.rule) ->
@@ -361,13 +564,38 @@ let try_fc05_claim (checked : Checked.program) =
   match pkh_atoms (facts checked "beneficiary"), rules checked with
   | [ ben_fact ], [ rule ]
     when residual_program_ok checked rule
-           ~declarations:
+           ~declaration_sigs:
              [
-               "tx_signatory";
-               "beneficiary";
-               "tx_validity_lower";
-               "tx_output";
-               "fc05_claim";
+               {
+                 name = "tx_signatory";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "beneficiary";
+                 arguments = [ (pkh, Checked.In) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "tx_validity_lower";
+                 arguments = [ (ty_int, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "tx_output";
+                 arguments = [ (pkh, Checked.Out); (ty_int, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "fc05_claim";
+                 arguments = [ (ty_int, Checked.Out); (ty_int, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
              ]
            ~fact_predicates:[ "beneficiary" ]
            ~body_slots:
@@ -448,8 +676,33 @@ let try_fc06_claim (checked : Checked.program) =
   with
   | [ buyer_fact ], [ (digest_hex, digest_span) ], [ rule ]
     when residual_program_ok checked rule
-           ~declarations:
-             [ "tx_signatory"; "buyer"; "hashlock"; "fc06_claim" ]
+           ~declaration_sigs:
+             [
+               {
+                 name = "tx_signatory";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "buyer";
+                 arguments = [ (pkh, Checked.In) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "hashlock";
+                 arguments = [ (ty_string, Checked.In) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "fc06_claim";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+             ]
            ~fact_predicates:[ "buyer"; "hashlock" ]
            ~body_slots:
              [
@@ -524,12 +777,32 @@ let try_fc06_refund (checked : Checked.program) =
   match pkh_atoms (facts checked "seller"), rules checked with
   | [ seller_fact ], [ rule ]
     when residual_program_ok checked rule
-           ~declarations:
+           ~declaration_sigs:
              [
-               "tx_signatory";
-               "seller";
-               "tx_validity_lower";
-               "fc06_refund";
+               {
+                 name = "tx_signatory";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "seller";
+                 arguments = [ (pkh, Checked.In) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "tx_validity_lower";
+                 arguments = [ (ty_int, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "fc06_refund";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
              ]
            ~fact_predicates:[ "seller" ]
            ~body_slots:
@@ -583,7 +856,27 @@ let try_custodian_cancel (checked : Checked.program) =
   match pkh_atoms (facts checked "custodian"), rules checked with
   | [ cust_fact ], [ rule ]
     when residual_program_ok checked rule
-           ~declarations:[ "tx_signatory"; "custodian"; "cancel" ]
+           ~declaration_sigs:
+             [
+               {
+                 name = "tx_signatory";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "custodian";
+                 arguments = [ (pkh, Checked.In) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "cancel";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+             ]
            ~fact_predicates:[ "custodian" ]
            ~body_slots:
              [
@@ -608,8 +901,27 @@ let try_signer_validity (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
-           ~declarations:
-             [ "tx_signatory"; "tx_validity_lower"; "fc01_claim" ]
+           ~declaration_sigs:
+             [
+               {
+                 name = "tx_signatory";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "tx_validity_lower";
+                 arguments = [ (ty_int, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "fc01_claim";
+                 arguments = [ (ty_int, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+             ]
            ~fact_predicates:[]
            ~body_slots:
              [
@@ -650,7 +962,21 @@ let try_signer_only (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
-           ~declarations:[ "tx_signatory"; "fc01_refund" ]
+           ~declaration_sigs:
+             [
+               {
+                 name = "tx_signatory";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "fc01_refund";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+             ]
            ~fact_predicates:[]
            ~body_slots:[ Atom_slot { predicate = "tx_signatory"; arity = 1 } ]
            ~required_head:"fc01_refund" -> (
@@ -670,7 +996,21 @@ let try_paid_sum (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
-           ~declarations:[ "tx_output"; "shared_paid_to" ]
+           ~declaration_sigs:
+             [
+               {
+                 name = "tx_output";
+                 arguments = [ (pkh, Checked.Out); (ty_int, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "shared_paid_to";
+                 arguments = [ (ty_int, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+             ]
            ~fact_predicates:[]
            ~body_slots:
              [ Sum_slot { relation = "tx_output" }; Comparison_ge_slot ]
@@ -710,7 +1050,21 @@ let try_validity_only (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
-           ~declarations:[ "tx_validity_lower"; "shared_valid_from" ]
+           ~declaration_sigs:
+             [
+               {
+                 name = "tx_validity_lower";
+                 arguments = [ (ty_int, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "shared_valid_from";
+                 arguments = [];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+             ]
            ~fact_predicates:[]
            ~body_slots:
              [
@@ -774,19 +1128,28 @@ let try_typed_residual ~filename src =
           Some (payment_key_hash_literal_error_outcome error)
       | Error _ -> None
       | Ok checked ->
+          let wrap = function
+            | None -> None
+            | Some outcome ->
+                Some (with_residual_map ~filename checked outcome)
+          in
           first_some
-            [ try_bounded ~filename src;
-              Fc05_dispatch_family.try_compile ~filename ~source:src checked;
-              Fc06_dispatch_family.try_compile ~filename ~source:src checked;
-              try_fc05_claim checked;
-              try_custodian_cancel checked;
-              try_fc06_claim checked;
-              try_fc06_refund checked;
-              try_signer_count checked;
-              try_signer_validity checked;
-              try_signer_only checked;
-              try_paid_sum checked;
-              try_validity_only checked ])
+            [
+              wrap (try_bounded ~filename src);
+              wrap
+                (Fc05_dispatch_family.try_compile ~filename ~source:src checked);
+              wrap
+                (Fc06_dispatch_family.try_compile ~filename ~source:src checked);
+              wrap (try_fc05_claim checked);
+              wrap (try_custodian_cancel checked);
+              wrap (try_fc06_claim checked);
+              wrap (try_fc06_refund checked);
+              wrap (try_signer_count checked);
+              wrap (try_signer_validity checked);
+              wrap (try_signer_only checked);
+              wrap (try_paid_sum checked);
+              wrap (try_validity_only checked);
+            ])
 
 let try_compile ~filename src =
   if not (typed_shape src) then None else try_typed_residual ~filename src

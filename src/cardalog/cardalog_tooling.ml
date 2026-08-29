@@ -883,6 +883,16 @@ type compile_failure = {
   message : string;
 }
 
+let phase_name = function
+  | Phase_io -> "io"
+  | Phase_parse -> "parse"
+  | Phase_checked -> "checked"
+  | Phase_planner -> "planner"
+  | Phase_recursion -> "recursion"
+  | Phase_specialization -> "specialization"
+  | Phase_surface -> "surface"
+  | Phase_bounded_auth -> "bounded-auth"
+
 let default_failure_span filename =
   {
     Syntax.start_pos = { filename; line = 1; column = 1 };
@@ -891,7 +901,18 @@ let default_failure_span filename =
 
 let format_compile_failure (failure : compile_failure) =
   match failure.phase with
-  | Phase_io | Phase_surface -> failure.message
+  | Phase_io -> failure.message
+  | Phase_surface ->
+      (* Preserve machine FE codes (E277x/E278x/…) in human CLI output so
+         Surface/family refusals do not collapse to message-only text. *)
+      if
+        String.length failure.code >= 6
+        && String.sub failure.code 0 5 = "CLOG-"
+        && failure.code <> "CLOG-SURFACE"
+      then
+        Printf.sprintf "%s: %s: %s" failure.code
+          (Syntax.string_of_span failure.span) failure.message
+      else failure.message
   | Phase_parse | Phase_checked | Phase_planner | Phase_recursion
   | Phase_specialization | Phase_bounded_auth ->
       Printf.sprintf "%s: %s: %s" failure.code
@@ -919,20 +940,62 @@ let compile_failure_diagnostics (failure : compile_failure) =
     Cabol_backend.Diagnostic.error ~code:failure.code ~message:failure.message
       ~primary ~origin:(failure_origin failure.phase) ~language_id:"cardalog"
       ~notes:
-        [
-          Printf.sprintf "cardalog phase %s"
-            (match failure.phase with
-             | Phase_io -> "io"
-             | Phase_parse -> "parse"
-             | Phase_checked -> "checked"
-             | Phase_planner -> "planner"
-             | Phase_recursion -> "recursion"
-             | Phase_specialization -> "specialization"
-             | Phase_surface -> "surface"
-             | Phase_bounded_auth -> "bounded-auth");
-        ]
+        [ Printf.sprintf "cardalog phase %s" (phase_name failure.phase) ]
       ();
   ]
+
+(** Rich family machine diagnostic for [--family-diagnostic]. Emits path,
+    phase, complete span, and notes — not the stripped schema/code/span-only
+    line from [Family_diagnostic_cli.stderr_line]. *)
+let family_diagnostic_json (failure : compile_failure) =
+  let diags = compile_failure_diagnostics failure in
+  let diagnostic =
+    match
+      List.find_opt
+        (fun (d : Cabol_backend.Diagnostic.t) ->
+          d.severity = Cabol_backend.Diagnostic.Error)
+        diags
+    with
+    | Some d -> d
+    | None -> List.hd diags
+  in
+  let column value = max 0 (value - 1) in
+  let path, line_start, column_start, line_end, column_end =
+    match diagnostic.primary with
+    | Some loc ->
+        ( loc.filename,
+          loc.line_start,
+          loc.col_start,
+          loc.line_end,
+          loc.col_end )
+    | None ->
+        ( failure.span.start_pos.filename,
+          failure.span.start_pos.line,
+          column failure.span.start_pos.column,
+          failure.span.end_pos.line,
+          column failure.span.end_pos.column )
+  in
+  let notes =
+    `List (List.map (fun note -> `String note) diagnostic.notes)
+  in
+  let fields =
+    [
+      ("schema", `String "cabol.family.diagnostic/v1");
+      ("code", `String diagnostic.code);
+      ("path", `String path);
+      ("phase", `String (phase_name failure.phase));
+      ( "span",
+        `Assoc
+          [
+            ("line_start", `Int line_start);
+            ("column_start", `Int column_start);
+            ("line_end", `Int line_end);
+            ("column_end", `Int column_end);
+          ] );
+      ("notes", notes);
+    ]
+  in
+  Yojson.Safe.to_string (`Assoc fields)
 
 let phase_of_plan = function
   | Bounded_auth_plan.Parse -> Phase_parse
@@ -1405,6 +1468,106 @@ let legacy_line_surface (source : string) : bool =
     in
     String.split_on_char '\n' source |> List.exists legacy_keyword
 
+let loc_to_syntax_span (loc : Cabol_backend.Diagnostic.loc) : Syntax.span =
+  {
+    Syntax.start_pos =
+      {
+        filename = loc.filename;
+        line = loc.line_start;
+        column = loc.col_start + 1;
+      };
+    end_pos =
+      {
+        filename = loc.filename;
+        line = loc.line_end;
+        column = loc.col_end + 1;
+      };
+  }
+
+let require_nonempty_source_map ~input_file source_map =
+  match
+    decode_source_map source_map
+  with
+  | Error message ->
+      Error
+        {
+          phase = Phase_surface;
+          code = "CLOG-SURFACE";
+          span = default_failure_span input_file;
+          message = "source map decode failed: " ^ message;
+        }
+  | Ok decoded ->
+      if decoded.Cabol_backend.Source_map_v3.stats.segment_count <= 0 then
+        Error
+          {
+            phase = Phase_surface;
+            code = "CLOG-SURFACE";
+            span = default_failure_span input_file;
+            message = "source map has no segments";
+          }
+      else if decoded.named_mappings = [] then
+        Error
+          {
+            phase = Phase_surface;
+            code = "CLOG-SURFACE";
+            span = default_failure_span input_file;
+            message = "source map has no named mappings";
+          }
+      else if
+        not
+          (List.exists
+             (fun (m : Cabol_backend.Source_map_v3.named_mapping) ->
+               m.source = input_file
+               ||
+               let base = Filename.basename input_file in
+               String.length m.source >= String.length base
+               &&
+               let tail =
+                 String.sub m.source
+                   (String.length m.source - String.length base)
+                   (String.length base)
+               in
+               String.equal tail base)
+             decoded.named_mappings)
+      then
+        Error
+          {
+            phase = Phase_surface;
+            code = "CLOG-SURFACE";
+            span = default_failure_span input_file;
+            message = "source map does not name the compile input";
+          }
+      else Ok source_map
+
+let failure_of_surface_outcome ~input_file ~fallback_span outcome =
+  match
+    List.find_opt
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.severity = Cabol_backend.Diagnostic.Error)
+      outcome.Cabol_backend.Compile.diagnostics
+  with
+  | Some diagnostic ->
+      let span =
+        match diagnostic.primary with
+        | Some loc -> loc_to_syntax_span loc
+        | None -> fallback_span
+      in
+      {
+        phase = Phase_surface;
+        code = diagnostic.code;
+        span;
+        message = diagnostic.message;
+      }
+  | None ->
+      {
+        phase = Phase_surface;
+        code = "CLOG-SURFACE";
+        span = fallback_span;
+        message =
+          Printf.sprintf "surface compile produced no artifact for %S"
+            input_file;
+      }
+
 let compile_surface ~input_file source =
   (* [Surface.compile] reports located boundary and shape errors by raising
      [Invalid_argument] (the surface's long-standing diagnostic contract).
@@ -1417,22 +1580,47 @@ let compile_surface ~input_file source =
     with Invalid_argument message -> Error message
   in
   match outcome with
-  | Error message -> Error message
-  | Ok out -> (
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
+  | Error message ->
       Error
-        (String.concat "; "
-           (List.map Cabol_backend.Diagnostic.to_string
-              out.Cabol_backend.Compile.diagnostics))
-  | Some arts ->
-      Ok
-        { uplc_text = arts.uplc_text;
-          compact_uplc =
-            Option.value arts.uplc_compact_text ~default:arts.uplc_text;
-          source_map = Option.value arts.source_map_v3 ~default:"";
-          build_fingerprint = arts.build_fingerprint;
-          residual_mode = arts.residual_mode })
+        {
+          phase = Phase_surface;
+          code = "CLOG-SURFACE";
+          span = default_failure_span input_file;
+          message;
+        }
+  | Ok out -> (
+      match out.Cabol_backend.Compile.artifacts with
+      | None ->
+          Error
+            (failure_of_surface_outcome ~input_file
+               ~fallback_span:(default_failure_span input_file) out)
+      | Some arts -> (
+          let source_map_opt = arts.source_map_v3 in
+          match source_map_opt with
+          | None | Some "" ->
+              Error
+                {
+                  phase = Phase_surface;
+                  code = "CLOG-SURFACE";
+                  span = default_failure_span input_file;
+                  message =
+                    "successful residual compile omitted a nonempty Source \
+                     Map v3";
+                }
+          | Some source_map -> (
+              match require_nonempty_source_map ~input_file source_map with
+              | Error failure -> Error failure
+              | Ok source_map ->
+                  Ok
+                    {
+                      uplc_text = arts.uplc_text;
+                      compact_uplc =
+                        Option.value arts.uplc_compact_text
+                          ~default:arts.uplc_text;
+                      source_map;
+                      build_fingerprint = arts.build_fingerprint;
+                      residual_mode = arts.residual_mode;
+                    })))
 
 let compile_bounded_auth_structured ~input_file =
   match read_file input_file with
@@ -1471,25 +1659,32 @@ let compile_bounded_auth_structured ~input_file =
             | Phase_specialization -> (
                 match compile_surface ~input_file source with
                 | Ok artifact -> Ok artifact
-                | Error surface_message ->
-                    (* Prefer Surface FE-boundary codes (E277x/E278x). Otherwise
-                       keep the typed specialization diagnostic (e.g. SIGNATORY). *)
-                    let has_family_fe =
+                | Error surface_failure ->
+                    (* Prefer Surface FE-boundary codes (E277x/E278x) with their
+                       real spans. Never collapse them into CLOG-SURFACE at the
+                       specialization span. *)
+                    let is_family_fe code =
+                      String.length code >= 8
+                      && String.sub code 0 6 = "CLOG-E"
+                      &&
+                      match String.sub code 6 2 with
+                      | "27" | "28" -> true
+                      | _ -> false
+                    in
+                    if is_family_fe surface_failure.code then
+                      Error surface_failure
+                    else if
+                      let msg = surface_failure.message in
                       let rec find i =
-                        i + 6 <= String.length surface_message
-                        && (String.sub surface_message i 6 = "CLOG-E"
-                            || find (i + 1))
+                        i + 8 <= String.length msg
+                        && ((String.sub msg i 7 = "CLOG-E2"
+                             &&
+                             let rest = String.sub msg (i + 7) 1 in
+                             rest = "7" || rest = "8")
+                           || find (i + 1))
                       in
                       find 0
-                    in
-                    if has_family_fe then
-                      Error
-                        {
-                          phase = Phase_surface;
-                          code = "CLOG-SURFACE";
-                          span = failure.span;
-                          message = surface_message;
-                        }
+                    then Error surface_failure
                     else Error failure))
 
 let compile_bounded_auth ~input_file =

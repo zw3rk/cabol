@@ -44,6 +44,8 @@ type prepared_bounded_auth
 val format_compile_failure : compile_failure -> string
 val compile_failure_diagnostics :
   compile_failure -> Cabol_backend.Diagnostic.t list
+val family_diagnostic_json : compile_failure -> string
+val phase_name : failure_phase -> string
 
 val parse_compile_args : string list -> (compile_options, string) result
 val compile_flagship : input_file:string -> flagship -> (compile_artifact, string) result

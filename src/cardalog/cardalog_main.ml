@@ -6,16 +6,12 @@
     line [.clog] surface is not reachable from this binary. *)
 
 open Cabol_cardalog
-open Cabol_backend
-
-let emit_machine_diagnostic diags =
-  if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
-  else List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
 let emit_structured_failure ~command failure ~family_diagnostic =
-  if family_diagnostic then
-    emit_machine_diagnostic
-      (Cardalog_tooling.compile_failure_diagnostics failure)
+  if family_diagnostic then (
+    flush stdout;
+    print_string "";
+    prerr_endline (Cardalog_tooling.family_diagnostic_json failure))
   else
     prerr_endline
       (Printf.sprintf "cardalog %s: %s" command
