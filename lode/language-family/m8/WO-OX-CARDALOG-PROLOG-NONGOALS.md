@@ -76,3 +76,32 @@ git diff --check
 
 Report the exact commands, exits, test counts, commit range, and any residual
 semantic decision. The final worktree must be clean.
+
+## Independent-review rejection of the first implementation
+
+GPT-5.6-sol xhigh rejected `aaf551c6e..bfc88431a` on 2026-08-29. Do not merge
+that range unchanged. Repair and test all of these defects before requesting a
+new cleared review:
+
+1. Fallback suppression must use typed phase/error information. It must never
+   scan a formatted diagnostic that includes user-controlled paths or source
+   text. The same valid source named `control.clog` and
+   `Prolog meta-call.clog` must take the same compile route and produce the
+   same artifact.
+2. Classify prohibited calls by exact semantic shape, including arity. An
+   undeclared `call/2` must not claim to be prohibited `call/1`; the same rule
+   applies to `assert`, `asserta`, `assertz`, and `retract`.
+3. Recursion refusal must not disappear because an unrelated
+   `tx_signatory` declaration exists. Do not invent bounds or discard planner
+   errors while deciding whether the public route would claim unbounded
+   execution.
+4. Add declared exact-name legal controls for both `assert` and `call`. Take
+   all four dynamic-database spellings through the public `check` and
+   `compile` routes, not only the checked API.
+5. Parse the public structured diagnostic exactly. Assert its code, path,
+   line, and column as fields. A substring occurrence of a code or line number
+   is insufficient. Add the hostile-filename regression from item 1.
+
+The first review confirmed that bare `=` must remain the generic located
+invalid-character refusal until OX-H05 decides comparison/unification syntax.
+Do not introduce `CLOG-E2814` as part of H11.
