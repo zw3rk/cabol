@@ -475,12 +475,15 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   unrelated success semantics. The isolated remediation contract is
   `lode/language-family/m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`; complete it
   before the OX-F04 command-namespace retirement.
-  **Status 2026-08-29:** the isolated PasCard implementation now has correct
-  scalar/set values and runtime behavior, but the second GPT-5.6-sol xhigh
-  review rejected `966dc018c..099370c02`. Paid-beneficiary and scalar-set
-  member source-map sites still lose their exact use spans, and three required
-  initializer negatives are not retained. The range remains unintegrated;
-  see `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
+  **Status 2026-08-29:** the isolated PasCard implementation remains
+  unintegrated after three GPT-5.6-sol xhigh rejections. The exact beneficiary
+  spans and initializer negatives now exist at `0a1554534`, but the third
+  review found that decoded PKH bytes are incorrectly case-folded as
+  identifiers, so distinct `0x41...` and `0x61...` keys can alias. It also
+  proved that all three FC03 membership comparisons map to the first member
+  token and that initializer tests do not assert complete locations. Repair
+  these defects and obtain a fresh approval before integration; see
+  `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic

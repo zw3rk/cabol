@@ -164,3 +164,35 @@ equality, duplicate and related evidence, formatter behavior, source
 sensitivity, rename and unused-constant invariance, malformed-context behavior,
 ACL, trailers, and all requested gates are otherwise correct. Preserve those
 properties.
+
+## Independent-review rejection after the exact-span repair
+
+GPT-5.6-sol xhigh rejected `099370c02..0a1554534` on 2026-08-29. The third
+verbatim review is appended to the durable review record. Do not merge the
+branch unchanged. After the current CardaLog H11 repair, continue PasCard with
+one new trailer-free RED commit and one trailer-free GREEN commit:
+
+1. Decoded `PaymentKeyHash` values are opaque bytes. Never pass them through
+   identifier case folding. Reserve `String.lowercase_ascii` and similar name
+   normalization for source identifiers before resolution. Retain a runtime
+   and typed-value regression with two distinct 28-byte keys whose first bytes
+   are `0x41` and `0x61`; both must survive as distinct authorized members and
+   authorize only their exact signer bytes.
+2. Preserve an honest source-map site for every FC03 configured member. A
+   three-member set with member tokens at distinct columns must retain all
+   three use sites in the generated membership comparisons. Do not map every
+   comparison to the first member. If the lowering models the entire set as
+   one aggregate operation instead, use the exact aggregate expression span
+   and state that semantic choice explicitly; do not claim per-member sites.
+3. Strengthen the integer, Boolean, and extra-token initializer negatives to
+   assert code, start and end line/column, stable message, no artifacts, and
+   no success route. The current starts are `3:29`, `3:29`, and `3:88`, but
+   derive complete expected spans from the actual offending tokens rather
+   than hardcoding only a line.
+4. Rerun the two-key scalar/set equality and runtime probes, the existing
+   FC01/FC05 exact beneficiary map pins, three-member FC03 runtime behavior,
+   formatter/rename/source-sensitivity/malformed-context tests, full PasCard,
+   and family portfolio gates. Verify UPLC/fingerprint changes are explained;
+   a map-only change may change only map bytes.
+
+The next cleared review range starts at `0a1554534`.

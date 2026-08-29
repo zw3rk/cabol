@@ -96,3 +96,52 @@ Verification:
 - `git status --porcelain=v1` — empty.
 - ACL check over `966dc018c..099370c02` — all 13 changed files are under `src/pascard` or `test/pascard`.
 - Trailer scan across all four commits — no matches.
+
+---
+
+## Final exact-span repair review of `099370c02..0a1554534`
+
+**Reviewer:** fresh read-only GPT-5.6-sol xhigh agent
+**Verdict:** **REJECT**
+
+The response below is preserved verbatim.
+
+---
+
+REJECT.
+
+Findings:
+
+- HIGH — decoded `PaymentKeyHash` bytes are normalized with identifier case-folding. [`key`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_resolve.ml:23) is `String.lowercase_ascii`, and [`normalize`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_resolve.ml:833) applies it to decoded member bytes. A direct `set(upper, lower)` probe with distinct 28-byte hashes starting with `0x41` and `0x61` collapsed them to one member and failed with:
+  `PASC-P5-E009` at `8:75`.
+  Thus distinct scalar PKHs can silently alias in a supported authorization set. Use exact byte equality for decoded PKHs; reserve case-folding for nominal identifiers.
+
+- MEDIUM — “first member” is not sufficient for FC03 source mapping. [`canonical_v2.ml:997`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/canonical_v2.ml:997) discards all retained member spans except the head before calling the single-site fragment API. FC03 explicitly supports three members in [`test_threshold_v2.ml:176`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_threshold_v2.ml:176), and the typed test confirms cardinality three at line 359. A direct three-scalar map probe had members at columns 40, 46, and 52. Every generated `fc03.membership` mapping pointed to column 40; none pointed to columns 46 or 52. The typed IR preserves each span, but lowering drops N−1 spans. The fragment interface or lowering must provide honest per-member mapping, or explicitly use an aggregate set-expression site.
+
+- LOW — the new initializer negatives do not pin exact locations as required. [`assert_located_refusal`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:94) checks only code and start line. It does not check columns, end positions, or messages. Current behavior is correctly located:
+  - integer: `PASC-P5-E005`, `3:29`
+  - Boolean: `PASC-P5-E010`, `3:29`
+  - extra token: `PASC-P5-E010`, `3:88`
+
+Confirmed working:
+
+- FC01 `paid.filter` and FC05 `claim.paid.filter` use the beneficiary token span. Loop, projection, sum, threshold, and overflow retain whole-clause spans.
+- Single scalar, quoted scalar, and `set(ben)` values decode to the intended 28 bytes. `set(ben)` and quoted hex have equal artifacts and runtime behavior.
+- Correct/wrong signer and beneficiary paths reject or accept as intended outside the multi-member alias defect.
+- Duplicate scalar/set declarations report the second declaration and relate the first in both orders. Parameter collisions retain `2:8-2:15` related evidence.
+- Pretty round-trip, idempotence, rename invariance, one-nibble sensitivity, unused-constant invariance, malformed-context behavior, and approval-gated bare teaching names pass.
+- FC05 pin is genuine: fingerprint `a1eeaf891eba4b7f5a488bfae46c07a9`, pretty `221841`, compact `100935`, map `40357`. UPLC/fingerprint did not drift; only intended map bytes changed.
+- Public PasCore API changes are consistently adapted across PasCard. No ACL breach, attribution trailer, or dirty worktree.
+
+Verification:
+
+- `timeout 300 nix develop -c dune exec test/pascard/test_scalar_pkh_const.exe -- -runner sequential` — 27/27 OK.
+- `test_contract_context_fc00010207.exe` — absent from `test/pascard/dune`.
+- `timeout 300 nix develop -c dune exec test/pascard/test_contract_context_fc0506.exe -- -runner sequential` — 9/9 OK.
+- `timeout 300 nix develop -c dune exec test/pascard/test_threshold_v2.exe -- -runner sequential` — 17/17 OK.
+- `timeout 300 nix develop -c dune exec test/pascard/test_recovery_vault_v2.exe -- -runner sequential` — 22/22 OK.
+- `timeout 1200 nix develop -c make test-pascard` — exit 0.
+- `timeout 600 nix develop -c make test-family-portfolio` — 27/27 OK.
+- `git diff --check 099370c02..0a1554534` and full-range check — exit 0.
+- ACL and trailer scans — clean.
+- `git status --porcelain=v1` — empty.
