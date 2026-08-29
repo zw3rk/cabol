@@ -261,3 +261,138 @@ empty
 ```
 
 Reviewed range: `b2c6ec6ca..5a9c8f31c`.
+
+---
+
+## Fourth final review of `b2c6ec6ca..7575104ad`
+
+**Reviewer:** fresh read-only GPT-5.6-sol xhigh agent
+**Verdict:** **REJECT**
+
+The response below is preserved verbatim.
+
+---
+
+# REJECT
+
+Reviewed ranges:
+
+- Full: `b2c6ec6ca..7575104ad` — 10 commits
+- Newest repair: `5a9c8f31c..7575104ad` — 2 commits
+- HEAD: `7575104ad`
+- Branch: `family/cardalog-ox-h11`
+
+## Findings
+
+1. **Critical — an exact shipped FC05 positive program no longer compiles.**
+
+   `timeout 600 nix develop -c make test-family-portfolio` exited 2: 27 tests, 1 error.
+
+   S-02 failed while compiling:
+
+   `examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog`
+
+   The exact program declares `fc05_cancel` and uses:
+
+   ```prolog
+   fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).
+   ```
+
+   It now returns `CLOG-LC2-E-SHAPE` and no artifacts. The recognizer at `src/cardalog/family_ports.ml:853-898` accepts only a head named `cancel`, in the opposite body order. Its comment claims `fc05_cancel` has a dedicated route, but `try_typed_residual` at `src/cardalog/family_ports.ml:1136-1152` has no standalone `fc05_cancel` route. The base implementation accepted this family at `b2c6ec6ca:src/cardalog/family_ports.ml:277-281`.
+
+2. **High — source comments can change diagnostic routing.**
+
+   I compared two otherwise identical unsupported typed programs. Adding only `% CLOG-E2780` changed the machine result from:
+
+   ```json
+   {"code":"CLOG-LC2-E-SHAPE","phase":"specialization",...}
+   ```
+
+   to:
+
+   ```json
+   {"code":"CLOG-SURFACE","phase":"surface",...}
+   ```
+
+   The human result then lost a stable diagnostic code and useful location.
+
+   Cause: `src/cardalog/cardalog_tooling.ml:1677-1687` searches formatted Surface failure text for substrings resembling `CLOG-E27xx` or `CLOG-E28xx`. That text includes user source. This is unsafe string reparsing at the CLI boundary.
+
+3. **High — an exact fallback program can escape as `Z.Overflow`.**
+
+   This valid recognizer shape uses a large integer:
+
+   ```prolog
+   pred tx_validity_lower(integer::out) is semidet.
+   pred shared_valid_from() is semidet.
+   shared_valid_from() :- tx_validity_lower(L),
+                          L >= 999999999999999999999999999999999999999999999999.
+   ```
+
+   Machine compilation exited 2 with:
+
+   ```text
+   Fatal error: exception Z.Overflow
+   ```
+
+   It emitted no JSON and no artifacts. The unchecked conversion is at `src/cardalog/family_ports.ml:1087-1090`. Similar unchecked `Z.to_int` calls remain in other recognizers.
+
+4. **High — emitted machine diagnostics are not valid `cabol.family.diagnostic/v1`.**
+
+   `src/cardalog/cardalog_tooling.ml:981-998` labels output as `cabol.family.diagnostic/v1` but adds `path`, `phase`, and `notes`.
+
+   The authoritative decoder accepts only `schema`, `code`, and `span`, rejecting every extra field: `src/family_evidence/cabol_family_evidence.ml:3052-3063`. The D3 driver calls that strict decoder at `src/family_driver/driver_d3_core.ml:629-658`.
+
+   The output is valid JSON syntax, but it is rejected by the schema it claims to implement.
+
+5. **High — fallback Source Maps still use a fabricated line-one anchor.**
+
+   Successful probes produced nonempty, decodable, deterministic maps with the actual source path. However, missing maps are repaired using the synthetic name `cardalog_residual` and:
+
+   ```ocaml
+   generated_pos = { line = 1; column = 0 }
+   ```
+
+   See `src/cardalog/family_ports.ml:397-425`. This is not an actual generated semantic site. The map validator also accepts basename equality instead of the exact input path at lines 387-392, which can admit stale provenance for two files with the same basename.
+
+## Required regression probes
+
+These passed:
+
+- Both historical recursion miscompiles:
+  - positive recursive custodian: `CLOG-E2815`, recursion phase
+  - negative self-cycle: `CLOG-E2201`, planner phase
+  - `check` and `compile` failed with no output or artifacts
+- `eligible(Other)` recursion variant: `CLOG-E2815`, no artifacts
+- Bare `=`: exact `CLOG-LC2-E-PARSE`
+- Dynamic assertion: `CLOG-E2812`, checked phase
+- Invalid FC06 hashlock: exact `CLOG-E2780`, actual path/span, no artifacts
+- FC05 invalid claim tag: `CLOG-E2773`, actual path/span
+- Hostile filenames did not affect routing
+- Same-path repeated compilation produced byte-identical UPLC and map
+- Exact custom positives compiled for signer count, paid sum, validity, custodian, FC05 dispatch, FC06 dispatch, and generic FC06 claim
+- Declaration mutations covered name, arity, type, mode, determinism, multiplicity, extra and duplicate declarations/facts/rules/queries, and reordered declarations
+- Retained term-identity probes for FC05, FC06, paid sum, signer count, and validity passed
+
+The mutation harness found no additional silently ignored inventory beyond the shipped standalone FC05 regression.
+
+## Commands and outcomes
+
+- `timeout 600 nix develop -c dune build @test/cardalog/ox-h11-prolog-nongoals --force`
+  - Exit 0; 43 tests passed.
+- `timeout 1200 nix develop -c make test-cardalog`
+  - Exit 0; all CardaLog groups and example compilations passed.
+- `timeout 600 nix develop -c make test-family-native-identity`
+  - Exit 0; 4 tests passed.
+- `timeout 600 nix develop -c make test-family-portfolio`
+  - Exit 2; 27 tests, 1 error: shipped FC05 cancel source does not compile.
+- `git diff --check b2c6ec6ca..7575104ad`
+  - Exit 0.
+- ACL inspection:
+  - All 19 changed paths are under `src/cardalog` or `test/cardalog`.
+- Trailer inspection:
+  - No `Co-authored-by`, `Generated-by`, `Assisted-by`, or robot trailers.
+- `git status --short --branch`
+  - Clean worktree on `family/cardalog-ox-h11`.
+
+Residual risk remains high because unchecked integer conversions occur in several family recognizers, and family-port semantics are duplicated across dispatch and generic recognizer modules.

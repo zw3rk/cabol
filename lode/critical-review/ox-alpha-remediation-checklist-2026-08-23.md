@@ -773,19 +773,20 @@ is not closure until the complete governing requirement audit passes.
   reviewer work.
 - [ ] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
   cyclic terms, and unbounded DFS are architecturally excluded, but the
-  retained repair is not yet safe. Three GPT-5.6-sol xhigh reviews rejected
-  the isolated `cabol-cardalog-ox-h11` branch. The third review of the full
-  `b2c6ec6ca..5a9c8f31c` range confirms the two historical recursion
-  miscompiles are fixed, but proves that fallback can still ignore a legal
-  source query, an extra FC05 declaration, and noncanonical declaration
-  semantics. Successful fallback also emits an empty map; the recursion
-  exemption remains too broad; machine diagnostics omit path/phase/notes and
-  collapse Surface errors to human-only `CLOG-SURFACE`. Keep this row open
-  until every recognizer validates the exact whole checked program and
-  declaration signatures, recursion dominates before specialization,
-  successful artifacts carry valid semantic Source Map v3 output, structured
-  diagnostics survive every boundary, all public failures have empty success
-  output and no artifacts, and a fresh cleared review approves the result.
+  retained repair is not yet safe. Four GPT-5.6-sol xhigh reviews rejected
+  the isolated `cabol-cardalog-ox-h11` branch. The fourth review of the full
+  `b2c6ec6ca..7575104ad` range confirms the historical recursion and inventory
+  miscompiles are fixed, but finds that shipped standalone FC05 cancel no
+  longer compiles, comment text can change routing through string reparsing,
+  exact large integers can escape as `Z.Overflow`, and the emitted diagnostic
+  object violates the approved closed v1 schema. Fallback maps also fabricate
+  a line-one generated anchor and accept basename-only provenance. Keep this
+  row open until the exact shipped portfolio is green, route choice uses only
+  structured errors, every source integer conversion is checked and located,
+  machine output conforms exactly to `Family_diagnostic_v1`, and successful
+  artifacts carry real semantic Source Map v3 output with exact provenance.
+  Every public failure must have empty success output and no artifacts, and a
+  fresh cleared review must approve the result.
   The exact counterexamples and repair invariant are frozen in
   `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`; all review verdicts are preserved in
   `ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.

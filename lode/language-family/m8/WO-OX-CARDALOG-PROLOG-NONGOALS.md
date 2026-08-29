@@ -218,3 +218,47 @@ requirements:
 The next review range starts at `5a9c8f31c`. Request another fresh cleared
 review only after the new RED and GREEN commits and every focused/full gate
 pass.
+
+## Independent-review rejection of the fourth implementation
+
+A fourth fresh GPT-5.6-sol xhigh review rejected the full
+`b2c6ec6ca..7575104ad` range on 2026-08-29. Do not merge that range unchanged.
+The focused H11, full CardaLog, and native-identity gates pass, but the family
+portfolio is red. The full review is preserved verbatim in
+`lode/critical-review/ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
+
+Commit new failing tests before the next implementation repair. Retain all
+prior regressions and close these new blockers:
+
+1. Restore the exact shipped standalone FC05 cancel source without weakening
+   whole-program inventory checks. `fc05_cancel(Pkh) :- custodian(Pkh),
+   tx_signatory(Pkh).` must compile through an exact typed route. Nearby head
+   names, reordered or extra goals, declarations, facts, rules, and queries
+   must still fail. Run `make test-family-portfolio` before claiming green.
+2. Delete every decision based on scanning formatted diagnostic messages.
+   Adding a comment such as `% CLOG-E2780` must not change the route, code,
+   span, stream, or artifact result. Preserve structured Surface/family errors
+   and select precedence by typed phase/code values only.
+3. Audit every source-controlled `Z.to_int` in CardaLog recognizers. Replace
+   unchecked conversions with explicit range/domain checks that return a
+   stable located CardaLog diagnostic and no artifacts. The exact oversized
+   `shared_valid_from` review probe must never raise `Z.Overflow`.
+4. Follow the approved D-DIAG protocol exactly. A
+   `cabol.family.diagnostic/v1` record has the closed authoritative schema
+   implemented by `Family_diagnostic_v1`: `schema`, `code`, and complete
+   `span`, with no additional `path`, `phase`, or `notes` keys. The source path
+   remains an input to the compiler diagnostic but is not a v1 JSON field.
+   Test output with the authoritative strict decoder and D3 consumer, not an
+   ad-hoc permissive JSON parser.
+5. Do not fabricate a generated position at line 1 to make an empty map look
+   nonempty. Every retained fallback must either emit real named semantic
+   sites from its lowering or fail compilation. Require exact input-source
+   provenance; basename equality is insufficient.
+6. Preserve the two historical recursion fixes, complete statement and
+   declaration inventory, term-identity guards, exact family diagnostics,
+   hostile-filename invariance, empty failure stdout, and no-artifact rules.
+
+The next cleared review range starts at `7575104ad`. Request another review
+only after a new trailer-free RED commit, a separate trailer-free GREEN
+commit, focused H11, full CardaLog, native identity, and family portfolio all
+pass from a clean ACL-compliant worktree.
