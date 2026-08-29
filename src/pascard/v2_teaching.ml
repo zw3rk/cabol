@@ -30,21 +30,32 @@ type leg =
   | Mint_one
 
 let leg_of_predicate = function
-  | P.V2_signed_by { signer; _ } ->
-      if String.starts_with ~prefix:"Datum." signer then Ok (Signer_datum signer)
-      else if signer = "beneficiary" then Ok (Signer_datum signer)
-      else Ok (Signer signer)
-  | P.V2_validity_starts_at_or_after { deadline; _ } ->
+  | P.V2_signed_by { signer = P.Bytes_lit s; _ } -> Ok (Signer s)
+  | P.V2_signed_by { signer = P.Bytes_datum field; _ } ->
+      Ok (Signer_datum field)
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
       if not (Z.fits_int deadline) then
         Error "deadline is outside the finite backend integer range"
       else Ok (Validity (Z.to_int deadline))
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_datum _; _ }
   | P.V2_validity_datum_deadline _ -> Ok Validity_datum
-  | P.V2_value_paid_to_at_least { beneficiary; amount; _ } ->
+  | P.V2_validity_starts_after { deadline = P.Int_datum _; _ } ->
+      Error
+        "strict StartsAfter(Datum.*) requires the family FC06 case shape"
+  | P.V2_validity_starts_after { deadline = P.Int_lit _; _ } ->
+      Error "strict StartsAfter with a literal uses the family FC06 route"
+  | P.V2_value_paid_to_at_least
+      { beneficiary = P.Bytes_lit beneficiary; amount = P.Int_lit amount; _ } ->
       if not (Z.fits_int amount) then
         Error "minimum amount is outside the finite backend integer range"
       else Ok (Paid (beneficiary, Z.to_int amount))
+  | P.V2_value_paid_to_at_least _ ->
+      Error "datum-bound ValuePaidToAtLeast uses the family FC05 route"
   | P.V2_redeemer_message { message; _ } -> Ok (Redeemer_message message)
-  | P.V2_redeemer_sha256 { digest; _ } -> Ok (Redeemer_sha256 digest)
+  | P.V2_redeemer_sha256 { digest = P.Bytes_lit digest; _ } ->
+      Ok (Redeemer_sha256 digest)
+  | P.V2_redeemer_sha256 { digest = P.Bytes_datum _; _ } ->
+      Error "datum-bound Sha256 uses the family FC06 route"
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least _ ->

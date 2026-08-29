@@ -785,24 +785,24 @@ let resolve_v2 (program : S.v2_program) =
       | [] ->
           add "PASC-P5-E016"
             (Option.value ~default:program.S.span case_span)
-            "FC05 requires exactly one action declaration named RecoveryAction";
+            "case dispatch requires exactly one action type declaration";
           None
-      | [ (decl, action) ] ->
-          if String.equal (key decl.S.name.S.spelling) "recoveryaction" then
-            Some action
-          else (
-            add "PASC-P5-E016" decl.S.name.S.span
-              "FC05 requires exactly one action declaration named RecoveryAction";
-            None)
+      | [ (_decl, action) ] when List.length action.P.constructors = 2 ->
+          Some action
+      | [ (decl, _) ] ->
+          add "PASC-P5-E016" decl.S.name.S.span
+            "case action type must declare exactly two constructors";
+          None
       | (first_decl, _) :: (second_decl, _) :: _ ->
           add ~related:first_decl.S.name.S.span "PASC-P5-E016"
             second_decl.S.name.S.span
-            "FC05 requires exactly one action declaration named RecoveryAction";
+            "case dispatch admits exactly one action type declaration";
           None
   in
   let action_for_name name =
     match admitted_action with
-    | Some action when String.equal (key action.P.spelling) (key name) -> Some action
+    | Some action when String.equal (key action.P.spelling) (key name) ->
+        Some action
     | Some _ -> None
     | None when has_case -> None
     | None ->
@@ -813,22 +813,20 @@ let resolve_v2 (program : S.v2_program) =
         |> Option.map snd
   in
   let validate_action (decl : S.v2_action_decl) (action : P.v2_action) =
-    let labels = List.map (fun (constructor : P.v2_action_constructor) -> key constructor.P.spelling)
-        action.P.constructors in
-    List.iter
-      (fun expected ->
-        if not (List.mem expected labels) then
-          add "PASC-P5-E016" decl.S.name.S.span
-            (Printf.sprintf "action %S is missing constructor %S"
-               decl.S.name.S.spelling expected))
-      [ "claim"; "cancel" ];
-    List.iter
-      (fun (constructor : P.v2_action_constructor) ->
-        if not (List.mem (key constructor.P.spelling) [ "claim"; "cancel" ]) then
-          add "PASC-P5-E020" constructor.P.span
-            (Printf.sprintf "extra constructor %S is not part of RecoveryAction"
-               constructor.P.spelling))
-      action.P.constructors
+    let labels =
+      List.map
+        (fun (constructor : P.v2_action_constructor) ->
+          key constructor.P.spelling)
+        action.P.constructors
+      |> List.sort String.compare
+    in
+    let vault = labels = [ "cancel"; "claim" ] in
+    let htlc = labels = [ "claim"; "refund" ] in
+    if not (vault || htlc) then
+      add "PASC-P5-E016" decl.S.name.S.span
+        (Printf.sprintf
+           "action %S must declare constructors (Claim, Cancel) or (Claim, Refund)"
+           decl.S.name.S.spelling)
   in
   List.iter (fun (decl, action) -> validate_action decl action) action_entries;
   let actions = List.map snd action_entries in
@@ -908,41 +906,64 @@ let resolve_v2 (program : S.v2_program) =
           (Printf.sprintf "unknown context %S" ident.S.spelling);
         context_binding
   in
-  let expect_pkh expr =
+  let expect_bytes_operand expr =
     match expr with
-    | S.Payment_key_hash_literal { value; _ } -> value
+    | S.Payment_key_hash_literal { value; _ } -> P.Bytes_lit value
     | S.String_literal { value; span } -> (
         match decode_quoted_pkh span value with
-        | Some decoded -> decoded
-        | None -> "<invalid>")
-    | S.Datum_field_ref { field; _ } -> field.S.spelling
+        | Some decoded -> P.Bytes_lit decoded
+        | None -> P.Bytes_lit "<invalid>")
+    | S.Datum_field_ref { field; _ } -> P.Bytes_datum field.S.spelling
     | _ ->
         add "PASC-P5-E005" (S.span_of_expr expr)
-          "expected a PaymentKeyHash element";
-        "<invalid>"
+          "expected a PaymentKeyHash element or Datum.<field>";
+        P.Bytes_lit "<invalid>"
   in
-  let expect_int expr =
+  let expect_int_operand expr =
     match expr with
-    | S.Integer_literal { value; _ } -> value
+    | S.Integer_literal { value; _ } -> P.Int_lit value
+    | S.Datum_field_ref { field; _ } -> P.Int_datum field.S.spelling
     | _ ->
-        add "PASC-P5-E005" (S.span_of_expr expr) "expected an integer literal";
-        Z.zero
+        add "PASC-P5-E005" (S.span_of_expr expr)
+          "expected an integer literal or Datum.<field>";
+        P.Int_lit Z.zero
+  in
+  let expect_digest_operand expr =
+    match expr with
+    | S.Payment_key_hash_literal { value; _ } -> P.Bytes_lit value
+    | S.String_literal { value; _ } -> P.Bytes_lit value
+    | S.Datum_field_ref { field; _ } -> P.Bytes_datum field.S.spelling
+    | _ ->
+        add "PASC-P5-E010" (S.span_of_expr expr)
+          "expected a sha256 digest literal or Datum.<field>";
+        P.Bytes_lit ""
   in
   let validate_finite code label span value =
     if not (Z.fits_int value) then
       add code span (label ^ " is outside the finite backend integer range")
   in
+  let validate_int_operand code label span = function
+    | P.Int_lit value ->
+        validate_finite code label span value;
+        if Z.sign value < 0 then add code span (label ^ " must be non-negative")
+    | P.Int_datum _ -> ()
+  in
   let resolve_requirement = function
     | S.V2_signed_by { context; signer; span; _ } ->
-        P.V2_signed_by { context = expect_context context; signer = expect_pkh signer; span }
+        P.V2_signed_by
+          { context = expect_context context;
+            signer = expect_bytes_operand signer; span }
     | S.V2_validity_starts_at_or_after { context; deadline; span; _ } ->
-        let deadline_value = expect_int deadline in
-        validate_finite "PASC-P5-E009" "deadline" (S.span_of_expr deadline)
-          deadline_value;
-        if Z.sign deadline_value < 0 then
-          add "PASC-P5-E009" (S.span_of_expr deadline)
-            "deadline must be non-negative";
+        let deadline_value = expect_int_operand deadline in
+        validate_int_operand "PASC-P5-E009" "deadline"
+          (S.span_of_expr deadline) deadline_value;
         P.V2_validity_starts_at_or_after
+          { context = expect_context context; deadline = deadline_value; span }
+    | S.V2_validity_starts_after { context; deadline; span; _ } ->
+        let deadline_value = expect_int_operand deadline in
+        validate_int_operand "PASC-P5-E009" "deadline"
+          (S.span_of_expr deadline) deadline_value;
+        P.V2_validity_starts_after
           { context = expect_context context; deadline = deadline_value; span }
     | S.V2_validity_datum_deadline { context; span; _ } ->
         P.V2_validity_datum_deadline { context = expect_context context; span }
@@ -958,16 +979,9 @@ let resolve_v2 (program : S.v2_program) =
         P.V2_redeemer_message
           { context = expect_context context; message = message_value; span }
     | S.V2_redeemer_sha256 { context; digest; span; _ } ->
-        let digest_value =
-          match digest with
-          | S.Payment_key_hash_literal { value; _ } -> value
-          | _ ->
-              add "PASC-P5-E010" (S.span_of_expr digest)
-                "expected a sha256 digest literal";
-              ""
-        in
         P.V2_redeemer_sha256
-          { context = expect_context context; digest = digest_value; span }
+          { context = expect_context context;
+            digest = expect_digest_operand digest; span }
     | S.V2_authority_spent { context; tx_id; index; span; _ } ->
         let tx_value =
           match tx_id with
@@ -989,14 +1003,12 @@ let resolve_v2 (program : S.v2_program) =
     | S.V2_mints_exactly_one { context; span; _ } ->
         P.V2_mints_exactly_one { context = expect_context context; span }
     | S.V2_value_paid_to_at_least { context; beneficiary; amount; span; _ } ->
-        let amount_value = expect_int amount in
-        validate_finite "PASC-P5-E009" "minimum amount" (S.span_of_expr amount)
-          amount_value;
-        if Z.sign amount_value < 0 then
-          add "PASC-P5-E009" (S.span_of_expr amount)
-            "minimum amount must be non-negative";
+        let amount_value = expect_int_operand amount in
+        validate_int_operand "PASC-P5-E009" "minimum amount"
+          (S.span_of_expr amount) amount_value;
         P.V2_value_paid_to_at_least
-          { context = expect_context context; beneficiary = expect_pkh beneficiary;
+          { context = expect_context context;
+            beneficiary = expect_bytes_operand beneficiary;
             amount = amount_value; span }
     | S.V2_unique_count_at_least
         { context; runtime_bound; runtime_bound_span; set_name; threshold;
@@ -1116,15 +1128,32 @@ let resolve_v2 (program : S.v2_program) =
               add "PASC-P5-E016" action.P.span
                 (Printf.sprintf "missing case arm %S" constructor.P.spelling))
           action.P.constructors;
+        let same_bytes_operand a b = P.equal_bytes_operand a b in
         let branch_shape label body =
           match key label, body with
           | "claim",
             [ P.V2_require (P.V2_signed_by { signer; _ }, _);
-              P.V2_require (P.V2_validity_starts_at_or_after _, _);
-              P.V2_require (P.V2_value_paid_to_at_least { beneficiary; _ }, _);
+              P.V2_require
+                ( ( P.V2_validity_starts_at_or_after _
+                  | P.V2_validity_datum_deadline _ ),
+                  _ );
+              P.V2_require
+                (P.V2_value_paid_to_at_least { beneficiary; _ }, _);
               P.V2_accept _ ] ->
-              String.equal signer beneficiary
-          | "cancel", [ P.V2_require (P.V2_signed_by _, _); P.V2_accept _ ] -> true
+              same_bytes_operand signer beneficiary
+          | "claim",
+            [ P.V2_require (P.V2_redeemer_sha256 _, _);
+              P.V2_require (P.V2_signed_by _, _);
+              P.V2_accept _ ] ->
+              true
+          | "cancel",
+            [ P.V2_require (P.V2_signed_by _, _); P.V2_accept _ ] ->
+              true
+          | "refund",
+            [ P.V2_require (P.V2_validity_starts_after _, _);
+              P.V2_require (P.V2_signed_by _, _);
+              P.V2_accept _ ] ->
+              true
           | _ -> false
         in
         List.iter2

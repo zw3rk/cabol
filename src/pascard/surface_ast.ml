@@ -188,6 +188,12 @@ type v2_requirement =
       deadline : expr;
       span : span;
     }
+  | V2_validity_starts_after of {
+      context : ident;
+      validity : ident;
+      deadline : expr;
+      span : span;
+    }
   | V2_value_paid_to_at_least of {
       context : ident;
       tx : ident;

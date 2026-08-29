@@ -224,6 +224,14 @@ let v2_context_requirement ~filename context cursor start_token =
       let* deadline, cursor = v2_atom ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       deadline_requirement context second start_token close cursor deadline
+  | "validity", "startsafter" ->
+      let* deadline, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        ( S.V2_validity_starts_after
+            { context; validity = second; deadline;
+              span = v2_span start_token close },
+          cursor )
   | "tx", "valuepaidtoatleast" ->
       let* beneficiary, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
