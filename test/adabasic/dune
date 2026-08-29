@@ -306,6 +306,28 @@
         (setenv OUNIT_RUNNER sequential
          (run %{test})))))))))
 
+(copy_files# ../family/family_frozen_data.ml)
+(copy_files# ../family/family_strict_json.ml)
+
+(test
+ (name test_contract_context_fc0506)
+ (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+  ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas
+  ../../test/family/frozen_semantic_cases.json)
+ (action
+  (setenv ADABASIC_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+   (setenv ADABASIC_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
+    (setenv ADABASIC_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
 (test
  (name test_ox_f07_nongoal_negatives)
  (modules test_ox_f07_nongoal_negatives)

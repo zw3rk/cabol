@@ -1,0 +1,30 @@
+CONTRACT FamilyVaultPort
+TARGET Cardano.PlutusV3
+TYPE Claim AS CONSTR 0 ()
+TYPE Cancel AS CONSTR 1 ()
+TYPE VaultDatum AS RECORD
+  beneficiary AS PaymentKeyHash
+  custodian AS PaymentKeyHash
+  deadline AS PosixTime
+  minimum AS Lovelace
+END TYPE
+VALIDATOR Vault SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS VaultDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        REQUIRE TRANSACTION_SIGNED_BY(beneficiary)
+        REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(deadline)
+        REQUIRE VALUE_PAID_TO_AT_LEAST(beneficiary, minimum)
+        ACCEPT
+      WHEN AS Cancel
+        REQUIRE TRANSACTION_SIGNED_BY(custodian)
+        ACCEPT
+      WHEN OTHER
+        REJECT "unknown vault action"
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT
