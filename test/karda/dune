@@ -47,3 +47,21 @@
      %{dep:../../test/family/frozen_semantic_cases.json}
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
+
+; Review-blocker regressions for Constr-case (red then green).
+(test
+ (name test_constr_case_review)
+ (modules test_constr_case_review)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda
+  ../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda}
+   (setenv KARDA_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
