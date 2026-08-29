@@ -233,3 +233,14 @@ After the CardaLog H11 repair reaches a clean checkpoint, continue PasCard:
    `Set_members of expr list`.
 
 The next cleared review range starts at `7b009c4c1`.
+
+## Independent approval after the compatibility repair
+
+A fresh GPT-5.6-sol xhigh review approved the complete lane range
+`966dc018c..07ef3fe0f` on 2026-08-30. The review independently reproduced the
+corrected RED, compiled and ran an external installed-library client, checked
+the additive span sidecar, exact aggregate source-map contract, opaque PKH
+bytes, diagnostics, retained FC01/FC05 identity pins, all focused and full
+gates, ACL, trailers, and worktree cleanliness. No blocking finding remains.
+The verbatim approval is retained in
+`lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.

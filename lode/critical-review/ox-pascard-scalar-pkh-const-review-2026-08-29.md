@@ -189,3 +189,87 @@ Verification:
 - `timeout 600 nix develop -c make test-family-portfolio`: 27/27.
 - FC00/01/02/07 executable: absent.
 - Full/latest `git diff --check`, ACL, trailer scan, and worktree cleanliness: clean.
+
+---
+
+## Final compatibility-repair review of `966dc018c..07ef3fe0f`
+
+**Reviewer:** fresh read-only GPT-5.6-sol xhigh agent
+**Verdict:** **APPROVE**
+
+The response below is preserved verbatim.
+
+---
+
+APPROVE
+
+No blocking findings.
+
+Reviewed range: `b2c6ec6ca2d0a47cd985f0abc296e07f9bd8a423..07ef3fe0fda128a3adab6c072580e4dea583956e`.
+
+The actual lane/controller dispatch base is `966dc018ca59874aeca24a17d93ad6c71dbbda55`, which is also the merge-base with current `master` (`4c769021dbfa2df3b83f9513af6e2894288028b8`). The requested lower floor includes three already-landed controller commits before the ten PasCard lane commits.
+
+Key evidence:
+
+- Public source compatibility is restored. [`Surface_ast.Set_members`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_ast.mli:173) is exactly `Set_members of expr list`. `Surface_ast` is part of public `cabol.pascard` at [`src/pascard/dune:9`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/dune:9), and parsed public results expose it at [`pascard.mli:16`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/pascard.mli:16).
+
+- Existing APIs remain unchanged. `of_string` and `of_v2_string` remain at [`surface_bridge.mli:16`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_bridge.mli:16) and [`surface_bridge.mli:23`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_bridge.mli:23). `resolve` and `resolve_v2` remain at [`surface_resolve.mli:3`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_resolve.mli:3). The bridged result and span-aware resolver are additive at [`surface_bridge.mli:26`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_bridge.mli:26) and [`surface_resolve.mli:10`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_resolve.mli:10).
+
+- There is no hidden global span state. The parser constructs the exact span from the `set` token through `)` at [`surface_bridge.ml:440`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_bridge.ml:440). Each `of_v2_bridged` call accumulates its own local sidecar at [`surface_bridge.ml:577`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_bridge.ml:577). `Canonical_v2.parse` passes that result directly to the additive resolver at [`canonical_v2.ml:24`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/canonical_v2.ml:24). The resolver stores it in `Pascore.set_value.span` at [`surface_resolve.ml:922`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_resolve.ml:922), and FC03 lowering uses that aggregate site at [`canonical_v2.ml:1000`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/canonical_v2.ml:1000).
+
+- The corrected map helper is non-vacuous. It first collects every matching stable-name mapping without a source filter at [`test_scalar_pkh_const.ml:619`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:619), then requires nonempty exact filename provenance and an exact singleton aggregate-site set at [`test_scalar_pkh_const.ml:638`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:638). It separately rejects all member-token and declaration sites at lines 665–678. Both three-member and one-member cases call this helper at [`test_scalar_pkh_const.ml:680`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:680) and [`test_scalar_pkh_const.ml:991`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:991).
+
+- Decoded PKHs remain opaque bytes. Deduplication compares exact decoded values at [`surface_resolve.ml:833`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_resolve.ml:833). The regression checks scalar and set cardinality, exact first bytes `0x41`/`0x61`, and both scalar and FC03 runtime behavior at [`test_scalar_pkh_const.ml:474`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:474).
+
+- Negative paths suppress artifacts and pin diagnostics. The exact helper checks no artifact, no success stamp, code, stable message, and full start/end coordinates at [`test_scalar_pkh_const.ml:119`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:119). Integer, Boolean, and extra-token initializers are pinned at lines 430–472. Duplicate declarations retain the complete related declaration note at [`test_scalar_pkh_const.ml:907`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:907).
+
+- FC01/FC05 source and identity pins remain intact. FC01 signer and paid-filter sites use their operand tokens at [`test_threshold_v2.ml:576`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_threshold_v2.ml:576). FC05 enforces signer/paid-beneficiary value identity at [`canonical_v2.ml:505`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/canonical_v2.ml:505), uses the beneficiary token for `paid.filter` at [`canonical_v2.ml:619`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/canonical_v2.ml:619), and retains exact fingerprint/size/map pins at [`test_recovery_vault_v2.ml:285`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_recovery_vault_v2.ml:285).
+
+RED/GREEN proof:
+
+- Corrected RED command:
+
+  `git archive 40792dd3a | tar -x -C "$review_tmp"` followed by
+  `timeout 600 nix develop "$review_tmp" -c dune build --root "$review_tmp" test/pascard/test_set_members_source_compat.exe`
+
+  Outcome: exit `1`, with:
+
+  `Error: The constructor "S.Set_members" expects 2 argument(s), but is applied here to 1 argument(s)`
+
+  at `test_set_members_source_compat.ml:22`.
+
+- GREEN command:
+
+  `timeout 300 nix develop -c dune exec test/pascard/test_set_members_source_compat.exe`
+
+  Outcome: exit `0`; 1 test, OK.
+
+- The external installed client was also genuine: after `timeout 1200 nix develop -c dune build @install`, I copied the compatibility client to `/tmp`, compiled it with `ocamlfind ocamlopt` against only `_build/install/default/lib/cabol/pascard`, and ran it. Outcome: exit `0`; 1 test, OK. The only warnings were a harmless temporary filename/module-name warning and duplicate `digestif.cmi` search-path warning.
+
+Other exact gates:
+
+- `timeout 600 nix develop -c dune exec test/pascard/test_scalar_pkh_const.exe` — exit `0`; 29 tests, OK.
+- `timeout 600 nix develop -c dune exec test/pascard/test_threshold_v2.exe` — exit `0`; 17 tests, OK.
+- `timeout 600 nix develop -c dune exec test/pascard/test_recovery_vault_v2.exe` — exit `0`; 22 tests, OK.
+- `timeout 1200 nix develop -c make test-pascard` — exit `0`; full PasCard gate passed.
+- `timeout 600 nix develop -c make test-family-portfolio` — exit `0`; 27 tests, OK.
+- `timeout 600 nix develop -c make test-family-native-identity` — exit `0`; 4 tests, including PasCard FC03/FC05, OK.
+- `timeout 1200 nix develop -c dune build @install` — exit `0`.
+
+An initial attempt to run three focused Dune executables concurrently caused ordinary `_build/.lock` exits. I did not count those as product results; all were rerun sequentially and passed.
+
+Commit and ACL hygiene:
+
+- Worktree remained clean: `## family/pascard-ox-scalar-const`.
+- All ten commits after the actual lane base modify only `src/pascard` or `test/pascard`.
+- `git diff --check 966dc018ca..07ef3fe0f` passed.
+- Full-range and lane commit-message scans found no attribution trailers.
+- `git diff --check b2c6ec6ca..07ef3fe0f` reports Markdown trailing spaces in two controller work orders from the three pre-lane commits. Those commits are already on controller `master`; they are not part of the PasCard lane delta and do not block this integration.
+
+Residual risks are nonblocking:
+
+- The compatibility route `of_v2_string` followed by `resolve_v2` intentionally falls back to the declaration span because the old API cannot carry private aggregate metadata. Public compiler semantics use the additive bridged route and retain the exact `set(...)` span.
+- The private sidecar is keyed by normalized declaration name. Duplicate or case-colliding declarations fail before artifacts, so an artifact-producing program has an unambiguous association.
+- Current controller `master` has advanced beyond the dispatch base. Integration should rerun the same gates after merge, but I found no semantic or ACL defect in this reviewed lane range.
+
+Validated repair invariant: keep `Set_members of expr list` public; keep exact aggregate `set(...)` provenance in per-parse metadata; pass it only through additive APIs into the typed set value; never replace it with global state or a guessed source search.
