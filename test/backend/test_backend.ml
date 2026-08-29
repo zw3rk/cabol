@@ -452,6 +452,23 @@ let test_full_source_pipeline_concurrent_determinism _ =
             (Printf.sprintf "source pipeline domain %d did not compile" index))
     outcomes
 
+let test_full_source_pipeline_map_describes_emitted_uplc _ =
+  let outcome = compile_source_pipeline () in
+  assert_outcome_invariant ~label:"source pipeline map coherence" outcome;
+  match outcome.artifacts with
+  | None -> assert_failure "source pipeline did not produce artifacts"
+  | Some { uplc_text; source_map_v3 = Some source_map; _ } -> (
+      match
+        Source_map_v3_reader.validate_generated_text ~generated_text:uplc_text
+          source_map
+      with
+      | Ok decoded ->
+          assert_bool "coherent map retains generated segments"
+            (decoded.Source_map_v3_reader.stats.segment_count > 0)
+      | Error error ->
+          assert_failure (Source_map_v3_reader.error_to_string error))
+  | Some _ -> assert_failure "source pipeline did not produce a source map"
+
 (* -------------------------------------------------------------------------- *)
 (* BE-009 MV — Eval_reference skeleton                                        *)
 (* -------------------------------------------------------------------------- *)
@@ -2054,6 +2071,8 @@ let suite =
          >:: test_compile_concurrent_mutex_safety;
          "compile: full source pipeline concurrent determinism"
          >:: test_full_source_pipeline_concurrent_determinism;
+         "compile: source map describes emitted UPLC"
+         >:: test_full_source_pipeline_map_describes_emitted_uplc;
          "S-Z: positive arbitrary-precision integer reaches textual UPLC"
          >:: test_sz_integer_reaches_textual_uplc;
          "S-Z: negative arbitrary-precision integer reaches textual UPLC"
