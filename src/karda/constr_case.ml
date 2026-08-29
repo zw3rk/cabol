@@ -7,6 +7,7 @@
 module S = Syntax
 module F = Cabol_backend.Residual_sc_fragment
 module D = Constr_dispatch
+module L = Cabol_common.Ledger_v3
 
 let ( let* ) = Result.bind
 
@@ -14,6 +15,10 @@ let error ~code ~span message = ({ Typed.code; span; message } : Typed.error)
 
 let span_of_line line =
   { S.start_pos = { S.line; column = 1 }; S.end_pos = { S.line; column = 1 } }
+
+let point line column =
+  { S.start_pos = { S.line; column };
+    S.end_pos = { S.line; column } }
 
 let trim s =
   let n = String.length s in
@@ -34,6 +39,20 @@ let significant line =
   else if t.[0] = '%' then None
   else if String.length t > 1 && t.[0] = '/' && t.[1] = '/' then None
   else Some t
+
+(** 1-based column of [needle] inside [raw], preferring the first match. *)
+let column_of raw needle =
+  match String.index_opt raw needle.[0] with
+  | None -> 1
+  | Some _ ->
+      let n = String.length raw in
+      let m = String.length needle in
+      let rec find i =
+        if i + m > n then 1
+        else if String.sub raw i m = needle then i + 1
+        else find (i + 1)
+      in
+      find 0
 
 let owns (sp : Narrowing.split) = sp.constrs <> []
 
@@ -65,12 +84,86 @@ type case_body = {
   other_line : int;
 }
 
+(** Exact ledger paths rooted at the ScriptContext argument name. *)
+let ledger_paths (sp : Narrowing.split) =
+  let tx =
+    match
+      List.find_opt
+        (fun (f : L.field) ->
+          match f.L.ty with L.Record _ -> true | _ -> false)
+        L.script_context.L.fields
+    with
+    | Some f -> f.L.name
+    | None -> "tx"
+  in
+  let signatories =
+    match
+      List.find_opt
+        (fun (f : L.field) -> f.L.index = Cabol_common.Plutus_v3.TxInfo.signatories)
+        L.tx_info.L.fields
+    with
+    | Some f -> f.L.name
+    | None -> "signatories"
+  in
+  let validity =
+    match
+      List.find_opt
+        (fun (f : L.field) ->
+          match f.L.ty with L.Record _ -> true | _ -> false)
+        L.tx_info.L.fields
+    with
+    | Some f -> f.L.name
+    | None -> "validity"
+  in
+  let from =
+    match L.record "Interval" with
+    | Some rec_ -> (
+        match
+          List.find_opt
+            (fun (f : L.field) ->
+              f.L.index = Cabol_common.Plutus_v3.Interval.lower_bound_idx)
+            rec_.L.fields
+        with
+        | Some f -> f.L.name
+        | None -> "from")
+    | None -> "from"
+  in
+  let outputs =
+    match
+      List.find_opt
+        (fun (f : L.field) -> f.L.index = Cabol_common.Plutus_v3.TxInfo.outputs)
+        L.tx_info.L.fields
+    with
+    | Some f -> f.L.name
+    | None -> "outputs"
+  in
+  let address = "address" in
+  let value = "value" in
+  ( [ sp.arg_name; tx; signatories ],
+    [ sp.arg_name; tx; validity; from ],
+    [ sp.arg_name; tx; outputs; address ],
+    [ sp.arg_name; tx; outputs; value ] )
+
+let exact_path path expected = List.equal String.equal path expected
+
 let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
   let lines = String.split_on_char '\n' sp.body in
   let constr_of name =
     List.find_opt
       (fun (c : Narrowing.constr_decl) -> String.equal c.constr_name name)
       sp.constrs
+  in
+  let rec refuse_trailing i =
+    if i >= List.length lines then Ok ()
+    else
+      let lineno = i + 1 in
+      let raw = List.nth lines i in
+      match significant raw with
+      | None -> refuse_trailing (i + 1)
+      | Some _ ->
+          Error
+            (error ~code:"KARD-E2626" ~span:(span_of_line lineno)
+               "no significant content is allowed after `other: reject \"...\"`")
   in
   let rec scan i acc current =
     if i >= List.length lines then
@@ -87,7 +180,14 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
       let lineno = i + 1 in
       let raw = List.nth lines i in
       match significant raw with
-      | None -> scan (i + 1) acc current
+      | None -> (
+          (* Preserve blank/comment offsets inside an active arm so Syntax
+             spans stay aligned with the original source. *)
+          match current with
+          | Some (c, buf, line) ->
+              Buffer.add_char buf '\n';
+              scan (i + 1) acc (Some (c, buf, line))
+          | None -> scan (i + 1) acc current)
       | Some t ->
           if String.length t >= 3 && String.sub t 0 3 = "on " then
             match String.index_opt t ':' with
@@ -97,24 +197,31 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
                      "expected `on <ConstrName>:`")
             | Some colon ->
                 let name = trim (String.sub t 3 (colon - 3)) in
-                (match constr_of name with
-                 | None ->
-                     Error
-                       (error ~code:"KARD-E2626" ~span:(span_of_line lineno)
-                          (Printf.sprintf
-                             "`on %s:` does not name a declared Constr" name))
-                 | Some constr ->
-                     let acc =
-                       match current with
-                       | None -> acc
-                       | Some (c, buf, line) ->
-                           { constr = c;
-                             body_text = Buffer.contents buf;
-                             header_line = line }
-                           :: acc
-                     in
-                     let buf = Buffer.create 64 in
-                     scan (i + 1) acc (Some (constr, buf, lineno)))
+                let after = trim (String.sub t (colon + 1) (String.length t - colon - 1)) in
+                if after <> "" then
+                  let col = column_of raw after in
+                  Error
+                    (error ~code:"KARD-E2626" ~span:(point lineno col)
+                       "no text is allowed after `on <ConstrName>:`")
+                else
+                  (match constr_of name with
+                   | None ->
+                       Error
+                         (error ~code:"KARD-E2626" ~span:(span_of_line lineno)
+                            (Printf.sprintf
+                               "`on %s:` does not name a declared Constr" name))
+                   | Some constr ->
+                       let acc =
+                         match current with
+                         | None -> acc
+                         | Some (c, buf, line) ->
+                             { constr = c;
+                               body_text = Buffer.contents buf;
+                               header_line = line }
+                             :: acc
+                       in
+                       let buf = Buffer.create 64 in
+                       scan (i + 1) acc (Some (constr, buf, lineno)))
           else if String.length t >= 6 && String.sub t 0 6 = "other:" then
             let rest = trim (String.sub t 6 (String.length t - 6)) in
             let msg =
@@ -176,8 +283,12 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
                              (error ~code:"KARD-E2603"
                                 ~span:(span_of_line lineno)
                                 (Printf.sprintf "duplicate `on %s:` arm" n))
-                       | None ->
-                           Ok { arms; reject_message; other_line = lineno })))
+                       | None -> (
+                           match refuse_trailing (i + 1) with
+                           | Error e -> Error e
+                           | Ok () ->
+                               Ok
+                                 { arms; reject_message; other_line = lineno }))))
           else
             (match current with
              | None ->
@@ -259,15 +370,6 @@ let field_of_leaf ~arm_tag path leaf =
                       col_end = f.column + String.length f.name } };
               reject = "karda: redeemer field unreadable" })
 
-let path_ends_with path suffix =
-  match List.rev path with
-  | last :: _ -> String.equal last suffix
-  | [] -> false
-
-let is_validity_from_path path = path_ends_with path "from"
-
-let is_signatories_path path = path_ends_with path "signatories"
-
 let rec conjuncts env fuel (e : S.expr S.located) =
   match resolve_expr env fuel e with
   | Some { S.node = S.Boolean_and (l, r); _ } ->
@@ -275,47 +377,70 @@ let rec conjuncts env fuel (e : S.expr S.located) =
   | Some e -> [ e ]
   | None -> [ e ]
 
-let find_paid_beneficiary ~datum_bind ~datum_record ~arm_constr env fuel program =
-  List.find_map
-    (fun (st : S.statement S.located) ->
-      match st.S.node with
-      | S.Binding b -> (
-          match resolve_expr env fuel b.S.value with
-          | Some { S.node = S.Equality_each (l, r); _ } -> (
-              let sides = [ resolve_expr env fuel l; resolve_expr env fuel r ] in
-              let datum_side =
-                List.find_map
-                  (function
-                    | Some { S.node = S.Projection p; _ } -> (
-                        match
-                          resolve_path ~datum_bind ~datum_record ~arm_constr p
-                        with
-                        | Ok (Datum_field _ as leaf) -> Some leaf
-                        | _ -> None)
-                    | _ -> None)
-                  sides
-              in
-              let address_side =
-                List.exists
-                  (function
-                    | Some { S.node = S.Projection p; _ } ->
-                        path_ends_with p "address"
-                        || path_ends_with p "credential"
-                    | Some { S.node = S.Credential_each _; _ } -> true
-                    | Some { S.node = S.Name _; _ } -> true
-                    | _ -> false)
-                  sides
-              in
-              if address_side then datum_side else None)
-          | _ -> None)
-      | _ -> None)
-    program
+(** Exact paid shape:
+    [lovelace' (+/ (outputs.value where (credential' outputs.address = datum.ben)))]
+    Bound names are followed; no global program scan. *)
+let match_paid_beneficiary ~datum_bind ~datum_record ~arm_constr
+    ~outputs_address_path ~outputs_value_path env fuel
+    (left : S.expr S.located) : leaf option =
+  let projection_path e =
+    match resolve_expr env fuel e with
+    | Some { S.node = S.Projection p; _ } -> Some p
+    | _ -> None
+  in
+  let credential_of_address e =
+    match resolve_expr env fuel e with
+    | Some { S.node = S.Credential_each inner; _ } -> (
+        match projection_path inner with
+        | Some p when exact_path p outputs_address_path -> true
+        | _ -> false)
+    | _ -> false
+  in
+  let datum_beneficiary e =
+    match projection_path e with
+    | Some p -> (
+        match resolve_path ~datum_bind ~datum_record ~arm_constr p with
+        | Ok (Datum_field _ as leaf) -> Some leaf
+        | _ -> None)
+    | None -> None
+  in
+  let mask_beneficiary mask =
+    match resolve_expr env fuel mask with
+    | Some { S.node = S.Equality_each (l, r); _ } -> (
+        match credential_of_address l, datum_beneficiary r with
+        | true, Some leaf -> Some leaf
+        | _ -> (
+            match credential_of_address r, datum_beneficiary l with
+            | true, Some leaf -> Some leaf
+            | _ -> None))
+    | _ -> None
+  in
+  let filtered_value e =
+    match resolve_expr env fuel e with
+    | Some { S.node = S.Mask_where (values, mask); _ } -> (
+        match projection_path values with
+        | Some p when exact_path p outputs_value_path -> mask_beneficiary mask
+        | _ -> None)
+    | _ -> None
+  in
+  let summed e =
+    match resolve_expr env fuel e with
+    | Some { S.node = S.Reduction (S.Sum, inner); _ } -> filtered_value inner
+    | _ -> None
+  in
+  match resolve_expr env fuel left with
+  | Some { S.node = S.Lovelace_of inner; _ } -> summed inner
+  | _ -> None
 
-let analyse_arm ~path ~sp ~datum_bind ~datum_record (arm : arm_source) =
+let analyse_arm ~path ~sp ~datum_bind ~datum_record
+    ~signatories_path ~validity_from_path ~outputs_address_path
+    ~outputs_value_path (arm : arm_source) =
   let arm_tag = arm.constr.constr_name in
   let arm_site kind span = site path (Printf.sprintf "%s-%s" arm_tag kind) span in
   (* Pad so Syntax.parse line numbers match the original source. The `on`
-     header is at [header_line]; body statements begin on the next line. *)
+     header is at [header_line]; body statements begin on the next line.
+     Blank/comment lines inside the arm are already represented as newlines
+     in [body_text]. *)
   let padded =
     let pad = String.make arm.header_line '\n' in
     pad ^ arm.body_text
@@ -383,7 +508,8 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record (arm : arm_source) =
         match resolve_expr env fuel part with
         | Some { S.node = S.Membership (needle, haystack); span; _ } -> (
             match resolve_expr env fuel haystack with
-            | Some { S.node = S.Projection hp; _ } when is_signatories_path hp -> (
+            | Some { S.node = S.Projection hp; _ }
+              when exact_path hp signatories_path -> (
                 match resolve_expr env fuel needle with
                 | Some { S.node = S.Projection np; _ } -> (
                     match
@@ -405,11 +531,13 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record (arm : arm_source) =
                         fail span "signer membership must name a datum field")
                 | _ -> fail span "signer membership needle must be a datum path")
             | _ ->
-                fail span "signer membership haystack must be the signatories path")
+                fail span
+                  "signer membership haystack must be the exact signatories \
+                   path")
         | Some { S.node = S.Greater_equal (left, right); span; _ } -> (
             match resolve_expr env fuel left, resolve_expr env fuel right with
             | Some { S.node = S.Projection lp; _ }, Some { S.node = S.Projection rp; _ }
-              when is_validity_from_path lp -> (
+              when exact_path lp validity_from_path -> (
                 match
                   resolve_path ~datum_bind ~datum_record ~arm_constr:arm.constr rp
                 with
@@ -425,13 +553,13 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record (arm : arm_source) =
                                reject = "karda: validity starts too early" });
                         Ok ()))
             | _ -> (
-                let left_lovelace =
-                  match resolve_expr env fuel left with
-                  | Some { S.node = S.Lovelace_of _; _ } -> true
-                  | _ -> false
-                in
-                match left_lovelace, resolve_expr env fuel right with
-                | true, Some { S.node = S.Projection rp; _ } -> (
+                match
+                  match_paid_beneficiary ~datum_bind ~datum_record
+                    ~arm_constr:arm.constr ~outputs_address_path
+                    ~outputs_value_path env fuel left,
+                  resolve_expr env fuel right
+                with
+                | Some ben_leaf, Some { S.node = S.Projection rp; _ } -> (
                     match
                       resolve_path ~datum_bind ~datum_record
                         ~arm_constr:arm.constr rp
@@ -439,34 +567,30 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record (arm : arm_source) =
                     | Error msg -> fail span msg
                     | Ok (Datum_field _ as min_leaf) -> (
                         match
-                          find_paid_beneficiary ~datum_bind ~datum_record
-                            ~arm_constr:arm.constr env fuel program
+                          field_of_leaf ~arm_tag path ben_leaf,
+                          field_of_leaf ~arm_tag path min_leaf
                         with
-                        | None ->
-                            fail span
-                              "paid threshold needs credential equality to a \
-                               datum field"
-                        | Some ben_leaf -> (
-                            match
-                              field_of_leaf ~arm_tag path ben_leaf,
-                              field_of_leaf ~arm_tag path min_leaf
-                            with
-                            | Ok beneficiary, Ok minimum ->
-                                add
-                                  (D.Paid_bound
-                                     { beneficiary; minimum;
-                                       site = arm_site "paid" span;
-                                       reject =
-                                         "karda: claim minimum payout not met"
-                                     });
-                                Ok ()
-                            | Error msg, _ | _, Error msg -> fail span msg))
+                        | Ok beneficiary, Ok minimum ->
+                            add
+                              (D.Paid_bound
+                                 { beneficiary; minimum;
+                                   site = arm_site "paid" span;
+                                   reject =
+                                     "karda: claim minimum payout not met" });
+                            Ok ()
+                        | Error msg, _ | _, Error msg -> fail span msg)
                     | Ok _ -> fail span "paid threshold must name a datum field")
-                | _ -> fail span "unsupported greater-equal conjunct in Constr arm"))
+                | None, _ ->
+                    fail span
+                      "paid threshold must be lovelace of the sum of \
+                       outputs.value filtered by credential of \
+                       outputs.address equal to a datum field"
+                | _, _ ->
+                    fail span "unsupported greater-equal conjunct in Constr arm"))
         | Some { S.node = S.Greater_than (left, right); span; _ } -> (
             match resolve_expr env fuel left, resolve_expr env fuel right with
             | Some { S.node = S.Projection lp; _ }, Some { S.node = S.Projection rp; _ }
-              when is_validity_from_path lp -> (
+              when exact_path lp validity_from_path -> (
                 match
                   resolve_path ~datum_bind ~datum_record ~arm_constr:arm.constr rp
                 with
@@ -505,7 +629,8 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record (arm : arm_source) =
                       resolve_path ~datum_bind ~datum_record
                         ~arm_constr:arm.constr dp
                     with
-                    | Ok (Redeemer_field _ as pre_leaf), Ok dig_leaf -> (
+                    | Ok (Redeemer_field _ as pre_leaf), Ok (Datum_field _ as dig_leaf)
+                      -> (
                         match
                           field_of_leaf ~arm_tag path pre_leaf,
                           field_of_leaf ~arm_tag path dig_leaf
@@ -520,9 +645,12 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record (arm : arm_source) =
                         | Error msg, _ | _, Error msg -> fail span msg)
                     | _ ->
                         fail span
-                          "sha256 equality needs a Constr preimage and a \
-                           digest field"))
-            | _ -> Ok ())
+                          "sha256 equality needs a redeemer preimage and a \
+                           datum digest field"))
+            | _ ->
+                fail span
+                  "unsupported equality conjunct in Constr arm (only sha256 \
+                   preimage = datum digest is lowered)")
         | Some { span; _ } -> fail span "unsupported conjunct in Constr arm"
         | None -> fail part.S.span "unresolvable conjunct in Constr arm")
       (Ok ()) parts
@@ -553,7 +681,7 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record (arm : arm_source) =
       redeemer_fields;
       ops = List.rev !ops;
       terminal_site = arm_site "accept" require.S.message.S.span;
-      checked_program = program }
+      validated_program = program }
 
 let build_plan ~path (sp : Narrowing.split) (case : case_body) =
   match
@@ -571,13 +699,19 @@ let build_plan ~path (sp : Narrowing.split) (case : case_body) =
           (error ~code:"KARD-E2626" ~span:(span_of_line sp.script_line)
              "Constr-case currently supports Spending only")
       else
+        let signatories_path, validity_from_path, outputs_address_path,
+            outputs_value_path =
+          ledger_paths sp
+        in
         let* arms =
           List.fold_left
             (fun acc arm ->
               let* reversed = acc in
               let* a =
                 analyse_arm ~path ~sp ~datum_bind:datum_n.bound
-                  ~datum_record:datum_n.record arm
+                  ~datum_record:datum_n.record ~signatories_path
+                  ~validity_from_path ~outputs_address_path ~outputs_value_path
+                  arm
               in
               Ok (a :: reversed))
             (Ok []) case.arms
@@ -586,7 +720,7 @@ let build_plan ~path (sp : Narrowing.split) (case : case_body) =
         let arity = List.length datum_n.record.fields in
         let proj = span_of_line sp.script_line in
         Ok
-          { D.context_var = "ctx";
+          { D.context_var = sp.arg_name;
             scope_id = "karda-constr-case";
             datum_constr_tag = 0;
             datum_constr_arity = arity;

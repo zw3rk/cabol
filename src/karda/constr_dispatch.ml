@@ -47,7 +47,8 @@ type arm = {
       (** Bound before [ops], in index order. *)
   ops : op list;
   terminal_site : site;
-  checked_program : Syntax.program;
+  validated_program : Syntax.program;
+      (** Narrowing-validated Syntax.program body; not Typed.checked_program. *)
 }
 
 type plan = {
@@ -199,40 +200,46 @@ let build_fragment (plan : plan) : (F.fragment, F.error) result =
     ~constr_tag:plan.datum_constr_tag ~constr_arity:plan.datum_constr_arity
     ~site:plan.datum_guard_site ~reject:plan.datum_guard_reject ~success:inner
 
+let outcome_of_fragment_error ~path (error : F.error) :
+    Cabol_backend.Compile.compile_outcome =
+  let primary : Cabol_backend.Diagnostic.loc =
+    { filename = path; line_start = 1; line_end = 1; col_start = 1; col_end = 1 }
+  in
+  { Cabol_backend.Compile.artifacts = None;
+    diagnostics =
+      [ Cabol_backend.Diagnostic.error ~code:(F.error_code error)
+          ~message:("karda constr-dispatch: " ^ F.error_message error)
+          ~primary ~language_id:"karda"
+          ~origin:Cabol_backend.Diagnostic.Typing () ] }
+
 let compile_plan ~path ~name (plan : plan) :
     Cabol_backend.Compile.compile_outcome =
   match build_fragment plan with
-  | Error error ->
-      raise
-        (Invalid_argument
-           ("karda constr-dispatch: " ^ F.error_code error ^ ": "
-          ^ F.error_message error))
-  | Ok fragment ->
-      let program =
-        Cabol_backend.Cps_builder.program ~name ~params:[ plan.context_var ]
-          ~body:(F.term fragment) ()
-      in
-      let locs =
-        match F.to_source_map_locs ~output_file:(path ^ ".uplc") fragment with
-        | Ok locs -> Some locs
-        | Error _ -> None
-      in
-      let config =
-        let c = Cabol_backend.Backend_config.default () in
-        { c with
-          language_id = "karda";
-          language_version = "0.0.0";
-          pretty = true;
-          emit_source_map = true;
-          residual_mode = Some Cabol_backend.Backend_artifacts.Residual }
-      in
-      let input : Cabol_backend.Backend_input.t =
-        { program;
-          source_files = [ { path; content = None } ];
-          field_strategy = No_fields;
-          language_id = "karda";
-          language_version = "0.0.0";
-          purpose = Some Cabol_kernel.Script_context.Spending;
-          source_map_locs = locs }
-      in
-      Cabol_backend.Compile.compile_from_cps config input
+  | Error error -> outcome_of_fragment_error ~path error
+  | Ok fragment -> (
+      match F.to_source_map_locs ~output_file:(path ^ ".uplc") fragment with
+      | Error error -> outcome_of_fragment_error ~path error
+      | Ok locs ->
+          let program =
+            Cabol_backend.Cps_builder.program ~name ~params:[ plan.context_var ]
+              ~body:(F.term fragment) ()
+          in
+          let config =
+            let c = Cabol_backend.Backend_config.default () in
+            { c with
+              language_id = "karda";
+              language_version = "0.0.0";
+              pretty = true;
+              emit_source_map = true;
+              residual_mode = Some Cabol_backend.Backend_artifacts.Residual }
+          in
+          let input : Cabol_backend.Backend_input.t =
+            { program;
+              source_files = [ { path; content = None } ];
+              field_strategy = No_fields;
+              language_id = "karda";
+              language_version = "0.0.0";
+              purpose = Some Cabol_kernel.Script_context.Spending;
+              source_map_locs = Some locs }
+          in
+          Cabol_backend.Compile.compile_from_cps config input)

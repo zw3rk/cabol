@@ -440,7 +440,7 @@ extra: 1
   in
   let out = compile_source ~path:"other-trail.karda" src in
   let d = assert_no_artifact ~msg:"content after other:" out in
-  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:18 ~col:1
+  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:17 ~col:1
     ~filename:"other-trail.karda" d
 
 let test_blank_comment_padding_preserves_span _ =
@@ -471,7 +471,7 @@ other: reject "unknown"
   in
   let out = compile_source ~path:"pad-span.karda" src in
   let d = assert_no_artifact ~msg:"unsupported equality with padded spans" out in
-  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:14 ~col:3
+  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:14 ~col:10
     ~filename:"pad-span.karda" d
 
 (* ---------- 7. rename arm-local bindings; identical artifact bytes ---------- *)

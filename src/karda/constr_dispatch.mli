@@ -40,8 +40,9 @@ type arm = {
   redeemer_fields : field list;
   ops : op list;
   terminal_site : site;
-  checked_program : Syntax.program;
-      (** Body that passed {!Narrowing.typecheck_program} before lowering. *)
+  validated_program : Syntax.program;
+      (** Body that passed {!Narrowing.typecheck_program} before lowering.
+          A Syntax.program, not {!Typed.checked_program}. *)
 }
 
 type plan = {

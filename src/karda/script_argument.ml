@@ -746,8 +746,15 @@ let recognise_legs (program : S.program) : leg list =
                        shape that reaches here type-checks but lowers to
                        nothing this route can express. *)
                     unrecognised whole)
-            | S.Greater_equal (left, right)
-            | S.Greater_than (left, right) -> (
+            | S.Greater_than (_, _) ->
+                (* Never weaken `>` to `>=`. This route has no strict-after
+                   lowering; refuse rather than silently change the predicate. *)
+                refuse
+                  (error ~code:"KARD-E2511" ~span:whole.S.span
+                     "strict `>` on the validity lower bound is not supported \
+                      on this route; use `>=` for at-or-after, or a route that \
+                      lowers strict-after")
+            | S.Greater_equal (left, right) -> (
                 match resolve env fuel left with
                 | Some { S.node = S.Projection [ "tx"; "validity"; "from" ]; _ } -> (
                     match resolve env fuel right with
