@@ -161,6 +161,7 @@ let check_error_outcome error =
       [
         Cabol_backend.Diagnostic.error ~code:"ABAS-CHECK"
           ~message:(Syntax.error_to_string error)
+          ~primary:(Runtime.builder_span error.span)
           ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic" ();
       ];
   }

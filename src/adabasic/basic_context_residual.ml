@@ -194,9 +194,6 @@ let rec lower_requires scope binders ~leg_prefix success = function
         malformed_core
         "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
 
-let fragment_error err : Fragment.error =
-  { Fragment.code = err.Syntax.code; message = err.message }
-
 let lower_arm ~scope ~datum_binders (arm : Core.match_arm) =
   let* prefix = arm_prefix arm.body arm.span in
   let leg_prefix = arm.constr.constr_name in
@@ -294,16 +291,17 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
             in
             let binder = Fragment.datum_field_binder ~scope ~site ~index in
             let binders = String_map.add (key field.field_name) binder binders in
+            (* Evaluate the body first so Syntax errors (e.g. WHEN OTHER ACCEPT)
+               keep their original code/span instead of being re-wrapped as
+               ABAS-CTX-BACKEND at the outer datum-field site. *)
+            let* inner = walk (index + 1) binders rest in
             fragment_result field.span
               (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index
                  ~element ~site
                  ~reject:
                    (Printf.sprintf "AdaBasic CONTEXT datum field %s unreadable"
                       field.field_name)
-                 ~body:(fun _ ->
-                   match walk (index + 1) binders rest with
-                   | Ok fragment -> Ok fragment
-                   | Error err -> Error (fragment_error err))))
+                 ~body:(fun _ -> Ok inner)))
   in
   walk 0 String_map.empty record.fields
 

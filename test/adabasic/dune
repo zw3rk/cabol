@@ -287,10 +287,12 @@
 (test
  (name test_a4m_family_fc05_fc06)
  (modules test_a4m_family_fc05_fc06)
- (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common ounit2 unix)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas
        ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
        ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas
        ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas)
  (action
@@ -299,12 +301,14 @@
     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas}
     (setenv ADABASIC_A4M_FC05_CANCEL
      %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas}
-     (setenv ADABASIC_A4M_FC06_PORT
-      %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
-       (setenv ADABASIC_A4M_FC06_REFUND
-        %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
-        (setenv OUNIT_RUNNER sequential
-         (run %{test})))))))))
+     (setenv ADABASIC_A4M_FC05_PORT
+      %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+      (setenv ADABASIC_A4M_FC06_PORT
+       %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
+        (setenv ADABASIC_A4M_FC06_REFUND
+         %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
+         (setenv OUNIT_RUNNER sequential
+          (run %{test}))))))))))
 
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)

@@ -382,6 +382,7 @@ let test_fc06_strict_validity_after _ =
        ~signatories:[ seller ] ~lower:(deadline - 1))
 
 let test_malformed_source_located_diagnostic _ =
+  (* parse_and_compile stamps filename "<input>"; MINTING sits on line 5. *)
   let bad =
     {|CONTRACT Probe
 TARGET Cardano.PlutusV3
@@ -397,17 +398,114 @@ END CONTRACT
   let out = Surface.parse_and_compile bad in
   match out.Compile.artifacts with
   | Some _ -> assert_failure "malformed CONTEXT purpose must not compile"
-  | None ->
-      let text =
-        String.concat "\n" (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_bool "diagnostic is non-empty" (String.length text > 0);
-      assert_bool "diagnostic is located"
-        (includes text ":"
-         || includes text "line"
-         || includes text "MINTING"
-         || includes text "SPENDING"
-         || includes text "CONTEXT")
+  | None -> (
+      match out.diagnostics with
+      | [] -> assert_failure "expected a diagnostic"
+      | d :: _ -> (
+          assert_equal ~msg:"public check envelope" "ABAS-CHECK" d.code;
+          assert_bool "inner narrow code in message"
+            (includes d.message "ABAS-E-NARROW");
+          assert_bool "message names the purpose disagreement"
+            (includes d.message "MINTING" && includes d.message "SPENDING");
+          match d.primary with
+          | None -> assert_failure "expected primary location"
+          | Some loc ->
+              assert_equal ~msg:"filename" "<input>" loc.filename;
+              assert_equal ~msg:"line" 5 loc.line_start;
+              assert_equal ~msg:"column" 20 loc.col_start))
+
+let test_rename_contract_validator_still_dispatches _ =
+  (* CONTEXT compilation is structural: renaming CONTRACT + VALIDATOR must
+     not change Claim/Cancel redeemer dispatch. *)
+  let renamed =
+    let source = read_file fc05_port in
+    source
+    |> Str.global_replace (Str.regexp_string "FamilyVaultPort") "RenamedVault"
+    |> Str.global_replace (Str.regexp_string "VALIDATOR Vault SPENDING")
+         "VALIDATOR RenamedPolicy SPENDING"
+  in
+  let out = Surface.parse_and_compile renamed in
+  let arts =
+    match out.Compile.artifacts with
+    | None ->
+        assert_failure
+          (Printf.sprintf "renamed port must compile: %s"
+             (String.concat "; "
+                (List.map Diagnostic.to_string out.diagnostics)))
+    | Some a -> a
+  in
+  let ben = pkh_string "rename-ben" in
+  let cust = pkh_string "rename-cust" in
+  let datum =
+    data_constr 0
+      [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust); data_i 4000;
+        data_i 25 ]
+  in
+  let claim = data_constr 0 [] in
+  let cancel = data_constr 1 [] in
+  assert_accept ~msg:"renamed claim accepts" arts
+    (ctx ~redeemer:claim ~datum
+       ~outputs:[ output ~pkh:ben ~lovelace:25 ]
+       ~signatories:[ ben ] ~lower:4000);
+  assert_accept ~msg:"renamed cancel accepts" arts
+    (ctx ~redeemer:cancel ~datum ~outputs:[] ~signatories:[ cust ] ~lower:0);
+  assert_reject ~msg:"renamed claim rejects wrong signer" arts
+    (ctx ~redeemer:claim ~datum
+       ~outputs:[ output ~pkh:ben ~lovelace:25 ]
+       ~signatories:[ cust ] ~lower:4000)
+
+let test_when_other_accept_rejected _ =
+  let bad =
+    {|CONTRACT ProbeOther
+TARGET Cardano.PlutusV3
+TYPE Claim AS CONSTR 0 ()
+TYPE Cancel AS CONSTR 1 ()
+TYPE VaultDatum AS RECORD
+  beneficiary AS PaymentKeyHash
+  custodian AS PaymentKeyHash
+  deadline AS PosixTime
+  minimum AS Lovelace
+END TYPE
+VALIDATOR Vault SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS VaultDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        ACCEPT
+      WHEN AS Cancel
+        ACCEPT
+      WHEN OTHER
+        ACCEPT
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT
+|}
+  in
+  let out = Surface.parse_and_compile bad in
+  match out.Compile.artifacts with
+  | Some _ ->
+      assert_failure
+        "WHEN OTHER ACCEPT must not compile (never silently become REJECT)"
+  | None -> (
+      match out.diagnostics with
+      | [] -> assert_failure "expected a diagnostic"
+      | d :: _ -> (
+          assert_equal ~msg:"public check envelope" "ABAS-CHECK" d.code;
+          assert_bool "inner CONTEXT core code in message"
+            (includes d.message "ABAS-CTX-CORE");
+          assert_bool "message forbids ACCEPT default"
+            (includes d.message "WHEN OTHER"
+             && includes d.message "REJECT"
+             && includes d.message "ACCEPT");
+          match d.primary with
+          | None -> assert_failure "expected primary location on ACCEPT"
+          | Some loc ->
+              assert_equal ~msg:"filename" "<input>" loc.filename;
+              assert_equal ~msg:"line" 21 loc.line_start;
+              assert_equal ~msg:"column" 9 loc.col_start))
 
 let test_env_names_are_fc05_not_fc0505 _ =
   (* Regression: old experiment used the typo ADABASIC_FC0505_PORT. *)
@@ -428,6 +526,8 @@ let suite =
          "fc06_anti_specialization" >:: test_fc06_anti_specialization;
          "fc06_strict_validity_after" >:: test_fc06_strict_validity_after;
          "malformed_source_located_diagnostic"
-         >:: test_malformed_source_located_diagnostic ]
-
+         >:: test_malformed_source_located_diagnostic;
+         "rename_contract_validator_still_dispatches"
+         >:: test_rename_contract_validator_still_dispatches;
+         "when_other_accept_rejected" >:: test_when_other_accept_rejected ]
 let () = run_test_tt_main suite
