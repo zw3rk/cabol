@@ -162,6 +162,23 @@
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
 
+; Review follow-up: exact tags, miswiring refuse, order-insensitive sets.
+(test
+ (name test_fc0506_dispatch_honesty)
+ (modules test_fc0506_dispatch_honesty)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2 str)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+  ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
+ (package cabol)
+ (action
+  (setenv CARDALOG_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog}
+   (setenv CARDALOG_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
