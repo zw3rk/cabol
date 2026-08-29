@@ -478,10 +478,10 @@ let test_fc03_source_map _ =
        | Error message -> assert_failure ("invalid v2 source map: " ^ message)
        | Ok metrics -> assert_bool "nonempty mapped segments" (metrics.decoded_vlq_segments > 0));
       let value = parsed ~filename:"maps/canonical_threshold_v2.pascard" fc03_source in
-      let constant_span =
+      let member_span =
         match value.surface.S.constants with
-        | [ constant ] -> constant.S.span
-        | _ -> assert_failure "FC03 source map: missing configured set span"
+        | [ { S.init = S.Set_members (first :: _); _ } ] -> S.span_of_expr first
+        | _ -> assert_failure "FC03 source map: missing first set member span"
       in
       let clause_span, threshold_span, runtime_span =
         match value.surface.S.body with
@@ -497,7 +497,9 @@ let test_fc03_source_map _ =
       in
       check "pascard.v2.fc03.context" clause_span;
       check "pascard.v2.fc03.signatories" clause_span;
-      check "pascard.v2.fc03.membership" constant_span;
+      (* Membership must map to the first member token (a1), not the whole
+         const Authorizers declaration span. *)
+      check "pascard.v2.fc03.membership" member_span;
       check "pascard.v2.fc03.sum" clause_span;
       check "pascard.v2.fc03.threshold" threshold_span;
       check "pascard.v2.fc03.overflow" runtime_span
@@ -587,13 +589,14 @@ let test_fc01_source_map _ =
             S.V2_require { requirement = S.V2_value_paid_to_at_least paid; _ };
             S.V2_accept _ ] ->
             (* Signer site uses the exact PKH reference/use span (ben token),
-               not the enclosing SignedBy predicate span. *)
+               not the enclosing SignedBy predicate span. paid.filter must use
+               the beneficiary token; other paid.* sites remain the clause. *)
             [ ("pascard.v2.fc01.context", p.span);
               ("pascard.v2.fc01.signer", S.span_of_expr p.signer);
               ("pascard.v2.fc01.validity", v.span);
               ("pascard.v2.fc01.paid.loop", paid.span);
               ("pascard.v2.fc01.paid.projection", paid.span);
-              ("pascard.v2.fc01.paid.filter", paid.span);
+              ("pascard.v2.fc01.paid.filter", S.span_of_expr paid.beneficiary);
               ("pascard.v2.fc01.paid.sum", paid.span);
               ("pascard.v2.fc01.paid.threshold", paid.span) ]
         | _ -> assert_failure "FC01 source map: wrong surface shape"

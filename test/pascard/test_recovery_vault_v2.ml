@@ -386,14 +386,17 @@ let test_v2_fc05_retained_artifact_evidence _ =
   | _ -> assert_failure "v2 FC05 source-map sources are not exactly one filename");
   let pinned_sites =
     (* Signer sites use the exact PKH reference/use span (beneficiary /
-       custodian tokens), not the enclosing require predicate start. *)
+       custodian tokens), not the enclosing require predicate start.
+       paid.filter must use the beneficiary token inside ValuePaidToAtLeast
+       (column 43), while paid.loop/projection/sum/threshold remain the
+       whole-predicate clause site. *)
     [ ("fc05.redeemer.projection", 4, 16);
       ("fc05.case.dispatch", 4, 3);
       ("fc05.claim.signer", 6, 33);
       ("fc05.claim.validity", 7, 5);
       ("fc05.claim.paid.loop", 8, 5);
       ("fc05.claim.paid.projection", 8, 5);
-      ("fc05.claim.paid.filter", 8, 5);
+      ("fc05.claim.paid.filter", 8, 43);
       ("fc05.claim.paid.sum", 8, 5);
       ("fc05.claim.paid.threshold", 8, 5);
       ("fc05.cancel.signer", 12, 33) ]

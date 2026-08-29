@@ -16,6 +16,7 @@ module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Fx = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
+module Source_map = Cabol_backend.Source_map_v3
 
 let ben_hex =
   "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
@@ -374,6 +375,46 @@ end.|}
   assert_located_refusal ~label:"bare ident init" ~code:"PASC-P5-E005" ~line:3
     src
 
+(** Exact PaymentKeyHash scalar negatives retained from the second xhigh
+    rejection: integer init, Boolean init, and extra trailing tokens. *)
+let test_pkh_integer_initializer_rejected _ =
+  let src =
+    {|program PkhIntInit;
+params Context
+const ben: PaymentKeyHash = 1;
+begin
+  accept
+end.|}
+  in
+  assert_located_refusal ~label:"pkh integer init" ~code:"PASC-P5-E005" ~line:3
+    src
+
+let test_pkh_boolean_initializer_rejected _ =
+  let src =
+    {|program PkhBoolInit;
+params Context
+const ben: PaymentKeyHash = true;
+begin
+  accept
+end.|}
+  in
+  assert_located_refusal ~label:"pkh Boolean init" ~code:"PASC-P5-E010" ~line:3
+    src
+
+let test_pkh_initializer_extra_token_rejected _ =
+  let src =
+    Printf.sprintf
+      {|program PkhExtraTok;
+params Context
+const ben: PaymentKeyHash = "%s" trailing;
+begin
+  accept
+end.|}
+      ben_hex
+  in
+  assert_located_refusal ~label:"pkh init extra token" ~code:"PASC-P5-E010"
+    ~line:3 src
+
 let test_malformed_hex_length_at_literal _ =
   let bad = String.make 55 '0' in
   let src =
@@ -612,6 +653,96 @@ end.|}
     (Eval.is_failure (Eval.evaluate_validator_with_data a malformed))
     (Eval.is_failure (Eval.evaluate_validator_with_data b malformed))
 
+(** Second xhigh rejection: FC03 membership must map to the set(ben) member
+    token, not the enclosing const declaration span. *)
+let test_fc03_scalar_set_membership_maps_member_token _ =
+  let filename = "maps/scalar-set-membership.pascard" in
+  let src =
+    Printf.sprintf
+      {|program ScalarSetMembershipMap;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 1;
+const ben: PaymentKeyHash = "%s";
+const Authorizers: AuthorizerSet = set(ben);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 1;
+  accept
+end.|}
+      ben_hex
+  in
+  let arts =
+    match
+      V2.compile_source ~filename ~output_file:"maps/scalar-set-membership.uplc"
+        src
+    with
+    | outcome
+      when not
+             (Cabol_backend.Diagnostic.has_error
+                outcome.Cabol_backend.Compile.diagnostics) -> (
+        match outcome.Cabol_backend.Compile.artifacts with
+        | Some a -> a
+        | None -> assert_failure "FC03 scalar-set map: no artifact")
+    | outcome ->
+        assert_failure
+          ("FC03 scalar-set map compile: "
+          ^ String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 outcome.Cabol_backend.Compile.diagnostics))
+  in
+  match arts.Arts.source_map_v3 with
+  | None -> assert_failure "FC03 scalar-set map missing"
+  | Some map -> (
+      match V2.parse ~filename src with
+      | Error error ->
+          assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
+      | Ok parsed -> (
+          let decl_span, member_span =
+            match parsed.V2.surface.S.constants with
+            | [ _; { S.init = S.Set_members [ member ]; span; _ } ] ->
+                span, S.span_of_expr member
+            | _ ->
+                assert_failure
+                  "expected scalar + set(ben) constant declarations"
+          in
+          assert_bool "member token span differs from declaration span"
+            (member_span.S.start_pos.column <> decl_span.S.start_pos.column
+             || member_span.S.start_pos.line <> decl_span.S.start_pos.line);
+          let encoded_name text =
+            let buffer = Buffer.create (String.length text * 3) in
+            String.iter
+              (fun c -> Printf.bprintf buffer "x%02x" (Char.code c))
+              text;
+            Buffer.contents buffer
+          in
+          let map_has_site ~stable_name ~line ~column =
+            match
+              Source_map.decode ~empty_policy:Source_map.Require_nonempty map
+            with
+            | Error error -> assert_failure (Source_map.error_to_string error)
+            | Ok decoded ->
+                List.exists
+                  (fun (mapping : Source_map.named_mapping) ->
+                    match String.split_on_char '_' mapping.name with
+                    | [ "a4g"; _scope; encoded_site; _role; _index ]
+                      when String.equal encoded_site
+                             (encoded_name stable_name) ->
+                        String.equal mapping.source filename
+                        && mapping.original_line = line - 1
+                        && mapping.original_column = column
+                    | _ -> false)
+                  decoded.named_mappings
+          in
+          assert_bool "membership maps to set(ben) member token"
+            (map_has_site ~stable_name:"pascard.v2.fc03.membership"
+               ~line:member_span.S.start_pos.line
+               ~column:member_span.S.start_pos.column);
+          assert_bool
+            "membership must not pin only the const declaration start"
+            (not
+               (map_has_site ~stable_name:"pascard.v2.fc03.membership"
+                  ~line:decl_span.S.start_pos.line
+                  ~column:decl_span.S.start_pos.column))))
+
 let suite =
   "pascard-scalar-pkh-const"
   >::: [
@@ -638,6 +769,12 @@ let suite =
          >:: test_unquoted_pkh_initializer_rejected;
          "bare ident initializer rejected"
          >:: test_bare_ident_initializer_rejected;
+         "pkh integer initializer rejected"
+         >:: test_pkh_integer_initializer_rejected;
+         "pkh Boolean initializer rejected"
+         >:: test_pkh_boolean_initializer_rejected;
+         "pkh initializer extra token rejected"
+         >:: test_pkh_initializer_extra_token_rejected;
          "malformed hex length at literal"
          >:: test_malformed_hex_length_at_literal;
          "malformed hex nonhex at literal"
@@ -653,6 +790,8 @@ let suite =
          >:: test_duplicate_scalar_const_public_related_note;
          "unused scalar on FC03 map route invariant"
          >:: test_unused_scalar_on_fc03_map_route_invariant;
+         "FC03 scalar-set membership maps member token"
+         >:: test_fc03_scalar_set_membership_maps_member_token;
        ]
 
 let () = run_test_tt_main suite
