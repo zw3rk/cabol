@@ -473,13 +473,19 @@ is not closure until the complete governing requirement audit passes.
   positives and below/above-bound fail-closed negatives. This is additive
   PasCard-lane work; descoping it would require explicit approval. The bounded
   TDD work order is `m8/WO-OX-PASCARD-SUBRANGES.md`.
-- [ ] **OX-E11 — Pascal general-purpose exclusions.** Pointers, file types,
+- [x] **OX-E11 — Pascal general-purpose exclusions.** Pointers, file types,
   objects, exceptions, unrestricted recursion, and generic ISO Pascal
   completeness remain explicit non-goals of the pragmatic contract language.
-  Pin exact located negatives through the shipped parser/compiler before
-  accepting this boundary; current tests do not name these cases. Subranges
-  are deliberately excluded from this row and tracked by OX-E10. Work order:
-  `m8/WO-OX-PASCARD-NONGOAL-NEGATIVES.md`.
+  Exact located `PASC-E2401`…`PASC-E2405` refusals now run through public V1,
+  Wirth, V2, `compile_file`, and CLI routes. Adjacent valid syntax, exact-word
+  binders/callees, earliest-source-hit selection, CLI cleanup, and no-artifact
+  failure are pinned. Subranges remain excluded from this row and tracked by
+  OX-E10.
+  **Evidence (`3ec112452`, `ca55172e0`):** implementation plus 28-case focused
+  suite. `timeout 300 nix develop -c dune exec
+  test/pascard/test_ox_e11_nongoal_negatives.exe` passes 28/28; after the
+  OX-I03 harness/parser/routing repair, `timeout 1200 nix develop -c make
+  test-pascard` passes every PasCard stanza, including the 407-case main suite.
 
 ## F. AdaBasic findings
 
@@ -759,10 +765,13 @@ is not closure until the complete governing requirement audit passes.
   wrappers that prove the underlying detector, not listed as product
   failures. The corrected fresh-compile V3 corpus passes all 686 PluC cases at
   both O1 and O3, with identical verdicts, and the bounded O3 wrapper passes
-  its exact 52-case scope. This row remains open because the unchanged
-  PasCard lane gate reproducibly fails in a clean isolated build when forced
-  Menhir generation collides with the tracked read-only
-  `src/pascard/parser.conflicts`; the final supported matrix has not run clean.
+  its exact 52-case scope. The former PasCard blocker is closed: project-root
+  discovery works from Dune build directories, the committed Menhir conflict
+  set is regenerated separately, P3 requires valid non-empty source maps, and
+  public V2 FC03 uses the V2 bridge. `timeout 1200 nix develop -c make
+  test-pascard` passes all ten PasCard suite groups (`0d2826cc9`…`dd222fce6`).
+  This cross-cutting row remains open until the complete supported repository,
+  four-lane, family, equivalence, and Blaster matrix in OX-I04 runs clean.
 - [ ] **OX-I04 — final requirement audit.** Re-read the source review and this
   checklist against live HEAD. For every row record the exact command, exit,
   artifact/review evidence, and commit. Run `git diff --check`, the full
