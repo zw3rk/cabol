@@ -451,6 +451,11 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   UPLC plus a map. OX-H11 remains open on an isolated repair branch. Typed
   parse/check/planner ownership must dominate every fallback before that
   branch can integrate.
+  **Fresh re-audit 2026-08-30 (`521846a4`):** CardaLog public `check` rejects
+  three shipped family examples that public `compile` accepts. PasCard still
+  falls through from current v2 to historical Menhir/scanner routes. These are
+  public-route incoherence, not missing test labels. An owned current-route
+  failure must be final.
   **Verify:** malformed current syntax cannot compile through a fallback;
   every enrolled D1 command reports the same route identity as D2/D3; deleting
   or reordering a fallback does not change an enrolled artifact; support
@@ -487,6 +492,13 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   shape through private bridge/resolver metadata. The same repair must stop an
   oversized authority index after its located diagnostic instead of still
   calling `Z.to_int` and raising `Z.Overflow`.
+  **Fresh P0 evidence 2026-08-30:** CardaLog `try_paid_sum` ignores its source
+  beneficiary and hardcodes `"ben"`; changing the operand to `alice` produced
+  byte-identical UPLC. PasCard teaching lowering uses `List.find_map` and can
+  silently discard repeated policy legs. AdaBasic teaching validity and
+  CardaLog family ports join PasCard in the public unchecked-`Z.to_int` crash
+  class. Close all source operands and integer boundaries, not only the
+  already assigned PasCard scalar slice.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic
@@ -510,6 +522,14 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   syntax enums.
   **Breaks:** sources that relied on unbounded defaults need explicit bounds;
   purpose and artifact roots change.
+  **Fresh P0 evidence 2026-08-30:** PasCard and AdaBasic both accept a
+  source-declared Minting validator on a teaching path and emit a Spending
+  guard. Closure requires the invariant
+  `checked source purpose = backend purpose = emitted runtime guard`, plus a
+  source-purpose mutation test for every enrolled route. Karda narrowing is a
+  verified positive reference: it supports all six purposes with runtime
+  guards and projection schemas. Do not generalize that result to Karda's
+  older array/family routes.
 
 - [~] **FL-W-1-15 — Migrate active frozen Spending vectors to canonical V3**
   **Owner:** controller harness + all four FE lanes
@@ -962,6 +982,10 @@ ISO-complete host-language compatibility.
   real contract use-case requires decimals, specify deterministic
   `Decimal<scale>`/`Fixed<scale>` over scaled integers with explicit rounding
   and conversion.
+  Define `Text` and `ByteString` as distinct checked types. Chain hashes,
+  keys, policy IDs, transaction IDs, and opaque digests are nominal
+  ByteString-backed types. No implicit Text/bytes conversion is permitted;
+  UTF-8 encode/decode must be explicit and target-supported.
   **Verify:** cross-language type-law tests, exact-width chain-literal tests,
   overflow/range diagnostics before host conversion, and source migrations.
   **Breaks:** strict unknown-name behavior and mandatory nominal conversions
@@ -1120,6 +1144,21 @@ ISO-complete host-language compatibility.
   target intrinsic.
   **Breaks:** additive source surface; target/version availability and any
   emitted artifact/cost changes require normal ABI and evidence review.
+
+- [ ] **FL-W6-12 — Stabilize installed APIs and retire prototype surfaces**
+  **Owner:** controller API policy + all four FE lanes
+  **Work:** Define one versioned installed facade per language. Preserve an
+  existing public record or constructor shape unless the user approves a
+  documented break. Move historical parsers, scanner routes, and prototype
+  internals out of the product facade before calling a language complete. The
+  immediate regression is PasCard `v2_const_decl.elements` becoming `init`.
+  Karda and CardaLog also install broad historical/prototype module sets.
+  **Verify:** compile and link external clients against only the installed
+  packages after `dune build @install`; API-diff tests detect field,
+  constructor, module, and result-type drift; deprecated routes cannot own
+  current product examples.
+  **Breaks:** removing or changing an installed symbol needs explicit user
+  approval and a versioned migration packet.
 
 ---
 

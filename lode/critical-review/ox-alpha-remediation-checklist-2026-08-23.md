@@ -34,7 +34,11 @@ until the accepted construct truthfully lowers, or fails with a stable located
 unsupported diagnostic and no artifacts. Its general-language work remains
 indexed by OX-I02 and FL-W6-01…11. Its verified PasCard installed-API and
 cross-language source-map findings are tracked explicitly by OX-E12 and
-OX-I05.
+OX-I05. A fresh implementation re-audit at controller `521846a4` adds the
+PasCard/AdaBasic source-purpose miscompilations, repeated PasCard teaching-leg
+loss, CardaLog hardcoded beneficiary, cross-language host-width overflow
+class, Karda narrowing correction, and explicit installed-API hygiene row
+FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
 
 ## A. Same-day independent-review findings and qualification
 
@@ -892,11 +896,16 @@ OX-I05.
   left-to-right. Controller RED `cfdbf60c` and GREEN `013bb15a` add the
   installed `Source_map_v3_reader.validate_generated_text` boundary with
   stable missing-line/column codes `SMAP-E020/E021`; focused 40/40, full
-  backend, and `dune build @install` pass. This is necessary but not complete.
+  backend, and `dune build @install` pass. The backend compile boundary itself
+  now calls that validator for exact `uplc_text` (`521846a4`). This is
+  necessary but not complete.
   CardaLog H11 still needs lowering-owned semantic mappings for the exact text
   it publishes. The cross-language gate after the writer repair has only
-  source-map assertion fallout: PasCard one size pin, AdaBasic two size/golden
-  pins, and Karda five prefix/golden assertions; CardaLog passes. Validate the
+  source-map assertion fallout: PasCard one size pin and AdaBasic two
+  size/golden pins. A fresh direct Karda run reports nine `SMAP-E016 original
+  line became negative` failures; reconcile this current result with the
+  earlier five prefix/golden failures before rebaselining. CardaLog passes its
+  main suite. Validate the
   new maps semantically, replace raw VLQ-prefix assertions with decoded
   invariants, and deliberately rebaseline only changed map bytes and derived
   sizes. Then require the shared emitted-text validator on every published

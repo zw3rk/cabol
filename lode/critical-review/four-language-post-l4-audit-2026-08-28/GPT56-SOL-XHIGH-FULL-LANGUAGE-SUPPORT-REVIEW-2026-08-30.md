@@ -462,3 +462,99 @@ This note records later repository state. It does not alter the audit findings, 
 - PasCard scalar PaymentKeyHash semantics were integrated through `2c7c50816`. The audit’s newly identified pre-lane public API break, `v2_const_decl.elements` → `init`, has been verified and the slice is reopened.
 - The shared Source Map v3 writer ordering defect was repaired by controller RED/GREEN commits `d59b6505` and `5c02e676`.
 - CardaLog H11 remains unmerged and red.
+
+---
+
+## Fresh implementation re-audit — controller `521846a4`
+
+A fresh GPT-5.6-sol xhigh review re-read the current parsers, checked IRs,
+reference evaluators, lowerers, public routes, tests, and examples. It did not
+credit a construct merely because a parser or checker accepts it. The verdict
+remains **REJECT full language support**.
+
+| Language | Honest current boundary |
+|----------|-------------------------|
+| PasCard | A bounded exact-policy DSL. Active v2 has no general locals, functions, bounded loops, records, or general variants. |
+| AdaBasic | The richest checked and reference-executed core, but most functions, bindings, records, lists, and control flow still have no compositional UPLC lowerer. |
+| Karda | A useful immutable array subset plus a real six-purpose narrowing route. Generic checker/Array-IR/lowering coverage is still incomplete. |
+| CardaLog | Strong typed-Datalog checking, planning, and finite reference execution. UPLC remains a set of exact family recognizers, not generic finite-plan lowering. |
+
+### Newly verified P0 defects
+
+1. PasCard source can declare `purpose minting`, then compile through
+   `V2_teaching` as a Spending script. The route ignores
+   `program.purpose`; the shared builder inserts and stamps a Spending guard
+   (`canonical_v2.ml:950-965`, `v2_teaching.ml:77-137`,
+   `residual_sc_pred.ml:30-58,1136-1151`).
+2. AdaBasic can likewise compile an accepted teaching validator declared
+   `MINTING` as Spending. `compile_teaching_validator` does not check the
+   declared purpose and `compile_from_fragment` hardcodes Spending
+   (`adabasic_canonical_cli.ml:209-231,269-329`).
+3. PasCard teaching lowering uses `List.find_map` for policy legs. Repeated
+   validity, paid, message, hash, or authority legs can be silently discarded
+   instead of composed or rejected (`v2_teaching.ml:77-124`).
+4. CardaLog's paid-to family port ignores the relation's beneficiary operand
+   and substitutes the literal `"ben"`; changing `ben` to `alice` produced
+   byte-identical UPLC (`family_ports.ml:303-311`).
+5. Public probes reproduced uncaught `Z.Overflow` in PasCard authority-index,
+   AdaBasic teaching-validity, and CardaLog family-port paths. Checked source
+   integers must remain arbitrary precision; any host-width conversion must
+   fail with one located diagnostic and no artifacts.
+
+The existing AdaBasic contract-name/body miscompile and CardaLog owned-error
+fallthrough remain P0. These correctness defects take priority over adding
+more surface syntax.
+
+### Corrections to the earlier audit
+
+- The shared backend now validates every backend-produced map against the
+  exact emitted `uplc_text` through
+  `Source_map_v3_reader.validate_generated_text`
+  (`source_map_v3_reader.mli:55-65`, `compile.ml:415-434`). OX-I05 remains open
+  because Karda's current main suite reports nine `SMAP-E016` failures,
+  PasCard teaching and Karda narrowing do not publish complete maps, and
+  CardaLog H11 still needs lowering-owned mappings.
+- Karda narrowing has real source-driven runtime guards and projection schemas
+  for all six Plutus V3 purposes (`narrowing.ml:1545-1566,1592-1867`). This is
+  genuine support for that route. It does not make the canonical array
+  language generally lowerable.
+- PasCard scalar `PaymentKeyHash` support has landed. The installed
+  `v2_const_decl.elements` to `init` record-field break remains unresolved;
+  restoring the `Set_members` constructor did not preserve the original
+  public record API.
+
+### Accepted design boundary
+
+- Keep arbitrary-precision `Integer`; do not add binary floating point.
+- Add `Decimal<scale>` or `Fixed<scale>` only for a demonstrated contract
+  need, using scaled integers, explicit rounding, and checked conversions.
+- Separate `Text` from `ByteString`; represent hashes, keys, policy IDs, and
+  transaction IDs as nominal byte-backed types.
+- Permit pure first-order nonrecursive functions. Lower source rebinding to
+  SSA. Permit only bounded loops, folds, and collections.
+- Keep Karda immutable and array/combinator based. Do not add runtime closures,
+  tacit trains, implicit alignment, or implicit null semantics.
+- Compile CardaLog's finite checked plan to specialized bounded code. Do not
+  add cut, meta-call, a dynamic database, cyclic terms, or unbounded search.
+- Add only static, acyclic, deterministic modules. Keep the checked core
+  target-neutral and reject target-unavailable features explicitly. Midnight
+  remains a later target, not a reason to weaken UPLC semantics.
+
+### Remediation order
+
+1. Repair purpose coherence, body/name/operand authority, repeated-leg loss,
+   owned-error fallthrough, all host-width conversions, and the PasCard public
+   API decision.
+2. Make each language expose one parser/checker/lowerer route; keep static
+   `check` separate from compilation; use structured diagnostics and atomic
+   artifact publication; finish semantic source maps.
+3. Lock target-neutral Data schemas/codecs, mandatory bounds, Text/ByteString
+   laws, nominal ledger types, crypto intrinsics, static modules, and an
+   executable capability ledger.
+4. Build general bounded lowerers in this order: AdaBasic checked core,
+   PasCard bounded Pascal core, Karda checker/Array-IR parity then group/join,
+   and CardaLog generic finite acyclic plans.
+
+For every construct, acceptance requires parse, check, language IR, lowering,
+retained positive and negative execution, exact source maps, malformed-input
+negatives, bound evidence, and cost provenance through the public route.
