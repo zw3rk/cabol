@@ -148,8 +148,11 @@ prototype raised compact A4g-S1 from **49,860** to **51,111**, beyond the
 unchanged hard **50,000** ceiling; it was reverted rather than weakening the
 gate. Six legacy fixture manifests remain byte-identical.
 
-Orchestration: W6–W16 four-lane glm-lane; **closing KARD-4/5** review:
-`implementer/glm-lane-w16/karda/karda-review.md` (TIP `c2091a2e`).
+Orchestration: W6–W16 four-lane glm-lane. The durable W16 implementation is
+TIP `c2091a2e`; controller promotion is recorded by `ae9e3d46b`. The
+originally cited untracked middle-manager review was not preserved and cannot
+be independently audited, so its quoted verdict does not strengthen this
+frozen historical record.
 
 ---
 
@@ -182,11 +185,14 @@ RelCore residual; residual NAF; CLI binary tests; AUDIT-FREEZE.
 | WP | Status | Evidence |
 |----|--------|----------|
 | KARD-0…3 | **done** | Prior waves (surface, lookup, measured residual Constr-row, treasury) |
-| KARD-4 | **done** | **W16 worktree** `c2091a2e`: `fusion_source_map_locs` + `compile_bulk_filter_map_*` has `source_map_locs = Some …` (named `filter_keep`/`map_apply`/`acc_add`); test asserts non-skeleton map content; pluc fusion cost; MM review: "KARD-4: done under residual bar" |
-| KARD-5 | **done** | Scan residual + `pluc_cost_of_scan_residual`; MM review: "KARD-5: done under residual bar" |
+| KARD-4 | **done** | **W16 worktree** `c2091a2e`: `fusion_source_map_locs` + `compile_bulk_filter_map_*` has `source_map_locs = Some …` (named `filter_keep`/`map_apply`/`acc_add`); test asserts non-skeleton map content; pluc fusion cost |
+| KARD-5 | **done** | **W16 worktree** `c2091a2e`: scan residual + `pluc_cost_of_scan_residual` retained in the implementation commit |
 | KARD-6 | **done** | AUDIT-FREEZE |
 
-**Triple gate (strategist):** (a) tip `c2091a2e` on family/karda-dev merged; (b) fusion path `Some (fusion_source_map_locs ~name)` not None; (c) W16 MM review explicit done — **all hold**.
+**Recoverable W16 gates:** (a) tip `c2091a2e` was merged; (b) the fusion path
+uses `Some (fusion_source_map_locs ~name)`. The former third gate cited an
+untracked review that is no longer available; do not represent that review as
+durable evidence.
 
 **Honesty:** unbounded recursive multi-column ArrayCore kernels not claimed; residual N≤8 + real fusion locs + pluc costs = GOAL §3.4 residual bar.
 
@@ -199,5 +205,5 @@ C01 residual SC suite; Class A 8/8; glm-lane orchestration W6–W16.
 | Check | State |
 |-------|-------|
 | All §3 WPs `done` | **yes** |
-| Process AC4 (FE via worktree+MM) | **yes** for KARD-4/5 close (`c2091a2e`) |
+| Process AC4 (FE via worktree+MM) | **partial durable evidence** — worktree implementation is preserved at `c2091a2e`; the cited MM review is unavailable |
 | Anti-theater fusion maps | **yes** (named locs, not length-only skeleton) |

@@ -328,15 +328,16 @@ is not closure until the complete governing requirement audit passes.
   map is tracked, names its artifact, parses as JSON, and is byte/structure
   identical to a clean rebuild. All 93 example sources compile. Golden maps
   remain a separate immutable contract and pass all 86 layout variants.
-- [ ] **OX-C05 — `implementer/` dirt.** Preserve any cited evidence, move
+- [x] **OX-C05 — `implementer/` dirt.** Preserve any cited evidence, move
   durable records to tracked dossiers if required, and ignore or remove only
   disposable logs. The 33 logs cited by Wave 8–11 status records now live in
   `lode/critical-review/family-waves-8-11-evidence-2026-08-08/`, and every
-  citation points there. One later citation still dangles:
-  `lode/language-family/FOUR-COMPLETE-STATUS.md` names
-  `implementer/glm-lane-w16/karda/karda-review.md`, but the ignored path is
-  absent. Recover the exact review from history/scratch into a tracked dossier,
-  or correct/remove the claim with evidence. Keep unrelated scratch intact.
+  citation points there. The later W16 Karda review citation was absent from
+  the worktree, all refs, and repository object history. Both the living
+  status and its frozen package copy now cite the durable implementation TIP
+  `c2091a2e` and controller promotion `ae9e3d46b`, remove the unrecoverable
+  quotation, and state that the missing review does not strengthen the
+  historical claim. Unrelated scratch remains untouched.
 - [x] **OX-C06 — stale `tiny.uplc.desc.golden`.** Prove it is redundant, then
   remove it or add it to the generating/checking golden contract.
   The untracked file was byte-identical to tracked `tiny.uplc.desc` (SHA-256
