@@ -12,6 +12,7 @@ module F1 = Basic_fc01_residual
 module F3 = Basic_fc03_residual
 module F5 = Basic_fc05_residual
 module F6 = Basic_fc06_residual
+module Ctx = Basic_context_residual
 module Core = Basic_core
 
 let ( let* ) = Result.bind
@@ -524,6 +525,16 @@ let compile_source ~filename source =
       match check_source ~filename source with
       | Error error -> check_error_outcome error
       | Ok contract -> (
+          if
+            List.exists
+              (fun (validator : Core.validator) ->
+                Option.is_some validator.context)
+              contract.validators
+          then
+            match Ctx.compile_source ~filename ~source contract with
+            | Ok outcome -> outcome
+            | Error error -> check_error_outcome error
+          else
           match try_fc_dispatch ~filename source contract with
           | Ok outcome -> outcome
           | Error _ -> (
