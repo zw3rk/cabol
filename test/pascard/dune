@@ -45,6 +45,23 @@
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
 
+; OX-E05 real nested-Map Value walk (shipped residual_project_output_lovelace).
+(test
+ (name test_ox_e05_real_value_walk)
+ (modules test_ox_e05_real_value_walk)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(rule
+ (alias ox-e05-real-value)
+ (deps test_ox_e05_real_value_walk.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run ./test_ox_e05_real_value_walk.exe))))
+
 ; OX-E11 non-goal negatives: dedicated stanza so the CLI dep is injected.
 (test
  (name test_ox_e11_nongoal_negatives)
