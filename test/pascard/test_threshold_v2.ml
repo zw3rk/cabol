@@ -397,7 +397,9 @@ let test_configured_and_runtime_duplicates _ =
   in
   let value = parsed duplicate in
   (match value.typed.P.constants with
-   | [ set ] -> assert_equal [ "a1"; "a2" ] set.P.elements
+   | [ set ] ->
+       assert_equal [ "a1"; "a2" ]
+         (List.map (fun (m : P.set_member) -> m.P.value) set.P.elements)
    | _ -> assert_failure "missing normalized configured set");
   let arts = artifact "duplicate-config FC03"
       (V2.compile_source ~filename:"duplicate-v2.pascard" duplicate) in

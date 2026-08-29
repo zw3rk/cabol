@@ -529,9 +529,9 @@ end.|}
        | [ set_value ] ->
            assert_equal ~msg:"set(ben) member length is decoded PKH"
              28
-             (String.length (List.hd set_value.P.elements));
+             (String.length (List.hd set_value.P.elements).P.value);
            assert_bool "set(ben) member is not the teaching spelling"
-             (List.hd set_value.P.elements <> "ben")
+             ((List.hd set_value.P.elements).P.value <> "ben")
        | _ -> assert_failure "expected one bounded-set constant"));
   let a = assert_compile_ok "set(ben)" set_ben in
   let b = assert_compile_ok "set(quoted hex)" set_hex in

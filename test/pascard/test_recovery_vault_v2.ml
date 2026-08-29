@@ -289,12 +289,14 @@ let test_v2_fc05_retained_artifact_evidence _ =
        gated FC05 route. Re-pinned, not relaxed: this record is still an exact
        identity, on the gated program. OX scalar use-span sites (2026-08-29):
        claim/cancel signer map columns moved to the PKH reference tokens;
-       map_chars 40259 -> 40273 with unchanged fingerprint/pretty/compact. *)
+       map_chars 40259 -> 40273 with unchanged fingerprint/pretty/compact.
+       Exact-span repair (2026-08-29): claim.paid.filter maps to the
+       beneficiary token (col 43); map_chars 40273 -> 40357. *)
     { fingerprint = "a1eeaf891eba4b7f5a488bfae46c07a9";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
       pretty_chars = 221841;
       compact_chars = 100935;
-      map_chars = 40273 }
+      map_chars = 40357 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)

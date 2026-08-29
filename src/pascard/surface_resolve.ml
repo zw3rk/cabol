@@ -830,15 +830,15 @@ let resolve_v2 (program : S.v2_program) =
   in
   List.iter (fun (decl, action) -> validate_action decl action) action_entries;
   let actions = List.map snd action_entries in
-  let normalize elements =
+  let normalize (members : P.set_member list) =
     let rec loop seen result = function
       | [] -> List.rev result
-      | element :: rest ->
-          let normalized = key element in
+      | (member : P.set_member) :: rest ->
+          let normalized = key member.P.value in
           if List.mem normalized seen then loop seen result rest
-          else loop (normalized :: seen) (element :: result) rest
+          else loop (normalized :: seen) (member :: result) rest
     in
-    loop [] [] elements
+    loop [] [] members
   in
   let constants, pkh_constants =
     let pkh_constants =
@@ -871,15 +871,20 @@ let resolve_v2 (program : S.v2_program) =
         pkh_constants
     in
     let resolve_set_member = function
-      | S.Payment_key_hash_literal { value; _ } -> (
+      | S.Payment_key_hash_literal { value; span } -> (
           match find_pkh_constant_name value with
-          | Some constant -> Some constant.P.value
-          | None -> Some value)
-      | S.String_literal { value; span } -> decode_quoted_pkh span value
+          | Some constant -> Some { P.value = constant.P.value; span }
+          | None -> Some { P.value; span })
+      | S.String_literal { value; span } -> (
+          match decode_quoted_pkh span value with
+          | Some decoded -> Some { P.value = decoded; span }
+          | None -> None)
       | S.Identifier ident -> (
           match find_pkh_constant_name ident.S.spelling with
-          | Some constant -> Some constant.P.value
-          | None -> Some ident.S.spelling)
+          | Some constant ->
+              Some { P.value = constant.P.value; span = ident.S.span }
+          | None ->
+              Some { P.value = ident.S.spelling; span = ident.S.span })
       | expr ->
           add "PASC-P5-E005" (S.span_of_expr expr)
             "bounded-set members must have type PaymentKeyHash";

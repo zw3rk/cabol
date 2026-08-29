@@ -210,10 +210,15 @@ type bounded_set = {
   span : Surface_ast.span;
 }
 
+type set_member = {
+  value : string;
+  span : Surface_ast.span;
+}
+
 type set_value = {
   name : string;
   typ : bounded_set;
-  elements : string list;
+  elements : set_member list;
   span : Surface_ast.span;
 }
 
@@ -333,6 +338,10 @@ type v2_program = {
   span : Surface_ast.span;
 }
 
+let equal_set_member_values (a : set_member list) (b : set_member list) =
+  List.map (fun (m : set_member) -> m.value) a
+  = List.map (fun (m : set_member) -> m.value) b
+
 let rec equal_v2_semantic a b =
   String.equal a.name b.name
   && List.length a.parameters = List.length b.parameters
@@ -347,7 +356,7 @@ let rec equal_v2_semantic a b =
   && List.for_all2
        (fun (a : set_value) (b : set_value) ->
          String.equal a.name b.name && a.typ.spelling = b.typ.spelling
-         && a.elements = b.elements)
+         && equal_set_member_values a.elements b.elements)
        a.constants b.constants
   && List.length a.pkh_constants = List.length b.pkh_constants
   && List.for_all2
@@ -389,7 +398,8 @@ let rec equal_v2_semantic a b =
                  && equal_int_operand a.amount b.amount
              | V2_unique_count_at_least a, V2_unique_count_at_least b ->
                  a.context.id = b.context.id
-                 && a.set_value.elements = b.set_value.elements
+                 && equal_set_member_values a.set_value.elements
+                      b.set_value.elements
                  && Z.equal a.runtime_bound b.runtime_bound
                  && Z.equal a.threshold b.threshold
              | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->
@@ -435,7 +445,8 @@ and equal_v2_statement a b =
           && equal_bytes_operand a.beneficiary b.beneficiary
           && equal_int_operand a.amount b.amount
       | V2_unique_count_at_least a, V2_unique_count_at_least b ->
-          a.context.id = b.context.id && a.set_value.elements = b.set_value.elements
+          a.context.id = b.context.id
+          && equal_set_member_values a.set_value.elements b.set_value.elements
           && Z.equal a.runtime_bound b.runtime_bound
           && Z.equal a.threshold b.threshold
       | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->

@@ -123,10 +123,17 @@ type bounded_set = {
   span : Surface_ast.span;
 }
 
+type set_member = {
+  value : string;
+  span : Surface_ast.span;
+}
+
 type set_value = {
   name : string;
   typ : bounded_set;
-  elements : string list;
+  (** Each member retains its exact source use span (token of a scalar
+      reference or quoted literal), not only the enclosing const span. *)
+  elements : set_member list;
   span : Surface_ast.span;
 }
 
