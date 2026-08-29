@@ -6,6 +6,26 @@
 
 Read-only preflight complete at `9e1e51acb7adbca8ba8304a99b78af653c928cd4`. I made no changes. The only status entries remain the pre-existing untracked `_build_*` directories.
 
+## Post-review correction — do not dispatch the DIM proposal
+
+The deeper GPT-5.6-sol xhigh language audit supersedes this preflight's DIM
+recommendation. The proposed single-assignment rule was not approved and
+conflicts with the authoritative AdaBasic dossier. Do not create or dispatch
+`family/adabasic-dim-single-assignment`, do not add `ABAS-E2241`, and do not
+migrate valid rebinding examples to distinct source variables.
+
+The current language direction is source-level local rebinding lowered to
+compiler SSA, with definite-assignment checks and immutable parameters and
+constants. Align the checker, reference evaluator, and eventual `Basic_core`
+lowerer with that model unless the user explicitly approves a breaking
+single-assignment language change. The evidence for this correction is
+preserved in
+`four-language-post-l4-audit-2026-08-28/GPT56-SOL-XHIGH-DEEP-LANGUAGE-SUPPORT-REVIEW-2026-08-29.md:294-320,1077-1091`.
+
+The source-truth P0, OX-F04 canonical namespace, and mandatory `END IF`
+sections remain current. Treat the entire later “B — DIM single assignment”
+section as a preserved rejected proposal, not an implementation work order.
+
 ## Verdict and order
 
 All three defects are confirmed. Use separate branches and review cycles:

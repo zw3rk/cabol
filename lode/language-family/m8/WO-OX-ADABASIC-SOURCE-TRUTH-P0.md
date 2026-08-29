@@ -8,8 +8,8 @@ The artifact must depend on checked source semantics, never on the contract or
 file name.
 
 This is the AdaBasic part of FL-W-1-13 and the semantic prerequisite for
-OX-F04. It is separate from OX-F05 mandatory `END IF`, `DIM`
-single-assignment, and general `Basic_core` lowering.
+OX-F04. It is separate from OX-F05 mandatory `END IF`, source-level local
+rebinding lowered to SSA, and general `Basic_core` lowering.
 
 ## Ownership and base
 
@@ -159,7 +159,7 @@ range, and any route that remains check-only. The final worktree must be clean.
 
 - OX-F04 command-namespace retirement
 - OX-F05 mandatory `END IF`
-- `DIM` single-assignment flow changes
+- `DIM` rebinding, definite-assignment, and SSA-lowering changes
 - General functions, records, collections, or `Basic_core` lowering
 - Installed legacy API/module removal
 - Frontend-independent evidence regeneration
