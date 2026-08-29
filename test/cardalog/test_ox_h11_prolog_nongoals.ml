@@ -1508,6 +1508,362 @@ let test_fallback_map_no_fabricated_residual_anchor _ =
                     decoded.named_mappings)));
       List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
 
+(** ---- Fifth-rejection RED: UPLC/map coherence + semantic sites ---- *)
+
+let base64_vlq_alphabet =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+let decode_base64_vlq text index =
+  let result = ref 0 in
+  let shift = ref 0 in
+  let i = ref index in
+  let rec loop () =
+    if !i >= String.length text then None
+    else
+      match String.index_opt base64_vlq_alphabet text.[!i] with
+      | None -> None
+      | Some value ->
+          incr i;
+          result := !result lor ((value land 31) lsl !shift);
+          if value land 32 <> 0 then (
+            shift := !shift + 5;
+            loop ())
+          else
+            let number =
+              if !result land 1 <> 0 then lnot (!result lsr 1)
+              else !result lsr 1
+            in
+            Some (number, !i)
+  in
+  loop ()
+
+type generated_mapping = {
+  generated_line : int;
+  generated_column : int;
+  name : string option;
+  original_line : int option;
+  original_column : int option;
+}
+
+(** Decode every Source Map v3 segment's generated coordinates from the raw
+    [mappings] field. Does not pre-filter by source path. *)
+let decode_generated_mappings map_text =
+  let json = Yojson.Safe.from_string map_text in
+  let fields =
+    match json with
+    | `Assoc fields -> fields
+    | _ -> assert_failure "source map root must be an object"
+  in
+  let names =
+    match List.assoc_opt "names" fields with
+    | Some (`List names) ->
+        List.map
+          (function
+            | `String name -> name
+            | _ -> assert_failure "source map name must be a string")
+          names
+    | _ -> []
+  in
+  let mappings =
+    match List.assoc_opt "mappings" fields with
+    | Some (`String mappings) -> mappings
+    | _ -> assert_failure "source map mappings must be a string"
+  in
+  let lines = String.split_on_char ';' mappings in
+  let source_index = ref 0 in
+  let original_line = ref 0 in
+  let original_column = ref 0 in
+  let name_index = ref 0 in
+  let acc = ref [] in
+  List.iteri
+    (fun generated_line line ->
+      let generated_column = ref 0 in
+      if line <> "" then
+        List.iter
+          (fun segment ->
+            if segment <> "" then
+              let rec values index acc =
+                match decode_base64_vlq segment index with
+                | None -> List.rev acc
+                | Some (value, next) -> values next (value :: acc)
+              in
+              match values 0 [] with
+              | [] -> ()
+              | generated_delta :: rest ->
+                  generated_column := !generated_column + generated_delta;
+                  let name, original_line_opt, original_column_opt =
+                    match rest with
+                    | source_delta :: line_delta :: column_delta :: name_rest ->
+                        source_index := !source_index + source_delta;
+                        original_line := !original_line + line_delta;
+                        original_column := !original_column + column_delta;
+                        let name =
+                          match name_rest with
+                          | [ name_delta ] ->
+                              name_index := !name_index + name_delta;
+                              if
+                                !name_index >= 0
+                                && !name_index < List.length names
+                              then Some (List.nth names !name_index)
+                              else None
+                          | _ -> None
+                        in
+                        (name, Some !original_line, Some !original_column)
+                    | _ -> (None, None, None)
+                  in
+                  acc :=
+                    {
+                      generated_line;
+                      generated_column = !generated_column;
+                      name;
+                      original_line = original_line_opt;
+                      original_column = original_column_opt;
+                    }
+                    :: !acc)
+          (String.split_on_char ',' line))
+    lines;
+  List.rev !acc
+
+let uplc_lines text = Array.of_list (String.split_on_char '\n' text)
+
+let assert_generated_coords_within_uplc ~label ~uplc_text ~map_text =
+  let lines = uplc_lines uplc_text in
+  let mappings = decode_generated_mappings map_text in
+  assert_bool (label ^ ": decoded generated mappings nonempty")
+    (mappings <> []);
+  List.iter
+    (fun (m : generated_mapping) ->
+      assert_bool
+        (Printf.sprintf
+           "%s: generated line %d out of range for %d-line UPLC" label
+           m.generated_line (Array.length lines))
+        (m.generated_line >= 0 && m.generated_line < Array.length lines);
+      let line = lines.(m.generated_line) in
+      assert_bool
+        (Printf.sprintf
+           "%s: generated %d:%d outside line length %d (name=%s)" label
+           m.generated_line m.generated_column (String.length line)
+           (Option.value m.name ~default:"-"))
+        (m.generated_column >= 0 && m.generated_column <= String.length line))
+    mappings;
+  mappings
+
+let uplc_builtin_names =
+  [
+    "unBData";
+    "unConstrData";
+    "unListData";
+    "equalsByteString";
+    "equalsInteger";
+    "ifThenElse";
+    "headList";
+    "tailList";
+    "nullList";
+    "fstPair";
+    "sndPair";
+  ]
+
+(** Documented fixed UPLC pretty-print prefixes that may immediately precede a
+    named builtin token when the mapped generated column points at the wrapper
+    rather than the identifier itself. No other prefixes are accepted. *)
+let builtin_token_prefixes =
+  [ ""; "(builtin "; "force (builtin "; "[(builtin "; "(force (builtin " ]
+
+let substring_at line column =
+  if column < 0 || column > String.length line then None
+  else Some (String.sub line column (String.length line - column))
+
+(** Prove [column] lands on [name], or on a documented fixed syntax prefix
+    immediately followed by [name]. Same-line [contains] is intentionally
+    rejected. *)
+let assert_generated_column_on_builtin_token ~label ~line ~column ~name =
+  match substring_at line column with
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: column %d outside line for builtin %S" label column
+           name)
+  | Some rest ->
+      let ok =
+        List.exists
+          (fun prefix ->
+            let expected = prefix ^ name in
+            String.length rest >= String.length expected
+            && String.sub rest 0 (String.length expected) = expected)
+          builtin_token_prefixes
+      in
+      assert_bool
+        (Printf.sprintf
+           "%s: builtin %S must start at generated column %d (or documented \
+            prefix+token); rest=%S"
+           label name column
+           (String.sub rest 0 (min 40 (String.length rest))))
+        ok
+
+type exact_source_site = {
+  name : string;
+  (** 1-based source line of the identifier. *)
+  line_1based : int;
+  (** 1-based inclusive start column of the identifier. *)
+  column_start_1based : int;
+  (** 1-based inclusive end column of the identifier (last character). *)
+  column_end_1based : int;
+}
+
+let assert_exact_named_source_site ~label ~path
+    (site : exact_source_site) (decoded : Source_map.decoded) =
+  let want_line = site.line_1based - 1 in
+  let want_col = site.column_start_1based - 1 in
+  let hits =
+    List.filter
+      (fun (m : Source_map.named_mapping) ->
+        m.Source_map.name = site.name && m.Source_map.source = path)
+      decoded.named_mappings
+  in
+  assert_bool
+    (Printf.sprintf "%s: named site %S with exact path must exist" label
+       site.name)
+    (hits <> []);
+  assert_bool
+    (Printf.sprintf
+       "%s: %S must use exact original start %d:%d (1-based %d:%d..%d)" label
+       site.name want_line want_col site.line_1based site.column_start_1based
+       site.column_end_1based)
+    (List.exists
+       (fun (m : Source_map.named_mapping) ->
+         m.Source_map.original_line = want_line
+         && m.Source_map.original_column = want_col)
+       hits);
+  (* End-relevant span: identifier occupies [start, end] inclusive in source.
+     Source Map v3 named records expose the start; demand that start plus the
+     identifier length equals the documented inclusive end. *)
+  assert_equal
+    ~msg:
+      (Printf.sprintf "%s: %S end-relevant span length" label site.name)
+    (site.column_end_1based - site.column_start_1based + 1)
+    (String.length site.name)
+
+let assert_meaningful_semantic_sites ~label ~path ~uplc_text ~map_text
+    ~(exact_sites : exact_source_site list) ~min_distinct_original_sites =
+  let lines = uplc_lines uplc_text in
+  let mappings =
+    assert_generated_coords_within_uplc ~label ~uplc_text ~map_text
+  in
+  let decoded =
+    match Source_map.decode ~empty_policy:Source_map.Require_nonempty map_text with
+    | Ok decoded -> decoded
+    | Error error ->
+        assert_failure (label ^ " decode: " ^ Source_map.error_to_string error)
+  in
+  assert_bool (label ^ ": exact input path provenance")
+    (List.exists
+       (fun (m : Source_map.named_mapping) -> m.Source_map.source = path)
+       decoded.named_mappings);
+  List.iter
+    (fun site -> assert_exact_named_source_site ~label ~path site decoded)
+    exact_sites;
+  let original_sites =
+    List.filter_map
+      (fun (m : generated_mapping) ->
+        match m.original_line, m.original_column with
+        | Some line, Some column -> Some (line, column)
+        | _ -> None)
+      mappings
+    |> List.sort_uniq compare
+  in
+  assert_bool
+    (Printf.sprintf
+       "%s: need >= %d distinct original sites (got %d); single rule-head \
+        propagation is insufficient"
+       label min_distinct_original_sites (List.length original_sites))
+    (List.length original_sites >= min_distinct_original_sites);
+  let builtin_hits =
+    List.filter
+      (fun (m : generated_mapping) ->
+        match m.name with
+        | Some name when List.mem name uplc_builtin_names -> true
+        | _ -> false)
+      mappings
+  in
+  assert_bool (label ^ ": map must name at least one UPLC builtin")
+    (builtin_hits <> []);
+  List.iter
+    (fun (m : generated_mapping) ->
+      match m.name with
+      | Some name when List.mem name uplc_builtin_names ->
+          let line = lines.(m.generated_line) in
+          assert_generated_column_on_builtin_token ~label ~line
+            ~column:m.generated_column ~name
+      | _ -> ())
+    builtin_hits
+
+let two_rule_signer_count_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred authorized_signer(payment_key_hash::in) is semidet.\n\
+   pred present(payment_key_hash::out) is nondet.\n\
+   pred threshold_met(integer::out) is semidet.\n\
+   \n\
+   authorized_signer(a1).\n\
+   authorized_signer(a2).\n\
+   \n\
+   present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\n\
+   threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
+
+let compile_with_map ~prefix source f =
+  with_temp_source ~prefix source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let result =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_equal ~msg:(prefix ^ " compile exit") 0 result.status;
+      assert_bool (prefix ^ " wrote UPLC") (Sys.file_exists uplc);
+      assert_bool (prefix ^ " wrote map") (Sys.file_exists map);
+      let uplc_text = read_file uplc in
+      let map_text = read_file map in
+      f ~path ~uplc_text ~map_text;
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
+
+let test_shipped_fc05_cancel_map_coherent_with_uplc _ =
+  compile_with_map ~prefix:"ox_h11_fc05map_" shipped_fc05_cancel_source
+    (fun ~path ~uplc_text ~map_text ->
+      (* Rule head [fc05_cancel] at 1-based 7:4-14 in the temp source. *)
+      assert_meaningful_semantic_sites ~label:"fc05_cancel" ~path ~uplc_text
+        ~map_text
+        ~exact_sites:
+          [
+            {
+              name = "fc05_cancel";
+              line_1based = 7;
+              column_start_1based = 4;
+              column_end_1based = 14;
+            };
+          ]
+        ~min_distinct_original_sites:2)
+
+let test_two_rule_signer_count_map_coherent_with_uplc _ =
+  compile_with_map ~prefix:"ox_h11_scmap_" two_rule_signer_count_source
+    (fun ~path ~uplc_text ~map_text ->
+      (* [present] 9:4-10 and [threshold_met] 10:4-16 in the temp source. *)
+      assert_meaningful_semantic_sites ~label:"signer_count" ~path ~uplc_text
+        ~map_text
+        ~exact_sites:
+          [
+            {
+              name = "present";
+              line_1based = 9;
+              column_start_1based = 4;
+              column_end_1based = 10;
+            };
+            {
+              name = "threshold_met";
+              line_1based = 10;
+              column_start_1based = 4;
+              column_end_1based = 16;
+            };
+          ]
+        ~min_distinct_original_sites:2)
+
 let suite =
   "OX-H11 Prolog non-goals"
   >::: [
@@ -1582,6 +1938,10 @@ let suite =
          >:: test_oversized_valid_from_no_z_overflow;
          "fallback map has no fabricated residual anchor"
          >:: test_fallback_map_no_fabricated_residual_anchor;
+         "shipped FC05 cancel map coherent with UPLC"
+         >:: test_shipped_fc05_cancel_map_coherent_with_uplc;
+         "two-rule signer-count map coherent with UPLC"
+         >:: test_two_rule_signer_count_map_coherent_with_uplc;
        ]
 
 let () = run_test_tt_main suite
