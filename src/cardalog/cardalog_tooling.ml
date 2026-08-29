@@ -866,6 +866,90 @@ type compile_artifact = {
   residual_mode : Backend.Backend_artifacts.residual_mode option;
 }
 
+type failure_phase =
+  | Phase_io
+  | Phase_parse
+  | Phase_checked
+  | Phase_planner
+  | Phase_recursion
+  | Phase_specialization
+  | Phase_surface
+  | Phase_bounded_auth
+
+type compile_failure = {
+  phase : failure_phase;
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
+let default_failure_span filename =
+  {
+    Syntax.start_pos = { filename; line = 1; column = 1 };
+    end_pos = { filename; line = 1; column = 1 };
+  }
+
+let format_compile_failure (failure : compile_failure) =
+  match failure.phase with
+  | Phase_io | Phase_surface -> failure.message
+  | Phase_parse | Phase_checked | Phase_planner | Phase_recursion
+  | Phase_specialization | Phase_bounded_auth ->
+      Printf.sprintf "%s: %s: %s" failure.code
+        (Syntax.string_of_span failure.span) failure.message
+
+let failure_origin = function
+  | Phase_io | Phase_parse -> Cabol_backend.Diagnostic.Parser
+  | Phase_checked -> Cabol_backend.Diagnostic.Typing
+  | Phase_planner | Phase_recursion -> Cabol_backend.Diagnostic.Domain
+  | Phase_specialization | Phase_surface | Phase_bounded_auth ->
+      Cabol_backend.Diagnostic.Lowering
+
+let compile_failure_diagnostics (failure : compile_failure) =
+  let column value = max 0 (value - 1) in
+  let primary =
+    {
+      Cabol_backend.Diagnostic.filename = failure.span.start_pos.filename;
+      line_start = failure.span.start_pos.line;
+      line_end = failure.span.end_pos.line;
+      col_start = column failure.span.start_pos.column;
+      col_end = column failure.span.end_pos.column;
+    }
+  in
+  [
+    Cabol_backend.Diagnostic.error ~code:failure.code ~message:failure.message
+      ~primary ~origin:(failure_origin failure.phase) ~language_id:"cardalog"
+      ~notes:
+        [
+          Printf.sprintf "cardalog phase %s"
+            (match failure.phase with
+             | Phase_io -> "io"
+             | Phase_parse -> "parse"
+             | Phase_checked -> "checked"
+             | Phase_planner -> "planner"
+             | Phase_recursion -> "recursion"
+             | Phase_specialization -> "specialization"
+             | Phase_surface -> "surface"
+             | Phase_bounded_auth -> "bounded-auth");
+        ]
+      ();
+  ]
+
+let phase_of_plan = function
+  | Bounded_auth_plan.Parse -> Phase_parse
+  | Bounded_auth_plan.Checked -> Phase_checked
+  | Bounded_auth_plan.Planner -> Phase_planner
+  | Bounded_auth_plan.Recursion -> Phase_recursion
+  | Bounded_auth_plan.Specialization -> Phase_specialization
+  | Bounded_auth_plan.Bounded_auth -> Phase_bounded_auth
+
+let failure_of_plan_error (error : Bounded_auth_plan.error) =
+  {
+    phase = phase_of_plan error.phase;
+    code = error.code;
+    span = error.span;
+    message = error.message;
+  }
+
 type prepared_bounded_auth = {
   input_file : string;
   source : string;
@@ -907,41 +991,6 @@ let source_names_from_map source_map =
 let residual_mode_value = function
   | None -> null
   | Some mode -> str (Backend.Backend_artifacts.string_of_residual_mode mode)
-
-let bounded_parse_error (parse_error : Syntax.parse_error) =
-  let message = parse_error.message in
-  let starts_with prefix value =
-    String.length value >= String.length prefix
-    && String.sub value 0 (String.length prefix) = prefix
-  in
-  let contains fragment value =
-    let fragment_length = String.length fragment in
-    let value_length = String.length value in
-    let rec search index =
-      if index + fragment_length > value_length then false
-      else if String.sub value index fragment_length = fragment then true
-      else search (index + 1)
-    in
-    fragment_length = 0 || search 0
-  in
-  let code =
-    match Nongoal.parse_code_from_message message with
-    | Some code -> code
-    | None ->
-        if message = "duplicate predicate declaration `tx_signatory`" then
-          "CLOG-LC2-E-SIGNATORY"
-        else if starts_with "predicate " message
-             && contains " has arity " message
-             && contains ", conflicting with previously observed arity " message
-        then "CLOG-E2002"
-        else "CLOG-LC2-E-PARSE"
-  in
-  Printf.sprintf "%s: %s: %s" code (Syntax.string_of_span parse_error.span) message
-
-let retained_format ~input_file source =
-  match Syntax.parse ~filename:input_file source with
-  | Ok syntax -> Ok (Syntax.pretty syntax)
-  | Error error -> Error (bounded_parse_error error)
 
 let predicate_stratum (plan : Bounded_auth_plan.candidate) name =
   match List.find_opt (fun (predicate : Planner.predicate_plan) -> predicate.name = name)
@@ -1033,36 +1082,84 @@ let compile_artifact_of_prepared prepared =
        source_map = artifact.source_map; build_fingerprint = artifact.build_fingerprint;
        residual_mode = Bounded_auth_cps.residual_mode prepared.compiled }
 
-let prepare_bounded_auth ~input_file =
+let prepare_bounded_auth_structured ~input_file =
   match read_file input_file with
-  | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
-  | Ok source ->
-      (match retained_format ~input_file source with
-       | Error message -> Error message
-       | Ok formatted_source ->
-           (match Bounded_auth_plan.build ~filename:input_file source with
-            | Error error -> Error (Bounded_auth_plan.format_error error)
-            | Ok candidate ->
-                (match Bounded_auth_cps.compile candidate with
-                 | Error error -> Error (Bounded_auth_cps.format_error error)
-                 | Ok compiled ->
-                     let artifact = Bounded_auth_cps.artifacts compiled in
-                     let metrics = Bounded_auth_cps.metrics compiled in
-                     (match source_names_from_map artifact.source_map with
-                      | Error message -> Error message
-                      | Ok source_names ->
-                          if source_names <> [ input_file ] then
-                            Error "retained bounded-auth source map does not name the actual input file"
-                          else
-                            let prepared = {
-                              input_file; source; formatted_source; candidate; compiled; artifact;
-                              metrics;
-                              manifest = bounded_manifest ~input_file ~source ~plan:candidate ~compiled
-                                ~artifact ~metrics source_names;
-                              plan_evidence = bounded_plan_evidence candidate;
-                              explanation = bounded_explanation candidate;
-                            } in
-                            Ok prepared))))
+  | Error message ->
+      Error
+        {
+          phase = Phase_io;
+          code = "CLOG-E-IO";
+          span = default_failure_span input_file;
+          message = Printf.sprintf "cannot read %S: %s" input_file message;
+        }
+  | Ok source -> (
+      match Syntax.parse ~filename:input_file source with
+      | Error parse_error ->
+          (* Mirror Bounded_auth_plan.parse_error_result without double work. *)
+          (match Bounded_auth_plan.build ~filename:input_file source with
+           | Error error -> Error (failure_of_plan_error error)
+           | Ok _ ->
+               (* build should not succeed if parse failed; keep parse envelope. *)
+               Error
+                 {
+                   phase = Phase_parse;
+                   code = "CLOG-LC2-E-PARSE";
+                   span = parse_error.span;
+                   message = parse_error.message;
+                 })
+      | Ok syntax -> (
+          let formatted_source = Syntax.pretty syntax in
+          match Bounded_auth_plan.build ~filename:input_file source with
+          | Error error -> Error (failure_of_plan_error error)
+          | Ok candidate -> (
+              match Bounded_auth_cps.compile candidate with
+              | Error error -> Error (failure_of_plan_error error)
+              | Ok compiled ->
+                  let artifact = Bounded_auth_cps.artifacts compiled in
+                  let metrics = Bounded_auth_cps.metrics compiled in
+                  (match source_names_from_map artifact.source_map with
+                   | Error message ->
+                       Error
+                         {
+                           phase = Phase_bounded_auth;
+                           code = "CLOG-LC2-E-MAP";
+                           span = default_failure_span input_file;
+                           message;
+                         }
+                   | Ok source_names ->
+                       if source_names <> [ input_file ] then
+                         Error
+                           {
+                             phase = Phase_bounded_auth;
+                             code = "CLOG-LC2-E-MAP";
+                             span = default_failure_span input_file;
+                             message =
+                               "retained bounded-auth source map does not name \
+                                the actual input file";
+                           }
+                       else
+                         let prepared =
+                           {
+                             input_file;
+                             source;
+                             formatted_source;
+                             candidate;
+                             compiled;
+                             artifact;
+                             metrics;
+                             manifest =
+                               bounded_manifest ~input_file ~source ~plan:candidate
+                                 ~compiled ~artifact ~metrics source_names;
+                             plan_evidence = bounded_plan_evidence candidate;
+                             explanation = bounded_explanation candidate;
+                           }
+                         in
+                         Ok prepared))))
+
+let prepare_bounded_auth ~input_file =
+  match prepare_bounded_auth_structured ~input_file with
+  | Ok prepared -> Ok prepared
+  | Error failure -> Error (format_compile_failure failure)
 
 let check_bounded_auth prepared = prepared.manifest
 let format_bounded_auth prepared = prepared.formatted_source
@@ -1337,27 +1434,68 @@ let compile_surface ~input_file source =
           build_fingerprint = arts.build_fingerprint;
           residual_mode = arts.residual_mode })
 
-let compile_bounded_auth ~input_file =
+let compile_bounded_auth_structured ~input_file =
   match read_file input_file with
-  | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
+  | Error message ->
+      Error
+        {
+          phase = Phase_io;
+          code = "CLOG-E-IO";
+          span = default_failure_span input_file;
+          message = Printf.sprintf "cannot read %S: %s" input_file message;
+        }
   | Ok source ->
       if legacy_line_surface source then
         Error
-          "legacy line-oriented surface is not reachable on the default route \
-           (use cardalog compile with --flagship or a typed/residual family port)"
+          {
+            phase = Phase_bounded_auth;
+            code = "CLOG-LC2-E-LEGACY";
+            span = default_failure_span input_file;
+            message =
+              "legacy line-oriented surface is not reachable on the default \
+               route (use cardalog compile with --flagship or a typed/residual \
+               family port)";
+          }
       else
-        match prepare_bounded_auth ~input_file with
+        match prepare_bounded_auth_structured ~input_file with
         | Ok prepared -> compile_artifact_of_prepared prepared
-        | Error prepare_message -> (
-            (* OX-H11 Prolog refusals are authoritative: suppress Surface
-               fallthrough only when the leading typed error code is a
-               Prolog non-goal code. Never scan path/message text. *)
-            match Nongoal.leading_error_code prepare_message with
-            | Some _ -> Error prepare_message
-            | None -> (
+        | Error failure -> (
+            (* Ownership invariant: typed parse, checked, planner, recursion,
+               bounded-auth, and IO failures are final. Only a proven
+               specialization miss (CLOG-LC2-E-SHAPE) may reach exact family
+               ports / Surface. *)
+            match failure.phase with
+            | Phase_parse | Phase_checked | Phase_planner | Phase_recursion
+            | Phase_bounded_auth | Phase_io | Phase_surface ->
+                Error failure
+            | Phase_specialization -> (
                 match compile_surface ~input_file source with
                 | Ok artifact -> Ok artifact
-                | Error message -> Error message))
+                | Error surface_message ->
+                    (* Prefer Surface FE-boundary codes (E277x/E278x). Otherwise
+                       keep the typed specialization diagnostic (e.g. SIGNATORY). *)
+                    let has_family_fe =
+                      let rec find i =
+                        i + 6 <= String.length surface_message
+                        && (String.sub surface_message i 6 = "CLOG-E"
+                            || find (i + 1))
+                      in
+                      find 0
+                    in
+                    if has_family_fe then
+                      Error
+                        {
+                          phase = Phase_surface;
+                          code = "CLOG-SURFACE";
+                          span = failure.span;
+                          message = surface_message;
+                        }
+                    else Error failure))
+
+let compile_bounded_auth ~input_file =
+  match compile_bounded_auth_structured ~input_file with
+  | Ok artifact -> Ok artifact
+  | Error failure -> Error (format_compile_failure failure)
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an

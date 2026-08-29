@@ -19,17 +19,44 @@ type compile_artifact = {
   residual_mode : Cabol_backend.Backend_artifacts.residual_mode option;
 }
 
+(** Structured public-route failure retained through the CLI boundary.
+    Ownership decisions use [phase], never string-code parsing. *)
+type failure_phase =
+  | Phase_io
+  | Phase_parse
+  | Phase_checked
+  | Phase_planner
+  | Phase_recursion
+  | Phase_specialization
+  | Phase_surface
+  | Phase_bounded_auth
+
+type compile_failure = {
+  phase : failure_phase;
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
 (** One immutable, retained preparation of a native bounded-auth source file. *)
 type prepared_bounded_auth
+
+val format_compile_failure : compile_failure -> string
+val compile_failure_diagnostics :
+  compile_failure -> Cabol_backend.Diagnostic.t list
 
 val parse_compile_args : string list -> (compile_options, string) result
 val compile_flagship : input_file:string -> flagship -> (compile_artifact, string) result
 val compile_bounded_auth : input_file:string -> (compile_artifact, string) result
+val compile_bounded_auth_structured :
+  input_file:string -> (compile_artifact, compile_failure) result
 
 (** Direct bounded-auth projections.  The evidence operations return compact,
     deterministic JSON; [format_bounded_auth] and [map_bounded_auth] return
     the exact retained source and source-map text. *)
 val prepare_bounded_auth : input_file:string -> (prepared_bounded_auth, string) result
+val prepare_bounded_auth_structured :
+  input_file:string -> (prepared_bounded_auth, compile_failure) result
 val check_bounded_auth : prepared_bounded_auth -> string
 val format_bounded_auth : prepared_bounded_auth -> string
 val plan_bounded_auth : prepared_bounded_auth -> string

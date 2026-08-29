@@ -4,7 +4,20 @@
     Author tables may be larger; the runtime signatory walk uses the declared
     bound, or is unbounded once the backend exposes [?max_outputs]. *)
 
-type error = { code : string; span : Syntax.span; message : string }
+type phase =
+  | Parse
+  | Checked
+  | Planner
+  | Recursion
+  | Specialization
+  | Bounded_auth
+
+type error = {
+  phase : phase;
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
 type bounds = { allow : Z.t; deny : Z.t; derived : Z.t; signatories : Z.t }
 type spans = {
   finish : Syntax.span;
@@ -42,7 +55,15 @@ type candidate = t
 let max_rows = Z.of_int 8
 let max_signatories = Z.of_int 8
 
-let error code span message = Error { code; span; message }
+let error ?phase code span message =
+  let phase =
+    match phase with
+    | Some phase -> phase
+    | None ->
+        if String.equal code "CLOG-LC2-E-SHAPE" then Specialization
+        else Bounded_auth
+  in
+  Error { phase; code; span; message }
 let format_error e = Printf.sprintf "%s: %s: %s" e.code (Syntax.string_of_span e.span) e.message
 let string_of_error = format_error
 
@@ -50,10 +71,16 @@ let default_span filename =
   { Syntax.start_pos = { filename; line = 1; column = 1 };
     end_pos = { filename; line = 1; column = 1 } }
 
-let convert_cardano e = { code = e.Cardano_relations.code; span = e.span; message = e.message }
-let convert_checked e = { code = e.Checked.code; span = e.span; message = e.message }
-let convert_reference e = { code = e.Reference_types.code; span = e.span; message = e.message }
-let convert_planner e = { code = e.Planner.code; span = e.span; message = e.message }
+let convert_cardano e =
+  { phase = Bounded_auth; code = e.Cardano_relations.code; span = e.span;
+    message = e.message }
+let convert_checked e =
+  { phase = Checked; code = e.Checked.code; span = e.span; message = e.message }
+let convert_reference e =
+  { phase = Bounded_auth; code = e.Reference_types.code; span = e.span;
+    message = e.message }
+let convert_planner e =
+  { phase = Planner; code = e.Planner.code; span = e.span; message = e.message }
 
 let source_fingerprint source = Digest.to_hex (Digest.string source)
 
@@ -75,15 +102,15 @@ let contains fragment value =
 let parse_error_result (parse_error : Syntax.parse_error) =
   let message = parse_error.message in
   match Nongoal.parse_code_from_message message with
-  | Some code -> error code parse_error.span message
+  | Some code -> error ~phase:Parse code parse_error.span message
   | None ->
       if String.equal message "duplicate predicate declaration `tx_signatory`" then
-        error "CLOG-LC2-E-SIGNATORY" parse_error.span parse_error.message
+        error ~phase:Parse "CLOG-LC2-E-SIGNATORY" parse_error.span parse_error.message
       else if starts_with "predicate `" message
            && contains " has arity " message
            && contains ", conflicting with previously observed arity " message then
-        error "CLOG-E2002" parse_error.span parse_error.message
-      else error "CLOG-LC2-E-PARSE" parse_error.span parse_error.message
+        error ~phase:Parse "CLOG-E2002" parse_error.span parse_error.message
+      else error ~phase:Parse "CLOG-LC2-E-PARSE" parse_error.span parse_error.message
 
 let ( let* ) r f = match r with Ok x -> f x | Error _ as e -> e
 
@@ -301,10 +328,9 @@ let coarse_admit ~filename (checked : Checked.program)
   Ok { rule; allow_name; deny_name; derived_name; allow_declaration;
        deny_declaration; derived_declaration }
 
-(** Names owned by a bounded-auth candidate rule: [tx_signatory], the rule
-    head (derived), the single negated deny goal, and any other positive
-    allow goals. [None] means the program is not a single auth-shaped rule
-    (so all positive recursion is unrelated to bounded-auth LC2 precedence). *)
+(** Exact bounded-auth family for recursion exemption: one signatory goal,
+    one negated deny, and exactly one distinct positive allow goal. A recursive
+    head (or missing allow) is not an auth family — H11 E2815 must dominate. *)
 let auth_rule_family (checked : Checked.program) : string list option =
   match rules checked with
   | [ rule ] ->
@@ -336,7 +362,10 @@ let auth_rule_family (checked : Checked.program) : string list option =
                  else None)
                positives
            in
-           Some ("tx_signatory" :: derived :: deny :: allows)
+           (match allows with
+            | [ allow ] when not (String.equal allow deny) ->
+                Some [ "tx_signatory"; derived; deny; allow ]
+            | _ -> None)
        | _ -> None)
   | _ -> None
 
@@ -353,12 +382,11 @@ let build_authoritative ~filename source : (candidate, error) result =
     | Error check_error -> Error (convert_checked check_error)
   in
   (* OX-H11 recursion gate (no invented bounds):
-     Refuse positive recursion that is unrelated to a bounded-auth candidate
-     rule. When a single auth-shaped rule is present (signatory goal + one
-     negated deny), recursion on that rule's family keeps LC2 precedence
-     (e.g. CLOG-LC2-E-DERIVED for wrong-derived-head). Any other deferred
-     recursion — including an unrelated recursive payment_key_hash predicate
-     beside [tx_signatory] — is CLOG-E2815. *)
+     Refuse positive recursion unrelated to a *complete* bounded-auth family
+     (signatory + exactly one allow + one deny). Weak shapes are not exempted.
+     Exception: when deferred recursion is only on the rule head of a
+     signatory+deny shape whose derived declaration fails LC2 derived modes,
+     preserve CLOG-LC2-E-DERIVED over E2815 (wrong-derived-head precedence). *)
   let* () =
     match Planner.positive_recursion_predicates checked with
     | Error planner_error -> Error (convert_planner planner_error)
@@ -374,9 +402,69 @@ let build_authoritative ~filename source : (candidate, error) result =
         in
         match unrelated with
         | [] -> Ok ()
-        | (name, span) :: _ ->
-            error Nongoal.unbounded_recursion span
-              (Nongoal.unbounded_recursion_message name)
+        | (name, span) :: rest as all_unrelated ->
+            let derived_error =
+              match rules checked, family with
+              | [ rule ], None ->
+                  let negated =
+                    List.filter
+                      (fun (goal : Checked.goal) -> goal.negated)
+                      rule.body
+                  in
+                  let positives =
+                    List.filter
+                      (fun (goal : Checked.goal) -> not goal.negated)
+                      rule.body
+                  in
+                  let has_signatory =
+                    List.exists
+                      (fun (goal : Checked.goal) ->
+                        String.equal goal.atom.predicate "tx_signatory")
+                      positives
+                  in
+                  let derived = rule.head.predicate in
+                  let only_head_recursion =
+                    List.for_all
+                      (fun (n, _) -> String.equal n derived)
+                      all_unrelated
+                  in
+                  (match negated, has_signatory, only_head_recursion with
+                   | [ _deny ], true, true -> (
+                       match declaration_for derived (declarations checked) with
+                       | Some (declaration : Checked.declaration)
+                         when declaration.name <> "tx_signatory"
+                              && one_arg_pkh_mode Checked.Out declaration
+                              && declaration.determinism = Checked.Semidet
+                              && declaration.multiplicity = Checked.Set ->
+                           None
+                       | Some (declaration : Checked.declaration) ->
+                           Some
+                             {
+                               phase = Bounded_auth;
+                               code = "CLOG-LC2-E-DERIVED";
+                               span = declaration_span declaration;
+                               message =
+                                 "derived authorization relation must be \
+                                  payment_key_hash::out, semidet, set-semantics";
+                             }
+                       | None ->
+                           Some
+                             {
+                               phase = Bounded_auth;
+                               code = "CLOG-LC2-E-DERIVED";
+                               span = rule.head.span;
+                               message =
+                                 "authorization rule head has no declaration";
+                             })
+                   | _ -> None)
+              | _ -> None
+            in
+            (match derived_error with
+             | Some err -> Error err
+             | None ->
+                 ignore rest;
+                 error ~phase:Recursion Nongoal.unbounded_recursion span
+                   (Nongoal.unbounded_recursion_message name))
   in
   let* () =
     if queries checked = [] then Ok ()
@@ -391,8 +479,11 @@ let build_authoritative ~filename source : (candidate, error) result =
                           && declaration.multiplicity = Checked.Set -> Ok declaration
     | Some (declaration : Checked.declaration) -> error "CLOG-LC2-E-SIGNATORY" (declaration_span declaration)
         "tx_signatory must be payment_key_hash::out, nondet, set-semantics"
-    | None -> error "CLOG-LC2-E-SIGNATORY" (default_span filename)
-        "missing distinguished external relation `tx_signatory(payment_key_hash::out)`"
+    | None ->
+        (* Missing signatory means "not the bounded-auth specialization" —
+           Phase Specialization permits exact family-port fallthrough. *)
+        error ~phase:Specialization "CLOG-LC2-E-SIGNATORY" (default_span filename)
+          "missing distinguished external relation `tx_signatory(payment_key_hash::out)`"
   in
   let* admission = coarse_admit ~filename checked tx_signatory in
   let rule = admission.rule in

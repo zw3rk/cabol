@@ -12,12 +12,14 @@ let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
-let compile_failure_diagnostics path =
-  try
-    let source = In_channel.with_open_text path In_channel.input_all in
-    let out = Surface.compile ~name:path source in
-    out.Cabol_backend.Compile.diagnostics
-  with _ -> []
+let emit_structured_failure ~command failure ~family_diagnostic =
+  if family_diagnostic then
+    emit_machine_diagnostic
+      (Cardalog_tooling.compile_failure_diagnostics failure)
+  else
+    prerr_endline
+      (Printf.sprintf "cardalog %s: %s" command
+         (Cardalog_tooling.format_compile_failure failure))
 
 (** Version line quoted verbatim by [cardalog version] and freeze docs. The
     [language_version] is the same string embedded by every compiled
@@ -79,7 +81,10 @@ let cmd_compile_flagship (path : string) (out_opt : string option)
   match Cardalog_tooling.compile_flagship ~input_file:path flagship with
   | Error message ->
       if family_diagnostic then (
-        emit_machine_diagnostic (compile_failure_diagnostics path);
+        (* Flagship path has no structured prepare failure; keep empty machine
+           output rather than inventing a Surface re-parse. *)
+        flush stdout;
+        print_string "";
         1)
       else (
         prerr_endline (Printf.sprintf "cardalog compile: %s" message);
@@ -108,14 +113,10 @@ let cmd_compile_flagship (path : string) (out_opt : string option)
 
 let cmd_compile_native (path : string) (out_opt : string option)
     ~(source_map : bool) ~family_diagnostic : int =
-  match Cardalog_tooling.compile_bounded_auth ~input_file:path with
-  | Error message ->
-      if family_diagnostic then (
-        emit_machine_diagnostic (compile_failure_diagnostics path);
-        1)
-      else (
-        prerr_endline (Printf.sprintf "cardalog compile: %s" message);
-        1)
+  match Cardalog_tooling.compile_bounded_auth_structured ~input_file:path with
+  | Error failure ->
+      emit_structured_failure ~command:"compile" failure ~family_diagnostic;
+      1
   | Ok artifact ->
       let uplc_path =
         match out_opt with
@@ -183,14 +184,10 @@ let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
       prerr_string message;
       1
   | Ok { input_file = path; signers } ->
-      (match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
-       | Error message ->
-           if family_diagnostic then (
-             emit_machine_diagnostic (compile_failure_diagnostics path);
-             1)
-           else (
-             prerr_endline (Printf.sprintf "cardalog %s: %s" command message);
-             1)
+      (match Cardalog_tooling.prepare_bounded_auth_structured ~input_file:path with
+       | Error failure ->
+           emit_structured_failure ~command failure ~family_diagnostic;
+           1
        | Ok prepared ->
            let rendered, status =
              match command with
@@ -247,12 +244,33 @@ let main () =
       | Error msg ->
           prerr_endline (Printf.sprintf "cardalog compile: %s" msg);
           1
-      | Ok { input_file = path; output_file = out_opt; source_map; flagship = None; native = None } ->
+      | Ok
+          {
+            input_file = path;
+            output_file = out_opt;
+            source_map;
+            flagship = None;
+            native = None;
+          } ->
           cmd_compile_native path out_opt ~source_map ~family_diagnostic
-      | Ok { input_file = path; output_file = out_opt; source_map; flagship = Some flagship; native = None } ->
-          cmd_compile_flagship path out_opt ~source_map flagship ~family_diagnostic
-      | Ok { input_file = path; output_file = out_opt; source_map;
-            flagship = None; native = Some Cardalog_tooling.Bounded_auth } ->
+      | Ok
+          {
+            input_file = path;
+            output_file = out_opt;
+            source_map;
+            flagship = Some flagship;
+            native = None;
+          } ->
+          cmd_compile_flagship path out_opt ~source_map flagship
+            ~family_diagnostic
+      | Ok
+          {
+            input_file = path;
+            output_file = out_opt;
+            source_map;
+            flagship = None;
+            native = Some Cardalog_tooling.Bounded_auth;
+          } ->
           cmd_compile_native path out_opt ~source_map ~family_diagnostic
       | Ok { flagship = Some _; native = Some _; _ } ->
           prerr_endline "cardalog compile: cannot combine --flagship with --native";

@@ -314,11 +314,19 @@ let planner_negative_self_cycle_source =
    custodian(cust).\n\
    path(Key) :- tx_signatory(Key), not path(Key).\n"
 
-(** Real successful fallback source (line residual SC). Typed prepare fails;
-    Surface residual succeeds — hostile-filename success seam. *)
-let valid_fallback_residual_sc_source =
+(** Real successful specialization-miss fallback: exact custodian cancel.
+    Bounded-auth returns SHAPE; Surface family port compiles residual SC. *)
+let valid_fallback_custodian_cancel_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred custodian(payment_key_hash::in) is semidet.\n\
+   pred cancel(payment_key_hash::out) is semidet.\n\
+   custodian(cust).\n\
+   cancel(Key) :- tx_signatory(Key), custodian(Key).\n"
+
+(** Line residual-SC is Phase_parse and must remain final (no Surface
+    fallthrough). *)
+let residual_sc_parse_source =
   "% W9-003 vault Stage S3 residual SC cancel path.\n\
-   % Custodian tx_signed_by; stamp [RESIDUAL-SC]\n\
    tx_signed_by(cust).\n\
    :- residual_sc.\n"
 
@@ -547,10 +555,9 @@ let read_file path =
     (fun () -> really_input_string channel (in_channel_length channel))
 
 let test_hostile_filename_same_compile_route _ =
-  (* Prepare fails with LC2-SIGNATORY for this source; compile must fall
-     through to Surface for both basenames. Scanning the formatted
-     diagnostic must not treat the basename [Prolog meta-call.clog] as a
-     CLOG-E2813 hit and suppress that fallback. *)
+  (* Prepare owns this source after successful typed parse (missing
+     tx_signatory → LC2-SIGNATORY). Compile must preserve that structured
+     failure for both basenames — never invent E2813 from the path text. *)
   let compile_named basename =
     with_named_temp_source ~basename legal_acyclic_source (fun path ->
         let uplc = Filename.chop_extension path ^ ".uplc" in
@@ -561,26 +568,32 @@ let test_hostile_filename_same_compile_route _ =
         in
         assert_bool (basename ^ " compile exits nonzero") (result.status <> 0);
         assert_no_artifacts ~uplc ~map;
-        result.stderr)
+        (path, result.stderr))
   in
-  let ctrl = compile_named "control.clog" in
-  let host = compile_named "Prolog meta-call.clog" in
+  let ctrl_path, ctrl = compile_named "control.clog" in
+  let host_path, host = compile_named "Prolog meta-call.clog" in
   assert_bool "hostile name must not invent E2813 from path text"
     (not (contains host meta_code));
-  let surfaceish text =
-    contains text "typed Datalog" || contains text "surface"
-    || contains text "line-oriented"
-  in
-  assert_bool "control uses surface/family-port fallthrough"
-    (surfaceish ctrl);
-  assert_bool "hostile must use the same surface/family-port fallthrough"
-    (surfaceish host)
+  let ctrl_diag = parse_public_diagnostic ~command:"compile" ctrl in
+  let host_diag = parse_public_diagnostic ~command:"compile" host in
+  assert_equal ~msg:"control path field" ctrl_path ctrl_diag.path;
+  assert_equal ~msg:"hostile path field" host_path host_diag.path;
+  assert_equal ~msg:"identical refusal code" ctrl_diag.code host_diag.code;
+  assert_equal ~msg:"identical refusal line" ctrl_diag.line host_diag.line;
+  assert_equal ~msg:"identical refusal column" ctrl_diag.column
+    host_diag.column;
+  assert_equal ~msg:"identical refusal end line" ctrl_diag.end_line
+    host_diag.end_line;
+  assert_equal ~msg:"identical refusal end column" ctrl_diag.end_column
+    host_diag.end_column;
+  assert_equal ~msg:"typed ownership retains LC2-SIGNATORY" "CLOG-LC2-E-SIGNATORY"
+    ctrl_diag.code
 
 let test_hostile_filename_success_same_uplc _ =
-  (* Real fallback seam: residual-SC source fails typed prepare, succeeds via
-     Surface for both control and hostile basenames. *)
+  (* Specialization-miss fallback seam: exact custodian cancel fails prepare
+     with SHAPE, succeeds via the exact family port for both basenames. *)
   let compile_named basename =
-    with_named_temp_source ~basename valid_fallback_residual_sc_source
+    with_named_temp_source ~basename valid_fallback_custodian_cancel_source
       (fun path ->
         let uplc = Filename.chop_extension path ^ ".uplc" in
         let map = uplc ^ ".map" in
@@ -611,8 +624,417 @@ let test_hostile_filename_success_same_uplc _ =
   assert_bool "hostile success must not invent E2813"
     (not (contains host_err meta_code))
 
+let test_parse_phase_residual_sc_is_final _ =
+  (* Phase_parse must not fall through to Surface. *)
+  with_temp_source ~prefix:"ox_h11_parse_" residual_sc_parse_source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let compile =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_bool "parse-phase residual SC exits nonzero" (compile.status <> 0);
+      assert_equal ~msg:"parse-phase stdout empty" "" compile.stdout;
+      let diag = parse_public_diagnostic ~command:"compile" compile.stderr in
+      assert_equal ~msg:"parse-phase preserves LC2-PARSE" generic_parse_code
+        diag.code;
+      assert_no_artifacts ~uplc ~map)
+
+let assert_compile_refuses_no_artifacts source =
+  with_temp_source ~prefix:"ox_h11_mut_" source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let compile =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_bool "mutant compile exits nonzero" (compile.status <> 0);
+      assert_equal ~msg:"mutant stdout empty" "" compile.stdout;
+      assert_bool "mutant has no success stamp"
+        (not (contains compile.stdout "stamp="));
+      assert_no_artifacts ~uplc ~map)
+
+let custodian_extra_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred custodian(payment_key_hash::in) is semidet.\n\
+   pred ghost(payment_key_hash::in) is semidet.\n\
+   pred cancel(payment_key_hash::out) is semidet.\n\
+   custodian(cust).\n\
+   cancel(Key) :- tx_signatory(Key), custodian(Key), ghost(Key).\n"
+
+let custodian_extra_fact_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred custodian(payment_key_hash::in) is semidet.\n\
+   pred ghost(payment_key_hash::in) is semidet.\n\
+   pred cancel(payment_key_hash::out) is semidet.\n\
+   custodian(cust).\n\
+   ghost(other).\n\
+   cancel(Key) :- tx_signatory(Key), custodian(Key).\n"
+
+let fc01_refund_extra_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred ghost(payment_key_hash::in) is semidet.\n\
+   pred fc01_refund(payment_key_hash::out) is semidet.\n\
+   fc01_refund(cust) :- tx_signatory(cust), ghost(cust).\n"
+
+let fc01_refund_extra_fact_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred ghost(payment_key_hash::in) is semidet.\n\
+   pred fc01_refund(payment_key_hash::out) is semidet.\n\
+   ghost(other).\n\
+   fc01_refund(cust) :- tx_signatory(cust).\n"
+
+let fc01_claim_extra_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   pred fc01_claim(integer::out) is semidet.\n\
+   fc01_claim(Lower) :- tx_signatory(ben), tx_validity_lower(Lower), Lower >= \
+1000, ghost(Lower).\n"
+
+let fc01_claim_extra_fact_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   pred fc01_claim(integer::out) is semidet.\n\
+   ghost(1).\n\
+   fc01_claim(Lower) :- tx_signatory(ben), tx_validity_lower(Lower), Lower >= \
+1000.\n"
+
+let validity_extra_goal_source =
+  "pred tx_validity_lower(integer::out) is semidet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   pred shared_valid_from() is semidet.\n\
+   shared_valid_from() :- tx_validity_lower(L), L >= 1000, ghost(L).\n"
+
+let validity_extra_fact_source =
+  "pred tx_validity_lower(integer::out) is semidet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   pred shared_valid_from() is semidet.\n\
+   ghost(1).\n\
+   shared_valid_from() :- tx_validity_lower(L), L >= 1000.\n"
+
+let paid_extra_goal_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+40, ghost(Paid).\n"
+
+let paid_extra_fact_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   ghost(1).\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+40.\n"
+
+let fc06_claim_extra_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred ghost(payment_key_hash::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer), \
+ghost(Buyer).\n"
+
+let fc06_claim_extra_fact_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred ghost(payment_key_hash::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   ghost(other).\n\
+   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
+
+let fc06_refund_extra_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred seller(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred ghost(payment_key_hash::in) is semidet.\n\
+   pred fc06_refund(payment_key_hash::out) is semidet.\n\
+   seller(seller).\n\
+   fc06_refund(Seller) :- seller(Seller), tx_signatory(Seller), \
+tx_validity_lower(Lower), Lower >= 2000, ghost(Seller).\n"
+
+let fc06_refund_extra_fact_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred seller(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred ghost(payment_key_hash::in) is semidet.\n\
+   pred fc06_refund(payment_key_hash::out) is semidet.\n\
+   seller(seller).\n\
+   ghost(other).\n\
+   fc06_refund(Seller) :- seller(Seller), tx_signatory(Seller), \
+tx_validity_lower(Lower), Lower >= 2000.\n"
+
+let fc05_claim_extra_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred beneficiary(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   beneficiary(ben).\n\
+   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
+sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, \
+tx_validity_lower(Lower), Lower >= 1000, ghost(Paid).\n"
+
+let fc05_claim_extra_fact_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred beneficiary(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   beneficiary(ben).\n\
+   ghost(1).\n\
+   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
+sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, \
+tx_validity_lower(Lower), Lower >= 1000.\n"
+
+let custodian_duplicate_allowed_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred custodian(payment_key_hash::in) is semidet.\n\
+   pred cancel(payment_key_hash::out) is semidet.\n\
+   custodian(cust).\n\
+   cancel(Key) :- tx_signatory(Key), custodian(Key), tx_signatory(Key).\n"
+
+let fc01_refund_duplicate_allowed_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred fc01_refund(payment_key_hash::out) is semidet.\n\
+   fc01_refund(cust) :- tx_signatory(cust), tx_signatory(cust).\n"
+
+let validity_duplicate_allowed_goal_source =
+  "pred tx_validity_lower(integer::out) is semidet.\n\
+   pred shared_valid_from() is semidet.\n\
+   shared_valid_from() :- tx_validity_lower(L), L >= 1000, tx_validity_lower(L).\n"
+
+let paid_duplicate_allowed_goal_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+40, Paid >= 40.\n"
+
+let fc06_claim_duplicate_allowed_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer), \
+tx_signatory(Buyer).\n"
+
+let fc05_claim_duplicate_allowed_goal_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred beneficiary(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   beneficiary(ben).\n\
+   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
+sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, \
+tx_validity_lower(Lower), Lower >= 1000, beneficiary(Ben).\n"
+
+(** Term-identity / variable-flow mutants: slot shape matches, but residual
+    operands would be laundered from an unrelated fact or comparison target. *)
+let fc06_claim_attacker_signer_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(attacker).\n"
+
+let fc06_refund_attacker_signer_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred seller(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred fc06_refund(payment_key_hash::out) is semidet.\n\
+   seller(seller).\n\
+   fc06_refund(Seller) :- seller(Seller), tx_signatory(attacker), \
+tx_validity_lower(Lower), Lower >= 2000.\n"
+
+let fc05_claim_attacker_signer_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred beneficiary(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   beneficiary(ben).\n\
+   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(attacker), \
+sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, \
+tx_validity_lower(Lower), Lower >= 1000.\n"
+
+let fc05_claim_attacker_output_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred beneficiary(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   beneficiary(ben).\n\
+   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
+sum(tx_output(attacker, Amount), Amount, Paid), Paid >= 40, \
+tx_validity_lower(Lower), Lower >= 1000.\n"
+
+let fc05_claim_unbound_paid_compare_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred beneficiary(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   beneficiary(ben).\n\
+   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
+sum(tx_output(Ben, Amount), Amount, Paid), Other >= 40, \
+tx_validity_lower(Lower), Lower >= 1000.\n"
+
+let fc05_claim_unbound_lower_compare_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred beneficiary(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   beneficiary(ben).\n\
+   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
+sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, \
+tx_validity_lower(Lower), Other >= 1000.\n"
+
+let fc01_refund_attacker_signer_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred fc01_refund(payment_key_hash::out) is semidet.\n\
+   fc01_refund(cust) :- tx_signatory(attacker).\n"
+
+let fc01_claim_unbound_lower_compare_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred fc01_claim(integer::out) is semidet.\n\
+   fc01_claim(Lower) :- tx_signatory(ben), tx_validity_lower(Lower), Other >= \
+1000.\n"
+
+let validity_unbound_compare_source =
+  "pred tx_validity_lower(integer::out) is semidet.\n\
+   pred shared_valid_from() is semidet.\n\
+   shared_valid_from() :- tx_validity_lower(L), Other >= 1000.\n"
+
+let paid_unbound_compare_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Other >= \
+40.\n"
+
+let signer_count_unbound_threshold_compare_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred authorized_signer(payment_key_hash::in) is semidet.\n\
+   pred present(payment_key_hash::out) is nondet.\n\
+   pred threshold_met(integer::out) is semidet.\n\
+   authorized_signer(a1).\n\
+   authorized_signer(a2).\n\
+   present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\n\
+   threshold_met(Count) :- count(present(_), Count), 2 <= Other.\n"
+
+let signer_count_split_present_keys_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred authorized_signer(payment_key_hash::in) is semidet.\n\
+   pred present(payment_key_hash::out) is nondet.\n\
+   pred threshold_met(integer::out) is semidet.\n\
+   authorized_signer(a1).\n\
+   authorized_signer(a2).\n\
+   present(Signer) :- authorized_signer(Signer), tx_signatory(attacker).\n\
+   threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
+
+let custodian_attacker_head_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred custodian(payment_key_hash::in) is semidet.\n\
+   pred cancel(payment_key_hash::out) is semidet.\n\
+   custodian(cust).\n\
+   cancel(attacker) :- tx_signatory(attacker), custodian(attacker).\n"
+
+let paid_ben_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+40.\n"
+
+let paid_attacker_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(attacker, Amount), Amount, Paid), Paid \
+>= 40.\n"
+
+let compile_uplc_text source =
+  with_temp_source ~prefix:"ox_h11_src_" source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let result = run_cli [ "compile"; path; "-o"; uplc; "--source-map" ] in
+      assert_equal ~msg:"source-sensitive compile exit" 0 result.status;
+      assert_bool "source-sensitive wrote UPLC" (Sys.file_exists uplc);
+      let text = read_file uplc in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      text)
+
+let test_recognizer_mutants_refuse _ =
+  List.iter assert_compile_refuses_no_artifacts
+    [
+      custodian_extra_goal_source;
+      custodian_extra_fact_source;
+      custodian_duplicate_allowed_goal_source;
+      fc01_refund_extra_goal_source;
+      fc01_refund_extra_fact_source;
+      fc01_refund_duplicate_allowed_goal_source;
+      fc01_claim_extra_goal_source;
+      fc01_claim_extra_fact_source;
+      validity_extra_goal_source;
+      validity_extra_fact_source;
+      validity_duplicate_allowed_goal_source;
+      paid_extra_goal_source;
+      paid_extra_fact_source;
+      paid_duplicate_allowed_goal_source;
+      fc06_claim_extra_goal_source;
+      fc06_claim_extra_fact_source;
+      fc06_claim_duplicate_allowed_goal_source;
+      fc06_refund_extra_goal_source;
+      fc06_refund_extra_fact_source;
+      fc05_claim_extra_goal_source;
+      fc05_claim_extra_fact_source;
+      fc05_claim_duplicate_allowed_goal_source;
+      fc06_claim_attacker_signer_source;
+      fc06_refund_attacker_signer_source;
+      fc05_claim_attacker_signer_source;
+      fc05_claim_attacker_output_source;
+      fc05_claim_unbound_paid_compare_source;
+      fc05_claim_unbound_lower_compare_source;
+      fc01_refund_attacker_signer_source;
+      fc01_claim_unbound_lower_compare_source;
+      validity_unbound_compare_source;
+      paid_unbound_compare_source;
+      signer_count_unbound_threshold_compare_source;
+      signer_count_split_present_keys_source;
+      custodian_attacker_head_source;
+    ]
+
+let test_paid_sum_extracts_payee_identity _ =
+  (* Residual SC embeds short atom payees as UTF-8 bytestring constants. *)
+  let ben_hex = "#62656e" in
+  let attacker_hex = "#61747461636b6572" in
+  let ben_uplc = compile_uplc_text paid_ben_source in
+  let attacker_uplc = compile_uplc_text paid_attacker_source in
+  assert_bool "ben residual embeds ben bytes" (contains ben_uplc ben_hex);
+  assert_bool "attacker residual embeds attacker bytes"
+    (contains attacker_uplc attacker_hex);
+  assert_bool "attacker residual must not keep hardcoded ben bytes"
+    (not (contains attacker_uplc ben_hex));
+  assert_bool "payee identity must change the residual artifact"
+    (ben_uplc <> attacker_uplc)
+
 let test_recursive_path_custodian_shape_refused_public _ =
-  assert_public_refusal ~code:unbounded_code ~line:6 ~column:1
+  assert_public_refusal ~code:unbounded_code ~line:4 ~column:1
     recursive_path_custodian_shape_source
 
 let test_planner_negative_self_cycle_refused_public _ =
@@ -738,6 +1160,12 @@ let suite =
          >:: test_hostile_filename_same_compile_route;
          "hostile filename success preserves UPLC"
          >:: test_hostile_filename_success_same_uplc;
+         "parse-phase residual SC is final"
+         >:: test_parse_phase_residual_sc_is_final;
+         "recognizer extra-goal/fact mutants refuse"
+         >:: test_recognizer_mutants_refuse;
+         "paid sum extracts payee identity"
+         >:: test_paid_sum_extracts_payee_identity;
        ]
 
 let () = run_test_tt_main suite

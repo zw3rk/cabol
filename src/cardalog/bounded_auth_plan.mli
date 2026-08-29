@@ -8,7 +8,20 @@
     recursive fixpoints, general stratified Datalog, dynamic on-chain relation
     evaluation, aggregates, bag semantics, or arbitrary relation schemas. *)
 
-type error = { code : string; span : Syntax.span; message : string }
+type phase =
+  | Parse
+  | Checked
+  | Planner
+  | Recursion
+  | Specialization
+  | Bounded_auth
+
+type error = {
+  phase : phase;
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
 
 type bounds = { allow : Z.t; deny : Z.t; derived : Z.t; signatories : Z.t }
 
