@@ -246,6 +246,19 @@ type claim_legs = {
   signer_goal : Checked.goal;
 }
 
+let require_distinct_binders ~code ~span ~label names =
+  let rec has_dup = function
+    | [] | [ _ ] -> false
+    | x :: xs -> List.mem x xs || has_dup xs
+  in
+  if has_dup names then
+    error code span
+      (Printf.sprintf
+         "FC06 dispatch port: %s introduces illicit variable aliases; each \
+          canonical binder must be distinct except the explicit repeated ties"
+         label)
+  else Ok ()
+
 let validate_claim_rule (rule : Checked.rule) =
   let head_buyer () =
     match rule.head.predicate, rule.head.arguments with
@@ -281,24 +294,50 @@ let validate_claim_rule (rule : Checked.rule) =
       with
       | ( [ selection_term ],
           [ pre_term ],
-          [ _seller; buyer_term; hashlock_term; _deadline ],
+          [ seller_term; buyer_term; hashlock_term; deadline_term ],
           [ left; right ],
-          [ signer_term ] )
-        when term_var selection_term <> None
-             && term_var buyer_term = Some buyer_var
-             && term_var signer_term = Some buyer_var
-             && term_var pre_term <> None
-             && term_var hashlock_term <> None
-             && term_var left = term_var pre_term
-             && term_var right = term_var hashlock_term ->
-          Ok
-            {
-              claim_rule = rule;
-              preimage_goal = preimage;
-              datum_goal = datum;
-              hash_goal = hash;
-              signer_goal = signer;
-            }
+          [ signer_term ] ) -> (
+          match
+            ( term_var selection_term,
+              term_var pre_term,
+              term_var seller_term,
+              term_var buyer_term,
+              term_var hashlock_term,
+              term_var deadline_term,
+              term_var left,
+              term_var right,
+              term_var signer_term )
+          with
+          | ( Some action,
+              Some preimage_v,
+              Some seller,
+              Some buyer,
+              Some hashlock,
+              Some deadline_v,
+              Some left_v,
+              Some right_v,
+              Some signer_v )
+            when buyer = buyer_var && signer_v = buyer_var
+                 && left_v = preimage_v && right_v = hashlock -> (
+              let* () =
+                require_distinct_binders ~code:"CLOG-E2792" ~span:rule.span
+                  ~label:"fc06_claim"
+                  [ action; preimage_v; seller; buyer; hashlock; deadline_v ]
+              in
+              Ok
+                {
+                  claim_rule = rule;
+                  preimage_goal = preimage;
+                  datum_goal = datum;
+                  hash_goal = hash;
+                  signer_goal = signer;
+                })
+          | _ ->
+              error "CLOG-E2792" rule.span
+                "FC06 dispatch port: the fc06_claim rule must wire \
+                 selected_claim/1, claim_preimage, htlc_datum buyer/hashlock, \
+                 sha256_eq(Preimage, Hashlock), and tx_signatory(Buyer) with \
+                 the head buyer")
       | _ ->
           error "CLOG-E2792" rule.span
             "FC06 dispatch port: the fc06_claim rule must wire selected_claim/1, \
@@ -350,21 +389,45 @@ let validate_refund_rule (rule : Checked.rule) =
           after.atom.arguments )
       with
       | ( [ selection_term ],
-          [ seller_term; _buyer; _hashlock; deadline_term ],
+          [ seller_term; buyer_term; hashlock_term; deadline_term ],
           [ signer_term ],
-          [ after_term ] )
-        when term_var selection_term <> None
-             && term_var seller_term = Some seller_var
-             && term_var signer_term = Some seller_var
-             && term_var deadline_term <> None
-             && term_var after_term = term_var deadline_term ->
-          Ok
-            {
-              refund_rule = rule;
-              datum_goal = datum;
-              signer_goal = signer;
-              after_goal = after;
-            }
+          [ after_term ] ) -> (
+          match
+            ( term_var selection_term,
+              term_var seller_term,
+              term_var buyer_term,
+              term_var hashlock_term,
+              term_var deadline_term,
+              term_var signer_term,
+              term_var after_term )
+          with
+          | ( Some action,
+              Some seller,
+              Some buyer,
+              Some hashlock,
+              Some deadline_v,
+              Some signer_v,
+              Some after_v )
+            when seller = seller_var && signer_v = seller_var
+                 && after_v = deadline_v -> (
+              let* () =
+                require_distinct_binders ~code:"CLOG-E2792" ~span:rule.span
+                  ~label:"fc06_refund"
+                  [ action; seller; buyer; hashlock; deadline_v ]
+              in
+              Ok
+                {
+                  refund_rule = rule;
+                  datum_goal = datum;
+                  signer_goal = signer;
+                  after_goal = after;
+                })
+          | _ ->
+              error "CLOG-E2792" rule.span
+                "FC06 dispatch port: the fc06_refund rule must wire \
+                 selected_refund/1, htlc_datum seller/deadline, \
+                 tx_signatory(Seller), and tx_validity_strict_after(Deadline) \
+                 with the head seller")
       | _ ->
           error "CLOG-E2792" rule.span
             "FC06 dispatch port: the fc06_refund rule must wire selected_refund/1, \
@@ -382,17 +445,12 @@ let exact_name_set ~code ~span ~label found expected =
   else
     error code span
       (Printf.sprintf
-         "FC06 dispatch port: the family shape states exactly the %s %s \
-          (found: %s)"
-         label
-         (String.concat ", " expected)
+         "FC06 dispatch port: unexpected %s set (found: %s)" label
          (String.concat ", " found))
 
 let validate_rule_set program span =
   let names = List.map (fun (r : Checked.rule) -> head_name r) (rules program) in
-  exact_name_set ~code:"CLOG-E2792" ~span
-    ~label:"four rules selected_claim, selected_refund, fc06_claim, fc06_refund"
-    names
+  exact_name_set ~code:"CLOG-E2792" ~span ~label:"rule" names
     [ "selected_claim"; "selected_refund"; "fc06_claim"; "fc06_refund" ]
 
 let validate_fact_set program span =
@@ -404,8 +462,8 @@ let validate_fact_set program span =
         | Checked.Predicate _ | Checked.Rule _ | Checked.Query _ -> None)
       program
   in
-  exact_name_set ~code:"CLOG-E2791" ~span
-    ~label:"two facts claim_tag, refund_tag" names [ "claim_tag"; "refund_tag" ]
+  exact_name_set ~code:"CLOG-E2791" ~span ~label:"fact" names
+    [ "claim_tag"; "refund_tag" ]
 
 let fragment_failure span label fragment_error =
   error "CLOG-E2795" span

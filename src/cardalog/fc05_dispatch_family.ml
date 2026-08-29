@@ -255,6 +255,22 @@ type claim_legs = {
   datum_goal : Checked.goal;
 }
 
+(** Canonical logical binders must be pairwise distinct except the explicit
+    repeated ties already checked (alpha-renaming allowed). Extra aliases are
+    Horn equalities the specialized residual ignores. *)
+let require_distinct_binders ~code ~span ~label names =
+  let rec has_dup = function
+    | [] | [ _ ] -> false
+    | x :: xs -> List.mem x xs || has_dup xs
+  in
+  if has_dup names then
+    error code span
+      (Printf.sprintf
+         "FC05 dispatch port: %s introduces illicit variable aliases; each \
+          canonical binder must be distinct except the explicit repeated ties"
+         label)
+  else Ok ()
+
 let validate_claim_rule (rule : Checked.rule) =
   let head_paid_lower () =
     match rule.head.predicate, rule.head.arguments with
@@ -313,32 +329,66 @@ let validate_claim_rule (rule : Checked.rule) =
               left = deadline_left;
               right = deadline_right;
               _;
-            } )
-        when term_var selection_term <> None
-             && term_var ben_term <> None
-             && term_var cust_term <> None
-             && term_var deadline_term <> None
-             && term_var minimum_term <> None
-             && term_var ben_term = term_var signer_term
-             && term_var ben_term = term_var out_ben_term
-             && term_var out_amount_term = term_var value
-             && term_var result = Some paid_var
-             && term_var payout_left = Some paid_var
-             && term_var payout_right = term_var minimum_term
-             && term_var lower_term = Some lower_var
-             && term_var deadline_left = Some lower_var
-             && term_var deadline_right = term_var deadline_term
-             && aggregate.atom.predicate = "tx_output" ->
-          Ok
-            {
-              claim_rule = rule;
-              signer_goal = signer;
-              aggregate_goal = aggregate;
-              payout_comparison = payout;
-              validity_goal = validity;
-              validity_comparison = deadline;
-              datum_goal = datum;
-            }
+            } ) -> (
+          match
+            ( term_var selection_term,
+              term_var ben_term,
+              term_var cust_term,
+              term_var deadline_term,
+              term_var minimum_term,
+              term_var out_amount_term,
+              term_var value,
+              term_var result,
+              term_var signer_term,
+              term_var out_ben_term,
+              term_var payout_left,
+              term_var payout_right,
+              term_var lower_term,
+              term_var deadline_left,
+              term_var deadline_right )
+          with
+          | ( Some action,
+              Some ben,
+              Some cust,
+              Some deadline_v,
+              Some minimum,
+              Some amount,
+              Some value_v,
+              Some result_v,
+              Some signer_v,
+              Some out_ben,
+              Some payout_l,
+              Some payout_r,
+              Some lower_t,
+              Some deadline_l,
+              Some deadline_r )
+            when ben = signer_v && ben = out_ben && amount = value_v
+                 && result_v = paid_var && payout_l = paid_var
+                 && payout_r = minimum && lower_t = lower_var
+                 && deadline_l = lower_var && deadline_r = deadline_v
+                 && aggregate.atom.predicate = "tx_output" -> (
+              let* () =
+                require_distinct_binders ~code:"CLOG-E2772" ~span:rule.span
+                  ~label:"fc05_claim"
+                  [ action; ben; cust; deadline_v; minimum; amount; paid_var;
+                    lower_var ]
+              in
+              Ok
+                {
+                  claim_rule = rule;
+                  signer_goal = signer;
+                  aggregate_goal = aggregate;
+                  payout_comparison = payout;
+                  validity_goal = validity;
+                  validity_comparison = deadline;
+                  datum_goal = datum;
+                })
+          | _ ->
+              error "CLOG-E2772" rule.span
+                "FC05 dispatch port: the fc05_claim rule does not match the \
+                 Constr family shape (selected_claim/1, vault_datum/4, \
+                 tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), \
+                 Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline)")
       | _ ->
           error "CLOG-E2772" rule.span
             "FC05 dispatch port: the fc05_claim rule does not match the Constr \
@@ -380,11 +430,34 @@ let validate_cancel_rule (rule : Checked.rule) =
           datum.atom.arguments,
           signer.atom.arguments )
       with
-      | [ selection_term ], [ _ben; cust_term; _deadline; _minimum ], [ signer_term ]
-        when term_var selection_term <> None
-             && term_var cust_term = Some head_var
-             && term_var signer_term = Some head_var ->
-          Ok (rule, signer, datum)
+      | [ selection_term ], [ ben_term; cust_term; deadline_term; minimum_term ],
+        [ signer_term ] -> (
+          match
+            ( term_var selection_term,
+              term_var ben_term,
+              term_var cust_term,
+              term_var deadline_term,
+              term_var minimum_term,
+              term_var signer_term )
+          with
+          | ( Some action,
+              Some ben,
+              Some cust,
+              Some deadline_v,
+              Some minimum,
+              Some signer_v )
+            when cust = head_var && signer_v = head_var -> (
+              let* () =
+                require_distinct_binders ~code:"CLOG-E2772" ~span:rule.span
+                  ~label:"fc05_cancel"
+                  [ action; ben; cust; deadline_v; minimum ]
+              in
+              Ok (rule, signer, datum))
+          | _ ->
+              error "CLOG-E2772" rule.span
+                "FC05 dispatch port: the fc05_cancel rule must use one \
+                 selection variable and the same custodian variable in \
+                 vault_datum field 1, the head, and tx_signatory")
       | _ ->
           error "CLOG-E2772" rule.span
             "FC05 dispatch port: the fc05_cancel rule must use one selection \
@@ -401,17 +474,12 @@ let exact_name_set ~code ~span ~label found expected =
   else
     error code span
       (Printf.sprintf
-         "FC05 dispatch port: the family shape states exactly the %s %s \
-          (found: %s)"
-         label
-         (String.concat ", " expected)
+         "FC05 dispatch port: unexpected %s set (found: %s)" label
          (String.concat ", " found))
 
 let validate_rule_set program span =
   let names = List.map (fun (r : Checked.rule) -> head_name r) (rules program) in
-  exact_name_set ~code:"CLOG-E2772" ~span
-    ~label:"four rules selected_claim, selected_cancel, fc05_claim, fc05_cancel"
-    names
+  exact_name_set ~code:"CLOG-E2772" ~span ~label:"rule" names
     [ "selected_claim"; "selected_cancel"; "fc05_claim"; "fc05_cancel" ]
 
 let validate_fact_set program span =
@@ -423,8 +491,8 @@ let validate_fact_set program span =
         | Checked.Predicate _ | Checked.Rule _ | Checked.Query _ -> None)
       program
   in
-  exact_name_set ~code:"CLOG-E2771" ~span
-    ~label:"two facts claim_tag, cancel_tag" names [ "claim_tag"; "cancel_tag" ]
+  exact_name_set ~code:"CLOG-E2771" ~span ~label:"fact" names
+    [ "claim_tag"; "cancel_tag" ]
 
 let fragment_failure span label fragment_error =
   error "CLOG-E2775" span

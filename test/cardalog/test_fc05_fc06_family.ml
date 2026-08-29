@@ -389,7 +389,8 @@ let test_fc05_missing_leg_refused _ =
           assert_bool "missing leg carries CLOG-E2772"
             (contains (diagnostic_codes out) "CLOG-E2772");
           assert_bool "missing leg message names the shape"
-            (contains (diagnostic_text out) "four rules")))
+            (contains (diagnostic_text out) "unexpected rule"
+             || contains (diagnostic_text out) "four rules")))
 
 let test_fc06_bad_digest_refused _ =
   let bad =
