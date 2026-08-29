@@ -79,7 +79,7 @@ class CensusTests(unittest.TestCase):
 
     def test_credentials_and_fc06_digest_are_ledger_shaped(self):
         self.assertEqual({len(v[1]) // 2 for v in law.CREDENTIALS.values()}, {28})
-        datum = law.get(self.tree("fc06-claim-accept"), law.DATUM_PATH)
+        datum = law.get(self.tree("fc06-claim-accept"), law.V3_DATUM_PATH)
         self.assertEqual(datum[0], "c")
         fields = datum[2]
         self.assertEqual(len(fields[2][1]), 64)
@@ -204,16 +204,78 @@ class CensusTests(unittest.TestCase):
                                            law.CREDENTIALS["ben"]), 40)
 
     def test_fc06_strict_refund_boundary_and_distinct_fields(self):
-        self.assertEqual(law.evaluate("FC06", "htlc-claim", self.tree("fc06-claim-accept")),
+        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", self.tree("fc06-claim-accept")),
                          "success-unit")
-        self.assertEqual(law.evaluate("FC06", "htlc-refund", self.tree("fc06-refund-accept")),
+        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", self.tree("fc06-refund-accept")),
                          "success-unit")
         for case_id in ("fc06-refund-lower-equal", "fc06-refund-lower-minus-one"):
-            self.assertEqual(law.evaluate("FC06", "htlc-refund", self.tree(case_id)),
+            self.assertEqual(law.evaluate("FC06", "htlc-hashlock", self.tree(case_id)),
                              "validator-failure")
-        datum = law.get(self.tree("fc06-claim-accept"), law.DATUM_PATH)[2]
+        datum = law.get(self.tree("fc06-claim-accept"), law.V3_DATUM_PATH)[2]
         self.assertEqual([len(datum[i][1]) // 2 if datum[i][0] == "b" else datum[i][1]
                           for i in (0, 1, 2)], [28, 28, 32])
+
+    def test_fc06_htlc_hashlock_required_semantic_ids_unite_claim_refund(self):
+        ids = law.required_semantic_ids("FC06", "htlc-hashlock")
+        expected = {c.id for c in law.CASES if c.policy == "FC06"}
+        self.assertEqual(ids, expected)
+        self.assertIn("fc06-claim-accept", ids)
+        self.assertIn("fc06-refund-accept", ids)
+        self.assertTrue(all(c.variant == "htlc-hashlock" for c in law.CASES if c.policy == "FC06"))
+        # Legacy split variants cannot qualify: empty id sets and evaluator reject.
+        self.assertEqual(law.required_semantic_ids("FC06", "htlc-claim"), set())
+        self.assertEqual(law.required_semantic_ids("FC06", "htlc-refund"), set())
+        claim = self.tree("fc06-claim-accept")
+        refund = self.tree("fc06-refund-accept")
+        self.assertEqual(law.evaluate("FC06", "htlc-claim", claim), "validator-failure")
+        self.assertEqual(law.evaluate("FC06", "htlc-refund", refund), "validator-failure")
+        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", claim), "success-unit")
+        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", refund), "success-unit")
+
+    def test_fc06_unknown_redeemer_action_rejects_without_new_case(self):
+        mutant = law.clone(law.BASES["FC06-claim"])
+        law.put(mutant, law.REDEEMER, law.C(9))
+        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", mutant), "validator-failure")
+        law.put(mutant, law.REDEEMER, law.C(0, law.B(law.PREIMAGE), law.I(1)))
+        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", mutant), "validator-failure")
+
+    def test_fc05_fc06_canonical_v3_scriptcontext_pins(self):
+        nothing = law.maybe_nothing()
+        for base_name in ("FC05-claim", "FC05-cancel", "FC06-claim", "FC06-refund"):
+            with self.subTest(base=base_name):
+                raw = law.BASES[base_name]
+                tx, _redeemer, script = law.parse_context(raw)
+                tx_fields = law.expect_constr(tx, 0, 16)
+                lower_b, upper_b = law.expect_constr(tx_fields[7], 0, 2)
+                self.assertEqual(law.expect_constr(lower_b, 0, 2)[1], law.C(1))
+                self.assertEqual(law.expect_constr(upper_b, 0, 2)[1], law.C(0))
+                self.assertEqual(tx_fields[14], nothing)
+                self.assertEqual(tx_fields[15], nothing)
+                for out in law.expect_list(tx_fields[2]):
+                    fields = law.expect_constr(out, 0, 4)
+                    self.assertEqual(fields[2], law.no_output_datum())
+                    self.assertEqual(fields[3], nothing)
+                fields = law.expect_constr(script, 1, 2)
+                law.expect_constr(fields[0], 0, 2)
+                maybe = fields[1]
+                self.assertEqual(maybe[0:2], ["c", 0])  # Maybe Just
+                self.assertEqual(len(maybe[2]), 1)
+                self.assertEqual(law.get(raw, law.V3_DATUM_PATH)[0], "c")
+        # Unrelated policies keep legacy teaching ScriptContext inputs.
+        legacy = law.BASES["FC00"]
+        _tx, _r, script = law.parse_context(legacy)
+        second = law.expect_constr(script, 1, 2)[1]
+        self.assertEqual(second[1], 0)
+        self.assertEqual(len(second[2]), 4)  # TxOut-shaped teaching field
+        self.assertEqual(law.VECTOR_SCHEMA["script_context"]["spending"],
+                         ["Constr", 1, ["TxOutRef", "TxOut"]])
+        self.assertEqual(
+            law.VECTOR_SCHEMA["canonical_fc05_fc06_script_context"]["spending"],
+            ["Constr", 1, ["TxOutRef", "Maybe Datum"]])
+        self.assertEqual(law.VECTOR_SCHEMA["selectors"]["datum"], law.DATUM_PATH)
+        self.assertEqual(
+            law.VECTOR_SCHEMA["canonical_fc05_fc06_selectors"]["datum"],
+            law.V3_DATUM_PATH)
 
     def test_fc07_unused_fields_do_not_change_result(self):
         for case_id in ("fc07-accept", "fc07-wrong-redeemer",
