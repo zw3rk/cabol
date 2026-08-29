@@ -197,6 +197,13 @@ let signature_for (environment : signature StringMap.t)
   let* () = reserved_aggregate_error predicate.span predicate.node in
   match StringMap.find_opt predicate.node environment with
   | Some signature -> Ok signature
+  | None when Nongoal.is_dynamic_database_name predicate.node ->
+      Error
+        (make_error Nongoal.dynamic_database predicate.span
+           (Nongoal.dynamic_database_message predicate.node))
+  | None when Nongoal.is_meta_call_name predicate.node ->
+      Error
+        (make_error Nongoal.meta_call predicate.span Nongoal.meta_call_message)
   | None ->
       Error
         (make_error "CLOG-E2001" predicate.span

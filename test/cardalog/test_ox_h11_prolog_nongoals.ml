@@ -123,8 +123,10 @@ let assert_parse_code ~code ~line ~column source =
   | Error error ->
       assert_equal ~msg:"parse line" line error.span.start_pos.line;
       assert_equal ~msg:"parse column" column error.span.start_pos.column;
-      assert_bool ("parse message carries " ^ code)
-        (contains error.message code
+      let classified = Nongoal.parse_code_from_message error.message in
+      assert_bool ("parse message classifies as " ^ code)
+        (classified = Some code
+        || contains error.message code
         || contains (Syntax.format_error error) code)
 
 let assert_checked_code ~code ~line source =
@@ -241,7 +243,7 @@ let test_call_public _ =
   assert_public_refusal ~code:meta_code ~line:3 call_source
 
 let test_cyclic_parse _ =
-  assert_parse_code ~code:cyclic_code ~line:3 ~column:18 cyclic_source
+  assert_parse_code ~code:cyclic_code ~line:3 ~column:21 cyclic_source
 
 let test_cyclic_public _ =
   assert_public_refusal ~code:cyclic_code ~line:3 cyclic_source

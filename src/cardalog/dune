@@ -6,7 +6,7 @@
  (name cabol_cardalog)
  (public_name cabol.cardalog)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith yojson)
- (modules cardalog_tooling cardalog checked fact_catalog planner_types planner_schedule planner_aggregate planner reference_types reference_runtime reference_aggregate cardano_relations reference_executor bounded_auth_plan bounded_auth_cps family_ports fc03_fixture_plan fc03_fixture_cps fc03_live_plan fc03_live_cps fc01_live_plan fc01_live_cps fc05_cancel_plan fc05_cancel_cps fc05_claim_plan fc05_claim_cps fc05_dispatch_plan fc05_dispatch_cps fc05_dispatch_family fc06_dispatch_family smoke facts relcore residual_sc residual_sc_surface residual_sc_narrowing surface syntax))
+ (modules cardalog_tooling cardalog checked fact_catalog planner_types planner_schedule planner_aggregate planner reference_types reference_runtime reference_aggregate cardano_relations reference_executor bounded_auth_plan bounded_auth_cps family_ports fc03_fixture_plan fc03_fixture_cps fc03_live_plan fc03_live_cps fc01_live_plan fc01_live_cps fc05_cancel_plan fc05_cancel_cps fc05_claim_plan fc05_claim_cps fc05_dispatch_plan fc05_dispatch_cps fc05_dispatch_family fc06_dispatch_family smoke facts relcore residual_sc residual_sc_surface residual_sc_narrowing surface syntax nongoal))
 
 ; W14 CLOG-6 — CardaLog CLI: explain (host tree) / compile (residual) / version.
 (executable

@@ -925,12 +925,16 @@ let bounded_parse_error (parse_error : Syntax.parse_error) =
     fragment_length = 0 || search 0
   in
   let code =
-    if message = "duplicate predicate declaration `tx_signatory`" then "CLOG-LC2-E-SIGNATORY"
-    else if starts_with "predicate " message
-         && contains " has arity " message
-         && contains ", conflicting with previously observed arity " message
-    then "CLOG-E2002"
-    else "CLOG-LC2-E-PARSE"
+    match Nongoal.parse_code_from_message message with
+    | Some code -> code
+    | None ->
+        if message = "duplicate predicate declaration `tx_signatory`" then
+          "CLOG-LC2-E-SIGNATORY"
+        else if starts_with "predicate " message
+             && contains " has arity " message
+             && contains ", conflicting with previously observed arity " message
+        then "CLOG-E2002"
+        else "CLOG-LC2-E-PARSE"
   in
   Printf.sprintf "%s: %s: %s" code (Syntax.string_of_span parse_error.span) message
 
@@ -1344,10 +1348,17 @@ let compile_bounded_auth ~input_file =
       else
         match prepare_bounded_auth ~input_file with
         | Ok prepared -> compile_artifact_of_prepared prepared
-        | Error _ -> (
-            match compile_surface ~input_file source with
-            | Ok artifact -> Ok artifact
-            | Error message -> Error message)
+        | Error prepare_message -> (
+            (* OX-H11 Prolog refusals are authoritative: do not fall through to
+               Surface/Family_ports and replace CLOG-E281x with a different
+               boundary. Other prepare failures (e.g. LC2 shape) may still
+               attempt the surface/family-port compile path. *)
+            match Nongoal.parse_code_from_message prepare_message with
+            | Some _ -> Error prepare_message
+            | None -> (
+                match compile_surface ~input_file source with
+                | Ok artifact -> Ok artifact
+                | Error message -> Error message))
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an

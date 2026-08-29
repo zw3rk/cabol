@@ -74,13 +74,16 @@ let contains fragment value =
 
 let parse_error_result (parse_error : Syntax.parse_error) =
   let message = parse_error.message in
-  if String.equal message "duplicate predicate declaration `tx_signatory`" then
-    error "CLOG-LC2-E-SIGNATORY" parse_error.span parse_error.message
-  else if starts_with "predicate `" message
-       && contains " has arity " message
-       && contains ", conflicting with previously observed arity " message then
-    error "CLOG-E2002" parse_error.span parse_error.message
-  else error "CLOG-LC2-E-PARSE" parse_error.span parse_error.message
+  match Nongoal.parse_code_from_message message with
+  | Some code -> error code parse_error.span message
+  | None ->
+      if String.equal message "duplicate predicate declaration `tx_signatory`" then
+        error "CLOG-LC2-E-SIGNATORY" parse_error.span parse_error.message
+      else if starts_with "predicate `" message
+           && contains " has arity " message
+           && contains ", conflicting with previously observed arity " message then
+        error "CLOG-E2002" parse_error.span parse_error.message
+      else error "CLOG-LC2-E-PARSE" parse_error.span parse_error.message
 
 let ( let* ) r f = match r with Ok x -> f x | Error _ as e -> e
 
@@ -309,6 +312,40 @@ let build_authoritative ~filename source : (candidate, error) result =
     match Checked.check_declarative_program syntax with
     | Ok program -> Ok program
     | Error check_error -> Error (convert_checked check_error)
+  in
+  (* OX-H11: for typed Horn that is not a bounded-auth attempt (no
+     tx_signatory), refuse positive recursion before later LC2 shape noise.
+     Auth-shaped programs keep the more specific LC2 diagnostics. *)
+  let* () =
+    match
+      List.find_opt
+        (fun (declaration : Checked.declaration) ->
+          String.equal declaration.name "tx_signatory")
+        (declarations checked)
+    with
+    | Some _ -> Ok ()
+    | None -> (
+        let bounds =
+          List.map
+            (fun (declaration : Checked.declaration) ->
+              { Planner.predicate = declaration.name; maximum = Z.of_int 8 })
+            (declarations checked)
+        in
+        match Planner.analyze ~bounds checked with
+        | Error _ -> Ok ()
+        | Ok plan -> (
+            match
+              List.find_opt
+                (fun (predicate : Planner.predicate_plan) ->
+                  match predicate.recursion with
+                  | Planner.Positive_recursion_deferred -> true
+                  | Planner.Acyclic -> false)
+                plan.predicates
+            with
+            | None -> Ok ()
+            | Some predicate ->
+                error Nongoal.unbounded_recursion predicate.declaration_span
+                  (Nongoal.unbounded_recursion_message predicate.name)))
   in
   let* () =
     if queries checked = [] then Ok ()
