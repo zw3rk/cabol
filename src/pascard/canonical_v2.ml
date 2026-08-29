@@ -105,9 +105,20 @@ let pretty (program : S.v2_program) =
   let const_lines =
     List.map
       (fun (decl : S.v2_const_decl) ->
-        Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
-          (type_ref_name decl.S.typ)
-          (String.concat ", " (List.map expr_text decl.S.elements)))
+        match decl.S.init with
+        | S.Set_members elements ->
+            Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
+              (type_ref_name decl.S.typ)
+              (String.concat ", " (List.map expr_text elements))
+        | S.Scalar_value value ->
+            let initializer_text =
+              match value with
+              | S.String_literal { value; _ } ->
+                  Printf.sprintf "\"%s\"" value
+              | _ -> expr_text value
+            in
+            Printf.sprintf "const %s: %s = %s;" decl.S.name.S.spelling
+              (type_ref_name decl.S.typ) initializer_text)
       program.S.constants
   in
   let rec statement_lines indent = function

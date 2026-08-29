@@ -130,6 +130,14 @@ type set_value = {
   span : Surface_ast.span;
 }
 
+(** Declared [const name: PaymentKeyHash = "…56-hex…"] — [value] is the decoded
+    28-byte PaymentKeyHash, not the source hex spelling. *)
+type pkh_constant = {
+  name : string;
+  value : string;
+  span : Surface_ast.span;
+}
+
 type bytes_operand =
   | Bytes_lit of string
   | Bytes_datum of string
@@ -221,6 +229,7 @@ type v2_program = {
   purpose : Cabol_kernel.Script_context.purpose option;
   sets : bounded_set list;
   constants : set_value list;
+  pkh_constants : pkh_constant list;
   actions : v2_action list;
   body : v2_statement list;
   span : Surface_ast.span;

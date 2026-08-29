@@ -162,10 +162,14 @@ type v2_set_decl = {
   span : span;
 }
 
+type v2_const_init =
+  | Set_members of expr list
+  | Scalar_value of expr
+
 type v2_const_decl = {
   name : ident;
   typ : type_ref;
-  elements : expr list;
+  init : v2_const_init;
   span : span;
 }
 

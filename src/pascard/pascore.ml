@@ -217,6 +217,14 @@ type set_value = {
   span : Surface_ast.span;
 }
 
+(** Declared [const name: PaymentKeyHash = "…56-hex…"] — [value] is the decoded
+    28-byte PaymentKeyHash, not the source hex spelling. *)
+type pkh_constant = {
+  name : string;
+  value : string;
+  span : Surface_ast.span;
+}
+
 (** Literal vs datum-field operand. Field spellings are provenance only;
     family residuals bind ABI indices from predicate roles, not names. *)
 type bytes_operand =
@@ -319,6 +327,7 @@ type v2_program = {
   purpose : Cabol_kernel.Script_context.purpose option;
   sets : bounded_set list;
   constants : set_value list;
+  pkh_constants : pkh_constant list;
   actions : v2_action list;
   body : v2_statement list;
   span : Surface_ast.span;
@@ -340,6 +349,11 @@ let rec equal_v2_semantic a b =
          String.equal a.name b.name && a.typ.spelling = b.typ.spelling
          && a.elements = b.elements)
        a.constants b.constants
+  && List.length a.pkh_constants = List.length b.pkh_constants
+  && List.for_all2
+       (fun (a : pkh_constant) (b : pkh_constant) ->
+         String.equal a.name b.name && String.equal a.value b.value)
+       a.pkh_constants b.pkh_constants
   && List.length a.actions = List.length b.actions
   && List.for_all2
        (fun (a : v2_action) (b : v2_action) ->

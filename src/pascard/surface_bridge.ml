@@ -133,10 +133,16 @@ let v2_scalar_type name =
   | _ -> None
 
 let v2_type_ref ~filename cursor =
-  let* ident, rest = v2_take_ident ~filename ~what:"a type name" cursor in
-  Ok ((match v2_scalar_type ident.S.spelling with
-       | Some scalar -> S.Scalar scalar
-       | None -> S.Named ident), rest)
+  match cursor with
+  | { token = Parser.INTEGER_KW; _ } :: rest -> Ok (S.Scalar S.Integer, rest)
+  | { token = Parser.BOOLEAN_KW; _ } :: rest -> Ok (S.Scalar S.Boolean, rest)
+  | _ ->
+      let* ident, rest = v2_take_ident ~filename ~what:"a type name" cursor in
+      Ok
+        ( (match v2_scalar_type ident.S.spelling with
+           | Some scalar -> S.Scalar scalar
+           | None -> S.Named ident),
+          rest )
 
 let v2_signed_integer ~filename cursor =
   match cursor with
@@ -358,24 +364,74 @@ let v2_parse_const ~filename cursor const_token =
   let* _, cursor = v2_take ~filename ~what:"':'" (fun t -> t.token = Parser.COLON) cursor in
   let* typ, cursor = v2_type_ref ~filename cursor in
   let* _, cursor = v2_take ~filename ~what:"'='" (fun t -> t.token = Parser.EQ) cursor in
-  let* set_word, cursor = v2_take_ident ~filename ~what:"set" cursor in
-  if not (String.equal (String.lowercase_ascii set_word.S.spelling) "set") then
-    Error (v2_error ~code:"PASC-P5-E010" set_word.S.span "expected set initializer")
-  else
-    let* _, cursor = v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
-    let rec elements acc cursor =
-      match cursor with
-      | { token = Parser.RPAREN; _ } :: _ -> Ok (List.rev acc, cursor)
+  match typ with
+  | S.Scalar S.PaymentKeyHash -> (
+      let* value, cursor = v2_atom ~filename cursor in
+      match value with
+      | S.String_literal _ ->
+          let* semi, cursor =
+            v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI)
+              cursor
+          in
+          Ok
+            ( { S.name; typ; init = S.Scalar_value value;
+                span = v2_span const_token semi },
+              cursor )
       | _ ->
-          let* element, cursor = v2_atom ~filename cursor in
-          (match cursor with
-           | { token = Parser.COMMA; _ } :: rest -> elements (element :: acc) rest
-           | _ -> Ok (List.rev (element :: acc), cursor))
-    in
-    let* elements, cursor = elements [] cursor in
-    let* _, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
-    let* semi, cursor = v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor in
-    Ok ({ S.name; typ; elements; span = v2_span const_token semi }, cursor)
+          Error
+            (v2_error ~code:"PASC-P5-E005" (S.span_of_expr value)
+               "PaymentKeyHash constant requires a quoted 56-hex literal"))
+  | S.Scalar _ -> (
+      match cursor with
+      | token :: _ ->
+          Error
+            (v2_error ~code:"PASC-P5-E004" token.span
+               (Printf.sprintf
+                  "constant type %s is not PaymentKeyHash or a bounded set"
+                  (match typ with
+                   | S.Scalar s ->
+                       (match s with
+                        | S.Integer -> "Integer"
+                        | S.Boolean -> "Boolean"
+                        | S.PaymentKeyHash -> "PaymentKeyHash"
+                        | S.Lovelace -> "Lovelace"
+                        | S.PosixTime -> "PosixTime"
+                        | S.ScriptContext -> "ScriptContext")
+                   | S.Named n -> n.S.spelling)))
+      | [] ->
+          Error
+            (v2_error ~code:"PASC-P5-E004" (v2_eof_span ~filename)
+               "constant type is not PaymentKeyHash or a bounded set"))
+  | S.Named _ ->
+      let* set_word, cursor = v2_take_ident ~filename ~what:"set" cursor in
+      if not (String.equal (String.lowercase_ascii set_word.S.spelling) "set")
+      then
+        Error (v2_error ~code:"PASC-P5-E010" set_word.S.span "expected set initializer")
+      else
+        let* _, cursor =
+          v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+        in
+        let rec elements acc cursor =
+          match cursor with
+          | { token = Parser.RPAREN; _ } :: _ -> Ok (List.rev acc, cursor)
+          | _ ->
+              let* element, cursor = v2_atom ~filename cursor in
+              match cursor with
+              | { token = Parser.COMMA; _ } :: rest ->
+                  elements (element :: acc) rest
+              | _ -> Ok (List.rev (element :: acc), cursor)
+        in
+        let* elements, cursor = elements [] cursor in
+        let* _, cursor =
+          v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+        in
+        let* semi, cursor =
+          v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor
+        in
+        Ok
+          ( { S.name; typ; init = S.Set_members elements;
+              span = v2_span const_token semi },
+            cursor )
 
 let v2_case_projection ~filename cursor =
   match cursor with
