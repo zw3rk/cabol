@@ -10,9 +10,12 @@
 open OUnit2
 
 module V2 = Cabol_pascard.Canonical_v2
+module P = Cabol_pascard.Pascore
+module S = Cabol_pascard.Surface_ast
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Fx = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
 
 let ben_hex =
   "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
@@ -222,11 +225,23 @@ let test_unused_scalar_const_route_invariant _ =
     bare.Arts.uplc_text unused.Arts.uplc_text;
   assert_equal ~msg:"unused scalar must not change compact UPLC"
     bare.Arts.uplc_compact_text unused.Arts.uplc_compact_text;
-  assert_equal ~msg:"unused scalar must not change source map"
-    bare.Arts.source_map_v3 unused.Arts.source_map_v3;
+  assert_equal ~msg:"unused scalar must pin residual mode"
+    bare.Arts.residual_mode unused.Arts.residual_mode;
+  assert_equal ~msg:"unused scalar residual mode is Residual"
+    (Some Arts.Residual) unused.Arts.residual_mode;
+  (* Accept-all teaching route does not emit a source map — do not treat
+     None=None as map evidence (see FC03 unused pin below). *)
+  assert_equal ~msg:"accept-all route does not promise a source map" None
+    bare.Arts.source_map_v3;
+  assert_equal ~msg:"unused accept-all still has no source map" None
+    unused.Arts.source_map_v3;
   assert_bool "bare accept still succeeds"
     (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data unused (spending ~signatories:[])))
+       (Eval.evaluate_validator_with_data unused (spending ~signatories:[])));
+  let malformed = U.I Z.zero in
+  assert_equal ~msg:"unused must not change malformed-context outcome"
+    (Eval.is_unit_success (Eval.evaluate_validator_with_data bare malformed))
+    (Eval.is_unit_success (Eval.evaluate_validator_with_data unused malformed))
 
 (** Residual (approval-gated): undeclared bare atoms remain teaching
     PaymentKeyHash literals. Not full lexical-binding closure. *)
@@ -403,6 +418,200 @@ end.|}
   in
   ignore (assert_compile_ok "bounded-set const" src)
 
+(** Review-repair: FC05 Claim/Cancel PKH operands must accept resolved scalar
+    constants (decoded 28-byte values), not reject them via valid_identifier. *)
+let fc05_scalar_source =
+  Printf.sprintf
+    {|program VaultClaimCancelV2;
+params Context
+type RecoveryAction = (Claim, Cancel);
+const ben: PaymentKeyHash = "%s";
+const cust: PaymentKeyHash = "%s";
+begin
+  case Context.Redeemer of
+  Claim: begin
+    require Context.Tx.SignedBy(ben);
+    require Context.Validity.StartsAtOrAfter(1000);
+    require Context.Tx.ValuePaidToAtLeast(ben, 1);
+    accept
+  end;
+  Cancel: begin
+    require Context.Tx.SignedBy(cust);
+    accept
+  end
+  end
+end.|}
+    ben_hex
+    "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let test_fc05_scalar_const_claim_cancel_operands _ =
+  let arts = assert_compile_ok "FC05 scalar PKH operands" fc05_scalar_source in
+  assert_equal ~msg:"FC05 scalar residual mode" (Some Arts.Residual)
+    arts.Arts.residual_mode;
+  match arts.Arts.source_map_v3 with
+  | None -> assert_failure "FC05 residual route must emit a real source map"
+  | Some map -> assert_bool "FC05 source map non-empty" (String.length map > 0)
+
+(** Review-repair: set(ben) must resolve the scalar like set("<hex>"). *)
+let test_set_member_scalar_matches_quoted_hex _ =
+  let set_ben =
+    Printf.sprintf
+      {|program StillSet;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 1;
+const ben: PaymentKeyHash = "%s";
+const Authorizers: AuthorizerSet = set(ben);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 1;
+  accept
+end.|}
+      ben_hex
+  in
+  let set_hex =
+    Printf.sprintf
+      {|program StillSet;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 1;
+const Authorizers: AuthorizerSet = set("%s");
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 1;
+  accept
+end.|}
+      ben_hex
+  in
+  (match V2.parse ~filename:"set-ben.pascard" set_ben with
+   | Error error ->
+       assert_failure
+         ("set(ben) parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
+   | Ok parsed -> (
+       match parsed.V2.typed.P.constants with
+       | [ set_value ] ->
+           assert_equal ~msg:"set(ben) member length is decoded PKH"
+             28
+             (String.length (List.hd set_value.P.elements));
+           assert_bool "set(ben) member is not the teaching spelling"
+             (List.hd set_value.P.elements <> "ben")
+       | _ -> assert_failure "expected one bounded-set constant"));
+  let a = assert_compile_ok "set(ben)" set_ben in
+  let b = assert_compile_ok "set(quoted hex)" set_hex in
+  assert_equal ~msg:"set(ben) matches set(hex) pretty UPLC" a.Arts.uplc_text
+    b.Arts.uplc_text;
+  let ben = Bytes.to_string ben_bytes in
+  assert_bool "set(ben) accepts configured member"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data a (spending ~signatories:[ ben ])));
+  assert_bool "set(ben) rejects missing member"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data a (spending ~signatories:[])))
+
+(** Review-repair: typed Bytes_lit must carry the scalar reference/use span.
+    Current core stores value only — this characterization fails until the
+    use span is preserved (not the enclosing predicate span). *)
+let test_scalar_reference_use_span_in_typed_core _ =
+  match V2.parse ~filename:"scalar-span.pascard" valid_source with
+  | Error error ->
+      assert_failure
+        ("parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
+  | Ok parsed -> (
+      match parsed.V2.typed.P.body with
+      | P.V2_require (P.V2_signed_by { signer; span = pred_span; _ }, _) :: _ -> (
+          match signer with
+          | P.Bytes_lit value ->
+              assert_equal ~msg:"resolved value length" 28 (String.length value);
+              assert_bool "predicate span starts at require"
+                (pred_span.S.start_pos.column = 3);
+              assert_failure
+                "Bytes_lit must carry the scalar reference use span \
+                 (ben token), not only the enclosing predicate span"
+          | P.Bytes_datum _ ->
+              assert_failure "expected Bytes_lit for scalar SignedBy(ben)")
+      | _ -> assert_failure "expected SignedBy require shape")
+
+(** Review-repair: public duplicate diagnostic keeps related declaration note. *)
+let test_duplicate_scalar_const_public_related_note _ =
+  let src =
+    Printf.sprintf
+      {|program DupScalar;
+params Context
+const ben: PaymentKeyHash = "%s";
+const ben: PaymentKeyHash = "%s";
+begin
+  require Context.Tx.SignedBy(ben);
+  accept
+end.|}
+      ben_hex ben_hex
+  in
+  let out = Cabol_pascard.Pascard.compile_source src in
+  assert_equal ~msg:"duplicate: no artifacts" None
+    out.Cabol_backend.Compile.artifacts;
+  let matching =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
+        && String.equal d.Cabol_backend.Diagnostic.code "PASC-P5-E001")
+      out.Cabol_backend.Compile.diagnostics
+  in
+  match matching with
+  | [] -> assert_failure "missing PASC-P5-E001"
+  | diag :: _ ->
+      (match diag.Cabol_backend.Diagnostic.primary with
+       | None -> assert_failure "duplicate missing primary"
+       | Some loc ->
+           assert_equal ~msg:"duplicate primary line" 4 loc.line_start);
+      assert_bool "duplicate carries related declaration note"
+        (List.exists
+           (fun note ->
+             contains note "related"
+             && (contains note ":3:" || contains note "line 3"))
+           diag.Cabol_backend.Diagnostic.notes)
+
+(** Review-repair: unused const on a map-emitting residual route. *)
+let test_unused_scalar_on_fc03_map_route_invariant _ =
+  let base =
+    {|program CanonicalThresholdV2;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+
+const Authorizers: AuthorizerSet = set("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3", "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15", "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb");
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
+  accept
+end.|}
+  in
+  let with_unused =
+    Printf.sprintf
+      {|program CanonicalThresholdV2;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const unused: PaymentKeyHash = "%s";
+const Authorizers: AuthorizerSet = set("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3", "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15", "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb");
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
+  accept
+end.|}
+      ben_hex
+  in
+  let a = assert_compile_ok "FC03 base" base in
+  let b = assert_compile_ok "FC03 + unused scalar" with_unused in
+  assert_equal ~msg:"FC03 unused pins residual mode" a.Arts.residual_mode
+    b.Arts.residual_mode;
+  assert_equal ~msg:"FC03 residual mode" (Some Arts.Residual)
+    a.Arts.residual_mode;
+  assert_equal ~msg:"FC03 unused preserves pretty UPLC" a.Arts.uplc_text
+    b.Arts.uplc_text;
+  (match a.Arts.source_map_v3, b.Arts.source_map_v3 with
+   | None, _ | _, None ->
+       assert_failure "FC03 residual route must emit a real source map"
+   | Some sa, Some sb ->
+       assert_bool "FC03 base map non-empty" (String.length sa > 0);
+       assert_equal ~msg:"FC03 unused preserves source map" sa sb);
+  let malformed = U.I Z.zero in
+  assert_bool "FC03 rejects malformed context"
+    (Eval.is_failure (Eval.evaluate_validator_with_data a malformed));
+  assert_equal ~msg:"FC03 unused preserves malformed-context rejection"
+    (Eval.is_failure (Eval.evaluate_validator_with_data a malformed))
+    (Eval.is_failure (Eval.evaluate_validator_with_data b malformed))
+
 let suite =
   "pascard-scalar-pkh-const"
   >::: [
@@ -434,6 +643,16 @@ let suite =
          "malformed hex nonhex at literal"
          >:: test_malformed_hex_nonhex_at_literal;
          "bounded-set const unchanged" >:: test_bounded_set_const_unchanged;
+         "FC05 scalar const Claim/Cancel operands"
+         >:: test_fc05_scalar_const_claim_cancel_operands;
+         "set(ben) matches set(quoted hex)"
+         >:: test_set_member_scalar_matches_quoted_hex;
+         "scalar reference use span in typed core"
+         >:: test_scalar_reference_use_span_in_typed_core;
+         "duplicate scalar public related note"
+         >:: test_duplicate_scalar_const_public_related_note;
+         "unused scalar on FC03 map route invariant"
+         >:: test_unused_scalar_on_fc03_map_route_invariant;
        ]
 
 let () = run_test_tt_main suite
