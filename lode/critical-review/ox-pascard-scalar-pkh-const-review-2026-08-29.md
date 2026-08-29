@@ -145,3 +145,47 @@ Verification:
 - `git diff --check 099370c02..0a1554534` and full-range check — exit 0.
 - ACL and trailer scans — clean.
 - `git status --porcelain=v1` — empty.
+
+---
+
+## Aggregate-map repair review of `966dc018c..7b009c4c1`
+
+**Reviewer:** fresh read-only GPT-5.6-sol xhigh agent
+**Verdict:** **REJECT**
+
+The response below is preserved verbatim.
+
+---
+
+REJECT.
+
+Material blockers:
+
+- HIGH — `7b009c4c1` introduces an unapproved source-breaking public API change. [`Surface_ast.Set_members`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/surface_ast.mli:173) changed from `expr list` to `expr list * span`. Existing constructor calls and patterns no longer compile. `Surface_ast` belongs to the public `cabol.pascard` library at [`dune:9`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/dune:9), and `Canonical_v2.parse` exposes it at [`pascard.mli:18`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/pascard.mli:18). The work order authorizes an additive scalar binding, not this breaking surface-AST change. Project rules require explicit user approval for breaking changes.
+
+  A non-breaking design exists: keep `Set_members of expr list`. Have the bridge retain the exact `set(...)` span in private parse metadata, then pass that sidecar through a new additive resolver entry point into `Pascore.set_value.span`. Keep the existing public bridge/resolver functions unchanged.
+
+- MEDIUM — the latest history does not provide a valid RED for the chosen aggregate-map contract. `e1efcc7d4` asserted one `fc03.membership` site at every member token. `7b009c4c1`, labeled GREEN, rewrote that failing test to expect one aggregate `set(...)` site. Aggregate semantics are permitted by the work order and match the production lowering at [`canonical_v2.ml:997`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/src/pascard/canonical_v2.ml:997), but changing the contract test inside GREEN loses the red→green proof. A separate test-only corrected RED was required. It should expect the aggregate site while still failing against `0a1554534`.
+
+- MEDIUM — the revised aggregate-map regression is weak and still makes false per-member claims. At [`test_scalar_pkh_const.ml:708`](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:708), the test first proves `set_expr_span.column < first.column`. Its later “must not collapse” assertion at [line 715](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:715) requires those columns to be equal inside a conjunction, so it passes regardless of whether a first-member mapping also exists. The function and suite names still say “maps all member tokens” at [line 618](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:618) and [line 1094](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:1094). The one-member test has the same stale “maps member token” name at [line 970](/Users/angerman/Projects/zw3rk/cabol-pascard-ox-scalar-const/test/pascard/test_scalar_pkh_const.ml:970).
+
+  Smallest test repair: decode all mappings with the FC03 membership stable name and assert that their original-site set is exactly the aggregate `set(...)` start for both one- and three-member programs. Explicitly assert that no declaration or member-token column appears. Rename the tests accordingly.
+
+Confirmed correct:
+
+- Distinct `0x41`/`0x61` PKHs survive scalar and set typing and authorize only exact signer bytes.
+- One- and three-member FC03 lowering currently uses one honest aggregate site in production.
+- Exact negative codes, full spans, stable messages, no artifacts, formatter round-trip, rename/source sensitivity, FC01/FC05 beneficiary pins, and FC05 retained identity remain correct.
+- Mixed-case, hyphenated, underscore-prefixed, and hex-looking constant-name probes compiled; a case-only duplicate failed with `PASC-P5-E001` and the related declaration span.
+- The latest ordinary FC03 change is map-only: the lowering changes only the site span. Exact-byte normalization changes UPLC only for configurations previously collapsed by case-folding. FC05 remains pinned at fingerprint `a1eeaf891eba4b7f5a488bfae46c07a9`, pretty `221841`, compact `100935`, map `40357`.
+
+Verification:
+
+- Focused scalar: 29/29.
+- FC05/06: 9/9.
+- Threshold: 17/17.
+- Recovery vault: 22/22.
+- `timeout 1200 nix develop -c make test-pascard`: exit 0.
+- `timeout 600 nix develop -c make test-family-portfolio`: 27/27.
+- FC00/01/02/07 executable: absent.
+- Full/latest `git diff --check`, ACL, trailer scan, and worktree cleanliness: clean.

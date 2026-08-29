@@ -196,3 +196,40 @@ one new trailer-free RED commit and one trailer-free GREEN commit:
    a map-only change may change only map bytes.
 
 The next cleared review range starts at `0a1554534`.
+
+## Independent-review rejection after the aggregate-map repair
+
+A fourth fresh GPT-5.6-sol xhigh review rejected the full
+`966dc018c..7b009c4c1` range on 2026-08-29. Do not merge the branch unchanged.
+The production byte identity, aggregate map semantics, exact diagnostics, and
+all requested gates are correct, but the public API and test history are not.
+The full review is appended verbatim to
+`lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
+
+After the CardaLog H11 repair reaches a clean checkpoint, continue PasCard:
+
+1. Do not change public `Surface_ast.Set_members` from `expr list` to
+   `expr list * span` without explicit user approval. Prefer the reviewed
+   non-breaking design: keep the public constructor unchanged; retain the
+   exact `set(...)` span in private bridge metadata; pass it through a new
+   additive resolver entry point into the existing typed `set_value.span`;
+   keep existing public bridge and resolver calls source-compatible.
+2. Create a new trailer-free test-only RED commit against `7b009c4c1` that
+   states the chosen aggregate contract accurately and still fails until the
+   compatibility repair is complete. Do not rewrite the historical commit.
+3. Decode every mapping with stable name `pascard.v2.fc03.membership`. For
+   both one- and three-member programs, assert that the complete original-site
+   set is exactly the aggregate `set(...)` start. Explicitly reject the
+   declaration start and every member-token start. Remove the vacuous
+   conjunction and rename every function/suite label that still claims
+   per-member mapping.
+4. Make the compatibility implementation a separate trailer-free GREEN
+   commit. Preserve exact `0x41`/`0x61` byte identity, runtime results,
+   complete initializer diagnostics, formatter behavior, FC01/FC05 map pins,
+   and the existing UPLC/map change explanation.
+5. Rerun the focused scalar, threshold, recovery, FC05/06, full PasCard, and
+   family portfolio gates. Check installed-library source compatibility with
+   a small external client that constructs and pattern-matches
+   `Set_members of expr list`.
+
+The next cleared review range starts at `7b009c4c1`.
