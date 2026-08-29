@@ -1,6 +1,6 @@
 (* Review follow-up (red-first): semantic honesty for FC05/FC06 Constr ports.
-   Exact frozen tags 0/1; refuse miswired Horn that would still emit the
-   canonical residual; order-insensitive unique rule/fact sets.
+   Exact frozen tags 0/1; refuse miswired Horn / illicit variable aliases that
+   the specialized residual ignores; order-insensitive unique rule/fact sets.
    Env: CARDALOG_FC05_PORT / CARDALOG_FC06_PORT. *)
 
 open OUnit2
@@ -114,17 +114,18 @@ let test_fc05_wrong_output_beneficiary_refused _ =
   assert_refused ~msg:"FC05 wrong paid beneficiary" ~name:"fc05-wrong-ben.clog"
     bad
 
-let test_fc05_wrong_sum_value_refused _ =
-  (* Checked.Sum.value must equal the lovelace Out column. The port today
-     matches only Sum.result; a claim head that ignores the summed Paid still
-     compiles. *)
+let test_fc05_sum_amount_aliases_minimum_refused _ =
+  (* Distinct Sum.value/amount mutant: lovelace column aliases datum Minimum
+     instead of a fresh Amount binder. Currently compiles; residual ignores
+     the Horn equality. *)
   let source = read_file fc05_port in
   let bad =
-    replace_once ~needle:"fc05_claim(Paid, Lower)"
-      ~replacement:"fc05_claim(Amount, Lower)" source
+    replace_once
+      ~needle:"sum(tx_output(Ben, Amount), Amount, Paid)"
+      ~replacement:"sum(tx_output(Ben, Minimum), Minimum, Paid)" source
   in
-  assert_refused ~msg:"FC05 wrong Sum.result vs head Paid"
-    ~name:"fc05-wrong-sum-value.clog" bad
+  assert_refused ~msg:"FC05 Sum Amount aliases Minimum"
+    ~name:"fc05-sum-min-alias.clog" bad
 
 let test_fc05_wrong_head_result_refused _ =
   let source = read_file fc05_port in
@@ -141,6 +142,62 @@ let test_fc05_cancel_wrong_head_custodian_refused _ =
       source
   in
   assert_refused ~msg:"FC05 cancel wrong head" ~name:"fc05-cancel-head.clog" bad
+
+let test_fc05_claim_selection_aliases_deadline_refused _ =
+  let source = read_file fc05_port in
+  let bad =
+    replace_once
+      ~needle:
+        "fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, \
+Cust, Deadline, Minimum)"
+      ~replacement:
+        "fc05_claim(Paid, Lower) :- selected_claim(Deadline), vault_datum(Ben, \
+Cust, Deadline, Minimum)" source
+  in
+  assert_refused ~msg:"FC05 claim selection aliases Deadline"
+    ~name:"fc05-sel-deadline.clog" bad
+
+let test_fc05_vault_ben_aliases_cust_refused _ =
+  let source = read_file fc05_port in
+  let bad =
+    replace_once
+      ~needle:
+        "fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, \
+Cust, Deadline, Minimum), tx_signatory(Ben)"
+      ~replacement:
+        "fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, \
+Ben, Deadline, Minimum), tx_signatory(Ben)" source
+  in
+  assert_refused ~msg:"FC05 vault Ben aliases Cust" ~name:"fc05-ben-cust.clog"
+    bad
+
+let test_fc05_cancel_ben_aliases_custodian_refused _ =
+  let source = read_file fc05_port in
+  let bad =
+    replace_once
+      ~needle:
+        "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, \
+Deadline, Minimum), tx_signatory(Pkh)."
+      ~replacement:
+        "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Pkh, Pkh, \
+Deadline, Minimum), tx_signatory(Pkh)." source
+  in
+  assert_refused ~msg:"FC05 cancel Ben aliases custodian"
+    ~name:"fc05-cancel-ben-cust.clog" bad
+
+let test_fc05_cancel_selection_aliases_deadline_refused _ =
+  let source = read_file fc05_port in
+  let bad =
+    replace_once
+      ~needle:
+        "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, \
+Deadline, Minimum), tx_signatory(Pkh)."
+      ~replacement:
+        "fc05_cancel(Pkh) :- selected_cancel(Deadline), vault_datum(Ben, Pkh, \
+Deadline, Minimum), tx_signatory(Pkh)." source
+  in
+  assert_refused ~msg:"FC05 cancel selection aliases Deadline"
+    ~name:"fc05-cancel-sel-deadline.clog" bad
 
 let test_fc06_wrong_hash_operand_refused _ =
   let source = read_file fc06_port in
@@ -179,6 +236,76 @@ let test_fc06_wrong_selection_wiring_refused _ =
   in
   assert_refused ~msg:"FC06 wrong selection wiring"
     ~name:"fc06-wrong-selection.clog" bad
+
+let test_fc06_claim_selection_aliases_deadline_refused _ =
+  let source = read_file fc06_port in
+  let bad =
+    replace_once
+      ~needle:
+        "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), \
+htlc_datum(Seller, Buyer, Hashlock, Deadline)"
+      ~replacement:
+        "fc06_claim(Buyer) :- selected_claim(Deadline), claim_preimage(Preimage), \
+htlc_datum(Seller, Buyer, Hashlock, Deadline)" source
+  in
+  assert_refused ~msg:"FC06 claim selection aliases Deadline"
+    ~name:"fc06-sel-deadline.clog" bad
+
+let test_fc06_seller_aliases_buyer_refused _ =
+  let source = read_file fc06_port in
+  let bad =
+    replace_once
+      ~needle:
+        "htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, \
+Hashlock), tx_signatory(Buyer)."
+      ~replacement:
+        "htlc_datum(Buyer, Buyer, Hashlock, Deadline), sha256_eq(Preimage, \
+Hashlock), tx_signatory(Buyer)." source
+  in
+  assert_refused ~msg:"FC06 seller aliases Buyer" ~name:"fc06-seller-buyer.clog"
+    bad
+
+let test_fc06_preimage_aliases_hashlock_refused _ =
+  let source = read_file fc06_port in
+  let bad =
+    replace_once
+      ~needle:
+        "claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, \
+Deadline), sha256_eq(Preimage, Hashlock)"
+      ~replacement:
+        "claim_preimage(Hashlock), htlc_datum(Seller, Buyer, Hashlock, \
+Deadline), sha256_eq(Hashlock, Hashlock)" source
+  in
+  assert_refused ~msg:"FC06 Preimage aliases Hashlock"
+    ~name:"fc06-preimage-hashlock.clog" bad
+
+let test_fc06_refund_buyer_aliases_seller_refused _ =
+  let source = read_file fc06_port in
+  let bad =
+    replace_once
+      ~needle:
+        "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, \
+Buyer, Hashlock, Deadline), tx_signatory(Seller)"
+      ~replacement:
+        "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, \
+Seller, Hashlock, Deadline), tx_signatory(Seller)" source
+  in
+  assert_refused ~msg:"FC06 refund Buyer aliases Seller"
+    ~name:"fc06-refund-buyer-seller.clog" bad
+
+let test_fc06_refund_selection_aliases_deadline_refused _ =
+  let source = read_file fc06_port in
+  let bad =
+    replace_once
+      ~needle:
+        "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, \
+Buyer, Hashlock, Deadline)"
+      ~replacement:
+        "fc06_refund(Seller) :- selected_refund(Deadline), htlc_datum(Seller, \
+Buyer, Hashlock, Deadline)" source
+  in
+  assert_refused ~msg:"FC06 refund selection aliases Deadline"
+    ~name:"fc06-refund-sel-deadline.clog" bad
 
 (* ---------- 3. Order-insensitive rule/fact sets; byte-identical UPLC ---------- *)
 
@@ -270,16 +397,35 @@ let suite =
          >:: test_fc06_noncanonical_refund_tag_refused;
          "fc05_wrong_output_beneficiary_refused"
          >:: test_fc05_wrong_output_beneficiary_refused;
-         "fc05_wrong_sum_value_refused" >:: test_fc05_wrong_sum_value_refused;
+         "fc05_sum_amount_aliases_minimum_refused"
+         >:: test_fc05_sum_amount_aliases_minimum_refused;
          "fc05_wrong_head_result_refused" >:: test_fc05_wrong_head_result_refused;
          "fc05_cancel_wrong_head_custodian_refused"
          >:: test_fc05_cancel_wrong_head_custodian_refused;
+         "fc05_claim_selection_aliases_deadline_refused"
+         >:: test_fc05_claim_selection_aliases_deadline_refused;
+         "fc05_vault_ben_aliases_cust_refused"
+         >:: test_fc05_vault_ben_aliases_cust_refused;
+         "fc05_cancel_ben_aliases_custodian_refused"
+         >:: test_fc05_cancel_ben_aliases_custodian_refused;
+         "fc05_cancel_selection_aliases_deadline_refused"
+         >:: test_fc05_cancel_selection_aliases_deadline_refused;
          "fc06_wrong_hash_operand_refused"
          >:: test_fc06_wrong_hash_operand_refused;
          "fc06_wrong_head_buyer_refused" >:: test_fc06_wrong_head_buyer_refused;
          "fc06_wrong_head_seller_refused" >:: test_fc06_wrong_head_seller_refused;
          "fc06_wrong_selection_wiring_refused"
          >:: test_fc06_wrong_selection_wiring_refused;
+         "fc06_claim_selection_aliases_deadline_refused"
+         >:: test_fc06_claim_selection_aliases_deadline_refused;
+         "fc06_seller_aliases_buyer_refused"
+         >:: test_fc06_seller_aliases_buyer_refused;
+         "fc06_preimage_aliases_hashlock_refused"
+         >:: test_fc06_preimage_aliases_hashlock_refused;
+         "fc06_refund_buyer_aliases_seller_refused"
+         >:: test_fc06_refund_buyer_aliases_seller_refused;
+         "fc06_refund_selection_aliases_deadline_refused"
+         >:: test_fc06_refund_selection_aliases_deadline_refused;
          "fc05_reordered_facts_byte_identical"
          >:: test_fc05_reordered_facts_byte_identical;
          "fc05_reordered_rules_byte_identical"
