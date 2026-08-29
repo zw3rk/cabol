@@ -1082,59 +1082,44 @@ let parse_family_diagnostic_json stderr =
   | `Assoc fields as json -> json, fields
   | _ -> assert_failure ("family-diagnostic root must be object: " ^ stderr)
 
-let assert_family_diagnostic_machine ~path ~line ~column ~end_line ~end_column
-    ~code ~phase stderr =
+(** Fourth rejection / D-DIAG: closed schema is schema+code+span only.
+    Decode with the authoritative [Family_diagnostic_v1] decoder. *)
+let assert_family_diagnostic_machine ~line ~column ~end_line ~end_column ~code
+    stderr =
   let json, fields = parse_family_diagnostic_json stderr in
-  let schema =
-    match List.assoc_opt "schema" fields with
-    | Some (`String s) -> s
-    | _ -> assert_failure "missing schema"
-  in
-  assert_equal ~msg:"family-diagnostic schema" "cabol.family.diagnostic/v1"
-    schema;
-  let got_code =
-    match List.assoc_opt "code" fields with
-    | Some (`String s) -> s
-    | _ -> assert_failure "missing code"
-  in
-  assert_equal ~msg:"family-diagnostic code" code got_code;
-  let got_path =
-    match List.assoc_opt "path" fields with
-    | Some (`String s) -> s
-    | _ -> assert_failure "missing path"
-  in
-  assert_equal ~msg:"family-diagnostic path" path got_path;
-  let got_phase =
-    match List.assoc_opt "phase" fields with
-    | Some (`String s) -> s
-    | _ ->
-        (match List.assoc_opt "stage" fields with
-         | Some (`String s) -> s
-         | _ -> assert_failure "missing phase/stage")
-  in
-  assert_equal ~msg:"family-diagnostic phase/stage" phase got_phase;
-  let span_fields =
-    match List.assoc_opt "span" fields with
-    | Some (`Assoc span) -> span
-    | _ -> assert_failure "missing span object"
-  in
-  let int_field name =
-    match List.assoc_opt name span_fields with
-    | Some (`Int n) -> n
-    | _ -> assert_failure ("missing span." ^ name)
-  in
-  assert_equal ~msg:"family-diagnostic line_start" line (int_field "line_start");
-  (* Family machine columns are zero-based (Diagnostic.loc). *)
-  assert_equal ~msg:"family-diagnostic column_start" (column - 1)
-    (int_field "column_start");
-  assert_equal ~msg:"family-diagnostic line_end" end_line (int_field "line_end");
-  assert_equal ~msg:"family-diagnostic column_end" (end_column - 1)
-    (int_field "column_end");
-  (match List.assoc_opt "notes" fields with
-   | Some (`List _) -> ()
-   | Some _ -> assert_failure "notes must be a JSON array"
-   | None -> assert_failure "missing notes");
-  ignore json
+  List.iter
+    (fun key ->
+      assert_bool
+        ("family-diagnostic must not emit extra field " ^ key)
+        (not (List.mem_assoc key fields)))
+    [ "path"; "phase"; "stage"; "notes"; "related" ];
+  match Cabol_family_evidence.Family_diagnostic_v1.of_json
+          (Yojson.Safe.to_basic json) with
+  | Error error ->
+      assert_failure
+        (Printf.sprintf
+           "authoritative Family_diagnostic_v1 rejected output: %s (%s) stderr=%s"
+           (Cabol_family_evidence.Family_diagnostic_v1.string_of_error_code
+              (Cabol_family_evidence.Family_diagnostic_v1.error_code error))
+           (Cabol_family_evidence.Family_diagnostic_v1.error_message error)
+           stderr)
+  | Ok decoded ->
+      let got_code =
+        Cabol_family_evidence.Artifact_receipt_r2.Diagnostic_code.to_string
+          (Cabol_family_evidence.Family_diagnostic_v1.code decoded)
+      in
+      assert_equal ~msg:"family-diagnostic code" code got_code;
+      let span = Cabol_family_evidence.Family_diagnostic_v1.span decoded in
+      let module Span = Cabol_family_evidence.Artifact_receipt_r2.Span in
+      (* Emitting path uses Diagnostic.loc columns (0-based). *)
+      assert_equal ~msg:"family-diagnostic line_start" line
+        (Span.line_start span);
+      assert_equal ~msg:"family-diagnostic column_start" (column - 1)
+        (Span.column_start span);
+      assert_equal ~msg:"family-diagnostic line_end" end_line
+        (Span.line_end span);
+      assert_equal ~msg:"family-diagnostic column_end" (end_column - 1)
+        (Span.column_end span)
 
 let test_family_diagnostic_emits_machine_fields _ =
   with_temp_source ~prefix:"ox_h11_fd_" assert_goal_source (fun path ->
@@ -1144,8 +1129,8 @@ let test_family_diagnostic_emits_machine_fields _ =
       let check = run_cli [ "check"; "--family-diagnostic"; path ] in
       assert_bool "family-diagnostic check exits nonzero" (check.status <> 0);
       assert_equal ~msg:"family-diagnostic check stdout empty" "" check.stdout;
-      assert_family_diagnostic_machine ~path ~line:3 ~column:10 ~end_line:3
-        ~end_column:16 ~code:dynamic_code ~phase:"checked" check.stderr;
+      assert_family_diagnostic_machine ~line:3 ~column:10 ~end_line:3
+        ~end_column:16 ~code:dynamic_code check.stderr;
       let compile =
         run_cli
           [ "compile"; path; "--family-diagnostic"; "-o"; uplc; "--source-map" ]
@@ -1154,8 +1139,8 @@ let test_family_diagnostic_emits_machine_fields _ =
         (compile.status <> 0);
       assert_equal ~msg:"family-diagnostic compile stdout empty" ""
         compile.stdout;
-      assert_family_diagnostic_machine ~path ~line:3 ~column:10 ~end_line:3
-        ~end_column:16 ~code:dynamic_code ~phase:"checked" compile.stderr;
+      assert_family_diagnostic_machine ~line:3 ~column:10 ~end_line:3
+        ~end_column:16 ~code:dynamic_code compile.stderr;
       assert_no_artifacts ~uplc ~map)
 
 (** ---- Third-rejection RED characterizations (5a9c8f31c) ---- *)
@@ -1340,9 +1325,188 @@ let test_fc06_invalid_hashlock_family_diagnostic_e2780 _ =
       assert_bool "invalid hashlock is not CLOG-SURFACE"
         (not (contains compile.stderr "CLOG-SURFACE"));
       (* hashlock fact is on line 6; span covers the full fact statement. *)
-      assert_family_diagnostic_machine ~path ~line:6 ~column:1 ~end_line:6
-        ~end_column:38 ~code:"CLOG-E2780" ~phase:"surface" compile.stderr;
+      assert_family_diagnostic_machine ~line:6 ~column:1 ~end_line:6
+        ~end_column:38 ~code:"CLOG-E2780" compile.stderr;
       assert_no_artifacts ~uplc ~map)
+
+(** ---- Fourth-rejection RED characterizations (7575104ad) ---- *)
+
+let shipped_fc05_cancel_path =
+  Filename.concat project_root
+    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog"
+
+let shipped_fc05_cancel_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred custodian(payment_key_hash::in) is semidet.\n\
+   pred fc05_cancel(payment_key_hash::out) is semidet.\n\
+   \n\
+   custodian(cust).\n\
+   \n\
+   fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).\n"
+
+let test_shipped_fc05_cancel_compiles _ =
+  assert_bool "shipped cancel.clog present"
+    (Sys.file_exists shipped_fc05_cancel_path);
+  let shipped = read_file shipped_fc05_cancel_path in
+  assert_bool "shipped cancel declares fc05_cancel"
+    (contains shipped "fc05_cancel");
+  with_temp_source ~prefix:"ox_h11_fc05c_" shipped_fc05_cancel_source
+    (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let result =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_equal ~msg:"shipped fc05_cancel compile exit" 0 result.status;
+      assert_bool "shipped fc05_cancel residual stamp"
+        (contains result.stdout "stamp=" && contains result.stdout "ok");
+      assert_bool "shipped fc05_cancel wrote UPLC" (Sys.file_exists uplc);
+      assert_bool "shipped fc05_cancel wrote map" (Sys.file_exists map);
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ]);
+  (* Exact portfolio path must also compile. *)
+  let uplc = Filename.temp_file "ox_h11_shipped_cancel_" ".uplc" in
+  let map = uplc ^ ".map" in
+  List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+  let result =
+    run_cli
+      [ "compile"; shipped_fc05_cancel_path; "-o"; uplc; "--source-map" ]
+  in
+  assert_equal ~msg:"portfolio cancel.clog compile exit" 0 result.status;
+  assert_bool "portfolio cancel residual stamp"
+    (contains result.stdout "stamp=" && contains result.stdout "ok");
+  assert_bool "portfolio cancel wrote UPLC" (Sys.file_exists uplc);
+  List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ]
+
+let unsupported_shape_base_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred weird(payment_key_hash::out) is semidet.\n\
+   weird(X) :- tx_signatory(X).\n"
+
+let unsupported_shape_comment_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet. % CLOG-E2780\n\
+   pred weird(payment_key_hash::out) is semidet.\n\
+   weird(X) :- tx_signatory(X).\n"
+
+let test_comment_code_token_does_not_change_routing _ =
+  with_temp_source ~prefix:"ox_h11_cmt0_" unsupported_shape_base_source
+    (fun path_a ->
+      with_temp_source ~prefix:"ox_h11_cmt1_" unsupported_shape_comment_source
+        (fun path_b ->
+          let run path =
+            let uplc = Filename.chop_extension path ^ ".uplc" in
+            let map = uplc ^ ".map" in
+            List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+            let machine =
+              run_cli
+                [
+                  "compile"; path; "--family-diagnostic"; "-o"; uplc;
+                  "--source-map";
+                ]
+            in
+            List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+            machine
+          in
+          let machine_a = run path_a in
+          let machine_b = run path_b in
+          assert_bool "base unsupported exits nonzero" (machine_a.status <> 0);
+          assert_bool "commented unsupported exits nonzero"
+            (machine_b.status <> 0);
+          assert_equal ~msg:"comment must not change stdout" machine_a.stdout
+            machine_b.stdout;
+          let _, fields_a = parse_family_diagnostic_json machine_a.stderr in
+          let _, fields_b = parse_family_diagnostic_json machine_b.stderr in
+          let code_of fields =
+            match List.assoc_opt "code" fields with
+            | Some (`String s) -> s
+            | _ -> assert_failure "missing machine code"
+          in
+          let code_a = code_of fields_a in
+          let code_b = code_of fields_b in
+          assert_equal ~msg:"comment must not change machine code" code_a
+            code_b;
+          assert_bool "same-line %% CLOG-E2780 must not invent SURFACE"
+            (code_b <> "CLOG-SURFACE" || code_a = "CLOG-SURFACE")))
+
+let oversized_valid_from_source =
+  "pred tx_validity_lower(integer::out) is semidet.\n\
+   pred shared_valid_from() is semidet.\n\
+   shared_valid_from() :- tx_validity_lower(L),\n\
+                          L >= \
+999999999999999999999999999999999999999999999999.\n"
+
+let test_oversized_valid_from_no_z_overflow _ =
+  with_temp_source ~prefix:"ox_h11_zov_" oversized_valid_from_source
+    (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let result =
+        run_cli
+          [ "compile"; path; "--family-diagnostic"; "-o"; uplc; "--source-map" ]
+      in
+      assert_bool "oversized valid_from exits nonzero" (result.status <> 0);
+      assert_equal ~msg:"oversized valid_from stdout empty" "" result.stdout;
+      assert_bool "must not raise Z.Overflow"
+        (not (contains result.stderr "Z.Overflow"));
+      assert_bool "must not emit Fatal error exception"
+        (not (contains result.stderr "Fatal error"));
+      assert_bool "must emit machine or located diagnostic"
+        (contains result.stderr "cabol.family.diagnostic/v1"
+         || contains result.stderr "CLOG-");
+      assert_no_artifacts ~uplc ~map)
+
+let test_fallback_map_no_fabricated_residual_anchor _ =
+  with_temp_source ~prefix:"ox_h11_map_" valid_fallback_custodian_cancel_source
+    (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let result =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_equal ~msg:"fallback compile exit" 0 result.status;
+      assert_bool "fallback wrote map" (Sys.file_exists map);
+      let map_text = read_file map in
+      let decoded =
+        match
+          Source_map.decode ~empty_policy:Source_map.Require_nonempty map_text
+        with
+        | Ok decoded -> decoded
+        | Error error ->
+            assert_failure
+              ("fallback map decode: " ^ Source_map.error_to_string error)
+      in
+      assert_bool "fallback map has segments"
+        (decoded.stats.segment_count > 0);
+      assert_bool "fallback map has named semantic sites"
+        (decoded.named_mappings <> []);
+      assert_bool "fallback map must not invent cardalog_residual anchor"
+        (not
+           (List.exists
+              (fun (m : Source_map.named_mapping) ->
+                m.Source_map.name = "cardalog_residual")
+              decoded.named_mappings));
+      assert_bool "fallback map must use exact input path provenance"
+        (List.exists
+           (fun (m : Source_map.named_mapping) ->
+             m.Source_map.source = path)
+           decoded.named_mappings);
+      assert_bool
+        "basename-only provenance is insufficient when path differs"
+        (not
+           (List.exists
+              (fun (m : Source_map.named_mapping) ->
+                m.Source_map.source <> path
+                && Filename.basename m.Source_map.source
+                   = Filename.basename path)
+              decoded.named_mappings
+            && not
+                 (List.exists
+                    (fun (m : Source_map.named_mapping) ->
+                      m.Source_map.source = path)
+                    decoded.named_mappings)));
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
 
 let suite =
   "OX-H11 Prolog non-goals"
@@ -1410,6 +1574,14 @@ let suite =
          >:: test_auth_eligible_other_keeps_e2815;
          "FC06 invalid hashlock family-diagnostic E2780"
          >:: test_fc06_invalid_hashlock_family_diagnostic_e2780;
+         "shipped FC05 cancel compiles"
+         >:: test_shipped_fc05_cancel_compiles;
+         "comment CLOG code token does not change routing"
+         >:: test_comment_code_token_does_not_change_routing;
+         "oversized valid_from no Z.Overflow"
+         >:: test_oversized_valid_from_no_z_overflow;
+         "fallback map has no fabricated residual anchor"
+         >:: test_fallback_map_no_fabricated_residual_anchor;
        ]
 
 let () = run_test_tt_main suite
