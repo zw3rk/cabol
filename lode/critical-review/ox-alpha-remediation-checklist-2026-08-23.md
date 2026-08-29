@@ -362,11 +362,17 @@ is not closure until the complete governing requirement audit passes.
   at the same source. Verify generated-file identity and require a search for
   contradictory `L0`/`0/32`/`no source review` claims to return only dated
   history. The earlier evidence-derived block and Karda metadata repair were
-  valid, but this row reopened with OX-A03/A04: current `--audit`,
-  `--completeness`, and `--check-generated` stop at `SOURCE-ROWS`, while the
-  sample-parity audit reports 44 versus 48 PasCard recursive sources. Close
-  only after the live generator inputs settle and all generated/audit gates
-  pass byte-identically.
+  valid, but this row remains downstream of OX-A03/A07. At controller
+  `1c5fe944`, family `--audit`, `--completeness`, and `--check-generated`
+  advance through the repaired source inventory and stop at the first stale
+  execution fact, `EVIDENCE-SEMANTIC-ROOT:FC00/PasCard/port`. The old
+  `SOURCE-ROWS` and 44-versus-48 PasCard failures no longer describe the live
+  tree. In Nix, sample-parity `--audit` and `--check-generated` pass;
+  `--completeness` is honestly red for exactly 16 test-only product cells.
+  `LANGUAGE-READINESS.md` and `FOUR-COMPLETE-STATUS.md` still contain stale
+  route/level prose. Close only after OX-A07 rebuilds exact public-route
+  semantic roots, the generator inputs settle, stale readiness prose is
+  regenerated, and every audit/generated-identity gate passes.
 
 ## D. CABOL core boundaries
 
