@@ -44,6 +44,8 @@ type public_diagnostic = {
   path : string;
   line : int;
   column : int;
+  end_line : int;
+  end_column : int;
 }
 
 let read_all channel =
@@ -146,6 +148,8 @@ let parse_public_diagnostic ~command stderr =
            path;
            line = int_of_string (Str.matched_group 1 span_and_msg);
            column = int_of_string (Str.matched_group 2 span_and_msg);
+           end_line = int_of_string (Str.matched_group 3 span_and_msg);
+           end_column = int_of_string (Str.matched_group 4 span_and_msg);
          }
        with Not_found ->
          assert_failure
@@ -291,6 +295,33 @@ let recursive_pkh_with_signatory_source =
    ghost(alice).\n\
    ghost(X) :- ghost(X).\n"
 
+(** Review: recursive path + custodian beside signatory must not compile via
+    the loose custodian recognizer. Positive recursion dominates (E2815);
+    auth_rule_family must not weakly exempt this shape into LC2-only SHAPE. *)
+let recursive_path_custodian_shape_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred custodian(payment_key_hash::in) is semidet.\n\
+   pred blocked_member(payment_key_hash::in) is semidet.\n\
+   pred path(payment_key_hash::out) is semidet.\n\
+   custodian(cust).\n\
+   path(Key) :- path(Key), tx_signatory(Key), not blocked_member(Key).\n"
+
+(** Review: planner negative self-cycle must dominate compile (no UPLC/map). *)
+let planner_negative_self_cycle_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred custodian(payment_key_hash::in) is semidet.\n\
+   pred path(payment_key_hash::out) is semidet.\n\
+   custodian(cust).\n\
+   path(Key) :- tx_signatory(Key), not path(Key).\n"
+
+(** Real successful fallback source (line residual SC). Typed prepare fails;
+    Surface residual succeeds — hostile-filename success seam. *)
+let valid_fallback_residual_sc_source =
+  "% W9-003 vault Stage S3 residual SC cancel path.\n\
+   % Custodian tx_signed_by; stamp [RESIDUAL-SC]\n\
+   tx_signed_by(cust).\n\
+   :- residual_sc.\n"
+
 let legal_assertion_source =
   "pred assertion(integer::in) is det.\nassertion(1).\n"
 
@@ -311,18 +342,6 @@ let legal_acyclic_source =
    pred hop(integer::out, integer::out) is multi.\n\
    edge(1, 2).\n\
    hop(X, Y) :- edge(X, Y).\n"
-
-let bounded_auth_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred allow_member(payment_key_hash::in) is semidet.\n\
-   pred blocked_member(payment_key_hash::in) is semidet.\n\
-   pred authorized_now(payment_key_hash::out) is semidet.\n\
-   allow_member(alice).\n\
-   allow_member(bob).\n\
-   allow_member(carol).\n\
-   blocked_member(bob).\n\
-   authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not \
-blocked_member(Key).\n"
 
 let test_cut_parse _ =
   assert_parse_code ~code:cut_code ~line:3 ~column:27 cut_source
@@ -426,8 +445,21 @@ let test_cyclic_public_generic _ =
         (contains compile.stderr "invalid character '='");
       assert_bool "compile must not invent CLOG-E2814"
         (not (contains compile.stderr "CLOG-E2814"));
+      let compile_diag =
+        parse_public_diagnostic ~command:"compile" compile.stderr
+      in
+      assert_equal ~msg:"compile preserves generic parse code" generic_parse_code
+        compile_diag.code;
+      assert_equal ~msg:"compile preserves path" path compile_diag.path;
+      assert_equal ~msg:"compile preserves line" 3 compile_diag.line;
+      assert_equal ~msg:"compile preserves column" 21 compile_diag.column;
+      assert_equal ~msg:"compile preserves end line" 3 compile_diag.end_line;
+      assert_equal ~msg:"compile preserves end column" 21
+        compile_diag.end_column;
       assert_bool "compile has no fallback stamp"
         (not (contains compile.stderr "stamp="));
+      assert_bool "compile must not use unstructured surface line message"
+        (not (contains compile.stderr "cardalog surface line"));
       assert_no_artifacts ~uplc ~map)
 
 let test_recursive_path_plans_deferred _ =
@@ -545,8 +577,11 @@ let test_hostile_filename_same_compile_route _ =
     (surfaceish host)
 
 let test_hostile_filename_success_same_uplc _ =
+  (* Real fallback seam: residual-SC source fails typed prepare, succeeds via
+     Surface for both control and hostile basenames. *)
   let compile_named basename =
-    with_named_temp_source ~basename bounded_auth_source (fun path ->
+    with_named_temp_source ~basename valid_fallback_residual_sc_source
+      (fun path ->
         let uplc = Filename.chop_extension path ^ ".uplc" in
         let map = uplc ^ ".map" in
         List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
@@ -555,14 +590,105 @@ let test_hostile_filename_success_same_uplc _ =
         in
         assert_equal ~msg:(basename ^ " compile exit") 0 result.status;
         assert_bool (basename ^ " wrote UPLC") (Sys.file_exists uplc);
+        assert_bool (basename ^ " wrote map") (Sys.file_exists map);
+        assert_bool (basename ^ " residual stamp")
+          (contains result.stdout "stamp=" && contains result.stdout "ok");
         let uplc_text = read_file uplc in
+        let map_text = read_file map in
         List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-        uplc_text)
+        (result.stdout, uplc_text, map_text, result.stderr))
   in
-  let ctrl = compile_named "control.clog" in
-  let host = compile_named "Prolog meta-call.clog" in
-  assert_equal ~msg:"successful compile ignores hostile basename for UPLC"
-    ctrl host
+  let ctrl_out, ctrl_uplc, ctrl_map, ctrl_err =
+    compile_named "control.clog"
+  in
+  let host_out, host_uplc, host_map, host_err =
+    compile_named "Prolog meta-call.clog"
+  in
+  assert_equal ~msg:"fallback stdout stamp identical" ctrl_out host_out;
+  assert_equal ~msg:"fallback UPLC identical" ctrl_uplc host_uplc;
+  assert_equal ~msg:"fallback map identical" ctrl_map host_map;
+  assert_equal ~msg:"fallback stderr identical" ctrl_err host_err;
+  assert_bool "hostile success must not invent E2813"
+    (not (contains host_err meta_code))
+
+let test_recursive_path_custodian_shape_refused_public _ =
+  assert_public_refusal ~code:unbounded_code ~line:6 ~column:1
+    recursive_path_custodian_shape_source
+
+let test_planner_negative_self_cycle_refused_public _ =
+  assert_public_refusal ~code:"CLOG-E2201" ~line:5 ~column:33
+    planner_negative_self_cycle_source
+
+let parse_family_diagnostic_json stderr =
+  let line =
+    String.split_on_char '\n' stderr
+    |> List.find_opt (fun l -> contains l "cabol.family.diagnostic/v1")
+    |> Option.value ~default:stderr
+  in
+  match Yojson.Safe.from_string (String.trim line) with
+  | exception exn ->
+      assert_failure
+        ("family-diagnostic JSON parse failed: "
+        ^ Printexc.to_string exn ^ " stderr=" ^ stderr)
+  | `Assoc fields as json -> json, fields
+  | _ -> assert_failure ("family-diagnostic root must be object: " ^ stderr)
+
+let assert_family_diagnostic_machine ~path ~line ~column ~end_line ~end_column
+    ~code stderr =
+  let json, fields = parse_family_diagnostic_json stderr in
+  let schema =
+    match List.assoc_opt "schema" fields with
+    | Some (`String s) -> s
+    | _ -> assert_failure "missing schema"
+  in
+  assert_equal ~msg:"family-diagnostic schema" "cabol.family.diagnostic/v1"
+    schema;
+  let got_code =
+    match List.assoc_opt "code" fields with
+    | Some (`String s) -> s
+    | _ -> assert_failure "missing code"
+  in
+  assert_equal ~msg:"family-diagnostic code" code got_code;
+  let span_fields =
+    match List.assoc_opt "span" fields with
+    | Some (`Assoc span) -> span
+    | _ -> assert_failure "missing span object"
+  in
+  let int_field name =
+    match List.assoc_opt name span_fields with
+    | Some (`Int n) -> n
+    | _ -> assert_failure ("missing span." ^ name)
+  in
+  assert_equal ~msg:"family-diagnostic line_start" line (int_field "line_start");
+  (* Family machine columns are zero-based (Diagnostic.loc). *)
+  assert_equal ~msg:"family-diagnostic column_start" (column - 1)
+    (int_field "column_start");
+  assert_equal ~msg:"family-diagnostic line_end" end_line (int_field "line_end");
+  assert_equal ~msg:"family-diagnostic column_end" (end_column - 1)
+    (int_field "column_end");
+  ignore (path, json)
+
+let test_family_diagnostic_emits_machine_fields _ =
+  with_temp_source ~prefix:"ox_h11_fd_" assert_goal_source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let check = run_cli [ "check"; "--family-diagnostic"; path ] in
+      assert_bool "family-diagnostic check exits nonzero" (check.status <> 0);
+      assert_equal ~msg:"family-diagnostic check stdout empty" "" check.stdout;
+      assert_family_diagnostic_machine ~path ~line:3 ~column:10 ~end_line:3
+        ~end_column:16 ~code:dynamic_code check.stderr;
+      let compile =
+        run_cli
+          [ "compile"; path; "--family-diagnostic"; "-o"; uplc; "--source-map" ]
+      in
+      assert_bool "family-diagnostic compile exits nonzero"
+        (compile.status <> 0);
+      assert_equal ~msg:"family-diagnostic compile stdout empty" ""
+        compile.stdout;
+      assert_family_diagnostic_machine ~path ~line:3 ~column:10 ~end_line:3
+        ~end_column:16 ~code:dynamic_code compile.stderr;
+      assert_no_artifacts ~uplc ~map)
 
 let suite =
   "OX-H11 Prolog non-goals"
@@ -592,6 +718,12 @@ let suite =
          >:: test_recursive_path_with_signatory_still_refused;
          "recursive pkh + tx_signatory still E2815"
          >:: test_recursive_pkh_with_signatory_still_refused;
+         "recursive path+custodian E2815 owns compile"
+         >:: test_recursive_path_custodian_shape_refused_public;
+         "planner negative self-cycle owns compile"
+         >:: test_planner_negative_self_cycle_refused_public;
+         "family-diagnostic emits machine fields"
+         >:: test_family_diagnostic_emits_machine_fields;
          "legal assertion identifier" >:: test_legal_assertion;
          "legal declared assert relation" >:: test_legal_assert_name;
          "legal declared call relation" >:: test_legal_call_name;

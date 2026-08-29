@@ -124,7 +124,7 @@
 (test
  (name test_ox_h11_prolog_nongoals)
  (modules test_ox_h11_prolog_nongoals)
- (libraries cabol.cardalog cabol.backend ounit2 unix str zarith)
+ (libraries cabol.cardalog cabol.backend ounit2 unix str zarith yojson)
  (deps ../../src/cardalog/cardalog_main.exe)
  (package cabol)
  (action
