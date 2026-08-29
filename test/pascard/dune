@@ -103,6 +103,26 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Public additive v2_const_init.Set_members source-compat.
+(test
+ (name test_set_members_source_compat)
+ (modules test_set_members_source_compat)
+ (libraries cabol.pascard ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Named types that are not declared bounded sets must refuse set consts.
+(test
+ (name test_named_not_set)
+ (modules test_named_not_set)
+ (libraries cabol.pascard cabol.backend ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Authority-index Z.fits_int refusal without Z.Overflow.
 (test
  (name test_authority_index_overflow)
@@ -114,13 +134,14 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
-; External client linked only against @install lib/cabol/pascard.
+; External clients linked only against @install lib/cabol/pascard.
 (test
  (name test_installed_elements_client)
  (modules test_installed_elements_client)
  (libraries unix ounit2)
  (deps
   ../../examples/pascard/v2_const_elements_client.ml
+  ../../examples/pascard/v2_set_members_client.ml
   (package cabol))
  (package cabol)
  (action

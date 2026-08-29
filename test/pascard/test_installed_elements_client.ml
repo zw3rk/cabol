@@ -22,6 +22,9 @@ let install_root = Filename.concat project_root "_build/install/default/lib"
 let client_source =
   Filename.concat project_root "examples/pascard/v2_const_elements_client.ml"
 
+let set_members_client_source =
+  Filename.concat project_root "examples/pascard/v2_set_members_client.ml"
+
 let run_capture cmd =
   let stdout_path = Filename.temp_file "install_client_out_" ".txt" in
   let stderr_path = Filename.temp_file "install_client_err_" ".txt" in
@@ -45,63 +48,72 @@ let run_capture cmd =
       in
       (status, read stdout_path, read stderr_path))
 
-let test_elements_client_links_against_install _ =
+let findlib_path () =
+  let ic = Unix.open_process_in "ocamlfind printconf path" in
+  let rec loop acc =
+    match input_line ic with
+    | line -> loop (line :: acc)
+    | exception End_of_file -> List.rev acc
+  in
+  let lines = loop [] in
+  ignore (Unix.close_process_in ic);
+  String.concat ":" lines
+
+let compile_and_run_install_client ~label ~source ~expect_stdout =
   skip_if
     (not (Sys.file_exists (Filename.concat install_pascard_lib "cabol_pascard.cmi")))
     "dune build @install has not produced lib/cabol/pascard";
-  assert_bool "client source present" (Sys.file_exists client_source);
-  let out_exe = Filename.temp_file "v2_const_elements_client_" ".exe" in
+  assert_bool (label ^ ": client source present") (Sys.file_exists source);
+  let out_exe = Filename.temp_file ("install_" ^ label ^ "_") ".exe" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove out_exe with _ -> ())
     (fun () ->
-      (* Only the install tree on OCAMLPATH — not _build/default. *)
-      let findlib_path =
-        let ic = Unix.open_process_in "ocamlfind printconf path" in
-        let rec loop acc =
-          match input_line ic with
-          | line -> loop (line :: acc)
-          | exception End_of_file -> List.rev acc
-        in
-        let lines = loop [] in
-        ignore (Unix.close_process_in ic);
-        String.concat ":" lines
-      in
-      (* Prefer install tree for cabol.*; keep nix findlib path for yojson etc. *)
       let cmd =
         Printf.sprintf
           "OCAMLPATH=%s:%s ocamlfind ocamlopt -package cabol.pascard -linkpkg \
            -o %s %s"
-          (Filename.quote install_root) (Filename.quote findlib_path)
-          (Filename.quote out_exe) (Filename.quote client_source)
+          (Filename.quote install_root)
+          (Filename.quote (findlib_path ()))
+          (Filename.quote out_exe) (Filename.quote source)
       in
       let status, stdout, stderr = run_capture cmd in
       assert_equal
         ~msg:
-          (Printf.sprintf "install-client compile exit\nstdout=%s\nstderr=%s"
-             stdout stderr)
+          (Printf.sprintf "%s compile exit\nstdout=%s\nstderr=%s" label stdout
+             stderr)
         0 status;
       let run_status, run_out, run_err =
         run_capture (Filename.quote out_exe)
       in
       assert_equal
         ~msg:
-          (Printf.sprintf "install-client run exit\nstdout=%s\nstderr=%s"
-             run_out run_err)
+          (Printf.sprintf "%s run exit\nstdout=%s\nstderr=%s" label run_out
+             run_err)
         0 run_status;
-      assert_bool "client prints ok"
-        (let n = String.length "v2_const_decl.elements ok" in
+      assert_bool (label ^ ": expected stdout")
+        (let n = String.length expect_stdout in
          let rec loop i =
            i + n <= String.length run_out
-           && (String.sub run_out i n = "v2_const_decl.elements ok"
-              || loop (i + 1))
+           && (String.sub run_out i n = expect_stdout || loop (i + 1))
          in
          loop 0))
+
+let test_elements_client_links_against_install _ =
+  compile_and_run_install_client ~label:"elements" ~source:client_source
+    ~expect_stdout:"v2_const_decl.elements ok"
+
+let test_set_members_client_links_against_install _ =
+  compile_and_run_install_client ~label:"set_members"
+    ~source:set_members_client_source
+    ~expect_stdout:"v2_const_init.Set_members ok"
 
 let suite =
   "pascard-installed-elements-client"
   >::: [
-         "compile/link against _build/install/.../pascard"
+         "compile/link elements against _build/install/.../pascard"
          >:: test_elements_client_links_against_install;
+         "compile/link Set_members against _build/install/.../pascard"
+         >:: test_set_members_client_links_against_install;
        ]
 
 let () = run_test_tt_main suite
