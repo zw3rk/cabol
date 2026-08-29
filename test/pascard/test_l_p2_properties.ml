@@ -18,11 +18,13 @@ let contains text needle =
 
 let project_root =
   let rec search directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    let dune_project = Filename.concat directory "dune-project" in
+    let git = Filename.concat directory ".git" in
+    if Sys.file_exists dune_project && Sys.file_exists git then directory
     else
       let parent = Filename.dirname directory in
       if String.equal parent directory then
-        failwith "L-P2 test: could not find project root"
+        failwith "L-P2 test: could not find source root (dune-project + .git)"
       else search parent
   in
   search (Filename.dirname Sys.executable_name)

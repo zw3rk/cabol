@@ -23,11 +23,14 @@ module U = Cabol_uplc.Uplc_ast
 
 let project_root =
   let rec search dir =
-    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    let dune_project = Filename.concat dir "dune-project" in
+    let git = Filename.concat dir ".git" in
+    if Sys.file_exists dune_project && Sys.file_exists git then dir
     else
       let parent = Filename.dirname dir in
       if parent = dir then
-        failwith "pascard test: could not find project root (dune-project)"
+        failwith
+          "pascard test: could not find source root (dune-project + .git)"
       else search parent
   in
   search (Filename.dirname Sys.executable_name)

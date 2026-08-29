@@ -932,11 +932,14 @@ let strip_one_terminal_newline text =
 
 let v2_project_root () =
   let rec search directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    let dune_project = Filename.concat directory "dune-project" in
+    let git = Filename.concat directory ".git" in
+    if Sys.file_exists dune_project && Sys.file_exists git then directory
     else
       let parent = Filename.dirname directory in
       if String.equal parent directory then
-        assert_failure "v2 CLI test could not find project root"
+        assert_failure
+          "v2 CLI test could not find source root (dune-project + .git)"
       else search parent
   in
   search (Filename.dirname Sys.executable_name)

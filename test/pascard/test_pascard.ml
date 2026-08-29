@@ -743,11 +743,16 @@ let test_require_eq_var_ok_compile _ =
 
 let project_root =
   let rec search dir =
-    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    let dune_project = Filename.concat dir "dune-project" in
+    let git = Filename.concat dir ".git" in
+    (* Require both: [_build/default] may copy [dune-project] alone. A worktree
+       [.git] file counts as present. *)
+    if Sys.file_exists dune_project && Sys.file_exists git then dir
     else
       let parent = Filename.dirname dir in
       if String.equal parent dir then
-        failwith "pascard test: could not find project root (dune-project)"
+        failwith
+          "pascard test: could not find source root (dune-project + .git)"
       else search parent
   in
   search (Filename.dirname Sys.executable_name)
@@ -6596,7 +6601,7 @@ let test_block_comments_w6_013 _ =
     current Menhir+RD parser; same accept AST as always_accept. Real Wirth
     [begin…end.] dual-parse is W6-010 (deferred). *)
 let test_wirth_accept_example_file _ =
-  let path = Filename.concat examples_dir "wirth_accept.pascard" in
+  let path = legacy_example "wirth_accept.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure ("wirth_accept parse: " ^ m)
   | Ok p ->
@@ -7081,7 +7086,7 @@ end;\nend.\n"
   | _ -> assert_failure "enum nullary artifacts missing"
 
 let test_pc_id06_wirth_variant_example_public_route _ =
-  let path = Filename.concat examples_dir "wirth_variant_portfolio.pascard" in
+  let path = legacy_example "wirth_variant_portfolio.pascard" in
   let source =
     match In_channel.with_open_text path In_channel.input_all with
     | source -> source
@@ -9140,7 +9145,7 @@ let test_audit_freeze_acceptance _ =
 
 (** W6-010 example file. *)
 let test_wirth_begin_end_example_file _ =
-  let path = Filename.concat examples_dir "wirth_begin_end.pascard" in
+  let path = legacy_example "wirth_begin_end.pascard" in
   match Pascard.Parse.of_file path with
   | Error m -> assert_failure ("wirth_begin_end parse: " ^ m)
   | Ok p -> (
@@ -9152,7 +9157,7 @@ let test_wirth_begin_end_example_file _ =
 
 (** W6-052/W8-004 vault S2 fixture-residual surface → residual SC paid fold. *)
 let test_example_vault_fixture_residual _ =
-  let path = Filename.concat examples_dir "vault_fixture_residual.pascard" in
+  let path = legacy_example "vault_fixture_residual.pascard" in
   let src = In_channel.with_open_text path In_channel.input_all in
   let out = compile_v1_source src in
   assert_artifacts_ok ~label:"vault_fixture_residual compile" out;
@@ -10300,7 +10305,9 @@ let test_adv0821w2c_menhir_conflicts_pinned _ =
            then 1 else 0)
          0
   in
-  let committed = read_file "../../src/pascard/parser.conflicts" in
+  let committed =
+    read_file (Filename.concat project_root "src/pascard/parser.conflicts")
+  in
   let committed_entries = conflict_entries committed in
   assert_bool
     (Printf.sprintf
@@ -10309,7 +10316,9 @@ let test_adv0821w2c_menhir_conflicts_pinned _ =
        committed_entries)
     (committed_entries = 16);
   (* Regenerate with the build's menhir and compare against the pin. *)
-  let grammar = read_file "../../src/pascard/parser.mly" in
+  let grammar =
+    read_file (Filename.concat project_root "src/pascard/parser.mly")
+  in
   let tmp = Filename.temp_file "pascard_conflicts_" ".mly" in
   let write path text =
     let oc = open_out path in
