@@ -905,8 +905,15 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   size/golden pins. A fresh direct Karda run reports nine `SMAP-E016 original
   line became negative` failures; reconcile this current result with the
   earlier five prefix/golden failures before rebaselining. CardaLog passes its
-  main suite. Validate the
-  new maps semantically, replace raw VLQ-prefix assertions with decoded
+  main suite. Controller gate `audit-golden-sourcemap-candidates` at
+  `727beb74a` now performs strict-JSON/VLQ validation and proves that all 43
+  pretty candidates change only `mappings`, retain all 48,825 original
+  source/name provenance records, keep exact pretty UPLC bytes, and use
+  monotone in-bounds generated coordinates. The old maps contain 5,642
+  non-monotone generated lines. Its built-in mutants reject non-mapping-field,
+  provenance, and generated-order drift. This justifies a source-map-only
+  rebaseline after approval; it does not itself grant that approval. Replace
+  raw VLQ-prefix assertions with decoded
   invariants, and deliberately rebaseline only changed map bytes and derived
   sizes. Then require the shared emitted-text validator on every published
   frontend map route and run all language, family, example-map, golden-map,
