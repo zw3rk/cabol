@@ -34,11 +34,22 @@ is not closure until the complete governing requirement audit passes.
 - [x] **OX-A02 — stale Karda FC05 native fixture.** Claim carries the `Just`
   teaching datum and Cancel keeps `Nothing`. Evidence: `0adf0fb08` and the
   same native-family gate.
-- [x] **OX-A03 — stale family census.** Eleven source pins and five Aiken
-  inventory rows were repaired; census summaries are computed. Evidence:
-  `f228ae2a5`; coverage audit and self-test.
-- [x] **OX-A04 — stale sample-parity record.** Evidence: `f228ae2a5` and
-  `make test-language-sample-parity-audit`.
+- [ ] **OX-A03 — stale family census.** Eleven source pins and five Aiken
+  inventory rows were repaired at `f228ae2a5`, but later frontend integration
+  reopened the current-tree requirement. On 2026-08-29 the manifest has 151
+  `source_rows` for 153 tracked sources. It omits
+  `examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas` and
+  `examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`.
+  `python3 scripts/test/family/check_family_contract_coverage.py --audit`,
+  `--completeness`, and `--check-generated` all exit 2 with
+  `AUDIT-ERROR: SOURCE-ROWS`. Regenerate from the live inventory only after
+  the in-flight family sources settle; then rerun all three modes.
+- [ ] **OX-A04 — stale sample-parity record.** The original repair remains
+  historical evidence at `f228ae2a5`, but the current record is stale again.
+  On 2026-08-29 both `--audit` and `--schema-self-test --no-probes` exit 2:
+  PasCard records 44 recursive sources while the live inventory contains 48.
+  Rebuild discovery classes, paths, source facts, and generated Markdown as
+  required by post-L4 `FL-W0-05`; do not reclassify retired sources as public.
 - [x] **OX-A05 — stale AdaBasic FC05 Source Map v3 name pin.** Evidence:
   `c28c032f4` and `make test-adabasic`.
 - [x] **OX-A06 — independent source review records.** All 40 consulted stems
@@ -336,13 +347,17 @@ is not closure until the complete governing requirement audit passes.
   output and is now ignored. The untracked goal prompt and external-review /
   failed-dispatch records under `lode/` are durable project evidence and are
   preserved verbatim as tracked files. No unrelated content was deleted.
-- [x] **OX-C08 — stale generated readiness claims.** Update the coverage
+- [ ] **OX-C08 — stale generated readiness claims.** Update the coverage
   generator first, then regenerate status/spec documents that still say all
   cells are L0 or lack source review. Correct the stale Karda FC00 description
   at the same source. Verify generated-file identity and require a search for
   contradictory `L0`/`0/32`/`no source review` claims to return only dated
-  history. Closed by the evidence-derived generated block, the corrected
-  Karda metadata, and the coverage self-test/generated/audit gates.
+  history. The earlier evidence-derived block and Karda metadata repair were
+  valid, but this row reopened with OX-A03/A04: current `--audit`,
+  `--completeness`, and `--check-generated` stop at `SOURCE-ROWS`, while the
+  sample-parity audit reports 44 versus 48 PasCard recursive sources. Close
+  only after the live generator inputs settle and all generated/audit gates
+  pass byte-identically.
 
 ## D. CABOL core boundaries
 
