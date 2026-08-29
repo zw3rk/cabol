@@ -18,11 +18,12 @@ Status markers:
 The critical re-review at
 `lode/critical-review/four-language-post-l4-audit-2026-08-28/` is the active
 continuation of this checklist. Its Wave -1 reopens OX-A07 because the current
-L4 producer does not execute the enrolled routes and its merge is
-non-idempotent. It also reopens the affected L3 claims: Karda FC00 is a
-threshold surrogate, FC05 lacks common action dispatch, and FC06 lacks the
-refund path. Its later waves cover frozen semantics, purpose, diagnostics,
-artifact shape, measurement, and census topology. A green completeness count
+L4 producer does not execute the enrolled routes. The initial duplicate-key,
+merge-idempotence, and false-promotion defects are repaired, but exact public
+D1/D2/D3 execution and current source/vector roots remain absent. It also
+reopens affected qualification claims for FC00/FC05/FC06. Later waves cover
+route truth, source truth, bounds/purpose, canonical V3, frozen semantics,
+diagnostics, artifact shape, measurement, and census topology. A green count
 is not closure until the complete governing requirement audit passes.
 
 ## A. Same-day independent-review findings and qualification
@@ -36,14 +37,13 @@ is not closure until the complete governing requirement audit passes.
   same native-family gate.
 - [ ] **OX-A03 — stale family census.** Eleven source pins and five Aiken
   inventory rows were repaired at `f228ae2a5`, but later frontend integration
-  reopened the current-tree requirement. On 2026-08-29 the manifest has 151
-  `source_rows` for 153 tracked sources. It omits
-  `examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas` and
-  `examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`.
-  `python3 scripts/test/family/check_family_contract_coverage.py --audit`,
-  `--completeness`, and `--check-generated` all exit 2 with
-  `AUDIT-ERROR: SOURCE-ROWS`. Regenerate from the live inventory only after
-  the in-flight family sources settle; then rerun all three modes.
+  reopened the current-tree requirement. `1e504cab` adds the omitted AdaBasic
+  FC05 and CardaLog FC06 dispatch sources, rebinds their source roles, and
+  refreshes 14 stale byte/digest facts. The audit now advances through source
+  inventory, ownership, and topology, then stops at the separate stale
+  semantic-execution root under OX-A07. Keep this row open until exact-route
+  evidence is rebuilt and all audit/completeness/generated modes pass; do not
+  regenerate evidence with the retired synthetic emitter.
 - [ ] **OX-A04 — stale sample-parity record.** The original repair remains
   historical evidence at `f228ae2a5`, but the current record is stale again.
   On 2026-08-29 both `--audit` and `--schema-self-test --no-probes` exit 2:
@@ -57,18 +57,21 @@ is not closure until the complete governing requirement audit passes.
   facts. They do not prove the complete frozen L3 policy: the post-L4 audit
   found incomplete FC00/FC05/FC06 qualification. The later L4 machine-fact
   promotion is reopened under OX-A07 and does not strengthen the reviewer
-  verdict by itself.
-- [ ] **OX-A07 — L4 publication.** The census currently reports
-  `EXPECTED-COMPLETE: L4=36`, but the post-L4 trust audit rejects that claim.
-  `emit_l4_facts` does not execute the enrolled D1/D2/D3 routes: it uses
+  verdict by itself. Current changed source/vector roots require a fresh
+  cleared review before re-promotion.
+- [ ] **OX-A07 — L4 publication.** Honest demotion, strict JSON, idempotent
+  merge, route authority, D1/D2/D3 substrate, R5, and diagnostic protocols have
+  landed. Normal `emit_l4_facts` still exits 2 because synthetic emission is
+  disabled. Its dormant builder does not execute enrolled D1/D2/D3 routes: it uses
   in-process FE calls, label strings instead of retained input/context bytes,
   expected-as-actual outcomes, fallback map/blueprint facts, a hardcoded tool
-  identity, and one compiled artifact copied into both alleged R5 runs.
-  Repeated emission is also non-idempotent: 20 accepted review entries now
-  contain six duplicate `l4_facts` keys. Restore canonical JSON, exact public
-  route execution, real retained bytes/outcomes, two independent generations,
-  complete frozen FC00/FC05/FC06 semantics, D3 publication/validation, and
-  cleared review before checking this row.
+  identity, and one compiled artifact copied into both alleged R5 runs. It also
+  hardcodes 36 enrolled routes while the current census has 40 implementation
+  rows; reconcile the exact retained route topology rather than equating those
+  counts. Implement public route execution, real retained bytes/outcomes, two
+  independent generations, complete frozen semantics/ABI, D3 validation,
+  serial/parallel/clean-checkout identity, and cleared review before checking
+  this row.
   Evidence and work order:
   `lode/critical-review/four-language-post-l4-audit-2026-08-28/` Wave -1.
 
@@ -244,35 +247,25 @@ is not closure until the complete governing requirement audit passes.
   spans never qualify as map evidence. Published map byte changes receive a
   separate review before golden or example refresh.
 - [ ] **OX-B06 — PasCard post-S1 ceilings.** Re-measure FC01 and restore
-  within-ceiling assertions without relaxing a cap by guesswork. The exact
-  current product route measures pretty/compact/raw-Flat/double-CBOR at
-  50,769/10,321/1,035/1,041 bytes and accepting PluC cost at
-  22,910,541/73,564. Its map is explicitly unavailable, not zero bytes. The
-  increase from the original 22,694/3,896/448/454 artifact is fully accounted
-  for by the real ledger-shape Value walk, set-semantics deduplication, and
-  fail-closed TxOut/Address/Credential tag checks; removing those layers would
-  regress correctness, and O3 is already active. The reviewed existing policy
-  is measured value plus 10%. The PasCard installed evidence policy should pin
-  caps 55,846/11,354/1,139/1,146 and require four `Within_ceiling` verdicts while
-  preserving exact cost, route, artifact parity, and map-unavailable facts.
-  The text drift from the earlier measurement is explained by exact binder
-  rendering in `dd4b001c`; Flat and execution cost did not change. The bounded
-  packet is
-  `m8/WO-OX-PASCARD-FC01-CEILINGS.md`; it starts after the Menhir and
-  real-Value prerequisites and stops rather than silently re-pinning any
-  further drift.
-- [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Prepare the
-  compatibility diff, re-home live semantic coverage, obtain the required
-  breaking-change approval, then remove or deliberately retain the public
-  teaching library. The read-only compatibility census identifies 2,072
-  product-dead source lines in `Basic_signer_residual`,
-  `Basic_vesting_residual`, and `Basic_signer_envelope`; no product CLI route
-  calls them. Removal would also delete four dedicated teaching-wedge test
-  files after their live checker, membership, FC01/FC03/FC05, map,
-  determinism, and cost-parser coverage moves to the retained routes. The
-  recommended decision is removal with that coverage re-homed in the same
-  AdaBasic-lane change. Approval is still required because all three modules
-  are installed through the public facade today.
+  within-ceiling assertions without relaxing a cap by guesswork. Every numeric
+  packet recorded before the current v2, canonical-V3, binder, and family-port
+  changes is stale. Current tests observe pretty/compact/raw-Flat/double-CBOR
+  at 215,662/102,122/1,707/1,713 while still comparing against historical
+  30,000/5,000/600/620 caps. Do not adopt either set as the final policy.
+  Complete OX-E05, route retirement, canonical-V3 migration, and source-driven
+  lowering first. Then measure the final installed route, record exact map and
+  PluC facts, apply the reviewed non-arbitrary cap policy, and pin boundary and
+  over-cap behavior. Rewrite the stale
+  `m8/WO-OX-PASCARD-FC01-CEILINGS.md` before dispatch.
+- [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Re-home live
+  semantic coverage, then remove the dead installed teaching library in the
+  same AdaBasic-lane change. Approval is no longer missing: D-A in
+  `SURFACE-RETIREMENT-POLICY.md` was approved on 2026-08-27 and explicitly
+  retires the dead teaching wedges. The current footprint is about 1,984 lines
+  across `Basic_signer_residual`, `Basic_vesting_residual`, and
+  `Basic_signer_envelope`; they remain in `src/adabasic/dune` and are
+  re-exported by `adabasic.ml`/`.mli`. Preserve live checker, membership,
+  FC01/FC03/FC05, map, determinism, and cost-parser coverage before deletion.
 - [x] **OX-B08 — NFT minting equivalence.** Fix both pre-existing
   `test/equivalence` failures. Pin an accept and each reject gate against the
   same current Aiken and CABOL policy; do not weaken or bless the drift.
@@ -317,11 +310,16 @@ is not closure until the complete governing requirement audit passes.
   bare repository fetched its heads/tags, matched all four pinned tips and
   then-current `master`, and passed object-connectivity verification.
   Off-machine recovery remains separately open under OX-C01.
-- [x] **OX-C03 — frontend worktree isolation.** The missing
+- [ ] **OX-C03 — frontend worktree isolation.** The missing
   `family/{pascard,adabasic,karda,cardalog}-dev` branches and four documented
   worktrees were restored with `m3/scripts/setup-fe-worktrees.sh`. All four
   clean lane branches were later fast-forwarded from `03beba68` to the
-  reviewed integration tip `f1153f91` before new work-order dispatch.
+  reviewed integration tip `f1153f91` before new work-order dispatch. This
+  current-tree invariant has reopened: none of the four default lane tips
+  contains current controller HEAD, and the PasCard default lane has protected
+  `test/pascard/dune` plus untracked `test/pascard/dbg_census.ml` WIP. Preserve
+  that WIP. Use fresh controller-based task worktrees, as OX-E05 now does, and
+  reconcile every retained lane before the final integration audit.
 - [x] **OX-C04 — generated `examples/**/*.uplc.map` dirt.** Establish and
   test the artifact policy, then ignore or publish generated maps
   consistently without hiding tracked goldens. Published examples are now
@@ -330,12 +328,15 @@ is not closure until the complete governing requirement audit passes.
   map is tracked, names its artifact, parses as JSON, and is byte/structure
   identical to a clean rebuild. All 93 example sources compile. Golden maps
   remain a separate immutable contract and pass all 86 layout variants.
-- [x] **OX-C05 — `implementer/` dirt.** Preserve any cited evidence, move
+- [ ] **OX-C05 — `implementer/` dirt.** Preserve any cited evidence, move
   durable records to tracked dossiers if required, and ignore or remove only
   disposable logs. The 33 logs cited by Wave 8–11 status records now live in
   `lode/critical-review/family-waves-8-11-evidence-2026-08-08/`, and every
-  citation points there. The remaining uncited local scratch stays untouched
-  and `/implementer/` is ignored.
+  citation points there. One later citation still dangles:
+  `lode/language-family/FOUR-COMPLETE-STATUS.md` names
+  `implementer/glm-lane-w16/karda/karda-review.md`, but the ignored path is
+  absent. Recover the exact review from history/scratch into a tracked dossier,
+  or correct/remove the claim with evidence. Keep unrelated scratch intact.
 - [x] **OX-C06 — stale `tiny.uplc.desc.golden`.** Prove it is redundant, then
   remove it or add it to the generating/checking golden contract.
   The untracked file was byte-identical to tracked `tiny.uplc.desc` (SHA-256
@@ -347,6 +348,9 @@ is not closure until the complete governing requirement audit passes.
   output and is now ignored. The untracked goal prompt and external-review /
   failed-dispatch records under `lode/` are durable project evidence and are
   preserved verbatim as tracked files. No unrelated content was deleted.
+  The current `_build_final/` and `_build_iso*` directories are protected user
+  state, not evidence of a clean final tree; preserve and explicitly classify
+  them in OX-I04.
 - [ ] **OX-C08 — stale generated readiness claims.** Update the coverage
   generator first, then regenerate status/spec documents that still say all
   cells are L0 or lack source review. Correct the stale Karda FC00 description
@@ -425,14 +429,25 @@ is not closure until the complete governing requirement audit passes.
 
 ## E. PasCard findings
 
-- [x] **OX-E01 — Spending-only v2.** Tested deliberate v2 boundary
-  (`PASC-P5-E013`), not a claim of all-purpose v2 support.
+- [ ] **OX-E01 — truthful v2 purpose boundary.** The old blanket
+  “Spending-only v2” statement is false. V2 parses Spending and Minting;
+  general residual lowering still refuses non-Spending with `PASC-P5-E013`,
+  while a special canonical route implements Minting. Replace the blanket
+  claim with an executable capability-by-purpose ledger. Require wrong-purpose
+  tests for every enrolled route and claim a purpose only when retained UPLC
+  executes it.
 - [x] **OX-E02 — immutable assignment semantics.** Tested deliberate
   lowering; mutable Pascal state is not claimed.
-- [x] **OX-E03 — fixture-bound vault fallback.** The general compiler gets
-  first refusal; the bounded fallback and its artifact stamp are explicit.
+- [ ] **OX-E03 — remove public fallback routing.** The old vault invariant and
+  residual stamp remain characterized, but the public compiler still silently
+  tries script-argument, canonical-v2, Menhir, and residual routes. Approved
+  D-P requires one v2 parser/checker/lowerer public path. Move any retained
+  compatibility API outside the product route and add mutants proving malformed
+  v2 cannot compile through a fallback.
 - [x] **OX-E04 — signer+mint mix.** Deliberate fail-closed product policy with
-  located diagnostics; no signer requirement is silently dropped.
+  located diagnostics; no signer requirement is silently dropped. This closes
+  the retired mixed-residual negative only, not current v2 FC04 purpose or
+  composability support.
 - [ ] **OX-E05 — legacy teaching-Value walk.** Port the test-only T12 output
   walk to real nested-map Value data, with malformed and teaching-shape
   negatives.
@@ -448,36 +463,33 @@ is not closure until the complete governing requirement audit passes.
   directory. The real-Value port itself remains open, but it is no longer
   blocked on deleting that file.
 - [ ] **OX-E06 — FC01 size ceiling.** Same closure as OX-B06, owned by the
-  PasCard lane. The current executable measurement and non-arbitrary cap policy
-  are recorded, but must be reconfirmed after prerequisites; implementation
-  waits on the remaining OX-E05 product work, not the retired Menhir blocker.
-  The exact installed evidence-policy contract is
-  `m8/WO-OX-PASCARD-FC01-CEILINGS.md`.
+  PasCard lane. The old packet and its 50,769/10,321/1,035/1,041 measurements
+  are stale; current tests observe 215,662/102,122/1,707/1,713 against still
+  older caps. Re-measure only after OX-E05, D-P retirement, canonical V3, and
+  source-truth work settle. Rewrite the work order before dispatch.
 - [ ] **OX-E07 — property/fuzz negative corpus.** Exercise the shipped public
   parser/checker/compiler with malformed variants, bounds, mixed purposes,
   and runtime opposite-verdict mutations. Persist deterministic seeds. The
   current `test_parse_error_corpus` is a useful static list of at least 50
-  strings, but it is not generated property/fuzz coverage. The bounded lane
-  contract is `m8/WO-OX-PASCARD-PROPERTY-FUZZ.md`.
+  strings, but it is not generated property/fuzz coverage. The existing work
+  order targets retired Wirth/v1 paths; rewrite it for canonical v2, real V3
+  Data, typed generators, fixed seeds, shrinking, and independently killed
+  source/runtime mutants.
 - [ ] **OX-E08 — external audit pack.** Finish the PasCard audit freeze with
   reproducible commands, exact source/artifact roots, reviewed residual
   boundaries, and independent sign-off. The current W5 freeze is explicitly
-  not an external audit and still contains stale/copied `K / q / APL`
-  wording. Preparation is frozen in `m8/WO-OX-PASCARD-AUDIT-PACK.md`; closure
-  still requires a user-named reviewer outside the author workstream.
+  not an external audit, describes a retired surface, and still contains
+  stale/copied `K / q / APL` wording. Rewrite the pack for v2-only after
+  OX-E05/E06/E07/E10 and route consolidation. Closure still requires a named
+  reviewer outside the author workstream.
 - [ ] **OX-E09 — surface/default sprawl.** Prepare the measured default-v2
-  compatibility packet. Switch or retire old defaults only after explicit
-  approval and complete compatibility gates. The packet now proves the
-  no-flag route equals explicit v1 for exits, stdout, stderr, output bytes,
-  and output absence across all 43 top-level examples and 19 fixtures. Of
-  those 62 sources, 56 current successes would fail after a v2 default flip;
-  only one source accepts both surfaces and it emits different scripts. On
-  that source v2 increases pretty UPLC by 339.3%, compact text by 1,133.3%,
-  Flat by 64.9%, CPU by 34.7%, and memory by 65.9%; map/error behavior also
-  changes. V2 remains a Spending-only FC01/FC03/FC05 recognizer, `check` and
-  `parse` have no v2 selector, and current cost/blueprint/version records do
-  not identify the surface. The recommended decision is to retain v1 as the
-  no-flag and supported long-term surface, with v2 explicit opt-in.
+  compatibility packet, then execute the approved decision. D-P was approved
+  on 2026-08-27: v2 is the default and only public source/CLI surface; v1,
+  Wirth teaching, residual line DSL, and RD fallback are retired. The no-flag
+  v2 switch and flag removal have landed, but public `compile_file` and
+  installed fallback/V1 seams remain. Finish product-route retirement and
+  archive migrated examples. Review installed API removal separately where it
+  affects external OCaml consumers.
 
 - [ ] **OX-E10 — required PasCard subranges.** Correct the source review's
   claim that subranges are a declared non-goal. The governing PasCard plan
@@ -485,9 +497,11 @@ is not closure until the complete governing requirement audit passes.
   the range, and PASC-1 schema integration. Current PasCard source and tests
   have no subrange implementation. Add located parsing, nominal/type checks,
   public-decode bounds, lowering and source-map coverage, with in-range
-  positives and below/above-bound fail-closed negatives. This is additive
-  PasCard-lane work; descoping it would require explicit approval. The bounded
-  TDD work order is `m8/WO-OX-PASCARD-SUBRANGES.md`.
+  positives and below/above-bound fail-closed negatives. This is canonical-v2
+  PasCard-lane work; descoping it would require explicit approval. Rewrite the
+  v1-oriented `m8/WO-OX-PASCARD-SUBRANGES.md` around v2 typed declarations,
+  public decoder guards, exact diagnostics/maps, and one retained artifact
+  proving 1/16 accept while 0/17 reject.
 - [x] **OX-E11 — Pascal general-purpose exclusions.** Pointers, file types,
   objects, exceptions, unrestricted recursion, and generic ISO Pascal
   completeness remain explicit non-goals of the pragmatic contract language.
@@ -507,29 +521,29 @@ is not closure until the complete governing requirement audit passes.
 - [x] **OX-F01 — bounded/host teaching scope.** The two compilation stories
   are explicitly stamped and tested; host-fold output is not described as a
   live residual.
-- [x] **OX-F02 — no imports, packages, floats, or unbounded loops.** These are
-  deliberate on-chain v1 scope limits, not implemented features.
+- [ ] **OX-F02 — separate deliberate exclusions from required reuse.** IEEE
+  floats and unbounded loops remain tested non-goals. Imports/packages are no
+  longer a blanket exclusion: the language plan and FL-W6-07 require static,
+  acyclic, target-neutral modules/imports. Keep dynamic loading and ambient
+  state out; implement the bounded static subset with cycle/export tests.
 - [ ] **OX-F03 — dead teaching wedges.** Same decision and implementation as
   OX-B07, owned by the AdaBasic lane. The compatibility packet accounts for
   all code callers and preserves the live `Basic_signer_runtime` and
-  `Basic_fc01/03/05_residual` surfaces; the recommended decision is removal.
+  `Basic_fc01/03/05_residual` surfaces. D-A already approves removal; re-home
+  coverage, remove the dead exports/modules, and run installed-consumer tests.
 - [ ] **OX-F04 — canonical default.** Prepare the exact affected-source,
-  command, diagnostic, and artifact compatibility packet; obtain approval
-  before changing the ordinary `compile/check/eval/cost` default. The packet
-  finds 14/14 shipped legacy examples pass ordinary `check` and 0/14 pass the
-  canonical `contract format` route. It also records incompatible flags,
-  artifact bundles, diagnostics, output records, and exits. The recommended
-  decision is to defer the switch until additive `program
-  compile/check/eval/cost/parse/format/explain` and `contract parse` routes
-  exist with exact compatibility tests; only `program compile` exists now.
+  command, diagnostic, and artifact compatibility packet, then execute the
+  approved D-A decision. Generic commands now select canonical contracts, but
+  the `adabasic program ...` alias remains and `contract parse` is missing.
+  Integrate the reviewed Step4 namespace retirement, add the complete
+  `contract {compile,check,eval,cost,format,explain,parse}` namespace, and
+  remove name-based/legacy dispatch rather than adding program aliases.
 - [ ] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility
-  packet and obtain approval before rejecting legacy optional forms. The
-  packet finds one shipped source and five registered compatibility cases
-  omit the terminator. Terse and terminated forms compile to the same 41-byte
-  text, SHA-256, CPU 16,100, memory 200, host-fold mode, and stamp. Canonical
-  syntax already requires `END IF`. The recommended decision is to retain
-  optional legacy termination and normalize it in formatting; a stricter
-  style can be an opt-in lint.
+  packet and execute the approved D-A rule. Multi-line omission already
+  rejects, but the canonical parser still accepts an inline conditional
+  without `END IF`, and the README still teaches optional `[END IF]`. Add the
+  failing inline case, require the terminator everywhere, update examples and
+  formatter behavior, and preserve exact located diagnostics.
 - [x] **OX-F06 — VB-style query surface.** The reviewed bounded array/query
   subset remains an explicitly accepted deferred design, not an AdaBasic v1
   product claim. The governing note records the user's 2026-08-08 direction
@@ -710,9 +724,11 @@ is not closure until the complete governing requirement audit passes.
 - [x] **OX-H06 — no multi-stratum on-chain engine.** This is a deliberate
   totality boundary. Host saturation plus bounded residual specialization is
   the declared architecture.
-- [x] **OX-H07 — saturation cap.** The 64-step cap reports `HitBound` rather
-  than claiming convergence; keep property tests that distinguish both
-  outcomes.
+- [x] **OX-H07 — bounded-closure cap.** `Relcore.bounded_closure` reports
+  distinct `Converged` and `HitBound` outcomes; retained tests distinguish
+  both. Do not use the separate raising saturation helper as evidence for
+  this claim, and do not describe host-only bounded closure as generic UPLC
+  recursion support.
 - [ ] **OX-H08 — L-C3D property closure.** Start from the two rejected
   attempts' evidence, use a materially different bounded property design,
   and pass independent review. The corrected design must pattern-match exact
@@ -746,8 +762,12 @@ is not closure until the complete governing requirement audit passes.
   layout is now 20 suites and 12 examples. Evidence preparation is frozen in
   `m8/WO-OX-CARDALOG-AUDIT-EVIDENCE.md`, but all eight boxes remain external-
   reviewer work.
-- [x] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
-  cyclic terms, and unbounded DFS remain tested non-goals.
+- [ ] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
+  cyclic terms, and unbounded DFS are architecturally excluded, but the
+  current CardaLog tests do not directly pin those source forms through the
+  public parser/check route. Add exact located fail-closed negatives for each
+  prohibited family, adjacent legal Horn positives, empty failure artifacts,
+  and public-route coverage before calling this retained policy complete.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
@@ -764,9 +784,11 @@ is not closure until the complete governing requirement audit passes.
 
 ## I. Cross-cutting risks and completion audit
 
-- [ ] **OX-I01 — surface-generation compatibility tax.** Resolve PasCard and
-  AdaBasic default decisions (OX-E09, OX-F04, OX-F05), then delete only the
-  compatibility code that the approved migration makes unreachable.
+- [ ] **OX-I01 — surface-generation compatibility tax.** D-P, D-A, D-C, and
+  D-K are approved. Finish the four source/CLI retirements, remove only code
+  made unreachable by those decisions, archive historical examples outside
+  public routes, and separately review installed API removals. PasCard fallback
+  and AdaBasic dead exports/`program` remain active work.
 - [ ] **OX-I02 — fixture-bound perception gap.** General lowering must cover
   every syntax/typed-IR capability the public docs call supported. Keep any
   remaining exact recognizer labeled as a bounded specialization in CLI,
@@ -774,7 +796,12 @@ is not closure until the complete governing requirement audit passes.
   specialization labels in flagship/bounded plan and manifest JSON, a false
   “general” diagnostic for the legacy no-selector route, and stale public
   comments/README text. The recommended H03 bounded-refusal decision closes
-  those claims without pretending to add a generic retained engine.
+  those claims without pretending to add a generic retained engine. Treat
+  FL-W-1-12 through FL-W-1-15 and FL-W6-01/06/08/09/11 as part of this row:
+  singular routes, source-derived semantics, enforced bounds/purpose,
+  canonical V3, shared binding/schema and cryptographic-intrinsic laws,
+  structured diagnostics, and an executable D/P/C/H/L/E/T capability ledger
+  are all required.
 - [ ] **OX-I03 — all suite failures.** The final supported test matrix has no
   unexplained or accepted-red product test. Expected-red self-tests must be
   wrappers that prove the underlying detector, not listed as product
@@ -792,7 +819,9 @@ is not closure until the complete governing requirement audit passes.
   artifact/review evidence, and commit. Run `git diff --check`, the full
   bounded `make test`, all four lane gates, equivalence, L4 completeness,
   Blaster integrity, and clean-tree/remote-fetch audits before declaring no
-  items left.
+  items left. Preserve and classify `_build_final/`, `_build_iso/`,
+  `_build_iso2/`, and `_build_iso3/`; do not delete them to manufacture a
+  clean-tree claim.
 
 ## Decisions that require the user
 
@@ -814,16 +843,17 @@ packets can be prepared first.
   provide or authorize capture of its raw transaction, resolved input and
   reference UTxOs, slot/time, protocol parameters, and official-ledger
   derivation trace (OX-D04).
-- [ ] AdaBasic public API removal versus supported teaching-library retention
-  (OX-B07/OX-F03). Recommendation: remove the three dead installed modules
-  after re-homing live semantic coverage in the same lane change.
-- [ ] PasCard default-v2 migration (OX-E09). Recommendation: retain v1 as the
-  no-flag and supported long-term surface; keep bounded v2 as explicit
-  opt-in.
-- [ ] AdaBasic canonical-default migration and mandatory `END IF`
-  (OX-F04/OX-F05). Recommendations: defer the default switch until complete
-  additive namespaces and compatibility gates exist; retain optional `END IF`
-  on the legacy surface because canonical syntax is already strict.
+- [x] AdaBasic dead teaching-library removal is approved by D-A in
+  `SURFACE-RETIREMENT-POLICY.md` (2026-08-27). Re-home live semantic coverage,
+  then remove the dead installed modules and exports (OX-B07/OX-F03).
+- [x] PasCard v2-only product routing is approved by D-P in
+  `SURFACE-RETIREMENT-POLICY.md` (2026-08-27). Finish removing silent v1,
+  Wirth, residual-line, and RD fallback product paths; review installed OCaml
+  API removals separately where necessary (OX-E03/OX-E09).
+- [x] AdaBasic canonical-only routing and mandatory `END IF` are approved by
+  D-A in `SURFACE-RETIREMENT-POLICY.md` (2026-08-27). Finish the contract
+  namespace, remove `program`, and reject inline unterminated IF forms
+  (OX-F04/OX-F05).
 - [ ] Blaster installed API narrowing to a small explicit `.mli` (OX-B03).
 - [ ] Blaster proof qualification: approve a trust review of the green
   `BLASTER_LAKE_PREP_CEK=1` path for use as the bounded product gate, or

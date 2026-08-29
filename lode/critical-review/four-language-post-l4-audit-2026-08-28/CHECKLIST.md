@@ -1065,6 +1065,24 @@ ISO-complete host-language compatibility.
   claim inflation.
   **Breaks:** none; this defines the product boundary.
 
+- [ ] **FL-W6-11 — Expose one shared cryptographic intrinsic catalogue**
+  **Owner:** kernel/backend + all four FE lanes
+  **Work:** Define target/version-gated checked intrinsics for SHA2-256,
+  SHA3-256, Blake2b-224/256, Ed25519 verification, secp256k1 ECDSA and
+  Schnorr verification, supported BLS12-381 operations, and `serialiseData`
+  where the selected target provides them. Share types, exact input-length
+  laws, failure behavior, availability, and cost provenance while keeping
+  ancestor-appropriate source syntax. Lower to existing UPLC builtins; do
+  not hand-roll cryptography or replace source operands with host-computed
+  constants.
+  **Verify:** one positive, wrong-key/signature/digest/point negatives,
+  compile-time length diagnostics for static inputs, fail-closed runtime
+  malformed inputs, source-sensitivity mutants, public-route retained
+  evaluation, and cross-language capability-ledger entries for each exposed
+  target intrinsic.
+  **Breaks:** additive source surface; target/version availability and any
+  emitted artifact/cost changes require normal ABI and evidence review.
+
 ---
 
 ## Verification matrix (run after each wave)
