@@ -105,3 +105,33 @@ final worktree must be clean.
 - FC00 fail-closed decoder work from `cda67df46`
 - Family-source ABI migration, frozen-vector changes, or fallback retirement
 - Any frontend or substrate edit outside the PasCard ACL
+
+## Independent-review rejection of the first fresh implementation
+
+GPT-5.6-sol xhigh rejected `c1bfbb775..c8854989e` on 2026-08-29. Do not
+merge that range unchanged. Continue it with a new red review-repair commit
+and a green implementation commit that closes all of these defects:
+
+1. Exercise scalar constants in every active v2 `PaymentKeyHash` operand
+   family, including the FC05 Claim/Cancel case. The current FC05 validator
+   applies `valid_identifier` after resolution and rejects decoded 28-byte
+   values with `PASC-P5-E019`. Validate source identifiers before resolution,
+   or otherwise distinguish a resolved chain value from an identifier.
+2. Resolve scalar names used as bounded-set members. `set(ben)` and
+   `set("<ben hex>")` must have identical typed values, artifacts, and
+   behavior. Preserve the approval-gated raw teaching meaning only for an
+   undeclared bare atom.
+3. Preserve the exact successful reference/use span in the typed core and use
+   it for diagnostics and source-map sites. The enclosing predicate span is
+   not a substitute for the scalar reference span.
+4. Preserve related declaration evidence when converting a surface resolver
+   error to a public backend diagnostic. Assert the public related note/span,
+   not only the error code and primary line.
+5. Strengthen unused-constant invariance to pin the same route/mode, a real
+   source map where the route promises one, and malformed-context behavior.
+   Equality of two absent maps is not source-map evidence.
+
+The review otherwise confirmed that the focused 18 tests, the 9 FC05/FC06
+tests, full PasCard gate, and 27-case family portfolio are green; ACL and
+trailer rules are clean. Those green gates do not override the semantic
+blockers above.
