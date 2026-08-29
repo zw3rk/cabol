@@ -1,4 +1,0 @@
-(executable
- (name v2_const_elements_client)
- (libraries cabol.pascard)
- (modules v2_const_elements_client))

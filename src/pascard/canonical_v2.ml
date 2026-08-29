@@ -105,23 +105,35 @@ let pretty (program : S.v2_program) =
                 decl.S.constructors)))
       program.S.actions
   in
+  let set_type_keys =
+    List.map
+      (fun (decl : S.v2_set_decl) ->
+        String.lowercase_ascii decl.S.name.S.spelling)
+      program.S.sets
+  in
+  let is_declared_set_type = function
+    | S.Named name ->
+        List.mem (String.lowercase_ascii name.S.spelling) set_type_keys
+    | _ -> false
+  in
   let const_lines =
     List.map
       (fun (decl : S.v2_const_decl) ->
-        match decl.S.init with
-        | S.Set_members elements ->
-            Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
-              (type_ref_name decl.S.typ)
-              (String.concat ", " (List.map expr_text elements))
-        | S.Scalar_value value ->
-            let initializer_text =
-              match value with
-              | S.String_literal { value; _ } ->
-                  Printf.sprintf "\"%s\"" value
-              | _ -> expr_text value
-            in
-            Printf.sprintf "const %s: %s = %s;" decl.S.name.S.spelling
-              (type_ref_name decl.S.typ) initializer_text)
+        if is_declared_set_type decl.S.typ then
+          Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
+            (type_ref_name decl.S.typ)
+            (String.concat ", " (List.map expr_text decl.S.elements))
+        else
+          let initializer_text =
+            match decl.S.elements with
+            | [ S.String_literal { value; _ } ] ->
+                Printf.sprintf "\"%s\"" value
+            | [ value ] -> expr_text value
+            | _ ->
+                String.concat ", " (List.map expr_text decl.S.elements)
+          in
+          Printf.sprintf "const %s: %s = %s;" decl.S.name.S.spelling
+            (type_ref_name decl.S.typ) initializer_text)
       program.S.constants
   in
   let rec statement_lines indent = function

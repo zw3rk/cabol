@@ -39,7 +39,7 @@ let test_scalar_elements_singleton_shape _ =
   let lit =
     S.String_literal
       {
-        S.value =
+        value =
           "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
         span = dummy_span;
       }

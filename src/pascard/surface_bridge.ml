@@ -374,7 +374,7 @@ let v2_parse_const ~filename cursor const_token =
               cursor
           in
           Ok
-            ( { S.name; typ; init = S.Scalar_value value;
+            ( { S.name; typ; elements = [ value ];
                 span = v2_span const_token semi },
               None,
               cursor )
@@ -439,7 +439,7 @@ let v2_parse_const ~filename cursor const_token =
         in
         let set_expr_span = v2_span set_token rparen in
         Ok
-          ( { S.name; typ; init = S.Set_members elements;
+          ( { S.name; typ; elements;
               span = v2_span const_token semi },
             Some set_expr_span,
             cursor )

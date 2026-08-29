@@ -1,13 +1,17 @@
 (* Authority-index overflow: record PASC-P5-E010 and refuse without calling
-   [Z.to_int] on a non-fitting [Z.t] (no [Z.Overflow]). Oversized positive and
-   negative boundaries. *)
+   [Z.to_int] on a non-fitting [Z.t] (no [Z.Overflow]). True int boundaries
+   are [max_int+1] / [min_int-1]; huge literals are additional probes. *)
 
 open OUnit2
 
 let authority_txid_hex = String.make 64 '1'
 
-let oversized_positive_index = "999999999999999999999999999999999999"
-let oversized_negative_index = "-999999999999999999999999999999999999"
+let z_to_decimal z = Z.to_string z
+
+let max_int_plus_one = z_to_decimal (Z.succ (Z.of_int max_int))
+let min_int_minus_one = z_to_decimal (Z.pred (Z.of_int min_int))
+let huge_positive = "999999999999999999999999999999999999"
+let huge_negative = "-999999999999999999999999999999999999"
 
 let authority_program index =
   Printf.sprintf
@@ -20,6 +24,16 @@ begin
   accept
 end.|}
     authority_txid_hex index
+
+(** 1-based start/end columns of the index token on line 5. *)
+let index_span_for index_lexeme =
+  let prefix =
+    Printf.sprintf "  require Context.Tx.AuthoritySpent(\"%s\", " authority_txid_hex
+  in
+  let start_col = String.length prefix + 1 in
+  (* Lexeme end is one past the last character (Lexing.lexeme_end_p). *)
+  let end_col = start_col + String.length index_lexeme in
+  (5, start_col, 5, end_col)
 
 let project_root =
   let rec loop directory =
@@ -76,7 +90,8 @@ let run_cli args =
           in
           (code, read_file stdout_path, read_file stderr_path)))
 
-let assert_no_overflow_compile ~label ~index ~expect_line ~expect_column =
+let assert_no_overflow_compile ~label ~index =
+  let start_line, start_col, end_line, end_col = index_span_for index in
   let src = authority_program index in
   let out =
     try Cabol_pascard.Pascard.compile_source src
@@ -93,14 +108,19 @@ let assert_no_overflow_compile ~label ~index ~expect_line ~expect_column =
   in
   assert_equal ~msg:(label ^ ": exactly one error") 1 (List.length errors);
   let diag = List.hd errors in
-  assert_equal ~msg:(label ^ ": code") "PASC-P5-E010" diag.Cabol_backend.Diagnostic.code;
+  assert_equal ~msg:(label ^ ": code") "PASC-P5-E010"
+    diag.Cabol_backend.Diagnostic.code;
   (match diag.Cabol_backend.Diagnostic.primary with
   | None -> assert_failure (label ^ ": missing primary span")
   | Some loc ->
-      assert_equal ~msg:(label ^ ": line") expect_line
+      assert_equal ~msg:(label ^ ": start line") start_line
         loc.Cabol_backend.Diagnostic.line_start;
-      assert_equal ~msg:(label ^ ": column") expect_column
-        loc.Cabol_backend.Diagnostic.col_start);
+      assert_equal ~msg:(label ^ ": start column") start_col
+        loc.Cabol_backend.Diagnostic.col_start;
+      assert_equal ~msg:(label ^ ": end line") end_line
+        loc.Cabol_backend.Diagnostic.line_end;
+      assert_equal ~msg:(label ^ ": end column") end_col
+        loc.Cabol_backend.Diagnostic.col_end);
   assert_bool (label ^ ": message mentions authority index")
     (let m = diag.Cabol_backend.Diagnostic.message in
      let n = String.length "authority index" in
@@ -137,35 +157,33 @@ let assert_cli_refusal ~label ~index =
          in
          loop 0))
 
-(* Index token starts after AuthoritySpent("<64hex>",␠ — line 5 in the
-   template (1-based). Column of the first character of the oversized literal. *)
-let index_line = 5
-let positive_index_column = 105
-let negative_index_column = 105
+let test_boundary_max_int_plus_one_api _ =
+  assert_no_overflow_compile ~label:"max_int+1 api" ~index:max_int_plus_one
 
-let test_oversized_positive_api _ =
-  assert_no_overflow_compile ~label:"oversized +index api"
-    ~index:oversized_positive_index ~expect_line:index_line
-    ~expect_column:positive_index_column
+let test_boundary_min_int_minus_one_api _ =
+  assert_no_overflow_compile ~label:"min_int-1 api" ~index:min_int_minus_one
 
-let test_oversized_negative_api _ =
-  assert_no_overflow_compile ~label:"oversized -index api"
-    ~index:oversized_negative_index ~expect_line:index_line
-    ~expect_column:negative_index_column
+let test_huge_positive_api _ =
+  assert_no_overflow_compile ~label:"huge +index api" ~index:huge_positive
 
-let test_oversized_positive_cli _ =
-  assert_cli_refusal ~label:"oversized +index cli" ~index:oversized_positive_index
+let test_huge_negative_api _ =
+  assert_no_overflow_compile ~label:"huge -index api" ~index:huge_negative
 
-let test_oversized_negative_cli _ =
-  assert_cli_refusal ~label:"oversized -index cli" ~index:oversized_negative_index
+let test_boundary_max_int_plus_one_cli _ =
+  assert_cli_refusal ~label:"max_int+1 cli" ~index:max_int_plus_one
+
+let test_boundary_min_int_minus_one_cli _ =
+  assert_cli_refusal ~label:"min_int-1 cli" ~index:min_int_minus_one
 
 let suite =
   "pascard-authority-index-overflow"
   >::: [
-         "oversized positive index API" >:: test_oversized_positive_api;
-         "oversized negative index API" >:: test_oversized_negative_api;
-         "oversized positive index CLI" >:: test_oversized_positive_cli;
-         "oversized negative index CLI" >:: test_oversized_negative_cli;
+         "boundary max_int+1 API" >:: test_boundary_max_int_plus_one_api;
+         "boundary min_int-1 API" >:: test_boundary_min_int_minus_one_api;
+         "huge positive index API" >:: test_huge_positive_api;
+         "huge negative index API" >:: test_huge_negative_api;
+         "boundary max_int+1 CLI" >:: test_boundary_max_int_plus_one_cli;
+         "boundary min_int-1 CLI" >:: test_boundary_min_int_minus_one_cli;
        ]
 
 let () = run_test_tt_main suite
