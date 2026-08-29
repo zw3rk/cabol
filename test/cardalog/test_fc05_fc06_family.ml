@@ -371,7 +371,7 @@ let test_fc05_equal_tags_refused _ =
           let out = refused_file path in
           assert_bool "equal tags carry CLOG-E2773" (contains (diagnostic_codes out) "CLOG-E2773");
           assert_bool "equal tags message is precise"
-            (contains (diagnostic_text out) "must be distinct")))
+            (contains (diagnostic_text out) "must be exactly")))
 
 let test_fc05_missing_leg_refused _ =
   with_dispatch_source (fun source ->
@@ -466,7 +466,7 @@ let test_cli_refuses_malformed_port _ =
               let _out, err, status = run_cli [ "compile"; path; "-o"; output ] in
               assert_bool "CLI refuses equal tags (exit 1)" (status = 1);
               assert_bool "CLI diagnostic is located and coded"
-                (contains err "CLOG-E2773" && contains err "must be distinct");
+                (contains err "CLOG-E2773" && contains err "must be exactly");
               assert_bool "no wrapper Fatal error" (not (contains err "Fatal error")))))
 
 let suite =

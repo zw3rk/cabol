@@ -247,6 +247,22 @@ type claim_legs = {
 }
 
 let validate_claim_rule (rule : Checked.rule) =
+  let head_buyer () =
+    match rule.head.predicate, rule.head.arguments with
+    | "fc06_claim", [ buyer_term ] -> (
+        match term_var buyer_term with
+        | Some name -> Ok name
+        | None ->
+            error "CLOG-E2792" rule.head.span
+              "FC06 dispatch port: fc06_claim head must carry the buyer variable")
+    | "fc06_claim", _ ->
+        error "CLOG-E2792" rule.head.span
+          "FC06 dispatch port: fc06_claim head must be unary"
+    | _ ->
+        error "CLOG-E2792" rule.head.span
+          "FC06 dispatch port: claim rule head must be fc06_claim/1"
+  in
+  let* buyer_var = head_buyer () in
   match rule.body with
   | [ selection; preimage; datum; hash; signer ]
     when plain_goal selection && plain_goal preimage && plain_goal datum
@@ -257,17 +273,20 @@ let validate_claim_rule (rule : Checked.rule) =
          && hash.atom.predicate = "sha256_eq"
          && signer.atom.predicate = "tx_signatory" -> (
       match
-        ( preimage.atom.arguments,
+        ( selection.atom.arguments,
+          preimage.atom.arguments,
           datum.atom.arguments,
           hash.atom.arguments,
           signer.atom.arguments )
       with
-      | ( [ pre_term ],
+      | ( [ selection_term ],
+          [ pre_term ],
           [ _seller; buyer_term; hashlock_term; _deadline ],
           [ left; right ],
           [ signer_term ] )
-        when term_var buyer_term = term_var signer_term
-             && term_var buyer_term <> None
+        when term_var selection_term <> None
+             && term_var buyer_term = Some buyer_var
+             && term_var signer_term = Some buyer_var
              && term_var pre_term <> None
              && term_var hashlock_term <> None
              && term_var left = term_var pre_term
@@ -282,8 +301,9 @@ let validate_claim_rule (rule : Checked.rule) =
             }
       | _ ->
           error "CLOG-E2792" rule.span
-            "FC06 dispatch port: the fc06_claim rule must wire claim_preimage, \
-             htlc_datum buyer/hashlock, sha256_eq, and tx_signatory")
+            "FC06 dispatch port: the fc06_claim rule must wire selected_claim/1, \
+             claim_preimage, htlc_datum buyer/hashlock, sha256_eq(Preimage, \
+             Hashlock), and tx_signatory(Buyer) with the head buyer")
   | _ ->
       error "CLOG-E2792" rule.span
         "FC06 dispatch port: the fc06_claim rule must state the five canonical \
@@ -298,6 +318,23 @@ type refund_legs = {
 }
 
 let validate_refund_rule (rule : Checked.rule) =
+  let head_seller () =
+    match rule.head.predicate, rule.head.arguments with
+    | "fc06_refund", [ seller_term ] -> (
+        match term_var seller_term with
+        | Some name -> Ok name
+        | None ->
+            error "CLOG-E2792" rule.head.span
+              "FC06 dispatch port: fc06_refund head must carry the seller \
+               variable")
+    | "fc06_refund", _ ->
+        error "CLOG-E2792" rule.head.span
+          "FC06 dispatch port: fc06_refund head must be unary"
+    | _ ->
+        error "CLOG-E2792" rule.head.span
+          "FC06 dispatch port: refund rule head must be fc06_refund/1"
+  in
+  let* seller_var = head_seller () in
   match rule.body with
   | [ selection; datum; signer; after ]
     when plain_goal selection && plain_goal datum && plain_goal signer
@@ -306,10 +343,19 @@ let validate_refund_rule (rule : Checked.rule) =
          && datum.atom.predicate = "htlc_datum"
          && signer.atom.predicate = "tx_signatory"
          && after.atom.predicate = "tx_validity_strict_after" -> (
-      match (datum.atom.arguments, signer.atom.arguments, after.atom.arguments) with
-      | [ seller_term; _buyer; _hashlock; deadline_term ], [ signer_term ], [ after_term ]
-        when term_var seller_term = term_var signer_term
-             && term_var seller_term <> None
+      match
+        ( selection.atom.arguments,
+          datum.atom.arguments,
+          signer.atom.arguments,
+          after.atom.arguments )
+      with
+      | ( [ selection_term ],
+          [ seller_term; _buyer; _hashlock; deadline_term ],
+          [ signer_term ],
+          [ after_term ] )
+        when term_var selection_term <> None
+             && term_var seller_term = Some seller_var
+             && term_var signer_term = Some seller_var
              && term_var deadline_term <> None
              && term_var after_term = term_var deadline_term ->
           Ok
@@ -321,23 +367,33 @@ let validate_refund_rule (rule : Checked.rule) =
             }
       | _ ->
           error "CLOG-E2792" rule.span
-            "FC06 dispatch port: the fc06_refund rule must wire htlc_datum \
-             seller/deadline, tx_signatory, and tx_validity_strict_after")
+            "FC06 dispatch port: the fc06_refund rule must wire selected_refund/1, \
+             htlc_datum seller/deadline, tx_signatory(Seller), and \
+             tx_validity_strict_after(Deadline) with the head seller")
   | _ ->
       error "CLOG-E2792" rule.span
         "FC06 dispatch port: the fc06_refund rule must state the four canonical \
          goals in order (selected_refund, htlc_datum, tx_signatory, \
          tx_validity_strict_after)"
 
+let exact_name_set ~code ~span ~label found expected =
+  let sort = List.sort String.compare in
+  if sort found = sort expected then Ok ()
+  else
+    error code span
+      (Printf.sprintf
+         "FC06 dispatch port: the family shape states exactly the %s %s \
+          (found: %s)"
+         label
+         (String.concat ", " expected)
+         (String.concat ", " found))
+
 let validate_rule_set program span =
-  match List.map (fun (r : Checked.rule) -> head_name r) (rules program) with
-  | [ "selected_claim"; "selected_refund"; "fc06_claim"; "fc06_refund" ] -> Ok ()
-  | names ->
-      error "CLOG-E2792" span
-        (Printf.sprintf
-           "FC06 dispatch port: the family shape states exactly the four rules \
-            selected_claim, selected_refund, fc06_claim, fc06_refund (found: %s)"
-           (String.concat ", " names))
+  let names = List.map (fun (r : Checked.rule) -> head_name r) (rules program) in
+  exact_name_set ~code:"CLOG-E2792" ~span
+    ~label:"four rules selected_claim, selected_refund, fc06_claim, fc06_refund"
+    names
+    [ "selected_claim"; "selected_refund"; "fc06_claim"; "fc06_refund" ]
 
 let validate_fact_set program span =
   let names =
@@ -348,14 +404,8 @@ let validate_fact_set program span =
         | Checked.Predicate _ | Checked.Rule _ | Checked.Query _ -> None)
       program
   in
-  match names with
-  | [ "claim_tag"; "refund_tag" ] -> Ok ()
-  | _ ->
-      error "CLOG-E2791" span
-        (Printf.sprintf
-           "FC06 dispatch port: the Constr family shape states exactly the two \
-            facts claim_tag, refund_tag (found: %s)"
-           (String.concat ", " names))
+  exact_name_set ~code:"CLOG-E2791" ~span
+    ~label:"two facts claim_tag, refund_tag" names [ "claim_tag"; "refund_tag" ]
 
 let fragment_failure span label fragment_error =
   error "CLOG-E2795" span
@@ -588,13 +638,21 @@ let compile ~filename ~source (program : Checked.program) =
     in
     let* claim = validate_claim_rule claim_rule in
     let* refund = validate_refund_rule refund_rule in
-    let* claim_tag, _ = integer_fact program "claim_tag" span in
+    let* claim_tag, claim_tag_span = integer_fact program "claim_tag" span in
     let* refund_tag, refund_tag_span = integer_fact program "refund_tag" span in
     let* () =
-      if claim_tag <> refund_tag then Ok ()
+      if claim_tag = 0 then Ok ()
+      else
+        error "CLOG-E2793" claim_tag_span
+          "FC06 dispatch port: claim_tag must be exactly 0 (frozen Claim Constr \
+           tag)"
+    in
+    let* () =
+      if refund_tag = 1 then Ok ()
       else
         error "CLOG-E2793" refund_tag_span
-          "FC06 dispatch port: claim_tag and refund_tag must be distinct"
+          "FC06 dispatch port: refund_tag must be exactly 1 (frozen Refund \
+           Constr tag)"
     in
     let* lowered =
       build_dispatch claim refund ~claim_selection ~claim_tag ~refund_tag span
