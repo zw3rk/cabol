@@ -52,5 +52,17 @@ type error = { code : string; message : string }
 val decode :
   ?empty_policy:empty_policy -> string -> (decoded, error) result
 
+(** [validate_generated_text ~generated_text text] performs the complete
+    [decode] validation and also requires every mapping segment's generated
+    line and column to exist in the exact emitted document. Columns are byte
+    offsets and may point exactly at the end of a line. A final newline creates
+    a final empty generated line. Generated-line and generated-column failures
+    use stable codes [SMAP-E020] and [SMAP-E021]. *)
+val validate_generated_text :
+  ?empty_policy:empty_policy ->
+  generated_text:string ->
+  string ->
+  (decoded, error) result
+
 (** Render a stable code followed by its diagnostic message. *)
 val error_to_string : error -> string
