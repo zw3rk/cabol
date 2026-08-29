@@ -1,10 +1,10 @@
-(** FC05 claim/cancel action-dispatch family port — public compile route.
+(** FC05 claim/cancel Constr+datum family port — public compile route.
 
-    The C6b flagship route compiles the retained canonical dispatch fixture
-    ([Fc05_dispatch_plan]); this module compiles the FAMILY port shape: the
-    same frozen dispatch skeleton (redeemer integer action, [selected_claim] /
-    [selected_cancel] tag rules) written in a shipped [.clog] source, with the
-    claim/cancel legs stated by that source's own facts and comparisons. *)
+    The C6b flagship route compiles the retained canonical integer-dispatch
+    fixture ([Fc05_dispatch_plan]); this module compiles the FAMILY port shape:
+    Constr redeemer tags ([selected_claim]/[selected_cancel]), Spending
+    Just-datum [vault_datum] binders, and claim/cancel legs stated by that
+    source's own comparisons. *)
 
 val is_dispatch_port : Checked.program -> bool
 (** Does the checked program carry the dispatch marker — both a

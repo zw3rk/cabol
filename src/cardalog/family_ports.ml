@@ -359,6 +359,7 @@ let try_typed_residual ~filename src =
           first_some
             [ try_bounded ~filename src;
               Fc05_dispatch_family.try_compile ~filename ~source:src checked;
+              Fc06_dispatch_family.try_compile ~filename ~source:src checked;
               try_fc05_claim checked;
               try_custodian_cancel checked;
               try_fc06_claim checked;
