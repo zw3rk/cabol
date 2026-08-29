@@ -241,6 +241,19 @@ val validity_lower_at_least_datum_deadline :
 
 type datum_element = Datum_int | Datum_bytes
 
+(** Require the inline Spending datum to be exactly [Constr constr_tag] with
+    [constr_arity] fields before continuing. This validates the datum envelope;
+    use {!with_datum_field} to decode individual fields. *)
+val guard_spending_datum_constr :
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** The binder [with_datum_field] introduces, computable before the call.
 
     A caller occasionally needs the name in order to build the fragment it is

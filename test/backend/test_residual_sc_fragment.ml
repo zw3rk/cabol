@@ -4843,6 +4843,65 @@ let test_constr_dispatch_declared_purpose _ =
     (fc0506_context ~redeemer:(data_constr 0 [])
        ~datum:(data_constr 0 []) ~outputs:[] ~signatories:[] ~lower:0)
 
+let test_exact_spending_datum_shape _ =
+  let sc = scope () in
+  let done_f =
+    get
+      (F.unit_success ~scope:sc
+         ~site:(site "exact-datum-shape-done" 516))
+  in
+  let fragment =
+    get
+      (F.guard_spending_datum_constr ~scope:sc ~context_var:"ctx"
+         ~constr_tag:0 ~constr_arity:4
+         ~site:(site "exact-datum-shape" 517)
+         ~reject:"datum shape mismatch" ~success:done_f)
+  in
+  let arts, _ = assert_artifacts fragment "exact-datum-shape.uplc" in
+  let ctx datum =
+    fc0506_context ~redeemer:(data_constr 0 []) ~datum ~outputs:[]
+      ~signatories:[] ~lower:0
+  in
+  assert_success_eval arts
+    (ctx (data_constr 0 [ data_b "a"; data_b "b"; data_i 1; data_i 2 ]));
+  assert_failure_eval arts
+    (ctx (data_constr 1 [ data_b "a"; data_b "b"; data_i 1; data_i 2 ]));
+  assert_failure_eval arts
+    (ctx (data_constr 0 [ data_b "a"; data_b "b"; data_i 1 ]));
+  assert_failure_eval arts
+    (ctx
+       (data_constr 0
+          [ data_b "a"; data_b "b"; data_i 1; data_i 2; data_i 3 ]));
+  assert_failure_eval arts (ctx (data_i 0));
+  let no_datum =
+    with_script_info
+      (data_constr P.ScriptInfo.spending_tag
+         [ data_constr 0 [ data_b "datum-shape-tx-id"; data_i 0 ];
+           data_constr P.Maybe.nothing_tag [] ])
+      (ctx (data_constr 0 [ data_b "a"; data_b "b"; data_i 1; data_i 2 ]))
+  in
+  assert_failure_eval arts no_datum
+
+let test_exact_spending_datum_shape_validation _ =
+  let sc = scope () in
+  let done_f =
+    get
+      (F.unit_success ~scope:sc
+         ~site:(site "exact-datum-validation-done" 518))
+  in
+  let call tag arity =
+    F.guard_spending_datum_constr ~scope:sc ~context_var:"ctx"
+      ~constr_tag:tag ~constr_arity:arity
+      ~site:(site "exact-datum-validation" 519)
+      ~reject:"datum shape mismatch" ~success:done_f
+  in
+  let expect code = function
+    | Error error -> assert_equal code (F.error_code error)
+    | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
+  in
+  expect "A4G-E-DATUM-TAG" (call (-1) 4);
+  expect "A4G-E-DATUM-ARITY" (call 0 (-1))
+
 let bound_paid_fragment () =
   let sc = scope () in
   F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
@@ -5029,6 +5088,10 @@ let suite =
          >:: test_constr_dispatch_validation;
          "constructor redeemer dispatch honors its declared purpose"
          >:: test_constr_dispatch_declared_purpose;
+         "spending datum guard checks exact tag and arity"
+         >:: test_exact_spending_datum_shape;
+         "spending datum guard validates tag and arity"
+         >:: test_exact_spending_datum_shape_validation;
          "paid-to operands follow the datum"
          >:: test_bound_paid_operands_follow_datum;
          "sha2-256 comparison follows the datum"

@@ -2104,6 +2104,136 @@ type datum_element = Datum_int | Datum_bytes
 
 let datum_field_role = "datum_field_value"
 
+(** Validate the inline Spending datum envelope before a frontend projects
+    any of its fields. [with_datum_field] deliberately knows only one field
+    index, so it cannot reject an otherwise readable constructor with the
+    wrong tag or surplus fields. This guard supplies that record-level check. *)
+let guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
+    ~site ~reject ~success =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if constr_tag < 0 then
+    error ~code:"A4G-E-DATUM-TAG"
+      (Printf.sprintf "datum constructor tag must not be negative, got %d"
+         constr_tag)
+  else if constr_arity < 0 then
+    error ~code:"A4G-E-DATUM-ARITY"
+      (Printf.sprintf "datum constructor arity must not be negative, got %d"
+         constr_arity)
+  else
+    let* b = builder ~scope ~context_var ~success [ site ] in
+    let sp = span site in
+    let n role = fresh b ~role:("datum_shape_" ^ role) ~index:0 site in
+    let* sc_uc_k = n "ctx_uc_k" in
+    let* sc_pair = n "ctx_pair" in
+    let* sc_snd_k = n "ctx_snd_k" in
+    let* sc_fields = n "ctx_fields" in
+    let* si_tail1_k = n "si_tail1_k" in
+    let* si_tail1 = n "si_tail1" in
+    let* si_tail2_k = n "si_tail2_k" in
+    let* si_tail2 = n "si_tail2" in
+    let* si_k = n "si_k" in
+    let* si = n "si" in
+    let* si_uc_k = n "si_uc_k" in
+    let* si_pair = n "si_pair" in
+    let* si_snd_k = n "si_snd_k" in
+    let* si_fields = n "si_fields" in
+    let* maybe_tail_k = n "maybe_tail_k" in
+    let* maybe_tail = n "maybe_tail" in
+    let* maybe_k = n "maybe_k" in
+    let* maybe_datum = n "maybe" in
+    let* maybe_uc_k = n "maybe_uc_k" in
+    let* maybe_pair = n "maybe_pair" in
+    let* maybe_tag_k = n "maybe_tag_k" in
+    let* maybe_tag = n "maybe_tag" in
+    let* maybe_tag_eq_k = n "maybe_tag_eq_k" in
+    let* maybe_tag_eq = n "maybe_tag_eq" in
+    let* maybe_snd_k = n "maybe_snd_k" in
+    let* maybe_fields = n "maybe_fields" in
+    let* datum_k = n "datum_k" in
+    let* datum = n "datum" in
+    let* datum_uc_k = n "datum_uc_k" in
+    let* datum_pair = n "datum_pair" in
+    let* datum_tag_k = n "datum_tag_k" in
+    let* datum_tag = n "datum_tag" in
+    let* datum_tag_eq_k = n "datum_tag_eq_k" in
+    let* datum_tag_eq = n "datum_tag_eq" in
+    let* datum_snd_k = n "datum_snd_k" in
+    let* datum_fields = n "datum_fields" in
+    let* exact_datum =
+      validate_exact_list b site ~label:"datum" ~from_var:datum_fields
+        ~expected:constr_arity ~reject ~body:success.body
+    in
+    let datum_shape =
+      Cps_builder.letcont sp datum_tag_k [ datum_tag ]
+        (Cps_builder.letcont sp datum_tag_eq_k [ datum_tag_eq ]
+           (Cps_builder.if_ sp (v sp datum_tag_eq)
+              (Cps_builder.letcont sp datum_snd_k [ datum_fields ] exact_datum
+                 (Cps_builder.prim sp C.PSndPair [ v sp datum_pair ]
+                    datum_snd_k))
+              (Cps_builder.error sp reject))
+           (Cps_builder.prim sp C.PEq
+              [ v sp datum_tag; i sp constr_tag ] datum_tag_eq_k))
+        (Cps_builder.prim sp C.PFstPair [ v sp datum_pair ] datum_tag_k)
+    in
+    let decode_datum =
+      Cps_builder.letcont sp datum_k [ datum ]
+        (Cps_builder.letcont sp datum_uc_k [ datum_pair ] datum_shape
+           (Cps_builder.prim sp C.PUnConstrData [ v sp datum ] datum_uc_k))
+        (Cps_builder.prim sp C.PHeadList [ v sp maybe_fields ] datum_k)
+    in
+    let* exact_just =
+      validate_exact_list b site ~label:"maybe_datum" ~from_var:maybe_fields
+        ~expected:1 ~reject ~body:decode_datum
+    in
+    let maybe_shape =
+      Cps_builder.letcont sp maybe_tag_k [ maybe_tag ]
+        (Cps_builder.letcont sp maybe_tag_eq_k [ maybe_tag_eq ]
+           (Cps_builder.if_ sp (v sp maybe_tag_eq)
+              (Cps_builder.letcont sp maybe_snd_k [ maybe_fields ] exact_just
+                 (Cps_builder.prim sp C.PSndPair [ v sp maybe_pair ]
+                    maybe_snd_k))
+              (Cps_builder.error sp reject))
+           (Cps_builder.prim sp C.PEq
+              [ v sp maybe_tag; i sp P.Maybe.just_tag ] maybe_tag_eq_k))
+        (Cps_builder.prim sp C.PFstPair [ v sp maybe_pair ] maybe_tag_k)
+    in
+    let project =
+      Cps_builder.letcont sp si_tail1_k [ si_tail1 ]
+        (Cps_builder.letcont sp si_tail2_k [ si_tail2 ]
+           (Cps_builder.letcont sp si_k [ si ]
+              (Cps_builder.letcont sp si_uc_k [ si_pair ]
+                 (Cps_builder.letcont sp si_snd_k [ si_fields ]
+                    (Cps_builder.letcont sp maybe_tail_k [ maybe_tail ]
+                       (Cps_builder.letcont sp maybe_k [ maybe_datum ]
+                          (Cps_builder.letcont sp maybe_uc_k [ maybe_pair ]
+                             maybe_shape
+                             (Cps_builder.prim sp C.PUnConstrData
+                                [ v sp maybe_datum ] maybe_uc_k))
+                          (Cps_builder.prim sp C.PHeadList [ v sp maybe_tail ]
+                             maybe_k))
+                       (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
+                          maybe_tail_k))
+                    (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))
+                 (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k))
+              (Cps_builder.prim sp C.PHeadList [ v sp si_tail2 ] si_k))
+           (Cps_builder.prim sp C.PTailList [ v sp si_tail1 ] si_tail2_k))
+        (Cps_builder.prim sp C.PTailList [ v sp sc_fields ] si_tail1_k)
+    in
+    let body =
+      Cps_builder.letcont sp sc_uc_k [ sc_pair ]
+        (Cps_builder.letcont sp sc_snd_k [ sc_fields ] project
+           (Cps_builder.prim sp C.PSndPair [ v sp sc_pair ] sc_snd_k))
+        (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] sc_uc_k)
+    in
+    Ok
+      (finish b body
+         ~spending_guard:
+           { guard_context_var = context_var; guard_site = site;
+             guard_reject = reject; guard_purpose = Guard_spending })
+
 (** The binder [with_datum_field] will introduce, computable in advance.
 
     Exposed because the body callback has to build a fragment that refers to
