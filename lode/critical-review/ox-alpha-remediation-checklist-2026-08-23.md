@@ -44,12 +44,16 @@ is not closure until the complete governing requirement audit passes.
   semantic-execution root under OX-A07. Keep this row open until exact-route
   evidence is rebuilt and all audit/completeness/generated modes pass; do not
   regenerate evidence with the retired synthetic emitter.
-- [ ] **OX-A04 — stale sample-parity record.** The original repair remains
-  historical evidence at `f228ae2a5`, but the current record is stale again.
-  On 2026-08-29 both `--audit` and `--schema-self-test --no-probes` exit 2:
-  PasCard records 44 recursive sources while the live inventory contains 48.
-  Rebuild discovery classes, paths, source facts, and generated Markdown as
-  required by post-L4 `FL-W0-05`; do not reclassify retired sources as public.
+- [x] **OX-A04 — stale sample-parity record.** The manifest now derives the
+  live 48/19/16/9 primary-source, 12/13/15/13 supplemental-source, and
+  7/4/5/5 public-top-level counts for PasCard/AdaBasic/CardaLog/Karda. It
+  records every archived source under the recursive omitted inventory without
+  reclassifying it as public, binds inventory probes to current canonical
+  product sources, refreshes changed source/artifact facts, and regenerates
+  `SAMPLE-CONTRACT-PARITY.md`. The full public-probe `--audit`, structural
+  mutation self-test, and generated-byte-identity gate pass. Completeness
+  remains intentionally RED until all sixteen portfolio cells become public
+  examples; that honest product gap is not stale-record failure.
 - [x] **OX-A05 — stale AdaBasic FC05 Source Map v3 name pin.** Evidence:
   `c28c032f4` and `make test-adabasic`.
 - [x] **OX-A06 — independent source review records.** All 40 consulted stems
