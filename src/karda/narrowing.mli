@@ -70,6 +70,17 @@ type record_decl = {
   line : int;
 }
 
+type constr_field = rfield
+(** Constr payload fields reuse the record-field shape; declaration order
+    fixes each field's Constr index. *)
+
+type constr_decl = {
+  constr_name : string;
+  tag : int;
+  constr_fields : constr_field list;
+  line : int;
+}
+
 type arg_narrowing = {
   bound : string;
       (** The name the cast is bound to (`d` in `d: VestingDatum $ s`datum`). *)
@@ -83,6 +94,9 @@ type split = {
   arg_name : string;
   arg_line : int;
   records : record_decl list;
+  constrs : constr_decl list;
+      (** Declared Constr tags/arities used by Constr-case programs. Empty for
+          the ordinary single-body narrowing route. *)
   script_variant : string;
       (** A {!Cabol_common.Ledger_v3} variant name; the narrowing that gates
           the program. *)
@@ -107,6 +121,14 @@ type split = {
     opens with this surface's declarations, and [Error _] — located — when
     the header or the narrowings are malformed or internally inconsistent. *)
 val split : string -> (split option, Typed.error) result
+
+(** Path/type-check a body in the environment of [split]. Optional
+    [redeemer_fields] extend the root environment with Constr field names. *)
+val typecheck_program :
+  ?redeemer_fields:constr_field list ->
+  split ->
+  Syntax.program ->
+  (unit, Typed.error) result
 
 (** Compile a split source through [Residual_sc_fragment] bindings and
     [Compile.compile_from_cps].

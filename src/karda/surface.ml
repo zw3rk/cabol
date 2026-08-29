@@ -1282,6 +1282,7 @@ let rec expr_mentions_minting_array (expression : Syntax.expr Syntax.located) =
   | Syntax.Mask_where (a, b)
   | Syntax.Membership (a, b)
   | Syntax.Greater_equal (a, b)
+  | Syntax.Greater_than (a, b)
   | Syntax.Boolean_and (a, b)
   | Syntax.Boolean_or (a, b) -> go a || go b
   | Syntax.Alignment { left; right; on; missing } ->
@@ -1732,6 +1733,8 @@ let compile_auto ?(name = "Karda-surface-residual")
    | None -> ());
   match Narrowing.split src with
   | Error error -> raise (Invalid_argument (Typed.string_of_error error))
+  | Ok (Some split) when Constr_case.owns split ->
+      Constr_case.compile ~path split
   | Ok (Some split) -> Narrowing.compile ~path split
   | Ok None -> (
       match Script_argument.split src with
@@ -1822,30 +1825,64 @@ let recover_code (message : string) : string =
 let compile_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode (src : string) : Compile.compile_outcome =
-  match
-    compile_auto ~name ~path ?fc01_specialization ?fc05_specialization
-      ?residual_mode src
-  with
-  | outcome -> outcome
-  | exception Invalid_argument message ->
-      let code = recover_code message in
-      (* KARD-E2xxx is the typed checker's range; everything else that reaches
-         here is a parse or migration rejection. Reporting a checker error as
-         a parse error would misdirect a caller looking for the stage that
-         refused the program. *)
-      let origin =
-        if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
-          Cabol_backend.Diagnostic.Typing
-        else Cabol_backend.Diagnostic.Parser
-      in
-      let primary =
-        Option.map
-          (fun line : Cabol_backend.Diagnostic.loc ->
-            { filename = (if contains_sub message path then path else "");
-              line_start = line; line_end = line; col_start = 1; col_end = 1 })
-          (recover_line message)
-      in
-      { artifacts = None;
-        diagnostics =
-          [ Cabol_backend.Diagnostic.error ~code ~message ?primary
-              ~language_id:"karda" ~origin () ] }
+  (* Constr-case owns structural Typed.error spans: never recover_line. *)
+  (match Migration.detect src with
+   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
+   | None -> ());
+  match Narrowing.split src with
+  | Error error -> Constr_case.outcome_of_error path error
+  | Ok (Some split) when Constr_case.owns split ->
+      Constr_case.compile ~path split
+  | Ok (Some split) -> (
+      match
+        try Ok (Narrowing.compile ~path split) with
+        | Invalid_argument message -> Error message
+      with
+      | Ok outcome -> outcome
+      | Error message ->
+          let code = recover_code message in
+          let origin =
+            if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
+              Cabol_backend.Diagnostic.Typing
+            else Cabol_backend.Diagnostic.Parser
+          in
+          let primary =
+            Option.map
+              (fun line : Cabol_backend.Diagnostic.loc ->
+                { filename = (if contains_sub message path then path else "");
+                  line_start = line; line_end = line; col_start = 1;
+                  col_end = 1 })
+              (recover_line message)
+          in
+          { artifacts = None;
+            diagnostics =
+              [ Cabol_backend.Diagnostic.error ~code ~message ?primary
+                  ~language_id:"karda" ~origin () ] })
+  | Ok None -> (
+      match
+        try
+          Ok
+            (compile_auto ~name ~path ?fc01_specialization ?fc05_specialization
+               ?residual_mode src)
+        with Invalid_argument message -> Error message
+      with
+      | Ok outcome -> outcome
+      | Error message ->
+          let code = recover_code message in
+          let origin =
+            if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
+              Cabol_backend.Diagnostic.Typing
+            else Cabol_backend.Diagnostic.Parser
+          in
+          let primary =
+            Option.map
+              (fun line : Cabol_backend.Diagnostic.loc ->
+                { filename = (if contains_sub message path then path else "");
+                  line_start = line; line_end = line; col_start = 1;
+                  col_end = 1 })
+              (recover_line message)
+          in
+          { artifacts = None;
+            diagnostics =
+              [ Cabol_backend.Diagnostic.error ~code ~message ?primary
+                  ~language_id:"karda" ~origin () ] })

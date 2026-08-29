@@ -22,7 +22,9 @@ let span_of_line line = point line 1
 
 let error ~code ~span message = ({ Typed.code; span; message } : Typed.error)
 
-let refuse (e : Typed.error) = raise (Invalid_argument (Typed.string_of_error e))
+exception Typed_refuse of Typed.error
+
+let refuse (e : Typed.error) = raise (Typed_refuse e)
 
 let ( let* ) = Result.bind
 
@@ -126,7 +128,8 @@ let element_names = List.map L.element_name elements
    [PaymentKeyHash] where the ledger says [PubKeyHash]. This alias is the
    surface's whole own vocabulary -- every other spelling is the ledger's,
    and no shape is defined here. *)
-let surface_aliases = [ ("PaymentKeyHash", L.PubKeyHash) ]
+let surface_aliases =
+  [ ("PaymentKeyHash", L.PubKeyHash); ("ByteString", L.Bytes) ]
 
 let element_of_name (text : string) : L.element option =
   match List.assoc_opt text surface_aliases with
@@ -272,6 +275,15 @@ type record_decl = {
   line : int;
 }
 
+type constr_field = rfield
+
+type constr_decl = {
+  constr_name : string;
+  tag : int;
+  constr_fields : constr_field list;
+  line : int;
+}
+
 type arg_narrowing = {
   bound : string;
   record : record_decl;
@@ -284,6 +296,7 @@ type split = {
   arg_name : string;
   arg_line : int;
   records : record_decl list;
+  constrs : constr_decl list;
   script_variant : string;
   script_bind : string;
   script_line : int;
@@ -374,7 +387,9 @@ let parse_field_list ~record ~line ~value_column (text : string) :
               parse_element ~what:(Printf.sprintf "field `%s`" name) ~line
                 ~column:(column type_start) type_name
               >>= fun element ->
-              let field = { name; element; line; column = column name_start } in
+              let field : rfield =
+                { name; element; line; column = column name_start }
+              in
               let i = skip type_stop in
               if i < n && text.[i] = ';' then fields (i + 1) (field :: acc)
               else if i < n && text.[i] = ']' then
@@ -402,6 +417,59 @@ let parse_field_list ~record ~line ~value_column (text : string) :
           (Printf.sprintf "duplicate field `%s` in the %s record" name record)
     | None -> Ok fields
 
+let constr_value_shape (value : string) : bool =
+  let t = trim value in
+  String.length t >= 6
+  && String.sub t 0 6 = "Constr"
+  && (String.length t = 6 || t.[6] = ' ')
+
+(** Parse `Constr <tag> []` or `Constr <tag> [field: Type; ...]`. *)
+let parse_constr_decl ~name ~line ~value_column (text : string) :
+    (constr_decl, Typed.error) result =
+  let t = trim text in
+  let error ~code column message =
+    Error (error ~code ~span:(point line column) message)
+  in
+  if not (constr_value_shape t) then
+    error ~code:"KARD-E2625" value_column
+      (Printf.sprintf "expected `Constr <tag> [...]` for `%s`" name)
+  else
+    let after = trim (String.sub t 6 (String.length t - 6)) in
+    let tag_end =
+      let rec loop i =
+        if i < String.length after && after.[i] >= '0' && after.[i] <= '9' then
+          loop (i + 1)
+        else i
+      in
+      loop 0
+    in
+    if tag_end = 0 then
+      error ~code:"KARD-E2625" value_column
+        (Printf.sprintf "`%s` Constr declaration is missing its tag" name)
+    else
+      let tag_text = String.sub after 0 tag_end in
+      let tag =
+        try int_of_string tag_text with
+        | Failure _ -> -1
+      in
+      if tag < 0 then
+        error ~code:"KARD-E2625" value_column
+          (Printf.sprintf "`%s` Constr tag must be a non-negative integer" name)
+      else
+        let rest = trim (String.sub after tag_end (String.length after - tag_end)) in
+        if rest = "[]" then
+          Ok { constr_name = name; tag; constr_fields = []; line }
+        else if String.length rest > 0 && rest.[0] = '[' then
+          let field_column = value_column + String.length t - String.length rest in
+          match parse_field_list ~record:name ~line ~value_column:field_column rest with
+          | Error e -> Error e
+          | Ok constr_fields ->
+              Ok { constr_name = name; tag; constr_fields; line }
+        else
+          error ~code:"KARD-E2625" value_column
+            (Printf.sprintf
+               "`%s` Constr fields must be `[]` or `[field: Type; ...]`" name)
+
 (* {1 The line classes of this surface's header} *)
 
 type line_class =
@@ -409,6 +477,8 @@ type line_class =
   | C_arg of string * string * int * int
       (* name, type text, name column, type column *)
   | C_record of string * string * int  (* name, value text, value column *)
+  | C_constr of string * string * int
+      (* name, value text (`Constr N [...]`), value column *)
   | C_old of string  (* purpose/datum/redeemer: the removed declarations *)
   | C_narrowing of string * string * string * int * int * int
       (* bind, constructor, target text, columns of each *)
@@ -504,6 +574,8 @@ let classify (line : string) : line_class =
             then C_arg (keyword, value, name_column, value_column)
             else if record_value_shape value && is_identifier keyword then
               C_record (keyword, value, value_column)
+            else if constr_value_shape value && is_identifier keyword then
+              C_constr (keyword, value, value_column)
             else C_program)
 
 (* {1 The header scan} *)
@@ -513,6 +585,8 @@ type scan_state = {
   mutable arg : (string * string * int * int) option;
       (* name, type text, name column, line *)
   mutable records_raw : (string * string * int * int) list;
+      (* name, value text, value column, line; in order *)
+  mutable constrs_raw : (string * string * int * int) list;
       (* name, value text, value column, line; in order *)
   mutable narrowings_raw :
     (string * string * string * int * int * int * int) list;
@@ -548,7 +622,8 @@ let old_keyword_message keyword =
    without one, [split] returns [None] and the older routes own the source. *)
 let scan (src : string) : scan_state =
   let st =
-    { target = None; arg = None; records_raw = []; narrowings_raw = [];
+    { target = None; arg = None; records_raw = []; constrs_raw = [];
+      narrowings_raw = [];
       old_lines = []; first_line = None; consumed = []; signature = false;
       program_started = false; bad = None }
   in
@@ -571,6 +646,7 @@ let scan (src : string) : scan_state =
                           | C_plutus _ -> "declaration"
                           | C_arg _ -> "argument declaration"
                           | C_record _ -> "record declaration"
+                          | C_constr _ -> "constructor declaration"
                           | C_narrowing _ | C_bare_narrowing _ -> "narrowing"
                           | C_old _ | C_program -> "declaration"
                         in
@@ -619,6 +695,9 @@ let scan (src : string) : scan_state =
                   | C_record (name, value, value_column) ->
                       st.records_raw <-
                         (name, value, value_column, lineno) :: st.records_raw
+                  | C_constr (name, value, value_column) ->
+                      st.constrs_raw <-
+                        (name, value, value_column, lineno) :: st.constrs_raw
                   | C_old keyword -> st.old_lines <- (keyword, lineno) :: st.old_lines
                   | C_narrowing
                       (bind, constr, rhs, bind_column, constr_column, rhs_column)
@@ -644,8 +723,8 @@ let scan (src : string) : scan_state =
                     declaration, a record declaration, or a narrowing, seen
                     before the program. An old keyword does not sign. *)
                  (match class_ with
-                  | C_arg _ | C_record _ | C_narrowing _ | C_bare_narrowing _
-                    ->
+                  | C_arg _ | C_record _ | C_constr _ | C_narrowing _
+                  | C_bare_narrowing _ ->
                       st.signature <- true
                   | _ -> ());
                  (* Only the header's own lines are consumed; the program
@@ -657,7 +736,7 @@ let scan (src : string) : scan_state =
 
 (* {1 split} *)
 
-let split (src : string) : (split option, Typed.error) result =
+let split_unwrapped (src : string) : (split option, Typed.error) result =
   let st = scan src in
   match st.bad with
   | Some e -> Error e
@@ -722,6 +801,50 @@ let split (src : string) : (split option, Typed.error) result =
               refuse
                 (error ~code:"KARD-E2603" ~span:at_first
                    (Printf.sprintf "duplicate record `%s`" name)))
+          record_names;
+        let constrs =
+          List.rev st.constrs_raw
+          |> List.map (fun (name, value, value_column, line) ->
+                 if not (is_decl_identifier name) then
+                   refuse
+                     (error ~code:"KARD-E2625" ~span:(point line value_column)
+                        (Printf.sprintf "`%s` is not a valid Constr name" name))
+                 else if is_ledger_type_name name then
+                   refuse
+                     (error ~code:"KARD-E2616" ~span:(span_of_line line)
+                        (Printf.sprintf
+                           "`%s` is a ledger type; the ledger's shape is not \
+                            the contract author's to declare" name))
+                 else
+                   match parse_constr_decl ~name ~line ~value_column value with
+                   | Error e -> refuse e
+                   | Ok decl -> decl)
+        in
+        let constr_names =
+          List.map (fun (c : constr_decl) -> c.constr_name) constrs
+        in
+        List.iter
+          (fun name ->
+            if List.length (List.filter (( = ) name) constr_names) > 1 then
+              refuse
+                (error ~code:"KARD-E2603" ~span:at_first
+                   (Printf.sprintf "duplicate Constr `%s`" name)))
+          constr_names;
+        let tags = List.map (fun (c : constr_decl) -> c.tag) constrs in
+        List.iter
+          (fun tag ->
+            if List.length (List.filter (( = ) tag) tags) > 1 then
+              refuse
+                (error ~code:"KARD-E2603" ~span:at_first
+                   (Printf.sprintf "duplicate Constr tag %d" tag)))
+          tags;
+        List.iter
+          (fun name ->
+            if List.mem name constr_names then
+              refuse
+                (error ~code:"KARD-E2603" ~span:at_first
+                   (Printf.sprintf
+                      "`%s` names both a record and a Constr" name)))
           record_names;
         let record_of name =
           List.find_opt
@@ -873,6 +996,7 @@ let split (src : string) : (split option, Typed.error) result =
                arg_name;
                arg_line;
                records;
+               constrs;
                script_variant;
                script_bind;
                script_line;
@@ -1021,6 +1145,24 @@ let step_value ~(so_far : string) (v : value) (f : string) :
         Error
           (Printf.sprintf "`%s` is a %s; it has no field `%s`" so_far
              (L.element_name e) f)
+    | Ledger (L.List_of (L.Record record_name)) -> (
+        (* Aligned list projection: `tx.outputs.address` / `tx.outputs.value`
+           keep a List_of of the element field's type, matching the array
+           language's output-axis shape. *)
+        match L.record record_name with
+        | Some def -> (
+            match L.field_of def f with
+            | Some field ->
+                Ok
+                  { shape = Ledger (L.List_of field.L.ty);
+                    leaf = None;
+                    from_ref = false }
+            | None ->
+                Error
+                  (Printf.sprintf
+                     "`%s` is a list of %s; it has no element field `%s`" so_far
+                     record_name f))
+        | None -> assert false)
     | Ledger (L.List_of _) ->
         Error (Printf.sprintf "`%s` is a list; it has no field `%s`" so_far f)
 
@@ -1096,7 +1238,8 @@ let rec check_expr env bindings (e : S.expr S.located) : unit =
       check_expr env bindings a.S.on;
       check_expr env bindings a.S.missing
   | S.Membership (l, r) | S.Equality_each (l, r) | S.Mask_where (l, r)
-  | S.Greater_equal (l, r) | S.Boolean_and (l, r) | S.Boolean_or (l, r) ->
+  | S.Greater_equal (l, r) | S.Greater_than (l, r)
+  | S.Boolean_and (l, r) | S.Boolean_or (l, r) ->
       check_expr env bindings l;
       check_expr env bindings r
   | S.Lookup (source, key, default) ->
@@ -1443,7 +1586,10 @@ let field_index (record : record_decl) (name : string) : int =
   in
   loop 0 record.fields
 
-let compile ~path (sp : split) : Compile.compile_outcome =
+let split (src : string) : (split option, Typed.error) result =
+  try split_unwrapped src with Typed_refuse e -> Error e
+
+let compile_unwrapped ~path (sp : split) : Compile.compile_outcome =
   let get = function
     | Ok value -> value
     | Error e ->
@@ -1719,3 +1865,27 @@ let compile ~path (sp : split) : Compile.compile_outcome =
     }
   in
   Compile.compile_from_cps config input
+
+let compile ~path (sp : split) : Compile.compile_outcome =
+  try compile_unwrapped ~path sp with
+  | Typed_refuse e -> raise (Invalid_argument (Typed.string_of_error e))
+
+(** Path/type-check a program body in the environment of [sp], optionally
+    extending the root environment with Constr field names so arm-local
+    redeemer binders resolve. Returns a structural {!Typed.error} on refusal. *)
+let typecheck_program ?(redeemer_fields = []) (sp : split)
+    (program : S.program) : (unit, Typed.error) result =
+  try
+    let env =
+      List.fold_left
+        (fun env (f : constr_field) ->
+          ( f.name,
+            { shape = Ledger (L.Element f.element);
+              leaf = None;
+              from_ref = false } )
+          :: env)
+        (env_of sp) redeemer_fields
+    in
+    check_body env program;
+    Ok ()
+  with Typed_refuse e -> Error e

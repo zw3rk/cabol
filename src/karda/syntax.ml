@@ -37,6 +37,7 @@ and expr =
   | Scan of expr located
   | Alignment of alignment
   | Greater_equal of expr located * expr located
+  | Greater_than of expr located * expr located
   | Boolean_and of expr located * expr located
   | Boolean_or of expr located * expr located
   | Lookup of expr located * expr located * expr located option
@@ -80,7 +81,7 @@ type token_kind =
   | Lbracket | Rbracket | Lparen | Rparen | Semicolon | Colon | Dot
   | Backtick
   | In | Where | Apostrophe | Equal | Sum_op | And_reduce | Or_reduce
-  | Scan_op | Ge | Amp | Bar
+  | Scan_op | Ge | Gt | Amp | Bar
 type token = { kind : token_kind; first : int; last : int }
 
 let lex ~line_no line =
@@ -126,6 +127,7 @@ let lex ~line_no line =
           loop (i + 2) ({ kind = Scan_op; first = i; last = i + 2 } :: acc)
       | '>' when i + 1 < String.length line && line.[i + 1] = '=' ->
           loop (i + 2) ({ kind = Ge; first = i; last = i + 2 } :: acc)
+      | '>' -> one Gt
       | '"' ->
           let buffer = Buffer.create 16 in
           let rec string_loop j =
@@ -251,6 +253,15 @@ and parse_ge p =
              (match parse_equality p with
               | Error e -> Error e
               | Ok right -> Ok (located p (Greater_equal (left, right))
+                                  (left.span.start_pos.column - 1)
+                                  (right.span.end_pos.column - 1))))
+      else if at p Gt then
+        (match take p with
+         | None -> parse_fail p "expected `>`"
+         | Some _ ->
+             (match parse_equality p with
+              | Error e -> Error e
+              | Ok right -> Ok (located p (Greater_than (left, right))
                                   (left.span.start_pos.column - 1)
                                   (right.span.end_pos.column - 1))))
       else Ok left
@@ -812,6 +823,7 @@ let rec validate_expr expression =
       List.iter validate_expr values
   | Equality_each (left, right) | Mask_where (left, right)
   | Membership (left, right) | Greater_equal (left, right)
+  | Greater_than (left, right)
   | Boolean_and (left, right) | Boolean_or (left, right) ->
       validate_expr left;
       validate_expr right
@@ -838,7 +850,7 @@ let expression_precedence = function
   | Boolean_or _ -> 1
   | Boolean_and _ -> 2
   | Mask_where _ -> 3
-  | Greater_equal _ -> 4
+  | Greater_equal _ | Greater_than _ -> 4
   | Equality_each _ -> 5
   | Reduction _ | Scan _ -> 6
   | Membership _ -> 7
@@ -902,6 +914,10 @@ let rec serialize_expr ?(minimum_precedence = 0)
     | Greater_equal (left, right) ->
         child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true left
         ^ " >= "
+        ^ child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true right
+    | Greater_than (left, right) ->
+        child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true left
+        ^ " > "
         ^ child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true right
     | Boolean_and (left, right) ->
         child ~minimum_precedence:2 left

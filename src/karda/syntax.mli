@@ -51,6 +51,7 @@ and expr =
   | Scan of expr located
   | Alignment of alignment
   | Greater_equal of expr located * expr located
+  | Greater_than of expr located * expr located
   | Boolean_and of expr located * expr located
   | Boolean_or of expr located * expr located
   | Lookup of expr located * expr located * expr located option

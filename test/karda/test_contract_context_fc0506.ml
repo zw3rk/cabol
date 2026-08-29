@@ -344,21 +344,30 @@ let test_fc06_strict_validity_after _ =
        ~signatories:[ seller ] ~lower:(deadline - 1))
 
 let test_malformed_source_located_diagnostic _ =
-  (* Empty reduction is a native located Typed refusal (KARD-E). *)
+  (* Constr-case route: Spending validator narrowed as Minting — structural
+     primary from Typed.error, not recover_line. *)
   let bad =
-    {|authorized: ["seller"]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-signer_ok: count >= 1
-vacuous: &/ ()
-ok: signer_ok & vacuous
-require["probe"] ok
+    {|plutus: v3
+ctx: ScriptContext
+VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]
+Claim: Constr 0 []
+Cancel: Constr 1 []
+
+s: Minting $ ctx`script
+d: VaultDatum $ s`datum
+
+on Claim:
+  signed: d`beneficiary in ctx`tx`signatories
+  require["claim"] signed
+on Cancel:
+  signed: d`custodian in ctx`tx`signatories
+  require["cancel"] signed
+other: reject "unknown"
 |}
   in
   let out = M.compile_located ~path:"probe-malformed.karda" bad in
   match out.Compile.artifacts with
-  | Some _ -> assert_failure "malformed empty reduction must not compile"
+  | Some _ -> assert_failure "malformed Constr-case purpose must not compile"
   | None -> (
       match out.diagnostics with
       | [] -> assert_failure "expected a diagnostic"
@@ -368,7 +377,8 @@ require["probe"] ok
           | None -> assert_failure "expected primary location on diagnostic"
           | Some loc ->
               assert_bool "primary line is positive" (loc.line_start > 0);
-              assert_bool "primary column is positive" (loc.col_start > 0)))
+              assert_bool "primary column is positive" (loc.col_start > 0);
+              assert_equal ~msg:"filename" "probe-malformed.karda" loc.filename))
 
 (* Branch noninterference: a field used only by the other arm may be
    type-malformed without rejecting the selected arm. *)
@@ -437,14 +447,14 @@ let test_fc06_branch_field_noninterference _ =
        ~signatories:[ buyer ] ~lower:0)
 
 let test_rename_local_bindings_still_dispatches _ =
-  (* Structural routing: renaming local bindings must not change Constr
-     redeemer dispatch or datum-bound operands. *)
+  (* Structural routing: renaming Constr declaration identifiers must not
+     change Constr redeemer dispatch or datum-bound operands. *)
   let renamed =
     let source = read_file fc05_port in
     source
-    |> Str.global_replace (Str.regexp_string "claim_branch") "arm_a"
-    |> Str.global_replace (Str.regexp_string "cancel_branch") "arm_b"
-    |> Str.global_replace (Str.regexp_string "authorized") "enrolled"
+    |> Str.global_replace (Str.regexp_string "VaultDatum") "RenamedDatum"
+    |> Str.global_replace (Str.regexp_string "Claim") "ArmZero"
+    |> Str.global_replace (Str.regexp_string "Cancel") "ArmOne"
   in
   let out = M.compile_located ~path:"renamed-vault.karda" renamed in
   let arts =

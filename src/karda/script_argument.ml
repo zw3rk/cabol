@@ -526,7 +526,8 @@ let rec argument_projections (e : S.expr S.located) : (string list * S.span) lis
       argument_projections a.S.left @ argument_projections a.S.right
       @ argument_projections a.S.on @ argument_projections a.S.missing
   | S.Membership (l, r) | S.Equality_each (l, r) | S.Mask_where (l, r)
-  | S.Greater_equal (l, r) | S.Boolean_and (l, r) | S.Boolean_or (l, r) ->
+  | S.Greater_equal (l, r) | S.Greater_than (l, r)
+  | S.Boolean_and (l, r) | S.Boolean_or (l, r) ->
       argument_projections l @ argument_projections r
   | S.Lookup (source, key, default) ->
       argument_projections source @ argument_projections key
@@ -745,7 +746,8 @@ let recognise_legs (program : S.program) : leg list =
                        shape that reaches here type-checks but lowers to
                        nothing this route can express. *)
                     unrecognised whole)
-            | S.Greater_equal (left, right) -> (
+            | S.Greater_equal (left, right)
+            | S.Greater_than (left, right) -> (
                 match resolve env fuel left with
                 | Some { S.node = S.Projection [ "tx"; "validity"; "from" ]; _ } -> (
                     match resolve env fuel right with

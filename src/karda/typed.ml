@@ -405,7 +405,8 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                   (Printf.sprintf
                      "membership requires String in PaymentKeyHash[signer], got %s in %s"
                      (string_of_type left) (string_of_type right))))
-  | Syntax.Greater_equal (left_source, right_source) ->
+  | Syntax.Greater_equal (left_source, right_source)
+  | Syntax.Greater_than (left_source, right_source) ->
       (match infer ~names ?resolve_name schema left_source,
              infer ~names ?resolve_name schema right_source with
        | Error error, _ | _, Error error -> Error error
@@ -636,7 +637,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Membership (left, right)
         | Syntax.Equality_each (left, right)
         | Syntax.Mask_where (left, right)
-        | Syntax.Greater_equal (left, right) ->
+        | Syntax.Greater_equal (left, right)
+        | Syntax.Greater_than (left, right) ->
             references left @ references right
         | Syntax.Boolean_and (left, right) ->
             references left @ references right
