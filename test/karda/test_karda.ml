@@ -372,6 +372,8 @@ type semantic_expr =
   | Semantic_integer of Z.t
   | Semantic_projection of string list
   | Semantic_membership of semantic_expr * semantic_expr
+  | Semantic_greater_equal of semantic_expr * semantic_expr
+  | Semantic_greater_than of semantic_expr * semantic_expr
   | Semantic_reduction of semantic_expr
   | Semantic_lookup of semantic_expr * semantic_expr * semantic_expr option
 
@@ -405,7 +407,9 @@ let rec semantic_expr (expression : KS.expr KS.located) =
   | KS.Mask_where (source, mask) ->
       Semantic_membership (semantic_expr source, semantic_expr mask)
   | KS.Greater_equal (left, right) ->
-      Semantic_membership (semantic_expr left, semantic_expr right)
+      Semantic_greater_equal (semantic_expr left, semantic_expr right)
+  | KS.Greater_than (left, right) ->
+      Semantic_greater_than (semantic_expr left, semantic_expr right)
   | KS.Boolean_and (left, right) ->
       Semantic_membership (semantic_expr left, semantic_expr right)
   | KS.Boolean_or (left, right) ->
@@ -450,6 +454,26 @@ let test_syntax_positive_ast _ =
       assert_equal 2 owner_span.start_pos.line;
       assert_equal 1 owner_span.start_pos.column
   | Ok _ -> assert_failure "expected the two canonical bindings"
+
+(** Strict `>` must stay distinct from `>=` in the legacy semantic AST. *)
+let test_syntax_greater_than_distinct_from_greater_equal _ =
+  let ge =
+    match KS.parse "ok: tx`validity`from >= 1" with
+    | Ok [ { node = KS.Binding b; _ } ] -> semantic_expr b.value
+    | _ -> assert_failure "expected greater-equal binding"
+  in
+  let gt =
+    match KS.parse "ok: tx`validity`from > 1" with
+    | Ok [ { node = KS.Binding b; _ } ] -> semantic_expr b.value
+    | _ -> assert_failure "expected greater-than binding"
+  in
+  (match ge with
+   | Semantic_greater_equal _ -> ()
+   | _ -> assert_failure ">= must map to Semantic_greater_equal");
+  (match gt with
+   | Semantic_greater_than _ -> ()
+   | _ -> assert_failure "> must map to Semantic_greater_than");
+  assert_bool "> and >= must not share a semantic constructor" (ge <> gt)
 
 let test_syntax_pretty_round_trip _ =
   let source =
@@ -7590,6 +7614,8 @@ let suite =
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
          "K1 syntax positive AST" >:: test_syntax_positive_ast;
+         "K1 syntax greater-than distinct from greater-equal"
+         >:: test_syntax_greater_than_distinct_from_greater_equal;
          "K1 syntax pretty round-trip" >:: test_syntax_pretty_round_trip;
          "K2b syntax lookup/integer round-trip"
            >:: test_syntax_lookup_integer_round_trip;

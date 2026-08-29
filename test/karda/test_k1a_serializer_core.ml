@@ -30,6 +30,7 @@ type sexpr =
   | Scan of sexpr
   | Alignment of sexpr * sexpr * sexpr * sexpr
   | Greater_equal of sexpr * sexpr
+  | Greater_than of sexpr * sexpr
   | Boolean_and of sexpr * sexpr
   | Boolean_or of sexpr * sexpr
   | Lookup of sexpr * sexpr * sexpr option
@@ -62,6 +63,7 @@ let rec semantic expression =
   | S.Alignment { left; right; on; missing } ->
       Alignment (semantic left, semantic right, semantic on, semantic missing)
   | S.Greater_equal (left, right) -> Greater_equal (semantic left, semantic right)
+  | S.Greater_than (left, right) -> Greater_than (semantic left, semantic right)
   | S.Boolean_and (left, right) -> Boolean_and (semantic left, semantic right)
   | S.Boolean_or (left, right) -> Boolean_or (semantic left, semantic right)
   | S.Lookup (source, key, default) ->
@@ -139,6 +141,7 @@ let test_all_public_expressions_round_trip _ =
       located (S.Alignment { left = x; right = y; on = variable "asset";
                              missing = integer 0 });
       located (S.Greater_equal (x, integer 2));
+      located (S.Greater_than (x, integer 2));
       located (S.Boolean_and (x, y));
       located (S.Boolean_or (x, y));
       located (S.Lookup (x, y, None));
@@ -156,6 +159,7 @@ let test_equal_precedence_and_mixed_nesting _ =
      @ binary (fun left right -> located (S.Boolean_and (left, right)))
      @ binary (fun left right -> located (S.Mask_where (left, right)))
      @ binary (fun left right -> located (S.Greater_equal (left, right)))
+     @ binary (fun left right -> located (S.Greater_than (left, right)))
      @ binary (fun left right -> located (S.Equality_each (left, right)))
      @ binary (fun left right -> located (S.Membership (left, right)))
      @ [ located (S.Boolean_or
