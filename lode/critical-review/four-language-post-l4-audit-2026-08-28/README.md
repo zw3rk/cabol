@@ -20,6 +20,7 @@ independent reproducibility. Breaking API and artifact changes remain in scope.
 | [`GPT56-SOL-XHIGH-CLEARED-REVIEW.md`](./GPT56-SOL-XHIGH-CLEARED-REVIEW.md) | Verbatim cleared handoff review; 11,359 bytes; SHA-256 `d18b178ad159a93ba5236d05de3edec69676b4774fc134c2651fb76864b6d370` |
 | [`HANDOFF-CODEX-GPT56-SOL-XHIGH.md`](./HANDOFF-CODEX-GPT56-SOL-XHIGH.md) | Processed GPT-5.6-sol xhigh findings, exact current boundary, and Cursor continuation |
 | [`FOUR-LANGUAGE-ERGONOMICS-AUDIT.md`](./FOUR-LANGUAGE-ERGONOMICS-AUDIT.md) | Deep current-route capability audit: ancestor fit, language holes, dual-ABI finding, and bounded completeness programme |
+| [`GPT56-SOL-XHIGH-FULL-LANGUAGE-SUPPORT-REVIEW-2026-08-30.md`](./GPT56-SOL-XHIGH-FULL-LANGUAGE-SUPPORT-REVIEW-2026-08-30.md) | Verbatim scored full-language-support review; 36,883 bytes; SHA-256 `4094f0f4727ea651eec85a46055176283cb70cf5cd5073f01ab3909762b01db7` |
 | [`evidence/SHA256SUMS`](./evidence/SHA256SUMS) | Hashes for the two preserved raw PasCard canary log sets |
 
 ## One-line verdict

@@ -287,6 +287,12 @@ Commit a new test-only RED and a separate GREEN:
 5. Replace the incorrect lane-local `Set_members` source-compat regression
    with the actual pre-lane `v2_const_decl.elements` client. Prove the external
    client against `dune build @install`, not only an in-tree module.
+6. Close the audit's authority-index overflow in the same narrow repair.
+   `surface_resolve.ml` currently records `PASC-P5-E010` when the `Z.t` index
+   does not fit `int`, then still calls `Z.to_int`. Add an oversized positive
+   and negative boundary regression first. The oversized source must return
+   one exact located diagnostic, empty success stdout, and no artifacts; it
+   must never raise `Z.Overflow`.
 
 The next cleared review starts from controller integration `2c7c50816` and
 must compare the public interface directly with `966dc018c`.

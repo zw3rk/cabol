@@ -475,17 +475,18 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   unrelated success semantics. The isolated remediation contract is
   `lode/language-family/m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`; complete it
   before the OX-F04 command-namespace retirement.
-  **Status 2026-08-29:** the isolated PasCard implementation remains
-  unintegrated after four GPT-5.6-sol xhigh rejections. At `7b009c4c1`, exact
-  PKH byte identity, aggregate FC03 mapping, and complete initializer
-  diagnostics are semantically correct and every requested gate is green.
-  The fourth review rejects the branch because it changes the public
-  `Surface_ast.Set_members` constructor arity without approval, rewrites the
-  per-member RED contract into aggregate semantics inside the GREEN commit,
-  and retains misleading/vacuous map tests. Restore the public AST, land a
-  corrected aggregate test-only RED, strengthen and rename the map tests, then
-  obtain fresh approval before integration; see
-  `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
+  **Status 2026-08-30:** PasCard scalar PKH semantics, exact opaque bytes,
+  aggregate FC03 mapping, and diagnostics were independently approved and
+  integrated through `2c7c50816`; all main-tree gates passed. The later
+  full-language audit found a different installed API regression that the
+  focused review missed: the dispatch-base public
+  `v2_const_decl.elements : expr list` field was replaced with
+  `init : v2_const_init`, while the compatibility test protected only a
+  lane-local `Set_members` constructor. The slice is reopened under
+  `m8/WO-OX-PASCARD-SCALAR-PKH-CONST.md` to restore the exact base record
+  shape through private bridge/resolver metadata. The same repair must stop an
+  oversized authority index after its located diagnostic instead of still
+  calling `Z.to_int` and raising `Z.Overflow`.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic
