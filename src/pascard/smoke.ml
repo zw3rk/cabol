@@ -659,23 +659,25 @@ let compile_parsed_source ?config ?purpose (src : string)
   | { artifacts = Some _; _ } as out -> out
   | { artifacts = None; _ } as general_out -> (
       (* The general compiler refused; its diagnostics stay primary. The
-         recovery vault may still compile the one shape it owns. When it
-         also refuses, the residual scanner's opinion — if it has one — is
-         appended as a SECONDARY diagnostic (it may name the offending
-         residual line more precisely); it never masks the general route's
-         refusal. *)
+         recovery vault may still compile the one exact FC05 shape it owns.
+         When it also refuses, try Canonical V2 (exact flagship admission —
+         near-misses stay rejected) before the residual scanner's opinion is
+         appended as a SECONDARY diagnostic. *)
       match Recovery_vault.compile_checked_source src with
       | Ok compiled ->
           { artifacts = Some compiled.artifact.backend; diagnostics = [] }
       | Error _ -> (
-          match Residual_sc_surface.classify ?purpose src with
-          | Residual_sc_surface.Classified_error (msg, line) ->
-              let scanner = Residual_sc_surface.error_outcome ?line msg in
-              {
-                general_out with
-                diagnostics = general_out.diagnostics @ scanner.diagnostics;
-              }
-          | _ -> general_out))
+          match Canonical_v2.compile_source ?config ?purpose src with
+          | { artifacts = Some _; _ } as vault_out -> vault_out
+          | _ -> (
+              match Residual_sc_surface.classify ?purpose src with
+              | Residual_sc_surface.Classified_error (msg, line) ->
+                  let scanner = Residual_sc_surface.error_outcome ?line msg in
+                  {
+                    general_out with
+                    diagnostics = general_out.diagnostics @ scanner.diagnostics;
+                  }
+              | _ -> general_out)))
 
 (** Grammar/scanner fallback helpers. *)
 let parse_error_outcome ?notes msg : Compile.compile_outcome =
@@ -711,7 +713,10 @@ let looks_like_script_argument_surface (src : string) : bool =
   || (contains " with " && contains " as " && contains " do ")
   || (contains "params " && contains ": scriptcontext")
 
-(** Menhir AST surface (when-bind, typed variants) — not v2 Pascal or line DSL. *)
+(** Menhir AST surface (when-bind, typed variants) — not v2 Pascal or line DSL.
+    Line-form [require-tx-*] is residual, not Menhir-structured: leaving it out
+    keeps public V2 fail-closed for same-name non-candidates instead of
+    compiling them through the general residual/Menhir fallthrough. *)
 let looks_like_menhir_structured_surface (src : string) : bool =
   let lower = String.lowercase_ascii src in
   let contains needle =
@@ -723,7 +728,35 @@ let looks_like_menhir_structured_surface (src : string) : bool =
   || contains "end-case"
   || (contains "type " && contains "variant")
   || contains "require-eq" || contains "require-le "
-  || contains "require-tx-"
+
+(** Public V2 same-name non-candidates (p3): [CanonicalClaim] /
+    [CanonicalThreshold] / [LegacyClaim] without the [V2] suffix must not
+    compile via Menhir/residual fallthrough after Canonical V2 refuses.
+    Structural program-header check — comment text must not affect routing. *)
+let public_v2_same_name_non_candidate (src : string) : bool =
+  let header_name =
+    try
+      let lexbuf = Lexing.from_string src in
+      let rec skip () =
+        match Lexer.token lexbuf with
+        | Parser.NEWLINE -> skip ()
+        | token -> token
+      in
+      match skip () with
+      | Parser.PROGRAM -> (
+          match skip () with
+          | Parser.IDENT spelling -> Some spelling
+          | _ -> None)
+      | _ -> None
+    with _ -> None
+  in
+  match header_name with
+  | None -> false
+  | Some spelling ->
+      let n = String.lowercase_ascii spelling in
+      String.equal n "canonicalclaim"
+      || String.equal n "canonicalthreshold"
+      || String.equal n "legacyclaim"
 
 let compile_source_grammar_miss_fallback ?purpose grammar_msg src =
   match Residual_sc_surface.try_compile ?purpose src with
@@ -737,16 +770,34 @@ let compile_source_grammar_miss_fallback ?purpose grammar_msg src =
       in
       match (Parse.line_number_from_loc grammar_msg, scanner_line) with
       | Some gl, Some sl when sl < gl ->
-          parse_error_outcome grammar_msg
-            ~notes:
-              [
-                Printf.sprintf
-                  "the residual line-scanner (line %d) also rejects this \
-                   source: %s"
-                  sl
-                  (String.concat "; "
-                     (List.map Diagnostic.to_string diagnostics));
-              ]
+          (* Earlier scanner complaint than the grammar failure: grammar stays
+             primary (adv0821). Append scanner diagnostics as secondary so
+             PC-RESIDUAL-SC remains observable without a same-line primary swap. *)
+          let grammar =
+            parse_error_outcome grammar_msg
+              ~notes:
+                [
+                  Printf.sprintf
+                    "the residual line-scanner (line %d) also rejects this \
+                     source: %s"
+                    sl
+                    (String.concat "; "
+                       (List.map Diagnostic.to_string diagnostics));
+                ]
+          in
+          {
+            grammar with
+            diagnostics = grammar.diagnostics @ diagnostics;
+          }
+      | Some gl, Some sl when sl = gl ->
+          (* Same-line tie: scanner stays primary; append PC-PARSE secondary so
+             extra-params grammar refusals remain visible without swapping MODE
+             ownership. *)
+          let grammar = parse_error_outcome grammar_msg in
+          {
+            out with
+            diagnostics = out.diagnostics @ grammar.diagnostics;
+          }
       | _ -> out)
   | None -> parse_error_outcome grammar_msg
 
@@ -781,13 +832,18 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
           | d :: _ -> d.Diagnostic.message
           | [] -> "PasCard: canonical v2 did not accept this source"
         in
-        if looks_like_menhir_structured_surface src then
+        if
+          public_v2_same_name_non_candidate src
+          && Diagnostic.has_error v2_out.diagnostics
+        then v2_out
+        else if looks_like_menhir_structured_surface src then
           match Parse.of_string src with
           | Ok prog -> compile_parsed_source ?config ?purpose src prog
           | Error menhir_msg -> compile_source_grammar_miss_fallback ?purpose menhir_msg src
         else
           match Residual_sc_surface.try_compile ?purpose src with
-          | Some ({ artifacts = Some _; _ } as out) -> out
+          | Some ({ artifacts = Some _; _ } as out) ->
+              if public_v2_same_name_non_candidate src then v2_out else out
           | Some scanner_out -> (
               let scanner_line =
                 List.find_map
@@ -797,17 +853,31 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
               in
               match (Parse.line_number_from_loc grammar_msg, scanner_line) with
               | Some gl, Some sl when sl < gl ->
-                  parse_error_outcome grammar_msg
-                    ~notes:
-                      [
-                        Printf.sprintf
-                          "the residual line-scanner (line %d) also rejects \
-                           this source: %s"
-                          sl
-                          (String.concat "; "
-                             (List.map Diagnostic.to_string
-                                scanner_out.diagnostics));
-                      ]
+                  let grammar =
+                    parse_error_outcome grammar_msg
+                      ~notes:
+                        [
+                          Printf.sprintf
+                            "the residual line-scanner (line %d) also rejects \
+                             this source: %s"
+                            sl
+                            (String.concat "; "
+                               (List.map Diagnostic.to_string
+                                  scanner_out.diagnostics));
+                        ]
+                  in
+                  {
+                    grammar with
+                    diagnostics =
+                      grammar.diagnostics @ scanner_out.diagnostics;
+                  }
+              | Some gl, Some sl when sl = gl ->
+                  let grammar = parse_error_outcome grammar_msg in
+                  {
+                    scanner_out with
+                    diagnostics =
+                      scanner_out.diagnostics @ grammar.diagnostics;
+                  }
               | _ -> scanner_out)
           | None ->
               if Diagnostic.has_error v2_out.diagnostics then v2_out
@@ -3297,11 +3367,11 @@ let eval_surface_recursive_sum
 (** W11 / PASC-5: ledger-era execution cost via [pluc --costs-stdout].
 
     Writes the program's UPLC text to a temp file and runs
-    [pluc --costs-stdout --arg '(con unit ())'] on it (a PasCard validator is
-    a one-argument [lam ctx …] function; applying [con unit ()] forces it, so
-    pluc emits a cost line for the applied program). When pluc is absent or
-    evaluation fails, returns [None] — callers then fall back to the honest
-    non-ledger text-size unit.
+    [pluc --costs-stdout] with an applied argument. Scalar residuals force
+    under [(con unit ())]; ScriptContext validators need a [con data …]
+    fixture (same spelling as [Flagship_envelope.pluc_data_argument]). When
+    pluc is absent or neither argument yields a cost line, returns [None] —
+    callers then fall back to the honest non-ledger text-size unit.
 
     pluc's cost line looks like [({cpu: 64100 | mem: 500})]. We parse the two
     integers after the [cpu:] and [mem:] labels without depending on [Str].

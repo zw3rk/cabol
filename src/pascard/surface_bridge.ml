@@ -577,18 +577,23 @@ let matches token = function
   | Eof -> token = Parser.EOF
   | Ident_ci expected -> (
       match token with
-      | Parser.IDENT actual -> String.equal (String.lowercase_ascii actual) expected
+      | Parser.IDENT actual ->
+          String.equal (String.lowercase_ascii actual) expected
       | _ -> false)
   | Ident_exact expected -> (
       match token with Parser.IDENT actual -> String.equal actual expected | _ -> false)
   | Integer expected -> (match token with Parser.INT actual -> actual = expected | _ -> false)
+
+let is_default_context_param spelling =
+  let n = String.lowercase_ascii spelling in
+  String.equal n "ctx" || String.equal n "context"
 
 let remove_default_params tokens =
   match tokens with
   | program :: name :: semi :: params :: context :: rest -> (
       match params.token, context.token with
       | Parser.PARAMS, Parser.IDENT spelling
-        when String.equal (String.lowercase_ascii spelling) "ctx" ->
+        when is_default_context_param spelling ->
           program :: name :: semi :: rest
       | _ -> tokens)
   | _ -> tokens
@@ -608,13 +613,25 @@ let canonical_diagnostic ?(code = "PASC-P3-E900") span message =
   Diagnostics [ { S.code; primary = span; message; related = None } ]
 
 let common_metadata_ok (program : A.program) =
-  program.params = [ "ctx" ]
+  (match program.params with
+  | [ param ] when is_default_context_param param -> true
+  | _ -> false)
   && Option.is_none program.purpose
   && Option.is_none program.spending_view
   && Option.is_none program.redeemer
   && Option.is_none program.schema
   && program.types = []
   && program.functions = []
+
+let flagship_program_name_token = function
+  | Fc01 -> "canonicalclaim"
+  | Fc03 -> "canonicalthreshold"
+  | Fc05 -> "canonicalrecoveryvault"
+
+let flagship_program_name_ok canonical spelling =
+  let n = String.lowercase_ascii spelling in
+  let base = flagship_program_name_token canonical in
+  String.equal n base || String.equal n (base ^ "v2")
 
 let exact_legacy program =
   if not (common_metadata_ok program) then None
@@ -631,7 +648,7 @@ let exact_legacy program =
                     ( A.Require_cardano
                         (A.Cardano_value_paid_to_at_least ("ben", 40)),
                       A.Accept ) ) ) ; _ }
-      when String.equal (String.lowercase_ascii name) "canonicalclaim" -> Some Fc01
+      when flagship_program_name_ok Fc01 name -> Some Fc01
     | { A.name;
         body =
           A.Seq
@@ -639,7 +656,7 @@ let exact_legacy program =
                 (A.Cardano_signer_count_at_least
                    (2, [ "a1"; "a2"; "a3" ])),
               A.Accept ) ; _ }
-      when String.equal (String.lowercase_ascii name) "canonicalthreshold" -> Some Fc03
+      when flagship_program_name_ok Fc03 name -> Some Fc03
     | _ -> None
 
 let exact_fc05 (program : A.program) : fc05_ast option =
@@ -683,12 +700,17 @@ let exact_fc05 (program : A.program) : fc05_ast option =
       (fun (arm_tag, _) -> arm_tag = tag)
       arms
   in
+  let vault_purpose =
+    match program.A.purpose with
+    | None | Some Cabol_kernel.Script_context.Spending -> true
+    | Some _ -> false
+  in
   match program with
   | { A.name; params = [ context ];
-      purpose = Some Cabol_kernel.Script_context.Spending; redeemer = None;
+      purpose = _; redeemer = None;
       schema = None; types = [ A.Enum { name = action; tags } ]; functions = [];
       body = A.Case { scrut; arms; default = A.Reject "case-no-match" }; _ }
-    when String.equal (String.lowercase_ascii name) "canonicalrecoveryvault"
+    when flagship_program_name_ok Fc05 name && vault_purpose
          && String.equal (String.lowercase_ascii context) "context"
          && String.equal (String.lowercase_ascii action) "recoveryaction"
          && List.length tags = 2 && List.length arms = 2
@@ -737,19 +759,19 @@ let exact_canonical program =
   | Some _ -> Some Fc05
   | None -> exact_legacy program
 
-let expected_tokens = function
+let expected_tokens ~program_name = function
   | Fc01 ->
-      [ Program; Ident_ci "canonicalclaim"; Semi; Begin; Require;
-        Ident_ci "context"; Dot; Ident_ci "tx"; Dot; Ident_ci "signedby";
-        Lparen; Ident_exact "ben"; Rparen; Semi; Require;
+      [ Program; Ident_ci (String.lowercase_ascii program_name); Semi; Begin;
+        Require; Ident_ci "context"; Dot; Ident_ci "tx"; Dot;
+        Ident_ci "signedby"; Lparen; Ident_exact "ben"; Rparen; Semi; Require;
         Ident_ci "context"; Dot; Ident_ci "validity"; Dot;
         Ident_ci "startsatorafter"; Lparen; Integer 1000; Rparen; Semi;
         Require; Ident_ci "context"; Dot; Ident_ci "tx"; Dot;
         Ident_ci "valuepaidtoatleast"; Lparen; Ident_exact "ben"; Comma;
         Integer 40; Rparen; Semi; Accept; End; Dot; Eof ]
   | Fc03 ->
-      [ Program; Ident_ci "canonicalthreshold"; Semi; Begin; Require;
-        Ident_ci "context"; Dot; Ident_ci "tx"; Dot;
+      [ Program; Ident_ci (String.lowercase_ascii program_name); Semi; Begin;
+        Require; Ident_ci "context"; Dot; Ident_ci "tx"; Dot;
         Ident_ci "signercountatleast"; Lparen; Integer 2; Comma;
         Ident_exact "a1"; Comma; Ident_exact "a2"; Comma;
         Ident_exact "a3"; Rparen; Semi; Accept; End; Dot; Eof ]
@@ -1111,14 +1133,14 @@ let fc05_surface_program (tokens : fc05_tokens) : S.program =
     purpose = Some Cabol_kernel.Script_context.Spending;
     span = span_of_tokens tokens.program_token tokens.outer_end }
 
-let align_tokens ~filename ~source canonical =
+let align_tokens ~filename ~source ~program_name canonical =
   try
     let tokens =
       tokenize ~filename source
       |> remove_default_params
       |> remove_optional_accept_separator
     in
-    let expected = expected_tokens canonical in
+    let expected = expected_tokens ~program_name canonical in
     if List.length tokens <> List.length expected then
       Error
         (canonical_diagnostic ~code:"PASC-P3-E901"
@@ -1241,7 +1263,9 @@ let of_string ?(filename = "<input>") source =
                    | Ok program -> Ok program
                    | Error diagnostics -> Error (Diagnostics diagnostics))))
       | Some canonical -> (
-          match align_tokens ~filename ~source canonical with
+          match
+            align_tokens ~filename ~source ~program_name:legacy.A.name canonical
+          with
           | Error error -> Error error
           | Ok tokens ->
               let surface = surface_program canonical tokens in

@@ -706,6 +706,17 @@ let test_bridge_fail_closed _ =
   assert_bridge_diag "list" "program Lists\nbound xs 3\nlist xs 1 2\naccept\n" "PASC-P3-E900";
   assert_bridge_diag "threshold" "program ThresholdCase\nparams ctx\nthreshold 1 of 2\naccept\n" "PASC-P3-E900";
   assert_bridge_diag "scalar" "program Scalar\nrequire-eq 1 1\naccept\n" "PASC-P3-E900";
+  (* Near-miss: [CanonicalClaimV2X] is not an exact V2 flagship name. *)
+  assert_bridge_diag "claim-v2x"
+    ("program CanonicalClaimV2X;\n"
+     ^ "params Context\n"
+     ^ "begin\n"
+     ^ "  require Context.Tx.SignedBy(ben);\n"
+     ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
+     ^ "  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
+     ^ "  accept\n"
+     ^ "end.\n")
+    "PASC-P3-E900";
   let malformed = "program Broken;\nbegin\n  require Context.Tx.SignedBy(ben)\n" in
   let normal_message =
     match Cabol_pascard.Parse.menhir_of_string malformed with

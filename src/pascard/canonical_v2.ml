@@ -178,10 +178,77 @@ let failure_of_surface_error (error : Surface_bridge.error) : B.Compile.compile_
 let flagship (program : P.v2_program) =
   match program.P.body with
   | [ P.V2_require (P.V2_unique_count_at_least _, _); P.V2_accept _ ] -> Ok Fc03
-  | [ P.V2_require (P.V2_signed_by _, _);
-      P.V2_require (P.V2_validity_starts_at_or_after _, _);
-      P.V2_require (P.V2_value_paid_to_at_least _, _); P.V2_accept _ ] -> Ok Fc01
-  | _ -> Error "wrong canonical v2 statement shape"
+  | stmts -> (
+      (* FC01 typed authority is the predicate *set* (signer + validity +
+         paid), not source order — any permutation of the three requires
+         followed by accept is the flagship shape. *)
+      match List.rev stmts with
+      | P.V2_accept _ :: requires -> (
+          let requires = List.rev requires in
+          let signed =
+            List.find_map
+              (function
+                | P.V2_require (P.V2_signed_by _ as p, _) -> Some p
+                | _ -> None)
+              requires
+          in
+          let validity =
+            List.find_map
+              (function
+                | P.V2_require (P.V2_validity_starts_at_or_after _ as p, _) ->
+                    Some p
+                | _ -> None)
+              requires
+          in
+          let paid =
+            List.find_map
+              (function
+                | P.V2_require (P.V2_value_paid_to_at_least _ as p, _) -> Some p
+                | _ -> None)
+              requires
+          in
+          match (signed, validity, paid, List.length requires) with
+          | Some _, Some _, Some _, 3 -> Ok Fc01
+          | _ -> Error "wrong canonical v2 statement shape")
+      | _ -> Error "wrong canonical v2 statement shape")
+
+let fc01_predicates body =
+  match List.rev body with
+  | P.V2_accept _ :: requires ->
+      let requires = List.rev requires in
+      let signed =
+        List.find_map
+          (function
+            | P.V2_require
+                (P.V2_signed_by { context; signer; span }, _) ->
+                Some (context, signer, span)
+            | _ -> None)
+          requires
+      in
+      let validity =
+        List.find_map
+          (function
+            | P.V2_require
+                (P.V2_validity_starts_at_or_after
+                   { context; deadline; span }, _) ->
+                Some (context, deadline, span)
+            | _ -> None)
+          requires
+      in
+      let paid =
+        List.find_map
+          (function
+            | P.V2_require
+                (P.V2_value_paid_to_at_least
+                   { context; beneficiary; amount; span }, _) ->
+                Some (context, beneficiary, amount, span)
+            | _ -> None)
+          requires
+      in
+      (match (signed, validity, paid) with
+      | Some signed, Some validity, Some paid -> Some (signed, validity, paid)
+      | _ -> None)
+  | _ -> None
 
 let finite_int ~code ~label span value =
   if Z.fits_int value then Ok (Z.to_int value)
@@ -742,29 +809,30 @@ let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option
                        ~overflow_reject:"pascard-v2: too many live signatories"
                        ~success:terminal)
              | _ -> Error { F.code = "PASC-P5-E012"; message = "wrong FC03 typed shape" })
-        | Ok Fc01, Ok terminal ->
-            (match program.P.body with
-             | P.V2_require (P.V2_signed_by p, _)
-               :: P.V2_require (P.V2_validity_starts_at_or_after v, _)
-               :: P.V2_require (P.V2_value_paid_to_at_least paid, _) :: _ ->
+        | Ok Fc01, Ok terminal -> (
+            match fc01_predicates program.P.body with
+            | Some
+                ( (p_context, p_signer, p_span),
+                  (_v_context, v_deadline, v_span),
+                  (_paid_context, paid_beneficiary, paid_amount, paid_span) ) ->
                  let* minimum = finite_int ~code:"PASC-P5-E009" ~label:"minimum amount"
-                     paid.span paid.amount in
+                     paid_span paid_amount in
                  let* deadline = finite_int ~code:"PASC-P5-E009" ~label:"deadline"
-                     v.span v.deadline in
-                 F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:p.context.P.spelling
-                   ~decoder_use_site:(site "pascard.v2.fc01.context" p.span)
+                     v_span v_deadline in
+                 F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:p_context.P.spelling
+                   ~decoder_use_site:(site "pascard.v2.fc01.context" p_span)
                    ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
                    ~body:(fun context ->
                      let* paid_fragment =
                        F.bounded_value_paid_to_at_least_in_context ~context
-                         ~beneficiary_credential:(Bytes.of_string paid.beneficiary)
+                         ~beneficiary_credential:(Bytes.of_string paid_beneficiary)
                          ~minimum ?max_outputs:None
-                         ~loop_site:(site "pascard.v2.fc01.paid.loop" paid.span)
-                         ~projection_site:(site "pascard.v2.fc01.paid.projection" paid.span)
-                         ~filter_site:(site "pascard.v2.fc01.paid.filter" paid.span)
-                         ~sum_site:(site "pascard.v2.fc01.paid.sum" paid.span)
-                         ~threshold_site:(site "pascard.v2.fc01.paid.threshold" paid.span)
-                         ~overflow_site:(site "pascard.v2.fc01.paid.overflow" paid.span)
+                         ~loop_site:(site "pascard.v2.fc01.paid.loop" paid_span)
+                         ~projection_site:(site "pascard.v2.fc01.paid.projection" paid_span)
+                         ~filter_site:(site "pascard.v2.fc01.paid.filter" paid_span)
+                         ~sum_site:(site "pascard.v2.fc01.paid.sum" paid_span)
+                         ~threshold_site:(site "pascard.v2.fc01.paid.threshold" paid_span)
+                         ~overflow_site:(site "pascard.v2.fc01.paid.overflow" paid_span)
                          ~reject:"pascard-v2: paid output below minimum"
                          ~overflow_reject:"pascard-v2: too many paid outputs"
                          ~success:terminal
@@ -772,16 +840,16 @@ let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option
                      let* valid_fragment =
                        F.validity_starts_at_or_after_in_context ~context
                          ~deadline
-                         ~site:(site "pascard.v2.fc01.validity" v.span)
+                         ~site:(site "pascard.v2.fc01.validity" v_span)
                          ~reject:"pascard-v2: validity lower bound not met"
                          ~success:paid_fragment
                      in
                      F.signer_present_in_context ~context
-                       ~pkh:(Bytes.of_string p.signer)
-                       ~site:(site "pascard.v2.fc01.signer" p.span)
+                       ~pkh:(Bytes.of_string p_signer)
+                       ~site:(site "pascard.v2.fc01.signer" p_span)
                        ~reject:"pascard-v2: required signer missing"
                        ~success:valid_fragment ())
-             | _ -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
+            | None -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
         | Error message, _ ->
             (match program.P.body with
              | [ P.V2_case _ ] ->
