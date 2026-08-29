@@ -33,6 +33,32 @@ Status markers:
 - `[~]` — partial / blocked on decision (note why)
 - `[!]` — deliberate non-goal (cite STATUS / test)
 
+## Language-completeness audit integration (2026-08-29)
+
+The deep four-language audit is preserved in
+[`FOUR-LANGUAGE-ERGONOMICS-AUDIT.md`](./FOUR-LANGUAGE-ERGONOMICS-AUDIT.md).
+It finds that all four languages have a larger parser/checker surface than
+their real UPLC lowering surface. The first problem is therefore route and
+source truth, not more syntax.
+
+This checklist separates two boundaries:
+
+- **Current FC00–FC07/L4 blockers:** one owned public route, semantics derived
+  from source rather than names or baked CLI values, explicit runtime bounds,
+  truthful purpose support, canonical V3 vectors, and structured public
+  diagnostics. These are FL-W-1-12…15 below and join the existing
+  frozen-vector, Wave 1, and Wave 2
+  work. They must close before D1/D2/D3 publication.
+- **Follow-on language completeness:** credible ancestor-shaped checked-core
+  lowering, functions, bounded collections, modules, and optional fixed-point
+  arithmetic. Wave 6 records this accepted direction. It does not make full
+  ISO Pascal, Ada, BASIC, K, Prolog, or Datalog compatibility a condition for
+  the current portfolio evidence gate.
+
+Breaking changes remain approval-gated even when the audit recommends them.
+In particular, do not silently change bare-name semantics, installed OCaml
+APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
+
 ---
 
 ## Wave -1 — Restore the L4 evidence trust boundary (controller, blocking)
@@ -76,7 +102,7 @@ Status markers:
 - [ ] **FL-W-1-02 — Execute enrolled D1/D2/D3 routes**
   **Owner:** controller
   **Finding:** FL-C00
-  **Depends:** FL-W-1-00/01/07–11, FL-W1-01–04, FL-W2-01–05,
+  **Depends:** FL-W-1-00/01/07–15, FL-W1-01–04, FL-W2-01–05,
   FL-W4-01
   **Work:** Replace the in-process `compile_impl` evidence path with the
   qualified public parse/check/compile/eval route profile. Execute exact argv
@@ -117,7 +143,7 @@ Status markers:
 - [ ] **FL-W-1-05 — Demote, independently review, then re-promote L4**
   **Owner:** controller + cleared independent reviewer
   **Depends:** every blocking correctness, identity, topology, diagnostic, and
-  exact-route item; specifically FL-W-1-00…04, FL-W-1-07…11, FL-W1-01…04,
+  exact-route item; specifically FL-W-1-00…04, FL-W-1-07…15, FL-W1-01…04,
   FL-W2-01…05, and FL-W4-01
   **Work:** Do not claim L4 while synthetic facts remain. After exact evidence
   is regenerated, obtain a reviewer who did not implement or run the emitter,
@@ -409,6 +435,75 @@ Status markers:
   facts; `check_review_ledger_overlay` wired into `--audit`; borrowed-authority
   and ledger-without-overlay mutants in `test_family_contract_coverage.py`.
   **Gates:** `--audit` PASS with empty overlay + clean ledger.
+
+- [ ] **FL-W-1-12 — Make the enrolled public route singular and truthful**
+  **Owner:** all four FE lanes + controller route registry
+  **Finding:** four-language ergonomics audit, route-truth blocker
+  **Work:** Give each enrolled source one current parser, checker, lowerer, and
+  public compiler route. Once the current grammar owns a source, do not fall
+  through to a legacy parser, residual scanner, vector form, contract-name
+  dispatch, or retained-source recognizer. Keep `parse`, `check`, and
+  `compile` as distinct phases. Generate a support manifest that labels each
+  example `end-to-end`, `check-only`, `fixture`, or `historical`.
+  **Verify:** malformed current syntax cannot compile through a fallback;
+  every enrolled D1 command reports the same route identity as D2/D3; deleting
+  or reordering a fallback does not change an enrolled artifact; support
+  labels are derived from executable route probes.
+  **Breaks:** silent CLI compatibility fallbacks are retired. Installed legacy
+  OCaml entry points need separate deprecation/API review rather than silent
+  deletion.
+
+- [ ] **FL-W-1-13 — Make enrolled semantics depend on checked source**
+  **Owner:** all four FE lanes + controller source-sensitivity gate
+  **Finding:** four-language ergonomics audit, source-truth blocker
+  **Work:** Remove contract-name semantics and baked operand replacement from
+  enrolled routes. Resolve credentials, deadlines, minimums, policies, and
+  action tags from checked source or an explicit typed compile parameter that
+  the source declares. PasCard's approved typed `PaymentKeyHash` constant is
+  the first additive binding step; a family-wide unknown-identifier semantic
+  change remains approval-gated.
+  **Verify:** for each relevant source operand, one source mutant changes the
+  artifact and observed policy behavior (or gets a located type error), while
+  a comment/unused-binding mutant does not. Specifically kill AdaBasic
+  contract-name dispatch, Karda FC01/FC05 operand replacement, CardaLog's
+  hardcoded paid-to `ben`, and implicit PasCard example identities on the
+  enrolled path.
+  **Breaks:** artifacts and costs change. Strict bare-name binding semantics
+  require a versioned migration and explicit user approval.
+
+- [ ] **FL-W-1-14 — Enforce bounds and prove purpose-specific usability**
+  **Owner:** kernel/backend + all four FE lanes
+  **Finding:** four-language ergonomics audit, bounds/purpose blocker
+  **Work:** Every live collection walk must have a static maximum, a protocol
+  worst-case proof, or an explicit fail-closed runtime guard. A frontend may
+  claim a V3 purpose only when source, decoder, lowering, diagnostics, and
+  positive/negative retained evaluation all use that purpose through the real
+  public route. Reuse one typed ScriptContext projection catalogue.
+  **Verify:** over-bound lists fail closed; boundary values pass; wrong-purpose
+  contexts reject; no `max_*:None` remains on an enrolled unbounded walk;
+  purpose claims are generated from executable route evidence, not accepted
+  syntax enums.
+  **Breaks:** sources that relied on unbounded defaults need explicit bounds;
+  purpose and artifact roots change.
+
+- [~] **FL-W-1-15 — Migrate active frozen Spending vectors to canonical V3**
+  **Owner:** controller harness + all four FE lanes
+  **Finding:** four-language ergonomics audit, dual-ABI blocker
+  **Decision needed:** explicit user approval to change frozen tests/vectors
+  **Work:** Move FC00/01/02/03/07 from the legacy
+  `ScriptInfo = Constr 1 [TxOutRef; TxOut]` and inverted teaching interval
+  closure to canonical V3 `Constr 1 [TxOutRef; Maybe Datum]`, canonical
+  `OutputDatum`/treasury `Maybe`, and canonical Bool closure tags. Preserve
+  the old bytes only in a named historical compatibility packet. Do not add
+  new legacy-`TxOut` lowering to the product frontends.
+  **Verify:** all 76 semantic and 54 ABI cases execute through all applicable
+  public routes; legacy ScriptInfo and inverted-closure mutants reject at the
+  active boundary; policy outcomes stay unchanged except where the old shape
+  was the only reason for a result; native identity, PluC, receipts, and clean
+  independent review bind the regenerated roots.
+  **Breaks:** frozen input bytes, vector/evidence roots, artifacts that finally
+  read the canonical datum, and tests. This item cannot start without the
+  required approval.
 
 ---
 
@@ -822,6 +917,141 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
 
 ---
 
+## Wave 6 — Credible language completeness and ancestor ergonomics
+
+Start this wave after the corrected FC00–FC07/L4 boundary, except for the
+  route, binding, diagnostic, bound, purpose, and canonical-ABI work already
+  promoted to FL-W-1-12…15. “Complete” here means a coherent smart-contract language whose
+supported checked constructs lower to UPLC. It does not mean unrestricted or
+ISO-complete host-language compatibility.
+
+- [ ] **FL-W6-01 — Adopt shared binding, literal, and numeric laws**
+  **Owner:** language-family design + all four FE lanes
+  **Work:** Identifiers denote declared bindings; quoted literals denote
+  values; unknown identifiers are located errors. Use arbitrary-precision
+  `Integer` through checked lowering. Make `Lovelace`, `PosixTime`, and
+  `Quantity` nominal integer types. Do not add binary floating point. If a
+  real contract use-case requires decimals, specify deterministic
+  `Decimal<scale>`/`Fixed<scale>` over scaled integers with explicit rounding
+  and conversion.
+  **Verify:** cross-language type-law tests, exact-width chain-literal tests,
+  overflow/range diagnostics before host conversion, and source migrations.
+  **Breaks:** strict unknown-name behavior and mandatory nominal conversions
+  require approved versioned migration.
+
+- [ ] **FL-W6-02 — Make PasCard a credible bounded Pascal**
+  **Owner:** PasCard lane
+  **Work:** Finish general scalar constants, lexical bindings, local immutable
+  values, `if`/exhaustive `case`, pure typed nonrecursive functions, bounded
+  List/Set/Map, Option/variants/records, and bounded `for`. Add pure
+  procedures with explicit `in`/`out` modes only after functions, with no
+  aliasing or hidden state. Remove active reliance on the retired legacy
+  parser/compiler.
+  **Verify:** every advertised construct has parse, check, lower, retained
+  positive/negative evaluation, map, and bound evidence through one current
+  route.
+  **Breaks:** default language-version and bare-name migration need approval.
+
+- [ ] **FL-W6-03 — Lower AdaBasic's existing checked core**
+  **Owner:** AdaBasic lane
+  **Work:** Compile checked constants, functions, records, enums, Constr,
+  bounded lists, `DIM` single assignment, `IF`, `SELECT`, `FOR EACH`, `WITH`,
+  and `MATCH` without exact-shape or contract-name dispatch. Preserve its
+  readable Ada/BASIC spirit and existing bans on jumps, implicit conversion,
+  global state, float, and unbounded loops.
+  **Verify:** checked-core feature matrix is generated from end-to-end tests;
+  reference evaluator and retained UPLC agree on positive and negative cases.
+  **Breaks:** general lowering changes artifact bytes and costs even when the
+  source API stays compatible.
+
+- [ ] **FL-W6-04 — Complete Karda's immutable array core**
+  **Owner:** Karda lane
+  **Work:** Lower all operations already accepted by the checker, starting
+  with keyed lookup/Option and Boolean reductions, then bounded scan,
+  alignment, grouping, joins, keyed axes, and sparse `Value` algebra. Keep
+  canonical array syntax; do not revive the retired SQL/table dialect. Use
+  named array expressions instead of procedures and explicit nominal chain
+  constructors instead of context-sensitive strings.
+  **Verify:** checker/Array-IR/lowering capability sets match; shape and bound
+  errors are located; no CLI specialization replaces source operands.
+  **Breaks:** add a result-returning API and deprecate `compile_auto`; do not
+  change its installed return type in place without approval.
+
+- [ ] **FL-W6-05 — Generalize CardaLog to finite typed Datalog**
+  **Owner:** CardaLog lane
+  **Work:** Lower generic finite acyclic rules, scheduled ground NAF, set/bag
+  multiplicity, and bounded `Count`/`Sum`; then add explicit bounded closure
+  over a finite domain. Keep modes, determinism, and relation syntax as the
+  language's abstraction. Do not add Prolog cut, dynamic databases, cyclic
+  terms, or unbounded search.
+  **Verify:** checked planner and compiled artifact agree on finite reference
+  cases; source constants are extracted rather than recognized by spelling;
+  closure depth and relation cardinality are enforced.
+  **Breaks:** broadening the default compile route needs an explicit route and
+  reviewed migration before it replaces bounded-auth behavior.
+
+- [ ] **FL-W6-06 — Add locked Data schemas and bounded collections**
+  **Owner:** kernel/backend + all four FE lanes
+  **Work:** Define target-neutral checked schemas for records, variants,
+  Option, lists, maps/sets, and Plutus `Data`/`Constr`, with exact constructor
+  tags, field order, decoder errors, and size bounds. Share semantic laws but
+  keep ancestor-appropriate syntax. Prefer named records to positional tuples
+  in audit-facing contract data.
+  **Verify:** round-trip/schema mutants, wrong-tag/arity/type negatives,
+  boundary/overflow tests, same-artifact evaluation across data values, and
+  blueprint/source-map evidence.
+  **Breaks:** locked layouts and mandatory bounds are reviewed artifact/ABI
+  changes.
+
+- [ ] **FL-W6-07 — Add static modules and target-neutral pure reuse**
+  **Owner:** language-family design + all FE lanes
+  **Work:** Specify deterministic compile-time modules/imports, qualified
+  names, acyclic dependency checking, and static linking/inlining. Do not add
+  dynamic loading, runtime reflection, filesystem access, or target-dependent
+  ambient state. Keep the checked core target-neutral so a later Midnight
+  backend can reuse it without weakening the current UPLC V3 contract.
+  **Verify:** import-cycle, duplicate/export, determinism, and clean-build
+  identity tests; imported pure functions lower like local definitions.
+  **Breaks:** new additive surface; package identity becomes part of artifact
+  provenance.
+
+- [ ] **FL-W6-08 — Unify structured diagnostics and command ergonomics**
+  **Owner:** all FE lanes + shared tooling
+  **Work:** Return stable code, severity, filename, exact span, phase/origin,
+  related spans, and optional fix-it from parser, checker, lowerer, and
+  backend. Provide truthful `parse`, `check`, `compile`, `eval`, `format`,
+  `explain`, and `plan` boundaries where they make sense. Add a small editor
+  protocol only after the structured result exists.
+  **Verify:** cross-language protocol tests, no span recovery from exception
+  text, no compile work hidden in `check`, and CLI/library diagnostic parity.
+  **Breaks:** diagnostic text and exit-code consumers may need migration;
+  preserve stable machine codes where possible.
+
+- [ ] **FL-W6-09 — Publish an executable capability ledger**
+  **Owner:** controller + all FE lanes
+  **Work:** Generate per-language parse/check/lower/eval capability matrices
+  from tests and route manifests. Each supported construct needs positive and
+  negative public-route evaluation, source-sensitivity mutants, deterministic
+  artifact/map evidence, and cost/bound provenance. Mark check-only,
+  historical, and deliberate non-goals explicitly.
+  **Verify:** deleting a lowerer or changing a route demotes the corresponding
+  capability automatically; prose cannot claim more than the ledger.
+  **Breaks:** stale manual capability claims become invalid.
+
+- [!] **FL-W6-10 — Preserve the sensible target boundary**
+  **Owner:** language-family design
+  **Work:** Keep unrestricted I/O, files, pointers, unsafe reflection,
+  dynamic eval/loading, global mutable ledger state, exceptions as non-local
+  control flow, binary floating point, unrestricted recursion/search,
+  implicit Karda alignment/null, and full ancestor-standard compatibility as
+  explicit non-goals. Midnight remains a future backend programme, not an
+  excuse to weaken UPLC V3 correctness now.
+  **Verify:** STATUS text and negative conformance tests prevent accidental
+  claim inflation.
+  **Breaks:** none; this defines the product boundary.
+
+---
+
 ## Verification matrix (run after each wave)
 
 | Gate | Command / note |
@@ -835,6 +1065,9 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
 | Receipt R5 | `dune exec test/family/test_receipt_r5.exe -- -runner sequential` |
 | Evidence canonicality | duplicate-key negative + two-run byte-idempotence |
 | Route execution | public parse/check/compile/eval; D1/D2/D3 full route integration; serial/8-worker/clean-checkout identity |
+| Route truth | one current owner per enrolled source; malformed-current input cannot compile through fallback; generated support manifest |
+| Source truth | relevant operand mutants change behavior/artifact or get a located error; comments and unused bindings do not |
+| ABI and bounds | canonical V3 ScriptInfo/Maybe/Bool cases; legacy-shape negatives; boundary and over-bound fail-closed cases |
 | Measurement evidence | same context/tool/cost-model raw+validated Flat, double-CBOR, CPU, memory table |
 | Lane suites | `make test-{pascard,adabasic,karda,cardalog}` as touched |
 | Evidence refresh | use only the corrected exact-route producer; never run the old synthetic emitter |
@@ -845,7 +1078,9 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
 
 1. FL-W-1-00/01/11 — demote, canonicalize, and bind ledger/overlay/authority.
 2. FL-W-1-06/08/09/10 — reconcile lanes; repair FC00/FC05/FC06.
-3. FL-W-1-07 — execute the complete frozen semantic/ABI set.
+3. FL-W-1-07/12…15 — execute the complete frozen semantic/ABI set and close
+   route truth, source truth, bounds/purpose, and the approved canonical-V3
+   migration.
 4. Wave 1, blocking Wave 2 API items, and FL-W4-01 — fix purpose, public
    diagnostics, and topology.
 5. FL-W-1-02…04 — execute real public D1→D3 twice and seal exact R3→R5 facts.
@@ -854,6 +1089,8 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
 8. FL-W3-00/07…09 — record comparable baselines and shape honesty.
 9. Wave 5 polish. Keep FL-W3-01…06 deferred to a later accepted optimization
    goal.
+10. Wave 6 — complete the ancestor-shaped checked languages after the honest
+    portfolio gate; keep its explicit target non-goals.
 
 ---
 
@@ -864,4 +1101,4 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
 | Opened | 2026-08-28 |
 | Baseline | `70fb4c89` |
 | Closed when | WRITEUP §7 acceptance met |
-| Related defects | L2-D003, L3-D001, L3-D002 plus frozen FC00/FC05/FC06 qualification gaps |
+| Related defects | L2-D003, L3-D001, L3-D002, dual Spending ABI, route/source truth, and frozen FC00/FC05/FC06 qualification gaps |
