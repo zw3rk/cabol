@@ -350,9 +350,12 @@ let is_when tokens =
 
 let is_when_other tokens =
   match tokens with
-  | when_token :: other_token :: []
-    when is_keyword Syntax.When when_token && is_keyword Syntax.Other other_token ->
-      true
+  | when_token :: other_token :: [] when is_keyword Syntax.When when_token -> (
+      match other_token.kind with
+      | Identifier spelling
+        when String.equal (String.uppercase_ascii spelling) "OTHER" ->
+          true
+      | _ -> false)
   | _ -> false
 
 let is_when_as tokens =

@@ -297,7 +297,7 @@ let hand_contract types parameters body =
   { Basic_core.name = "Hand"; target = Basic_core.PlutusV3;
     type_declarations = types; functions = [];
     validators = [ { name = "Check"; purpose = Basic_core.Spending;
-                     parameters; body; span } ]; span }
+                     parameters; context = None; body; span } ]; span }
 
 let test_malformed_core_loop_metadata_fails_closed _ =
   let declaration =

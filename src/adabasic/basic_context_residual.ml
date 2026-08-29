@@ -254,6 +254,19 @@ let lower_match ~scope ~purpose ~datum_binders (nest : nest) =
               :: reversed))
       (Ok []) nest.arms
   in
+  let* () =
+    match nest.default_body with
+    | [ { Core.node = Core.Reject _; _ } ] -> Ok ()
+    | [ { Core.node = Core.Accept; span; _ } ] ->
+        error_at span malformed_core
+          "WHEN OTHER must REJECT; ACCEPT is not valid for CONTEXT MATCH defaults"
+    | [] ->
+        error_at nest.match_path.span malformed_core
+          "WHEN OTHER must be exactly one REJECT statement"
+    | { span; _ } :: _ ->
+        error_at span malformed_core
+          "WHEN OTHER must be exactly one REJECT statement"
+  in
   let reject_message =
     match nest.default_body with
     | [ { Core.node = Core.Reject message; _ } ] -> message

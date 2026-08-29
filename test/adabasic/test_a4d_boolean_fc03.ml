@@ -60,6 +60,8 @@ let rec core_shape (expression : Core.expr) =
   | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
       "V(" ^ core_shape validity_lower ^ "," ^ core_shape deadline ^ ")"
   | Core.Transaction_signed_by _ | Core.Transaction_validity_starts_at_or_after _
+  | Core.Transaction_validity_starts_after _ | Core.Value_paid_to_at_least _
+  | Core.Sha2_256_equals _
   | Core.Output_paid_to _ | Core.Transaction_outputs _ -> "LIVE"
   | Core.Name binding -> "N(" ^ binding.Core.declared_name ^ ")"
   | Core.Binary (operator, left, right) ->

@@ -63,7 +63,6 @@ type keyword =
   | With
   | Match
   | When
-  | Other
   | True
   | False
   | And

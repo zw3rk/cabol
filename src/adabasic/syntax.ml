@@ -54,7 +54,6 @@ type keyword =
   | With
   | Match
   | When
-  | Other
   | True
   | False
   | And
@@ -154,7 +153,6 @@ let keyword_name = function
   | With -> "WITH"
   | Match -> "MATCH"
   | When -> "WHEN"
-  | Other -> "OTHER"
   | True -> "TRUE"
   | False -> "FALSE"
   | And -> "AND"
@@ -206,7 +204,6 @@ let keyword_of_word word =
   | "WITH" -> Some With
   | "MATCH" -> Some Match
   | "WHEN" -> Some When
-  | "OTHER" -> Some Other
   | "TRUE" -> Some True
   | "FALSE" -> Some False
   | "AND" -> Some And
