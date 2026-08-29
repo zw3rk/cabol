@@ -262,3 +262,38 @@ The next cleared review range starts at `7575104ad`. Request another review
 only after a new trailer-free RED commit, a separate trailer-free GREEN
 commit, focused H11, full CardaLog, native identity, and family portfolio all
 pass from a clean ACL-compliant worktree.
+
+## Independent-review rejection of the fifth implementation
+
+A fifth fresh GPT-5.6-sol xhigh review rejected the full
+`b2c6ec6ca..c9cacc625` range on 2026-08-30. Do not merge that range unchanged.
+All requested gates and the semantic mutation probes pass, but the successful
+fallback Source Map v3 describes a different generated document from the
+UPLC file that the compiler writes. The full review is preserved verbatim in
+`lode/critical-review/ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
+
+Commit a new failing regression before the repair. Retain every prior
+regression and close this blocker:
+
+1. Emit UPLC text and mappings as one coherent artifact. Never attach mappings
+   generated for discarded text to `arts.uplc_text`. Prefer compiling the
+   residual program once with genuine per-lowering `source_map_locs` and
+   `emit_source_map = true`. If post-generation remains necessary, publish
+   the exact `uplc_text` returned by that generation step and recompute every
+   derived fingerprint from those bytes.
+2. Decode the emitted map in the regression. Assert every generated mapping
+   coordinate is within the exact emitted UPLC text, including its actual
+   line length. A decodable map is not sufficient.
+3. Pin meaningful semantic mappings for the shipped standalone FC05 cancel
+   source and the two-rule signer-count fallback. Do not satisfy this with a
+   single propagated rule-head span. At minimum, prove that stable semantic
+   names land on the generated builtins they describe and on exact source
+   spans from the input file.
+4. Retain exact source provenance, hostile-filename invariance, deterministic
+   output, complete statement/declaration/term-identity validation, checked
+   integer conversion, strict D-DIAG schema, and all no-artifact failures.
+
+The next cleared review range starts at `c9cacc625`. Request another review
+only after a new trailer-free RED commit, a separate trailer-free GREEN
+commit, focused H11, full CardaLog, native identity, and family portfolio all
+pass from a clean ACL-compliant worktree.

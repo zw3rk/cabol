@@ -396,3 +396,69 @@ The mutation harness found no additional silently ignored inventory beyond the s
   - Clean worktree on `family/cardalog-ox-h11`.
 
 Residual risk remains high because unchecked integer conversions occur in several family recognizers, and family-port semantics are duplicated across dispatch and generic recognizer modules.
+
+---
+
+## Fifth final review of `b2c6ec6ca..c9cacc625`
+
+**Reviewer:** fresh read-only GPT-5.6-sol xhigh agent
+**Verdict:** **REJECT**
+
+The response below is preserved verbatim.
+
+---
+
+REJECT
+
+Finding:
+
+1. High — fallback Source Map v3 positions describe a different generated document from the emitted UPLC.
+
+   - [family_ports.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:418) generates `_uplc_text` and mappings with `Span_final_complete`, then discards `_uplc_text`.
+   - [family_ports.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:445) attaches that map to the existing `arts.uplc_text`.
+   - The existing text came from `Uplc_pp`, because CardaLog residual compilation has `emit_source_map = false` at [relcore.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/relcore.ml:632), selecting the different printer at [compile.ml](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/backend/compile.ml:212).
+
+   Independent shipped-FC05 probe:
+
+   ```sh
+   _build/default/src/cardalog/cardalog_main.exe compile \
+     examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog \
+     -o "$probe_dir/cancel.uplc" --source-map
+   ```
+
+   Result: exit 0; UPLC 2,961 bytes and 60 lines; map 1,698 bytes with mappings through generated line 18. Independent VLQ decoding found `unBData` at generated `14:207`, source `8:1`. The emitted UPLC has no `unBData` on line 14, whose length is only 48 characters; its first `unBData` is at line 32, zero-based column 51. Thus the map is decodable but cannot map the emitted artifact.
+
+   Smallest sound repair: produce UPLC text and mappings as one coherent artifact. Prefer passing genuine per-lowering semantic `source_map_locs` into the residual compile with `emit_source_map = true`. If post-generation remains, publish the returned `uplc_text`, recompute its fingerprint, and provide real per-site spans rather than only the propagated first rule-head location. Add a regression that decodes every generated mapping coordinate and verifies it is within the emitted UPLC, plus pinned FC05 and two-rule signer-count semantic sites.
+
+Reviewed:
+
+- Full range `b2c6ec6ca..c9cacc625`: 12 commits, 19 paths.
+- Repair `7575104ad..c9cacc625`: separate trailer-free RED `604929d3b` and GREEN `c9cacc625`.
+- HEAD `c9cacc625f743ace27a1783e5130a8f16f17e2c2`, branch `family/cardalog-ox-h11`.
+
+Commands and outcomes:
+
+- `timeout 600 nix develop -c dune build @test/cardalog/ox-h11-prolog-nongoals --force`
+  - Exit 0; 47/47.
+- `timeout 600 nix develop -c dune build @test/cardalog/runtest --force`
+  - Exit 0; all CardaLog groups passed, 613 cases.
+- `timeout 1200 nix develop -c make test-cardalog`
+  - Exit 0; 613 cases plus all 5 `examples/cardalog` compilations.
+- `timeout 600 nix develop -c make test-family-native-identity`
+  - Exit 0; 4/4.
+- `timeout 600 nix develop -c make test-family-portfolio`
+  - Exit 0; 27/27.
+- `git diff --check b2c6ec6ca..c9cacc625`
+  - Exit 0.
+- `git diff --check 7575104ad..c9cacc625`
+  - Exit 0.
+
+Independent probes also confirmed:
+
+- Exact shipped FC05 cancel compiles; nearby head, reordered-goal, extra declaration, fact, rule, and query mutants all exit 1 with empty stdout and no UPLC/map.
+- Oversized `shared_valid_from` twice returned identical strict JSON `CLOG-E2759`, span `5:46–5:99`, empty stdout, and no artifacts.
+- Adding `% CLOG-E2780` left code, span, stream, and artifact outcome unchanged.
+- All eight CardaLog `Z.to_int` sites have explicit range checks; no unchecked route remained.
+- Exact-name/arity controls, complete inventories, signatures, term identity, and recursion/planner dominance remain covered and passed.
+- API changes are scoped: structured failure APIs, planner recursion classification, `Bounded_auth_plan.error.phase`, and the `cabol.family_evidence` dependency. No build warning or downstream gate failure occurred.
+- All changed paths satisfy the CardaLog ACL. No prohibited attribution trailers exist. Worktree is clean.
