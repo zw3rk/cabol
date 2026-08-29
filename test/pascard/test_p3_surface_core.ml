@@ -62,20 +62,37 @@ let contains ~needle haystack =
   needle_length = 0 || search 0
 
 
-let artifact_equal label expected actual =
+(** Source-map byte identity is meaningful only when the inputs share the same
+    source text. Reordered / reformatted sources may emit different map bytes
+    for the same UPLC plan. *)
+let assert_nonempty_valid_source_map label = function
+  | None -> assert_failure (label ^ ": source_map_v3 missing")
+  | Some map -> (
+      assert_bool (label ^ ": source_map_v3 non-empty") (String.length map > 0);
+      match E.validate_source_map_v3 map with
+      | Ok metrics ->
+          assert_bool (label ^ ": source_map_v3 has decoded VLQ segments")
+            (metrics.decoded_vlq_segments > 0)
+      | Error reason ->
+          assert_failure (label ^ ": source_map_v3 invalid: " ^ reason))
+
+let artifact_plan_equal label expected actual =
   assert_equal ~msg:(label ^ ": UPLC program") expected.Arts.uplc_program
     actual.Arts.uplc_program;
   assert_equal ~msg:(label ^ ": UPLC text") expected.uplc_text actual.uplc_text;
   assert_equal ~msg:(label ^ ": compact UPLC") expected.uplc_compact_text
     actual.uplc_compact_text;
-  assert_equal ~msg:(label ^ ": source map") expected.source_map_v3
-    actual.source_map_v3;
   assert_equal ~msg:(label ^ ": structural report") expected.structural_report
     actual.structural_report;
   assert_equal ~msg:(label ^ ": fingerprint") expected.build_fingerprint
     actual.build_fingerprint;
   assert_equal ~msg:(label ^ ": residual mode") expected.residual_mode
     actual.residual_mode
+
+let artifact_equal label expected actual =
+  artifact_plan_equal label expected actual;
+  assert_equal ~msg:(label ^ ": source map") expected.source_map_v3
+    actual.source_map_v3
 
 let artifact_of_outcome label outcome =
   assert_bool (label ^ ": no error diagnostics")
@@ -153,7 +170,11 @@ let test_public_fc01_typed_authority_fail_closed _ =
     artifact_of_outcome "canonical FC01"
       (Cabol_pascard.Canonical_v2.compile_source E.fc01_source)
   in
-  artifact_equal "reordered FC01 still matches canonical FC01 plan" canonical public
+  (* Same plan / UPLC; map bytes may differ because the source text differs. *)
+  artifact_plan_equal "reordered FC01 still matches canonical FC01 plan" canonical
+    public;
+  assert_nonempty_valid_source_map "reordered FC01" public.source_map_v3;
+  assert_nonempty_valid_source_map "canonical FC01" canonical.source_map_v3
 
 let test_public_fc03_typed_artifact_identity_and_differential _ =
   let public = artifact_of_outcome "public FC03" (Smoke.compile_source E.fc03_source) in
@@ -493,8 +514,7 @@ let test_public_flagship_parallel_determinism _ =
       match baseline with
       | Some artifact ->
           attempt (label ^ ": source_map_v3") (fun () ->
-              assert_equal ~msg:(label ^ ": source_map_v3 must be None") None
-                artifact.Arts.source_map_v3)
+              assert_nonempty_valid_source_map label artifact.Arts.source_map_v3)
       | None -> ())
     [ ("FC01 sequential baseline", fc01_baseline);
       ("FC03 sequential baseline", fc03_baseline) ];
@@ -508,8 +528,7 @@ let test_public_flagship_parallel_determinism _ =
           | None -> ()
           | Some artifact ->
               attempt (label ^ ": source_map_v3") (fun () ->
-                  assert_equal ~msg:(label ^ ": source_map_v3 must be None") None
-                    artifact.Arts.source_map_v3);
+                  assert_nonempty_valid_source_map label artifact.Arts.source_map_v3);
               (match if kind = "FC01" then fc01_baseline else fc03_baseline with
               | Some baseline ->
                   attempt (label ^ ": artifact mismatch") (fun () ->
@@ -525,9 +544,16 @@ let bridge_ok label filename source =
   | Ok program -> program
   | Error error -> assert_failure (label ^ ": " ^ B.error_to_string error)
 
+(** V2 CountUnique FC03 is outside the V1 Menhir scalar bridge; admit via the
+    explicit P5 [of_v2_string] entry. *)
+let bridge_v2_ok label filename source =
+  match B.of_v2_string ~filename source with
+  | Ok program -> program
+  | Error error -> assert_failure (label ^ ": " ^ B.error_to_string error)
+
 let test_bridge_fc01_fc03_and_formatter _ =
   let fc01 = bridge_ok "FC01" "fixtures/fc01.pascard" E.fc01_source in
-  let fc03 = bridge_ok "FC03" "fixtures/fc03.pascard" E.fc03_source in
+  let fc03 = bridge_v2_ok "FC03" "fixtures/fc03.pascard" E.fc03_source in
   assert_equal "fixtures/fc01.pascard" fc01.name_span.filename;
   assert_equal 1 fc01.name_span.start_pos.line;
   assert_equal 9 fc01.name_span.start_pos.column;
@@ -539,30 +565,43 @@ let test_bridge_fc01_fc03_and_formatter _ =
       | P.Scalar P.ScriptContext -> ()
       | _ -> assert_failure "bridge context parameter is not ScriptContext");
       assert_equal "fixtures/fc01.pascard" binding.declaration_span.filename;
-      assert_equal (3, 11)
+      (* V1 bridge aligns the context parameter from the first [Context.] use. *)
+      assert_equal (4, 11)
         (binding.declaration_span.start_pos.line, binding.declaration_span.start_pos.column);
-      assert_equal (3, 18)
+      assert_equal (4, 18)
         (binding.declaration_span.end_pos.line, binding.declaration_span.end_pos.column)
   | _ -> assert_failure "FC01 context parameter shape changed");
+  assert_equal "CanonicalThresholdV2" fc03.name.spelling;
+  assert_equal "fixtures/fc03.pascard" fc03.name.span.filename;
   (match fc03.parameters with
-  | [ binding ] ->
-      assert_equal "Context" binding.spelling;
-      assert_bool "FC03 bridge context parameter is immutable" binding.immutable;
-      (match binding.typ with
-      | P.Scalar P.ScriptContext -> ()
+  | [ param ] ->
+      assert_equal "Context" param.name.spelling;
+      (match param.typ with
+      | S.Scalar S.ScriptContext -> ()
       | _ -> assert_failure "FC03 context parameter is not ScriptContext");
-      assert_equal "fixtures/fc03.pascard" binding.declaration_span.filename;
-      assert_equal 3 binding.declaration_span.start_pos.line;
+      assert_equal "fixtures/fc03.pascard" param.span.filename;
+      assert_equal 2 param.span.start_pos.line;
       assert_bool "FC03 context declaration span is useful"
-        (binding.declaration_span.start_pos.column
-        < binding.declaration_span.end_pos.column)
+        (param.span.start_pos.column < param.span.end_pos.column)
   | _ -> assert_failure "FC03 context parameter shape changed");
+  (match fc03.sets, fc03.constants with
+  | [ set_decl ], [ const_decl ] ->
+      assert_equal "AuthorizerSet" set_decl.name.spelling;
+      assert_equal (Z.of_int 3) set_decl.capacity;
+      assert_equal "Authorizers" const_decl.name.spelling;
+      assert_equal [ "a1"; "a2"; "a3" ]
+        (List.map
+           (function
+             | S.Payment_key_hash_literal { value; _ } -> value
+             | _ -> "bad")
+           const_decl.elements)
+  | _ -> assert_failure "FC03 set/const shape changed");
   (match fc01.body with
   | P.Require (P.Signed_by (P.Payment_key_hash_literal (_, pkh_span)), span) :: _ ->
-      assert_equal 3 span.start_pos.line;
+      assert_equal 4 span.start_pos.line;
       assert_equal 3 span.start_pos.column;
       assert_equal 35 span.end_pos.column;
-      assert_equal (3, 31) (pkh_span.start_pos.line, pkh_span.start_pos.column);
+      assert_equal (4, 31) (pkh_span.start_pos.line, pkh_span.start_pos.column);
       assert_equal 34 pkh_span.end_pos.column
   | _ -> assert_failure "FC01 requirement span missing");
   (match fc01.body with
@@ -574,48 +613,36 @@ let test_bridge_fc01_fc03_and_formatter _ =
       P.Accept accept_span ] ->
       assert_equal (Z.of_int 1000) n;
       assert_equal (Z.of_int 40) amount;
-      assert_equal (4, 44) (time_span.start_pos.line, time_span.start_pos.column);
+      assert_equal (5, 44) (time_span.start_pos.line, time_span.start_pos.column);
       assert_equal 48 time_span.end_pos.column;
-      assert_equal (5, 41) (pkh_span.start_pos.line, pkh_span.start_pos.column);
+      assert_equal (6, 41) (pkh_span.start_pos.line, pkh_span.start_pos.column);
       assert_equal 44 pkh_span.end_pos.column;
-      assert_equal (5, 46) (amount_span.start_pos.line, amount_span.start_pos.column);
+      assert_equal (6, 46) (amount_span.start_pos.line, amount_span.start_pos.column);
       assert_equal 48 amount_span.end_pos.column;
-      assert_equal (5, 3) (value_span.start_pos.line, value_span.start_pos.column);
+      assert_equal (6, 3) (value_span.start_pos.line, value_span.start_pos.column);
       assert_equal 49 value_span.end_pos.column;
-      assert_equal (6, 3) (accept_span.start_pos.line, accept_span.start_pos.column);
+      assert_equal (7, 3) (accept_span.start_pos.line, accept_span.start_pos.column);
       assert_equal 9 accept_span.end_pos.column
   | _ -> assert_failure "FC01 typed scalar shape changed");
-  assert_equal (7, 5) (fc01.span.end_pos.line, fc01.span.end_pos.column);
+  assert_equal (8, 5) (fc01.span.end_pos.line, fc01.span.end_pos.column);
   (match fc03.body with
-  | [ P.Require (P.Signer_count_at_least
-          (P.Integer_literal (threshold, threshold_span), signers), requirement_span);
-      P.Accept accept_span ] ->
-      assert_equal (Z.of_int 2) threshold;
-      assert_equal [ "a1"; "a2"; "a3" ]
-        (List.map
-           (function
-             | P.Payment_key_hash_literal (name, _) -> name
-             | _ -> "bad")
-           signers);
-      List.iter
-        (function
-          | P.Payment_key_hash_literal (_, signer_span) ->
-              assert_equal "fixtures/fc03.pascard" signer_span.filename;
-              assert_equal 3 signer_span.start_pos.line;
-              assert_bool "FC03 signer span is useful"
-                (signer_span.start_pos.column < signer_span.end_pos.column)
-          | _ -> assert_failure "FC03 authorized signer is not a literal")
-        signers;
-      assert_equal "fixtures/fc03.pascard" threshold_span.filename;
-      assert_equal 3 threshold_span.start_pos.line;
+  | [ S.V2_require
+        { requirement = S.V2_unique_count_at_least u; span = requirement_span };
+      S.V2_accept accept_span ] ->
+      assert_equal (Z.of_int 2) u.threshold;
+      assert_equal (Z.of_int 8) u.runtime_bound;
+      assert_equal "Authorizers" u.set_name.spelling;
+      assert_equal "Context" u.context.spelling;
+      assert_equal "fixtures/fc03.pascard" u.threshold_span.filename;
+      assert_equal 6 u.threshold_span.start_pos.line;
       assert_bool "FC03 threshold span is useful"
-        (threshold_span.start_pos.column < threshold_span.end_pos.column);
+        (u.threshold_span.start_pos.column < u.threshold_span.end_pos.column);
       assert_equal "fixtures/fc03.pascard" requirement_span.filename;
-      assert_equal 3 requirement_span.start_pos.line;
+      assert_equal 6 requirement_span.start_pos.line;
       assert_bool "FC03 requirement span is useful"
         (requirement_span.start_pos.column < requirement_span.end_pos.column);
       assert_equal "fixtures/fc03.pascard" accept_span.filename;
-      assert_equal 4 accept_span.start_pos.line
+      assert_equal 7 accept_span.start_pos.line
   | _ -> assert_failure "FC03 typed scalar shape changed");
   let parsed =
     match Cabol_pascard.Parse.menhir_of_string E.fc01_source with
