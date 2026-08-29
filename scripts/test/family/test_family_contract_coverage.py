@@ -251,10 +251,17 @@ class CensusTests(unittest.TestCase):
                 self.assertEqual(law.expect_constr(upper_b, 0, 2)[1], law.C(0))
                 self.assertEqual(tx_fields[14], nothing)
                 self.assertEqual(tx_fields[15], nothing)
-                for out in law.expect_list(tx_fields[2]):
+                resolved = []
+                for tin in law.expect_list(tx_fields[0]):
+                    resolved.append(law.expect_constr(tin, 0, 2)[1])
+                resolved.extend(law.expect_list(tx_fields[2]))
+                self.assertTrue(resolved)
+                for out in resolved:
                     fields = law.expect_constr(out, 0, 4)
+                    addr = law.expect_constr(fields[0], 0, 2)
+                    self.assertEqual(addr[1], nothing)  # staking credential Maybe Nothing
                     self.assertEqual(fields[2], law.no_output_datum())
-                    self.assertEqual(fields[3], nothing)
+                    self.assertEqual(fields[3], nothing)  # reference script Maybe Nothing
                 fields = law.expect_constr(script, 1, 2)
                 law.expect_constr(fields[0], 0, 2)
                 maybe = fields[1]
