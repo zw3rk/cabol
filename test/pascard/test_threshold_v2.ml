@@ -586,8 +586,10 @@ let test_fc01_source_map _ =
             S.V2_require { requirement = S.V2_validity_starts_at_or_after v; _ };
             S.V2_require { requirement = S.V2_value_paid_to_at_least paid; _ };
             S.V2_accept _ ] ->
+            (* Signer site uses the exact PKH reference/use span (ben token),
+               not the enclosing SignedBy predicate span. *)
             [ ("pascard.v2.fc01.context", p.span);
-              ("pascard.v2.fc01.signer", p.span);
+              ("pascard.v2.fc01.signer", S.span_of_expr p.signer);
               ("pascard.v2.fc01.validity", v.span);
               ("pascard.v2.fc01.paid.loop", paid.span);
               ("pascard.v2.fc01.paid.projection", paid.span);

@@ -228,7 +228,7 @@ type pkh_constant = {
 (** Literal vs datum-field operand. Field spellings are provenance only;
     family residuals bind ABI indices from predicate roles, not names. *)
 type bytes_operand =
-  | Bytes_lit of string
+  | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
 
 type int_operand =
@@ -278,7 +278,7 @@ type v2_predicate =
 
 let equal_bytes_operand a b =
   match a, b with
-  | Bytes_lit a, Bytes_lit b -> String.equal a b
+  | Bytes_lit (a, _), Bytes_lit (b, _) -> String.equal a b
   | Bytes_datum a, Bytes_datum b -> String.equal a b
   | _ -> false
 

@@ -504,9 +504,7 @@ end.|}
     (Eval.is_failure
        (Eval.evaluate_validator_with_data a (spending ~signatories:[])))
 
-(** Review-repair: typed Bytes_lit must carry the scalar reference/use span.
-    Current core stores value only — this characterization fails until the
-    use span is preserved (not the enclosing predicate span). *)
+(** Review-repair: typed Bytes_lit must carry the scalar reference/use span. *)
 let test_scalar_reference_use_span_in_typed_core _ =
   match V2.parse ~filename:"scalar-span.pascard" valid_source with
   | Error error ->
@@ -514,15 +512,19 @@ let test_scalar_reference_use_span_in_typed_core _ =
         ("parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
   | Ok parsed -> (
       match parsed.V2.typed.P.body with
-      | P.V2_require (P.V2_signed_by { signer; span = pred_span; _ }, _) :: _ -> (
+      | P.V2_require
+          (P.V2_signed_by { signer; span = pred_span; _ }, _)
+        :: _ -> (
           match signer with
-          | P.Bytes_lit value ->
+          | P.Bytes_lit (value, use_span) ->
               assert_equal ~msg:"resolved value length" 28 (String.length value);
-              assert_bool "predicate span starts at require"
-                (pred_span.S.start_pos.column = 3);
-              assert_failure
-                "Bytes_lit must carry the scalar reference use span \
-                 (ben token), not only the enclosing predicate span"
+              assert_equal ~msg:"use span line" pred_span.S.start_pos.line
+                use_span.S.start_pos.line;
+              assert_bool
+                "use span is the ben token, not the enclosing require"
+                (use_span.S.start_pos.column > pred_span.S.start_pos.column);
+              assert_bool "use span ends after its start"
+                (use_span.S.end_pos.column > use_span.S.start_pos.column)
           | P.Bytes_datum _ ->
               assert_failure "expected Bytes_lit for scalar SignedBy(ben)")
       | _ -> assert_failure "expected SignedBy require shape")
@@ -557,13 +559,11 @@ end.|}
       (match diag.Cabol_backend.Diagnostic.primary with
        | None -> assert_failure "duplicate missing primary"
        | Some loc ->
-           assert_equal ~msg:"duplicate primary line" 4 loc.line_start);
-      assert_bool "duplicate carries related declaration note"
-        (List.exists
-           (fun note ->
-             contains note "related"
-             && (contains note ":3:" || contains note "line 3"))
-           diag.Cabol_backend.Diagnostic.notes)
+           assert_equal ~msg:"duplicate primary line" 4 loc.line_start;
+           assert_equal ~msg:"duplicate primary col" 1 loc.col_start);
+      (* Full related declaration span: filename + start and end. *)
+      assert_equal ~msg:"duplicate related declaration note"
+        [ "related <input>:3:1-3:88" ] diag.Cabol_backend.Diagnostic.notes
 
 (** Review-repair: unused const on a map-emitting residual route. *)
 let test_unused_scalar_on_fc03_map_route_invariant _ =

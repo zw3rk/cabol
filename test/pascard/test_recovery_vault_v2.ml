@@ -287,12 +287,14 @@ let test_v2_fc05_retained_artifact_evidence _ =
        sizes. Surface retirement (2026-08-27): v2-only public default;
        re-pinned fingerprint a1eeaf891eba4b7f5a488bfae46c07a9 on the same
        gated FC05 route. Re-pinned, not relaxed: this record is still an exact
-       identity, on the gated program. *)
+       identity, on the gated program. OX scalar use-span sites (2026-08-29):
+       claim/cancel signer map columns moved to the PKH reference tokens;
+       map_chars 40259 -> 40273 with unchanged fingerprint/pretty/compact. *)
     { fingerprint = "a1eeaf891eba4b7f5a488bfae46c07a9";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
       pretty_chars = 221841;
       compact_chars = 100935;
-      map_chars = 40259 }
+      map_chars = 40273 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -383,16 +385,18 @@ let test_v2_fc05_retained_artifact_evidence _ =
       assert_equal ~msg:"v2 FC05 source-map input filename" filename input
   | _ -> assert_failure "v2 FC05 source-map sources are not exactly one filename");
   let pinned_sites =
+    (* Signer sites use the exact PKH reference/use span (beneficiary /
+       custodian tokens), not the enclosing require predicate start. *)
     [ ("fc05.redeemer.projection", 4, 16);
       ("fc05.case.dispatch", 4, 3);
-      ("fc05.claim.signer", 6, 5);
+      ("fc05.claim.signer", 6, 33);
       ("fc05.claim.validity", 7, 5);
       ("fc05.claim.paid.loop", 8, 5);
       ("fc05.claim.paid.projection", 8, 5);
       ("fc05.claim.paid.filter", 8, 5);
       ("fc05.claim.paid.sum", 8, 5);
       ("fc05.claim.paid.threshold", 8, 5);
-      ("fc05.cancel.signer", 12, 5) ]
+      ("fc05.cancel.signer", 12, 33) ]
   in
   List.iter
     (fun (stable_name, original_line, original_column) ->
@@ -639,8 +643,12 @@ let test_backend_artifact_map_and_public_parity _ =
                   else "cancel"
                 in
                 match arm.P.body with
-                | P.V2_require (P.V2_signed_by _, signer_span) :: rest ->
-                    assert_mapping_at ("fc05." ^ label ^ ".signer") signer_span;
+                | P.V2_require
+                    (P.V2_signed_by
+                       { signer = P.Bytes_lit (_, signer_use_span); _ }, _)
+                  :: rest ->
+                    assert_mapping_at ("fc05." ^ label ^ ".signer")
+                      signer_use_span;
                     (match label, rest with
                      | "claim",
                        P.V2_require
@@ -763,7 +771,8 @@ let test_literal_identity_is_byte_sensitive _ =
           (P.V2_signed_by ({ signer = _; _ } as predicate), span) :: rest ->
           P.V2_require
             (P.V2_signed_by
-               { predicate with signer = P.Bytes_lit "Beneficiary" },
+               { predicate with
+                 signer = P.Bytes_lit ("Beneficiary", predicate.span) },
              span)
           :: rest
       | _ -> assert_failure "unexpected Claim shape")
