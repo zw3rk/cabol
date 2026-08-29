@@ -1972,6 +1972,7 @@ redeemer_tok:
   | FALSE { R_legacy_tag (Bool false) }
   | OPAQUE { R_legacy_tag Opaque }
   | n = INT { R_legacy_tag (Int n) }
+  | MINUS n = INT { R_legacy_tag (Int (-n)) }
   | id = IDENT
     { if String.equal id "_" then R_ignore
       else
@@ -2398,6 +2399,13 @@ simple_require:
   | REQUIRE_FALSE { Require (Bool false, "require-false") }
   | REQUIRE_EQ a = operand b = operand
     { Require (Eq (a, b), "require-eq") }
+  (** Incomplete arity: prefer this reduce over shifting into the next
+      statement so the diagnostic names the require line, not [accept]. *)
+  | REQUIRE_EQ _a = operand
+    {
+      script_fail $startpos.Lexing.pos_lnum "PASC-E2001"
+        "require-eq needs two operands"
+    }
   | REQUIRE_NE a = operand b = operand
     { Require (Ne (a, b), "require-ne") }
   | REQUIRE_LT a = operand b = operand
@@ -2531,7 +2539,8 @@ stmt:
   | CASE scrut = operand nl arms = when_arms other = otherwise_opt END_CASE
     {
       if arms = [] then
-        failwith "PasCard parse: case needs at least one when arm";
+        script_fail $startpos.Lexing.pos_lnum "PASC-E2001"
+          "case needs at least one when arm";
       let has_otherwise = match other with Some _ -> true | None -> false in
       (* Exhaustiveness check sees patterns without the bind lists. *)
       let arms_for_check =

@@ -5982,6 +5982,35 @@ let test_pc_id_05_legacy_bad_character_fallback _ =
       assert_bool ("legacy fallback did not retain Wirth lexer code: " ^ msg)
         (not (contains_substr msg "PASC-E1001"))
 
+(** Comment text spelling "begin end" must not be treated as Wirth framing:
+    legacy line-oriented [accept @] still gets the RD diagnostic. *)
+let test_pc_id_05_legacy_comment_begin_end_still_rd _ =
+  let source =
+    "program Legacy\nparams ctx\n# begin end\naccept @\n"
+  in
+  match Pascard.Parse.of_string source with
+  | Ok _ -> assert_failure "legacy comment begin/end unexpectedly parsed"
+  | Error msg ->
+      assert_bool ("comment begin/end still RD: " ^ msg)
+        (contains_substr msg "accept takes no arguments");
+      assert_bool ("comment begin/end must not keep E1001: " ^ msg)
+        (not (contains_substr msg "PASC-E1001"))
+
+(** Real Wirth [begin]/[end.] with junk after [accept] keeps located E1001. *)
+let test_pc_id_05_wirth_begin_end_keeps_e1001 _ =
+  let source =
+    "program BadPunctuation;\nparams ctx\nbegin\naccept @\nend.\n"
+  in
+  match Pascard.Parse.of_string source with
+  | Ok _ -> assert_failure "Wirth accept @ unexpectedly parsed"
+  | Error msg ->
+      assert_bool ("Wirth keeps E1001: " ^ msg)
+        (contains_substr msg "PASC-E1001");
+      assert_bool ("Wirth diagnostic has line: " ^ msg)
+        (contains_substr msg "line ");
+      assert_bool ("Wirth diagnostic has column: " ^ msg)
+        (contains_substr msg "column")
+
 let test_pc_id_05_mixed_case_and_identifier_spelling _ =
   let source =
     "PrOgRaM MixedNames;\n\
@@ -11222,6 +11251,10 @@ let suite =
          >:: test_pc_id_05_min_int_formatter_diagnostic;
          "PC-ID-05: legacy bad-character fallback"
          >:: test_pc_id_05_legacy_bad_character_fallback;
+         "PC-ID-05: legacy comment begin/end still RD"
+         >:: test_pc_id_05_legacy_comment_begin_end_still_rd;
+         "PC-ID-05: Wirth begin/end keeps E1001"
+         >:: test_pc_id_05_wirth_begin_end_keeps_e1001;
          "PC-ID-05: mixed-case identifiers"
          >:: test_pc_id_05_mixed_case_and_identifier_spelling;
          "PC-ID-05: no legacy directives"

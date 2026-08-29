@@ -1421,21 +1421,24 @@ let parse_headers (lines : nline list) :
     ~redeemer_seen:false ~schema_seen:false lines
 
 
-(** W6-010: detect Wirth dual-parse surface ([begin] … [end.]). *)
-let looks_like_wirth (src : string) : bool =
-  let l = String.lowercase_ascii src in
-  let contains sub =
-    let n = String.length l and m = String.length sub in
-    let rec scan i =
-      if i + m > n then false
-      else if String.sub l i m = sub then true
-      else scan (i + 1)
-    in
-    scan 0
+(** Structural Wirth framing: an actual [BEGIN_KW] token from the shared
+    lexer. Comments are skipped by [Lexer.token]; identifiers/comments that
+    merely spell "begin" do not count. Return as soon as [BEGIN_KW] appears so
+    a later [Lexer.Error] (e.g. [@] after [accept]) cannot erase framing. *)
+let source_has_begin_kw (src : string) : bool =
+  let lexbuf = Lexing.from_string src in
+  let rec loop () =
+    try
+      match Lexer.token lexbuf with
+      | Parser.EOF -> false
+      | Parser.BEGIN_KW -> true
+      | _ -> loop ()
+    with Lexer.Error _ -> false
   in
-  (* [begin] alone is enough so incomplete sources (missing end.) still take
-     the Wirth path and emit a located "missing end" diagnostic (W6-015). *)
-  contains "begin" && contains "program"
+  loop ()
+
+(** W6-010: detect Wirth dual-parse surface via real [BEGIN_KW], not substrings. *)
+let looks_like_wirth (src : string) : bool = source_has_begin_kw src
 
 (** Tokenize a Wirth line: split whitespace and isolate [:=] [;] [.] as tokens. *)
 let wirth_tokens (s : string) : string list =

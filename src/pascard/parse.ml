@@ -287,7 +287,25 @@ let menhir_of_string (src : string) : (program, string) result =
   with_parse_lock (fun () -> menhir_of_string_unlocked src)
 
 let of_string_unlocked (src : string) : (program, string) result =
-  menhir_of_string_unlocked src
+  match menhir_of_string_unlocked src with
+  | Ok _ as ok -> ok
+  | Error menhir_msg as menhir_err ->
+      (* PC-ID-05: keep located [PASC-E1001] for Wirth [begin…] input.
+         Legacy line-oriented sources without a real [BEGIN_KW] get the
+         actionable RD fallback ("accept takes no arguments"). *)
+      let is_e1001 =
+        let rec scan i =
+          let n = String.length "PASC-E1001" in
+          i + n <= String.length menhir_msg
+          && (String.sub menhir_msg i n = "PASC-E1001" || scan (i + 1))
+        in
+        scan 0
+      in
+      if (not is_e1001) || Parse_rd.source_has_begin_kw src then menhir_err
+      else
+        match Parse_rd.of_string src with
+        | Error rd_msg -> Error rd_msg
+        | Ok _ -> menhir_err
 
 let of_string (src : string) : (program, string) result =
   with_parse_lock (fun () -> of_string_unlocked src)
