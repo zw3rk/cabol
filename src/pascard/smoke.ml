@@ -3390,29 +3390,11 @@ let pluc_costs (uplc_text : string) : (int * int) option =
         let oc = open_out tmp_in in
         output_string oc uplc_text;
         close_out oc;
-        let cmd =
-          Printf.sprintf
-            "pluc --costs-stdout --arg '(con unit ())' %s > %s 2>/dev/null"
-            (Filename.quote tmp_in) (Filename.quote tmp_out)
-        in
-        let rc = Sys.command cmd in
-        if rc <> 0 || not (Sys.file_exists tmp_out) then None
-        else
-          let ic = open_in tmp_out in
-          let content =
-            Fun.protect
-              ~finally:(fun () -> close_in_noerr ic)
-              (fun () -> In_channel.input_all ic)
-          in
-          (* Find [key:] anywhere on the line, then read the following
-             digits (skipping spaces). pluc emits [({cpu: N | mem: M})], so
-             both keys can sit on one line — we locate the label itself, not
-             the first colon. *)
+        let parse_costs content =
           let int_after_key ~key line =
             match String.index_opt line (String.get key 0) with
             | None -> None
             | Some _ -> (
-              (* Does [key] occur as a substring? *)
               let rec find_from i =
                 if
                   i + String.length key > String.length line
@@ -3456,7 +3438,73 @@ let pluc_costs (uplc_text : string) : (int * int) option =
           in
           match (find "cpu", find "mem") with
           | Some c, Some m -> Some (c, m)
-          | _ -> None)
+          | _ -> None
+        in
+        let try_arg arg =
+          let cmd =
+            Printf.sprintf
+              "pluc --costs-stdout --arg %s %s > %s 2>/dev/null"
+              (Filename.quote arg) (Filename.quote tmp_in)
+              (Filename.quote tmp_out)
+          in
+          let rc = Sys.command cmd in
+          (* Accept measured costs only on exit 0. A nonzero pluc that still
+             prints a cost line must not become [pluc-exunits]. *)
+          if rc <> 0 || not (Sys.file_exists tmp_out) then None
+          else
+            let ic = open_in tmp_out in
+            let content =
+              Fun.protect
+                ~finally:(fun () -> close_in_noerr ic)
+                (fun () -> In_channel.input_all ic)
+            in
+            parse_costs content
+        in
+        match try_arg "(con unit ())" with
+        | Some _ as ok -> ok
+        | None ->
+            (* ScriptContext validators reject [unit]; apply a C01-shaped
+               ScriptContext Data constant so pluc still emits exunits. *)
+            let data =
+              Cabol_kernel.Sc_fixture.to_script_context_data
+                ~signatories:[ "ben" ] ~validity_lower:1000
+                ~output_addrs:[ ("ben", 40) ]
+                (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+            in
+            let printed =
+              Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+            in
+            let replace_all ~needle ~replacement text =
+              let n = String.length needle in
+              let buf = Buffer.create (String.length text) in
+              let rec loop i =
+                if i >= String.length text then Buffer.contents buf
+                else if
+                  i + n <= String.length text
+                  && String.sub text i n = needle
+                then (
+                  Buffer.add_string buf replacement;
+                  loop (i + n))
+                else (
+                  Buffer.add_char buf text.[i];
+                  loop (i + 1))
+              in
+              loop 0
+            in
+            let arg =
+              List.fold_left
+                (fun text (lower, upper) ->
+                  replace_all ~needle:lower ~replacement:upper text)
+                printed
+                [
+                  ("(constr ", "(Constr ");
+                  ("(map ", "(Map ");
+                  ("(list ", "(List ");
+                  ("(i ", "(I ");
+                  ("(b ", "(B ");
+                ]
+            in
+            try_arg arg)
 
 (** PASC-5 cost report from a compile outcome.
 

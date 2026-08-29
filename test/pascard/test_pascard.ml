@@ -6559,6 +6559,71 @@ let test_cost_report_pluc_ledger_costs _ =
      | None -> assert_failure "pluc cost report missing mem number")
   end
 
+(** OX-I03: [pluc_costs] accepts measured units only on exit 0. Fake PATH
+    scripts pin success, nonzero-with-cost (must not yield units), malformed
+    output, and honest absence fallback. *)
+let with_fake_pluc_on_path ~script f =
+  let dir = Filename.temp_file "pascard_fake_pluc_dir_" "" in
+  Sys.remove dir;
+  Unix.mkdir dir 0o700;
+  let pluc_path = Filename.concat dir "pluc" in
+  let oc = open_out pluc_path in
+  output_string oc script;
+  close_out oc;
+  Unix.chmod pluc_path 0o700;
+  let old_path = try Sys.getenv "PATH" with Not_found -> "" in
+  Unix.putenv "PATH" (dir ^ ":" ^ old_path);
+  Fun.protect
+    ~finally:(fun () ->
+      Unix.putenv "PATH" old_path;
+      (try Sys.remove pluc_path with _ -> ());
+      try Unix.rmdir dir with _ -> ())
+    f
+
+let test_pluc_costs_fake_path_contract _ =
+  let uplc = "(program 1.0.0 (con integer 1))" in
+  with_fake_pluc_on_path
+    ~script:
+      "#!/bin/sh\ncase \"$1\" in\n--costs-stdout) printf '({cpu: 41 | mem: 7})\\n'; exit 0 ;;\n*) exit 2 ;;\nesac\n"
+    (fun () ->
+      match Pascard.pluc_costs uplc with
+      | Some (41, 7) -> ()
+      | Some (c, m) ->
+          assert_failure
+            (Printf.sprintf "success fake pluc: unexpected costs (%d,%d)" c m)
+      | None -> assert_failure "success fake pluc: expected Some costs");
+  with_fake_pluc_on_path
+    ~script:
+      "#!/bin/sh\ncase \"$1\" in\n--costs-stdout) printf '({cpu: 99 | mem: 9})\\n'; exit 1 ;;\n*) exit 2 ;;\nesac\n"
+    (fun () ->
+      match Pascard.pluc_costs uplc with
+      | None -> ()
+      | Some (c, m) ->
+          assert_failure
+            (Printf.sprintf
+               "nonzero-with-cost must not yield pluc-exunits (%d,%d)" c m));
+  with_fake_pluc_on_path
+    ~script:
+      "#!/bin/sh\ncase \"$1\" in\n--costs-stdout) printf 'not-a-cost-line\\n'; exit 0 ;;\n*) exit 2 ;;\nesac\n"
+    (fun () ->
+      match Pascard.pluc_costs uplc with
+      | None -> ()
+      | Some _ -> assert_failure "malformed cost output must not parse");
+  let dir = Filename.temp_file "pascard_empty_path_" "" in
+  Sys.remove dir;
+  Unix.mkdir dir 0o700;
+  let old_path = try Sys.getenv "PATH" with Not_found -> "" in
+  Unix.putenv "PATH" dir;
+  Fun.protect
+    ~finally:(fun () ->
+      Unix.putenv "PATH" old_path;
+      try Unix.rmdir dir with _ -> ())
+    (fun () ->
+      match Pascard.pluc_costs uplc with
+      | None -> ()
+      | Some _ ->
+          assert_failure "absent pluc must fall back honestly (None)")
+
 (** PASC-0: [//] line comments (Menhir + RD) ignored like [#]. *)
 let test_slash_slash_line_comments _ =
   let src =
@@ -11212,6 +11277,8 @@ let suite =
          >:: test_cost_report_non_ledger_honesty;
          "PASC-5 W11: pluc --costs-stdout ledger cpu/mem"
          >:: test_cost_report_pluc_ledger_costs;
+         "PASC-5 W11: pluc_costs fake-PATH exit contract"
+         >:: test_pluc_costs_fake_path_contract;
          "PASC-5 CLI: compile --cost-report stdout"
          >:: test_cli_compile_cost_report;
          "PASC-1 W5: nested Constr path inject + BE-009"
