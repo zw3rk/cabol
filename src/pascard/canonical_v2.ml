@@ -22,9 +22,12 @@ type parsed = {
 }
 
 let parse ?(filename = "<input>") source =
-  let* surface = Surface_bridge.of_v2_string ~filename source in
-  match Surface_resolve.resolve_v2 surface with
-  | Ok typed -> Ok { surface; typed }
+  let* bridged = Surface_bridge.of_v2_bridged ~filename source in
+  match
+    Surface_resolve.resolve_v2_with_set_expr_spans
+      ~set_expr_spans:bridged.set_expr_spans bridged.program
+  with
+  | Ok typed -> Ok { surface = bridged.program; typed }
   | Error diagnostics -> Error (Surface_bridge.Diagnostics diagnostics)
 
 let scalar_type_name = function
@@ -105,9 +108,20 @@ let pretty (program : S.v2_program) =
   let const_lines =
     List.map
       (fun (decl : S.v2_const_decl) ->
-        Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
-          (type_ref_name decl.S.typ)
-          (String.concat ", " (List.map expr_text decl.S.elements)))
+        match decl.S.init with
+        | S.Set_members elements ->
+            Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
+              (type_ref_name decl.S.typ)
+              (String.concat ", " (List.map expr_text elements))
+        | S.Scalar_value value ->
+            let initializer_text =
+              match value with
+              | S.String_literal { value; _ } ->
+                  Printf.sprintf "\"%s\"" value
+              | _ -> expr_text value
+            in
+            Printf.sprintf "const %s: %s = %s;" decl.S.name.S.spelling
+              (type_ref_name decl.S.typ) initializer_text)
       program.S.constants
   in
   let rec statement_lines indent = function
@@ -169,10 +183,21 @@ let failure_of_surface_error (error : Surface_bridge.error) : B.Compile.compile_
         diagnostics =
           List.map
             (fun (diagnostic : S.diagnostic) ->
+              let notes =
+                match diagnostic.S.related with
+                | None -> []
+                | Some span ->
+                    let s = span.S.start_pos in
+                    let e = span.S.end_pos in
+                    (* Deterministic full related declaration span for the
+                       public backend note channel (start and end). *)
+                    [ Printf.sprintf "related %s:%d:%d-%d:%d" span.S.filename
+                        s.line s.column e.line e.column ]
+              in
               B.Diagnostic.error ~code:diagnostic.S.code
                 ~message:diagnostic.S.message
                 ~primary:(diagnostic_loc_of_span diagnostic.S.primary)
-                ~origin:B.Diagnostic.Typing ~language_id:"pascard" ())
+                ~notes ~origin:B.Diagnostic.Typing ~language_id:"pascard" ())
             diagnostics }
   | Surface_bridge.Parse_error { filename; message } ->
       failure "PASC-P5-E010" (filename ^ ": " ^ message)
@@ -234,9 +259,9 @@ let fc01_predicates body =
             | P.V2_require
                 (P.V2_value_paid_to_at_least
                    { context;
-                     beneficiary = P.Bytes_lit beneficiary;
+                     beneficiary = P.Bytes_lit (beneficiary, beneficiary_span);
                      amount = P.Int_lit amount; span }, _) ->
-                Some (context, beneficiary, amount, span)
+                Some (context, beneficiary, amount, span, beneficiary_span)
             | _ -> None)
           requires
       in
@@ -245,8 +270,9 @@ let fc01_predicates body =
           (function
             | P.V2_require
                 (P.V2_signed_by
-                   { context; signer = P.Bytes_lit signer; span }, _) ->
-                Some (context, signer, span)
+                   { context; signer = P.Bytes_lit (signer, use_span); span },
+                 _) ->
+                Some (context, signer, span, use_span)
             | _ -> None)
           requires
       in
@@ -271,6 +297,14 @@ let valid_identifier value =
   let is_rest c = is_first c || (c >= '0' && c <= '9') || c = '-' in
   String.length value > 0 && is_first value.[0]
   && String.for_all is_rest value
+
+(** Resolved PaymentKeyHash chain values are 28 decoded bytes; teaching
+    identifiers remain short spellings. Do not run [valid_identifier] on
+    decoded bytes after scalar resolution. *)
+let is_decoded_payment_key_hash value = String.length value = 28
+
+let acceptable_pkh_operand value =
+  is_decoded_payment_key_hash value || valid_identifier value
 
 (* Keep this policy identical to Surface_resolve: nominal identifiers are
    looked up with ASCII case-folding, while their original spellings remain
@@ -318,6 +352,7 @@ type fc05_plan = {
   claim_signer_span : S.span;
   claim_validity_span : S.span;
   claim_paid_span : S.span;
+  claim_beneficiary_span : S.span;
   claim_terminal_span : S.span;
   cancel_signer_span : S.span;
   cancel_terminal_span : S.span;
@@ -471,8 +506,9 @@ let validate_fc05_typed (program : P.v2_program) =
                    | [ P.V2_require
                          (P.V2_signed_by
                             { context = claim_signer_context;
-                              signer = P.Bytes_lit signer; span = _ },
-                          claim_signer_span);
+                              signer = P.Bytes_lit (signer, claim_signer_span);
+                              span = _ },
+                          _);
                        P.V2_require
                          (P.V2_validity_starts_at_or_after
                             { context = validity_context;
@@ -481,7 +517,8 @@ let validate_fc05_typed (program : P.v2_program) =
                        P.V2_require
                          (P.V2_value_paid_to_at_least
                             { context = paid_context;
-                              beneficiary = P.Bytes_lit beneficiary;
+                              beneficiary =
+                                P.Bytes_lit (beneficiary, claim_beneficiary_span);
                               amount = P.Int_lit amount; span = _ },
                           claim_paid_span);
                        P.V2_accept claim_terminal_span ] ->
@@ -490,8 +527,8 @@ let validate_fc05_typed (program : P.v2_program) =
                                || not (same_context context paid_context) then
                          fc05_error "PASC-P5-E018"
                            "FC05 Claim predicates are not tied to the immutable Context binding"
-                       else if not (valid_identifier signer)
-                               || not (valid_identifier beneficiary)
+                       else if not (acceptable_pkh_operand signer)
+                               || not (acceptable_pkh_operand beneficiary)
                                || not (String.equal signer beneficiary) then
                          fc05_error "PASC-P5-E019"
                            "FC05 Claim signer and paid beneficiary must be the same PaymentKeyHash literal"
@@ -507,7 +544,8 @@ let validate_fc05_typed (program : P.v2_program) =
                          Ok
                            (signer, deadline, minimum_payout,
                             claim_signer_span, claim_validity_span,
-                            claim_paid_span, claim_terminal_span)
+                            claim_paid_span, claim_beneficiary_span,
+                            claim_terminal_span)
                    | _ ->
                        fc05_error "PASC-P5-E019"
                          "FC05 Claim arm must be SignedBy, StartsAtOrAfter, ValuePaidToAtLeast, accept"
@@ -517,13 +555,14 @@ let validate_fc05_typed (program : P.v2_program) =
                    | [ P.V2_require
                          (P.V2_signed_by
                             { context = cancel_context;
-                              signer = P.Bytes_lit signer; span = _ },
-                          cancel_signer_span);
+                              signer = P.Bytes_lit (signer, cancel_signer_span);
+                              span = _ },
+                          _);
                        P.V2_accept cancel_terminal_span ] ->
                        if not (same_context context cancel_context) then
                          fc05_error "PASC-P5-E018"
                            "FC05 Cancel predicate is not tied to the immutable Context binding"
-                       else if not (valid_identifier signer) then
+                       else if not (acceptable_pkh_operand signer) then
                          fc05_error "PASC-P5-E019"
                            "FC05 Cancel signer must be a PaymentKeyHash literal"
                        else Ok (signer, cancel_signer_span, cancel_terminal_span)
@@ -533,7 +572,7 @@ let validate_fc05_typed (program : P.v2_program) =
                  in
                  let* beneficiary, deadline, minimum_payout,
                      claim_signer_span, claim_validity_span, claim_paid_span,
-                     claim_terminal_span = claim_result in
+                     claim_beneficiary_span, claim_terminal_span = claim_result in
                  let* custodian, cancel_signer_span, cancel_terminal_span =
                    cancel_result
                  in
@@ -548,7 +587,8 @@ let validate_fc05_typed (program : P.v2_program) =
                      cancel_constructor; claim_tag = claim_constructor.P.tag;
                      cancel_tag = cancel_constructor.P.tag; beneficiary; custodian;
                      deadline; minimum_payout; claim_signer_span;
-                     claim_validity_span; claim_paid_span; claim_terminal_span;
+                     claim_validity_span; claim_paid_span; claim_beneficiary_span;
+                     claim_terminal_span;
                      cancel_signer_span; cancel_terminal_span }
              | _ ->
                  fc05_error "PASC-P5-E021"
@@ -582,7 +622,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
              ~minimum:plan.minimum_payout ?max_outputs:None
              ~loop_site:(site "fc05.claim.paid.loop" plan.claim_paid_span)
              ~projection_site:(site "fc05.claim.paid.projection" plan.claim_paid_span)
-             ~filter_site:(site "fc05.claim.paid.filter" plan.claim_paid_span)
+             ~filter_site:(site "fc05.claim.paid.filter" plan.claim_beneficiary_span)
              ~sum_site:(site "fc05.claim.paid.sum" plan.claim_paid_span)
              ~threshold_site:(site "fc05.claim.paid.threshold" plan.claim_paid_span)
              ~overflow_site:(site "fc05.claim.paid.overflow" plan.claim_paid_span)
@@ -644,7 +684,8 @@ let validate_fc05_filename filename (plan : fc05_plan) =
       plan.entry.projection_span; plan.entry.action_type.P.span; plan.entry.span;
       plan.case_span; plan.claim_constructor.P.span;
       plan.cancel_constructor.P.span; plan.claim_signer_span;
-      plan.claim_validity_span; plan.claim_paid_span; plan.claim_terminal_span;
+      plan.claim_validity_span; plan.claim_paid_span; plan.claim_beneficiary_span;
+      plan.claim_terminal_span;
       plan.cancel_signer_span; plan.cancel_terminal_span ]
   in
   match List.find_opt (fun span -> not (String.equal span.S.filename filename)) spans with
@@ -727,7 +768,8 @@ let fc05_plan_provenance (plan : fc05_plan) =
     plan.case_span; plan.claim_constructor.P.span;
     plan.claim_constructor.P.owner.P.span; plan.cancel_constructor.P.span;
     plan.cancel_constructor.P.owner.P.span; plan.claim_signer_span;
-    plan.claim_validity_span; plan.claim_paid_span; plan.claim_terminal_span;
+    plan.claim_validity_span; plan.claim_paid_span; plan.claim_beneficiary_span;
+    plan.claim_terminal_span;
     plan.cancel_signer_span; plan.cancel_terminal_span ]
 
 let validate_fc05_source_agreement ~filename ~source ~program ~plan =
@@ -955,11 +997,17 @@ let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option
                    ~decoder_use_site:(site "pascard.v2.fc03.context" clause_span)
                    ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
                    ~body:(fun context ->
+                     let membership_span = p.set_value.P.span in
                      F.bounded_authorized_signer_count_at_least_in_context
-                       ~context ~authorized:(List.map Bytes.of_string p.set_value.P.elements)
+                       ~context
+                       ~authorized:
+                         (List.map
+                            (fun (m : P.set_member) -> Bytes.of_string m.P.value)
+                            p.set_value.P.elements)
                        ~threshold ~max_signatories
                        ~loop_site:(site "pascard.v2.fc03.signatories" clause_span)
-                       ~membership_site:(site "pascard.v2.fc03.membership" p.set_value.P.span)
+                       ~membership_site:
+                         (site "pascard.v2.fc03.membership" membership_span)
                        ~sum_site:(site "pascard.v2.fc03.sum" clause_span)
                        ~threshold_site:(site "pascard.v2.fc03.threshold" p.threshold_span)
                        ~overflow_site:(site "pascard.v2.fc03.overflow" p.runtime_bound_span)
@@ -970,15 +1018,16 @@ let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option
         | Ok Fc01, Ok terminal -> (
             match fc01_predicates program.P.body with
             | Some
-                ( (p_context, p_signer, p_span),
+                ( (p_context, p_signer, p_pred_span, p_use_span),
                   (_v_context, v_deadline, v_span),
-                  (_paid_context, paid_beneficiary, paid_amount, paid_span) ) ->
+                  (_paid_context, paid_beneficiary, paid_amount, paid_span,
+                   paid_beneficiary_span) ) ->
                  let* minimum = finite_int ~code:"PASC-P5-E009" ~label:"minimum amount"
                      paid_span paid_amount in
                  let* deadline = finite_int ~code:"PASC-P5-E009" ~label:"deadline"
                      v_span v_deadline in
                  F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:p_context.P.spelling
-                   ~decoder_use_site:(site "pascard.v2.fc01.context" p_span)
+                   ~decoder_use_site:(site "pascard.v2.fc01.context" p_pred_span)
                    ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
                    ~body:(fun context ->
                      let* paid_fragment =
@@ -987,7 +1036,8 @@ let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option
                          ~minimum ?max_outputs:None
                          ~loop_site:(site "pascard.v2.fc01.paid.loop" paid_span)
                          ~projection_site:(site "pascard.v2.fc01.paid.projection" paid_span)
-                         ~filter_site:(site "pascard.v2.fc01.paid.filter" paid_span)
+                         ~filter_site:
+                           (site "pascard.v2.fc01.paid.filter" paid_beneficiary_span)
                          ~sum_site:(site "pascard.v2.fc01.paid.sum" paid_span)
                          ~threshold_site:(site "pascard.v2.fc01.paid.threshold" paid_span)
                          ~overflow_site:(site "pascard.v2.fc01.paid.overflow" paid_span)
@@ -1004,7 +1054,7 @@ let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option
                      in
                      F.signer_present_in_context ~context
                        ~pkh:(Bytes.of_string p_signer)
-                       ~site:(site "pascard.v2.fc01.signer" p_span)
+                       ~site:(site "pascard.v2.fc01.signer" p_use_span)
                        ~reject:"pascard-v2: required signer missing"
                        ~success:valid_fragment ())
             | None -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })

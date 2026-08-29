@@ -210,17 +210,30 @@ type bounded_set = {
   span : Surface_ast.span;
 }
 
+type set_member = {
+  value : string;
+  span : Surface_ast.span;
+}
+
 type set_value = {
   name : string;
   typ : bounded_set;
-  elements : string list;
+  elements : set_member list;
+  span : Surface_ast.span;
+}
+
+(** Declared [const name: PaymentKeyHash = "…56-hex…"] — [value] is the decoded
+    28-byte PaymentKeyHash, not the source hex spelling. *)
+type pkh_constant = {
+  name : string;
+  value : string;
   span : Surface_ast.span;
 }
 
 (** Literal vs datum-field operand. Field spellings are provenance only;
     family residuals bind ABI indices from predicate roles, not names. *)
 type bytes_operand =
-  | Bytes_lit of string
+  | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
 
 type int_operand =
@@ -270,7 +283,7 @@ type v2_predicate =
 
 let equal_bytes_operand a b =
   match a, b with
-  | Bytes_lit a, Bytes_lit b -> String.equal a b
+  | Bytes_lit (a, _), Bytes_lit (b, _) -> String.equal a b
   | Bytes_datum a, Bytes_datum b -> String.equal a b
   | _ -> false
 
@@ -319,10 +332,15 @@ type v2_program = {
   purpose : Cabol_kernel.Script_context.purpose option;
   sets : bounded_set list;
   constants : set_value list;
+  pkh_constants : pkh_constant list;
   actions : v2_action list;
   body : v2_statement list;
   span : Surface_ast.span;
 }
+
+let equal_set_member_values (a : set_member list) (b : set_member list) =
+  List.map (fun (m : set_member) -> m.value) a
+  = List.map (fun (m : set_member) -> m.value) b
 
 let rec equal_v2_semantic a b =
   String.equal a.name b.name
@@ -338,8 +356,13 @@ let rec equal_v2_semantic a b =
   && List.for_all2
        (fun (a : set_value) (b : set_value) ->
          String.equal a.name b.name && a.typ.spelling = b.typ.spelling
-         && a.elements = b.elements)
+         && equal_set_member_values a.elements b.elements)
        a.constants b.constants
+  && List.length a.pkh_constants = List.length b.pkh_constants
+  && List.for_all2
+       (fun (a : pkh_constant) (b : pkh_constant) ->
+         String.equal a.name b.name && String.equal a.value b.value)
+       a.pkh_constants b.pkh_constants
   && List.length a.actions = List.length b.actions
   && List.for_all2
        (fun (a : v2_action) (b : v2_action) ->
@@ -375,7 +398,8 @@ let rec equal_v2_semantic a b =
                  && equal_int_operand a.amount b.amount
              | V2_unique_count_at_least a, V2_unique_count_at_least b ->
                  a.context.id = b.context.id
-                 && a.set_value.elements = b.set_value.elements
+                 && equal_set_member_values a.set_value.elements
+                      b.set_value.elements
                  && Z.equal a.runtime_bound b.runtime_bound
                  && Z.equal a.threshold b.threshold
              | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->
@@ -421,7 +445,8 @@ and equal_v2_statement a b =
           && equal_bytes_operand a.beneficiary b.beneficiary
           && equal_int_operand a.amount b.amount
       | V2_unique_count_at_least a, V2_unique_count_at_least b ->
-          a.context.id = b.context.id && a.set_value.elements = b.set_value.elements
+          a.context.id = b.context.id
+          && equal_set_member_values a.set_value.elements b.set_value.elements
           && Z.equal a.runtime_bound b.runtime_bound
           && Z.equal a.threshold b.threshold
       | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->

@@ -123,15 +123,35 @@ type bounded_set = {
   span : Surface_ast.span;
 }
 
-type set_value = {
-  name : string;
-  typ : bounded_set;
-  elements : string list;
+type set_member = {
+  value : string;
   span : Surface_ast.span;
 }
 
+type set_value = {
+  name : string;
+  typ : bounded_set;
+  (** Each member retains its exact source use span (token of a scalar
+      reference or quoted literal), not only the enclosing const span. *)
+  elements : set_member list;
+  (** Aggregate [set(...)] expression span. FC03 membership lowering is one
+      authorized-axis walk with a single site, so maps use this span rather
+      than falsely claiming per-member comparison sites. *)
+  span : Surface_ast.span;
+}
+
+(** Declared [const name: PaymentKeyHash = "…56-hex…"] — [value] is the decoded
+    28-byte PaymentKeyHash, not the source hex spelling. *)
+type pkh_constant = {
+  name : string;
+  value : string;
+  span : Surface_ast.span;
+}
+
+(** [Bytes_lit (value, use_span)] pairs decoded or teaching bytes with the
+    exact reference/use span (not the enclosing predicate span). *)
 type bytes_operand =
-  | Bytes_lit of string
+  | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
 
 type int_operand =
@@ -221,6 +241,7 @@ type v2_program = {
   purpose : Cabol_kernel.Script_context.purpose option;
   sets : bounded_set list;
   constants : set_value list;
+  pkh_constants : pkh_constant list;
   actions : v2_action list;
   body : v2_statement list;
   span : Surface_ast.span;

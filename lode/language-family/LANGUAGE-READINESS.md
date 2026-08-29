@@ -401,6 +401,15 @@ or senior-review law. GLM dispatch helpers remain available at
   `CABOL_REQUIRE_PLUC=1`, O3 forcing disclosed). Karda R5 landing status
   corrected in this file (d184243a is an ancestor of HEAD; `table.ml`
   deleted). Signer+mint composition recorded as a per-FE surface policy.
+- 2026-08-30 (PasCard scalar identity): the reviewed v2 surface now supports
+  quoted, typed `PaymentKeyHash` scalar constants in every active PKH operand,
+  including FC03 sets and FC05 Claim/Cancel. Decoded hashes remain opaque
+  bytes; exact use spans and aggregate `set(...)` provenance reach the source
+  map through additive per-parse metadata without changing the public
+  `Set_members of expr list` API. The corrected RED, an external installed
+  client, focused suites, `make test-pascard`, portfolio 27/27, native
+  identity 4/4, and `dune build @install` all passed. Independent
+  GPT-5.6-sol xhigh verdict: APPROVE. Integrated through `2c7c50816`.
 - 2026-08-09 (identity close): four isolated Luna implementation lanes plus fresh skeptic audits closed Gates 1–10 at their explicit bounded canonical routes. Final controller matrix: backend 102; PasCard 430; AdaBasic 408; CardaLog 439; Karda 403; portfolio 13; native identity 4; all four examples targets green. Default migrations remain approval-gated; ISO/general-purpose Pascal completeness, general on-chain Datalog/Prolog, and generic K/q/SQL engines remain explicit non-goals.
 - 2026-08-09: Source-identity Waves 0–5 integrated through isolated Luna lanes: all FC01/FC03/FC05 canonical public routes now traverse their normal located parser, language-owned typed IR, and shared backend; public/direct and retained-artifact anti-theater evidence pinned. Controller totals: PasCard 412 / AdaBasic 404 / CardaLog 438 / Karda 402; backend 102; portfolio 13; native identity 4.
 - 2026-08-09 (Wave 6): fresh lane skeptics corrected CardaLog/Karda option-value compatibility, moved PasCard envelope measurement onto the public route, added AdaBasic all-flagship parallel determinism, and exposed opt-in Karda map output. Remaining identity gaps are now explicit approval or artifact-policy boundaries in the active table, not completion claims.

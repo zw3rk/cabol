@@ -30,7 +30,7 @@ type leg =
   | Mint_one
 
 let leg_of_predicate = function
-  | P.V2_signed_by { signer = P.Bytes_lit s; _ } -> Ok (Signer s)
+  | P.V2_signed_by { signer = P.Bytes_lit (s, _); _ } -> Ok (Signer s)
   | P.V2_signed_by { signer = P.Bytes_datum field; _ } ->
       Ok (Signer_datum field)
   | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
@@ -45,14 +45,14 @@ let leg_of_predicate = function
   | P.V2_validity_starts_after { deadline = P.Int_lit _; _ } ->
       Error "strict StartsAfter with a literal uses the family FC06 route"
   | P.V2_value_paid_to_at_least
-      { beneficiary = P.Bytes_lit beneficiary; amount = P.Int_lit amount; _ } ->
+      { beneficiary = P.Bytes_lit (beneficiary, _); amount = P.Int_lit amount; _ } ->
       if not (Z.fits_int amount) then
         Error "minimum amount is outside the finite backend integer range"
       else Ok (Paid (beneficiary, Z.to_int amount))
   | P.V2_value_paid_to_at_least _ ->
       Error "datum-bound ValuePaidToAtLeast uses the family FC05 route"
   | P.V2_redeemer_message { message; _ } -> Ok (Redeemer_message message)
-  | P.V2_redeemer_sha256 { digest = P.Bytes_lit digest; _ } ->
+  | P.V2_redeemer_sha256 { digest = P.Bytes_lit (digest, _); _ } ->
       Ok (Redeemer_sha256 digest)
   | P.V2_redeemer_sha256 { digest = P.Bytes_datum _; _ } ->
       Error "datum-bound Sha256 uses the family FC06 route"

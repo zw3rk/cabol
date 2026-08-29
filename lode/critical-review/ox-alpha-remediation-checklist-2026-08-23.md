@@ -286,15 +286,15 @@ is not closure until the complete governing requirement audit passes.
   remote URL and explicit push permission, add it, push all required refs, and
   verify fetchability. The verified local bundle is a safety net, not an
   off-machine remote. The current complete local checkpoint is
-  `../cabol-full-backup-20260824-2bede74c.bundle` (36,682,035 bytes, SHA-256
-  `67a24d3b82ef16eff060380e1aa93ce6245cf633ac6317e03f7bdf6d55e85888`).
+  `../cabol-full-backup-20260829-b2c6ec6c.bundle` (37,785,892 bytes, SHA-256
+  `321521f3e97320d0247e22144efcf8f0918ee9da47688228b634ab050834200c`).
   `git bundle verify` reports complete history and pins `master` at
-  `2bede74c`, all four clean family lanes at `f1153f91`, the four preserved
+  `b2c6ec6c`, all current task/default family lane refs, the four preserved
   Midnight heads, the other local compatibility branches, all five tags, and
-  the local stash. A fetch into an empty bare repository reconstructed all 12
-  branch heads, five tags, and the stash exactly; `git fsck --full` returned 0
-  and a final connectivity check stayed green. This refreshed local safety
-  net still does not satisfy off-machine recovery.
+  the local stash. A fetch into an empty bare repository reconstructed all 34
+  published refs exactly; `git fsck --full` returned 0 and a final object check
+  found the pinned controller commit. This refreshed local safety net still
+  does not satisfy off-machine recovery.
 - [x] **OX-C02 — Midnight branch disposition.** Review the four unmerged
   `feature/midnight-zkir-*` histories, choose the authoritative lineage, and
   integrate or archive the others with verified recoverability. Do not merge
@@ -362,11 +362,17 @@ is not closure until the complete governing requirement audit passes.
   at the same source. Verify generated-file identity and require a search for
   contradictory `L0`/`0/32`/`no source review` claims to return only dated
   history. The earlier evidence-derived block and Karda metadata repair were
-  valid, but this row reopened with OX-A03/A04: current `--audit`,
-  `--completeness`, and `--check-generated` stop at `SOURCE-ROWS`, while the
-  sample-parity audit reports 44 versus 48 PasCard recursive sources. Close
-  only after the live generator inputs settle and all generated/audit gates
-  pass byte-identically.
+  valid, but this row remains downstream of OX-A03/A07. At controller
+  `1c5fe944`, family `--audit`, `--completeness`, and `--check-generated`
+  advance through the repaired source inventory and stop at the first stale
+  execution fact, `EVIDENCE-SEMANTIC-ROOT:FC00/PasCard/port`. The old
+  `SOURCE-ROWS` and 44-versus-48 PasCard failures no longer describe the live
+  tree. In Nix, sample-parity `--audit` and `--check-generated` pass;
+  `--completeness` is honestly red for exactly 16 test-only product cells.
+  `LANGUAGE-READINESS.md` and `FOUR-COMPLETE-STATUS.md` still contain stale
+  route/level prose. Close only after OX-A07 rebuilds exact public-route
+  semantic roots, the generator inputs settle, stale readiness prose is
+  regenerated, and every audit/generated-identity gate passes.
 
 ## D. CABOL core boundaries
 
@@ -535,7 +541,10 @@ is not closure until the complete governing requirement audit passes.
   command, diagnostic, and artifact compatibility packet, then execute the
   approved D-A decision. Generic commands now select canonical contracts, but
   the `adabasic program ...` alias remains and `contract parse` is missing.
-  Integrate the reviewed Step4 namespace retirement, add the complete
+  First remove the P0 contract-name/body-ignoring semantics under
+  `m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`; command cleanup must not preserve or
+  rename that miscompile. Then integrate the reviewed Step4 namespace
+  retirement, add the complete
   `contract {compile,check,eval,cost,format,explain,parse}` namespace, and
   remove name-based/legacy dispatch rather than adding program aliases.
 - [ ] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility
@@ -764,10 +773,23 @@ is not closure until the complete governing requirement audit passes.
   reviewer work.
 - [ ] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
   cyclic terms, and unbounded DFS are architecturally excluded, but the
-  current CardaLog tests do not directly pin those source forms through the
-  public parser/check route. Add exact located fail-closed negatives for each
-  prohibited family, adjacent legal Horn positives, empty failure artifacts,
-  and public-route coverage before calling this retained policy complete.
+  retained repair is not yet safe. Four GPT-5.6-sol xhigh reviews rejected
+  the isolated `cabol-cardalog-ox-h11` branch. The fourth review of the full
+  `b2c6ec6ca..7575104ad` range confirms the historical recursion and inventory
+  miscompiles are fixed, but finds that shipped standalone FC05 cancel no
+  longer compiles, comment text can change routing through string reparsing,
+  exact large integers can escape as `Z.Overflow`, and the emitted diagnostic
+  object violates the approved closed v1 schema. Fallback maps also fabricate
+  a line-one generated anchor and accept basename-only provenance. Keep this
+  row open until the exact shipped portfolio is green, route choice uses only
+  structured errors, every source integer conversion is checked and located,
+  machine output conforms exactly to `Family_diagnostic_v1`, and successful
+  artifacts carry real semantic Source Map v3 output with exact provenance.
+  Every public failure must have empty success output and no artifacts, and a
+  fresh cleared review must approve the result.
+  The exact counterexamples and repair invariant are frozen in
+  `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`; all review verdicts are preserved in
+  `ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.

@@ -445,6 +445,12 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   dispatch, or retained-source recognizer. Keep `parse`, `check`, and
   `compile` as distinct phases. Generate a support manifest that labels each
   example `end-to-end`, `check-only`, `fixture`, or `historical`.
+  **Status 2026-08-29:** fresh public-route probes reproduce a P0 CardaLog
+  miscompile: typed `check` rejects recursive/negated sources, but public
+  `compile` can discard that error, select the custodian residual, and write
+  UPLC plus a map. OX-H11 remains open on an isolated repair branch. Typed
+  parse/check/planner ownership must dominate every fallback before that
+  branch can integrate.
   **Verify:** malformed current syntax cannot compile through a fallback;
   every enrolled D1 command reports the same route identity as D2/D3; deleting
   or reordering a fallback does not change an enrolled artifact; support
@@ -462,6 +468,24 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   the source declares. PasCard's approved typed `PaymentKeyHash` constant is
   the first additive binding step; a family-wide unknown-identifier semantic
   change remains approval-gated.
+  **P0 reproduction 2026-08-29:** public AdaBasic compile accepts a
+  `CONTRACT SharedPaidTo` whose validator body is only
+  `REJECT "always reject"`, then emits the frozen paid-to residual. Closure
+  requires a retained hostile body/source-name mutant that cannot compile to
+  unrelated success semantics. The isolated remediation contract is
+  `lode/language-family/m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`; complete it
+  before the OX-F04 command-namespace retirement.
+  **Status 2026-08-29:** the isolated PasCard implementation remains
+  unintegrated after four GPT-5.6-sol xhigh rejections. At `7b009c4c1`, exact
+  PKH byte identity, aggregate FC03 mapping, and complete initializer
+  diagnostics are semantically correct and every requested gate is green.
+  The fourth review rejects the branch because it changes the public
+  `Surface_ast.Set_members` constructor arity without approval, rewrites the
+  per-member RED contract into aggregate semantics inside the GREEN commit,
+  and retains misleading/vacuous map tests. Restore the public AST, land a
+  corrected aggregate test-only RED, strengthen and rename the map tests, then
+  obtain fresh approval before integration; see
+  `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic
@@ -958,16 +982,25 @@ ISO-complete host-language compatibility.
 - [ ] **FL-W6-03 — Lower AdaBasic's existing checked core**
   **Owner:** AdaBasic lane
   **Work:** Compile checked constants, functions, records, enums, Constr,
-  bounded lists, `DIM` single assignment, `IF`, `SELECT`, `FOR EACH`, `WITH`,
-  and `MATCH` without exact-shape or contract-name dispatch. Preserve its
-  readable Ada/BASIC spirit and existing bans on jumps, implicit conversion,
-  global state, float, and unbounded loops. First close the current semantic
-  contradiction: `Basic_check` permits a second assignment to `DIM`, while
-  `Basic_eval` rejects it with `ABAS-EVAL-SECOND-ASSIGNMENT`. Make the checker
-  reject the second assignment before lowering single-assignment `DIM`.
+  bounded lists, local `DIM` bindings/rebinding, `IF`, `SELECT`, `FOR EACH`,
+  `WITH`, and `MATCH` without exact-shape or contract-name dispatch. Preserve
+  its readable Ada/BASIC spirit and existing bans on jumps, implicit
+  conversion, global state, float, and unbounded loops. First close the
+  current semantic contradiction: `Basic_check` permits a second assignment
+  to `DIM`, while `Basic_eval` rejects it with
+  `ABAS-EVAL-SECOND-ASSIGNMENT`. The authoritative dossier specifies pure
+  functions with source-level local rebinding lowered to SSA
+  (`dossier/08-ADABASIC-LANGUAGE-PLAN.md:249-263,370-391`). Implement that
+  design unless the user explicitly approves the alternative breaking
+  single-assignment language rule. Track definite assignment separately from
+  compiler-internal SSA versions.
+  Require `END IF` for inline and block conditionals; the approved source rule
+  has no optional terminator form.
   **Verify:** checked-core feature matrix is generated from end-to-end tests;
   reference evaluator and retained UPLC agree on positive and negative cases,
-  including first-assignment (+) and second-assignment (-) tests.
+  including use-before-assignment, mutually exclusive branches, loop-carried
+  rebinding, and source-rebinding-to-SSA behavior selected by the approved
+  decision.
   **Breaks:** general lowering changes artifact bytes and costs even when the
   source API stays compatible.
 
@@ -1048,7 +1081,11 @@ ISO-complete host-language compatibility.
   historical, and deliberate non-goals explicitly. The 76 semantic and 54 ABI
   cases define expected behavior; they count as current four-frontend evidence
   only when the ledger links them to retained artifacts from each enrolled
-  public route.
+  public route. Use the per-language acceptance gates in
+  `FRESH-FULL-LANGUAGE-SUPPORT-REVIEW-2026-08-29.md`: no feature reaches
+  supported status until parser, checker, language IR, lowerer, public route,
+  retained evaluation, maps, malformed-input negatives, and bound/cost
+  evidence agree.
   **Verify:** deleting a lowerer or changing a route demotes the corresponding
   capability automatically; prose cannot claim more than the ledger.
   **Breaks:** stale manual capability claims become invalid.

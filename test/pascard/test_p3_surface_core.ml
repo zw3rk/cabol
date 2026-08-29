@@ -594,7 +594,9 @@ let test_bridge_fc01_fc03_and_formatter _ =
            (function
              | S.Payment_key_hash_literal { value; _ } -> value
              | _ -> "bad")
-           const_decl.elements)
+           (match const_decl.init with
+            | S.Set_members elements -> elements
+            | S.Scalar_value _ -> assert_failure "FC03 const is not a set"))
   | _ -> assert_failure "FC03 set/const shape changed");
   (match fc01.body with
   | P.Require (P.Signed_by (P.Payment_key_hash_literal (_, pkh_span)), span) :: _ ->

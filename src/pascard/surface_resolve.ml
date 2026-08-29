@@ -623,7 +623,7 @@ let decode_quoted_hex_literal ~subject ~hex_len ~byte_len ~code ~normalize ~repo
         report code span length_msg;
         None
 
-let resolve_v2 (program : S.v2_program) =
+let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   let diagnostics = ref [] in
   let add ?related code primary message =
     diagnostics := v2_diagnostic ?related code primary message :: !diagnostics
@@ -830,68 +830,176 @@ let resolve_v2 (program : S.v2_program) =
   in
   List.iter (fun (decl, action) -> validate_action decl action) action_entries;
   let actions = List.map snd action_entries in
-  let normalize elements =
+  let normalize (members : P.set_member list) =
+    (* Decoded PaymentKeyHash values are opaque bytes. Do not pass them
+       through identifier case-folding; exact byte equality preserves
+       distinct keys such as 0x41… and 0x61…. Teaching residuals that are
+       not 28-byte PKHs also compare exactly after resolution. *)
     let rec loop seen result = function
       | [] -> List.rev result
-      | element :: rest ->
-          let normalized = key element in
-          if List.mem normalized seen then loop seen result rest
-          else loop (normalized :: seen) (element :: result) rest
+      | (member : P.set_member) :: rest ->
+          if List.mem member.P.value seen then loop seen result rest
+          else loop (member.P.value :: seen) (member :: result) rest
     in
-    loop [] [] elements
+    loop [] [] members
   in
-  let constants =
-    List.map
-      (fun (constant : S.v2_const_decl) ->
-        let set_type =
-          match constant.S.typ with
-          | S.Named name -> (
-              match find_ident name.S.spelling set_types with
-              | Some typ -> typ
-              | None ->
-                  add "PASC-P5-E004" name.S.span
-                    (Printf.sprintf "unknown bounded-set type %S" name.S.spelling);
-                  { P.id = -1; spelling = name.S.spelling;
-                    element = P.PaymentKeyHash; capacity = Z.one; span = name.S.span })
-          | typ ->
+  let constants, pkh_constants =
+    let pkh_constants =
+      List.filter_map
+        (fun (constant : S.v2_const_decl) ->
+          match constant.S.typ, constant.S.init with
+          | S.Scalar S.PaymentKeyHash, S.Scalar_value expr -> (
+              let decoded =
+                match expr with
+                | S.String_literal { value; span } ->
+                    decode_quoted_pkh span value
+                | _ ->
+                    add "PASC-P5-E005" (S.span_of_expr expr)
+                      "PaymentKeyHash constant requires a quoted 56-hex literal";
+                    None
+              in
+              match decoded with
+              | None -> None
+              | Some value ->
+                  Some
+                    { P.name = constant.S.name.S.spelling; value;
+                      span = constant.S.span })
+          | _ -> None)
+        program.S.constants
+    in
+    let find_pkh_constant_name name =
+      List.find_opt
+        (fun (constant : P.pkh_constant) ->
+          String.equal (key constant.P.name) (key name))
+        pkh_constants
+    in
+    let resolve_set_member = function
+      | S.Payment_key_hash_literal { value; span } -> (
+          match find_pkh_constant_name value with
+          | Some constant -> Some { P.value = constant.P.value; span }
+          | None -> Some { P.value; span })
+      | S.String_literal { value; span } -> (
+          match decode_quoted_pkh span value with
+          | Some decoded -> Some { P.value = decoded; span }
+          | None -> None)
+      | S.Identifier ident -> (
+          match find_pkh_constant_name ident.S.spelling with
+          | Some constant ->
+              Some { P.value = constant.P.value; span = ident.S.span }
+          | None ->
+              Some { P.value = ident.S.spelling; span = ident.S.span })
+      | expr ->
+          add "PASC-P5-E005" (S.span_of_expr expr)
+            "bounded-set members must have type PaymentKeyHash";
+          None
+    in
+    let constants =
+      List.filter_map
+        (fun (constant : S.v2_const_decl) ->
+          match constant.S.typ, constant.S.init with
+          | S.Named name, S.Set_members elements ->
+              let set_type =
+                match find_ident name.S.spelling set_types with
+                | Some typ -> typ
+                | None ->
+                    add "PASC-P5-E004" name.S.span
+                      (Printf.sprintf "unknown bounded-set type %S"
+                         name.S.spelling);
+                    { P.id = -1; spelling = name.S.spelling;
+                      element = P.PaymentKeyHash; capacity = Z.one;
+                      span = name.S.span }
+              in
+              let raw_elements = List.filter_map resolve_set_member elements in
+              if Z.of_int (List.length elements) > set_type.P.capacity then
+                add "PASC-P5-E008" constant.S.span
+                  (Printf.sprintf
+                     "initializer contains %d raw member(s), capacity is %s"
+                     (List.length elements) (Z.to_string set_type.P.capacity));
+              let elements = normalize raw_elements in
+              if elements = [] then
+                add "PASC-P5-E006" constant.S.span
+                  "configured bounded set must not be empty";
+              let set_expr_span =
+                match
+                  List.find_opt
+                    (fun (n, _) ->
+                      String.equal (key n) (key constant.S.name.S.spelling))
+                    set_expr_spans
+                with
+                | Some (_, span) -> span
+                | None -> constant.S.span
+              in
+              Some
+                { P.name = constant.S.name.S.spelling; typ = set_type; elements;
+                  (* Aggregate [set(...)] expression span when provided via the
+                     additive bridge sidecar; otherwise declaration span. *)
+                  span = set_expr_span }
+          | S.Scalar S.PaymentKeyHash, S.Scalar_value _ -> None
+          | S.Scalar _, S.Set_members _
+          | S.Named _, S.Scalar_value _
+          | _ ->
               add "PASC-P5-E004" constant.S.span
-                (Printf.sprintf "constant type %s is not a bounded set" (v2_type_name typ));
-              { P.id = -1; spelling = v2_type_name typ;
-                element = P.PaymentKeyHash; capacity = Z.one; span = constant.S.span }
-        in
-        let raw_elements =
-          List.filter_map
-            (function
-              | S.Payment_key_hash_literal { value; _ } -> Some value
-              | S.String_literal { value; span } -> decode_quoted_pkh span value
-              | expr ->
-                  add "PASC-P5-E005" (S.span_of_expr expr)
-                    "bounded-set members must have type PaymentKeyHash";
-                  None)
-            constant.S.elements
-        in
-        if Z.of_int (List.length constant.S.elements) > set_type.P.capacity then
-          add "PASC-P5-E008" constant.S.span
-            (Printf.sprintf "initializer contains %d raw member(s), capacity is %s"
-               (List.length constant.S.elements) (Z.to_string set_type.P.capacity));
-        let elements = normalize raw_elements in
-        if elements = [] then
-          add "PASC-P5-E006" constant.S.span "configured bounded set must not be empty";
-        { P.name = constant.S.name.S.spelling; typ = set_type; elements;
-          span = constant.S.span })
-      program.S.constants
+                (Printf.sprintf
+                   "constant type %s is not PaymentKeyHash or a bounded set"
+                   (v2_type_name constant.S.typ));
+              None)
+        program.S.constants
+    in
+    (constants, pkh_constants)
   in
-  let rec duplicate_constants seen = function
-    | [] -> ()
-    | (constant : P.set_value) :: rest ->
-        if List.mem (key constant.P.name) seen then
-          add "PASC-P5-E001" constant.P.span
-            (Printf.sprintf "duplicate configured set constant %S" constant.P.name)
-        else duplicate_constants (key constant.P.name :: seen) rest
+  (* One value namespace for scalar and bounded-set constants; report the
+     second declaration in source order (with the first as related). *)
+  let () =
+    let rec walk seen = function
+      | [] -> ()
+      | (constant : S.v2_const_decl) :: rest -> (
+          let name_key = key constant.S.name.S.spelling in
+          match List.assoc_opt name_key seen with
+          | Some previous_span ->
+              add ~related:previous_span "PASC-P5-E001" constant.S.span
+                (Printf.sprintf "duplicate configured constant %S"
+                   constant.S.name.S.spelling);
+              walk seen rest
+          | None ->
+              walk
+                ((name_key, constant.S.span) :: seen)
+                rest)
+    in
+    walk [] program.S.constants
   in
-  duplicate_constants [] constants;
+  List.iter
+    (fun (constant : P.pkh_constant) ->
+      match find_ident constant.P.name parameter_scope with
+      | Some previous ->
+          add ~related:previous.P.declaration_span "PASC-P5-E001"
+            constant.P.span
+            (Printf.sprintf
+               "constant %S collides with entry parameter %S" constant.P.name
+               previous.P.spelling)
+      | None -> ())
+    pkh_constants;
+  List.iter
+    (fun (constant : P.set_value) ->
+      match find_ident constant.P.name parameter_scope with
+      | Some previous ->
+          add ~related:previous.P.declaration_span "PASC-P5-E001"
+            constant.P.span
+            (Printf.sprintf
+               "constant %S collides with entry parameter %S" constant.P.name
+               previous.P.spelling)
+      | None -> ())
+    constants;
   let find_constant name =
-    List.find_opt (fun (constant : P.set_value) -> String.equal (key constant.P.name) (key name)) constants
+    List.find_opt
+      (fun (constant : P.set_value) ->
+        String.equal (key constant.P.name) (key name))
+      constants
+  in
+  let find_pkh_constant name =
+    List.find_opt
+      (fun (constant : P.pkh_constant) ->
+        String.equal (key constant.P.name) (key name))
+      pkh_constants
   in
   let expect_context ident =
     match find_ident ident.S.spelling parameter_scope with
@@ -907,17 +1015,40 @@ let resolve_v2 (program : S.v2_program) =
         context_binding
   in
   let expect_bytes_operand expr =
+    let use_span = S.span_of_expr expr in
     match expr with
-    | S.Payment_key_hash_literal { value; _ } -> P.Bytes_lit value
+    | S.Payment_key_hash_literal { value; span } -> (
+        match find_pkh_constant value with
+        | Some constant -> P.Bytes_lit (constant.P.value, span)
+        | None -> (
+            match find_constant value with
+            | Some _ ->
+                add "PASC-P5-E005" span
+                  "expected a PaymentKeyHash element or Datum.<field>";
+                P.Bytes_lit ("<invalid>", span)
+            | None -> P.Bytes_lit (value, span)))
     | S.String_literal { value; span } -> (
         match decode_quoted_pkh span value with
-        | Some decoded -> P.Bytes_lit decoded
-        | None -> P.Bytes_lit "<invalid>")
+        | Some decoded -> P.Bytes_lit (decoded, span)
+        | None -> P.Bytes_lit ("<invalid>", span))
     | S.Datum_field_ref { field; _ } -> P.Bytes_datum field.S.spelling
+    | S.Identifier ident -> (
+        match find_pkh_constant ident.S.spelling with
+        | Some constant -> P.Bytes_lit (constant.P.value, ident.S.span)
+        | None -> (
+            match find_constant ident.S.spelling with
+            | Some _ ->
+                add "PASC-P5-E005" ident.S.span
+                  "expected a PaymentKeyHash element or Datum.<field>";
+                P.Bytes_lit ("<invalid>", ident.S.span)
+            | None ->
+                add "PASC-P5-E005" ident.S.span
+                  "expected a PaymentKeyHash element or Datum.<field>";
+                P.Bytes_lit ("<invalid>", ident.S.span)))
     | _ ->
-        add "PASC-P5-E005" (S.span_of_expr expr)
+        add "PASC-P5-E005" use_span
           "expected a PaymentKeyHash element or Datum.<field>";
-        P.Bytes_lit "<invalid>"
+        P.Bytes_lit ("<invalid>", use_span)
   in
   let expect_int_operand expr =
     match expr with
@@ -929,14 +1060,15 @@ let resolve_v2 (program : S.v2_program) =
         P.Int_lit Z.zero
   in
   let expect_digest_operand expr =
+    let use_span = S.span_of_expr expr in
     match expr with
-    | S.Payment_key_hash_literal { value; _ } -> P.Bytes_lit value
-    | S.String_literal { value; _ } -> P.Bytes_lit value
+    | S.Payment_key_hash_literal { value; span } -> P.Bytes_lit (value, span)
+    | S.String_literal { value; span } -> P.Bytes_lit (value, span)
     | S.Datum_field_ref { field; _ } -> P.Bytes_datum field.S.spelling
     | _ ->
-        add "PASC-P5-E010" (S.span_of_expr expr)
+        add "PASC-P5-E010" use_span
           "expected a sha256 digest literal or Datum.<field>";
-        P.Bytes_lit ""
+        P.Bytes_lit ("", use_span)
   in
   let validate_finite code label span value =
     if not (Z.fits_int value) then
@@ -1187,4 +1319,7 @@ let resolve_v2 (program : S.v2_program) =
   else
     Ok { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
          parameters; purpose = program.S.purpose; sets = List.map snd set_types;
-         constants; actions; body; span = program.S.span }
+         constants; pkh_constants; actions; body; span = program.S.span }
+
+let resolve_v2 (program : S.v2_program) =
+  resolve_v2_with_set_expr_spans ~set_expr_spans:[] program
