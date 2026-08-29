@@ -6,14 +6,24 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
-**Updated:** 2026-08-29 (all four FC03 and FC04 repairs independently reviewed;
-combined FC05/FC06 action semantics are the next FE blocker)
+**Updated:** 2026-08-29 (four-language support audit integrated; canonical V3
+vector migration and remaining Step 4 semantics precede the FC05/FC06 action
+boundary)
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
 **Historical residual/full-WP goal (closed):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
 **Active complete-contract coverage goal:** [`GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`](./GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal)
+
+**Active source-language support audit (2026-08-29):**
+[`FOUR-LANGUAGE-ERGONOMICS-AUDIT.md`](../critical-review/four-language-post-l4-audit-2026-08-28/FOUR-LANGUAGE-ERGONOMICS-AUDIT.md)
+finds that none of the four public routes generally lowers its full checked
+surface. Route truth, source-sensitive semantics, explicit bounds/purposes,
+and a single canonical V3 Spending ABI are current correctness blockers. The
+post-L4 checklist tracks these as FL-W-1-12…15. Its Wave 6 separately records
+the bounded ancestor-completeness programme; it is not an ISO-language claim
+or a substitute for the active FC00–FC07 evidence gate.
 
 **Active post-L4 repair note (2026-08-28):** AdaBasic (`78dd75b36`), CardaLog
 (`23202c5b3..47ebf5983`), PasCard (`63446b430..243e179c2`), and Karda
