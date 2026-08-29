@@ -17,6 +17,8 @@
 open OUnit2
 open Cabol_cardalog
 
+module Source_map = Cabol_backend.Source_map_v3
+
 let cut_code = "CLOG-E2811"
 let dynamic_code = "CLOG-E2812"
 let meta_code = "CLOG-E2813"
@@ -591,7 +593,9 @@ let test_hostile_filename_same_compile_route _ =
 
 let test_hostile_filename_success_same_uplc _ =
   (* Specialization-miss fallback seam: exact custodian cancel fails prepare
-     with SHAPE, succeeds via the exact family port for both basenames. *)
+     with SHAPE, succeeds via the exact family port for both basenames.
+     Both maps must be nonempty, decodable Source Map v3 naming the actual
+     input with semantic locations — not a one-byte newline placeholder. *)
   let compile_named basename =
     with_named_temp_source ~basename valid_fallback_custodian_cancel_source
       (fun path ->
@@ -608,6 +612,26 @@ let test_hostile_filename_success_same_uplc _ =
           (contains result.stdout "stamp=" && contains result.stdout "ok");
         let uplc_text = read_file uplc in
         let map_text = read_file map in
+        assert_bool (basename ^ " map is not a newline stub")
+          (String.length (String.trim map_text) > 1);
+        let decoded =
+          match
+            Source_map.decode ~empty_policy:Source_map.Require_nonempty map_text
+          with
+          | Ok decoded -> decoded
+          | Error error ->
+              assert_failure
+                (basename ^ " map decode: " ^ Source_map.error_to_string error)
+        in
+        assert_bool (basename ^ " map has segments")
+          (decoded.stats.segment_count > 0);
+        assert_bool (basename ^ " map names the input path")
+          (List.exists
+             (fun (m : Source_map.named_mapping) ->
+               m.Source_map.source = path || contains m.Source_map.source basename)
+             decoded.named_mappings);
+        assert_bool (basename ^ " map has named semantic sites")
+          (decoded.named_mappings <> []);
         List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
         (result.stdout, uplc_text, map_text, result.stderr))
   in
@@ -1056,7 +1080,7 @@ let parse_family_diagnostic_json stderr =
   | _ -> assert_failure ("family-diagnostic root must be object: " ^ stderr)
 
 let assert_family_diagnostic_machine ~path ~line ~column ~end_line ~end_column
-    ~code stderr =
+    ~code ~phase stderr =
   let json, fields = parse_family_diagnostic_json stderr in
   let schema =
     match List.assoc_opt "schema" fields with
@@ -1071,6 +1095,21 @@ let assert_family_diagnostic_machine ~path ~line ~column ~end_line ~end_column
     | _ -> assert_failure "missing code"
   in
   assert_equal ~msg:"family-diagnostic code" code got_code;
+  let got_path =
+    match List.assoc_opt "path" fields with
+    | Some (`String s) -> s
+    | _ -> assert_failure "missing path"
+  in
+  assert_equal ~msg:"family-diagnostic path" path got_path;
+  let got_phase =
+    match List.assoc_opt "phase" fields with
+    | Some (`String s) -> s
+    | _ ->
+        (match List.assoc_opt "stage" fields with
+         | Some (`String s) -> s
+         | _ -> assert_failure "missing phase/stage")
+  in
+  assert_equal ~msg:"family-diagnostic phase/stage" phase got_phase;
   let span_fields =
     match List.assoc_opt "span" fields with
     | Some (`Assoc span) -> span
@@ -1088,7 +1127,11 @@ let assert_family_diagnostic_machine ~path ~line ~column ~end_line ~end_column
   assert_equal ~msg:"family-diagnostic line_end" end_line (int_field "line_end");
   assert_equal ~msg:"family-diagnostic column_end" (end_column - 1)
     (int_field "column_end");
-  ignore (path, json)
+  (match List.assoc_opt "notes" fields with
+   | Some (`List _) -> ()
+   | Some _ -> assert_failure "notes must be a JSON array"
+   | None -> assert_failure "missing notes");
+  ignore json
 
 let test_family_diagnostic_emits_machine_fields _ =
   with_temp_source ~prefix:"ox_h11_fd_" assert_goal_source (fun path ->
@@ -1099,7 +1142,7 @@ let test_family_diagnostic_emits_machine_fields _ =
       assert_bool "family-diagnostic check exits nonzero" (check.status <> 0);
       assert_equal ~msg:"family-diagnostic check stdout empty" "" check.stdout;
       assert_family_diagnostic_machine ~path ~line:3 ~column:10 ~end_line:3
-        ~end_column:16 ~code:dynamic_code check.stderr;
+        ~end_column:16 ~code:dynamic_code ~phase:"checked" check.stderr;
       let compile =
         run_cli
           [ "compile"; path; "--family-diagnostic"; "-o"; uplc; "--source-map" ]
@@ -1109,7 +1152,191 @@ let test_family_diagnostic_emits_machine_fields _ =
       assert_equal ~msg:"family-diagnostic compile stdout empty" ""
         compile.stdout;
       assert_family_diagnostic_machine ~path ~line:3 ~column:10 ~end_line:3
-        ~end_column:16 ~code:dynamic_code compile.stderr;
+        ~end_column:16 ~code:dynamic_code ~phase:"checked" compile.stderr;
+      assert_no_artifacts ~uplc ~map)
+
+(** ---- Third-rejection RED characterizations (5a9c8f31c) ---- *)
+
+let custodian_plus_query_source =
+  valid_fallback_custodian_cancel_source ^ "?- custodian(cust).\n"
+
+let fc05_dispatch_canonical_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred tx_redeemer_constr(integer::out) is semidet.\n\
+   pred claim_tag(integer::in) is semidet.\n\
+   pred cancel_tag(integer::in) is semidet.\n\
+   pred vault_datum(payment_key_hash::out, payment_key_hash::out, integer::out, \
+integer::out) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred selected_claim(integer::out) is semidet.\n\
+   pred selected_cancel(integer::out) is semidet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   pred fc05_cancel(payment_key_hash::out) is semidet.\n\
+   claim_tag(0).\n\
+   cancel_tag(1).\n\
+   selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n\
+   selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).\n\
+   fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, \
+Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, \
+Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.\n\
+   fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, \
+Minimum), tx_signatory(Pkh).\n"
+
+let fc05_dispatch_extra_decl_source =
+  fc05_dispatch_canonical_source
+  ^ "pred ghost(integer::in) is semidet.\n"
+
+let paid_sum_semidet_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is semidet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+40.\n"
+
+let paid_sum_wrong_mode_source =
+  "pred tx_output(payment_key_hash::in, integer::out) is nondet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+40.\n"
+
+let paid_sum_wrong_arity_source =
+  "pred tx_output(payment_key_hash::out) is nondet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben), Amount, Paid), Paid >= 40.\n"
+
+let paid_sum_wrong_head_det_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred shared_paid_to(integer::out) is nondet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+40.\n"
+
+let paid_sum_extra_query_source =
+  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred shared_paid_to(integer::out) is semidet.\n\
+   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+40.\n\
+   ?- shared_paid_to(Paid).\n"
+
+let fc06_claim_extra_query_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n\
+   ?- buyer(buyer).\n"
+
+let fc01_refund_extra_rule_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred fc01_refund(payment_key_hash::out) is semidet.\n\
+   pred ghost(payment_key_hash::out) is semidet.\n\
+   fc01_refund(cust) :- tx_signatory(cust).\n\
+   ghost(X) :- tx_signatory(X).\n"
+
+let signer_count_extra_decl_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred authorized_signer(payment_key_hash::in) is semidet.\n\
+   pred present(payment_key_hash::out) is nondet.\n\
+   pred threshold_met(integer::out) is semidet.\n\
+   pred ghost(integer::in) is semidet.\n\
+   authorized_signer(a1).\n\
+   authorized_signer(a2).\n\
+   present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\n\
+   threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
+
+let validity_extra_query_source =
+  "pred tx_validity_lower(integer::out) is semidet.\n\
+   pred shared_valid_from() is semidet.\n\
+   shared_valid_from() :- tx_validity_lower(L), L >= 1000.\n\
+   ?- shared_valid_from().\n"
+
+let auth_eligible_other_self_call_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred allow_member(payment_key_hash::in) is semidet.\n\
+   pred blocked_member(payment_key_hash::in) is semidet.\n\
+   pred eligible(payment_key_hash::out) is semidet.\n\
+   allow_member(alice).\n\
+   eligible(Key) :- tx_signatory(Key), allow_member(Key), not \
+blocked_member(Key), eligible(Other).\n"
+
+let fc06_invalid_hashlock_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   hashlock(\"not-a-valid-sha256-digest\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
+
+let assert_compile_refuses_public source =
+  with_temp_source ~prefix:"ox_h11_inv_" source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      let flat = Filename.chop_extension path ^ ".flat" in
+      let cbor = Filename.chop_extension path ^ ".cbor" in
+      List.iter
+        (fun p -> try Sys.remove p with _ -> ())
+        [ uplc; map; flat; cbor ];
+      let compile =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_bool "inventory mutant exits nonzero" (compile.status <> 0);
+      assert_equal ~msg:"inventory mutant stdout empty" "" compile.stdout;
+      assert_bool "inventory mutant has no stamp"
+        (not (contains compile.stdout "stamp="));
+      assert_no_artifacts ~uplc ~map;
+      assert_bool "no Flat artifact" (not (Sys.file_exists flat));
+      assert_bool "no CBOR artifact" (not (Sys.file_exists cbor)))
+
+let test_custodian_plus_query_refuses _ =
+  assert_compile_refuses_public custodian_plus_query_source
+
+let test_fc05_dispatch_extra_decl_refuses _ =
+  assert_compile_refuses_public fc05_dispatch_extra_decl_source
+
+let test_complete_inventory_mutants_refuse _ =
+  List.iter assert_compile_refuses_public
+    [
+      custodian_plus_query_source;
+      fc05_dispatch_extra_decl_source;
+      paid_sum_extra_query_source;
+      fc06_claim_extra_query_source;
+      fc01_refund_extra_rule_source;
+      signer_count_extra_decl_source;
+      validity_extra_query_source;
+    ]
+
+let test_paid_sum_declaration_signature_mutants_refuse _ =
+  List.iter assert_compile_refuses_public
+    [
+      paid_sum_semidet_source;
+      paid_sum_wrong_mode_source;
+      paid_sum_wrong_arity_source;
+      paid_sum_wrong_head_det_source;
+    ]
+
+let test_auth_eligible_other_keeps_e2815 _ =
+  assert_public_refusal ~code:unbounded_code ~line:7 ~column:1
+    auth_eligible_other_self_call_source
+
+let test_fc06_invalid_hashlock_family_diagnostic_e2780 _ =
+  with_temp_source ~prefix:"ox_h11_e2780_" fc06_invalid_hashlock_source
+    (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let compile =
+        run_cli
+          [ "compile"; path; "--family-diagnostic"; "-o"; uplc; "--source-map" ]
+      in
+      assert_bool "invalid hashlock exits nonzero" (compile.status <> 0);
+      assert_equal ~msg:"invalid hashlock stdout empty" "" compile.stdout;
+      assert_bool "invalid hashlock is not CLOG-SURFACE"
+        (not (contains compile.stderr "CLOG-SURFACE"));
+      (* hashlock fact is on line 6 of the embedded source. *)
+      assert_family_diagnostic_machine ~path ~line:6 ~column:1 ~end_line:6
+        ~end_column:40 ~code:"CLOG-E2780" ~phase:"surface" compile.stderr;
       assert_no_artifacts ~uplc ~map)
 
 let suite =
@@ -1166,6 +1393,18 @@ let suite =
          >:: test_recognizer_mutants_refuse;
          "paid sum extracts payee identity"
          >:: test_paid_sum_extracts_payee_identity;
+         "custodian plus query refuses compile"
+         >:: test_custodian_plus_query_refuses;
+         "FC05 dispatch extra decl refuses"
+         >:: test_fc05_dispatch_extra_decl_refuses;
+         "complete inventory mutants refuse"
+         >:: test_complete_inventory_mutants_refuse;
+         "paid-sum declaration signature mutants refuse"
+         >:: test_paid_sum_declaration_signature_mutants_refuse;
+         "auth eligible(Other) keeps E2815"
+         >:: test_auth_eligible_other_keeps_e2815;
+         "FC06 invalid hashlock family-diagnostic E2780"
+         >:: test_fc06_invalid_hashlock_family_diagnostic_e2780;
        ]
 
 let () = run_test_tt_main suite
