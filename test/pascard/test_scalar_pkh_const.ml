@@ -610,12 +610,74 @@ end.|}
     (Eval.is_failure
        (Eval.evaluate_validator_with_data al (spending ~signatories:[ upper ])))
 
-(** Third xhigh rejection: three-member FC03 set with distinct columns must
-    retain honest membership mapping. Backend residual lowering is one
-    authorized-axis walk with a single membership site, so maps use the exact
-    aggregate [set(...)] expression span — not every comparison pinned to the
-    first member token, and not a false claim of per-member sites. *)
-let test_fc03_three_member_membership_maps_all_member_tokens _ =
+let encoded_stable_name text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter (fun c -> Printf.bprintf buffer "x%02x" (Char.code c)) text;
+  Buffer.contents buffer
+
+(** Every [pascard.v2.fc03.membership] mapping, regardless of source path. *)
+let fc03_membership_mappings map =
+  match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+  | Error error -> assert_failure (Source_map.error_to_string error)
+  | Ok decoded ->
+      let want = encoded_stable_name "pascard.v2.fc03.membership" in
+      List.filter
+        (fun (mapping : Source_map.named_mapping) ->
+          match String.split_on_char '_' mapping.name with
+          | [ "a4g"; _scope; encoded_site; _role; _index ]
+            when String.equal encoded_site want ->
+              true
+          | _ -> false)
+        decoded.named_mappings
+
+(** Fourth xhigh rejection: approved aggregate-map contract. Collect every
+    [fc03.membership] mapping (no source pre-filter), require nonempty exact
+    filename provenance, then assert the complete (line,column) set is exactly
+    the aggregate [set(...)] start. Reject declaration and member-token
+    columns. Public [Set_members] remains [expr list] (source-compat). *)
+let assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
+    ~decl_span ~member_spans =
+  let mappings = fc03_membership_mappings map in
+  assert_bool "fc03.membership mappings nonempty" (mappings <> []);
+  List.iter
+    (fun (mapping : Source_map.named_mapping) ->
+      assert_equal
+        ~msg:"fc03.membership mapping source must equal exact filename"
+        ~printer:Fun.id filename mapping.source)
+    mappings;
+  let sites =
+    List.map
+      (fun (mapping : Source_map.named_mapping) ->
+        (mapping.original_line, mapping.original_column))
+      mappings
+    |> List.sort_uniq compare
+  in
+  let aggregate_site =
+    ( aggregate_span.S.start_pos.line - 1,
+      aggregate_span.S.start_pos.column )
+  in
+  assert_equal
+    ~msg:"fc03.membership original-site set must be exactly aggregate set(...)"
+    ~printer:(fun pairs ->
+      String.concat "; "
+        (List.map (fun (l, c) -> Printf.sprintf "%d:%d" l c) pairs))
+    [ aggregate_site ] sites;
+  List.iter
+    (fun (sp : S.span) ->
+      let site = (sp.S.start_pos.line - 1, sp.S.start_pos.column) in
+      assert_bool
+        "fc03.membership must not use a member-token column"
+        (not (List.mem site sites)))
+    member_spans;
+  let decl_site =
+    (decl_span.S.start_pos.line - 1, decl_span.S.start_pos.column)
+  in
+  assert_bool "fc03.membership must not use the declaration start"
+    (not (List.mem decl_site sites));
+  assert_bool "aggregate set(...) differs from declaration start"
+    (aggregate_site <> decl_site)
+
+let test_fc03_three_member_membership_maps_aggregate_set_expr _ =
   let filename = "maps/three-member-membership.pascard" in
   let src =
     Printf.sprintf
@@ -658,10 +720,10 @@ end.|}
       | Error error ->
           assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
       | Ok parsed -> (
-          let decl_span, set_expr_span, member_spans =
+          let decl_span, member_spans =
             match List.rev parsed.V2.surface.S.constants with
-            | { S.init = S.Set_members (members, set_span); span; _ } :: _ ->
-                span, set_span, List.map S.span_of_expr members
+            | { S.init = S.Set_members members; span; _ } :: _ ->
+                span, List.map S.span_of_expr members
             | _ -> assert_failure "expected set(a, b, c) constant"
           in
           assert_equal ~msg:"three distinct member tokens" 3
@@ -671,60 +733,20 @@ end.|}
           in
           assert_bool "member columns are pairwise distinct"
             (List.length (List.sort_uniq compare columns) = 3);
-          (match parsed.V2.typed.P.constants with
-           | [ set_value ] ->
-               assert_equal ~msg:"typed cardinality three" 3
-                 (List.length set_value.P.elements);
-               assert_equal ~msg:"typed set span is aggregate set(...)"
-                 set_expr_span.S.start_pos.column
-                 set_value.P.span.S.start_pos.column
-           | _ -> assert_failure "expected one Authorizers set");
-          let encoded_name text =
-            let buffer = Buffer.create (String.length text * 3) in
-            String.iter
-              (fun c -> Printf.bprintf buffer "x%02x" (Char.code c))
-              text;
-            Buffer.contents buffer
-          in
-          let map_has_site ~stable_name ~line ~column =
-            match
-              Source_map.decode ~empty_policy:Source_map.Require_nonempty map
-            with
-            | Error error -> assert_failure (Source_map.error_to_string error)
-            | Ok decoded ->
-                List.exists
-                  (fun (mapping : Source_map.named_mapping) ->
-                    match String.split_on_char '_' mapping.name with
-                    | [ "a4g"; _scope; encoded_site; _role; _index ]
-                      when String.equal encoded_site
-                             (encoded_name stable_name) ->
-                        String.equal mapping.source filename
-                        && mapping.original_line = line - 1
-                        && mapping.original_column = column
-                    | _ -> false)
-                  decoded.named_mappings
+          let aggregate_span =
+            match parsed.V2.typed.P.constants with
+            | [ set_value ] ->
+                assert_equal ~msg:"typed cardinality three" 3
+                  (List.length set_value.P.elements);
+                set_value.P.span
+            | _ -> assert_failure "expected one Authorizers set"
           in
           let first = List.hd member_spans in
           assert_bool
             "aggregate set(...) span starts before the first member token"
-            (set_expr_span.S.start_pos.column < first.S.start_pos.column);
-          assert_bool "membership maps the aggregate set(...) expression"
-            (map_has_site ~stable_name:"pascard.v2.fc03.membership"
-               ~line:set_expr_span.S.start_pos.line
-               ~column:set_expr_span.S.start_pos.column);
-          assert_bool
-            "membership must not collapse onto only the first member token"
-            (not
-               (map_has_site ~stable_name:"pascard.v2.fc03.membership"
-                  ~line:first.S.start_pos.line
-                  ~column:first.S.start_pos.column
-                && set_expr_span.S.start_pos.column = first.S.start_pos.column));
-          assert_bool
-            "membership must not pin only the const declaration start"
-            (not
-               (map_has_site ~stable_name:"pascard.v2.fc03.membership"
-                  ~line:decl_span.S.start_pos.line
-                  ~column:decl_span.S.start_pos.column))))
+            (aggregate_span.S.start_pos.column < first.S.start_pos.column);
+          assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
+            ~decl_span ~member_spans))
 
 let test_malformed_hex_length_at_literal _ =
   let bad = String.make 55 '0' in
@@ -964,10 +986,9 @@ end.|}
     (Eval.is_failure (Eval.evaluate_validator_with_data a malformed))
     (Eval.is_failure (Eval.evaluate_validator_with_data b malformed))
 
-(** Second/third xhigh rejection: FC03 membership uses the aggregate
-    [set(...)] expression span (single authorized-axis walk), not the
-    enclosing const declaration and not a false per-member claim. *)
-let test_fc03_scalar_set_membership_maps_member_token _ =
+(** Fourth xhigh rejection: one-member FC03 membership maps the aggregate
+    [set(...)] expression only — not the declaration and not the member token. *)
+let test_fc03_one_member_membership_maps_aggregate_set_expr _ =
   let filename = "maps/scalar-set-membership.pascard" in
   let src =
     Printf.sprintf
@@ -1008,54 +1029,23 @@ end.|}
       | Error error ->
           assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
       | Ok parsed -> (
-          let decl_span, set_expr_span, member_span =
+          let decl_span, member_span =
             match parsed.V2.surface.S.constants with
-            | [ _; { S.init = S.Set_members ([ member ], set_span); span; _ } ] ->
-                span, set_span, S.span_of_expr member
+            | [ _; { S.init = S.Set_members [ member ]; span; _ } ] ->
+                span, S.span_of_expr member
             | _ ->
                 assert_failure
                   "expected scalar + set(ben) constant declarations"
           in
-          assert_bool "set(...) span differs from declaration span"
-            (set_expr_span.S.start_pos.column <> decl_span.S.start_pos.column
-             || set_expr_span.S.start_pos.line <> decl_span.S.start_pos.line);
+          let aggregate_span =
+            match parsed.V2.typed.P.constants with
+            | [ set_value ] -> set_value.P.span
+            | _ -> assert_failure "expected one Authorizers set"
+          in
           assert_bool "set(...) span starts before the member token"
-            (set_expr_span.S.start_pos.column < member_span.S.start_pos.column);
-          let encoded_name text =
-            let buffer = Buffer.create (String.length text * 3) in
-            String.iter
-              (fun c -> Printf.bprintf buffer "x%02x" (Char.code c))
-              text;
-            Buffer.contents buffer
-          in
-          let map_has_site ~stable_name ~line ~column =
-            match
-              Source_map.decode ~empty_policy:Source_map.Require_nonempty map
-            with
-            | Error error -> assert_failure (Source_map.error_to_string error)
-            | Ok decoded ->
-                List.exists
-                  (fun (mapping : Source_map.named_mapping) ->
-                    match String.split_on_char '_' mapping.name with
-                    | [ "a4g"; _scope; encoded_site; _role; _index ]
-                      when String.equal encoded_site
-                             (encoded_name stable_name) ->
-                        String.equal mapping.source filename
-                        && mapping.original_line = line - 1
-                        && mapping.original_column = column
-                    | _ -> false)
-                  decoded.named_mappings
-          in
-          assert_bool "membership maps aggregate set(ben) expression"
-            (map_has_site ~stable_name:"pascard.v2.fc03.membership"
-               ~line:set_expr_span.S.start_pos.line
-               ~column:set_expr_span.S.start_pos.column);
-          assert_bool
-            "membership must not pin only the const declaration start"
-            (not
-               (map_has_site ~stable_name:"pascard.v2.fc03.membership"
-                  ~line:decl_span.S.start_pos.line
-                  ~column:decl_span.S.start_pos.column))))
+            (aggregate_span.S.start_pos.column < member_span.S.start_pos.column);
+          assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
+            ~decl_span ~member_spans:[ member_span ]))
 
 let suite =
   "pascard-scalar-pkh-const"
@@ -1091,8 +1081,8 @@ let suite =
          >:: test_pkh_initializer_extra_token_rejected;
          "decoded PKH bytes not identifier case-folded"
          >:: test_decoded_pkh_bytes_not_identifier_case_folded;
-         "FC03 three-member membership maps all member tokens"
-         >:: test_fc03_three_member_membership_maps_all_member_tokens;
+         "FC03 three-member membership maps aggregate set(...)"
+         >:: test_fc03_three_member_membership_maps_aggregate_set_expr;
          "malformed hex length at literal"
          >:: test_malformed_hex_length_at_literal;
          "malformed hex nonhex at literal"
@@ -1108,8 +1098,8 @@ let suite =
          >:: test_duplicate_scalar_const_public_related_note;
          "unused scalar on FC03 map route invariant"
          >:: test_unused_scalar_on_fc03_map_route_invariant;
-         "FC03 scalar-set membership maps member token"
-         >:: test_fc03_scalar_set_membership_maps_member_token;
+         "FC03 one-member membership maps aggregate set(...)"
+         >:: test_fc03_one_member_membership_maps_aggregate_set_expr;
        ]
 
 let () = run_test_tt_main suite

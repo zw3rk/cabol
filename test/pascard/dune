@@ -92,3 +92,13 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Public Set_members of expr list source-compat (fourth OX scalar rejection).
+(test
+ (name test_set_members_source_compat)
+ (modules test_set_members_source_compat)
+ (libraries cabol.pascard ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
