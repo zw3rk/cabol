@@ -1589,6 +1589,11 @@ let rec build_for_body (body_lines : (int * string) list) ~line_no :
         | Some s -> Ok s
         | None -> Ok Accept)
     | (ln, line) :: xs ->
+        (match
+           Syntax_nongoal.detect_line ~filename:"<input>" ~line_number:ln line
+         with
+         | Some error -> err ln (Syntax.error_to_string error)
+         | None ->
         let ul = String.uppercase_ascii line in
         if ul = "ACCEPT" then build ~final:(Some Accept) xs
         else if String.starts_with ~prefix:"REJECT" ul then (
@@ -1643,7 +1648,7 @@ let rec build_for_body (body_lines : (int * string) list) ~line_no :
                                   body = inner_body;
                                   cont = after_stmt;
                                 })))))
-        else err ln ("FOR body: unsupported statement: " ^ line)
+        else err ln ("FOR body: unsupported statement: " ^ line))
   in
   match body_lines with
   | [] -> Ok Accept
@@ -1725,6 +1730,12 @@ let parse_program (src : string) : (program, parse_error) result =
                     }
               | None -> err ln "program needs a reachable ACCEPT or REJECT")
           | (line_no, line) :: xs -> (
+              match
+                Syntax_nongoal.detect_line ~filename:"<input>"
+                  ~line_number:line_no line
+              with
+              | Some error -> err line_no (Syntax.error_to_string error)
+              | None ->
               let ul = String.uppercase_ascii line in
               if String.starts_with ~prefix:"PURPOSE " ul then (
                 let pstr =

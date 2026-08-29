@@ -62,6 +62,9 @@ let is_sum_token (token : Syntax.token) =
 
 let type_name_of_token (token : Syntax.token) : (type_name, error) result =
   match token.kind with
+  | Identifier spelling
+    when String.uppercase_ascii spelling = "VARIANT" ->
+      Error (Syntax_nongoal.variant_type_error token)
   | Identifier spelling -> Ok ({ spelling; span = token.span } : type_name)
   | _ ->
       error_at token.span malformed
@@ -379,6 +382,9 @@ let item_terminal = function
 
 let parse_item ~fallback line : (item, error) result =
   let tokens = line_tokens line in
+  match Syntax_nongoal.detect_statement tokens with
+  | Some error -> Error error
+  | None ->
   match first_token tokens with
   | Some ({ kind = Keyword Syntax.Dim; _ } | { kind = Keyword Syntax.Let; _ }
          | { kind = Keyword Syntax.Const; _ }) ->
