@@ -307,6 +307,16 @@
          (run %{test})))))))))
 
 (test
+ (name test_ox_f07_nongoal_negatives)
+ (modules test_ox_f07_nongoal_negatives)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_OX_F07_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
