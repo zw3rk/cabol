@@ -1,7 +1,22 @@
-program FamilyHashlock;
+(** Family FC06 HTLC: one artifact, Constr Claim(preimage)/Refund redeemer
+    dispatch, operands from Spending Just-datum
+    [Constr 0 [seller, buyer, hashlock, deadline]]. Refund requires
+    validity lower strictly after the datum deadline. *)
+
+program FamilyHashlockPort;
 params Context
+type HashlockAction = (Claim, Refund);
 begin
-  require Context.Redeemer.Sha256(d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7);
-  require Context.Tx.SignedBy(buyer);
-  accept
+  case Context.Redeemer of
+  Claim: begin
+    require Context.Redeemer.Sha256(Datum.hashlock);
+    require Context.Tx.SignedBy(Datum.buyer);
+    accept
+  end;
+  Refund: begin
+    require Context.Validity.StartsAfter(Datum.deadline);
+    require Context.Tx.SignedBy(Datum.seller);
+    accept
+  end
+  end
 end.

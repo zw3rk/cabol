@@ -1,16 +1,20 @@
+(** Family FC05 vault: one artifact, Constr Claim/Cancel redeemer dispatch,
+    operands read from the Spending Just-datum
+    [Constr 0 [beneficiary, custodian, deadline, minimum]]. *)
+
 program VaultClaimCancelV2;
 params Context
 type RecoveryAction = (Claim, Cancel);
 begin
   case Context.Redeemer of
   Claim: begin
-    require Context.Tx.SignedBy(ben);
-    require Context.Validity.StartsAtOrAfter(1000);
-    require Context.Tx.ValuePaidToAtLeast(ben, 40);
+    require Context.Tx.SignedBy(Datum.beneficiary);
+    require Context.Validity.StartsAtOrAfter(Datum.deadline);
+    require Context.Tx.ValuePaidToAtLeast(Datum.beneficiary, Datum.minimum);
     accept
   end;
   Cancel: begin
-    require Context.Tx.SignedBy(cust);
+    require Context.Tx.SignedBy(Datum.custodian);
     accept
   end
   end

@@ -63,6 +63,8 @@ let requirement_text = function
       path2 context tx "SignedBy" ^ "(" ^ expr_text signer ^ ")"
   | S.V2_validity_starts_at_or_after { context; validity; deadline; _ } ->
       context.S.spelling ^ "." ^ validity.S.spelling ^ ".StartsAtOrAfter(" ^ expr_text deadline ^ ")"
+  | S.V2_validity_starts_after { context; validity; deadline; _ } ->
+      context.S.spelling ^ "." ^ validity.S.spelling ^ ".StartsAfter(" ^ expr_text deadline ^ ")"
   | S.V2_value_paid_to_at_least { context; tx; beneficiary; amount; _ } ->
       path2 context tx "ValuePaidToAtLeast" ^ "(" ^ expr_text beneficiary
       ^ ", " ^ expr_text amount ^ ")"
@@ -216,21 +218,12 @@ let fc01_predicates body =
   match List.rev body with
   | P.V2_accept _ :: requires ->
       let requires = List.rev requires in
-      let signed =
-        List.find_map
-          (function
-            | P.V2_require
-                (P.V2_signed_by { context; signer; span }, _) ->
-                Some (context, signer, span)
-            | _ -> None)
-          requires
-      in
       let validity =
         List.find_map
           (function
             | P.V2_require
                 (P.V2_validity_starts_at_or_after
-                   { context; deadline; span }, _) ->
+                   { context; deadline = P.Int_lit deadline; span }, _) ->
                 Some (context, deadline, span)
             | _ -> None)
           requires
@@ -240,8 +233,20 @@ let fc01_predicates body =
           (function
             | P.V2_require
                 (P.V2_value_paid_to_at_least
-                   { context; beneficiary; amount; span }, _) ->
+                   { context;
+                     beneficiary = P.Bytes_lit beneficiary;
+                     amount = P.Int_lit amount; span }, _) ->
                 Some (context, beneficiary, amount, span)
+            | _ -> None)
+          requires
+      in
+      let signed =
+        List.find_map
+          (function
+            | P.V2_require
+                (P.V2_signed_by
+                   { context; signer = P.Bytes_lit signer; span }, _) ->
+                Some (context, signer, span)
             | _ -> None)
           requires
       in
@@ -465,18 +470,19 @@ let validate_fc05_typed (program : P.v2_program) =
                    match claim.P.body with
                    | [ P.V2_require
                          (P.V2_signed_by
-                            { context = claim_signer_context; signer;
-                              span = _ },
+                            { context = claim_signer_context;
+                              signer = P.Bytes_lit signer; span = _ },
                           claim_signer_span);
                        P.V2_require
                          (P.V2_validity_starts_at_or_after
-                            { context = validity_context; deadline;
-                              span = _ },
+                            { context = validity_context;
+                              deadline = P.Int_lit deadline; span = _ },
                           claim_validity_span);
                        P.V2_require
                          (P.V2_value_paid_to_at_least
-                            { context = paid_context; beneficiary; amount;
-                              span = _ },
+                            { context = paid_context;
+                              beneficiary = P.Bytes_lit beneficiary;
+                              amount = P.Int_lit amount; span = _ },
                           claim_paid_span);
                        P.V2_accept claim_terminal_span ] ->
                        if not (same_context context claim_signer_context)
@@ -510,8 +516,8 @@ let validate_fc05_typed (program : P.v2_program) =
                    match cancel.P.body with
                    | [ P.V2_require
                          (P.V2_signed_by
-                            { context = cancel_context; signer;
-                              span = _ },
+                            { context = cancel_context;
+                              signer = P.Bytes_lit signer; span = _ },
                           cancel_signer_span);
                        P.V2_accept cancel_terminal_span ] ->
                        if not (same_context context cancel_context) then
@@ -679,6 +685,7 @@ let v2_action_spans (action : P.v2_action) =
 let v2_predicate_spans = function
   | P.V2_signed_by { context; span; _ }
   | P.V2_validity_starts_at_or_after { context; span; _ }
+  | P.V2_validity_starts_after { context; span; _ }
   | P.V2_value_paid_to_at_least { context; span; _ } ->
       binding_spans context @ [ span ]
   | P.V2_unique_count_at_least
@@ -746,6 +753,157 @@ let validate_fc05_source_agreement ~filename ~source ~program ~plan =
 let is_fc05_case = function
   | [ P.V2_case _ ] -> true
   | _ -> false
+
+(* Family Constr+datum plans: recognized only from typed predicate shapes and
+   datum operands. Program/action names and Datum field spellings do not select
+   the route; ABI field indices follow operand roles. *)
+
+let family_error code message : ('a, F.error) result =
+  Error { F.code; message }
+
+let family_case_entry (program : P.v2_program) =
+  match program.P.parameters, program.P.body, program.P.actions with
+  | [ context ],
+    [ P.V2_case
+        { scrutinee =
+            P.Context_redeemer
+              { context = entry_context; projection_span; _ };
+          action; arms; default; span = case_span } ],
+    [ _ ] ->
+      if context.P.typ <> P.Scalar P.ScriptContext || not context.P.immutable then
+        family_error "PASC-P5-E018"
+          "family case requires one immutable ScriptContext parameter"
+      else if not (same_context context entry_context) then
+        family_error "PASC-P5-E018"
+          "family Context.Redeemer projection is not tied to the parameter"
+      else if default <> [] then
+        family_error "PASC-P5-E020" "family case must not contain a default arm"
+      else if List.length arms <> 2 then
+        family_error "PASC-P5-E016" "family case must contain exactly two arms"
+      else Ok (context, projection_span, action, arms, case_span)
+  | _ ->
+      family_error "PASC-P5-E012"
+        "family typed program must contain exactly one Context.Redeemer case"
+
+let family_fc05_of_typed (program : P.v2_program) :
+    (Family_fc_residual.fc05_family_plan, F.error) result =
+  let* context, projection_span, _action, arms, case_span =
+    family_case_entry program
+  in
+  let claim_arm =
+    List.find_map
+      (fun (arm : P.v2_case_arm) ->
+        match arm.P.body with
+        | [ P.V2_require
+              (P.V2_signed_by
+                 { signer = P.Bytes_datum _; span = _; _ }, claim_signer);
+            P.V2_require
+              ( ( P.V2_validity_starts_at_or_after
+                    { deadline = P.Int_datum _; span = _; _ }
+                | P.V2_validity_datum_deadline { span = _; _ } ),
+                claim_second );
+            P.V2_require
+              (P.V2_value_paid_to_at_least
+                 { beneficiary = P.Bytes_datum _;
+                   amount = P.Int_datum _; span = _; _ }, claim_third);
+            P.V2_accept claim_terminal ] ->
+            Some (arm, claim_signer, claim_second, claim_third, claim_terminal)
+        | _ -> None)
+      arms
+  in
+  let cancel_arm =
+    List.find_map
+      (fun (arm : P.v2_case_arm) ->
+        match arm.P.body with
+        | [ P.V2_require
+              (P.V2_signed_by
+                 { signer = P.Bytes_datum _; span = _; _ }, other_signer);
+            P.V2_accept other_terminal ] ->
+            Some (arm, other_signer, other_terminal)
+        | _ -> None)
+      arms
+  in
+  match claim_arm, cancel_arm with
+  | Some (claim, claim_signer, claim_second, claim_third, claim_terminal),
+    Some (cancel, other_signer, other_terminal)
+    when claim.P.constructor.P.id <> cancel.P.constructor.P.id ->
+      Ok
+        { Family_fc_residual.context_name = context.P.spelling;
+          claim_tag = claim.P.constructor.P.tag;
+          cancel_tag = cancel.P.constructor.P.tag;
+          spans =
+            { case_span;
+              claim_label = claim.P.constructor.P.span;
+              cancel_or_refund_label = cancel.P.constructor.P.span;
+              claim_signer; claim_second; claim_third = Some claim_third;
+              claim_terminal; other_signer; other_validity = None;
+              other_terminal; projection = projection_span } }
+  | _ ->
+      family_error "PASC-P5-E019"
+        "family FC05 requires datum-bound Claim (signer/validity/paid) and Cancel (signer) arms"
+
+let family_fc06_of_typed (program : P.v2_program) :
+    (Family_fc_residual.fc06_family_plan, F.error) result =
+  let* context, projection_span, _action, arms, case_span =
+    family_case_entry program
+  in
+  let claim_arm =
+    List.find_map
+      (fun (arm : P.v2_case_arm) ->
+        match arm.P.body with
+        | [ P.V2_require
+              (P.V2_redeemer_sha256
+                 { digest = P.Bytes_datum _; span = _; _ }, claim_second);
+            P.V2_require
+              (P.V2_signed_by
+                 { signer = P.Bytes_datum _; span = _; _ }, claim_signer);
+            P.V2_accept claim_terminal ] ->
+            Some (arm, claim_signer, claim_second, claim_terminal)
+        | _ -> None)
+      arms
+  in
+  let refund_arm =
+    List.find_map
+      (fun (arm : P.v2_case_arm) ->
+        match arm.P.body with
+        | [ P.V2_require
+              (P.V2_validity_starts_after
+                 { deadline = P.Int_datum _; span = _; _ }, other_validity);
+            P.V2_require
+              (P.V2_signed_by
+                 { signer = P.Bytes_datum _; span = _; _ }, other_signer);
+            P.V2_accept other_terminal ] ->
+            Some (arm, other_signer, other_validity, other_terminal)
+        | _ -> None)
+      arms
+  in
+  match claim_arm, refund_arm with
+  | Some (claim, claim_signer, claim_second, claim_terminal),
+    Some (refund, other_signer, other_validity, other_terminal)
+    when claim.P.constructor.P.id <> refund.P.constructor.P.id ->
+      Ok
+        { Family_fc_residual.context_name = context.P.spelling;
+          claim_tag = claim.P.constructor.P.tag;
+          refund_tag = refund.P.constructor.P.tag;
+          spans =
+            { case_span;
+              claim_label = claim.P.constructor.P.span;
+              cancel_or_refund_label = refund.P.constructor.P.span;
+              claim_signer; claim_second; claim_third = None; claim_terminal;
+              other_signer; other_validity = Some other_validity;
+              other_terminal; projection = projection_span } }
+  | _ ->
+      family_error "PASC-P5-E019"
+        "family FC06 requires datum-bound Claim (sha256/signer) and Refund (StartsAfter/signer) arms"
+
+let try_family_fragment ~scope (program : P.v2_program) :
+    (F.fragment, F.error) result option =
+  match family_fc05_of_typed program with
+  | Ok plan -> Some (Family_fc_residual.build_fc05_fragment ~scope plan)
+  | Error _ -> (
+      match family_fc06_of_typed program with
+      | Ok plan -> Some (Family_fc_residual.build_fc06_fragment ~scope plan)
+      | Error _ -> None)
 
 let use_teaching_route ?purpose (program : P.v2_program) =
   let _purpose =
@@ -852,13 +1010,19 @@ let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option
             | None -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
         | Error message, _ ->
             (match program.P.body with
-             | [ P.V2_case _ ] ->
-                 let* plan = validate_fc05_typed program in
-                 let* () = validate_fc05_filename filename plan in
-                 let* () =
-                   validate_fc05_source_agreement ~filename ~source ~program ~plan
-                 in
-                 build_fc05_fragment ~scope plan
+             | [ P.V2_case _ ] -> (
+                 match validate_fc05_typed program with
+                 | Ok plan ->
+                     let* () = validate_fc05_filename filename plan in
+                     let* () =
+                       validate_fc05_source_agreement ~filename ~source
+                         ~program ~plan
+                     in
+                     build_fc05_fragment ~scope plan
+                 | Error teach_err -> (
+                     match try_family_fragment ~scope program with
+                     | Some fragment_result -> fragment_result
+                     | None -> Error teach_err))
              | _ -> Error { F.code = "PASC-P5-E012"; message })
         | _, Error error -> Error error
       in

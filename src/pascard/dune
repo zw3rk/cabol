@@ -35,6 +35,7 @@
   residual_sc_surface
   datum_bound
   script_record
+  family_fc_residual
   recovery_vault
   measurement_tools
   vesting_portfolio

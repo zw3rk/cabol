@@ -1,0 +1,277 @@
+(** Family FC05/FC06 Constr+datum residual fragment builders.
+
+    Callers supply a plan already validated from the typed V2 AST
+    ([Canonical_v2]). This module never inspects raw source text and never
+    emits backend artifacts — fragments feed the public compile pipeline.
+
+    Datum constructor/arity is guarded once; per-field reads happen only
+    inside the selected redeemer branch so the other branch's fields cannot
+    reject a well-formed arm (branch noninterference). *)
+
+module F = Cabol_backend.Residual_sc_fragment
+module S = Surface_ast
+
+type family_spans = {
+  case_span : S.span;
+  claim_label : S.span;
+  cancel_or_refund_label : S.span;
+  claim_signer : S.span;
+  claim_second : S.span;
+  claim_third : S.span option;
+  claim_terminal : S.span;
+  other_signer : S.span;
+  other_validity : S.span option;
+  other_terminal : S.span;
+  projection : S.span;
+}
+
+type fc05_family_plan = {
+  context_name : string;
+  claim_tag : int;
+  cancel_tag : int;
+  spans : family_spans;
+}
+
+type fc06_family_plan = {
+  context_name : string;
+  claim_tag : int;
+  refund_tag : int;
+  spans : family_spans;
+}
+
+let ( let* ) = Result.bind
+
+let site_of_span stable_name (span : S.span) : F.site =
+  {
+    stable_name;
+    loc =
+      {
+        filename = span.filename;
+        line_start = span.start_pos.line;
+        line_end = span.end_pos.line;
+        col_start = span.start_pos.column;
+        col_end = span.end_pos.column;
+      };
+  }
+
+let build_fc05_fragment ~scope (plan : fc05_family_plan) :
+    (F.fragment, F.error) result =
+  let s name span = site_of_span name span in
+  let spans = plan.spans in
+  let* claim_done =
+    F.unit_success ~scope ~site:(s "fc05.claim.terminal" spans.claim_terminal)
+  in
+  let* cancel_done =
+    F.unit_success ~scope
+      ~site:(s "fc05.cancel.terminal" spans.other_terminal)
+  in
+  let paid_span =
+    match spans.claim_third with Some sp -> sp | None -> spans.claim_second
+  in
+  (* Claim reads indices 0/2/3 only; Cancel reads index 1 only. *)
+  let* claim_branch =
+    F.with_datum_field ~scope ~context_var:plan.context_name ~index:0
+      ~element:F.Datum_bytes
+      ~site:(s "fc05.datum.beneficiary" spans.claim_signer)
+      ~reject:"pascard-family-fc05: beneficiary unreadable"
+      ~body:(fun beneficiary ->
+        F.with_datum_field ~scope ~context_var:plan.context_name ~index:2
+          ~element:F.Datum_int
+          ~site:(s "fc05.datum.deadline" spans.claim_second)
+          ~reject:"pascard-family-fc05: deadline unreadable"
+          ~body:(fun deadline ->
+            F.with_datum_field ~scope ~context_var:plan.context_name ~index:3
+              ~element:F.Datum_int
+              ~site:(s "fc05.datum.minimum" paid_span)
+              ~reject:"pascard-family-fc05: minimum unreadable"
+              ~body:(fun minimum ->
+                let* claim_paid =
+                  F.bounded_value_paid_to_at_least_bound ~scope
+                    ~context_var:plan.context_name ~beneficiary_var:beneficiary
+                    ~minimum_var:minimum ?max_outputs:None
+                    ~loop_site:(s "fc05.claim.paid.loop" paid_span)
+                    ~projection_site:(s "fc05.claim.paid.projection" paid_span)
+                    ~filter_site:(s "fc05.claim.paid.filter" paid_span)
+                    ~sum_site:(s "fc05.claim.paid.sum" paid_span)
+                    ~threshold_site:(s "fc05.claim.paid.threshold" paid_span)
+                    ~overflow_site:(s "fc05.claim.paid.overflow" paid_span)
+                    ~reject:"pascard-family-fc05: claim minimum payout not met"
+                    ~overflow_reject:"pascard-family-fc05: too many paid outputs"
+                    ~success:claim_done
+                in
+                let* claim_valid =
+                  F.validity_starts_at_or_after_bound ~scope
+                    ~context_var:plan.context_name ~deadline_var:deadline
+                    ~site:(s "fc05.claim.validity" spans.claim_second)
+                    ~reject:"pascard-family-fc05: claim validity starts too early"
+                    ~success:claim_paid
+                in
+                F.signer_present_bound ~scope ~context_var:plan.context_name
+                  ~pkh_var:beneficiary
+                  ~site:(s "fc05.claim.signer" spans.claim_signer)
+                  ~reject:"pascard-family-fc05: claim beneficiary signer missing"
+                  ~success:claim_valid)))
+  in
+  let* cancel_branch =
+    F.with_datum_field ~scope ~context_var:plan.context_name ~index:1
+      ~element:F.Datum_bytes
+      ~site:(s "fc05.datum.custodian" spans.other_signer)
+      ~reject:"pascard-family-fc05: custodian unreadable"
+      ~body:(fun custodian ->
+        F.signer_present_bound ~scope ~context_var:plan.context_name
+          ~pkh_var:custodian
+          ~site:(s "fc05.cancel.signer" spans.other_signer)
+          ~reject:"pascard-family-fc05: cancel custodian signer missing"
+          ~success:cancel_done)
+  in
+  let claim_br =
+    {
+      F.constr_tag = plan.claim_tag;
+      constr_arity = 0;
+      constr_site = s "fc05.claim.label" spans.claim_label;
+      constr_branch = claim_branch;
+    }
+  in
+  let cancel_br =
+    {
+      F.constr_tag = plan.cancel_tag;
+      constr_arity = 0;
+      constr_site = s "fc05.cancel.label" spans.cancel_or_refund_label;
+      constr_branch = cancel_branch;
+    }
+  in
+  let first, second =
+    if plan.claim_tag < plan.cancel_tag then claim_br, cancel_br
+    else cancel_br, claim_br
+  in
+  let* inner =
+    F.with_decoded_context ~purpose:F.Guard_spending ~scope
+      ~context_var:plan.context_name
+      ~decoder_use_site:(s "fc05.redeemer.projection" spans.projection)
+      ~stable_projection_site:
+        (Some (s "fc05.redeemer.projection" spans.projection))
+      ~reject:"pascard-family-fc05: unknown vault action"
+      ~body:(fun context ->
+        F.dispatch_redeemer_constr_in_context ~context
+          ~branches:[ first; second ]
+          ~dispatch_site:(s "fc05.case.dispatch" spans.case_span)
+          ~reject:"pascard-family-fc05: unknown vault action")
+  in
+  F.guard_spending_datum_constr ~scope ~context_var:plan.context_name
+    ~constr_tag:0 ~constr_arity:4
+    ~site:(s "fc05.datum.constr" spans.projection)
+    ~reject:"pascard-family-fc05: datum constructor shape mismatch"
+    ~success:inner
+
+let build_fc06_fragment ~scope (plan : fc06_family_plan) :
+    (F.fragment, F.error) result =
+  let s name span = site_of_span name span in
+  let spans = plan.spans in
+  let* claim_done =
+    F.unit_success ~scope ~site:(s "fc06.claim.terminal" spans.claim_terminal)
+  in
+  let* refund_done =
+    F.unit_success ~scope
+      ~site:(s "fc06.refund.terminal" spans.other_terminal)
+  in
+  let refund_validity_span =
+    match spans.other_validity with
+    | Some sp -> sp
+    | None -> spans.other_signer
+  in
+  (* Claim reads buyer(1)/hashlock(2) + redeemer preimage; Refund reads
+     seller(0)/deadline(3) only. *)
+  let* claim_branch =
+    F.with_datum_field ~scope ~context_var:plan.context_name ~index:1
+      ~element:F.Datum_bytes
+      ~site:(s "fc06.datum.buyer" spans.claim_signer)
+      ~reject:"pascard-family-fc06: buyer unreadable"
+      ~body:(fun buyer ->
+        F.with_datum_field ~scope ~context_var:plan.context_name ~index:2
+          ~element:F.Datum_bytes
+          ~site:(s "fc06.datum.hashlock" spans.claim_second)
+          ~reject:"pascard-family-fc06: hashlock unreadable"
+          ~body:(fun hashlock ->
+            F.with_redeemer_field ~purpose:F.Guard_spending ~scope
+              ~context_var:plan.context_name ~index:0 ~element:F.Datum_bytes
+              ~site:(s "fc06.claim.preimage" spans.claim_second)
+              ~reject:"pascard-family-fc06: claim preimage unreadable"
+              ~body:(fun preimage ->
+                let* hash_ok =
+                  F.sha2_256_bound_equals ~scope
+                    ~context_var:plan.context_name ~preimage_var:preimage
+                    ~digest_var:hashlock
+                    ~site:(s "fc06.claim.hash" spans.claim_second)
+                    ~reject:"pascard-family-fc06: hashlock mismatch"
+                    ~success:claim_done
+                in
+                F.signer_present_bound ~scope ~context_var:plan.context_name
+                  ~pkh_var:buyer
+                  ~site:(s "fc06.claim.signer" spans.claim_signer)
+                  ~reject:"pascard-family-fc06: claim buyer signer missing"
+                  ~success:hash_ok)))
+  in
+  let* refund_branch =
+    F.with_datum_field ~scope ~context_var:plan.context_name ~index:0
+      ~element:F.Datum_bytes
+      ~site:(s "fc06.datum.seller" spans.other_signer)
+      ~reject:"pascard-family-fc06: seller unreadable"
+      ~body:(fun seller ->
+        F.with_datum_field ~scope ~context_var:plan.context_name ~index:3
+          ~element:F.Datum_int
+          ~site:(s "fc06.datum.deadline" refund_validity_span)
+          ~reject:"pascard-family-fc06: deadline unreadable"
+          ~body:(fun deadline ->
+            let* refund_valid =
+              F.validity_starts_after_bound ~scope
+                ~context_var:plan.context_name ~deadline_var:deadline
+                ~site:(s "fc06.refund.validity" refund_validity_span)
+                ~reject:
+                  "pascard-family-fc06: refund validity not strictly after \
+                   deadline"
+                ~success:refund_done
+            in
+            F.signer_present_bound ~scope ~context_var:plan.context_name
+              ~pkh_var:seller
+              ~site:(s "fc06.refund.signer" spans.other_signer)
+              ~reject:"pascard-family-fc06: refund seller signer missing"
+              ~success:refund_valid))
+  in
+  let claim_br =
+    {
+      F.constr_tag = plan.claim_tag;
+      constr_arity = 1;
+      constr_site = s "fc06.claim.label" spans.claim_label;
+      constr_branch = claim_branch;
+    }
+  in
+  let refund_br =
+    {
+      F.constr_tag = plan.refund_tag;
+      constr_arity = 0;
+      constr_site = s "fc06.refund.label" spans.cancel_or_refund_label;
+      constr_branch = refund_branch;
+    }
+  in
+  let first, second =
+    if plan.claim_tag < plan.refund_tag then claim_br, refund_br
+    else refund_br, claim_br
+  in
+  let* inner =
+    F.with_decoded_context ~purpose:F.Guard_spending ~scope
+      ~context_var:plan.context_name
+      ~decoder_use_site:(s "fc06.redeemer.projection" spans.projection)
+      ~stable_projection_site:
+        (Some (s "fc06.redeemer.projection" spans.projection))
+      ~reject:"pascard-family-fc06: unknown htlc action"
+      ~body:(fun context ->
+        F.dispatch_redeemer_constr_in_context ~context
+          ~branches:[ first; second ]
+          ~dispatch_site:(s "fc06.case.dispatch" spans.case_span)
+          ~reject:"pascard-family-fc06: unknown htlc action")
+  in
+  F.guard_spending_datum_constr ~scope ~context_var:plan.context_name
+    ~constr_tag:0 ~constr_arity:4
+    ~site:(s "fc06.datum.constr" spans.projection)
+    ~reject:"pascard-family-fc06: datum constructor shape mismatch"
+    ~success:inner
