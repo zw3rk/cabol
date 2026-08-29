@@ -541,7 +541,10 @@ is not closure until the complete governing requirement audit passes.
   command, diagnostic, and artifact compatibility packet, then execute the
   approved D-A decision. Generic commands now select canonical contracts, but
   the `adabasic program ...` alias remains and `contract parse` is missing.
-  Integrate the reviewed Step4 namespace retirement, add the complete
+  First remove the P0 contract-name/body-ignoring semantics under
+  `m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`; command cleanup must not preserve or
+  rename that miscompile. Then integrate the reviewed Step4 namespace
+  retirement, add the complete
   `contract {compile,check,eval,cost,format,explain,parse}` namespace, and
   remove name-based/legacy dispatch rather than adding program aliases.
 - [ ] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility

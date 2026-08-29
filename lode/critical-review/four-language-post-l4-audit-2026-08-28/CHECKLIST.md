@@ -472,7 +472,9 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   `CONTRACT SharedPaidTo` whose validator body is only
   `REJECT "always reject"`, then emits the frozen paid-to residual. Closure
   requires a retained hostile body/source-name mutant that cannot compile to
-  unrelated success semantics.
+  unrelated success semantics. The isolated remediation contract is
+  `lode/language-family/m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`; complete it
+  before the OX-F04 command-namespace retirement.
   **Status 2026-08-29:** the isolated PasCard implementation now has correct
   scalar/set values and runtime behavior, but the second GPT-5.6-sol xhigh
   review rejected `966dc018c..099370c02`. Paid-beneficiary and scalar-set
