@@ -447,6 +447,19 @@ let rec v2_statement ~filename ~action_type cursor =
   | [] -> Error (v2_error ~code:"PASC-P5-E012" (v2_eof_span ~filename) "expected a statement before end of input")
 
 let of_v2_string ?(filename = "<input>") source =
+  match Nongoal.detect ~filename source with
+  | Some hit ->
+      Error
+        (Diagnostics
+           [
+             {
+               S.code = hit.code;
+               primary = hit.span;
+               message = hit.message;
+               related = None;
+             };
+           ])
+  | None ->
   try
     let tokens = v2_tokenize ~filename source in
     let* program_token, cursor = v2_take ~filename ~what:"program" (fun t -> t.token = Parser.PROGRAM) tokens in

@@ -241,6 +241,13 @@ let with_parse_lock f =
   Fun.protect ~finally:(fun () -> Mutex.unlock parse_mutex) f
 
 let menhir_of_string_unlocked (src : string) : (program, string) result =
+  match Nongoal.detect ~filename:"<input>" src with
+  | Some hit ->
+      let p = hit.Nongoal.span.Surface_ast.start_pos in
+      Error
+        (Printf.sprintf "PasCard parse: %s: line %d, column %d: %s" hit.Nongoal.code
+           p.Surface_ast.line p.Surface_ast.column hit.Nongoal.message)
+  | None ->
   let lexbuf = Lexing.from_string src in
   lexbuf.lex_curr_p <-
     { lexbuf.lex_curr_p with pos_fname = "<input>"; pos_lnum = 1 };

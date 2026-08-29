@@ -15,6 +15,7 @@
   ast
   surface_ast
   pascore
+  nongoal
   surface_resolve
   surface_bridge
   canonical_v2
@@ -39,7 +40,7 @@
   vesting_portfolio
   flagship_envelope
   flagship_process)
-(private_modules flagship_process measurement_tools))
+(private_modules flagship_process measurement_tools nongoal))
 
 (executable
  (public_name pascard)

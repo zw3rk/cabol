@@ -680,6 +680,26 @@ let compile_parsed_source ?config ?purpose (src : string)
 (** Grammar/scanner fallback helpers. *)
 let parse_error_outcome ?notes msg : Compile.compile_outcome =
   { artifacts = None; diagnostics = [ Diagnostic.error ~code:"PC-PARSE" ~message:msg ?notes ~language_id ~origin:Diagnostic.Parser () ] }
+
+let nongoal_outcome (hit : Nongoal.hit) : Compile.compile_outcome =
+  let span = hit.Nongoal.span in
+  {
+    artifacts = None;
+    diagnostics =
+      [
+        Diagnostic.error ~code:hit.Nongoal.code ~message:hit.Nongoal.message
+          ~primary:
+            {
+              Diagnostic.filename = span.Surface_ast.filename;
+              line_start = span.Surface_ast.start_pos.line;
+              line_end = span.Surface_ast.end_pos.line;
+              col_start = span.Surface_ast.start_pos.column;
+              col_end = span.Surface_ast.end_pos.column;
+            }
+          ~language_id ~origin:Diagnostic.Parser ();
+      ];
+  }
+
 let looks_like_script_argument_surface (src : string) : bool =
   let lower = String.lowercase_ascii src in
   let contains needle =
@@ -730,13 +750,22 @@ let compile_source_grammar_miss_fallback ?purpose grammar_msg src =
       | _ -> out)
   | None -> parse_error_outcome grammar_msg
 
-let compile_source_v1 ?config ?purpose (src : string) : Compile.compile_outcome =
-  match Parse.of_string src with
-  | Ok prog -> compile_parsed_source ?config ?purpose src prog
-  | Error msg -> compile_source_grammar_miss_fallback ?purpose msg src
+let compile_source_v1 ?config ?purpose ?(filename = "<input>") (src : string) :
+    Compile.compile_outcome =
+  match Nongoal.detect ~filename src with
+  | Some hit -> nongoal_outcome hit
+  | None -> (
+      match Parse.of_string src with
+      | Ok prog -> compile_parsed_source ?config ?purpose src prog
+      | Error msg -> compile_source_grammar_miss_fallback ?purpose msg src)
 
 let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
     (src : string) : Compile.compile_outcome =
+  (* Mandatory OX-E11 preflight: before script-argument, Canonical V2, Menhir,
+     or residual fallbacks so none can bypass a dedicated non-goal hit. *)
+  match Nongoal.detect ~filename src with
+  | Some hit -> nongoal_outcome hit
+  | None ->
   if looks_like_script_argument_surface src then
     match Parse.of_string src with
     | Ok prog -> compile_parsed_source ?config ?purpose src prog
@@ -811,7 +840,8 @@ let compile_file ?config ?purpose ?(surface_version = V2) ?output_file (path : s
       match surface_version with
       | V2 ->
           compile_source_v2 ?config ?purpose ~filename:path ?output_file src
-      | V1 -> compile_source ?config ?purpose ~surface_version:V1 src)
+      | V1 ->
+          compile_source_v1 ?config ?purpose ~filename:path src)
 
 (** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), …), Accept))].
 
