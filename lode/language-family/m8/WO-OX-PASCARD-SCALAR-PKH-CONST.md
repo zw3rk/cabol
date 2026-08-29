@@ -108,7 +108,9 @@ final worktree must be clean.
 
 ## Independent-review rejection of the first fresh implementation
 
-GPT-5.6-sol xhigh rejected `c1bfbb775..c8854989e` on 2026-08-29. Do not
+GPT-5.6-sol xhigh rejected `c1bfbb775..c8854989e` on 2026-08-29. The verbatim
+review is retained at
+`lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`. Do not
 merge that range unchanged. Continue it with a new red review-repair commit
 and a green implementation commit that closes all of these defects:
 
