@@ -112,6 +112,8 @@ A fresh GPT-5.6-sol xhigh review rejected `b2c6ec6ca..299b75b49` on
 2026-08-29. Do not merge that range unchanged. The focused and full CardaLog
 gates were green, but the public `compile` route could still emit an unrelated
 custodian artifact after the typed route rejected the source.
+The verbatim review is retained at
+`lode/critical-review/ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
 
 Repair and retain regressions for all of these defects:
 

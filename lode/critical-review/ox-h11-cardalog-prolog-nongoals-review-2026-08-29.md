@@ -1,0 +1,160 @@
+# OX-H11 CardaLog Prolog non-goals — GPT-5.6-sol xhigh review
+
+**Date:** 2026-08-29  
+**Reviewer:** fresh read-only GPT-5.6-sol xhigh agent  
+**Reviewed worktree:** `cabol-cardalog-ox-h11`  
+**Reviewed range:** `b2c6ec6ca..299b75b49`  
+**Verdict:** **REJECT**
+
+The response below is preserved verbatim. The controller froze its exact
+counterexamples and repair invariant in
+`lode/language-family/m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`.
+
+---
+
+REJECT
+
+1. Critical — public `compile` silently accepts prohibited recursion and writes artifacts.
+
+`auth_rule_family` treats any single rule with a positive `tx_signatory` goal and one negated goal as an auth family, without validating the rule head or full bounded-auth shape. It then removes recursion on all family names from the H11 refusal set: [bounded_auth_plan.ml:308](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/bounded_auth_plan.ml:308), [bounded_auth_plan.ml:366](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/bounded_auth_plan.ml:366).
+
+After bounded-auth returns `CLOG-LC2-E-SHAPE`, `compile_bounded_auth` falls through because only leading H11 codes suppress fallback: [cardalog_tooling.ml:1349](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_tooling.ml:1349). The loose custodian recognizer then checks only for one `custodian` fact, one rule, and a `tx_signatory` goal. It ignores the rule head, recursive goal, and negated goal: [family_ports.ml:277](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:277), [family_ports.ml:359](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:359).
+
+Exact probe source:
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred custodian(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred path(payment_key_hash::out) is semidet.
+custodian(cust).
+path(Key) :- path(Key), tx_signatory(Key), not blocked_member(Key).
+```
+
+Commands and results:
+
+```sh
+_build/default/src/cardalog/cardalog_main.exe check "$probe"
+# exit 1
+# CLOG-LC2-E-SHAPE at 6:1-6:68
+
+_build/default/src/cardalog/cardalog_main.exe compile "$probe" \
+  -o "$uplc" --source-map
+# exit 0
+# stdout: stamp=[RESIDUAL-SC] ok
+# wrote both UPLC and map
+```
+
+This is a semantic miscompile. The emitted artifact represents the custodian signer route and discards the recursive and negated source semantics.
+
+2. Critical — real planner errors are also swallowed and compiled.
+
+The new recursion classifier correctly returns planner errors at [bounded_auth_plan.ml:363](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/bounded_auth_plan.ml:363). However, `compile_bounded_auth` falls through on every non-H11 code, including `CLOG-E2201`.
+
+Exact probe variant:
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred custodian(payment_key_hash::in) is semidet.
+pred path(payment_key_hash::out) is semidet.
+custodian(cust).
+path(Key) :- tx_signatory(Key), not path(Key).
+```
+
+Results:
+
+```text
+check:   exit 1, CLOG-E2201 at 5:33-5:46
+compile: exit 0, stamp=[RESIDUAL-SC] ok, UPLC/map written
+```
+
+This directly violates the requirement that planner errors must not be swallowed.
+
+3. High — fallback still parses a formatted string instead of using typed phase/error data.
+
+`prepare_bounded_auth` exposes errors as `string`: [cardalog_tooling.mli:32](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_tooling.mli:32). `compile_bounded_auth` passes that formatted string to `Nongoal.leading_error_code`: [cardalog_tooling.ml:1351](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_tooling.ml:1351). That function extracts text before the first colon: [nongoal.ml:57](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/nongoal.ml:57).
+
+The hostile filename case is safe today because only the leading field is read. A manual valid-fallback probe using `vault_s3_cancel.clog` as both `control.clog` and `Prolog meta-call.clog` gave:
+
+```text
+both exit 0
+both stamp=[RESIDUAL-SC] ok
+both UPLC SHA-256:
+b3e41ba6b7bc41b1510e2f59f3b3cfaa31dc265079eea35e4963bea260c18524
+```
+
+However, the required typed error contract was not implemented. The string boundary is also why non-H11 planner errors can fall through.
+
+4. High — public machine diagnostics are empty for H11 failures.
+
+`compile_failure_diagnostics` reruns `Surface.compile` rather than adapting the actual typed error. It catches every exception and returns `[]`: [cardalog_main.ml:15](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_main.ml:15). Both public check and compile use that function for `--family-diagnostic`: [cardalog_main.ml:109](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_main.ml:109), [cardalog_main.ml:180](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/cardalog_main.ml:180).
+
+For an `assert/1` H11 source:
+
+```text
+cardalog check --family-diagnostic FILE
+exit=1, stdout_bytes=0, stderr_bytes=0
+
+cardalog compile FILE --family-diagnostic -o OUT --source-map
+exit=1, stdout_bytes=0, stderr_bytes=0, no artifacts
+```
+
+Therefore no public machine record contains the required code, location, stage, notes, or related evidence.
+
+The new test’s “structured diagnostic” type contains only code, path, start line, and start column: [test_ox_h11_prolog_nongoals.ml:42](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/test/cardalog/test_ox_h11_prolog_nongoals.ml:42). It parses a human-formatted string and does not assert end span, stage, notes, related evidence, or machine mode: [test_ox_h11_prolog_nongoals.ml:112](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/test/cardalog/test_ox_h11_prolog_nongoals.ml:112).
+
+5. High — bare `=` remains generic, but public compile loses its exact diagnostic.
+
+`check` correctly returns:
+
+```text
+CLOG-LC2-E-PARSE: .../cyclic.clog:3:21-3:21: invalid character '='
+```
+
+`compile` falls through and returns:
+
+```text
+cardalog surface line 3: typed Datalog source — invalid character '=' ...
+```
+
+It loses the stable code, source path, and exact span. No artifact is written, and it does not invent `CLOG-E2814`, but it fails the exact public-diagnostic requirement. The test only checks the compile message contains `invalid character '='` and lacks `CLOG-E2814`: [test_ox_h11_prolog_nongoals.ml:420](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/test/cardalog/test_ox_h11_prolog_nongoals.ml:420).
+
+6. Medium — the retained hostile-filename success test does not exercise fallback.
+
+The fallback test uses valid typed Horn that still fails compilation on both names: [test_ox_h11_prolog_nongoals.ml:517](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/test/cardalog/test_ox_h11_prolog_nongoals.ml:517). The successful artifact comparison uses `bounded_auth_source`, for which preparation succeeds and fallback classification never runs: [test_ox_h11_prolog_nongoals.ml:547](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/test/cardalog/test_ox_h11_prolog_nongoals.ml:547). Current behavior passed my valid-fallback probe, but the required seam has no retained regression.
+
+Verified items:
+
+- Exact undeclared name/arity classification is implemented by shared name-plus-arity predicates; declared `assert/1` and `call/1` remain legal.
+- All four dynamic-database `/1` spellings and `call/1` have public default-route tests.
+- Unrelated recursive `payment_key_hash` beside `tx_signatory` gets `CLOG-E2815`.
+- The intended wrong-derived-head bounded-auth test still gets `CLOG-LC2-E-DERIVED`.
+- `positive_recursion_predicates` does not invent finite bounds.
+- Bare `=` does not get `CLOG-E2814`.
+- ACL is clean: all 12 changed paths are under `src/cardalog/**` or `test/cardalog/**`.
+- Six reviewed commits have no attribution trailers.
+- Worktree is clean.
+
+Gate results:
+
+```text
+timeout 600 nix develop -c dune build \
+  @test/cardalog/ox-h11-prolog-nongoals --force
+exit 0 — 31 tests, OK
+
+timeout 600 nix develop -c dune build @test/cardalog/runtest --force
+exit 0 — 597 tests, OK
+
+timeout 1200 nix develop -c make test-cardalog
+exit 0 — 597 tests plus five CardaLog examples, OK
+
+git diff --check
+exit 0
+
+git status --short
+empty
+```
+
+Reviewed range: `b2c6ec6ca..299b75b49`, six commits.
+
+Minimal repair invariant: once the typed route owns a source and returns a checked, planner, or bounded-auth error, public compile must never pass that source to a recognizer that can ignore rejected statements. Preserve a structured error value containing at least phase, code, span, and message until the CLI boundary. Any fallback recognizer must validate the whole checked program. Positive recursion and planner-cycle errors must dominate all retained compile routes and guarantee empty stdout plus no artifacts.

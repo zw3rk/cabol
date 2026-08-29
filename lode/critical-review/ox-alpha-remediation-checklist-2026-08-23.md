@@ -783,7 +783,9 @@ is not closure until the complete governing requirement audit passes.
   retains structured code/phase/full span/notes/related evidence, all public
   failures have empty success output and no artifacts, and a fresh cleared
   review approves the result. The exact counterexamples and repair invariant
-  are frozen in `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`.
+  are frozen in `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`; the second review is
+  preserved verbatim in
+  `ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
