@@ -27,7 +27,7 @@
 (tests
  (names test_source_map_v3)
  (modules test_source_map_v3)
- (libraries cabol.backend ounit2)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 yojson)
  (package cabol))
 
 ; G07S functional cores are copied into tests only.  Their production
