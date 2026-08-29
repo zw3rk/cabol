@@ -525,18 +525,23 @@ is not closure until the complete governing requirement audit passes.
 
 ## G. Karda findings
 
-- [ ] **OX-G01 — migration guard false positives.** The code fix exists in
+- [x] **OX-G01 — migration guard false positives.** The code fix exists in
   `9296b7963`, but close this only after exact regressions cover legal
   `row:`/`constraint:` bindings and a digit-leading credential such as
   `ASSERT 0011ff IN SIGNERS` through the public routes.
-  The required Karda GLM lane attempt on 2026-08-23 produced no commit: the
-  provider reported limit error 1310 until 2026-08-26 16:38:30. The unchanged
-  lane still passes `timeout 1200 make test-karda`; this row remains open.
-- [ ] **OX-G02 — consistent `KARD-E1008`.** The shared gate exists in
+  `25a625944` adds shipped `Surface.compile_auto` positives for both legal
+  binding names and the digit-leading ASSERT form, including retained unit
+  evaluation with signatory `0011ff`. The focused migration suite runs all
+  three cases successfully; `timeout 1200 nix develop -c make test-karda`
+  exits 0.
+- [x] **OX-G02 — consistent `KARD-E1008`.** The shared gate exists in
   `bbe1dc332`, but exact public CLI regressions must still pin the tabular
   diagnostic for `compile --flagship`, `plan`, and `audit-normalize`, in
   addition to `compile`, `eval`, and `cost`.
-  The same blocked Karda lane attempt added none of these route pins.
+  `25a625944` pins all three missing source-consuming routes: each exits
+  nonzero with exact `KARD-E1008`, the temporary source path and `1:1`, empty
+  stdout, and no requested UPLC artifact. Existing `compile`/`eval`/`cost`
+  coverage remains intact. The 31-case focused suite and full Karda gate pass.
 - [x] **OX-G03 — canonical FC00 source.** The family cell now has an idiomatic
   array source through the public typed route (`39a4f5206`); the empty
   reduction route also has direct positive/negative tests.
