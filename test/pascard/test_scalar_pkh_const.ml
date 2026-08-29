@@ -116,6 +116,55 @@ let assert_located_refusal ~label ~code ~line src =
           assert_equal ~msg:(label ^ ": primary line") line
             loc.Cabol_backend.Diagnostic.line_start)
 
+(** Third xhigh rejection: pin code, complete start/end line/column, stable
+    message, no success route, and no UPLC/map artifacts. *)
+let assert_exact_refusal ~label ~code ~start_line ~start_column ~end_line
+    ~end_column ~message src =
+  let out = Cabol_pascard.Pascard.compile_source src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  assert_bool (label ^ ": no success route stamp")
+    (not
+       (List.exists
+          (fun (d : Cabol_backend.Diagnostic.t) ->
+            d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Info
+            &&
+            let m = d.Cabol_backend.Diagnostic.message in
+            let rec find i =
+              i + 6 <= String.length m
+              && (String.sub m i 6 = "stamp=" || find (i + 1))
+            in
+            find 0)
+          out.Cabol_backend.Compile.diagnostics));
+  let matching =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
+        && String.equal d.Cabol_backend.Diagnostic.code code)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  match matching with
+  | [] ->
+      assert_failure
+        (label ^ ": missing " ^ code ^ " among "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+  | diag :: _ -> (
+      assert_equal ~msg:(label ^ ": stable message") message
+        diag.Cabol_backend.Diagnostic.message;
+      match diag.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": diagnostic missing primary span")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": start line") start_line
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": end line") end_line
+            loc.Cabol_backend.Diagnostic.line_end;
+          assert_equal ~msg:(label ^ ": start column") start_column
+            loc.Cabol_backend.Diagnostic.col_start;
+          assert_equal ~msg:(label ^ ": end column") end_column
+            loc.Cabol_backend.Diagnostic.col_end)
+
 let spending ~signatories =
   Fx.to_script_context_data ~signatories ~validity_lower:1000
     (Fx.Spending
@@ -376,7 +425,8 @@ end.|}
     src
 
 (** Exact PaymentKeyHash scalar negatives retained from the second xhigh
-    rejection: integer init, Boolean init, and extra trailing tokens. *)
+    rejection: integer init, Boolean init, and extra trailing tokens.
+    Third rejection strengthens to complete spans + stable messages. *)
 let test_pkh_integer_initializer_rejected _ =
   let src =
     {|program PkhIntInit;
@@ -386,8 +436,10 @@ begin
   accept
 end.|}
   in
-  assert_located_refusal ~label:"pkh integer init" ~code:"PASC-P5-E005" ~line:3
-    src
+  (* Offending token is the integer [1] on the const line. *)
+  assert_exact_refusal ~label:"pkh integer init" ~code:"PASC-P5-E005"
+    ~start_line:3 ~start_column:29 ~end_line:3 ~end_column:30
+    ~message:"PaymentKeyHash constant requires a quoted 56-hex literal" src
 
 let test_pkh_boolean_initializer_rejected _ =
   let src =
@@ -398,8 +450,10 @@ begin
   accept
 end.|}
   in
-  assert_located_refusal ~label:"pkh Boolean init" ~code:"PASC-P5-E010" ~line:3
-    src
+  (* Offending token is [true]. *)
+  assert_exact_refusal ~label:"pkh Boolean init" ~code:"PASC-P5-E010"
+    ~start_line:3 ~start_column:29 ~end_line:3 ~end_column:33
+    ~message:"expected an identifier" src
 
 let test_pkh_initializer_extra_token_rejected _ =
   let src =
@@ -412,8 +466,252 @@ begin
 end.|}
       ben_hex
   in
-  assert_located_refusal ~label:"pkh init extra token" ~code:"PASC-P5-E010"
-    ~line:3 src
+  (* Offending token is [trailing] after the quoted initializer. *)
+  assert_exact_refusal ~label:"pkh init extra token" ~code:"PASC-P5-E010"
+    ~start_line:3 ~start_column:88 ~end_line:3 ~end_column:96
+    ~message:"expected ';'" src
+
+(** Third xhigh rejection: decoded PKH bytes are opaque — never identifier
+    case-folded. Distinct 28-byte keys whose first bytes are 0x41 and 0x61
+    must remain distinct in scalars and in set(upper, lower). *)
+let upper_a_hex =
+  "41000000000000000000000000000000000000000000000000000000"
+
+let lower_a_hex =
+  "61000000000000000000000000000000000000000000000000000000"
+
+let mid_b_hex =
+  "42000000000000000000000000000000000000000000000000000000"
+
+let pkh_bytes hex =
+  let n = String.length hex in
+  Bytes.init (n / 2) (fun i ->
+      Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2)))
+
+let upper_a_bytes = pkh_bytes upper_a_hex
+let lower_a_bytes = pkh_bytes lower_a_hex
+
+let test_decoded_pkh_bytes_not_identifier_case_folded _ =
+  assert_bool "fixture first bytes are 0x41 and 0x61"
+    (Bytes.get upper_a_bytes 0 = Char.chr 0x41
+     && Bytes.get lower_a_bytes 0 = Char.chr 0x61);
+  assert_bool "fixtures are distinct byte strings"
+    (not (Bytes.equal upper_a_bytes lower_a_bytes));
+  let set_src =
+    Printf.sprintf
+      {|program OpaquePkhCase;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 2;
+const upper: PaymentKeyHash = "%s";
+const lower: PaymentKeyHash = "%s";
+const Authorizers: AuthorizerSet = set(upper, lower);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
+  accept
+end.|}
+      upper_a_hex lower_a_hex
+  in
+  (match V2.parse ~filename:"opaque-pkh-case.pascard" set_src with
+   | Error error ->
+       assert_failure
+         ("opaque pkh parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
+   | Ok parsed ->
+       (match parsed.V2.typed.P.pkh_constants with
+        | scalars when List.length scalars = 2 ->
+            let values = List.map (fun (c : P.pkh_constant) -> c.P.value) scalars in
+            assert_bool "both scalars decode to 28 bytes"
+              (List.for_all (fun v -> String.length v = 28) values);
+            assert_bool "scalar constants retain distinct decoded bytes"
+              (match values with
+               | [ a; b ] -> not (String.equal a b)
+               | _ -> false);
+            let firsts =
+              List.map (fun v -> Char.code v.[0]) values |> List.sort compare
+            in
+            assert_equal ~msg:"both 0x41 and 0x61 first bytes present"
+              [ 0x41; 0x61 ] firsts
+        | _ -> assert_failure "expected two PaymentKeyHash scalar constants");
+       (match parsed.V2.typed.P.constants with
+        | [ set_value ] ->
+            assert_equal ~msg:"set(upper, lower) cardinality stays two" 2
+              (List.length set_value.P.elements);
+            let firsts =
+              List.map
+                (fun (m : P.set_member) -> Char.code m.P.value.[0])
+                set_value.P.elements
+              |> List.sort compare
+            in
+            assert_equal ~msg:"set members keep 0x41 and 0x61 first bytes"
+              [ 0x41; 0x61 ] firsts
+        | _ -> assert_failure "expected one Authorizers set constant"));
+  let arts = assert_compile_ok "opaque pkh set" set_src in
+  let upper = Bytes.to_string upper_a_bytes in
+  let lower = Bytes.to_string lower_a_bytes in
+  let fc03 ~signatories =
+    Fx.to_script_context_data ~signatories ~validity_lower:1000
+      (Fx.Spending
+         { tx_id = "opaque-pkh";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 1000;
+           lovelace_have = 0;
+           lovelace_need = 0;
+           datum_beneficiary = "" })
+  in
+  assert_bool "threshold-2 accepts both exact signers"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data arts
+          (fc03 ~signatories:[ upper; lower ])));
+  assert_bool "upper alone is insufficient for threshold 2"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data arts (fc03 ~signatories:[ upper ])));
+  assert_bool "lower alone is insufficient for threshold 2"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data arts (fc03 ~signatories:[ lower ])));
+  assert_bool "case-folded upper (0x61-only alias) does not authorize both"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data arts
+          (fc03 ~signatories:[ lower; lower ])));
+  (* Scalar route: each exact signer authorizes only its own SignedBy. *)
+  let scalar_upper =
+    Printf.sprintf
+      {|program OpaqueUpper;
+params Context
+const upper: PaymentKeyHash = "%s";
+begin
+  require Context.Tx.SignedBy(upper);
+  accept
+end.|}
+      upper_a_hex
+  in
+  let scalar_lower =
+    Printf.sprintf
+      {|program OpaqueLower;
+params Context
+const lower: PaymentKeyHash = "%s";
+begin
+  require Context.Tx.SignedBy(lower);
+  accept
+end.|}
+      lower_a_hex
+  in
+  let au = assert_compile_ok "scalar upper" scalar_upper in
+  let al = assert_compile_ok "scalar lower" scalar_lower in
+  assert_bool "upper scalar accepts exact 0x41 signer"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data au (spending ~signatories:[ upper ])));
+  assert_bool "upper scalar rejects 0x61 signer"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data au (spending ~signatories:[ lower ])));
+  assert_bool "lower scalar accepts exact 0x61 signer"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data al (spending ~signatories:[ lower ])));
+  assert_bool "lower scalar rejects 0x41 signer"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data al (spending ~signatories:[ upper ])))
+
+(** Third xhigh rejection: three-member FC03 set with distinct columns must
+    retain honest membership mapping for every compared member — never all
+    comparisons at the first token only. *)
+let test_fc03_three_member_membership_maps_all_member_tokens _ =
+  let filename = "maps/three-member-membership.pascard" in
+  let src =
+    Printf.sprintf
+      {|program ThreeMemberMap;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const a: PaymentKeyHash = "%s";
+const b: PaymentKeyHash = "%s";
+const c: PaymentKeyHash = "%s";
+const Authorizers: AuthorizerSet = set(a, b, c);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 1;
+  accept
+end.|}
+      upper_a_hex mid_b_hex lower_a_hex
+  in
+  let arts =
+    match
+      V2.compile_source ~filename ~output_file:"maps/three-member-membership.uplc"
+        src
+    with
+    | outcome
+      when not
+             (Cabol_backend.Diagnostic.has_error
+                outcome.Cabol_backend.Compile.diagnostics) -> (
+        match outcome.Cabol_backend.Compile.artifacts with
+        | Some a -> a
+        | None -> assert_failure "three-member map: no artifact")
+    | outcome ->
+        assert_failure
+          ("three-member map compile: "
+          ^ String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 outcome.Cabol_backend.Compile.diagnostics))
+  in
+  match arts.Arts.source_map_v3 with
+  | None -> assert_failure "three-member map missing"
+  | Some map -> (
+      match V2.parse ~filename src with
+      | Error error ->
+          assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
+      | Ok parsed -> (
+          let member_spans =
+            match List.rev parsed.V2.surface.S.constants with
+            | { S.init = S.Set_members members; _ } :: _ ->
+                List.map S.span_of_expr members
+            | _ -> assert_failure "expected set(a, b, c) constant"
+          in
+          assert_equal ~msg:"three distinct member tokens" 3
+            (List.length member_spans);
+          let columns =
+            List.map (fun (sp : S.span) -> sp.S.start_pos.column) member_spans
+          in
+          assert_bool "member columns are pairwise distinct"
+            (List.length (List.sort_uniq compare columns) = 3);
+          let encoded_name text =
+            let buffer = Buffer.create (String.length text * 3) in
+            String.iter
+              (fun c -> Printf.bprintf buffer "x%02x" (Char.code c))
+              text;
+            Buffer.contents buffer
+          in
+          let map_has_site ~stable_name ~line ~column =
+            match
+              Source_map.decode ~empty_policy:Source_map.Require_nonempty map
+            with
+            | Error error -> assert_failure (Source_map.error_to_string error)
+            | Ok decoded ->
+                List.exists
+                  (fun (mapping : Source_map.named_mapping) ->
+                    match String.split_on_char '_' mapping.name with
+                    | [ "a4g"; _scope; encoded_site; _role; _index ]
+                      when String.equal encoded_site
+                             (encoded_name stable_name) ->
+                        String.equal mapping.source filename
+                        && mapping.original_line = line - 1
+                        && mapping.original_column = column
+                    | _ -> false)
+                  decoded.named_mappings
+          in
+          let first = List.hd member_spans in
+          List.iter
+            (fun (sp : S.span) ->
+              assert_bool
+                (Printf.sprintf
+                   "membership maps member token at %d:%d (not only the first)"
+                   sp.S.start_pos.line sp.S.start_pos.column)
+                (map_has_site ~stable_name:"pascard.v2.fc03.membership"
+                   ~line:sp.S.start_pos.line ~column:sp.S.start_pos.column))
+            member_spans;
+          (* Guard: the defect was collapsing every comparison onto the first
+             token. With three retained sites this cannot hold unless the
+             other columns also appear (asserted above). *)
+          assert_bool "first member column alone is insufficient evidence"
+            (List.exists
+               (fun (sp : S.span) ->
+                 sp.S.start_pos.column <> first.S.start_pos.column)
+               member_spans)))
 
 let test_malformed_hex_length_at_literal _ =
   let bad = String.make 55 '0' in
@@ -775,6 +1073,10 @@ let suite =
          >:: test_pkh_boolean_initializer_rejected;
          "pkh initializer extra token rejected"
          >:: test_pkh_initializer_extra_token_rejected;
+         "decoded PKH bytes not identifier case-folded"
+         >:: test_decoded_pkh_bytes_not_identifier_case_folded;
+         "FC03 three-member membership maps all member tokens"
+         >:: test_fc03_three_member_membership_maps_all_member_tokens;
          "malformed hex length at literal"
          >:: test_malformed_hex_length_at_literal;
          "malformed hex nonhex at literal"
