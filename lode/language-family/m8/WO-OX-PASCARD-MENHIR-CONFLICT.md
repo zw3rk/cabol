@@ -1,5 +1,15 @@
 # WORK ORDER — PasCard / remove tracked Menhir output collision
 
+> **Retired as stale at `743d22f8c` (2026-08-29).** The current
+> `src/pascard/dune` Menhir rule has no `--explain` flag and writes only
+> `parser.ml`/`parser.mli`; Makefile `--force` is a Dune rebuild flag, not a
+> Menhir flag. A fresh external build of `src/pascard/pascard_main.exe`
+> completed with the expected 16-state/26-shift-reduce warnings and no
+> permission error. The full external-build-dir gate instead exposed unrelated
+> test root/source-map assumptions. Do not delete `parser.conflicts` under this
+> work order: the current test deliberately uses it as a conflict-set pin and
+> regenerates a separate temporary report with `menhir --table --explain`.
+
 **Lane:** `pascard`
 **Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
 **Branch:** `family/pascard-dev`

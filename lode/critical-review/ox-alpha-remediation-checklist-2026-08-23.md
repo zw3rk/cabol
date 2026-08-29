@@ -422,18 +422,22 @@ is not closure until the complete governing requirement audit passes.
   walk to real nested-map Value data, with malformed and teaching-shape
   negatives.
   The required PasCard GLM lane attempt on 2026-08-23 produced no commit: the
-  provider reported limit error 1310 until 2026-08-26 16:38:30. Its unchanged
-  baseline also exposed a separate Menhir generated-output collision under
-  `timeout 1200 make test-pascard`: tracked `src/pascard/parser.conflicts` is
-  copied read-only into the build tree, then `--explain --force` tries to
-  rewrite it. A clean isolated build reproduces the same failure. The lane
-  must remove that generated artifact from versioned source before its product
-  gate can qualify; this row remains open.
+  provider reported limit error 1310 until 2026-08-26 16:38:30. The recorded
+  Menhir generated-output blocker is stale at `743d22f8c`: the current
+  PasCard Menhir rule has no `--explain`, Dune `--force` is not passed to
+  Menhir, and a fresh external build of `src/pascard/pascard_main.exe`
+  completes with the expected 16-state/26-shift-reduce warnings and no
+  permission error. The full external-build-dir gate instead exposes
+  unrelated test root/source-map assumptions. `parser.conflicts` remains a
+  deliberate conflict-set pin regenerated separately in a temporary
+  directory. The real-Value port itself remains open, but it is no longer
+  blocked on deleting that file.
 - [ ] **OX-E06 — FC01 size ceiling.** Same closure as OX-B06, owned by the
   PasCard lane. The current executable measurement and non-arbitrary cap policy
   are recorded, but must be reconfirmed after prerequisites; implementation
-  waits on the blocked lane together with OX-E05. The exact installed evidence-
-  policy contract is `m8/WO-OX-PASCARD-FC01-CEILINGS.md`.
+  waits on the remaining OX-E05 product work, not the retired Menhir blocker.
+  The exact installed evidence-policy contract is
+  `m8/WO-OX-PASCARD-FC01-CEILINGS.md`.
 - [ ] **OX-E07 — property/fuzz negative corpus.** Exercise the shipped public
   parser/checker/compiler with malformed variants, bounds, mixed purposes,
   and runtime opposite-verdict mutations. Persist deterministic seeds. The
