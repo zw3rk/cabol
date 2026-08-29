@@ -244,3 +244,49 @@ bytes, diagnostics, retained FC01/FC05 identity pins, all focused and full
 gates, ACL, trailers, and worktree cleanliness. No blocking finding remains.
 The verbatim approval is retained in
 `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
+
+## Broader full-language audit correction
+
+The later four-language GPT-5.6-sol xhigh audit found a separate public API
+break that the focused approval did not test. At lane base `966dc018c`, the
+installed public record was:
+
+```ocaml
+type v2_const_decl = {
+  name : ident;
+  typ : type_ref;
+  elements : expr list;
+  span : span;
+}
+```
+
+The integrated lane replaced `elements` with `init : v2_const_init`. The
+`Set_members of expr list` compatibility test protects an API introduced
+inside the lane, not the actual controller-base API. Treat the scalar slice as
+open until this is repaired without removing scalar semantics.
+
+Commit a new test-only RED and a separate GREEN:
+
+1. Restore the exact public `v2_const_decl` record field and type from
+   `966dc018c`, including external construction and pattern matching through
+   the installed `cabol.pascard` library. The RED must fail on current
+   controller `master` specifically because `elements` is missing.
+2. Keep source scalar and set syntax distinct in the located bridge. A typed
+   scalar can use a single expression in `elements`; a set uses its complete
+   member list. The bridge already knows the declared type before parsing the
+   initializer and must reject the wrong grammar there. Do not guess from
+   source text later and do not use global state.
+3. Retain exact aggregate `set(...)` provenance in the existing per-parse
+   sidecar. The compiler path may use additive bridge/resolver APIs, but the
+   original `of_v2_string`, `resolve_v2`, and public record shape must remain
+   source-compatible.
+4. Update the formatter and internal matches to branch from the declared type
+   and checked cardinality, not a public initializer variant. Retain exact
+   scalar PKH bytes, scalar/set namespace behavior, all negative diagnostics,
+   and FC01/FC03/FC05 semantics and map pins.
+5. Replace the incorrect lane-local `Set_members` source-compat regression
+   with the actual pre-lane `v2_const_decl.elements` client. Prove the external
+   client against `dune build @install`, not only an in-tree module.
+
+The next cleared review starts from controller integration `2c7c50816` and
+must compare the public interface directly with `966dc018c`.

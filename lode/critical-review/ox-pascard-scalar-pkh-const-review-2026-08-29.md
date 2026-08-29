@@ -273,3 +273,25 @@ Residual risks are nonblocking:
 - Current controller `master` has advanced beyond the dispatch base. Integration should rerun the same gates after merge, but I found no semantic or ACL defect in this reviewed lane range.
 
 Validated repair invariant: keep `Set_members of expr list` public; keep exact aggregate `set(...)` provenance in per-parse metadata; pass it only through additive APIs into the typed set value; never replace it with global state or a guessed source search.
+
+---
+
+## Controller adjudication after the full-language audit
+
+The focused approval is not the final integration verdict. The later
+four-language GPT-5.6-sol xhigh audit compared the candidate to the actual
+dispatch base and found a separate installed-source compatibility break:
+
+- `966dc018c:src/pascard/surface_ast.mli` exposes
+  `v2_const_decl.elements : expr list`;
+- integrated `2c7c50816:src/pascard/surface_ast.mli` replaces that field with
+  `init : v2_const_init`;
+- the approved `Set_members` client tests a constructor introduced during the
+  same lane, so it does not protect the pre-lane record API.
+
+This finding is verified against the two revisions and is material. It does
+not invalidate the scalar PKH semantics, exact byte behavior, maps, or gate
+results. It means the slice remains open until the original public record
+shape is restored through a non-breaking internal representation. The repair
+requirements are frozen in
+`lode/language-family/m8/WO-OX-PASCARD-SCALAR-PKH-CONST.md`.

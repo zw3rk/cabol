@@ -409,7 +409,12 @@ or senior-review law. GLM dispatch helpers remain available at
   `Set_members of expr list` API. The corrected RED, an external installed
   client, focused suites, `make test-pascard`, portfolio 27/27, native
   identity 4/4, and `dune build @install` all passed. Independent
-  GPT-5.6-sol xhigh verdict: APPROVE. Integrated through `2c7c50816`.
+  focused GPT-5.6-sol xhigh verdict: APPROVE. Integrated through `2c7c50816`.
+  **Later full-language audit correction:** the lane changed the installed
+  `v2_const_decl.elements` record field to `init`; the focused review tested a
+  lane-local constructor instead of the dispatch-base API. Treat this feature
+  as an integration checkpoint, not closed, until the original record shape
+  is restored without losing the scalar semantics.
 - 2026-08-09 (identity close): four isolated Luna implementation lanes plus fresh skeptic audits closed Gates 1–10 at their explicit bounded canonical routes. Final controller matrix: backend 102; PasCard 430; AdaBasic 408; CardaLog 439; Karda 403; portfolio 13; native identity 4; all four examples targets green. Default migrations remain approval-gated; ISO/general-purpose Pascal completeness, general on-chain Datalog/Prolog, and generic K/q/SQL engines remain explicit non-goals.
 - 2026-08-09: Source-identity Waves 0–5 integrated through isolated Luna lanes: all FC01/FC03/FC05 canonical public routes now traverse their normal located parser, language-owned typed IR, and shared backend; public/direct and retained-artifact anti-theater evidence pinned. Controller totals: PasCard 412 / AdaBasic 404 / CardaLog 438 / Karda 402; backend 102; portfolio 13; native identity 4.
 - 2026-08-09 (Wave 6): fresh lane skeptics corrected CardaLog/Karda option-value compatibility, moved PasCard envelope measurement onto the public route, added AdaBasic all-flagship parallel determinism, and exposed opt-in Karda map output. Remaining identity gaps are now explicit approval or artifact-policy boundaries in the active table, not completion claims.
