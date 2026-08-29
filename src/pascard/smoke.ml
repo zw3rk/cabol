@@ -2087,12 +2087,200 @@ let eval_residual_project_lovelace (fx : Cabol_kernel.Sc_fixture.t) :
   in
   (out, ev)
 
-(** Tier-12 / W1 / X2: residual that projects the **lovelace of the first TxInfo
-    output** from the outputs list (field 2 of TxInfo), rather than the legacy
-    fee field (field 3) that {!residual_project_lovelace_cps} walks. This
-    consumes the X2 shared [Sc_fixture] materialization, where TxInfo field 2 is
-    a [DataList] of teaching TxOut carrying [lovelace_have] as the first output
-    Value ([Constr 0 [I lovelace]]). Accepts iff [need ≤ have] via [PLte].
+(** OX-E05 / T12-W1: project Ada lovelace from a REAL Plutus V3 Value
+    [Map CurrencySymbol (Map TokenName Integer)] into continuation [k_have].
+
+    Nested Z-combinator walks (mirroring AdaBasic / shared-fragment Map decode):
+    - outer: currency-symbol entries; non-empty [B ""] (Ada) symbols are skipped;
+    - inner: Ada token map; non-empty token names are skipped; matching
+      quantities are summed into [have].
+
+    Non-Map Values fail closed at [PUnMapData] (legacy [Constr 0 [I lovelace]]
+    teaching shape included). *)
+let project_value_ada_into (sp : Cps_builder.span) ~(value_var : string)
+    ~(k_have : string) (have_body : Cabol_cps.Cps_ast.term) :
+    Cabol_cps.Cps_ast.term =
+  let open Cabol_cps in
+  let ada_symbol =
+    Cps_builder.value sp (Cps_ast.VByteString (Bytes.of_string ""))
+  in
+  let inner_walk_body =
+    Cps_builder.letcont sp "k_pcv_tn_nil" [ "pcv_tn_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "pcv_tn_nil")
+         (Cps_builder.cont_app sp "k_pcv_resume"
+            [ Cps_builder.var sp "pcv_tn_acc" ])
+         (Cps_builder.letcont sp "k_pcv_tn_head" [ "pcv_tn_head" ]
+            (Cps_builder.letcont sp "k_pcv_tn_tail" [ "pcv_tn_tail" ]
+               (Cps_builder.letcont sp "k_pcv_tn_data" [ "pcv_tn_data" ]
+                  (Cps_builder.letcont sp "k_pcv_tn" [ "pcv_tn" ]
+                     (Cps_builder.letcont sp "k_pcv_tn_ok" [ "pcv_tn_ok" ]
+                        (Cps_builder.if_ sp (Cps_builder.var sp "pcv_tn_ok")
+                           (Cps_builder.letcont sp "k_pcv_qty_data"
+                              [ "pcv_qty_data" ]
+                              (Cps_builder.letcont sp "k_pcv_qty" [ "pcv_qty" ]
+                                 (Cps_builder.letcont sp "k_pcv_tn_add"
+                                    [ "pcv_tn_acc2" ]
+                                    (Cps_ast.TApp
+                                       ( Cps_ast.TVar "pcv_tn_self",
+                                         [
+                                           Cps_builder.var sp "pcv_tn_tail";
+                                           Cps_builder.var sp "pcv_tn_acc2";
+                                         ] ))
+                                    (Cps_builder.prim sp Cps_ast.PAdd
+                                       [
+                                         Cps_builder.var sp "pcv_tn_acc";
+                                         Cps_builder.var sp "pcv_qty";
+                                       ]
+                                       "k_pcv_tn_add"))
+                                 (Cps_builder.prim sp Cps_ast.PUnIData
+                                    [ Cps_builder.var sp "pcv_qty_data" ]
+                                    "k_pcv_qty"))
+                              (Cps_builder.prim sp Cps_ast.PSndPair
+                                 [ Cps_builder.var sp "pcv_tn_head" ]
+                                 "k_pcv_qty_data"))
+                           (Cps_ast.TApp
+                              ( Cps_ast.TVar "pcv_tn_self",
+                                [
+                                  Cps_builder.var sp "pcv_tn_tail";
+                                  Cps_builder.var sp "pcv_tn_acc";
+                                ] )))
+                        (Cps_builder.prim sp Cps_ast.PEqualsByteString
+                           [ ada_symbol; Cps_builder.var sp "pcv_tn" ]
+                           "k_pcv_tn_ok"))
+                     (Cps_builder.prim sp Cps_ast.PUnBData
+                        [ Cps_builder.var sp "pcv_tn_data" ] "k_pcv_tn"))
+                  (Cps_builder.prim sp Cps_ast.PFstPair
+                     [ Cps_builder.var sp "pcv_tn_head" ] "k_pcv_tn_data"))
+               (Cps_builder.prim sp Cps_ast.PTailList
+                  [ Cps_builder.var sp "pcv_tn_xs" ] "k_pcv_tn_tail"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "pcv_tn_xs" ] "k_pcv_tn_head")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "pcv_tn_xs" ] "k_pcv_tn_nil")
+  in
+  let inner_walk =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [
+          Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [
+                Cps_ast.TVar "pcv_tn_self";
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [
+                      Cps_ast.TVar "pcv_tn_xs";
+                      Cps_ast.TApp
+                        ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                          [ Cps_ast.TVar "pcv_tn_acc"; inner_walk_body ] );
+                    ] );
+              ] );
+        ] )
+  in
+  let outer_walk_body =
+    Cps_builder.letcont sp "k_pcv_sym_nil" [ "pcv_sym_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "pcv_sym_nil")
+         (Cps_builder.cont_app sp k_have [ Cps_builder.var sp "pcv_sym_acc" ])
+         (Cps_builder.letcont sp "k_pcv_sym_head" [ "pcv_sym_head" ]
+            (Cps_builder.letcont sp "k_pcv_sym_tail" [ "pcv_sym_tail" ]
+               (Cps_builder.letcont sp "k_pcv_resume" [ "pcv_inner_total" ]
+                  (Cps_builder.letcont sp "k_pcv_sym_add" [ "pcv_sym_acc2" ]
+                     (Cps_ast.TApp
+                        ( Cps_ast.TVar "pcv_sym_self",
+                          [
+                            Cps_builder.var sp "pcv_sym_tail";
+                            Cps_builder.var sp "pcv_sym_acc2";
+                          ] ))
+                     (Cps_builder.prim sp Cps_ast.PAdd
+                        [
+                          Cps_builder.var sp "pcv_sym_acc";
+                          Cps_builder.var sp "pcv_inner_total";
+                        ]
+                        "k_pcv_sym_add"))
+                  (Cps_builder.letcont sp "k_pcv_sym_data" [ "pcv_sym_data" ]
+                     (Cps_builder.letcont sp "k_pcv_sym" [ "pcv_sym" ]
+                        (Cps_builder.letcont sp "k_pcv_inner_map"
+                           [ "pcv_inner_map" ]
+                           (Cps_builder.letcont sp "k_pcv_sym_ok" [ "pcv_sym_ok" ]
+                              (Cps_builder.if_ sp
+                                 (Cps_builder.var sp "pcv_sym_ok")
+                                 (Cps_builder.letcont sp "k_pcv_inner"
+                                    [ "pcv_inner" ]
+                                    (Cps_ast.TLet
+                                       ( "pcv_tn_loop",
+                                         inner_walk,
+                                         Cps_ast.TApp
+                                           ( Cps_ast.TVar "pcv_tn_loop",
+                                             [
+                                               Cps_builder.var sp "pcv_inner";
+                                               Cps_builder.int sp 0;
+                                             ] ) ))
+                                    (Cps_builder.prim sp Cps_ast.PUnMapData
+                                       [ Cps_builder.var sp "pcv_inner_map" ]
+                                       "k_pcv_inner"))
+                                 (Cps_ast.TApp
+                                    ( Cps_ast.TVar "pcv_sym_self",
+                                      [
+                                        Cps_builder.var sp "pcv_sym_tail";
+                                        Cps_builder.var sp "pcv_sym_acc";
+                                      ] )))
+                              (Cps_builder.prim sp Cps_ast.PEqualsByteString
+                                 [ ada_symbol; Cps_builder.var sp "pcv_sym" ]
+                                 "k_pcv_sym_ok"))
+                           (Cps_builder.prim sp Cps_ast.PSndPair
+                              [ Cps_builder.var sp "pcv_sym_head" ]
+                              "k_pcv_inner_map"))
+                        (Cps_builder.prim sp Cps_ast.PUnBData
+                           [ Cps_builder.var sp "pcv_sym_data" ] "k_pcv_sym"))
+                     (Cps_builder.prim sp Cps_ast.PFstPair
+                        [ Cps_builder.var sp "pcv_sym_head" ] "k_pcv_sym_data")))
+               (Cps_builder.prim sp Cps_ast.PTailList
+                  [ Cps_builder.var sp "pcv_sym_xs" ] "k_pcv_sym_tail"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "pcv_sym_xs" ] "k_pcv_sym_head")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "pcv_sym_xs" ] "k_pcv_sym_nil")
+  in
+  let outer_walk =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [
+          Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [
+                Cps_ast.TVar "pcv_sym_self";
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [
+                      Cps_ast.TVar "pcv_sym_xs";
+                      Cps_ast.TApp
+                        ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                          [ Cps_ast.TVar "pcv_sym_acc"; outer_walk_body ] );
+                    ] );
+              ] );
+        ] )
+  in
+  Cps_builder.letcont sp k_have [ "have" ] have_body
+    (Cps_builder.letcont sp "k_pcv_value_map" [ "pcv_value_map" ]
+       (Cps_ast.TLet
+          ( "pcv_sym_loop",
+            outer_walk,
+            Cps_ast.TApp
+              ( Cps_ast.TVar "pcv_sym_loop",
+                [
+                  Cps_builder.var sp "pcv_value_map";
+                  Cps_builder.int sp 0;
+                ] ) ))
+       (Cps_builder.prim sp Cps_ast.PUnMapData
+          [ Cps_builder.var sp value_var ] "k_pcv_value_map"))
+
+(** Tier-12 / W1 / X2 / OX-E05: residual that projects the **Ada lovelace of
+    the first TxInfo output** from the outputs list (field 2 of TxInfo), rather
+    than the legacy fee field (field 3) that {!residual_project_lovelace_cps}
+    walks. Value is decoded as the real Plutus V3 nested Map
+    [CurrencySymbol → TokenName → Integer]; legacy teaching
+    [Constr 0 [I lovelace]] fails closed at [unMapData]. Accepts iff
+    [need ≤ Ada-of-head-output] via [PLte].
 
     The honest outputs-list walk (depth-first over the BE-009 CEK fragment):
 
@@ -2110,34 +2298,30 @@ ctx → PUnConstrData → pair           (* ScriptContext = Constr 0 [txInfo; �
      → PUnConstrData  → txout_pair         (* TxOut Pair *)
      → PSndPair       → txout_fields       (* [addr; Value; …] *)
      → PTailList      → after_addr         (* skip addr (0) *)
-     → PHeadList      → value_data         (* field 1 = Value = Data (Constr 0 [I lovelace]) *)
-     → PUnConstrData  → value_pair         (* Value Pair *)
-     → PSndPair       → value_fields       (* [I lovelace] *)
-     → PHeadList      → lovelace_data      (* I lovelace *)
-     → PUnIData       → have               (* Integer lovelace_have *)
+     → PHeadList      → value_data         (* field 1 = Map CS (Map TN Integer) *)
+     → PUnMapData + nested Ada walks → have
      → PLte [need; have] → ok
      → TIf ok (halt unit) (error "output-lovelace")
 v}
 
-    {b Full CEK anti-theater (BE-009 + UnListData):} this residual uses
-    [PUnListData] to unwrap the outputs [DataList] into a UPLC [List Data].
-    [PUnListData] lowers to the UPLC [unListData] builtin; with BE-009 residual
-    CEK reducing [UnListData]/[ListData], the same compiled residual yields a
-    unit / Failure split on the two SC Data blobs:
-
-{ul
-{- accept (have=10 ≥ need=5) → unit success;}
-{- reject lovelace (have=3 < need=5) → Failure;}
-{- the residual also {e compiles green} on both blobs; and}
-{- the X2 host projector [Sc_fixture.project_output_lovelaces_from_ctx] agrees
-   with the fixture lovelace on accept (have=10) / reject (have=3) as dual
-   evidence that the outputs list carries the distinguishing lovelace (see
-   {!eval_residual_project_output_lovelace}).}} *)
+    {b Full CEK anti-theater (BE-009 + UnListData + Map Value):} the same
+    compiled residual yields unit / Failure on differently funded Map_ada
+    ScriptContext blobs; teaching Constr Values and malformed Maps fail closed
+    (see OX-E05 suite). *)
 let residual_project_output_lovelace_cps
     ?(name = "PasCard-project-output-lovelace")
     ?(need = 5) () : Cabol_cps.Cps_ast.program =
   let open Cabol_cps in
   let sp = Cps_builder.synthetic_span ~filename:name () in
+  let after_have =
+    Cps_builder.letcont sp "k_le" [ "ok" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+         (Cps_builder.halt sp (Cps_builder.unit sp))
+         (Cps_builder.error sp "output-lovelace"))
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp need; Cps_builder.var sp "have" ]
+         "k_le")
+  in
   let body =
     (* ScriptContext → Pair(tag, [txInfo; …]) *)
     Cps_builder.letcont sp "k_ctx_uc" [ "pair" ]
@@ -2167,71 +2351,12 @@ let residual_project_output_lovelace_cps
                                        (* Tail → after_addr (skip field 0 addr) *)
                                        (Cps_builder.letcont sp "k_txout_tail"
                                           [ "after_addr" ]
-                                          (* Head → field 1 Value =
-                                             Data (Constr 0 [I lovelace]) *)
+                                          (* Head → field 1 Value = Map CS (Map TN Int) *)
                                           (Cps_builder.letcont sp "k_value_data"
                                              [ "value_data" ]
-                                             (* Value → Pair(tag, [I lovelace]) *)
-                                             (Cps_builder.letcont sp "k_value_uc"
-                                                [ "value_pair" ]
-                                                (* Snd → value_fields = [I lovelace] *)
-                                                (Cps_builder.letcont sp "k_value_snd"
-                                                   [ "value_fields" ]
-                                                   (* Head → I lovelace Data *)
-                                                   (Cps_builder.letcont sp
-                                                      "k_lovelace_data"
-                                                      [ "lovelace_data" ]
-                                                      (* UnIData → have : Integer *)
-                                                      (Cps_builder.letcont sp
-                                                         "k_have" [ "have" ]
-                                                         (* ok = (need ≤ have) *)
-                                                         (Cps_builder.letcont sp
-                                                            "k_le" [ "ok" ]
-                                                            (Cps_builder.if_ sp
-                                                               (Cps_builder.var sp
-                                                                  "ok")
-                                                               (Cps_builder.halt sp
-                                                                  (Cps_builder.unit
-                                                                     sp))
-                                                               (Cps_builder.error sp
-                                                                  "output-lovelace"))
-                                                            (Cps_builder.prim sp
-                                                               Cps_ast.PLte
-                                                               [
-                                                                 Cps_builder.int sp
-                                                                   need;
-                                                                 Cps_builder.var
-                                                                   sp "have";
-                                                               ]
-                                                               "k_le"))
-                                                         (Cps_builder.prim sp
-                                                            Cps_ast.PUnIData
-                                                            [
-                                                              Cps_builder.var sp
-                                                                "lovelace_data";
-                                                            ]
-                                                            "k_have"))
-                                                      (Cps_builder.prim sp
-                                                         Cps_ast.PHeadList
-                                                         [
-                                                           Cps_builder.var sp
-                                                             "value_fields";
-                                                         ]
-                                                         "k_lovelace_data"))
-                                                   (Cps_builder.prim sp
-                                                      Cps_ast.PSndPair
-                                                      [
-                                                        Cps_builder.var sp
-                                                          "value_pair";
-                                                      ]
-                                                      "k_value_snd"))
-                                                (Cps_builder.prim sp
-                                                   Cps_ast.PUnConstrData
-                                                   [
-                                                     Cps_builder.var sp
-                                                       "value_data";
-                                                   ]
-                                                   "k_value_uc"))
+                                             (project_value_ada_into sp
+                                                ~value_var:"value_data"
+                                                ~k_have:"k_have" after_have)
                                              (Cps_builder.prim sp
                                                 Cps_ast.PHeadList
                                                 [
@@ -2302,12 +2427,12 @@ let compile_residual_project_output_lovelace ?config () :
   in
   Compile.compile_from_cps config input
 
-(** Apply the Tier-12/W1 outputs-list residual to a fixture ScriptContext [Data]
-    blob via {!Eval_reference.evaluate_validator_with_data}.
+(** Apply the Tier-12/W1/OX-E05 outputs-list residual to a fixture ScriptContext
+    [Data] blob via {!Eval_reference.evaluate_validator_with_data}.
 
-    With BE-009 residual CEK reducing [UnListData], the compiled residual yields
-    full accept / reject: accept fixture (have ≥ need) → unit; reject-lovelace
-    fixture (have < need) → Failure. Callers also use the X2 host projector
+    Default fixture encoding is chain-shaped [Map_ada]. Accept (have ≥ need) →
+    unit; reject-lovelace (have < need) → Failure; teaching Constr Values fail
+    closed. Callers also use the X2 host projector
     [Sc_fixture.project_output_lovelaces_from_ctx] as dual evidence that the
     outputs list carries the distinguishing lovelace. *)
 let eval_residual_project_output_lovelace (fx : Cabol_kernel.Sc_fixture.t) :
