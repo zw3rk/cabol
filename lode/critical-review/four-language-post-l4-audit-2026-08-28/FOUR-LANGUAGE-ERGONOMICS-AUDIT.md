@@ -86,6 +86,22 @@ An **E** claim is intentionally strict. A syntax node does not become end-to-end
 support merely because a checker accepts it or an unrelated fixed residual can
 be selected from the file name.
 
+The generated Wave 6 capability ledger must retain the full support path rather
+than collapse it to one status. Record each construct independently as:
+
+- **D — documented**;
+- **P — parsed**;
+- **C — checked**;
+- **H — host/reference semantics only**;
+- **L — lowered from the checked construct to CPS/UPLC**;
+- **E — executable as a retained artifact**;
+- **T — exercised through the current public route**.
+
+This distinction is load-bearing. The frozen corpus contains 76 semantic cases
+and 54 ABI cases, but the corpus is an authority for expected behavior, not
+proof that every current frontend public route reaches a retained artifact for
+every case.
+
 ## Public-route matrix
 
 | Route | PasCard | AdaBasic | Karda | CardaLog |
@@ -328,6 +344,14 @@ and Spending
 route accepts exactly one recognized `REQUIRE` followed by `ACCEPT`
 (`src/adabasic/adabasic_canonical_cli.ml:245-329`).
 
+There is also a checked/reference semantic mismatch for `DIM`. The checker
+tracks whether a binding has been assigned but does not reject a second
+assignment. The reference evaluator treats `DIM` as single-assignment and
+rejects the second write with `ABAS-EVAL-SECOND-ASSIGNMENT`. Resolve this before
+general lowering: either reject the second assignment statically, as the
+current bounded-language direction implies, or define and implement true local
+mutation consistently. Do not leave two meanings behind the same checked core.
+
 The worst source-sensitivity defect is `try_family_shared`. It dispatches by
 contract name and inserts frozen `ben`, `1000`, `40`, and `a1`–`a3` values
 (`src/adabasic/adabasic_canonical_cli.ml:337-433`).
@@ -515,6 +539,25 @@ migrate examples, and remove only after explicit approval.
 - Delay conversion to OCaml `int` until a backend field truly requires a
   bounded host integer, and issue a located range error first.
 
+### Shared scalar and chain types
+
+Share semantic laws, not spellings. Each frontend should expose
+arbitrary-precision `Integer`, `Boolean`, `Unit`, distinct `Bytes` and UTF-8
+`Text`, and nominal `Lovelace`, `Quantity`, and `PosixTime`. Chain-facing values
+need explicit checked types such as `PaymentKeyHash`, `ScriptHash`, `TxId`,
+`TxOutRef`, `PolicyId`, `TokenName`, `Credential`, and `Address`. Conversions
+must be explicit and exact-width failures must have source locations.
+
+### Cryptography
+
+Expose actual UPLC V3 primitives through typed, fail-closed interfaces rather
+than policy-name recognizers or host precomputation. The shared catalogue
+should cover SHA2-256, SHA3-256, Blake2b-224/256, Ed25519 verification,
+ECDSA/Schnorr secp256k1 verification, safe BLS12-381 wrappers, and
+`serialiseData` where appropriate. Wrong key, signature, digest, or point
+lengths need located compile diagnostics when statically known and fail-closed
+runtime behavior otherwise. Do not hand-roll cryptography.
+
 ### Functions and subroutines
 
 Ship pure, typed, nonrecursive functions first. Check lexical scope and
@@ -568,6 +611,11 @@ Adopt one structured result for parser, checker, lowerer, and backend:
 successfully while lowering reports that construct X has no compiler
 implementation. It must not be rejected by `check` merely because no artifact
 exists.
+
+Likewise, `eval` must accept a retained artifact plus the exact serialized
+`ScriptContext`/arguments under test. The current fixed teaching fixtures (and
+CardaLog's signer-only bounded-auth input) are useful test seams, not a general
+user evaluation route.
 
 For Karda, make `compile_located` the additive supported API, add filename to
 `Syntax.span`, and deprecate `compile_auto`. Do not change its return type in

@@ -961,9 +961,13 @@ ISO-complete host-language compatibility.
   bounded lists, `DIM` single assignment, `IF`, `SELECT`, `FOR EACH`, `WITH`,
   and `MATCH` without exact-shape or contract-name dispatch. Preserve its
   readable Ada/BASIC spirit and existing bans on jumps, implicit conversion,
-  global state, float, and unbounded loops.
+  global state, float, and unbounded loops. First close the current semantic
+  contradiction: `Basic_check` permits a second assignment to `DIM`, while
+  `Basic_eval` rejects it with `ABAS-EVAL-SECOND-ASSIGNMENT`. Make the checker
+  reject the second assignment before lowering single-assignment `DIM`.
   **Verify:** checked-core feature matrix is generated from end-to-end tests;
-  reference evaluator and retained UPLC agree on positive and negative cases.
+  reference evaluator and retained UPLC agree on positive and negative cases,
+  including first-assignment (+) and second-assignment (-) tests.
   **Breaks:** general lowering changes artifact bytes and costs even when the
   source API stays compatible.
 
@@ -1023,8 +1027,11 @@ ISO-complete host-language compatibility.
   **Work:** Return stable code, severity, filename, exact span, phase/origin,
   related spans, and optional fix-it from parser, checker, lowerer, and
   backend. Provide truthful `parse`, `check`, `compile`, `eval`, `format`,
-  `explain`, and `plan` boundaries where they make sense. Add a small editor
-  protocol only after the structured result exists.
+  `explain`, and `plan` boundaries where they make sense. General `eval` must
+  run a retained artifact against the caller-supplied serialized
+  `ScriptContext`/purpose arguments; fixed teaching fixtures are not the
+  product boundary. Add a small editor protocol only after the structured
+  result exists.
   **Verify:** cross-language protocol tests, no span recovery from exception
   text, no compile work hidden in `check`, and CLI/library diagnostic parity.
   **Breaks:** diagnostic text and exit-code consumers may need migration;
@@ -1033,10 +1040,15 @@ ISO-complete host-language compatibility.
 - [ ] **FL-W6-09 — Publish an executable capability ledger**
   **Owner:** controller + all FE lanes
   **Work:** Generate per-language parse/check/lower/eval capability matrices
-  from tests and route manifests. Each supported construct needs positive and
-  negative public-route evaluation, source-sensitivity mutants, deterministic
+  from tests and route manifests. Record documented, parsed, checked,
+  host/reference-only, lowered, executable, and public-route-tested status
+  separately. Each supported construct needs positive and negative
+  public-route evaluation, source-sensitivity mutants, deterministic
   artifact/map evidence, and cost/bound provenance. Mark check-only,
-  historical, and deliberate non-goals explicitly.
+  historical, and deliberate non-goals explicitly. The 76 semantic and 54 ABI
+  cases define expected behavior; they count as current four-frontend evidence
+  only when the ledger links them to retained artifacts from each enrolled
+  public route.
   **Verify:** deleting a lowerer or changing a route demotes the corresponding
   capability automatically; prose cannot claim more than the ledger.
   **Breaks:** stale manual capability claims become invalid.
