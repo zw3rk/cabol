@@ -51,6 +51,15 @@ UPLC and source-map hashes. The implementation causes are:
 The full evidence and implementation preflight are preserved in
 `lode/critical-review/adabasic-next-slices-preflight-2026-08-29.md`.
 
+The fresh implementation re-audit adds two defects to this same P0 route
+repair:
+
+- an accepted `VALIDATOR ... MINTING` teaching program can be lowered and
+  stamped as Spending because `compile_teaching_validator` does not check the
+  declared purpose and `compile_from_fragment` hardcodes Spending;
+- the teaching validity path calls `Z.to_int` on a checked arbitrary-precision
+  `PosixTime`; oversized values terminate with uncaught `Z.Overflow`.
+
 ## Required semantic law
 
 1. A canonical source is parsed and checked once. Its checked statement and
@@ -70,6 +79,14 @@ The full evidence and implementation preflight are preserved in
 6. Keep installed legacy modules and explicitly parameterized policy APIs
    intact in this slice. Removing installed APIs belongs to the separate
    compatibility-retirement work.
+7. For every successful public compile, require
+   `checked validator purpose = backend purpose = emitted runtime guard`.
+   Implement an honestly supported purpose or return a stable located
+   unsupported-purpose diagnostic. Never substitute Spending.
+8. Keep checked integers arbitrary precision. Before any unavoidable host
+   `int` conversion, test the exact domain and return one located diagnostic
+   with no artifacts. `max_int+1`, `min_int-1`, and very large positive and
+   negative values must never raise `Z.Overflow` or reach a substitute value.
 
 ## Implementation boundary
 
@@ -109,6 +126,10 @@ at least these public-route regressions:
 6. An owned structural-lowering error cannot reach a later route.
 7. `compile -o OUT --source-map` failure leaves every requested artifact absent
    and preserves pre-existing sentinels.
+8. A valid source-purpose mutation changes the runtime guard and observed
+   wrong-purpose behavior, or returns the located unsupported-purpose error.
+9. Host-width boundary and huge `PosixTime` inputs return exactly one stable
+   located diagnostic, empty success stdout, and no artifact changes.
 
 Then make focused GREEN commits. Source/example migrations must be separate
 from compiler-route implementation when they are large enough to obscure the
@@ -145,6 +166,7 @@ Run with wall-clock bounds:
 
 ```sh
 timeout 1200 nix develop -c dune exec test/adabasic/test_ox_source_truth_p0.exe -- -runner sequential
+timeout 1200 nix develop -c dune exec test/adabasic/test_purpose_overflow_p0.exe -- -runner sequential
 timeout 1200 nix develop -c make test-adabasic
 timeout 1200 nix develop -c make examples-adabasic
 timeout 1200 nix develop -c make test-family-portfolio
