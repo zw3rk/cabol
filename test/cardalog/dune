@@ -120,6 +120,24 @@
        (deps ../../src/cardalog/cardalog_main.exe)
        (package cabol))
 
+; OX-H11 Prolog non-goals (cut / assert / call / cyclic / unbounded recursion).
+(test
+ (name test_ox_h11_prolog_nongoals)
+ (modules test_ox_h11_prolog_nongoals)
+ (libraries cabol.cardalog cabol.backend ounit2 unix zarith)
+ (deps ../../src/cardalog/cardalog_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(rule
+ (alias ox-h11-prolog-nongoals)
+ (deps test_ox_h11_prolog_nongoals.exe ../../src/cardalog/cardalog_main.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run ./test_ox_h11_prolog_nongoals.exe))))
+
 (test
        (name test_bounded_auth)
        (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str zarith)
