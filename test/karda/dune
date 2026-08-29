@@ -23,3 +23,27 @@
   audit_fc05.json.golden
   audit_fc05.text.golden)
  (package cabol))
+
+(copy_files# ../family/family_frozen_data.ml)
+(copy_files# ../family/family_strict_json.ml)
+
+; WO-POSTL4 FC05/FC06 frozen vectors + anti-spec (red-first).
+(test
+ (name test_contract_context_fc0506)
+ (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda
+  ../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda
+  ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv KARDA_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda}
+   (setenv KARDA_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda}
+    (setenv KARDA_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
