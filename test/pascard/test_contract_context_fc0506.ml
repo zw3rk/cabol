@@ -365,9 +365,88 @@ end.
   | None -> (
       match out.diagnostics with
       | [] -> assert_failure "expected a diagnostic"
-      | d :: _ ->
+      | d :: _ -> (
           assert_bool "diagnostic has a message" (String.length d.message > 0);
-          ignore d)
+          match d.primary with
+          | None -> assert_failure "expected primary location on diagnostic"
+          | Some loc ->
+              assert_bool "primary line is positive" (loc.line_start > 0);
+              assert_bool "primary column is positive" (loc.col_start > 0)))
+
+(* Branch noninterference: a field used only by the other arm may be
+   type-malformed without rejecting the selected arm. Value variation alone
+   is not evidence — the unrelated slot must be the wrong Data constructor. *)
+let test_fc05_branch_field_noninterference _ =
+  let arts, _ = compile_path fc05_port in
+  let ben = pkh_string "fc05-ni-ben" in
+  let cust = pkh_string "fc05-ni-cust" in
+  let claim = data_constr 0 [] in
+  let cancel = data_constr 1 [] in
+  (* Cancel reads custodian(1) only: beneficiary/deadline/minimum malformed. *)
+  let cancel_ok_datum =
+    data_constr 0
+      [ data_i 0 (* not bytes *); U.B (Bytes.of_string cust);
+        U.B (Bytes.of_string "not-int"); U.B (Bytes.of_string "not-int") ]
+  in
+  assert_accept ~msg:"FC05 Cancel ignores malformed Claim-only datum fields" arts
+    (ctx ~redeemer:cancel ~datum:cancel_ok_datum ~outputs:[]
+       ~signatories:[ cust ] ~lower:0);
+  (* Claim reads 0/2/3: custodian(1) malformed must not reject Claim. *)
+  let claim_ok_datum =
+    data_constr 0
+      [ U.B (Bytes.of_string ben); data_i 99 (* not bytes *); data_i 5000;
+        data_i 77 ]
+  in
+  assert_accept ~msg:"FC05 Claim ignores malformed Cancel-only custodian field"
+    arts
+    (ctx ~redeemer:claim ~datum:claim_ok_datum
+       ~outputs:[ output ~pkh:ben ~lovelace:77 ]
+       ~signatories:[ ben ] ~lower:5000);
+  (* Sanity: Claim still rejects when its own field is malformed. *)
+  let claim_bad_ben =
+    data_constr 0
+      [ data_i 0; U.B (Bytes.of_string cust); data_i 5000; data_i 77 ]
+  in
+  assert_reject ~msg:"FC05 Claim rejects malformed beneficiary" arts
+    (ctx ~redeemer:claim ~datum:claim_bad_ben
+       ~outputs:[ output ~pkh:ben ~lovelace:77 ]
+       ~signatories:[ ben ] ~lower:5000)
+
+let test_fc06_branch_field_noninterference _ =
+  let arts, _ = compile_path fc06_port in
+  let seller = pkh_string "fc06-ni-seller" in
+  let buyer = pkh_string "fc06-ni-buyer" in
+  let preimage = Bytes.of_string "fc06-ni-preimage-bytes" in
+  let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
+  let deadline = 8_888 in
+  let claim_redeemer = data_constr 0 [ U.B preimage ] in
+  let refund = data_constr 1 [] in
+  (* Claim reads buyer(1)/hashlock(2): seller/deadline malformed. *)
+  let claim_ok_datum =
+    data_constr 0
+      [ data_i 0 (* seller not bytes *); U.B (Bytes.of_string buyer);
+        U.B hashlock; U.B (Bytes.of_string "not-int") ]
+  in
+  assert_accept ~msg:"FC06 Claim ignores malformed Refund-only datum fields" arts
+    (ctx ~redeemer:claim_redeemer ~datum:claim_ok_datum ~outputs:[]
+       ~signatories:[ buyer ] ~lower:0);
+  (* Refund reads seller(0)/deadline(3): buyer/hashlock malformed. *)
+  let refund_ok_datum =
+    data_constr 0
+      [ U.B (Bytes.of_string seller); data_i 1 (* buyer not bytes *);
+        data_i 2 (* hashlock not bytes *); data_i deadline ]
+  in
+  assert_accept ~msg:"FC06 Refund ignores malformed Claim-only datum fields" arts
+    (ctx ~redeemer:refund ~datum:refund_ok_datum ~outputs:[]
+       ~signatories:[ seller ] ~lower:(deadline + 1));
+  (* Sanity: Claim rejects when its own buyer field is malformed. *)
+  let claim_bad_buyer =
+    data_constr 0
+      [ U.B (Bytes.of_string seller); data_i 0; U.B hashlock; data_i deadline ]
+  in
+  assert_reject ~msg:"FC06 Claim rejects malformed buyer" arts
+    (ctx ~redeemer:claim_redeemer ~datum:claim_bad_buyer ~outputs:[]
+       ~signatories:[ buyer ] ~lower:0)
 
 let test_rename_program_type_still_dispatches _ =
   (* Structural family routing: renaming program + action type must not change
@@ -415,6 +494,10 @@ let suite =
          "fc05_anti_specialization" >:: test_fc05_anti_specialization;
          "fc06_anti_specialization" >:: test_fc06_anti_specialization;
          "fc06_strict_validity_after" >:: test_fc06_strict_validity_after;
+         "fc05_branch_field_noninterference"
+         >:: test_fc05_branch_field_noninterference;
+         "fc06_branch_field_noninterference"
+         >:: test_fc06_branch_field_noninterference;
          "malformed_source_located_diagnostic"
          >:: test_malformed_source_located_diagnostic;
          "rename_program_type_still_dispatches"

@@ -762,7 +762,9 @@ let test_literal_identity_is_byte_sensitive _ =
       | P.V2_require
           (P.V2_signed_by ({ signer = _; _ } as predicate), span) :: rest ->
           P.V2_require
-            (P.V2_signed_by { predicate with signer = "Beneficiary" }, span)
+            (P.V2_signed_by
+               { predicate with signer = P.Bytes_lit "Beneficiary" },
+             span)
           :: rest
       | _ -> assert_failure "unexpected Claim shape")
   in
@@ -970,10 +972,18 @@ let test_diagnostics _ =
   check_code "duplicate arm" (Str.global_replace
     (Str.regexp "  Cancel: begin") "  Claim: begin" source) "PASC-P5-E021";
   check_code "extra constructor" (Str.global_replace
-    (Str.regexp "(Claim, Cancel)") "(Claim, Cancel, Other)" source) "PASC-P5-E020";
+    (Str.regexp "(Claim, Cancel)") "(Claim, Cancel, Other)" source) "PASC-P5-E016";
   check_code "extra arm" (Str.global_replace
     (Str.regexp "  Cancel: begin") "  Other: begin" source) "PASC-P5-E017"
-  ; check_code "negative deadline"
+  ; check_code "zero constructors"
+      (Str.global_replace (Str.regexp "(Claim, Cancel)") "()" source) "PASC-P5-E010";
+    check_code "one constructor"
+      (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Claim)" source)
+      "PASC-P5-E016";
+    check_code "invalid constructor set"
+      (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Foo, Bar)" source)
+      "PASC-P5-E016";
+    check_code "negative deadline"
       (Str.global_replace (Str.regexp "StartsAtOrAfter(1000)")
          "StartsAtOrAfter(-1)" source) "PASC-P5-E009";
     check_code "negative payout"
@@ -1018,6 +1028,14 @@ let test_declaration_order_is_typed _ =
   | _ -> assert_failure "swapped declaration did not produce one typed case"
 
 let test_action_declaration_identity _ =
+  (* Action type spelling is not a selector: any name with a valid
+     (Claim, Cancel) or (Claim, Refund) pair is admitted at resolve. *)
+  let renamed =
+    Str.global_replace (Str.regexp "type RecoveryAction") "type WrongAction" source
+  in
+  let value = parsed renamed in
+  assert_equal "WrongAction" (List.hd value.surface.S.actions).S.name.S.spelling;
+  assert_equal "WrongAction" (List.hd value.typed.P.actions).P.spelling;
   let check label changed expected_line expected_column =
     let ds = diagnostics changed in
     assert_bool (label ^ ": action diagnostic") (has_code "PASC-P5-E016" ds);
@@ -1027,9 +1045,6 @@ let test_action_declaration_identity _ =
     assert_equal ~msg:(label ^ ": declaration column") ~printer:string_of_int expected_column
       found.S.primary.S.start_pos.column
   in
-  check "wrong action name"
-    (Str.global_replace (Str.regexp "type RecoveryAction") "type WrongAction" source)
-    3 6;
   check "duplicate same-name declarations"
     (Str.global_replace (Str.regexp "type RecoveryAction = (Claim, Cancel);\n")
        "type RecoveryAction = (Claim, Cancel);\ntype recoveryaction = (Claim, Cancel);\n"
@@ -1043,7 +1058,14 @@ let test_action_declaration_identity _ =
   check "missing action declaration"
     (Str.global_replace
        (Str.regexp "type RecoveryAction = (Claim, Cancel);\n") "" source)
-    4 3
+    4 3;
+  check "three constructors rejected"
+    (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Claim, Cancel, Other)"
+       source)
+    3 6;
+  check "invalid constructor pair rejected"
+    (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Alpha, Beta)" source)
+    3 6
 
 let test_case_separators _ =
   let missing =
