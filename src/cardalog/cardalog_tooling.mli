@@ -44,6 +44,9 @@ type prepared_bounded_auth
 val format_compile_failure : compile_failure -> string
 val compile_failure_diagnostics :
   compile_failure -> Cabol_backend.Diagnostic.t list
+
+(** Closed [cabol.family.diagnostic/v1] stderr line (schema+code+span), including
+    the trailing newline from [Family_diagnostic_v1.encode_stderr]. *)
 val family_diagnostic_json : compile_failure -> string
 val phase_name : failure_phase -> string
 

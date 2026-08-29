@@ -11,7 +11,8 @@ let emit_structured_failure ~command failure ~family_diagnostic =
   if family_diagnostic then (
     flush stdout;
     print_string "";
-    prerr_endline (Cardalog_tooling.family_diagnostic_json failure))
+    (* [family_diagnostic_json] already ends with [\n] via encode_stderr. *)
+    prerr_string (Cardalog_tooling.family_diagnostic_json failure))
   else
     prerr_endline
       (Printf.sprintf "cardalog %s: %s" command

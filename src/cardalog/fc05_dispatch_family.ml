@@ -99,8 +99,9 @@ let rule_for program name span =
 let int_of_term (term : Checked.term) =
   match term.source with
   | Syntax.Integer_literal value ->
-      if Z.sign value < 0 || Z.compare value (Z.of_int max_int) > 0 then None
-      else Some (Z.to_int value)
+      if Z.sign value < 0 then None
+      else if Z.gt value (Z.of_int max_int) then None
+      else (try Some (Z.to_int value) with Z.Overflow -> None)
   | _ -> None
 
 let term_var (term : Checked.term) =

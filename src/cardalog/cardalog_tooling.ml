@@ -944,58 +944,37 @@ let compile_failure_diagnostics (failure : compile_failure) =
       ();
   ]
 
-(** Rich family machine diagnostic for [--family-diagnostic]. Emits path,
-    phase, complete span, and notes — not the stripped schema/code/span-only
-    line from [Family_diagnostic_cli.stderr_line]. *)
+(** Closed [cabol.family.diagnostic/v1] line: schema + code + span only.
+    D-DIAG spans are protocol 1-based source columns from [failure.span]
+    ([Span.make] requires values > 0). Backend [Diagnostic.loc] stays
+    0-based via [compile_failure_diagnostics]. *)
 let family_diagnostic_json (failure : compile_failure) =
-  let diags = compile_failure_diagnostics failure in
-  let diagnostic =
-    match
-      List.find_opt
-        (fun (d : Cabol_backend.Diagnostic.t) ->
-          d.severity = Cabol_backend.Diagnostic.Error)
-        diags
-    with
-    | Some d -> d
-    | None -> List.hd diags
-  in
-  let column value = max 0 (value - 1) in
-  let path, line_start, column_start, line_end, column_end =
-    match diagnostic.primary with
-    | Some loc ->
-        ( loc.filename,
-          loc.line_start,
-          loc.col_start,
-          loc.line_end,
-          loc.col_end )
-    | None ->
-        ( failure.span.start_pos.filename,
-          failure.span.start_pos.line,
-          column failure.span.start_pos.column,
-          failure.span.end_pos.line,
-          column failure.span.end_pos.column )
-  in
-  let notes =
-    `List (List.map (fun note -> `String note) diagnostic.notes)
-  in
-  let fields =
-    [
-      ("schema", `String "cabol.family.diagnostic/v1");
-      ("code", `String diagnostic.code);
-      ("path", `String path);
-      ("phase", `String (phase_name failure.phase));
-      ( "span",
-        `Assoc
-          [
-            ("line_start", `Int line_start);
-            ("column_start", `Int column_start);
-            ("line_end", `Int line_end);
-            ("column_end", `Int column_end);
-          ] );
-      ("notes", notes);
-    ]
-  in
-  Yojson.Safe.to_string (`Assoc fields)
+  let line_start = failure.span.start_pos.line in
+  let column_start = max 1 failure.span.start_pos.column in
+  let line_end = failure.span.end_pos.line in
+  let column_end = max 1 failure.span.end_pos.column in
+  let code = failure.code in
+  match
+    Cabol_family_evidence.Family_diagnostic_cli.stderr_line ~code ~line_start
+      ~column_start ~line_end ~column_end
+  with
+  | Some line -> line
+  | None ->
+      Yojson.Safe.to_string
+        (`Assoc
+           [
+             ("schema", `String "cabol.family.diagnostic/v1");
+             ("code", `String code);
+             ( "span",
+               `Assoc
+                 [
+                   ("line_start", `Int line_start);
+                   ("column_start", `Int column_start);
+                   ("line_end", `Int line_end);
+                   ("column_end", `Int column_end);
+                 ] );
+           ])
+      ^ "\n"
 
 let phase_of_plan = function
   | Bounded_auth_plan.Parse -> Phase_parse
@@ -1517,17 +1496,7 @@ let require_nonempty_source_map ~input_file source_map =
         not
           (List.exists
              (fun (m : Cabol_backend.Source_map_v3.named_mapping) ->
-               m.source = input_file
-               ||
-               let base = Filename.basename input_file in
-               String.length m.source >= String.length base
-               &&
-               let tail =
-                 String.sub m.source
-                   (String.length m.source - String.length base)
-                   (String.length base)
-               in
-               String.equal tail base)
+               m.source = input_file)
              decoded.named_mappings)
       then
         Error
@@ -1673,18 +1642,6 @@ let compile_bounded_auth_structured ~input_file =
                     in
                     if is_family_fe surface_failure.code then
                       Error surface_failure
-                    else if
-                      let msg = surface_failure.message in
-                      let rec find i =
-                        i + 8 <= String.length msg
-                        && ((String.sub msg i 7 = "CLOG-E2"
-                             &&
-                             let rest = String.sub msg (i + 7) 1 in
-                             rest = "7" || rest = "8")
-                           || find (i + 1))
-                      in
-                      find 0
-                    then Error surface_failure
                     else Error failure))
 
 let compile_bounded_auth ~input_file =

@@ -66,6 +66,17 @@ let atom_name (t : Checked.term) =
 let int_literal (t : Checked.term) =
   match t.source with Syntax.Integer_literal n -> Some n | _ -> None
 
+(** Finite non-negative host [int] from [Z.t]. Never lets [Z.Overflow] escape. *)
+let int_of_z_finite z =
+  if Z.sign z < 0 then None
+  else if Z.gt z (Z.of_int max_int) then None
+  else (try Some (Z.to_int z) with Z.Overflow -> None)
+
+let refused_int_out_of_range ~span ~label z =
+  refused ~code:"CLOG-E2759" ~span
+    (Printf.sprintf
+       "%s is outside the supported lowering range: %s" label (Z.to_string z))
+
 let facts program pred =
   List.filter_map
     (function
@@ -365,9 +376,24 @@ let span_to_loc (span : Syntax.span) : Cabol_common.Ast.loc =
     col_end = column span.end_pos.column;
   }
 
+let source_map_text_ok ~input_file text =
+  match
+    Cabol_backend.Source_map_v3.decode
+      ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty text
+  with
+  | Error _ -> false
+  | Ok decoded ->
+      decoded.stats.segment_count > 0
+      && decoded.named_mappings <> []
+      && List.exists
+           (fun (m : Cabol_backend.Source_map_v3.named_mapping) ->
+             m.source = input_file)
+           decoded.named_mappings
+
 (** After a successful residual compile that omitted maps, regenerate a real
-    Source Map v3 from the UPLC term so success never ships an empty stub. *)
-let ensure_residual_source_map ~input_file ~use_span
+    Source Map v3 from the UPLC term using Checked head/rule spans. Never
+    fabricate line-1 anchors or basename-only provenance. *)
+let ensure_residual_source_map ~input_file ~site_name ~use_span
     (outcome : Cabol_backend.Compile.compile_outcome) =
   match outcome.Cabol_backend.Compile.artifacts with
   | None -> outcome
@@ -376,21 +402,7 @@ let ensure_residual_source_map ~input_file ~use_span
         match arts.source_map_v3 with
         | None -> false
         | Some text when String.trim text = "" -> false
-        | Some text -> (
-            match
-              Cabol_backend.Source_map_v3.decode
-                ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty text
-            with
-            | Ok decoded ->
-                decoded.stats.segment_count > 0
-                && decoded.named_mappings <> []
-                && List.exists
-                     (fun (m : Cabol_backend.Source_map_v3.named_mapping) ->
-                       m.source = input_file
-                       || Filename.basename m.source
-                          = Filename.basename input_file)
-                     decoded.named_mappings
-            | Error _ -> false)
+        | Some text -> source_map_text_ok ~input_file text
       in
       if map_ok then outcome
       else
@@ -398,11 +410,11 @@ let ensure_residual_source_map ~input_file ~use_span
           let loc = span_to_loc use_span in
           { loc with filename = input_file }
         in
-        let site = "cardalog_residual" in
-        let loc_map = [ (site, use_loc) ] in
-        let use_locs = [ (site, use_loc) ] in
+        (* Root program loc gives the pretty-printer a real source site;
+           head name is the semantic label for named mappings. *)
+        let loc_map = [ ("_program", use_loc); (site_name, use_loc) ] in
+        let use_locs = [ (site_name, use_loc) ] in
         let synthetic_names = Hashtbl.create 1 in
-        Hashtbl.replace synthetic_names site ();
         let _uplc_text, enhanced =
           Cabol_uplc.Span_final_complete.generate_complete ~pretty:true
             ~use_locs ~loc_map ~synthetic_names arts.uplc_program.term
@@ -410,40 +422,48 @@ let ensure_residual_source_map ~input_file ~use_span
         let generated =
           Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced
         in
-        (* Residual SC terms often carry no source-named sites. Anchor one
-           meaningful use-site so success never ships an unnamed map stub. *)
-        let anchor : Cabol_uplc.Position_tracker.mapping =
-          {
-            generated_pos = { line = 1; column = 0 };
-            source_loc = use_loc;
-            name = Some site;
-          }
+        (* Retitle the structural PROGRAM root (fed by [_program]) to the
+           Checked head name — generated positions stay those of the real
+           UPLC pretty-print, not a fabricated line-1 anchor. *)
+        let mappings =
+          List.map
+            (fun (m : Cabol_uplc.Position_tracker.mapping) ->
+              match m.name with
+              | Some "PROGRAM"
+                when m.source_loc.Cabol_common.Ast.filename = input_file ->
+                  { m with name = Some site_name }
+              | _ -> m)
+            generated
         in
-        let mappings = anchor :: generated in
         let map_json =
           Cabol_uplc.Source_map_v3_writer.generate ~input_file
             ~output_file:(input_file ^ ".uplc") ~mappings
         in
-        {
-          outcome with
-          artifacts = Some { arts with source_map_v3 = Some map_json };
-        })
+        if source_map_text_ok ~input_file map_json then
+          {
+            outcome with
+            artifacts = Some { arts with source_map_v3 = Some map_json };
+          }
+        else
+          refused ~code:"CLOG-SURFACE" ~span:use_span
+            "successful residual compile omitted a nonempty Source Map v3 \
+             with exact input provenance")
 
 let with_residual_map ~filename (checked : Checked.program) outcome =
-  let use_span =
+  let site_name, use_span =
     match rules checked with
-    | rule :: _ -> rule.span
+    | rule :: _ -> (rule.head.predicate, rule.head.span)
     | [] -> (
         match checked with
-        | statement :: _ -> statement.span
+        | statement :: _ -> ("cardalog", statement.span)
         | [] ->
-            {
-              Syntax.start_pos =
-                { filename; line = 1; column = 1 };
-              end_pos = { filename; line = 1; column = 1 };
-            })
+            ( "cardalog",
+              {
+                Syntax.start_pos = { filename; line = 1; column = 1 };
+                end_pos = { filename; line = 1; column = 1 };
+              } ))
   in
-  ensure_residual_source_map ~input_file:filename ~use_span outcome
+  ensure_residual_source_map ~input_file:filename ~site_name ~use_span outcome
 
 let try_signer_count (checked : Checked.program) =
   (* Frozen FC03-shaped teaching residual with term flow:
@@ -552,10 +572,16 @@ let try_signer_count (checked : Checked.program) =
             in
             if present_flow then
               match threshold_flow with
-              | Some n ->
-                  Some
-                    (Residual_sc_surface.compile_signer_count_ge ~authorized
-                       ~threshold:(Z.to_int n) ())
+              | Some n -> (
+                  match int_of_z_finite n with
+                  | Some threshold ->
+                      Some
+                        (Residual_sc_surface.compile_signer_count_ge
+                           ~authorized ~threshold ())
+                  | None ->
+                      Some
+                        (refused_int_out_of_range ~span:threshold_rule.span
+                           ~label:"signer-count threshold" n))
               | None -> None
             else None)
         | _ -> None)
@@ -654,11 +680,20 @@ let try_fc05_claim (checked : Checked.program) =
                   int_literal lower_right )
               with
               | Some ben, Some paid_amt, Some bound
-                when String.equal ben ben_fact ->
-                  Some
-                    (R.compile_residual_sc_legs ~signers:[ ben ]
-                       ~deadline:(Z.to_int bound)
-                       ~paid:(ben, Z.to_int paid_amt) ())
+                when String.equal ben ben_fact -> (
+                  match int_of_z_finite bound, int_of_z_finite paid_amt with
+                  | Some deadline, Some paid ->
+                      Some
+                        (R.compile_residual_sc_legs ~signers:[ ben ] ~deadline
+                           ~paid:(ben, paid) ())
+                  | None, _ ->
+                      Some
+                        (refused_int_out_of_range ~span:lower_cmp.span
+                           ~label:"FC05 claim deadline" bound)
+                  | _, None ->
+                      Some
+                        (refused_int_out_of_range ~span:paid_cmp.span
+                           ~label:"FC05 claim paid minimum" paid_amt))
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -839,20 +874,73 @@ let try_fc06_refund (checked : Checked.program) =
                   int_literal lower_right )
               with
               | Some seller, Some bound
-                when String.equal seller seller_fact
-                     && Z.sign bound >= 0
-                     && Z.leq bound (Z.of_int max_int) ->
-                  Some
-                    (R.compile_residual_sc_legs ~signers:[ seller ]
-                       ~deadline:(Z.to_int bound) ())
+                when String.equal seller seller_fact -> (
+                  match int_of_z_finite bound with
+                  | Some deadline ->
+                      Some
+                        (R.compile_residual_sc_legs ~signers:[ seller ]
+                           ~deadline ())
+                  | None ->
+                      Some
+                        (refused_int_out_of_range ~span:cmp_goal.span
+                           ~label:"FC06 refund deadline" bound))
+              | _ -> None)
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+(** Shipped FC05 cancel portfolio shape:
+      fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).
+    Body order is custodian then signatory (opposite of the teaching
+    [cancel] fallback). *)
+let try_fc05_cancel (checked : Checked.program) =
+  match pkh_atoms (facts checked "custodian"), rules checked with
+  | [ cust_fact ], [ rule ]
+    when residual_program_ok checked rule
+           ~declaration_sigs:
+             [
+               {
+                 name = "tx_signatory";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Nondet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "custodian";
+                 arguments = [ (pkh, Checked.In) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+               {
+                 name = "fc05_cancel";
+                 arguments = [ (pkh, Checked.Out) ];
+                 determinism = Checked.Semidet;
+                 multiplicity = Checked.Set;
+               };
+             ]
+           ~fact_predicates:[ "custodian" ]
+           ~body_slots:
+             [
+               Atom_slot { predicate = "custodian"; arity = 1 };
+               Atom_slot { predicate = "tx_signatory"; arity = 1 };
+             ]
+           ~required_head:"fc05_cancel" -> (
+      match sole_arg rule.head, rule.body with
+      | Some head_key, [ cust_goal; sig_goal ] -> (
+          match sole_arg cust_goal.atom, sole_arg sig_goal.atom with
+          | Some cust_key, Some sig_key
+            when same_term head_key cust_key && same_term head_key sig_key -> (
+              match resolve_key ~fact_pred:"custodian" checked head_key with
+              | Some cust when String.equal cust cust_fact ->
+                  Some (R.compile_residual_sc_legs ~signers:[ cust ] ())
               | _ -> None)
           | _ -> None)
       | _ -> None)
   | _ -> None
 
 let try_custodian_cancel (checked : Checked.program) =
-  (* Retained fallback positive admits only [cancel]. [fc05_cancel] has its
-     dedicated dispatch/cancel route. *)
+  (* Retained fallback positive admits only [cancel]. Shipped [fc05_cancel]
+     uses [try_fc05_cancel] (custodian then tx_signatory body order). *)
   match pkh_atoms (facts checked "custodian"), rules checked with
   | [ cust_fact ], [ rule ]
     when residual_program_ok checked rule
@@ -949,10 +1037,16 @@ let try_signer_validity (checked : Checked.program) =
             when same_term head_lower lower_key
                  && same_term lower_key lower_left -> (
               match key_string sig_key, int_literal lower_right with
-              | Some signer, Some bound ->
-                  Some
-                    (R.compile_residual_sc_legs ~signers:[ signer ]
-                       ~deadline:(Z.to_int bound) ())
+              | Some signer, Some bound -> (
+                  match int_of_z_finite bound with
+                  | Some deadline ->
+                      Some
+                        (R.compile_residual_sc_legs ~signers:[ signer ]
+                           ~deadline ())
+                  | None ->
+                      Some
+                        (refused_int_out_of_range ~span:cmp_goal.span
+                           ~label:"FC01 claim deadline" bound))
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -1037,10 +1131,15 @@ let try_paid_sum (checked : Checked.program) =
                  && same_term result paid_left
                  && same_term result head_paid -> (
               match key_string payee, int_literal paid_right with
-              | Some payee_name, Some amount ->
-                  Some
-                    (R.compile_residual_sc_legs
-                       ~paid:(payee_name, Z.to_int amount) ())
+              | Some payee_name, Some amount -> (
+                  match int_of_z_finite amount with
+                  | Some paid ->
+                      Some
+                        (R.compile_residual_sc_legs ~paid:(payee_name, paid) ())
+                  | None ->
+                      Some
+                        (refused_int_out_of_range ~span:cmp_goal.span
+                           ~label:"shared_paid_to minimum" amount))
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -1085,9 +1184,14 @@ let try_validity_only (checked : Checked.program) =
                 } )
             when same_term lower_key lower_left -> (
               match int_literal lower_right with
-              | Some bound ->
-                  Some
-                    (R.compile_residual_sc_legs ~deadline:(Z.to_int bound) ())
+              | Some bound -> (
+                  match int_of_z_finite bound with
+                  | Some deadline ->
+                      Some (R.compile_residual_sc_legs ~deadline ())
+                  | None ->
+                      Some
+                        (refused_int_out_of_range ~span:cmp_goal.span
+                           ~label:"shared_valid_from bound" bound))
               | None -> None)
           | _ -> None)
       | _ -> None)
@@ -1141,6 +1245,7 @@ let try_typed_residual ~filename src =
               wrap
                 (Fc06_dispatch_family.try_compile ~filename ~source:src checked);
               wrap (try_fc05_claim checked);
+              wrap (try_fc05_cancel checked);
               wrap (try_custodian_cancel checked);
               wrap (try_fc06_claim checked);
               wrap (try_fc06_refund checked);

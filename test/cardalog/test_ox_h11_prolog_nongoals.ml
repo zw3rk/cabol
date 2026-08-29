@@ -1111,14 +1111,14 @@ let assert_family_diagnostic_machine ~line ~column ~end_line ~end_column ~code
       assert_equal ~msg:"family-diagnostic code" code got_code;
       let span = Cabol_family_evidence.Family_diagnostic_v1.span decoded in
       let module Span = Cabol_family_evidence.Artifact_receipt_r2.Span in
-      (* Emitting path uses Diagnostic.loc columns (0-based). *)
+      (* D-DIAG: Span columns are 1-based source columns from failure.span. *)
       assert_equal ~msg:"family-diagnostic line_start" line
         (Span.line_start span);
-      assert_equal ~msg:"family-diagnostic column_start" (column - 1)
+      assert_equal ~msg:"family-diagnostic column_start" column
         (Span.column_start span);
       assert_equal ~msg:"family-diagnostic line_end" end_line
         (Span.line_end span);
-      assert_equal ~msg:"family-diagnostic column_end" (end_column - 1)
+      assert_equal ~msg:"family-diagnostic column_end" end_column
         (Span.column_end span)
 
 let test_family_diagnostic_emits_machine_fields _ =
