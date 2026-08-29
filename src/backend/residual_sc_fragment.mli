@@ -453,6 +453,17 @@ val validity_starts_at_or_after_bound :
   success:fragment ->
   (fragment, error) result
 
+(** Require the effective validity lower endpoint to be strictly greater than
+    a deadline read from a bound decoded integer.  Equality rejects. *)
+val validity_starts_after_bound :
+  scope:scope ->
+  context_var:string ->
+  deadline_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 val dispatch_redeemer_int :
   scope:scope ->
   context_var:string ->

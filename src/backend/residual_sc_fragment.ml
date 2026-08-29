@@ -4041,7 +4041,7 @@ let allocate_validity_private_names b =
       validity_eff_k = eff_k;
       validity_eff = eff }
 
-let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
+let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
     ~valid_range_data (names : validity_starts_core_names) =
   let range_uc_k = names.validity_range_uc_k in
   let range_pair = names.validity_range_pair in
@@ -4120,12 +4120,15 @@ let validity_starts_at_or_after_core ~sp ~deadline_term ~reject ~success
         Cps_builder.letcont sp k xs body producer)
       items leaf
   in
-  (* effective lower bound join: accept iff deadline <= eff *)
+  (* Effective lower bound join.  Vesting-style policies accept when
+     [deadline <= eff].  Refund policies that say "after" use the strict
+     [deadline < eff] form. *)
   let compare_body =
     Cps_builder.letcont sp compare_k [ compare ]
       (Cps_builder.if_ sp (v sp compare) success.body
          (Cps_builder.error sp reject))
-      (Cps_builder.prim sp C.PLte [ deadline_term; v sp eff ] compare_k)
+      (Cps_builder.prim sp (if strict then C.PLt else C.PLte)
+         [ deadline_term; v sp eff ] compare_k)
   in
   let eff_body =
     Cps_builder.letcont sp eff_k [ eff ] compare_body
@@ -4337,7 +4340,7 @@ let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
             (tails_to sp ~from_var:ti_fields ~count:P.TxInfo.valid_range
                ~k:at7_k ~var:at7
                (Cps_builder.letcont sp vr_k [ vr ]
-                  (validity_starts_at_or_after_core ~sp
+                  (validity_starts_core ~strict:false ~sp
                      ~deadline_term:(v sp deadline) ~reject ~success
                      ~valid_range_data:vr validity_names)
                   (Cps_builder.prim sp C.PHeadList [ v sp at7 ] vr_k)))
@@ -4445,14 +4448,14 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
       validity_private = private_names }
   in
   let body =
-    validity_starts_at_or_after_core ~sp ~deadline_term:(i sp deadline)
+    validity_starts_core ~strict:false ~sp ~deadline_term:(i sp deadline)
       ~reject ~success
       ~valid_range_data:context.raw_valid_range names
   in
   Ok (finish ~owner:(Some context.owner) b body)
 
-let validity_starts_at_or_after_gen ~scope ~context_var ~deadline_term ~site
-    ~reject ~success =
+let validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
+    ~success =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -4495,7 +4498,7 @@ let validity_starts_at_or_after_gen ~scope ~context_var ~deadline_term ~site
   let core =
     Cps_builder.letcont sp at7_k [ at7 ]
       (Cps_builder.letcont sp range_k [ range ]
-         (validity_starts_at_or_after_core ~sp ~deadline_term:(deadline_term sp)
+         (validity_starts_core ~strict ~sp ~deadline_term:(deadline_term sp)
             ~reject ~success
             ~valid_range_data:range names)
          (Cps_builder.prim sp C.PHeadList [ v sp at7 ] range_k))
@@ -4513,7 +4516,7 @@ let validity_starts_at_or_after_gen ~scope ~context_var ~deadline_term ~site
 (** The original constant-deadline entry point, unchanged for callers. *)
 let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
     ~success =
-  validity_starts_at_or_after_gen ~scope ~context_var
+  validity_starts_gen ~strict:false ~scope ~context_var
     ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~success
 
 (** [validity_starts_at_or_after] with the deadline read from a bound
@@ -4522,7 +4525,15 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
 let validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var ~site
     ~reject ~success =
   let* () = validate_context deadline_var in
-  validity_starts_at_or_after_gen ~scope ~context_var
+  validity_starts_gen ~strict:false ~scope ~context_var
+    ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
+
+(** Strict counterpart of [validity_starts_at_or_after_bound].  The effective
+    interval lower endpoint must be greater than the live deadline. *)
+let validity_starts_after_bound ~scope ~context_var ~deadline_var ~site ~reject
+    ~success =
+  let* () = validate_context deadline_var in
+  validity_starts_gen ~strict:true ~scope ~context_var
     ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
 
 (* S1 ABI migration: the outputs walk decodes the REAL Plutus V3 ledger

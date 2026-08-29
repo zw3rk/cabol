@@ -633,7 +633,14 @@ let test_validation_total _ =
    | Ok _ -> ()
    | Error e ->
        assert_failure
-         ("omitted max_outputs should be accepted: " ^ F.error_message e))
+         ("omitted max_outputs should be accepted: " ^ F.error_message e));
+  (match
+     F.validity_starts_after_bound ~scope:sc ~context_var:"ctx"
+       ~deadline_var:"" ~site:(site "strict-invalid-bound" 7)
+       ~reject:"too early" ~success:done_f
+   with
+   | Error e -> assert_equal "A4G-E-CONTEXT" (F.error_code e)
+   | Ok _ -> assert_failure "empty strict deadline binder unexpectedly accepted")
 
 let test_duplicate_names_total _ =
   let sc = scope () in
@@ -3972,6 +3979,44 @@ let test_spending_ref_index_is_bound _ =
   assert_failure_eval arts (ctx ~out_index:9 ~validity_lower:5);
   assert_success_eval arts (ctx ~out_index:9 ~validity_lower:9)
 
+(** FC06 refunds begin strictly after the datum deadline.  This is not the
+    inclusive vesting rule above: equality must reject.  Use the spending
+    output index as a convenient live integer so this test also proves that
+    the deadline is not compiled as a literal. *)
+let test_validity_starts_after_bound_is_strict _ =
+  let sc = scope () in
+  let fragment =
+    get
+      (F.with_spending_ref_field ~scope:sc ~context_var:"ctx" ~index:1
+         ~element:F.Datum_int ~site:(site "strict-ref-index" 119)
+         ~reject:"spending ref unreadable"
+         ~body:(fun deadline ->
+           let done_f =
+             get
+               (F.unit_success ~scope:sc
+                  ~site:(site "strict-valid-finish" 120))
+           in
+           F.validity_starts_after_bound ~scope:sc ~context_var:"ctx"
+             ~deadline_var:deadline ~site:(site "strict-valid" 121)
+             ~reject:"validity did not start after the deadline"
+             ~success:done_f))
+  in
+  let arts, _ = assert_artifacts fragment "validity_starts_after_bound.uplc" in
+  let ctx ~deadline ~validity_lower =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+      ~validity_lower
+      (Cabol_kernel.Sc_fixture.Spending
+         { tx_id = "tx"; out_index = deadline; redeemer_int = 0;
+           deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "unused" })
+  in
+  assert_success_eval arts (ctx ~deadline:3 ~validity_lower:4);
+  assert_failure_eval arts (ctx ~deadline:3 ~validity_lower:3);
+  assert_failure_eval arts (ctx ~deadline:3 ~validity_lower:2);
+  (* The same artifact follows a different live deadline. *)
+  assert_success_eval arts (ctx ~deadline:9 ~validity_lower:10);
+  assert_failure_eval arts (ctx ~deadline:9 ~validity_lower:9)
+
 (** This script's own CurrencySymbol, bound rather than compared.
 
     [minting_policy_is] checks it against a constant the caller supplies; this
@@ -4547,7 +4592,7 @@ let test_s1_paid_dedup_parity_across_walks _ =
     interval decoders, asserting they agree on the effective endpoint.
 
     - the residual fragment walk ({!F.validity_starts_at_or_after}, i.e.
-      [validity_starts_at_or_after_core]): accepts a deadline D iff
+      [validity_starts_core] in inclusive mode): accepts a deadline D iff
       D ≤ effective lower bound (closed t counts as t, strict as t+1);
     - the CABOL path ([src/cps/transform_v3_helpers.ml
       bound_effective_endpoint] behind FUNCTION TX-VALID-FROM / TO):
@@ -5073,6 +5118,8 @@ let suite =
          >:: test_purpose_precedence_agrees;
          "spending TxOutRef txid is bound" >:: test_spending_ref_is_bound;
          "spending TxOutRef index is bound" >:: test_spending_ref_index_is_bound;
+         "bound validity starts strictly after"
+         >:: test_validity_starts_after_bound_is_strict;
          "minting CurrencySymbol is bound" >:: test_minting_policy_is_bound;
          "bound-to-bound equality" >:: test_bound_to_bound_equality;
          "bound integer equals a literal" >:: test_bound_int_equals_literal;
