@@ -17,9 +17,9 @@ Cancel: custodian signed. Unknown action must reject at runtime. Separate
 
 **FC06:** One source and one artifact. Redeemer `Constr 0 [preimage bytes]`
 selects Claim; `Constr 1 []` selects Refund. Datum is
-`Constr 0 [buyer bytes, seller bytes, hashlock bytes, deadline int]`. Claim
+`Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int]`. Claim
 requires SHA-256(preimage) = datum hashlock and datum buyer signed. Refund
-requires validity lower >= datum deadline and datum seller signed. Unknown tag,
+requires validity lower > datum deadline and datum seller signed. Unknown tag,
 wrong arity, malformed datum, wrong purpose, and malformed ScriptContext reject.
 Each branch ignores fields used only by the other branch.
 

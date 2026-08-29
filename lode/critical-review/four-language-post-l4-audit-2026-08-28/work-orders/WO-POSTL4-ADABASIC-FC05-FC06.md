@@ -20,9 +20,9 @@ wrong arity, malformed datum, and non-Spending purpose reject.
 
 FC06 also needs one checked-in source and one retained artifact. The redeemer
 is `Constr 0 [preimage bytes]` for Claim and `Constr 1 []` for Refund. Read the
-datum as `Constr 0 [buyer bytes, seller bytes, hashlock bytes, deadline int]`.
+datum as `Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int]`.
 Claim requires `sha2_256(preimage) = hashlock` and the datum buyer signer.
-Refund requires validity lower bound at or after the datum deadline and the
+Refund requires validity lower bound strictly after the datum deadline and the
 datum seller signer. Branch-unrelated datum and transaction fields must not
 affect the verdict. Unknown tags, wrong arity, malformed datum, and
 non-Spending purpose reject.
