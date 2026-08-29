@@ -481,9 +481,9 @@ let test_fc03_source_map _ =
        | Ok metrics -> assert_bool "nonempty mapped segments" (metrics.decoded_vlq_segments > 0));
       let value = parsed ~filename:"maps/canonical_threshold_v2.pascard" fc03_source in
       let set_expr_span =
-        match value.surface.S.constants with
-        | [ { S.init = S.Set_members (_, set_span); _ } ] -> set_span
-        | _ -> assert_failure "FC03 source map: missing set(...) expression span"
+        match value.typed.P.constants with
+        | [ set_value ] -> set_value.P.span
+        | _ -> assert_failure "FC03 source map: missing typed set constant"
       in
       let clause_span, threshold_span, runtime_span =
         match value.surface.S.body with

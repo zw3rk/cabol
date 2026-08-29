@@ -22,3 +22,12 @@ val error_to_string : error -> string
     parser; it consumes the Pascal-shaped v2 tokens structurally. *)
 val of_v2_string :
   ?filename:string -> string -> (Surface_ast.v2_program, error) result
+
+(** Additive bridge result: public program plus private [set(...)] spans. *)
+type v2_bridged = {
+  program : Surface_ast.v2_program;
+  set_expr_spans : (string * Surface_ast.span) list;
+}
+
+val of_v2_bridged :
+  ?filename:string -> string -> (v2_bridged, error) result

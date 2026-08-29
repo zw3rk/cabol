@@ -376,6 +376,7 @@ let v2_parse_const ~filename cursor const_token =
           Ok
             ( { S.name; typ; init = S.Scalar_value value;
                 span = v2_span const_token semi },
+              None,
               cursor )
       | _ ->
           Error
@@ -438,8 +439,9 @@ let v2_parse_const ~filename cursor const_token =
         in
         let set_expr_span = v2_span set_token rparen in
         Ok
-          ( { S.name; typ; init = S.Set_members (elements, set_expr_span);
+          ( { S.name; typ; init = S.Set_members elements;
               span = v2_span const_token semi },
+            Some set_expr_span,
             cursor )
 
 let v2_case_projection ~filename cursor =
@@ -519,7 +521,13 @@ let rec v2_statement ~filename ~action_type cursor =
   | token :: _ -> Error (v2_error ~code:"PASC-P5-E012" token.span "wrong canonical v2 statement shape")
   | [] -> Error (v2_error ~code:"PASC-P5-E012" (v2_eof_span ~filename) "expected a statement before end of input")
 
-let of_v2_string ?(filename = "<input>") source =
+type v2_bridged = {
+  program : S.v2_program;
+  (** Exact [set(...)] expression spans keyed by constant declaration name. *)
+  set_expr_spans : (string * S.span) list;
+}
+
+let of_v2_bridged ?(filename = "<input>") source =
   match Nongoal.detect ~filename source with
   | Some hit ->
       Error
@@ -566,22 +574,36 @@ let of_v2_string ?(filename = "<input>") source =
       | { token = Parser.SEMI; _ } :: rest -> rest
       | _ -> cursor
     in
-    let rec headers sets constants actions cursor =
+    let rec headers sets constants set_expr_spans actions cursor =
       match cursor with
       | { token = Parser.TYPE; span } :: rest ->
           let* declaration, cursor = v2_type_decl ~filename rest { token = Parser.TYPE; span } in
           (match declaration with
-           | `Set set -> headers (set :: sets) constants actions cursor
-           | `Action action -> headers sets constants (action :: actions) cursor)
+           | `Set set -> headers (set :: sets) constants set_expr_spans actions cursor
+           | `Action action -> headers sets constants set_expr_spans (action :: actions) cursor)
       | { token = Parser.CONST; span } :: rest ->
-          let* constant, cursor = v2_parse_const ~filename rest { token = Parser.CONST; span } in
-          headers sets (constant :: constants) actions cursor
+          let* constant, set_expr_span, cursor =
+            v2_parse_const ~filename rest { token = Parser.CONST; span }
+          in
+          let set_expr_spans =
+            match set_expr_span with
+            | Some span -> (constant.S.name.S.spelling, span) :: set_expr_spans
+            | None -> set_expr_spans
+          in
+          headers sets (constant :: constants) set_expr_spans actions cursor
       | { token = Parser.BEGIN_KW; _ } :: rest ->
-          Ok (List.rev sets, List.rev constants, List.rev actions, rest)
+          Ok
+            ( List.rev sets,
+              List.rev constants,
+              List.rev set_expr_spans,
+              List.rev actions,
+              rest )
       | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected type/const declarations or begin")
       | [] -> Error (v2_error ~code:"PASC-P5-E010" name.span "expected begin before end of input")
     in
-    let* sets, constants, actions, cursor = headers [] [] [] cursor in
+    let* sets, constants, set_expr_spans, actions, cursor =
+      headers [] [] [] [] cursor
+    in
     let action_type =
       match actions with
       | [ action ] -> action.S.name
@@ -600,8 +622,21 @@ let of_v2_string ?(filename = "<input>") source =
     let* _, cursor = v2_take ~filename ~what:"end of input" (fun t -> t.token = Parser.EOF) cursor in
     match cursor with
     | [] ->
-        Ok { S.name; parameters = [ parameter ]; purpose; sets; constants; actions; body;
-             span = v2_span program_token dot }
+        Ok
+          {
+            program =
+              {
+                S.name;
+                parameters = [ parameter ];
+                purpose;
+                sets;
+                constants;
+                actions;
+                body;
+                span = v2_span program_token dot;
+              };
+            set_expr_spans;
+          }
     | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "trailing or unreachable syntax")
   with
   | Lexer.Error (message, lex_position) ->
@@ -610,6 +645,11 @@ let of_v2_string ?(filename = "<input>") source =
                { S.filename = filename; start_pos = pos; end_pos = pos } message)
   | Failure message | Invalid_argument message ->
       Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ~filename) message)
+
+let of_v2_string ?(filename = "<input>") source =
+  match of_v2_bridged ~filename source with
+  | Ok { program; _ } -> Ok program
+  | Error error -> Error error
 
 let position (p : Lexing.position) : S.position =
   {

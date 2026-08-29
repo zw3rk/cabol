@@ -171,7 +171,7 @@ type v2_set_decl = {
 }
 
 type v2_const_init =
-  | Set_members of expr list * span
+  | Set_members of expr list
   | Scalar_value of expr
 
 type v2_const_decl = {

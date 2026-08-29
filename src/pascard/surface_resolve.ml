@@ -623,7 +623,7 @@ let decode_quoted_hex_literal ~subject ~hex_len ~byte_len ~code ~normalize ~repo
         report code span length_msg;
         None
 
-let resolve_v2 (program : S.v2_program) =
+let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   let diagnostics = ref [] in
   let add ?related code primary message =
     diagnostics := v2_diagnostic ?related code primary message :: !diagnostics
@@ -897,7 +897,7 @@ let resolve_v2 (program : S.v2_program) =
       List.filter_map
         (fun (constant : S.v2_const_decl) ->
           match constant.S.typ, constant.S.init with
-          | S.Named name, S.Set_members (elements, set_expr_span) ->
+          | S.Named name, S.Set_members elements ->
               let set_type =
                 match find_ident name.S.spelling set_types with
                 | Some typ -> typ
@@ -919,10 +919,20 @@ let resolve_v2 (program : S.v2_program) =
               if elements = [] then
                 add "PASC-P5-E006" constant.S.span
                   "configured bounded set must not be empty";
+              let set_expr_span =
+                match
+                  List.find_opt
+                    (fun (n, _) ->
+                      String.equal (key n) (key constant.S.name.S.spelling))
+                    set_expr_spans
+                with
+                | Some (_, span) -> span
+                | None -> constant.S.span
+              in
               Some
                 { P.name = constant.S.name.S.spelling; typ = set_type; elements;
-                  (* Aggregate [set(...)] expression span. FC03 membership
-                     lowering is one authorized-axis walk (single site). *)
+                  (* Aggregate [set(...)] expression span when provided via the
+                     additive bridge sidecar; otherwise declaration span. *)
                   span = set_expr_span }
           | S.Scalar S.PaymentKeyHash, S.Scalar_value _ -> None
           | S.Scalar _, S.Set_members _
@@ -1310,3 +1320,6 @@ let resolve_v2 (program : S.v2_program) =
     Ok { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
          parameters; purpose = program.S.purpose; sets = List.map snd set_types;
          constants; pkh_constants; actions; body; span = program.S.span }
+
+let resolve_v2 (program : S.v2_program) =
+  resolve_v2_with_set_expr_spans ~set_expr_spans:[] program

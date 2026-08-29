@@ -22,9 +22,12 @@ type parsed = {
 }
 
 let parse ?(filename = "<input>") source =
-  let* surface = Surface_bridge.of_v2_string ~filename source in
-  match Surface_resolve.resolve_v2 surface with
-  | Ok typed -> Ok { surface; typed }
+  let* bridged = Surface_bridge.of_v2_bridged ~filename source in
+  match
+    Surface_resolve.resolve_v2_with_set_expr_spans
+      ~set_expr_spans:bridged.set_expr_spans bridged.program
+  with
+  | Ok typed -> Ok { surface = bridged.program; typed }
   | Error diagnostics -> Error (Surface_bridge.Diagnostics diagnostics)
 
 let scalar_type_name = function
@@ -106,7 +109,7 @@ let pretty (program : S.v2_program) =
     List.map
       (fun (decl : S.v2_const_decl) ->
         match decl.S.init with
-        | S.Set_members (elements, _) ->
+        | S.Set_members elements ->
             Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
               (type_ref_name decl.S.typ)
               (String.concat ", " (List.map expr_text elements))
