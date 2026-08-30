@@ -511,6 +511,17 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   CardaLog family ports join PasCard in the public unchecked-`Z.to_int` crash
   class. Close all source operands and integer boundaries, not only the
   already assigned PasCard scalar slice.
+  **PasCard P0 closure 2026-08-30 (`3659f32e8`):** the checked source purpose
+  now owns the backend purpose and runtime guard; every supported teaching leg
+  composes in source order; repeated and incompatible legs get exact final
+  E022 diagnostics; malformed SHA-256 and host-width inputs fail before unsafe
+  conversion; and UPLC/map publication is transactional. Controller
+  `a67e00f94`…`86fab29b3` source-seals the shared purpose-name planner, while
+  `6b7d8e3d` refreshes the intentionally tripped FC00 artifact census. Fresh
+  GPT-5.6-sol xhigh review approved the whole lane and controller substrate.
+  This closes the PasCard P0 slice only. AdaBasic name/body dispatch, Karda
+  operand replacement, CardaLog beneficiary replacement, and general
+  language lowerers keep this family-wide row open.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic
@@ -542,6 +553,12 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   verified positive reference: it supports all six purposes with runtime
   guards and projection schemas. Do not generalize that result to Karda's
   older array/family routes.
+  **PasCard P0 closure 2026-08-30:** source-purpose mutants, wrong-runtime-
+  purpose contexts, exact supported-purpose guards, malformed/incompatible
+  leg refusal, and the compositional datum shortcut now pass in the 27-case
+  purpose-leg suite. This proves the repaired PasCard teaching routes, not all
+  PasCard collection bounds and not the AdaBasic/CardaLog/Karda route set; the
+  family-wide row remains open.
 
 - [~] **FL-W-1-15 — Migrate active frozen Spending vectors to canonical V3**
   **Owner:** controller harness + all four FE lanes
@@ -1171,6 +1188,12 @@ ISO-complete host-language compatibility.
   current product examples.
   **Breaks:** removing or changing an installed symbol needs explicit user
   approval and a versioned migration packet.
+  **PasCard/backend status 2026-08-30:** the dispatch-base `V2_teaching` and
+  `Datum_bound` APIs are preserved. Fresh installed-package tests and
+  case-insensitive manifest/tree scans prove that `Datum_bound_core`,
+  `V2_teaching_core`, `Purpose_gate_names`, PasCard CLI support, and the atomic
+  publisher are not installed. Karda, CardaLog, AdaBasic retirement, and the
+  versioned four-facade policy remain open, so this row is not closed.
 
 ---
 

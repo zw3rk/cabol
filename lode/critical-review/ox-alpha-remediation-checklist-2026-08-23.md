@@ -565,6 +565,30 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   OX-E12 regression. The verbatim final review is retained in
   `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
 
+- [x] **OX-E13 — PasCard source-purpose, repeated-leg, and atomic-artifact
+  truth.** The fresh implementation re-audit proved that teaching compilation
+  could ignore the declared purpose, collapse repeated legs through
+  `List.find_map`, report imprecise E022 sites, throw on malformed SHA input,
+  leak private implementation modules through the installed package, and
+  publish UPLC before its map was safely staged. Merge `3659f32e8` integrates
+  the trailer-free PasCard TDD lane through `5ec8debce`: checked source purpose
+  now owns the backend purpose and runtime guard; all supported legs compose
+  in source order; invalid, duplicate, and incompatible legs fail at exact
+  sites; malformed SHA-256 input is a located refusal; UPLC/map publication is
+  one rollback-safe transaction; and diagnostic failures keep stdout and the
+  artifact set empty. `V2_teaching` retains its full dispatch-base installed
+  API while `Datum_bound_core`, `V2_teaching_core`, CLI support, and atomic
+  publication internals are source-sealed. Controller commits
+  `a67e00f94`…`86fab29b3` similarly source-seal `Purpose_gate_names`, and
+  `6b7d8e3d` refreshes the intentionally tripped FC00 artifact census.
+  Independent GPT-5.6-sol xhigh review returned **APPROVE**. Integrated gates:
+  purpose-leg 27/27, installed client/boundary 4/4, native identity 4/4,
+  portfolio 27/27, backend residual 70/70, examples, `@install`, and the fresh
+  byte/native findlib consumer all pass. Full `make test-pascard` has only the
+  separately approval-gated OX-I05 FC05 map-size pin `40357` to `40202`.
+  Verbatim review:
+  `four-language-post-l4-audit-2026-08-28/GPT56-SOL-XHIGH-PASCARD-PURPOSE-ATOMIC-FINAL-REVIEW-2026-08-30.md`.
+
 ## F. AdaBasic findings
 
 - [x] **OX-F01 — bounded/host teaching scope.** The two compilation stories
