@@ -717,6 +717,7 @@ let test_nested_case_arm_accept_not_terminal _ =
 
 module Envelope = Cabol_pascard.Flagship_envelope
 module V2 = Cabol_pascard.Canonical_v2
+module Smr = Cabol_backend.Source_map_v3_reader
 
 let teaching_map_source =
   {|program TeachMap;
@@ -727,6 +728,10 @@ begin
 end.|}
 
 let datum_shortcut_map_source = datum_shortcut_source
+
+(** Public residual always-accept line form: compiles with artifacts but no
+    source_map_v3 (distinct from the v2 teaching route under law 7). *)
+let mapless_public_line_source = "program S\nrequire-always-accept\naccept\n"
 
 let map_sources_json text =
   match Yojson.Safe.from_string text with
@@ -740,13 +745,24 @@ let map_sources_json text =
             ("expected single sources entry; got "
             ^ Yojson.Safe.to_string other))
 
+let assert_map_matches_uplc ~label ~uplc_text map_text =
+  match
+    Smr.validate_generated_text ~empty_policy:Smr.Require_nonempty
+      ~generated_text:uplc_text map_text
+  with
+  | Error err ->
+      assert_failure
+        (label ^ ": validate_generated_text: " ^ Smr.error_to_string err)
+  | Ok _ -> ()
+
 let assert_teaching_source_map ~label ~src_path ~filename arts =
   match arts.Arts.source_map_v3 with
   | None -> assert_failure (label ^ ": missing source_map_v3")
-  | Some map_text -> (
+  | Some map_text ->
+      assert_map_matches_uplc ~label ~uplc_text:arts.Arts.uplc_text map_text;
       (match Envelope.validate_source_map_v3 map_text with
       | Error message ->
-          assert_failure (label ^ ": invalid source map: " ^ message)
+          assert_failure (label ^ ": envelope schema: " ^ message)
       | Ok metrics ->
           assert_bool (label ^ ": map has VLQ segments")
             (metrics.Envelope.decoded_vlq_segments > 0));
@@ -757,7 +773,7 @@ let assert_teaching_source_map ~label ~src_path ~filename arts =
         (String.equal sources_entry filename
         || String.equal sources_entry (Filename.basename filename)
         || String.equal sources_entry src_path
-        || Filename.check_suffix sources_entry (Filename.basename filename)))
+        || Filename.check_suffix sources_entry (Filename.basename filename))
 
 let test_teaching_source_map_filename_and_uplc _ =
   let dir = Filename.temp_dir "purpose_teach_map_" "" in
@@ -776,7 +792,6 @@ let test_teaching_source_map_filename_and_uplc _ =
   | Some arts ->
       assert_teaching_source_map ~label:"teaching minting map" ~src_path
         ~filename:src_path arts;
-      (* Backend already refused empty/mismatched maps when emit_source_map. *)
       assert_bool "teaching map: pretty UPLC non-empty"
         (String.length arts.Arts.uplc_text > 0));
   (* Datum shortcut must also publish real provenance, not the fake
@@ -837,72 +852,81 @@ end.|}
       assert_unit ~label:"API-filled minting accepts Minting" arts
         (minting_ctx ())
 
+let run_pascard_cli ~cli ~args ~stdout_path ~stderr_path =
+  let cmd =
+    Printf.sprintf "%s %s >%s 2>%s" (Filename.quote cli)
+      (String.concat " " (List.map Filename.quote args))
+      (Filename.quote stdout_path) (Filename.quote stderr_path)
+  in
+  Sys.command cmd
+
 let test_cli_source_map_atomic_publish _ =
   let dir = Filename.temp_dir "purpose_cli_map_" "" in
   let src_path = Filename.concat dir "TeachMap.pascard" in
   let uplc = Filename.concat dir "out.uplc" in
   let map = uplc ^ ".map" in
+  let stdout_path = Filename.concat dir "stdout.txt" in
+  let stderr_path = Filename.concat dir "stderr.txt" in
   let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
   let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
+  let cli = pascard_cli () in
+  skip_if (not (Sys.file_exists cli)) "pascard_main.exe not built";
+  (* —— Success path: teaching --source-map writes UPLC+map together —— *)
   write_bin src_path teaching_map_source;
   write_bin uplc sentinel_uplc;
   write_bin map sentinel_map;
-  let cli = pascard_cli () in
-  skip_if (not (Sys.file_exists cli)) "pascard_main.exe not built";
-  let cmd =
-    Printf.sprintf "%s compile %s -o %s --source-map >/dev/null 2>&1"
-      (Filename.quote cli) (Filename.quote src_path) (Filename.quote uplc)
+  write_bin stdout_path "";
+  write_bin stderr_path "";
+  let status =
+    run_pascard_cli ~cli
+      ~args:[ "compile"; src_path; "-o"; uplc; "--source-map" ]
+      ~stdout_path ~stderr_path
   in
-  let status = Sys.command cmd in
   assert_equal ~msg:"CLI teaching --source-map exit 0" 0 status;
   let uplc_text = read_bin uplc in
   let map_text = read_bin map in
   assert_bool "CLI wrote UPLC (not sentinel)" (uplc_text <> sentinel_uplc);
   assert_bool "CLI wrote map (not sentinel)" (map_text <> sentinel_map);
+  assert_map_matches_uplc ~label:"CLI teaching pair" ~uplc_text map_text;
   (match Envelope.validate_source_map_v3 (String.trim map_text) with
-  | Error message -> assert_failure ("CLI map invalid: " ^ message)
+  | Error message -> assert_failure ("CLI map envelope: " ^ message)
   | Ok metrics ->
       assert_bool "CLI map has segments"
         (metrics.Envelope.decoded_vlq_segments > 0));
-  (* Failure atomicity: when --source-map is set and the backend has no map,
-     neither sentinel may change. Bound_coll recursive sum stays mapless. *)
-  write_bin uplc sentinel_uplc;
-  write_bin map sentinel_map;
-  (match
-     Cabol_pascard.Bound_coll.make ~name:"cli-mapless" ~max_len:4 [ 1; 2; 3; 4 ]
-   with
-  | Error e -> assert_failure e
-  | Ok c -> (
-      let out =
-        Cabol_pascard.Bound_coll.compile_recursive_sum ~threshold:5 c
-      in
-      match out.Cabol_backend.Compile.artifacts with
-      | None -> assert_failure "mapless residual must still compile"
-      | Some arts ->
-          assert_equal ~msg:"mapless residual has no source_map_v3" None
-            arts.Arts.source_map_v3;
-          (* Simulate the CLI publish rule: refuse to write UPLC when a map
-             was requested but absent. *)
-          let publish ~source_map =
-            if source_map && arts.Arts.source_map_v3 = None then Error "no map"
-            else (
-              write_bin uplc arts.Arts.uplc_text;
-              (match arts.Arts.source_map_v3 with
-              | Some m -> write_bin map m
-              | None -> ());
-              Ok ())
-          in
-          (match publish ~source_map:true with
-          | Ok () -> assert_failure "mapless+--source-map must refuse write"
-          | Error _ -> ());
-          assert_equal ~msg:"mapless refuse: uplc sentinel" sentinel_uplc
-            (read_bin uplc);
-          assert_equal ~msg:"mapless refuse: map sentinel" sentinel_map
-            (read_bin map)));
-  (* CLI itself must not write UPLC before confirming the map for teaching
-     (after GREEN both are written together; before GREEN this caught the
-     write-then-fail ordering). Re-check teaching success path above. *)
-  ()
+  (* —— Failure atomicity: real CLI against a proven public mapless route ——
+     (legacy Wirth always_accept is not currently accepted by compile_file;
+      the residual always-accept line form is the lasting mapless public
+      route: artifacts present, source_map_v3=None.) *)
+  let mapless_src = Filename.concat dir "MaplessAccept.pascard" in
+  let mapless_uplc = Filename.concat dir "mapless.uplc" in
+  let mapless_map = mapless_uplc ^ ".map" in
+  write_bin mapless_src mapless_public_line_source;
+  let pre =
+    Cabol_pascard.Pascard.compile_file ~output_file:mapless_uplc mapless_src
+  in
+  assert_bool "mapless route: no compile errors"
+    (not (Diag.has_error pre.Cabol_backend.Compile.diagnostics));
+  (match pre.Cabol_backend.Compile.artifacts with
+  | None -> assert_failure "mapless route: expected artifacts"
+  | Some arts ->
+      assert_equal ~msg:"mapless route: source_map_v3=None" None
+        arts.Arts.source_map_v3);
+  write_bin mapless_uplc sentinel_uplc;
+  write_bin mapless_map sentinel_map;
+  write_bin stdout_path "STALE-STDOUT\n";
+  write_bin stderr_path "";
+  let fail_status =
+    run_pascard_cli ~cli
+      ~args:[ "compile"; mapless_src; "-o"; mapless_uplc; "--source-map" ]
+      ~stdout_path ~stderr_path
+  in
+  assert_bool "CLI mapless --source-map: nonzero exit" (fail_status <> 0);
+  assert_equal ~msg:"CLI mapless: success stdout empty (no stamp/ok)" ""
+    (read_bin stdout_path);
+  assert_equal ~msg:"CLI mapless: uplc sentinel preserved" sentinel_uplc
+    (read_bin mapless_uplc);
+  assert_equal ~msg:"CLI mapless: map sentinel preserved" sentinel_map
+    (read_bin mapless_map)
 
 let suite =
   "pascard-purpose-leg-truth"
