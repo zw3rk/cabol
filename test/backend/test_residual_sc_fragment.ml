@@ -2118,6 +2118,38 @@ let decoded_fragment ?(projection = None) callback =
        ~stable_projection_site:projection ~reject:"malformed context"
        ~body:callback)
 
+let decoded_bounded_signer_fragment () =
+  decoded_fragment (fun context ->
+      let sc = scope () in
+      let unit_success =
+        get
+          (F.unit_success ~scope:sc
+             ~site:(site "3b-bounded-signer-success" 290))
+      in
+      F.signer_present_in_context ~max_signatories:8
+        ~overflow_site:(site "3b-bounded-signer-overflow" 291)
+        ~overflow_reject:"3b too many signers" ~context
+        ~pkh:(Bytes.of_string "ben")
+        ~site:(site "3b-bounded-signer" 292) ~reject:"3b signer missing"
+        ~success:unit_success ())
+
+let test_decoded_context_bounded_signer _ =
+  let fragment = decoded_bounded_signer_fragment () in
+  let arts, _ = assert_artifacts fragment "decoded-bounded-signer.uplc" in
+  let context signatories = context_data ~outputs:[] ~signatories ~lower:0 in
+  assert_success_eval arts
+    (context (data_b "ben" :: List.init 7 (fun _ -> data_b "other")));
+  assert_success_eval arts
+    (context (List.init 7 (fun _ -> data_b "other") @ [ data_b "ben" ]));
+  assert_failure_eval arts
+    (context (data_b "ben" :: List.init 8 (fun _ -> data_b "other")));
+  assert_failure_eval arts
+    (context (List.init 8 (fun _ -> data_b "other") @ [ data_b "ben" ]));
+  (* Cardinality does not change first-match element decoding inside MAX. *)
+  assert_success_eval arts (context [ data_b "ben"; data_i 7 ]);
+  assert_failure_eval arts
+    (context (List.init 8 (fun _ -> data_b "other")))
+
 let decoded_paid_fragment () =
   decoded_fragment (fun context ->
       let sc = scope () in
@@ -5163,6 +5195,8 @@ let suite =
          >:: test_decoded_context_3a_none_projection_collision;
          "decoded context 3A ownership" >:: test_decoded_context_3a_ownership;
          "decoded context 3A determinism" >:: test_decoded_context_3a_determinism;
+         "decoded context signer maximum is cardinality"
+         >:: test_decoded_context_bounded_signer;
          "decoded context 3B paid" >:: test_decoded_context_3b_paid;
          "decoded context 3B count dispatch"
          >:: test_decoded_context_3b_count_dispatch;
