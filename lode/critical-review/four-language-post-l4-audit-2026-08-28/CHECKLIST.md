@@ -645,7 +645,7 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** comments match pinned expected lists; suite still 27/27.
   **Breaks:** none.
 
-- [ ] **FL-W0-05 — Refresh language sample parity manifest**
+- [x] **FL-W0-05 — Refresh language sample parity manifest**
   **Owner:** controller (+ PasCard lane if example inventory is FE-owned)
   **Finding:** FL-M04
   **Work:** Rebuild the full PasCard inventory, not only one count. Reconcile
@@ -656,6 +656,10 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** schema self-test and full live audit/probes PASS; no moved path is
   silently reclassified as a current public sample.
   **Breaks:** none (manifest).
+  **Closure evidence (re-audited 2026-08-30):** the manifest derives the full
+  live inventory and classifies archived sources under recursive omissions
+  rather than current public samples. The public-probe audit, mutation
+  self-test, and generated-byte-identity gate all pass at `dc3160862`.
 
 - [ ] **FL-W0-06 — Add STATUS notes for known pretty-UPLC shape (interim)**
   **Owner:** controller
@@ -950,7 +954,7 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
   positional claims with checked `[source_id, role]` bindings and requires
   unique canonical ownership plus bound evidence for all 40 implementations.
 
-- [~] **FL-W4-02 — Do not substitute FC05 source stems for action dispatch**
+- [x] **FL-W4-02 — Do not substitute FC05 source stems for action dispatch**
   **Owner:** controller
   **Finding:** related to L3-D002 note on FC05
   **Work:** After FL-W-1-09, make the topology describe the real frozen
@@ -960,11 +964,14 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
   **Verify:** executable unknown-action rejection is load-bearing in promotion;
   deleting either branch or dispatch test demotes the cell.
   **Breaks:** old two-stem qualification logic is retired.
-  **Evidence (controller complete, FE open; `7dce4ca59`):** promotion selects
-  only explicitly bound `action-dispatch` evidence when present. A split
-  claim/cancel pair cannot rise above L2. AdaBasic still lacks the qualifying
-  dispatch source and executable unknown-action evidence, so the programme
-  item remains partial.
+  **Closure evidence (independently re-audited 2026-08-30):** promotion selects
+  only the exact enrolled `action-dispatch` path and requires exactly one such
+  role. PasCard `vault.pascard`, AdaBasic `port.abas`, Karda `port.karda`, and
+  CardaLog `dispatch.clog` execute all 13 FC05 semantic cases plus six ABI
+  cases, including unknown-action rejection, through the public combined
+  route. Relabeled split-source and duplicate-dispatch mutants fail with
+  `IMPLEMENTATION-SOURCE-DISPATCH`. All four exact suites pass 9/9; this
+  closes topology substitution only and does not promote any cell above L0.
 
 ---
 
