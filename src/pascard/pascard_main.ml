@@ -39,11 +39,9 @@ let usage () =
     \  pascard version\n\
     \  pascard help"
 
-let write_text ~path text =
-  Out_channel.with_open_text path (fun oc ->
-      output_string oc text;
-      if text = "" || text.[String.length text - 1] <> '\n' then
-        output_char oc '\n')
+module Atomic = Pascard_cli_support.Cli_atomic_publish
+
+let write_text = Atomic.write_text
 
 let write_uplc ~path_opt text =
   match path_opt with
@@ -52,6 +50,20 @@ let write_uplc ~path_opt text =
       if text = "" || text.[String.length text - 1] <> '\n' then
         print_newline ()
   | Some path -> write_text ~path text
+
+let publish_uplc_map_pair ~uplc_path ~uplc_text ~map_json =
+  Atomic.publish_uplc_map_pair ~uplc_path ~uplc_text ~map_json ()
+
+let publish_uplc_only ~path_opt text =
+  match path_opt with
+  | None ->
+      write_uplc ~path_opt:None text;
+      Ok ()
+  | Some path -> (
+      try
+        write_uplc ~path_opt:(Some path) text;
+        Ok ()
+      with Sys_error msg -> Error msg)
 
 (** Default .uplc path next to the input source (for file emit / maps). *)
 let default_uplc_path (src : string) : string =
@@ -137,35 +149,54 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
           | None when source_map -> Some (default_uplc_path path)
           | None -> None
         in
-        write_uplc ~path_opt:uplc_path arts.uplc_text;
-        let map_status =
-          if not source_map then Ok ()
+        (* Law 7: when --source-map is requested, confirm the sidecar exists
+           before writing, then stage/rename the pair so a map I/O failure
+           cannot leave UPLC overwritten. *)
+        let map_plan =
+          if not source_map then Ok None
           else
             match (uplc_path, arts.source_map_v3) with
             | None, _ ->
                 Error
                   "pascard compile: --source-map requires a file output \
                    (-o or default .uplc path)"
-            | Some uplc, Some map_json ->
-                let map_file = uplc ^ ".map" in
-                write_text ~path:map_file map_json;
-                Ok ()
             | Some _, None ->
                 Error
                   "pascard compile: --source-map requested but backend \
                    returned no source_map_v3"
+            | Some uplc, Some map_json -> Ok (Some (uplc, map_json))
         in
-        (match map_status with
+        (match map_plan with
         | Error msg ->
             prerr_endline msg;
             1
-        | Ok () ->
-            Printf.printf "stamp=%s ok\n"
-              (Cabol_backend.Backend_artifacts.cli_stamp_of_option
-                 arts.residual_mode);
-            emit_stubs ();
-            print_diagnostics out.diagnostics;
-            0)
+        | Ok None -> (
+            match publish_uplc_only ~path_opt:uplc_path arts.uplc_text with
+            | Error msg ->
+                prerr_endline msg;
+                1
+            | Ok () ->
+                Printf.printf "stamp=%s ok\n"
+                  (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                     arts.residual_mode);
+                emit_stubs ();
+                print_diagnostics out.diagnostics;
+                0)
+        | Ok (Some (uplc, map_json)) -> (
+            match
+              publish_uplc_map_pair ~uplc_path:uplc ~uplc_text:arts.uplc_text
+                ~map_json
+            with
+            | Error msg ->
+                prerr_endline msg;
+                1
+            | Ok () ->
+                Printf.printf "stamp=%s ok\n"
+                  (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                     arts.residual_mode);
+                emit_stubs ();
+                print_diagnostics out.diagnostics;
+                0))
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
 let cmd_check path ~family_diagnostic =

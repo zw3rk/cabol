@@ -949,6 +949,123 @@ let run_pascard_cli ~cli ~args ~stdout_path ~stderr_path =
   in
   Sys.command cmd
 
+module Atomic = Pascard_cli_support.Cli_atomic_publish
+
+(** Injected-[fs_ops] mutants: allocation / backup-2 / publish-2 each return
+    [Error] exactly once with destinations preserved and no leftover temps. *)
+let test_atomic_publish_injected_failures _ =
+  let base = Atomic.default_ops in
+  let dir = Filename.temp_dir "atomic_pub_mut_" "" in
+  let uplc = Filename.concat dir "pair.uplc" in
+  let map = uplc ^ ".map" in
+  let sentinel_uplc = "ORIG-UPLC\n" in
+  let sentinel_map = "ORIG-MAP\n" in
+  let leftover_temps () =
+    let contains hay needle =
+      let n = String.length needle in
+      let len = String.length hay in
+      let rec loop i =
+        if i + n > len then false
+        else if String.sub hay i n = needle then true
+        else loop (i + 1)
+      in
+      loop 0
+    in
+    Array.to_list (Sys.readdir dir)
+    |> List.filter (fun name ->
+           let lower = String.lowercase_ascii name in
+           contains lower "pascard-stage-" || contains lower "pascard-bak-")
+  in
+  let assert_preserved ~label =
+    assert_equal ~msg:(label ^ ": uplc preserved") sentinel_uplc (read_bin uplc);
+    assert_equal ~msg:(label ^ ": map preserved") sentinel_map (read_bin map);
+    assert_equal ~msg:(label ^ ": no leftover stage/bak") [] (leftover_temps ())
+  in
+  (* —— Allocation failure on the 3rd unique_path: prior temps released —— *)
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  let alloc_n = ref 0 in
+  let alloc_ops =
+    {
+      base with
+      unique_path =
+        (fun ~dir ~prefix ->
+          incr alloc_n;
+          if !alloc_n = 3 then
+            raise (Sys_error "injected: unique_path allocation failure")
+          else base.unique_path ~dir ~prefix);
+    }
+  in
+  (match
+     Atomic.publish_uplc_map_pair ~ops:alloc_ops ~uplc_path:uplc
+       ~uplc_text:"NEW-UPLC\n" ~map_json:"NEW-MAP\n" ()
+   with
+  | Ok () -> assert_failure "allocation mutant: expected Error"
+  | Error msg ->
+      assert_bool "allocation mutant: message mentions injected"
+        (try
+           ignore (Str.search_forward (Str.regexp_string "injected") msg 0);
+           true
+         with Not_found -> false));
+  assert_preserved ~label:"allocation mutant";
+  assert_equal ~msg:"allocation mutant: stopped at 3rd reserve" 3 !alloc_n;
+  (* —— Backup-2 rename failure after UPLC was moved aside —— *)
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  let rename_n = ref 0 in
+  let bak2_ops =
+    {
+      base with
+      rename =
+        (fun src dst ->
+          incr rename_n;
+          (* take_backup calls: (1) uplc→bak, (2) map→bak — fail the second. *)
+          if !rename_n = 2 then
+            raise (Sys_error "injected: backup-2 rename failure")
+          else base.rename src dst);
+    }
+  in
+  (match
+     Atomic.publish_uplc_map_pair ~ops:bak2_ops ~uplc_path:uplc
+       ~uplc_text:"NEW-UPLC\n" ~map_json:"NEW-MAP\n" ()
+   with
+  | Ok () -> assert_failure "backup-2 mutant: expected Error"
+  | Error msg ->
+      assert_bool "backup-2 mutant: message mentions injected"
+        (try
+           ignore (Str.search_forward (Str.regexp_string "backup-2") msg 0);
+           true
+         with Not_found -> false));
+  assert_preserved ~label:"backup-2 mutant";
+  (* —— Publish-2 rename failure after UPLC published —— *)
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  let pub_rename_n = ref 0 in
+  let pub2_ops =
+    {
+      base with
+      rename =
+        (fun src dst ->
+          incr pub_rename_n;
+          (* (1) uplc bak, (2) map bak, (3) stage→uplc, (4) stage→map — fail 4. *)
+          if !pub_rename_n = 4 then
+            raise (Sys_error "injected: publish-2 rename failure")
+          else base.rename src dst);
+    }
+  in
+  (match
+     Atomic.publish_uplc_map_pair ~ops:pub2_ops ~uplc_path:uplc
+       ~uplc_text:"NEW-UPLC\n" ~map_json:"NEW-MAP\n" ()
+   with
+  | Ok () -> assert_failure "publish-2 mutant: expected Error"
+  | Error msg ->
+      assert_bool "publish-2 mutant: message mentions injected"
+        (try
+           ignore (Str.search_forward (Str.regexp_string "publish-2") msg 0);
+           true
+         with Not_found -> false));
+  assert_preserved ~label:"publish-2 mutant"
+
 let test_cli_source_map_atomic_publish _ =
   let dir = Filename.temp_dir "purpose_cli_map_" "" in
   let src_path = Filename.concat dir "TeachMap.pascard" in
@@ -1054,8 +1171,8 @@ let test_cli_source_map_atomic_publish _ =
            let lower = String.lowercase_ascii name in
            Filename.check_suffix lower ".pascard-stage"
            || Filename.check_suffix lower ".pascard-bak"
-           || contains lower ".pascard-stage-"
-           || contains lower ".pascard-bak-")
+           || contains lower "pascard-stage-"
+           || contains lower "pascard-bak-")
   in
   assert_equal ~msg:"CLI left no stage/bak temps" [] leftover_stage_or_bak
 
@@ -1089,6 +1206,8 @@ let suite =
          >:: test_teaching_source_map_filename_and_uplc;
          "source purpose authoritative; API fills omitted only"
          >:: test_source_purpose_authoritative_over_api;
+         "atomic publish injected allocation/backup-2/publish-2"
+         >:: test_atomic_publish_injected_failures;
          "CLI --source-map atomic publish / refuse without map"
          >:: test_cli_source_map_atomic_publish;
        ]

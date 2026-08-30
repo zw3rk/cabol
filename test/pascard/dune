@@ -145,11 +145,12 @@
    (run %{test}))))
 
 ; WO-OX-PASCARD-PURPOSE-LEGS-P0 — purpose coherence + conjunctive teaching legs.
+; Links pascard_cli_support (non-public) for injected fs_ops publish mutants only.
 (test
  (name test_purpose_leg_truth)
  (modules test_purpose_leg_truth)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc str ounit2 unix
-   yojson)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel
+   cabol.uplc str ounit2 unix yojson)
  (deps ../../src/pascard/pascard_main.exe)
  (package cabol)
  (action

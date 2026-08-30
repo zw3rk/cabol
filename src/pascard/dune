@@ -41,10 +41,10 @@
   vesting_portfolio
   flagship_envelope
   flagship_process)
-(private_modules flagship_process measurement_tools nongoal))
+ (private_modules flagship_process measurement_tools nongoal))
 
 (executable
  (public_name pascard)
  (name pascard_main)
- (libraries cabol.pascard cabol.backend cabol.kernel)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel)
  (modules pascard_main))
