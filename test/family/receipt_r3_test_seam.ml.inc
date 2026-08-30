@@ -8,11 +8,11 @@ let parse_route_id value = Option.get (Route_profile_id.of_string value)
 
 let accepted_r2 ?(cell_id = "fc01") ?(purpose = "spending")
     ?(route_id = "pascard.fc01.claim.compile") ?language_id
-    ?language_version ?suffix generation =
+    ?language_version ?suffix ?operation ?specialization_id generation =
   let authority =
     authority
       (r2_profile ~cell_id ~purpose ~route_id ?language_id ?language_version
-         ?suffix ())
+         ?suffix ?operation ?specialization_id ())
   in
   match R2.accept_authority authority (ok_candidate generation) with
   | Ok value -> value
@@ -298,14 +298,95 @@ let frozen_vectors_for_spec
 
 let accepted_for_spec (spec : Family_production_registry_internal.spec)
     generation =
+  let route_id =
+    Family_production_registry_internal.route_id spec |> parse_route_id
+  in
+  let authority =
+    match Route_authority.lookup route_id with
+    | Some value -> value
+    | None ->
+        assert_failure
+          ("production route is not enrolled: "
+         ^ Family_production_registry_internal.route_id spec)
+  in
+  let source_path = "examples/family/valid" ^ spec.suffix in
+  let invalid_path = "examples/family/invalid" ^ spec.suffix in
+  match
+    R2.accept_authority authority
+      (ok_candidate ~source_path ~invalid_path generation)
+  with
+  | Ok value -> value
+  | Error error ->
+      assert_failure
+        (Family_production_registry_internal.route_id spec
+       ^ ": exact production R2 authority rejected: "
+       ^ R2.string_of_error_code (R2.error_code error))
+
+let production_shape_profile
+    ?(operation = "compile") ?specialization_id ?(mutate_template = false)
+    (spec : Family_production_registry_internal.spec) =
+  let output kind id leaf =
+    (id, R.Output (R.Artifact_output kind), R.Private_route_output, 1,
+     Some leaf)
+  in
+  let outputs =
+    [ output R.Uplc "pretty" "out.uplc";
+      output R.Compact_uplc "compact" "out.compact.uplc";
+      output R.Source_map "map" "out.uplc.map";
+      output R.Fingerprint "fingerprint" "out.fingerprint";
+      output R.Blueprint "blueprint" "out.blueprint" ]
+  in
+  let executable =
+    if mutate_template then spec.executable ^ "-mutated" else spec.executable
+  in
+  let tokens =
+    [ Fixed_desc executable; Fixed_desc "compile";
+      Fixed_desc "--family-diagnostic"; Fixed_desc "--source";
+      Slot_desc "source"; Fixed_desc "--out"; Slot_desc "pretty";
+      Fixed_desc "--compact-out"; Slot_desc "compact"; Fixed_desc "--map";
+      Slot_desc "map"; Fixed_desc "--fingerprint"; Slot_desc "fingerprint";
+      Fixed_desc "--blueprint"; Slot_desc "blueprint" ]
+  in
   let purpose =
     Family_production_registry_internal.purpose ~cell_id:spec.cell
     |> Option.get |> Purpose.to_string
   in
-  accepted_r2 ~cell_id:spec.cell ~purpose
-    ~route_id:(Family_production_registry_internal.route_id spec)
-    ~language_id:spec.language_id ~language_version:spec.language_version
-    generation
+  seal ~language_id:spec.language_id ~language_version:spec.language_version
+    ~cell_id:spec.cell ~purpose ?specialization_id
+    ~route_id:(Family_production_registry_internal.route_id spec) ~operation
+    ~suffix:spec.suffix
+    ~cases:[ R.Positive; R.Negative; R.Invalid ]
+    ~slots:
+      (("source", R.Input R.Case_source, R.Case_source_path, 1, None)
+      :: outputs)
+    ~tokens ~publication:R.Atomic_outputs
+    ~exits:[ 0, R.Success; 1, R.Controlled_reject; 2, R.Evidence_error ] ()
+
+let accepted_for_authority (spec : Family_production_registry_internal.spec)
+    authority generation =
+  let source_path = "examples/family/valid" ^ spec.suffix in
+  let invalid_path = "examples/family/invalid" ^ spec.suffix in
+  match
+    R2.accept_authority authority
+      (ok_candidate ~source_path ~invalid_path generation)
+  with
+  | Ok value -> value
+  | Error error ->
+      assert_failure
+        (Family_production_registry_internal.route_id spec
+       ^ ": synthetic R2 authority rejected: "
+       ^ R2.string_of_error_code (R2.error_code error))
+
+let vectors_for_receipt spec receipt =
+  frozen_vectors_for_spec spec
+  |> List.map (fun row ->
+         let actual =
+           match row.frozen_expected with
+           | R3.Accept -> R3.Actual_accept
+           | R3.Reject -> R3.Actual_reject
+         in
+         ok_vector ~expected:row.frozen_expected ~actual receipt row.frozen_id)
+  |> Array.of_list
 
 let complete_route_set (spec : Family_production_registry_internal.spec) =
   let generation =
@@ -313,17 +394,7 @@ let complete_route_set (spec : Family_production_registry_internal.spec) =
       ("r3-generation-" ^ Family_production_registry_internal.route_id spec)
   in
   let receipt = accepted_for_spec spec generation in
-  let vectors =
-    frozen_vectors_for_spec spec
-    |> List.map (fun row ->
-           let actual =
-             match row.frozen_expected with
-             | R3.Accept -> R3.Actual_accept
-             | R3.Reject -> R3.Actual_reject
-           in
-           ok_vector ~expected:row.frozen_expected ~actual receipt row.frozen_id)
-    |> Array.of_list
-  in
+  let vectors = vectors_for_receipt spec receipt in
   receipt, vectors
 
 let default_spec cell_id =
@@ -446,6 +517,40 @@ let test_retired_vector_id_is_not_current_authority _ =
   substituted.(0) <- retired;
   expect_r3_error R3.Unexpected_vector
     (R3.Complete_set.seal receipt substituted)
+
+let test_complete_set_requires_exact_enrolled_route_authority _ =
+  let spec =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = "claim")
+  in
+  let exact =
+    Route_authority.lookup
+      (parse_route_id (Family_production_registry_internal.route_id spec))
+    |> Option.get
+  in
+  let cloned = authority (production_shape_profile spec) in
+  assert_bool "the exact production-shaped clone has the enrolled identity"
+    (Identity.equal
+       (Route_authority.identity exact)
+       (Route_authority.identity cloned));
+  let expect_unfrozen label authority =
+    let receipt =
+      accepted_for_authority spec authority
+        (generation ("r3-authority-mismatch-" ^ label))
+    in
+    let vectors = vectors_for_receipt spec receipt in
+    expect_r3_error R3.Cardinality_unfrozen
+      (R3.Complete_set.seal receipt vectors)
+  in
+  expect_unfrozen "template-profile-digest"
+    (authority (production_shape_profile ~mutate_template:true spec));
+  expect_unfrozen "operation"
+    (authority (production_shape_profile ~operation:"check" spec));
+  expect_unfrozen "specialization"
+    (authority
+       (production_shape_profile ~specialization_id:"review.variant" spec))
 
 let test_native_showcase_complete_set _ =
   let receipt =
@@ -575,6 +680,8 @@ let test_receipt_r3 =
     >:: test_fc01_route_variants_cannot_lend_vectors;
     "retired vector ID is not current authority"
     >:: test_retired_vector_id_is_not_current_authority;
+    "complete set requires exact enrolled route authority"
+    >:: test_complete_set_requires_exact_enrolled_route_authority;
     "native showcase complete set" >:: test_native_showcase_complete_set;
     "complete set cardinality and substitution"
     >:: test_complete_set_rejects_missing_duplicate_and_substitution;
