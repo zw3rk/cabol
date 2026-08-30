@@ -383,10 +383,13 @@
 (test
  (name test_purpose_overflow_p0)
  (modules test_purpose_overflow_p0)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
  (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
+  (setenv ADABASIC_PURPOSE_OVERFLOW_CLI
+    %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
 
 (test
  (name test_generic_atomic_publish_p0)

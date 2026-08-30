@@ -253,6 +253,206 @@ let test_overflow_via_surface _ =
   assert_exact_lower ~label:"surface max_int+1" ~inner:e2403_inner
     ~message:e2403_message ~span out
 
+(* —— Real CLI: PosixTime overflow keeps publish atomic and stdout empty —— *)
+
+let cli_path =
+  match Sys.getenv_opt "ADABASIC_PURPOSE_OVERFLOW_CLI" with
+  | Some path -> path
+  | None ->
+      Filename.concat (Sys.getcwd ())
+        "_build/default/src/adabasic/adabasic_main.exe"
+
+let remove_noerr path = try Sys.remove path with Sys_error _ -> ()
+
+let write_bytes path contents =
+  let channel = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr channel)
+    (fun () -> output_string channel contents; flush channel)
+
+let read_bytes path = In_channel.with_open_bin path In_channel.input_all
+
+let close_fd_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
+
+let waitpid_nointr pid =
+  let rec loop () =
+    try Unix.waitpid [] pid with
+    | Unix.Unix_error (Unix.EINTR, _, _) -> loop ()
+  in
+  loop ()
+
+let status_code = function
+  | Unix.WEXITED code -> code
+  | Unix.WSIGNALED signal -> 128 + signal
+  | Unix.WSTOPPED signal -> 128 + signal
+
+let run_cli args =
+  assert_bool ("adabasic CLI missing at " ^ cli_path) (Sys.file_exists cli_path);
+  let stdout_path = Filename.temp_file "adabasic-purpose-overflow-" ".stdout" in
+  let stderr_path = Filename.temp_file "adabasic-purpose-overflow-" ".stderr" in
+  let stdout_fd =
+    Unix.openfile stdout_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600
+  in
+  let stderr_fd =
+    Unix.openfile stderr_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600
+  in
+  let stdout_open = ref true in
+  let stderr_open = ref true in
+  let child = ref None in
+  let cleanup () =
+    if !stdout_open then (
+      close_fd_noerr stdout_fd;
+      stdout_open := false);
+    if !stderr_open then (
+      close_fd_noerr stderr_fd;
+      stderr_open := false);
+    remove_noerr stdout_path;
+    remove_noerr stderr_path
+  in
+  try
+    let argv = Array.of_list (cli_path :: args) in
+    let pid = Unix.create_process cli_path argv Unix.stdin stdout_fd stderr_fd in
+    child := Some pid;
+    close_fd_noerr stdout_fd;
+    stdout_open := false;
+    close_fd_noerr stderr_fd;
+    stderr_open := false;
+    let _, status = waitpid_nointr pid in
+    child := None;
+    let result =
+      (status_code status, read_bytes stdout_path, read_bytes stderr_path)
+    in
+    cleanup ();
+    result
+  with exn ->
+    (match !child with
+     | None -> ()
+     | Some pid ->
+         (try ignore (waitpid_nointr pid) with Unix.Unix_error _ -> ());
+         child := None);
+    cleanup ();
+    raise exn
+
+let with_directory f =
+  let directory =
+    let path = Filename.temp_file "adabasic-purpose-overflow-" ".directory" in
+    remove_noerr path;
+    Unix.mkdir path 0o700;
+    path
+  in
+  let rec remove_tree path =
+    if Sys.file_exists path then
+      match (Unix.lstat path).Unix.st_kind with
+      | Unix.S_DIR ->
+          Array.iter
+            (fun name -> remove_tree (Filename.concat path name))
+            (Sys.readdir path);
+          Unix.rmdir path
+      | _ -> Sys.remove path
+  in
+  Fun.protect ~finally:(fun () -> remove_tree directory) (fun () -> f directory)
+
+let path directory name = Filename.concat directory name
+
+let is_suffix suffix value =
+  let value_length = String.length value in
+  let suffix_length = String.length suffix in
+  value_length >= suffix_length
+  && String.sub value (value_length - suffix_length) suffix_length = suffix
+
+let assert_no_install_debris directory =
+  let rec walk dir =
+    Array.iter
+      (fun name ->
+        let full = Filename.concat dir name in
+        match (Unix.lstat full).Unix.st_kind with
+        | Unix.S_DIR -> walk full
+        | _ ->
+            assert_bool ("unexpected stage debris: " ^ full)
+              (not (is_suffix ".stage" name && includes name "adabasic-contract"));
+            assert_bool ("unexpected backup debris: " ^ full)
+              (not
+                 (is_suffix ".backup" name && includes name "adabasic-contract")))
+      (Sys.readdir dir)
+  in
+  walk directory
+
+(** Sibling names that successful [compile-contract] / flat emission may write.
+    Overflow on the generic [compile] route must leave all of them absent. *)
+let publication_siblings output =
+  [ output;
+    output ^ ".map";
+    output ^ ".compact.uplc";
+    output ^ ".flat";
+    output ^ ".double-cbor.hex" ]
+
+let assert_no_publication_siblings ~label output =
+  List.iter
+    (fun sibling ->
+      assert_bool
+        (Printf.sprintf "%s: sibling must be absent: %s" label sibling)
+        (not (Sys.file_exists sibling)))
+    (publication_siblings output)
+
+let test_cli_overflow_atomic_stdout bound label =
+  label >:: fun _ ->
+    with_directory (fun directory ->
+        let source = path directory (label ^ ".abas") in
+        let output = path directory "OUT" in
+        let map_path = output ^ ".map" in
+        let src =
+          validity_source ~name:"WidthOverflowCli"
+            ~deadline:(Z.to_string bound)
+        in
+        write_bytes source src;
+        write_bytes output "SENTINEL-OUT\n";
+        write_bytes map_path "SENTINEL-MAP\n";
+        let code, stdout, stderr =
+          run_cli [ "compile"; source; "-o"; output; "--source-map" ]
+        in
+        assert_equal ~msg:(label ^ " exits 1") ~printer:string_of_int 1 code;
+        assert_equal ~msg:(label ^ " stdout exactly empty")
+          ~printer:(fun s -> String.escaped s) "" stdout;
+        assert_bool (label ^ " stderr names ABAS-E2403")
+          (includes stderr e2403_inner && includes stderr e2403_message);
+        assert_bool (label ^ " stderr is ABAS-LOWER")
+          (includes stderr lower_code);
+        assert_equal ~msg:(label ^ " OUT sentinel preserved")
+          ~printer:(fun s -> s) "SENTINEL-OUT\n" (read_bytes output);
+        assert_equal ~msg:(label ^ " OUT.map sentinel preserved")
+          ~printer:(fun s -> s) "SENTINEL-MAP\n" (read_bytes map_path);
+        assert_bool (label ^ " no compact sibling")
+          (not (Sys.file_exists (output ^ ".compact.uplc")));
+        assert_bool (label ^ " no flat sibling")
+          (not (Sys.file_exists (output ^ ".flat")));
+        assert_bool (label ^ " no double-CBOR sibling")
+          (not (Sys.file_exists (output ^ ".double-cbor.hex")));
+        assert_no_install_debris directory)
+
+let test_cli_overflow_absent_output bound label =
+  label >:: fun _ ->
+    with_directory (fun directory ->
+        let source = path directory (label ^ ".abas") in
+        let output = path directory "OUT" in
+        let src =
+          validity_source ~name:"WidthOverflowCliAbsent"
+            ~deadline:(Z.to_string bound)
+        in
+        write_bytes source src;
+        assert_no_publication_siblings ~label:(label ^ " preflight") output;
+        let code, stdout, stderr =
+          run_cli [ "compile"; source; "-o"; output; "--source-map" ]
+        in
+        assert_equal ~msg:(label ^ " exits 1") ~printer:string_of_int 1 code;
+        assert_equal ~msg:(label ^ " stdout exactly empty")
+          ~printer:(fun s -> String.escaped s) "" stdout;
+        assert_bool (label ^ " stderr names ABAS-E2403")
+          (includes stderr e2403_inner && includes stderr e2403_message);
+        assert_bool (label ^ " stderr is ABAS-LOWER")
+          (includes stderr lower_code);
+        assert_no_publication_siblings ~label output;
+        assert_no_install_debris directory)
+
 let suite =
   "ox-purpose-overflow-p0"
   >::: [
@@ -273,6 +473,16 @@ let suite =
           test_overflow_literal_e2403 huge_negative "huge-negative";
           "max_int+1 E2403 via Surface.parse_and_compile"
           >:: test_overflow_via_surface;
+          test_cli_overflow_atomic_stdout min_int_minus_one
+            "cli-min_int-1-atomic";
+          test_cli_overflow_atomic_stdout max_int_plus_one
+            "cli-max_int+1-atomic";
+          test_cli_overflow_atomic_stdout huge_positive
+            "cli-huge-positive-atomic";
+          test_cli_overflow_atomic_stdout huge_negative
+            "cli-huge-negative-atomic";
+          test_cli_overflow_absent_output max_int_plus_one
+            "cli-max_int+1-absent-output";
         ]
 
 let () = run_test_tt_main suite
