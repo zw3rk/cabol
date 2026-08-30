@@ -453,6 +453,21 @@ let test_stage_rejects_d1_unsafe_paths_before_writes _ = with_temp @@ fun root -
   let deep = make_deep root (64 - root_depth) in
   assert_untouched deep
 
+let test_d1_path_predicate_boundaries _ =
+  let path length = "/" ^ String.make (length - 1) 'a' in
+  assert_bool "4096-byte D1 token rejected"
+    (Runner.d1_compatible_absolute_path (path 4096));
+  assert_bool "4097-byte D1 token accepted"
+    (not (Runner.d1_compatible_absolute_path (path 4097)));
+  assert_bool "relative D1 path accepted"
+    (not (Runner.d1_compatible_absolute_path "relative/path"));
+  assert_bool "dot component accepted"
+    (not (Runner.d1_compatible_absolute_path "/canonical/./path"));
+  assert_bool "parent component accepted"
+    (not (Runner.d1_compatible_absolute_path "/canonical/../path"));
+  assert_bool "canonical absolute path rejected"
+    (Runner.d1_compatible_absolute_path "/canonical/path")
+
 let suite =
   "l4-public-route-runner" >::: [
     "exact authoritative matrix" >:: test_loads_exact_authoritative_matrix;
@@ -468,6 +483,7 @@ let suite =
     >:: test_staged_profile_source_sequence_is_exact;
     "D1-unsafe paths rejected before writes"
     >:: test_stage_rejects_d1_unsafe_paths_before_writes;
+    "D1 path predicate boundaries" >:: test_d1_path_predicate_boundaries;
   ]
 
 let () = run_test_tt_main suite
