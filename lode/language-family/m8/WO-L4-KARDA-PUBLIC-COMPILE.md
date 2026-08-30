@@ -68,7 +68,9 @@ Land one meaningful RED commit before production changes. The retained tests
 must cover:
 
 1. the exact argv above through the installed executable;
-2. valid FC00, FC01, FC03, FC05, and FC06 sources;
+2. every enrolled Karda route: FC00; FC01 claim, port, and refund; FC02;
+   FC03; FC04; FC05; FC06; and FC07. The test must obtain this set from the
+   production route/source authority or fail when that authority changes;
 3. exact pretty, compact, map, fingerprint, and blueprint bytes/properties;
 4. one syntax error, one checked error, and one unsupported owned-lowering
    error with exact code and span;

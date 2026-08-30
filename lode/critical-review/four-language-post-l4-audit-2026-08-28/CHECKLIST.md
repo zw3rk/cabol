@@ -118,9 +118,17 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   preflight for the exact enrolled argv, silent success, five typed outputs,
   one structured invalid diagnostic, exit `2`, and atomic no-artifact failure.
   It currently stops at the first truthful mismatch: installed PasCard rejects
-  `--source` as an unknown flag. Karda's bounded FE work order is
-  `m8/WO-L4-KARDA-PUBLIC-COMPILE.md`; equivalent isolated slices remain for
-  the other three frontends before D1/D2/D3 execution can become green.
+  `--source` as an unknown flag. Direct installed probes confirm that
+  AdaBasic and CardaLog reject the same flag too. The four bounded FE work
+  orders are `m8/WO-L4-{PASCARD,ADABASIC,KARDA,CARDALOG}-PUBLIC-COMPILE.md`.
+  Each now requires every one of its ten enrolled routes, a real same-artifact
+  blueprint, exact native diagnostics, five-file atomic publication, and a
+  clean-archive installed gate. AdaBasic starts after source-truth P0;
+  CardaLog starts after its owned-error/source-truth repair. The controller
+  diagnostic preflight still has two known stale placeholders: CardaLog
+  `CLOG-CHECK` must become the verified native owning code, and Karda
+  `KARD-E0000` must become the native structured parser code. Correct those
+  assertions only with the required explicit approval.
 
 - [ ] **FL-W-1-03 — Bind actual retained bytes and outcomes**
   **Owner:** controller
