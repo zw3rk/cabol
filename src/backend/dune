@@ -13,7 +13,6 @@
   compile
   mock
   cps_builder
-  purpose_gate_names
   purpose_gate
   eval_reference
   residual_c01
@@ -23,9 +22,9 @@
   residual_line_dsl
   source_map_v3_reader
   source_map_v3)
- (private_modules purpose_gate_names)
  ; Seal the operation-parameterized cores in their public facade modules.
- (preprocessor_deps pluc_process_contained_core.ml publication_fs_core.ml)
+ (preprocessor_deps pluc_process_contained_core.ml publication_fs_core.ml
+   purpose_gate_names.ml)
  (preprocess
   (per_module
    ((action
@@ -35,4 +34,12 @@
    ((action
      (bash
       "case '%{input-file}' in *.ml) printf '%s\\n' 'module Publication_fs_core = struct'; cat '%{dep:publication_fs_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
-    publication_fs))))
+    publication_fs)
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Purpose_gate_names = struct'; cat '%{dep:purpose_gate_names.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    purpose_gate)
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Purpose_gate_names = struct'; cat '%{dep:purpose_gate_names.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    residual_sc_fragment))))
