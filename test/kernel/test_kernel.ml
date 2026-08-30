@@ -1686,6 +1686,65 @@ let test_w6_004_vault_datum _ctxt =
       assert_equal ~printer:string_of_int 50 v.min_payout
   | Error e -> assert_failure e
 
+let assert_sc_predicate_error label thunk =
+  try
+    match thunk () with
+    | Error message ->
+        assert_bool (label ^ ": non-empty error") (String.length message > 0)
+    | Ok _ -> assert_failure (label ^ ": malformed Data was accepted")
+  with exn ->
+    assert_failure
+      (Printf.sprintf "%s: raised %s instead of returning Error" label
+         (Printexc.to_string exn))
+
+let test_w6_005_host_width_fail_closed _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let huge = Z.shift_left Z.one 256 in
+  let txinfo_with_valid_range valid_range =
+    let fields = List.init 8 (fun _ -> Constr (Z.zero, [])) in
+    Constr
+      ( Z.zero,
+        replace_data_field fields Cabol_common.Plutus_v3.TxInfo.valid_range
+          valid_range )
+  in
+  let interval lower =
+    Constr (Z.zero, [ lower; Constr (Z.zero, []) ])
+  in
+  let bound extended closure = Constr (Z.zero, [ extended; closure ]) in
+  assert_sc_predicate_error "huge Extended tag" (fun () ->
+      Kernel.Sc_predicates.project_validity_lower
+        (txinfo_with_valid_range
+           (interval
+              (bound (Constr (huge, [ I Z.zero ])) (Constr (Z.one, []))))));
+  assert_sc_predicate_error "huge Closure tag" (fun () ->
+      Kernel.Sc_predicates.project_validity_lower
+        (txinfo_with_valid_range
+           (interval
+              (bound (Constr (Z.one, [ I Z.zero ])) (Constr (huge, []))))));
+  assert_sc_predicate_error "strict max_int lower bound" (fun () ->
+      Kernel.Sc_predicates.project_validity_lower
+        (txinfo_with_valid_range
+           (interval
+              (bound
+                 (Constr (Z.one, [ I (Z.of_int max_int) ]))
+                 (Constr (Z.zero, []))))));
+  let txinfo_fields = List.init 3 (fun _ -> Constr (Z.zero, [])) in
+  let malformed_output =
+    Constr
+      ( Z.zero,
+        [ Constr (Z.zero, [ Constr (huge, [ B (Bytes.of_string "ben") ]) ]);
+          Constr (Z.zero, []) ] )
+  in
+  let txinfo =
+    Constr
+      ( Z.zero,
+        replace_data_field txinfo_fields Cabol_common.Plutus_v3.TxInfo.outputs
+          (DataList [ malformed_output ]) )
+  in
+  let sc = Constr (Z.zero, [ txinfo ]) in
+  assert_sc_predicate_error "huge Credential tag" (fun () ->
+      Kernel.Sc_predicates.value_paid_to ~sc ~address:"ben")
+
 
 let suite =
   "cabol.kernel"
@@ -1783,6 +1842,8 @@ let suite =
          >:: test_w6_003_value_paid_to;
          "W6-004: vault datum project"
          >:: test_w6_004_vault_datum;
+         "W6-005: host-width inputs fail closed"
+         >:: test_w6_005_host_width_fail_closed;
          "S2: Data_project vesting Constr fields"
          >:: test_data_project_vesting_fields;
          "KERN-010 suite skeleton fixture table"
