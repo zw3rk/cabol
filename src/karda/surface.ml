@@ -1311,28 +1311,33 @@ let program_mentions_minting_array (program : Syntax.program) =
       | Syntax.Require_always_accept _ -> false)
     program
 
+let canonical_route_raw (program : Syntax.program) : canonical_route =
+  match Semantic_specialization.classify program with
+  | Some Semantic_specialization.Fc01 -> `Fc01
+  | Some Semantic_specialization.Fc03 -> `Fc03
+  | Some Semantic_specialization.Fc05 -> `Fc05
+  | None ->
+      (* Minting-array ownership before default_schema: mention of
+         minting-only projections (including malformed uses), or full
+         Array_live recognition (check + lower + fuse). Unrelated programs
+         keep the K1B default-schema diagnostic. *)
+      if
+        program_mentions_minting_array program
+        || Array_live.recognises_program program
+      then `Array_live
+      else
+        match Typed.check_program program with
+        | Ok _ -> `Unsupported
+        | Error default_error ->
+            refuse default_error
+
+(** Public classifier. Owned default-schema refusals stay as the legacy
+    [Invalid_argument] string; compile paths use {!canonical_route_raw} so
+    [compile_located] can keep structured [Typed.Refuse]. *)
 let canonical_route (program : Syntax.program) : canonical_route =
-  try
-    match Semantic_specialization.classify program with
-    | Some Semantic_specialization.Fc01 -> `Fc01
-    | Some Semantic_specialization.Fc03 -> `Fc03
-    | Some Semantic_specialization.Fc05 -> `Fc05
-    | None ->
-        (* Minting-array ownership before default_schema: mention of
-           minting-only projections (including malformed uses), or full
-           Array_live recognition (check + lower + fuse). Unrelated programs
-           keep the K1B default-schema diagnostic. *)
-        if
-          program_mentions_minting_array program
-          || Array_live.recognises_program program
-        then `Array_live
-        else
-          match Typed.check_program program with
-          | Ok _ -> `Unsupported
-          | Error default_error ->
-              refuse default_error
-  with Typed.Refuse error ->
-    raise (Invalid_argument (Typed.string_of_error error))
+  try canonical_route_raw program with
+  | Typed.Refuse error ->
+      raise (Invalid_argument (Typed.string_of_error error))
 
 (** A [Diagnostic.loc] for a statement's span, for warnings that point into
     the source the caller compiled. *)
@@ -1538,7 +1543,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
               refuse error
           | _ -> ())
         program;
-      (match canonical_route program with
+      (match canonical_route_raw program with
        | `Fc01 ->
            (match fc01_specialization with
             | None ->
