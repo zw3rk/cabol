@@ -733,6 +733,197 @@ let compile_validity_only_fragment ~filename ~source (rule : Checked.rule)
                ~params:[ "shared_valid_from" ] ~body
                ~error_span:rule.head.span fragment))
 
+(** Live identity bridge: [head_param] -> [middles] -> [context_var] ->
+    [Fragment.term]. [middles] are applied outward-in (head-nearest first). *)
+let live_identity_body ~filename ~head_param ~head_span ~context_var
+    ~context_span ~middles fragment =
+  let head_sp = cps_span ~input_file:filename head_span in
+  let context_sp = cps_span ~input_file:filename context_span in
+  let k_ctx = "cardalog_family_" ^ context_var ^ "_boundary" in
+  match middles with
+  | [] ->
+      Cps_builder.letcont context_sp k_ctx [ context_var ]
+        (Fragment.term fragment)
+        (Cps_builder.cont_app head_sp k_ctx
+           [ Cps_builder.var head_sp head_param ])
+  | [ (m1, s1) ] ->
+      let m1_sp = cps_span ~input_file:filename s1 in
+      let k1 = "cardalog_family_" ^ m1 ^ "_boundary" in
+      Cps_builder.letcont context_sp k_ctx [ context_var ]
+        (Fragment.term fragment)
+        (Cps_builder.letcont m1_sp k1 [ m1 ]
+           (Cps_builder.cont_app context_sp k_ctx
+              [ Cps_builder.var m1_sp m1 ])
+           (Cps_builder.cont_app head_sp k1
+              [ Cps_builder.var head_sp head_param ]))
+  | [ (m1, s1); (m2, s2) ] ->
+      let m1_sp = cps_span ~input_file:filename s1 in
+      let m2_sp = cps_span ~input_file:filename s2 in
+      let k1 = "cardalog_family_" ^ m1 ^ "_boundary" in
+      let k2 = "cardalog_family_" ^ m2 ^ "_boundary" in
+      Cps_builder.letcont context_sp k_ctx [ context_var ]
+        (Fragment.term fragment)
+        (Cps_builder.letcont m2_sp k2 [ m2 ]
+           (Cps_builder.cont_app context_sp k_ctx
+              [ Cps_builder.var m2_sp m2 ])
+           (Cps_builder.letcont m1_sp k1 [ m1 ]
+              (Cps_builder.cont_app m2_sp k2
+                 [ Cps_builder.var m1_sp m1 ])
+              (Cps_builder.cont_app head_sp k1
+                 [ Cps_builder.var head_sp head_param ])))
+  | _ ->
+      Cps_builder.error head_sp
+        "cardalog family live identity: unsupported middle binder count"
+
+let compile_signer_and_validity_fragment ~filename ~source ~seed ~program_name
+    ~head_param ~(rule : Checked.rule) ~(sig_goal : Checked.goal)
+    ~(lower_goal : Checked.goal) ~signer ~deadline
+    ~(cmp_operator_span : Syntax.span) ~reject_signer ~reject_validity
+    ~scope_name =
+  let site = fragment_site ~input_file:filename in
+  let head_pred_span = rule.head.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  let lower_pred_span = lower_goal.atom.source.predicate.span in
+  match Fragment.make_scope scope_name with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "%s scope: %s: %s" head_param (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"tx_signatory"
+          ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
+          ~stable_projection_site:
+            (Some (site "tx_validity_lower" lower_pred_span))
+          ~reject:(head_param ^ ": malformed ScriptContext")
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site head_param head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish -> (
+                match
+                  Fragment.validity_starts_at_or_after_in_context ~context
+                    ~deadline
+                    ~site:(site "validity_comparison" cmp_operator_span)
+                    ~reject:reject_validity ~success:finish
+                with
+                | Error e -> Error e
+                | Ok after_valid ->
+                    Fragment.signer_present_in_context ~context
+                      ~pkh:(Bytes.of_string signer)
+                      ~site:(site "tx_signatory" sig_pred_span)
+                      ~reject:reject_signer ~success:after_valid ()))
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "%s fragment: %s: %s" head_param
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let body =
+            live_identity_body ~filename ~head_param ~head_span:head_pred_span
+              ~context_var:"tx_signatory" ~context_span:sig_pred_span
+              ~middles:
+                [
+                  ("validity_comparison", cmp_operator_span);
+                  ("tx_validity_lower", lower_pred_span);
+                ]
+              fragment
+          in
+          Some
+            (compile_family_fragment ~filename ~source ~seed ~program_name
+               ~params:[ head_param ] ~body ~error_span:rule.head.span
+               fragment))
+
+let compile_signer_validity_fragment ~filename ~source (rule : Checked.rule)
+    ~(sig_goal : Checked.goal) ~(lower_goal : Checked.goal) ~signer ~deadline
+    ~(cmp_operator_span : Syntax.span) =
+  compile_signer_and_validity_fragment ~filename ~source
+    ~seed:"cardalog-family-signer-validity-v1"
+    ~program_name:"CardaLog-family-signer-validity" ~head_param:"fc01_claim"
+    ~rule ~sig_goal ~lower_goal ~signer ~deadline ~cmp_operator_span
+    ~reject_signer:"signer-validity: required signer missing"
+    ~reject_validity:"signer-validity: validity lower before bound"
+    ~scope_name:"cardalog-family-signer-validity"
+
+let compile_fc06_refund_fragment ~filename ~source (rule : Checked.rule)
+    ~(sig_goal : Checked.goal) ~(lower_goal : Checked.goal) ~signer ~deadline
+    ~(cmp_operator_span : Syntax.span) =
+  compile_signer_and_validity_fragment ~filename ~source
+    ~seed:"cardalog-family-fc06-refund-v1"
+    ~program_name:"CardaLog-family-FC06-refund" ~head_param:"fc06_refund" ~rule
+    ~sig_goal ~lower_goal ~signer ~deadline ~cmp_operator_span
+    ~reject_signer:"FC06 refund: seller did not sign"
+    ~reject_validity:"FC06 refund: validity lower before bound"
+    ~scope_name:"cardalog-family-fc06-refund"
+
+let compile_paid_sum_fragment ~filename ~source (rule : Checked.rule)
+    ~(sum_goal : Checked.goal) ~payee ~minimum ~(sum_span : Syntax.span)
+    ~(cmp_operator_span : Syntax.span) =
+  let site = fragment_site ~input_file:filename in
+  let head_pred_span = rule.head.source.predicate.span in
+  let output_pred_span = sum_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-paid-sum" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "paid-sum scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"tx_output"
+          ~decoder_use_site:(site "tx_output_context" output_pred_span)
+          ~stable_projection_site:
+            (Some (site "tx_output_projection" output_pred_span))
+          ~reject:"paid-sum: malformed ScriptContext"
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site "shared_paid_to" head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish ->
+                (* No author-declared walk bound: omit max_outputs. *)
+                Fragment.bounded_value_paid_to_at_least_in_context ~context
+                  ~beneficiary_credential:(Bytes.of_string payee) ~minimum
+                  ?max_outputs:None ~loop_site:(site "sum" sum_span)
+                  ~projection_site:(site "tx_output" output_pred_span)
+                  ~filter_site:(site "tx_output_filter" output_pred_span)
+                  ~sum_site:(site "sum_acc" sum_span)
+                  ~threshold_site:(site "paid_comparison" cmp_operator_span)
+                  ~overflow_site:(site "tx_output_overflow" output_pred_span)
+                  ~reject:"paid-sum: paid amount below minimum"
+                  ~overflow_reject:"paid-sum: output walk exceeded its bound"
+                  ~success:finish)
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "paid-sum fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let body =
+            live_identity_body ~filename ~head_param:"shared_paid_to"
+              ~head_span:head_pred_span ~context_var:"tx_output"
+              ~context_span:output_pred_span
+              ~middles:
+                [
+                  ("paid_comparison", cmp_operator_span); ("sum", sum_span);
+                ]
+              fragment
+          in
+          Some
+            (compile_family_fragment ~filename ~source
+               ~seed:"cardalog-family-paid-sum-v1"
+               ~program_name:"CardaLog-family-paid-sum"
+               ~params:[ "shared_paid_to" ] ~body ~error_span:rule.head.span
+               fragment))
+
 let try_signer_count ~filename ~source (checked : Checked.program) =
   (* Frozen FC03-shaped teaching residual with term flow:
      present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
@@ -1082,7 +1273,7 @@ let try_fc06_claim (checked : Checked.program) =
   | _ -> None
 
 (** FC06 refund — after the deadline + seller signed, typed Horn. *)
-let try_fc06_refund (checked : Checked.program) =
+let try_fc06_refund ~filename ~source (checked : Checked.program) =
   match pkh_atoms (facts checked "seller"), rules checked with
   | [ seller_fact ], [ rule ]
     when residual_program_ok checked rule
@@ -1138,6 +1329,7 @@ let try_fc06_refund (checked : Checked.program) =
                   left = lower_left;
                   operator = Syntax.Greater_equal;
                   right = lower_right;
+                  source = cmp_source;
                   _;
                 } )
             when same_term head_key seller_key
@@ -1151,9 +1343,9 @@ let try_fc06_refund (checked : Checked.program) =
                 when String.equal seller seller_fact -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      Some
-                        (R.compile_residual_sc_legs ~signers:[ seller ]
-                           ~deadline ())
+                      compile_fc06_refund_fragment ~filename ~source rule
+                        ~sig_goal ~lower_goal ~signer:seller ~deadline
+                        ~cmp_operator_span:cmp_source.operator.span
                   | None ->
                       Some
                         (refused_int_out_of_range ~span:cmp_goal.span
@@ -1261,7 +1453,7 @@ let try_custodian_cancel ~filename ~source (checked : Checked.program) =
       | _ -> None)
   | _ -> None
 
-let try_signer_validity (checked : Checked.program) =
+let try_signer_validity ~filename ~source (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
@@ -1308,6 +1500,7 @@ let try_signer_validity (checked : Checked.program) =
                   left = lower_left;
                   operator = Syntax.Greater_equal;
                   right = lower_right;
+                  source = cmp_source;
                   _;
                 } )
             when same_term head_lower lower_key
@@ -1316,9 +1509,9 @@ let try_signer_validity (checked : Checked.program) =
               | Some signer, Some bound -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      Some
-                        (R.compile_residual_sc_legs ~signers:[ signer ]
-                           ~deadline ())
+                      compile_signer_validity_fragment ~filename ~source rule
+                        ~sig_goal ~lower_goal ~signer ~deadline
+                        ~cmp_operator_span:cmp_source.operator.span
                   | None ->
                       Some
                         (refused_int_out_of_range ~span:cmp_goal.span
@@ -1363,7 +1556,7 @@ let try_signer_only ~filename ~source (checked : Checked.program) =
       | _ -> None)
   | _ -> None
 
-let try_paid_sum (checked : Checked.program) =
+let try_paid_sum ~filename ~source (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
@@ -1394,7 +1587,7 @@ let try_paid_sum (checked : Checked.program) =
               nth_arg sum_goal.atom 1,
               cmp_goal.comparison )
           with
-          | ( Some (Checked.Sum { value; result; _ }),
+          | ( Some (Checked.Sum { value; result; span = sum_span; _ }),
               Some payee,
               Some amount_arg,
               Some
@@ -1402,6 +1595,7 @@ let try_paid_sum (checked : Checked.program) =
                   left = paid_left;
                   operator = Syntax.Greater_equal;
                   right = paid_right;
+                  source = cmp_source;
                   _;
                 } )
             when same_term amount_arg value
@@ -1411,8 +1605,9 @@ let try_paid_sum (checked : Checked.program) =
               | Some payee_name, Some amount -> (
                   match int_of_z_finite amount with
                   | Some paid ->
-                      Some
-                        (R.compile_residual_sc_legs ~paid:(payee_name, paid) ())
+                      compile_paid_sum_fragment ~filename ~source rule
+                        ~sum_goal ~payee:payee_name ~minimum:paid ~sum_span
+                        ~cmp_operator_span:cmp_source.operator.span
                   | None ->
                       Some
                         (refused_int_out_of_range ~span:cmp_goal.span
@@ -1521,11 +1716,11 @@ let try_typed_residual ~filename src =
               try_fc05_cancel ~filename ~source:src checked;
               try_custodian_cancel ~filename ~source:src checked;
               try_fc06_claim checked;
-              try_fc06_refund checked;
+              try_fc06_refund ~filename ~source:src checked;
               try_signer_count ~filename ~source:src checked;
-              try_signer_validity checked;
+              try_signer_validity ~filename ~source:src checked;
               try_signer_only ~filename ~source:src checked;
-              try_paid_sum checked;
+              try_paid_sum ~filename ~source:src checked;
               try_validity_only ~filename ~source:src checked;
             ])
 
