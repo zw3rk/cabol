@@ -1257,6 +1257,33 @@ let fc06_invalid_hashlock_source =
    hashlock(\"not-a-valid-sha256-digest\").\n\
    fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
 
+(** Fact carries the portfolio digest; body uses a different valid 64-hex
+    literal. Compiling the fact digest would accept a rule with no witness of
+    that digest. *)
+let fc06_claim_hashlock_body_literal_mismatch_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), \
+hashlock(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"), \
+tx_signatory(Buyer).\n"
+
+(** Body string literal exactly equals the singleton hashlock fact — still a
+    valid declarative witness of the frozen digest. *)
+let fc06_claim_hashlock_body_literal_match_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), \
+hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\"), \
+tx_signatory(Buyer).\n"
+
 let assert_compile_refuses_public source =
   with_temp_source ~prefix:"ox_h11_inv_" source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
@@ -1328,6 +1355,40 @@ let test_fc06_invalid_hashlock_family_diagnostic_e2780 _ =
       assert_family_diagnostic_machine ~line:6 ~column:1 ~end_line:6
         ~end_column:38 ~code:"CLOG-E2780" compile.stderr;
       assert_no_artifacts ~uplc ~map)
+
+let test_fc06_claim_hashlock_body_literal_mismatch_refuses _ =
+  with_temp_source ~prefix:"ox_h11_hl_mm_"
+    fc06_claim_hashlock_body_literal_mismatch_source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let compile =
+        run_cli
+          [ "compile"; path; "--family-diagnostic"; "-o"; uplc; "--source-map" ]
+      in
+      assert_bool "hashlock body mismatch exits nonzero" (compile.status <> 0);
+      assert_equal ~msg:"hashlock body mismatch stdout empty" "" compile.stdout;
+      assert_bool "hashlock body mismatch has no success stamp"
+        (not (contains compile.stdout "stamp="));
+      assert_family_diagnostic_machine ~line:7 ~column:45 ~end_line:7
+        ~end_column:111 ~code:"CLOG-E2782" compile.stderr;
+      assert_no_artifacts ~uplc ~map)
+
+let test_fc06_claim_hashlock_body_literal_match_compiles _ =
+  with_temp_source ~prefix:"ox_h11_hl_eq_"
+    fc06_claim_hashlock_body_literal_match_source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let compile =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_equal ~msg:"hashlock body match compile exit" 0 compile.status;
+      assert_bool "hashlock body match residual stamp"
+        (contains compile.stdout "stamp=" && contains compile.stdout "ok");
+      assert_bool "hashlock body match wrote UPLC" (Sys.file_exists uplc);
+      assert_bool "hashlock body match wrote map" (Sys.file_exists map);
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
 
 (** ---- Fourth-rejection RED characterizations (7575104ad) ---- *)
 
@@ -2366,6 +2427,10 @@ let suite =
          >:: test_auth_eligible_other_keeps_e2815;
          "FC06 invalid hashlock family-diagnostic E2780"
          >:: test_fc06_invalid_hashlock_family_diagnostic_e2780;
+         "FC06 hashlock body literal mismatch refuses"
+         >:: test_fc06_claim_hashlock_body_literal_mismatch_refuses;
+         "FC06 hashlock body literal match compiles"
+         >:: test_fc06_claim_hashlock_body_literal_match_compiles;
          "shipped FC05 cancel compiles"
          >:: test_shipped_fc05_cancel_compiles;
          "comment CLOG code token does not change routing"

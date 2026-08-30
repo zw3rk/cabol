@@ -733,47 +733,43 @@ let compile_validity_only_fragment ~filename ~source (rule : Checked.rule)
                ~params:[ "shared_valid_from" ] ~body
                ~error_span:rule.head.span fragment))
 
-(** Live identity bridge: [head_param] -> [middles] -> [context_var] ->
-    [Fragment.term]. [middles] are applied outward-in (head-nearest first). *)
+(** Live identity bridge: [head_param] -> [middles] (head-nearest first) ->
+    [context_var] -> [Fragment.term]. Every name is a real CPS binder. *)
 let live_identity_body ~filename ~head_param ~head_span ~context_var
     ~context_span ~middles fragment =
-  let head_sp = cps_span ~input_file:filename head_span in
-  let context_sp = cps_span ~input_file:filename context_span in
-  let k_ctx = "cardalog_family_" ^ context_var ^ "_boundary" in
-  match middles with
+  let span_of s = cps_span ~input_file:filename s in
+  let head_sp = span_of head_span in
+  let chain =
+    List.map
+      (fun (name, span) ->
+        (name, span_of span, "cardalog_family_" ^ name ^ "_boundary"))
+      (middles @ [ (context_var, context_span) ])
+  in
+  match chain with
   | [] ->
-      Cps_builder.letcont context_sp k_ctx [ context_var ]
-        (Fragment.term fragment)
-        (Cps_builder.cont_app head_sp k_ctx
-           [ Cps_builder.var head_sp head_param ])
-  | [ (m1, s1) ] ->
-      let m1_sp = cps_span ~input_file:filename s1 in
-      let k1 = "cardalog_family_" ^ m1 ^ "_boundary" in
-      Cps_builder.letcont context_sp k_ctx [ context_var ]
-        (Fragment.term fragment)
-        (Cps_builder.letcont m1_sp k1 [ m1 ]
-           (Cps_builder.cont_app context_sp k_ctx
-              [ Cps_builder.var m1_sp m1 ])
-           (Cps_builder.cont_app head_sp k1
-              [ Cps_builder.var head_sp head_param ]))
-  | [ (m1, s1); (m2, s2) ] ->
-      let m1_sp = cps_span ~input_file:filename s1 in
-      let m2_sp = cps_span ~input_file:filename s2 in
-      let k1 = "cardalog_family_" ^ m1 ^ "_boundary" in
-      let k2 = "cardalog_family_" ^ m2 ^ "_boundary" in
-      Cps_builder.letcont context_sp k_ctx [ context_var ]
-        (Fragment.term fragment)
-        (Cps_builder.letcont m2_sp k2 [ m2 ]
-           (Cps_builder.cont_app context_sp k_ctx
-              [ Cps_builder.var m2_sp m2 ])
-           (Cps_builder.letcont m1_sp k1 [ m1 ]
-              (Cps_builder.cont_app m2_sp k2
-                 [ Cps_builder.var m1_sp m1 ])
-              (Cps_builder.cont_app head_sp k1
-                 [ Cps_builder.var head_sp head_param ])))
-  | _ ->
       Cps_builder.error head_sp
-        "cardalog family live identity: unsupported middle binder count"
+        "cardalog family live identity: empty binder chain"
+  | (_, _, first_k) :: _ ->
+      let rec nest = function
+        | [] ->
+            fun _ ->
+              Cps_builder.error head_sp
+                "cardalog family live identity: empty binder nest"
+        | [ (name, sp, k) ] ->
+            fun rest ->
+              Cps_builder.letcont sp k [ name ] (Fragment.term fragment) rest
+        | (name, sp, k) :: (((_, next_sp, next_k) :: _) as rest_binders) ->
+            let deeper = nest rest_binders in
+            fun outer_rest ->
+              deeper
+                (Cps_builder.letcont sp k [ name ]
+                   (Cps_builder.cont_app next_sp next_k
+                      [ Cps_builder.var sp name ])
+                   outer_rest)
+      in
+      nest chain
+        (Cps_builder.cont_app head_sp first_k
+           [ Cps_builder.var head_sp head_param ])
 
 let compile_signer_and_validity_fragment ~filename ~source ~seed ~program_name
     ~head_param ~(rule : Checked.rule) ~(sig_goal : Checked.goal)
@@ -924,6 +920,162 @@ let compile_paid_sum_fragment ~filename ~source (rule : Checked.rule)
                ~params:[ "shared_paid_to" ] ~body ~error_span:rule.head.span
                fragment))
 
+let compile_fc05_claim_fragment ~filename ~source (rule : Checked.rule)
+    ~(sig_goal : Checked.goal) ~(sum_goal : Checked.goal)
+    ~(lower_goal : Checked.goal) ~beneficiary ~minimum ~deadline
+    ~(sum_span : Syntax.span) ~(paid_cmp_operator_span : Syntax.span)
+    ~(validity_cmp_operator_span : Syntax.span) =
+  let site = fragment_site ~input_file:filename in
+  let head_pred_span = rule.head.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  let output_pred_span = sum_goal.atom.source.predicate.span in
+  let lower_pred_span = lower_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-fc05-claim" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "FC05 claim scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"tx_signatory"
+          ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
+          ~stable_projection_site:
+            (Some (site "tx_validity_lower" lower_pred_span))
+          ~reject:"FC05 claim: malformed ScriptContext"
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site "fc05_claim" head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish -> (
+                match
+                  Fragment.validity_starts_at_or_after_in_context ~context
+                    ~deadline
+                    ~site:
+                      (site "validity_comparison" validity_cmp_operator_span)
+                    ~reject:"FC05 claim: validity lower before bound"
+                    ~success:finish
+                with
+                | Error e -> Error e
+                | Ok after_valid -> (
+                    match
+                      Fragment.bounded_value_paid_to_at_least_in_context
+                        ~context
+                        ~beneficiary_credential:(Bytes.of_string beneficiary)
+                        ~minimum ?max_outputs:None
+                        ~loop_site:(site "sum" sum_span)
+                        ~projection_site:(site "tx_output" output_pred_span)
+                        ~filter_site:
+                          (site "tx_output_filter" output_pred_span)
+                        ~sum_site:(site "sum_acc" sum_span)
+                        ~threshold_site:
+                          (site "paid_comparison" paid_cmp_operator_span)
+                        ~overflow_site:
+                          (site "tx_output_overflow" output_pred_span)
+                        ~reject:"FC05 claim: paid amount below minimum"
+                        ~overflow_reject:
+                          "FC05 claim: output walk exceeded its bound"
+                        ~success:after_valid
+                    with
+                    | Error e -> Error e
+                    | Ok after_paid ->
+                        Fragment.signer_present_in_context ~context
+                          ~pkh:(Bytes.of_string beneficiary)
+                          ~site:(site "tx_signatory" sig_pred_span)
+                          ~reject:"FC05 claim: beneficiary did not sign"
+                          ~success:after_paid ())))
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "FC05 claim fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let body =
+            live_identity_body ~filename ~head_param:"fc05_claim"
+              ~head_span:head_pred_span ~context_var:"tx_signatory"
+              ~context_span:sig_pred_span
+              ~middles:
+                [
+                  ("validity_comparison", validity_cmp_operator_span);
+                  ("tx_validity_lower", lower_pred_span);
+                  ("paid_comparison", paid_cmp_operator_span);
+                  ("sum", sum_span);
+                  ("tx_output", output_pred_span);
+                ]
+              fragment
+          in
+          Some
+            (compile_family_fragment ~filename ~source
+               ~seed:"cardalog-family-fc05-claim-v1"
+               ~program_name:"CardaLog-family-FC05-claim"
+               ~params:[ "fc05_claim" ] ~body ~error_span:rule.head.span
+               fragment))
+
+let compile_fc06_claim_fragment ~filename ~source (rule : Checked.rule)
+    ~(hash_goal : Checked.goal) ~(sig_goal : Checked.goal) ~buyer ~digest =
+  let site = fragment_site ~input_file:filename in
+  let head_pred_span = rule.head.source.predicate.span in
+  let hash_pred_span = hash_goal.atom.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-fc06-claim" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "FC06 claim scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.unit_success ~scope ~site:(site "fc06_claim" head_pred_span)
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "FC06 claim finish: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok finish -> (
+          match
+            Fragment.signer_present ~scope ~context_var:"tx_signatory"
+              ~pkh:(Bytes.of_string buyer)
+              ~site:(site "tx_signatory" sig_pred_span)
+              ~reject:"FC06 claim: buyer did not sign" ~success:finish
+          with
+          | Error e ->
+              Some
+                (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+                   (Printf.sprintf "FC06 claim signer: %s: %s"
+                      (Fragment.error_code e) (Fragment.error_message e)))
+          | Ok after_signer -> (
+              match
+                Fragment.redeemer_hash_is ~scope ~context_var:"tx_signatory"
+                  ~digest
+                  ~site:(site "hashlock" hash_pred_span)
+                  ~reject:"FC06 claim: redeemer hashlock mismatch"
+                  ~success:after_signer
+              with
+              | Error e ->
+                  Some
+                    (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+                       (Printf.sprintf "FC06 claim hashlock: %s: %s"
+                          (Fragment.error_code e) (Fragment.error_message e)))
+              | Ok fragment ->
+                  let body =
+                    live_identity_body ~filename ~head_param:"fc06_claim"
+                      ~head_span:head_pred_span ~context_var:"tx_signatory"
+                      ~context_span:sig_pred_span
+                      ~middles:[ ("hashlock", hash_pred_span) ]
+                      fragment
+                  in
+                  Some
+                    (compile_family_fragment ~filename ~source
+                       ~seed:"cardalog-family-fc06-claim-v1"
+                       ~program_name:"CardaLog-family-FC06-claim"
+                       ~params:[ "fc06_claim" ] ~body
+                       ~error_span:rule.head.span fragment))))
+
 let try_signer_count ~filename ~source (checked : Checked.program) =
   (* Frozen FC03-shaped teaching residual with term flow:
      present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
@@ -1051,7 +1203,7 @@ let try_signer_count ~filename ~source (checked : Checked.program) =
             | _ -> None)
         | _ -> None)
 
-let try_fc05_claim (checked : Checked.program) =
+let try_fc05_claim ~filename ~source (checked : Checked.program) =
   match pkh_atoms (facts checked "beneficiary"), rules checked with
   | [ ben_fact ], [ rule ]
     when residual_program_ok checked rule
@@ -1114,7 +1266,7 @@ let try_fc05_claim (checked : Checked.program) =
           with
           | ( Some ben_key,
               Some sig_key,
-              Some (Checked.Sum { value; result; _ }),
+              Some (Checked.Sum { value; result; span = sum_span; _ }),
               Some out_payee,
               Some out_amount,
               Some
@@ -1122,6 +1274,7 @@ let try_fc05_claim (checked : Checked.program) =
                   left = paid_left;
                   operator = Syntax.Greater_equal;
                   right = paid_right;
+                  source = paid_cmp_source;
                   _;
                 },
               Some lower_key,
@@ -1130,6 +1283,7 @@ let try_fc05_claim (checked : Checked.program) =
                   left = lower_left;
                   operator = Syntax.Greater_equal;
                   right = lower_right;
+                  source = validity_cmp_source;
                   _;
                 } )
             when same_term ben_key sig_key
@@ -1148,9 +1302,12 @@ let try_fc05_claim (checked : Checked.program) =
                 when String.equal ben ben_fact -> (
                   match int_of_z_finite bound, int_of_z_finite paid_amt with
                   | Some deadline, Some paid ->
-                      Some
-                        (R.compile_residual_sc_legs ~signers:[ ben ] ~deadline
-                           ~paid:(ben, paid) ())
+                      compile_fc05_claim_fragment ~filename ~source rule
+                        ~sig_goal ~sum_goal ~lower_goal ~beneficiary:ben
+                        ~minimum:paid ~deadline ~sum_span
+                        ~paid_cmp_operator_span:paid_cmp_source.operator.span
+                        ~validity_cmp_operator_span:
+                          validity_cmp_source.operator.span
                   | None, _ ->
                       Some
                         (refused_int_out_of_range ~span:lower_cmp.span
@@ -1168,7 +1325,7 @@ let try_fc05_claim (checked : Checked.program) =
     frozen sha256 digest; the residual recomputes sha256 over the live
     redeemer bytes on chain (W10-D004), so supplying the digest itself as the
     preimage rejects. *)
-let try_fc06_claim (checked : Checked.program) =
+let try_fc06_claim ~filename ~source (checked : Checked.program) =
   match
     ( pkh_atoms (facts checked "buyer"),
       string_literals (facts checked "hashlock"),
@@ -1218,55 +1375,50 @@ let try_fc06_claim (checked : Checked.program) =
               sole_arg hash_goal.atom,
               sole_arg sig_goal.atom )
           with
-          | Some buyer_key, Some _digest_var, Some sig_key
+          | Some buyer_key, Some digest_arg, Some sig_key
             when same_term head_key buyer_key && same_term head_key sig_key -> (
               match resolve_key ~fact_pred:"buyer" checked head_key with
               | Some buyer when String.equal buyer buyer_fact -> (
-                  let is_hex c =
-                    (c >= '0' && c <= '9')
-                    || (c >= 'a' && c <= 'f')
-                    || (c >= 'A' && c <= 'F')
+                  (* Body hashlock argument must witness the fact digest: a
+                     Variable is fine; a String_literal must equal digest_hex.
+                     A mismatched literal is a final located refusal so the
+                     fact digest cannot be laundered into an unwitnessed rule. *)
+                  let body_witness_ok =
+                    match term_id digest_arg with
+                    | Some (Tid_var _) -> Ok ()
+                    | Some (Tid_string body_hex)
+                      when String.equal body_hex digest_hex ->
+                        Ok ()
+                    | Some (Tid_string _) ->
+                        Error
+                          (refused ~code:"CLOG-E2782" ~span:digest_arg.span
+                             "FC06 claim port: hashlock body literal must \
+                              equal the singleton hashlock fact digest")
+                    | _ ->
+                        Error
+                          (refused ~code:"CLOG-E2782" ~span:digest_arg.span
+                             "FC06 claim port: hashlock body argument must be \
+                              a variable or the fact digest string literal")
                   in
-                  let hex_digit c =
-                    match c with
-                    | '0' .. '9' -> Some (Char.code c - Char.code '0')
-                    | 'a' .. 'f' -> Some (Char.code c - Char.code 'a' + 10)
-                    | 'A' .. 'F' -> Some (Char.code c - Char.code 'A' + 10)
-                    | _ -> None
-                  in
-                  let decode digest =
-                    let n = String.length digest in
-                    if n <> 64 then None
-                    else if not (String.for_all is_hex digest) then None
-                    else
-                      try
-                        Some
-                          (Bytes.init (n / 2) (fun i ->
-                               let high =
-                                 Option.get (hex_digit digest.[2 * i])
-                               in
-                               let low =
-                                 Option.get (hex_digit digest.[2 * i + 1])
-                               in
-                               Char.chr ((high * 16) + low)))
-                      with _ -> None
-                  in
-                  match decode digest_hex with
-                  | Some digest ->
-                      Some
-                        (R.compile_redeemer_legs
-                           ~scope_name:"cardalog-fc06-claim"
-                           ~accept_site:"fc06-accept" ~signer_site:"fc06-signer"
-                           ~digest_site:"fc06-hashlock" ~digest
-                           ~signers:[ buyer ] ())
-                  | None ->
-                      Some
-                        (refused ~code:"CLOG-E2780" ~span:digest_span
-                           (Printf.sprintf
-                              "FC06 claim port: the hashlock fact must be a \
-                               sha256 digest of 64 hex characters (32 bytes), \
-                               found %S"
-                              (String.escaped digest_hex))))
+                  match body_witness_ok with
+                  | Error outcome -> Some outcome
+                  | Ok () -> (
+                      let invalid_fact () =
+                        refused ~code:"CLOG-E2780" ~span:digest_span
+                          (Printf.sprintf
+                             "FC06 claim port: the hashlock fact must be a \
+                              sha256 digest of 64 hex characters (32 bytes), \
+                              found %S"
+                             (String.escaped digest_hex))
+                      in
+                      if String.length digest_hex <> 64 then
+                        Some (invalid_fact ())
+                      else
+                        match Dsl.decode_hex digest_hex with
+                        | Some digest when Bytes.length digest = 32 ->
+                            compile_fc06_claim_fragment ~filename ~source rule
+                              ~hash_goal ~sig_goal ~buyer ~digest
+                        | _ -> Some (invalid_fact ())))
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -1712,10 +1864,10 @@ let try_typed_residual ~filename src =
               try_bounded ~filename src;
               Fc05_dispatch_family.try_compile ~filename ~source:src checked;
               Fc06_dispatch_family.try_compile ~filename ~source:src checked;
-              try_fc05_claim checked;
+              try_fc05_claim ~filename ~source:src checked;
               try_fc05_cancel ~filename ~source:src checked;
               try_custodian_cancel ~filename ~source:src checked;
-              try_fc06_claim checked;
+              try_fc06_claim ~filename ~source:src checked;
               try_fc06_refund ~filename ~source:src checked;
               try_signer_count ~filename ~source:src checked;
               try_signer_validity ~filename ~source:src checked;
