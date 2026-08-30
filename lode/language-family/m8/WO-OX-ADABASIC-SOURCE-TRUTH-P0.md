@@ -266,6 +266,32 @@ size-pin failures in `test_a4f_fc01_vesting.ml` and
 `test_a4e_signer_envelope.ml` reproduce at the pre-candidate base and require
 a separate approved correction or an explicit gate waiver.
 
+### Candidate continuation at `d1c16222c` (2026-08-30)
+
+The three non-approval corrections are now implemented in isolated commits:
+
+- `b0b360476` adds RED coverage for the MAX-8 ninth signer and the E2401
+  REQUIRE-then-REJECT primary span.
+- `b9ea29ba4` carries the checked signer-list maximum into the residual walk
+  and makes the first unsupported statement own E2401. The focused suite is
+  20/20.
+- `d1c16222c` makes the source-truth, purpose-overflow, and generic atomic
+  suites depend on and locate the real CLI through the Dune build graph. From
+  an empty `git archive`, those suites pass 20/20, 23/23, and 7/7; the CLI is
+  built in that archive.
+
+The candidate remains unmergeable pending cleared review and explicit test
+approval. `make test-adabasic` has only the two pre-candidate source-map pin
+failures: A4f `2651→2624`, A4e A4c `3083→3057`, and A4e A4d `7499→7444`.
+`make test-family-portfolio` has only the two expected
+`shared_always_accept` failures: the AdaBasic-only stem is missing in the
+other languages and an always-accept vector comparison is vacuous. The
+recommended repair is to rename it to a non-`shared_` stem and update its
+AdaBasic references, not weaken the portfolio or add vacuous peers. The six
+existing expectation-file migrations listed above also still need explicit
+approval. Examples, native identity 4/4, installed client 1/1, `@install`,
+diff check, ACL scan, and trailer scan pass.
+
 ## Non-goals
 
 - OX-F04 command-namespace retirement
