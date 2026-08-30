@@ -381,3 +381,14 @@
      %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas}
      (setenv OUNIT_RUNNER sequential
       (run %{test}))))))
+
+; External client linked only against @install lib/cabol/adabasic.
+(test
+ (name test_installed_source_truth_client)
+ (modules test_installed_source_truth_client)
+ (libraries unix ounit2)
+ (deps (package cabol))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
