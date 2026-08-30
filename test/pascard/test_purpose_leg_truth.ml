@@ -453,6 +453,41 @@ let test_datum_shortcut_keeps_both_legs _ =
   assert_fail ~label:"datum signer leg load-bearing" arts bad_signer;
   assert_fail ~label:"datum validity leg load-bearing" arts bad_time
 
+(* Unknown Signer_datum field must not compile as the beneficiary shortcut. *)
+let datum_unknown_signer_source =
+  {|program DatumUnknownSigner;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(Datum.custodian);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.|}
+
+(* Line 4: "  require Context.Tx.SignedBy(Datum.custodian);"
+   len=45 → columns 3..45 inclusive, exclusive end 46. *)
+let test_datum_unknown_signer_field_e022 _ =
+  assert_exact_unsupported ~label:"unknown Datum signer field"
+    ~line:4 ~col_start:3 ~col_end:46 datum_unknown_signer_source
+
+(* Extra duplicate Validity_datum must not collapse into one Datum_bound. *)
+let datum_duplicate_validity_source =
+  {|program DatumDupValidity;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.|}
+
+(* Line 6: second "  require Context.Validity.StartsAtOrAfter(Datum.deadline);"
+   len=58 → columns 3..58 inclusive, exclusive end 59. *)
+let test_datum_duplicate_validity_e022 _ =
+  assert_exact_unsupported ~label:"duplicate Datum.deadline validity"
+    ~line:6 ~col_start:3 ~col_end:59 datum_duplicate_validity_source
+
 (* —— 9. Deliberate unsupported: literal StartsAfter (FC06-only) —— *)
 
 let starts_after_literal_source =
@@ -500,6 +535,10 @@ let suite =
          >:: test_mixed_legs_preserve_all;
          "datum shortcut keeps both legs"
          >:: test_datum_shortcut_keeps_both_legs;
+         "unknown Datum signer field is exact E022"
+         >:: test_datum_unknown_signer_field_e022;
+         "duplicate Datum.deadline validity is exact E022"
+         >:: test_datum_duplicate_validity_e022;
          "StartsAfter literal is exact unsupported E022"
          >:: test_starts_after_literal_unsupported;
          "accept must be terminal" >:: test_accept_not_followed_by_require;
