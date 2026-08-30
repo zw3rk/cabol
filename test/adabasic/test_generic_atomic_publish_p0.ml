@@ -306,6 +306,35 @@ let test_successful_accept_publishes_atomically _ =
         (includes stdout "uplc_text length:" && includes stdout " ok\n");
       assert_no_install_debris directory)
 
+(* —— 6. -o SOURCE/child (ENOTDIR via file-as-directory) must not fatal ——
+   Probe: compile SRC -o SRC/child --source-map. [Unix.stat] on the child path
+   raises ENOTDIR when SRC is a regular file. Preflight must return a Result
+   error (exit 1), not an uncaught exception (exit 2). *)
+
+let test_output_under_source_file_refused _ =
+  with_directory (fun directory ->
+      let source = path directory "accept.abas" in
+      let output = Filename.concat source "child" in
+      write_bytes source accept_source;
+      let before = read_bytes source in
+      let code, stdout, stderr = run_cli (compile_to ~source ~output) in
+      assert_equal ~msg:"SOURCE/child output exits 1 (not fatal 2)"
+        ~printer:string_of_int 1 code;
+      assert_equal ~msg:"stdout exactly empty" ~printer:(fun s -> String.escaped s)
+        "" stdout;
+      assert_bool "stderr is a controlled adabasic compile error"
+        (includes stderr "adabasic compile:"
+        && (not (includes stderr "Fatal error")));
+      assert_bool "stderr names a path/stat failure"
+        (includes stderr "stat" || includes stderr "Not a directory"
+        || includes stderr "not a directory");
+      assert_equal ~msg:"source byte-identical" ~printer:(fun s -> s) before
+        (read_bytes source);
+      assert_bool "no child artifact created" (not (Sys.file_exists output));
+      assert_bool "no child.map created"
+        (not (Sys.file_exists (output ^ ".map")));
+      assert_no_install_debris directory)
+
 let suite =
   "ox-generic-atomic-publish-p0"
   >::: [
@@ -320,6 +349,8 @@ let suite =
          >:: test_hostile_reject_preserves_sentinels;
          "successful ACCEPT publishes UPLC+map then summary"
          >:: test_successful_accept_publishes_atomically;
+         "-o SOURCE/child (ENOTDIR) refused without fatal or writes"
+         >:: test_output_under_source_file_refused;
        ]
 
 let () = run_test_tt_main suite
