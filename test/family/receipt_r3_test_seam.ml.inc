@@ -377,6 +377,12 @@ let accepted_for_authority (spec : Family_production_registry_internal.spec)
        ^ ": synthetic R2 authority rejected: "
        ^ R2.string_of_error_code (R2.error_code error))
 
+let replace_receipt_authority authority (receipt : R2.r2_accepted) =
+  { R2.r2_authority = authority;
+    r2_candidate = receipt.r2_candidate;
+    r2_group_sha256 =
+      R2.accepted_group_digest authority receipt.r2_candidate }
+
 let vectors_for_receipt spec receipt =
   frozen_vectors_for_spec spec
   |> List.map (fun row ->
@@ -535,10 +541,12 @@ let test_complete_set_requires_exact_enrolled_route_authority _ =
     (Identity.equal
        (Route_authority.identity exact)
        (Route_authority.identity cloned));
-  let expect_unfrozen label authority =
+  let expect_unfrozen ?(replace_after_r2 = false) label authority =
+    let generation = generation ("r3-authority-mismatch-" ^ label) in
     let receipt =
-      accepted_for_authority spec authority
-        (generation ("r3-authority-mismatch-" ^ label))
+      if replace_after_r2 then
+        accepted_for_spec spec generation |> replace_receipt_authority authority
+      else accepted_for_authority spec authority generation
     in
     let vectors = vectors_for_receipt spec receipt in
     expect_r3_error R3.Cardinality_unfrozen
@@ -546,7 +554,10 @@ let test_complete_set_requires_exact_enrolled_route_authority _ =
   in
   expect_unfrozen "template-profile-digest"
     (authority (production_shape_profile ~mutate_template:true spec));
-  expect_unfrozen "operation"
+  (* R2 itself correctly refuses a non-compile operation. Replace the
+     authority only inside this non-installed seam to prove that R3 also
+     checks the operation if handed a forged accepted receipt. *)
+  expect_unfrozen ~replace_after_r2:true "operation"
     (authority (production_shape_profile ~operation:"check" spec));
   expect_unfrozen "specialization"
     (authority

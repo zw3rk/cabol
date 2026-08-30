@@ -195,7 +195,7 @@ let test_d3_input_v1_fact_root_golden _ =
   let receipt, vectors, complete = complete_r3 "fc01" in
   let accepted = ok_d3_input receipt complete (r4_facts vectors) in
   assert_equal ~printer:Fun.id
-    "8d9c4b8b424f4e80200b1943e403d17858f6a636d435fbc0e7bdfbe3700108db"
+    "186ef488c04065e684ad29b085a25712e73e69f3cfc6bcec7cfa5099a9108a50"
     (Sha256_hex.to_string (D3_input.Accepted.fact_root accepted))
 
 let test_stable_d3_input_error_codes _ =

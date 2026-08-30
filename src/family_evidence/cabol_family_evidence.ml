@@ -2376,16 +2376,16 @@ module Retained_vector_r3_internal = struct
   (* R3-FROZEN-VECTORS-GENERATED-END *)
 
   let registered_spec identity =
-    Family_production_registry_internal.specs
-    |> List.find_opt
-         (fun (spec : Family_production_registry_internal.spec) ->
-           Language_id.to_string (Identity.language_id identity)
-             = spec.language_id
-           && Language_version.to_string (Identity.language_version identity)
-              = spec.language_version
-           && Cell_id.to_string (Identity.cell_id identity) = spec.cell
-           && Route_profile_id.to_string (Identity.route_profile_id identity)
-              = Family_production_registry_internal.route_id spec)
+    let profile_id = Identity.route_profile_id identity in
+    match Route_authority.lookup profile_id with
+    | Some authority
+      when Identity.equal identity (Route_authority.identity authority) ->
+        Family_production_registry_internal.specs
+        |> List.find_opt
+             (fun (spec : Family_production_registry_internal.spec) ->
+               Route_profile_id.to_string profile_id
+               = Family_production_registry_internal.route_id spec)
+    | Some _ | None -> None
 
   let required_vectors identity =
     if Cell_id.to_string (Identity.cell_id identity) = "native-showcase" then
@@ -2435,31 +2435,30 @@ module Retained_vector_r3_internal = struct
       let identity =
         Route_authority.identity (R2.Accepted.authority receipt)
       in
-      match required_vectors identity with
-      | None ->
-          r3_error Cardinality_unfrozen
-            "this cell has no frozen exact runtime-vector cardinality"
-      | Some required ->
-          let required_purpose_matches =
-            match required_purpose (Identity.cell_id identity) with
-            | None -> true
-            | Some expected ->
-                Purpose.equal expected (Identity.purpose identity)
-          in
-          if not required_purpose_matches then
-            let expected =
-              required_purpose (Identity.cell_id identity)
-              |> Option.map Purpose.to_string
-              |> Option.value ~default:"the registered"
-            in
-            r3_error Purpose_mismatch
-              ("the frozen common vector set requires " ^ expected
-             ^ " purpose")
-          else if
-            not
-              (Array.for_all
-                 (fun vector -> same_receipt receipt vector.vector_receipt)
-                 vectors)
+      let required_purpose_matches =
+        match required_purpose (Identity.cell_id identity) with
+        | None -> true
+        | Some expected -> Purpose.equal expected (Identity.purpose identity)
+      in
+      if not required_purpose_matches then
+        let expected =
+          required_purpose (Identity.cell_id identity)
+          |> Option.map Purpose.to_string
+          |> Option.value ~default:"the registered"
+        in
+        r3_error Purpose_mismatch
+          ("the frozen common vector set requires " ^ expected ^ " purpose")
+      else
+        match required_vectors identity with
+        | None ->
+            r3_error Cardinality_unfrozen
+              "this route identity has no frozen exact runtime-vector authority"
+        | Some required ->
+            if
+              not
+                (Array.for_all
+                   (fun vector -> same_receipt receipt vector.vector_receipt)
+                   vectors)
           then
             r3_error Receipt_mismatch
               "every vector must refer to this exact accepted R2 receipt"
