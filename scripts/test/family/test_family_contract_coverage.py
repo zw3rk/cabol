@@ -481,6 +481,27 @@ class CensusTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-OWNERSHIP"):
             law.check_implementation_source_topology(orphan, src)
 
+    def test_fc06_requires_one_combined_action_dispatch_source(self):
+        """Split claim/refund showcases cannot replace the frozen FC06 port."""
+        manifest = law.load_manifest()
+        bound = law.implementation_bindings(manifest)
+        for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+            with self.subTest(language=language):
+                bindings = bound[("FC06", language, "htlc-hashlock")]
+                dispatch = [binding for binding in bindings
+                            if binding["role"] == "action-dispatch"]
+                self.assertEqual(len(dispatch), 1)
+                self.assertIn(Path(dispatch[0]["path"]).stem,
+                              law.FC06_DISPATCH_STEMS)
+                self.assertIsNone(
+                    law.required_topology_blocker("FC06", bindings))
+
+                split_only = [binding for binding in bindings
+                              if binding["role"] != "action-dispatch"]
+                self.assertEqual(
+                    law.required_topology_blocker("FC06", split_only),
+                    "frozen FC06 action-dispatch source missing")
+
     def test_frozen_topology_roles_cap_promotion(self):
         manifest = law.load_manifest()
         bound = law.implementation_bindings(manifest)
