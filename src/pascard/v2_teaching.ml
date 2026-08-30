@@ -100,6 +100,32 @@ let span_of_statement = function
   | P.V2_require (_, span) -> span
   | P.V2_case { span; _ } -> span
 
+let first_statement_after_accept stmts =
+  let rec go = function
+    | [] -> None
+    | P.V2_accept _ :: next :: _ -> Some next
+    | _ :: rest -> go rest
+  in
+  go stmts
+
+let rec find_nonterminal_accept stmts =
+  match first_statement_after_accept stmts with
+  | Some stmt -> Some stmt
+  | None ->
+      List.find_map
+        (function
+          | P.V2_case { arms; default; _ } -> (
+              match
+                List.find_map
+                  (fun (arm : P.v2_case_arm) ->
+                    find_nonterminal_accept arm.P.body)
+                  arms
+              with
+              | Some _ as hit -> hit
+              | None -> find_nonterminal_accept default)
+          | P.V2_accept _ | P.V2_require _ -> None)
+        stmts
+
 let leg_of_predicate = function
   | P.V2_signed_by { signer = P.Bytes_lit (s, _); _ } -> Ok (Signer s)
   | P.V2_signed_by { signer = P.Bytes_datum field; _ } ->
@@ -134,25 +160,30 @@ let leg_of_predicate = function
 
 let extract_legs (body : P.v2_statement list) :
     (located_leg list, extract_error) result =
-  let rec go acc = function
-    | [] -> Error (Message "v2 teaching program must end with accept")
-    | [ P.V2_accept _ ] -> Ok (List.rev acc)
-    | P.V2_require (pred, span) :: rest -> (
-        match leg_of_predicate pred with
-        | Error (Unsupported _) ->
-            (* Prefer the full checked require span over a narrower
-               predicate-internal span so E022 points at the source leg. *)
-            Error (Unsupported span)
-        | Error (Message _ as err) | Error (Located_message _ as err) ->
-            Error err
-        | Ok leg -> go ({ leg; span } :: acc) rest)
-    | P.V2_accept _ :: next :: _ ->
-        Error
-          (Located_message
-             ("accept must be the final statement", span_of_statement next))
-    | P.V2_case { span; _ } :: _ -> Error (Unsupported span)
-  in
-  go [] body
+  match find_nonterminal_accept body with
+  | Some stmt ->
+      Error
+        (Located_message
+           ("accept must be the final statement", span_of_statement stmt))
+  | None ->
+      let rec go acc = function
+        | [] -> Error (Message "v2 teaching program must end with accept")
+        | [ P.V2_accept _ ] -> Ok (List.rev acc)
+        | P.V2_require (pred, span) :: rest -> (
+            match leg_of_predicate pred with
+            | Error (Unsupported _) ->
+                (* Prefer the full checked require span over a narrower
+                   predicate-internal span so E022 points at the source leg. *)
+                Error (Unsupported span)
+            | Error (Message _ as err) | Error (Located_message _ as err) ->
+                Error err
+            | Ok leg -> go ({ leg; span } :: acc) rest)
+        | P.V2_case { span; _ } :: _ -> Error (Unsupported span)
+        | P.V2_accept _ :: _ :: _ ->
+            (* Unreachable: find_nonterminal_accept already refused. *)
+            Error (Message "accept must be the final statement")
+      in
+      go [] body
 
 let guard_of_purpose = function
   | Cabol_kernel.Script_context.Minting -> F.Guard_minting
