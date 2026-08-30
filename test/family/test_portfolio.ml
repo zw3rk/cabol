@@ -1276,13 +1276,16 @@ let test_family_cells_share_one_backend_artifact _ =
             differing := contract :: !differing
       | [] -> ())
     cells;
-  (* Observed: after lang-hex binder normalisation, only FC00 matches across
-     the four FEs; FC01-FC07 differ. Differing bytes do not by themselves prove
-     independent lowerings — only that the emitted UPLC text is not identical
-     across languages for those cells. *)
+  (* Observed: after lang-hex binder normalisation, FC00-FC07 all differ across
+     the four FEs. FC00 joined this census when PasCard started lowering its
+     source-declared Spending purpose through its own collision-safe gate.
+     Differing bytes do not by themselves prove independent lowerings — only
+     that the emitted UPLC text is not identical across languages for those
+     cells. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC01-vesting"; "FC02-hello-owner"; "FC03-multisig-threshold";
+    [ "FC00-always-accept"; "FC01-vesting"; "FC02-hello-owner";
+      "FC03-multisig-threshold";
       "FC04-nft-mint-one-shot"; "FC05-vault-claim-cancel"; "FC06-htlc-hashlock";
       "FC07-gift-simple" ]
     (List.sort compare !differing)
