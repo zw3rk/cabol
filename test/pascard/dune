@@ -149,10 +149,12 @@
  (name test_purpose_leg_truth)
  (modules test_purpose_leg_truth)
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc str ounit2 unix)
+ (deps ../../src/pascard/pascard_main.exe)
  (package cabol)
  (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
+  (setenv PASCARD_PURPOSE_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
 
 ; External clients linked only against @install lib/cabol/pascard.
 (test

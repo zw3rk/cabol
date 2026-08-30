@@ -522,22 +522,106 @@ let test_starts_after_literal_unsupported _ =
   assert_exact_unsupported ~label:"StartsAfter literal"
     ~line:4 ~col_start:3 ~col_end:46 starts_after_literal_source
 
-(* —— 10. Accept must be terminal —— *)
+(* —— 10. Accept must be terminal (located E012, not E022) —— *)
 
-let test_accept_not_followed_by_require _ =
-  let src =
-    {|program AfterAccept;
+let accept_not_terminal_code = "PASC-P5-E012"
+
+let accept_not_terminal_message = "accept must be the final statement"
+
+let after_accept_source =
+  {|program AfterAccept;
 params Context
 begin
   accept
   require Context.Tx.SignedBy(alice);
 end.|}
-  in
-  let out = compile src in
-  assert_equal ~msg:"after-accept: no artifacts" None
+
+(* Line 5: "  require Context.Tx.SignedBy(alice);"
+   len=37 → columns 3..37 inclusive, exclusive end 38. *)
+let assert_located_accept_not_terminal ~label ~via out =
+  assert_equal ~msg:(label ^ ": artifacts=None (" ^ via ^ ")") None
     out.Cabol_backend.Compile.artifacts;
-  assert_bool "after-accept: has error"
-    (Diag.has_error out.Cabol_backend.Compile.diagnostics)
+  let errors =
+    List.filter
+      (fun d -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one error (" ^ via ^ ")") 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code (" ^ via ^ ")") accept_not_terminal_code
+    d.Diag.code;
+  assert_bool (label ^ ": not E022 (" ^ via ^ ")")
+    (d.Diag.code <> unsupported_code);
+  assert_equal ~msg:(label ^ ": message (" ^ via ^ ")")
+    accept_not_terminal_message d.Diag.message;
+  match d.Diag.primary with
+  | None -> assert_failure (label ^ ": missing primary span (" ^ via ^ ")")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": start line (" ^ via ^ ")") 5
+        loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": end line (" ^ via ^ ")") 5 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": start column (" ^ via ^ ")") 3
+        loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": end column (" ^ via ^ ")") 38
+        loc.Diag.col_end
+
+let read_bin path =
+  let ic = open_in_bin path in
+  let len = in_channel_length ic in
+  let data = really_input_string ic len in
+  close_in ic;
+  data
+
+let write_bin path data =
+  let oc = open_out_bin path in
+  output_string oc data;
+  close_out oc
+
+let pascard_cli () =
+  match Sys.getenv_opt "PASCARD_PURPOSE_CLI" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      let root = Filename.dirname (Filename.dirname (Sys.getcwd ())) in
+      let candidate =
+        Filename.concat root "_build/default/src/pascard/pascard_main.exe"
+      in
+      if Sys.file_exists candidate then candidate
+      else "_build/default/src/pascard/pascard_main.exe"
+
+let test_accept_not_followed_by_require _ =
+  let dir = Filename.temp_dir "purpose_after_accept_" "" in
+  let src_path = Filename.concat dir "AfterAccept.pascard" in
+  let uplc = Filename.concat dir "out.uplc" in
+  let map = uplc ^ ".map" in
+  let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
+  let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
+  write_bin src_path after_accept_source;
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  let file_out =
+    Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path
+  in
+  assert_located_accept_not_terminal ~label:"after-accept file"
+    ~via:"compile_file" file_out;
+  assert_equal ~msg:"after-accept file: uplc sentinel" sentinel_uplc
+    (read_bin uplc);
+  assert_equal ~msg:"after-accept file: map sentinel" sentinel_map
+    (read_bin map);
+  (* Reset sentinels before CLI so a partial write is observable. *)
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  let cli = pascard_cli () in
+  skip_if (not (Sys.file_exists cli)) "pascard_main.exe not built";
+  let cmd =
+    Printf.sprintf "%s compile %s -o %s --source-map >/dev/null 2>&1"
+      (Filename.quote cli) (Filename.quote src_path) (Filename.quote uplc)
+  in
+  let status = Sys.command cmd in
+  assert_bool "after-accept CLI: non-zero exit" (status <> 0);
+  assert_equal ~msg:"after-accept CLI: uplc sentinel" sentinel_uplc
+    (read_bin uplc);
+  assert_equal ~msg:"after-accept CLI: map sentinel" sentinel_map (read_bin map)
 
 let suite =
   "pascard-purpose-leg-truth"
@@ -561,7 +645,8 @@ let suite =
          >:: test_datum_unknown_validity_field_e022;
          "StartsAfter literal is exact unsupported E022"
          >:: test_starts_after_literal_unsupported;
-         "accept must be terminal" >:: test_accept_not_followed_by_require;
+         "accept-not-terminal is located E012 with file/CLI atomicity"
+         >:: test_accept_not_followed_by_require;
        ]
 
 let () = run_test_tt_main suite
