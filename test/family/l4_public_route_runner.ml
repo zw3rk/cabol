@@ -402,3 +402,242 @@ let load_file ~repo_root path =
     load_bytes ~repo_root raw
   with Sys_error message ->
     Error { code = "coverage-read"; location = "$coverage"; message }
+
+type staged = {
+  staged_manifest_path : string;
+  staged_artifact_parent : string;
+}
+
+module Staged = struct
+  type t = staged
+  let manifest_path value = value.staged_manifest_path
+  let artifact_parent value = value.staged_artifact_parent
+end
+
+let stage_error code message =
+  reject code "$workspace" message
+
+let valid_utf8 value =
+  let length = String.length value in
+  let continuation index =
+    index < length && Char.code value.[index] land 0xc0 = 0x80
+  in
+  let rec loop index =
+    if index = length then true
+    else
+      let byte = Char.code value.[index] in
+      if byte < 0x80 then loop (index + 1)
+      else if byte >= 0xc2 && byte <= 0xdf && continuation (index + 1) then
+        loop (index + 2)
+      else if byte = 0xe0 && index + 2 < length
+              && Char.code value.[index + 1] >= 0xa0
+              && Char.code value.[index + 1] <= 0xbf
+              && continuation (index + 2) then
+        loop (index + 3)
+      else if byte >= 0xe1 && byte <= 0xec && index + 2 < length
+              && continuation (index + 1) && continuation (index + 2) then
+        loop (index + 3)
+      else if byte = 0xed && index + 2 < length
+              && Char.code value.[index + 1] >= 0x80
+              && Char.code value.[index + 1] <= 0x9f
+              && continuation (index + 2) then
+        loop (index + 3)
+      else if byte >= 0xee && byte <= 0xef && index + 2 < length
+              && continuation (index + 1) && continuation (index + 2) then
+        loop (index + 3)
+      else if byte = 0xf0 && index + 3 < length
+              && Char.code value.[index + 1] >= 0x90
+              && Char.code value.[index + 1] <= 0xbf
+              && continuation (index + 2) && continuation (index + 3) then
+        loop (index + 4)
+      else if byte >= 0xf1 && byte <= 0xf3 && index + 3 < length
+              && continuation (index + 1) && continuation (index + 2)
+              && continuation (index + 3) then
+        loop (index + 4)
+      else if byte = 0xf4 && index + 3 < length
+              && Char.code value.[index + 1] >= 0x80
+              && Char.code value.[index + 1] <= 0x8f
+              && continuation (index + 2) && continuation (index + 3) then
+        loop (index + 4)
+      else false
+  in
+  loop 0
+
+let d1_compatible_absolute_path path =
+  let length = String.length path in
+  length > 1 && length <= 4096 && path.[0] = '/'
+  && path.[length - 1] <> '/' && valid_utf8 path
+  && not
+       (String.exists
+          (fun character ->
+            let code = Char.code character in
+            code < 0x20 || code = 0x7f)
+          path)
+  && let components =
+       String.split_on_char '/' path
+       |> List.tl
+     in
+     List.length components <= 64
+     && List.for_all
+          (fun component ->
+            not
+              (String.equal component "" || String.equal component "."
+               || String.equal component ".."))
+          components
+
+let validate_d1_path label path =
+  if not (d1_compatible_absolute_path path) then
+    stage_error "workspace-path"
+      (label ^ " is not compatible with the D1 canonical path boundary")
+
+let validate_workspace workspace =
+  validate_d1_path "workspace" workspace;
+  let canonical =
+    try Unix.realpath workspace
+    with Unix.Unix_error (reason, _, _) ->
+      stage_error "workspace-path" (Unix.error_message reason)
+  in
+  if not (String.equal canonical workspace) then
+    stage_error "workspace-path" "workspace path is not canonical";
+  let stat =
+    try Unix.lstat workspace
+    with Unix.Unix_error (reason, _, _) ->
+      stage_error "workspace-path" (Unix.error_message reason)
+  in
+  if stat.Unix.st_kind <> Unix.S_DIR then
+    stage_error "workspace-kind" "workspace is not a directory";
+  if stat.Unix.st_uid <> Unix.getuid () then
+    stage_error "workspace-owner" "workspace is not owned by the current user";
+  if stat.Unix.st_perm land 0o777 <> 0o700 then
+    stage_error "workspace-mode" "workspace mode must be exactly 0700";
+  let entries =
+    try Sys.readdir workspace
+    with Sys_error message -> stage_error "workspace-read" message
+  in
+  if Array.length entries <> 0 then
+    stage_error "workspace-not-empty" "workspace must be empty"
+
+let mkdir_private path =
+  try Unix.mkdir path 0o700
+  with Unix.Unix_error (reason, _, _) ->
+    reject "stage-create" path (Unix.error_message reason)
+
+let write_exclusive path bytes =
+  let descriptor =
+    try
+      Unix.openfile path
+        [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_EXCL; Unix.O_CLOEXEC ] 0o600
+    with Unix.Unix_error (reason, _, _) ->
+      reject "stage-create" path (Unix.error_message reason)
+  in
+  let rec write offset =
+    if offset < Bytes.length bytes then
+      let count =
+        try Unix.write descriptor bytes offset (Bytes.length bytes - offset)
+        with Unix.Unix_error (reason, _, _) ->
+          reject "stage-write" path (Unix.error_message reason)
+      in
+      if count = 0 then reject "stage-write" path "write made no progress";
+      write (offset + count)
+  in
+  match write 0 with
+  | () ->
+      (try Unix.close descriptor
+       with Unix.Unix_error (reason, _, _) ->
+         reject "stage-close" path (Unix.error_message reason))
+  | exception exn ->
+      (try Unix.close descriptor with Unix.Unix_error _ -> ());
+      raise exn
+
+let suffix_of_language = function
+  | "pascard" -> ".pascard"
+  | "adabasic" -> ".abas"
+  | "cardalog" -> ".clog"
+  | "karda" -> ".karda"
+  | language -> invalid_arg ("unknown staged language " ^ language)
+
+let manifest records =
+  let tokens =
+    "cabol.family.driver-manifest" :: "1" :: string_of_int (List.length records)
+    :: List.concat records
+  in
+  Bytes.of_string (String.concat "\000" tokens ^ "\000")
+
+let stage ~workspace loaded =
+  validate_workspace workspace;
+  let languages = [ "adabasic"; "cardalog"; "karda"; "pascard" ] in
+  let source_paths =
+    List.map
+      (fun language ->
+        let id = "sources-" ^ language in
+        let path = Filename.concat workspace id in
+        (language, id, path))
+      languages
+  in
+  let artifact_parent = Filename.concat workspace "artifacts" in
+  let manifest_path = Filename.concat workspace "manifest.bin" in
+  List.iter
+    (fun (_, id, path) -> validate_d1_path id path)
+    source_paths;
+  validate_d1_path "artifact parent" artifact_parent;
+  validate_d1_path "manifest" manifest_path;
+  List.iter (fun (_, _, path) -> mkdir_private path) source_paths;
+  mkdir_private artifact_parent;
+  let source_directories = source_paths in
+  let sorted_routes =
+    List.sort
+      (fun left right ->
+        String.compare left.route_profile_id right.route_profile_id)
+      loaded.route_values
+  in
+  let cases = ref [] and route_records = ref [] in
+  List.iteri
+    (fun index route ->
+      let _, source_root, source_directory =
+        List.find
+          (fun (language, _, _) ->
+            String.equal language route.route_language_id)
+          source_directories
+      in
+      let suffix = suffix_of_language route.route_language_id in
+      let prefix = Printf.sprintf "%03d" index in
+      let add_case case_class class_name bytes =
+        let case_id = "c" ^ prefix ^ "-" ^ class_name in
+        let route_id = "r" ^ prefix ^ "-" ^ class_name in
+        let filename = "r" ^ prefix ^ "-" ^ class_name ^ suffix in
+        write_exclusive (Filename.concat source_directory filename) bytes;
+        cases :=
+          [ "case"; case_id; case_class; source_root; filename ] :: !cases;
+        route_records :=
+          [ "route"; route_id; case_id; route.route_profile_id ]
+          :: !route_records
+      in
+      let positive = Bytes.copy route.route_compile_source.source_bytes in
+      add_case "positive" "positive" positive;
+      add_case "invalid" "invalid"
+        (Bytes.cat positive (Bytes.of_string "\n@@@\n")))
+    sorted_routes;
+  let discover_records =
+    List.map
+      (fun (language, id, path) ->
+        [ "discover-root"; id; "absolute"; path; suffix_of_language language ])
+      source_directories
+  in
+  let by_id left right = String.compare (List.nth left 1) (List.nth right 1) in
+  let records =
+    discover_records @ List.sort by_id !cases @ List.sort by_id !route_records
+  in
+  write_exclusive manifest_path (manifest records);
+  { staged_manifest_path = manifest_path;
+    staged_artifact_parent = artifact_parent }
+
+let stage_generation ~workspace loaded =
+  try Ok (stage ~workspace loaded) with
+  | Reject error -> Error error
+  | Invalid_argument message ->
+      Error { code = "stage-invalid"; location = "$workspace"; message }
+  | Unix.Unix_error (reason, operation, path) ->
+      Error
+        { code = "stage-failed";
+          location = if String.equal path "" then "$workspace" else path;
+          message = operation ^ ": " ^ Unix.error_message reason }
