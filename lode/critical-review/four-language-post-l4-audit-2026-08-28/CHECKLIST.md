@@ -610,7 +610,7 @@ Refresh documentation and parity manifests so reviewers do not start from a
 pre-L4 story. An immediate demotion note can land early; do the complete
 generated/manual refresh after the corrected roots and levels settle.
 
-- [ ] **FL-W0-01 — Regenerate family coverage C32 block**
+- [x] **FL-W0-01 — Regenerate family coverage C32 block**
   **Owner:** controller
   **Finding:** FL-M03
   **Work:** First review and update the `examples/family/DEFECTS.md` manual
@@ -621,6 +621,13 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** `--check-generated` green; generated blocks agree with the live
   honest distribution before and after final promotion.
   **Breaks:** none.
+  **Closure evidence (re-audited 2026-08-30):** `10eb23b486` refreshed the
+  reviewed `DEFECTS.md` manual hash. `7d4660e202` made the qualification line
+  derive the live promotion rows and their first missing gates. The current
+  generated blocks report the honest `40 L0` state rather than a pinned L4
+  sentence, and
+  `python3 scripts/test/family/check_family_contract_coverage.py
+  --check-generated` passes.
 
 - [ ] **FL-W0-02 — Rewrite `examples/family/EXPOSE.md` maturity claim**
   **Owner:** controller
@@ -646,7 +653,7 @@ generated/manual refresh after the corrected roots and levels settle.
   false L4-complete prose as current; generated-doc and link/hash gates pass.
   **Breaks:** none.
 
-- [ ] **FL-W0-04 — Fix stale comments in `test_portfolio.ml`**
+- [x] **FL-W0-04 — Fix stale comments in `test_portfolio.ml`**
   **Owner:** controller
   **Finding:** FL-M03
   **Work:** Update comments around grammar/distinct-artifact tests that still
@@ -655,6 +662,11 @@ generated/manual refresh after the corrected roots and levels settle.
   differing-contract list.
   **Verify:** comments match pinned expected lists; suite still 27/27.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** the artifact commentary now matches the
+  pinned FC00--FC07 differing-text list and states the narrower evidentiary
+  value correctly. The grammar commentary already matches its live 31/32
+  pin, including the remaining FC01/CardaLog scanner-only exception.
+  `make test-family-portfolio` passes 27/27.
 
 - [x] **FL-W0-05 — Refresh language sample parity manifest**
   **Owner:** controller (+ PasCard lane if example inventory is FE-owned)

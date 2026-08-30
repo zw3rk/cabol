@@ -1215,24 +1215,17 @@ let test_every_cell_agrees_across_languages _ =
 
 (** {1 What the cross-language claims are actually worth}
 
-    Independent review (2026-08-18) refuted two claims made here earlier, and
-    both refutations are pinned below rather than quietly corrected, because
-    each one bounds how much the surrounding suite proves.
+    Independent review (2026-08-18) found that the original family ports
+    often emitted one shared backend artifact. The current FC00--FC07 census
+    instead pins differing UPLC text across all four frontends after removing
+    the generated language-name binder difference.
 
-    First: the four languages emit the SAME ARTIFACT. All four residual
-    surfaces lower through the same [Residual_sc_pred] / [Residual_sc_fragment]
-    builders, so for a given contract the UPLC is byte-identical across
-    PasCard, AdaBasic, CardaLog and Karda. That means
-    [test_every_cell_agrees_across_languages] evaluates one program four times
-    and cannot fail. It is a useful check that the four surface keyword tables
-    map onto the same backend leg -- a parser-table test -- but it carries no
-    evidential weight about semantic equivalence, and must not be quoted as
-    "four languages agree". A real L3 claim needs a frontend with an
-    independent lowering path.
-
-    Pinning it here makes the situation visible instead of implied: if a
-    frontend ever gains its own lowering, this test fails and the equivalence
-    claim becomes worth something. *)
+    Different bytes are necessary evidence of distinct routes, but they do
+    not prove semantic equivalence or independent general-purpose lowerers.
+    The agreement suite must still evaluate each retained artifact against
+    the shared positive and negative vectors. Qualification additionally
+    requires owned parsing/checking, located rejection, source review, and
+    publication evidence. *)
 let test_family_cells_share_one_backend_artifact _ =
   let cells = canonical_cells () in
   skip_if (cells = []) "family contracts absent";
