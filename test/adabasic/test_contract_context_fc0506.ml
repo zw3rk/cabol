@@ -97,6 +97,7 @@ let fc06_semantic_verdicts : (string * verdict) list =
     ("fc06-refund-missing-seller", Reject);
     ("fc06-refund-redeemer-wrong-arity", Reject);
     ("fc06-refund-wrong-seller", Reject);
+    ("fc06-unknown-action", Reject);
     ("fc06-wrong-buyer", Reject);
     ("fc06-wrong-hash", Reject);
     ("fc06-wrong-preimage", Reject) ]
@@ -190,9 +191,9 @@ let test_fc06_one_artifact_frozen_exact _ =
   let frozen = load_frozen () in
   let sem, abi =
     run_policy ~label:"FC06" arts "FC06" fc06_semantic_verdicts
-      fc06_abi_verdicts 16 6 frozen
+      fc06_abi_verdicts 17 6 frozen
   in
-  assert_equal 16 sem;
+  assert_equal 17 sem;
   assert_equal 6 abi
 
 (* ---------- anti-specialization ---------- *)
