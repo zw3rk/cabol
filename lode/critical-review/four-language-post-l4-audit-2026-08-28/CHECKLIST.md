@@ -637,7 +637,7 @@ generated/manual refresh after the corrected roots and levels settle.
   `python3 scripts/test/family/check_family_contract_coverage.py
   --check-generated` passes.
 
-- [ ] **FL-W0-02 — Rewrite `examples/family/EXPOSE.md` maturity claim**
+- [x] **FL-W0-02 — Rewrite `examples/family/EXPOSE.md` maturity claim**
   **Owner:** controller
   **Finding:** FL-M03
   **Work:** Remove “FC02/FC04/FC06 blocked / NOT-APPLICABLE” and open
@@ -649,6 +649,12 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** no stale “blocked” rows for FC02/FC04/FC06; executive summary
   matches HEAD.
   **Breaks:** none (docs).
+  **Closure evidence (2026-08-30):** the expose now states 32 public cells and
+  40 enrolled variants, records `70fb4c89` only as the rejected L4 history,
+  reports the live `40 L0` boundary, and replaces the obsolete FC02/FC04/FC06
+  gaps with current evidence, source-authority, language, tooling, and
+  measurement gaps. Its manual hash is refreshed; generated-doc and
+  portfolio gates pass.
 
 - [ ] **FL-W0-03 — Refresh central level narrative**
   **Owner:** controller
