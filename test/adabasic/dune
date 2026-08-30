@@ -329,6 +329,19 @@
     (run %{test})))))
 
 (test
+ (name test_ox_source_truth_p0)
+ (modules test_ox_source_truth_p0)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas)
+ (action
+  (setenv ADABASIC_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
