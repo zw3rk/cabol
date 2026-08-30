@@ -168,7 +168,10 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   `@install` passed. `Driver_d2.Run.snapshot` (`5d6d0df29`/`17bbd435a`) now
   supplies the non-consuming exact-byte capture needed to replace the label
   payloads. Constructing R2/R3/R4 from those bytes and running real PluC for
-  all 568 observations remain open.
+  all 568 observations remain open. RED `e2205cc13` and GREEN `70a25bb17`
+  retain canonical compact tagged JSON and the exact single PluC `--arg`
+  token for all 77 semantic plus 54 ABI cases. Their 3/3 gate also passes from
+  a clean `git archive`; the retained bytes are not yet sealed into R3.
 
 - [ ] **FL-W-1-04 — Remove fabricated artifact facts**
   **Owner:** controller
@@ -582,6 +585,15 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   This closes the PasCard P0 slice only. AdaBasic name/body dispatch, Karda
   operand replacement, CardaLog beneficiary replacement, and general
   language lowerers keep this family-wide row open.
+  **AdaBasic candidate review 2026-08-30:** fresh GPT-5.6-sol xhigh review
+  rejects candidate `ab73adf13`. The source-owned route is materially better,
+  but E2401 attaches to an earlier supported `REQUIRE` instead of the first
+  unsupported `REJECT`; the retained direct test commands miss their CLI
+  dependency in a clean archive; and the new `shared_always_accept.abas`
+  accidentally enters and fails the four-language portfolio. The exact
+  corrections and approval-gated existing-test changes are recorded in
+  `m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`. Do not integrate the candidate until
+  a second cleared review approves it.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic
@@ -619,6 +631,11 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   purpose-leg suite. This proves the repaired PasCard teaching routes, not all
   PasCard collection bounds and not the AdaBasic/CardaLog/Karda route set; the
   family-wide row remains open.
+  **AdaBasic bound reproduction 2026-08-30:** the candidate source declares
+  `LIST OF PaymentKeyHash MAX 8`, but its residual still uses the unbounded
+  `signer_present` walk. A retained nine-signer context with the matching
+  signer ninth is accepted. The lane must carry the checked source bound into
+  a fail-closed backend walk and retain within-bound plus over-bound tests.
   **Controller host-width status 2026-08-30:** RED/GREEN pairs
   `54fae71f0`/`a24ff4e3c` and `bc6cb4c36`/`c4f7e3f6c` remove host-int
   accumulation wrap, accept valid multi-asset Values while projecting only
