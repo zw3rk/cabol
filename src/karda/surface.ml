@@ -1343,9 +1343,18 @@ let canonical_route (program : Syntax.program) : canonical_route =
 (** A [Diagnostic.loc] for a statement's span, for warnings that point into
     the source the caller compiled. *)
 
-let compile_without_header ?(name = "Karda-surface-residual")
+type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
+
+type route_control = Auto | Expected of expected_route
+
+(** Shared headerless compilation. [route_control] is the internal prepared-route
+    control used by {!compile_expected_route}: parse once, then force the matching
+    {!compile_owned_fc01} / FC03 / {!compile_owned_fc05} path. Only [Expected]
+    suppresses vector fallback. Not part of the public {!compile_without_header}
+    signature. *)
+let compile_without_header_impl ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode (src : string) :
+    ?fc05_specialization ?residual_mode ?(route_control = Auto) (src : string) :
     Compile.compile_outcome =
   let core_spec_fc01 (specialization : Fc01_live.specialization) :
       Fc01_live_core.specialization =
@@ -1359,6 +1368,27 @@ let compile_without_header ?(name = "Karda-surface-residual")
       custodian = specialization.Fc05_live.custodian;
       minimum = specialization.Fc05_live.minimum;
       deadline = specialization.Fc05_live.deadline }
+  in
+  let route_miss ~(first_statement : Syntax.statement Syntax.located) =
+    match route_control with
+    | Expected route ->
+        let label =
+          match route with
+          | `Fc01 -> "FC01"
+          | `Fc03 -> "FC03"
+          | `Fc05 -> "FC05"
+        in
+        { Typed.code = "KARD-E2400";
+          span = first_statement.Syntax.span;
+          message =
+            Printf.sprintf "checked program is not the canonical %s plan" label
+        }
+    | Auto ->
+        { Typed.code = "KARD-E2213";
+          span = first_statement.Syntax.span;
+          message =
+            "canonical lowering through Surface.compile_auto is not yet supported"
+        }
   in
   (* After exact checked recognition succeeds, lower/compile failure is final.
      Pass the original checked program into lower_checked: those cores save the
@@ -1394,6 +1424,19 @@ let compile_without_header ?(name = "Karda-surface-residual")
              ({ artifacts = Some (Fc05_live_core.artifact compiled);
                 diagnostics = [] } : Compile.compile_outcome))
   in
+  let finish_owned_fc03 ~program checked =
+    match
+      Fc03_live_core.lower_checked ~path ~guard_id:public_fc03_guard_id
+        ~maximum:(Z.of_int 8) ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc03_live_core.compile plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc03_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
   (* Exact-route ownership after {!canonical_route_raw}: refuse on any miss. *)
   let compile_owned_fc01 ~(first_statement : Syntax.statement Syntax.located)
       program specialization =
@@ -1414,12 +1457,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                 Semantic_specialization.normalize_checked
                   Semantic_specialization.Fc01 checked
               with
-              | None ->
-                  refuse
-                    { Typed.code = "KARD-E2213";
-                      span = first_statement.Syntax.span;
-                      message =
-                        "canonical lowering through Surface.compile_auto is not yet supported" }
+              | None -> refuse (route_miss ~first_statement)
               | Some _ ->
                   finish_owned_fc01 ~program specialization checked))
   in
@@ -1444,14 +1482,31 @@ let compile_without_header ?(name = "Karda-surface-residual")
                 Semantic_specialization.normalize_checked
                   Semantic_specialization.Fc05 checked
               with
-              | None ->
-                  refuse
-                    { Typed.code = "KARD-E2213";
-                      span = first_statement.Syntax.span;
-                      message =
-                        "canonical lowering through Surface.compile_auto is not yet supported" }
+              | None -> refuse (route_miss ~first_statement)
               | Some _ ->
                   finish_owned_fc05 ~program specialization checked))
+  in
+  let compile_owned_fc03 ~(first_statement : Syntax.statement Syntax.located)
+      program =
+    match
+      Typed.fc03_schema ~guard_id:public_fc03_guard_id
+        ~source:"tx.signatories length" ~maximum:(Z.of_int 8) ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc03 checked
+              with
+              | None -> refuse (route_miss ~first_statement)
+              | Some _ -> finish_owned_fc03 ~program checked))
   in
   (* Coarse hint only: schema/check/exact recognition miss → None (fall through). *)
   let attempt_hinted_fc01 program specialization =
@@ -1491,6 +1546,23 @@ let compile_without_header ?(name = "Karda-surface-residual")
               | None -> None
               | Some _ ->
                   Some (finish_owned_fc05 ~program specialization checked)))
+  in
+  let attempt_hinted_fc03 program =
+    match
+      Typed.fc03_schema ~guard_id:public_fc03_guard_id
+        ~source:"tx.signatories length" ~maximum:(Z.of_int 8) ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc03 checked
+              with
+              | None -> None
+              | Some _ -> Some (finish_owned_fc03 ~program checked)))
   in
   match Syntax.parse src with
   | Ok ((_ :: _) as program) ->
@@ -1682,35 +1754,16 @@ let compile_without_header ?(name = "Karda-surface-residual")
         (match canonical_route_raw program with
          | `Fc01 ->
              (match fc01_specialization with
-              | None ->
-                  refuse
-                    { Typed.code = "KARD-E2213";
-                      span = first_statement.Syntax.span;
-                      message =
-                        "canonical lowering through Surface.compile_auto is not yet supported" }
+              | None -> refuse (route_miss ~first_statement)
               | Some specialization ->
                   compile_owned_fc01 ~first_statement:first_statement program specialization)
 
          | `Fc03 ->
-          (match
-             Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
-               ~maximum:(Z.of_int 8) src
-           with
-           | Error error -> refuse error
-           | Ok plan ->
-               (match Fc03_live.compile plan with
-                | Error error ->
-                    refuse error
-                | Ok compiled ->
-                    { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
+             compile_owned_fc03 ~first_statement:first_statement program
          | `Fc05 ->
              (match fc05_specialization with
               | None ->
-                  refuse
-                    { Typed.code = "KARD-E2213";
-                      span = first_statement.Syntax.span;
-                      message =
-                        "canonical lowering through Surface.compile_auto is not yet supported" }
+                  refuse (route_miss ~first_statement)
               | Some specialization ->
                   compile_owned_fc05 ~first_statement:first_statement program specialization)
 
@@ -1732,36 +1785,99 @@ let compile_without_header ?(name = "Karda-surface-residual")
            | Error error ->
                refuse error)
          | `Unsupported ->
-          let error : Typed.error =
-            { code = "KARD-E2213";
-              span = first_statement.Syntax.span;
-              message =
-                "canonical lowering through Surface.compile_auto is not yet supported" }
-          in
-          refuse error)
+          refuse (route_miss ~first_statement))
 
       in
-      (* Coarse hint only for one-pass FC01/FC05; exact classify stays on fallback.
-         Schema/check/normalize miss must not become route ownership — fall through. *)
-      (match Semantic_specialization.classify_coarse program with
-       | Some Semantic_specialization.Fc01 ->
+      (* Expected-route ownership: one check/lower via compile_owned_*.
+         Otherwise coarse hint only for one-pass FC01/FC03/FC05; exact classify
+         stays on fallback. Schema/check/normalize miss must not become route
+         ownership — fall through. *)
+      (match route_control with
+       | Expected `Fc01 ->
            (match fc01_specialization with
-            | None -> compile_fallback ()
+            | None -> refuse (route_miss ~first_statement)
             | Some specialization ->
-                (match attempt_hinted_fc01 program specialization with
-                 | Some outcome -> outcome
-                 | None -> compile_fallback ()))
-       | Some Semantic_specialization.Fc05 ->
+                compile_owned_fc01 ~first_statement:first_statement program
+                  specialization)
+       | Expected `Fc03 ->
+           compile_owned_fc03 ~first_statement:first_statement program
+       | Expected `Fc05 ->
            (match fc05_specialization with
-            | None -> compile_fallback ()
+            | None -> refuse (route_miss ~first_statement)
             | Some specialization ->
-                (match attempt_hinted_fc05 program specialization with
+                compile_owned_fc05 ~first_statement:first_statement program
+                  specialization)
+       | Auto ->
+           (match Semantic_specialization.classify_coarse program with
+            | Some Semantic_specialization.Fc01 ->
+                (match fc01_specialization with
+                 | None -> compile_fallback ()
+                 | Some specialization ->
+                     (match attempt_hinted_fc01 program specialization with
+                      | Some outcome -> outcome
+                      | None -> compile_fallback ()))
+            | Some Semantic_specialization.Fc05 ->
+                (match fc05_specialization with
+                 | None -> compile_fallback ()
+                 | Some specialization ->
+                     (match attempt_hinted_fc05 program specialization with
+                      | Some outcome -> outcome
+                      | None -> compile_fallback ()))
+            | Some Semantic_specialization.Fc03 ->
+                (match attempt_hinted_fc03 program with
                  | Some outcome -> outcome
-                 | None -> compile_fallback ()))
-       | Some Semantic_specialization.Fc03 | None -> compile_fallback ())
+                 | None -> compile_fallback ())
+            | None -> compile_fallback ()))
 
-  | Ok [] | Error _ ->
-      match parse_vector_sc_legs src with
+  | Error parse_error ->
+      (match route_control with
+       | Expected _ ->
+           (* Only Expected suppresses vector fallback; keep the first error. *)
+           refuse_parse parse_error
+       | Auto ->
+           (match parse_vector_sc_legs src with
+            | Ok legs ->
+                let residual_mode =
+                  match residual_mode, legs.mode with
+                  | None, None -> Backend_artifacts.Residual
+                  | Some mode, None -> mode
+                  | None, Some (mode, _) -> mode
+                  | Some mode, Some (declared, _) when mode = declared -> mode
+                  | Some mode, Some (declared, line) ->
+                      let span =
+                        { Syntax.start_pos = { line; column = 1 };
+                          end_pos = { line; column = 1 } }
+                      in
+                      let error : Typed.error =
+                        { code = "KARD-E2470";
+                          span;
+                          message =
+                            Printf.sprintf
+                              "the source declares MODE %s (line %d) but the caller \
+                               requested mode %s; remove one of them"
+                              (Backend_artifacts.string_of_residual_mode declared)
+                              line
+                              (Backend_artifacts.string_of_residual_mode mode) }
+                      in
+                      refuse error
+                in
+                compile_vector_sc_legs ~name ~residual_mode ~path legs
+            | Error vec_err ->
+                (* Keep the first canonical parse error; do not reparse. *)
+                if vec_err = vector_shape_error then refuse_parse parse_error
+                else raise (Invalid_argument vec_err)))
+
+  | Ok [] ->
+      (match route_control with
+       | Expected _ ->
+           refuse
+             { Typed.code = "KARD-E2000";
+               span =
+                 { Syntax.start_pos = { line = 1; column = 1 };
+                   end_pos = { line = 1; column = 1 } };
+               message = "empty program" }
+       | Auto ->
+           (match parse_vector_sc_legs src with
       | Ok legs ->
           let residual_mode =
             (* The honesty stamp is selected by explicit directives only: the
@@ -1795,51 +1911,62 @@ let compile_without_header ?(name = "Karda-surface-residual")
                 refuse error
           in
           compile_vector_sc_legs ~name ~residual_mode ~path legs
-      | Error vec_err ->
-          (* R5: fail closed. There is no fallback into the retired table
-             parser, so a malformed array program keeps its own located array
-             diagnostic instead of being misread as migration input.
+      | Error vec_err -> raise (Invalid_argument vec_err)))
 
-             Which of the two failures to report matters. The vector scanner
-             is tried second and refuses anything it does not recognise with
-             one generic sentence that names no line. For a canonical array
-             program with a syntax error that sentence is actively
-             misleading: it answers a question the source never asked, and it
-             buries the array parser's own message, which does say where the
-             program went wrong. So when the vector scanner's complaint is
-             merely "this is not a vector program", defer to the array
-             parser's located error. Sources that really are vector-leg form
-             fail some other way and keep their own specific message. *)
-          let vector_shape_rejected =
-            vec_err = vector_shape_error
-          in
-          (match Syntax.parse src with
-           | Error parse_error when vector_shape_rejected ->
-               refuse_parse parse_error
-           | _ -> raise (Invalid_argument vec_err))
+
+(** Public headerless compile — unchanged signature. *)
+let compile_without_header ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization ?residual_mode (src : string) :
+    Compile.compile_outcome =
+  compile_without_header_impl ~name ~path ?fc01_specialization
+    ?fc05_specialization ?residual_mode ~route_control:Auto src
 
 (** Shared compilation body. Owned parse/check/lowering failures raise
     {!Typed.Refuse} with a structural {!Typed.error}. [compile_auto] rewrites
     that to the legacy [Invalid_argument] string; [compile_located] keeps the
     structure. Migration is handled at the public entry points so
     [compile_auto] can emit [Migration.located ~path] while [compile_located]
-    keeps a structured [Migration.error]. *)
+    keeps a structured [Migration.error].
+
+    Narrowing / Script_argument public [compile] calls are wrapped in
+    {!Typed_refusal_boundary.with_structured} so Surface keeps {!Typed.Refuse}
+    while installed clients still see [Invalid_argument]. *)
 let compile_body ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode (src : string) :
+    ?fc05_specialization ?residual_mode ?(route_control = Auto) (src : string) :
     Compile.compile_outcome =
+  let expected = match route_control with Expected _ -> true | Auto -> false in
   match Narrowing.split src with
   | Error error -> refuse error
+  | Ok (Some _) when expected ->
+      refuse
+        { Typed.code = "KARD-E2400";
+          span =
+            { Syntax.start_pos = { line = 1; column = 1 };
+              end_pos = { line = 1; column = 1 } };
+          message = "checked program is not the canonical flagship plan" }
   | Ok (Some split) when Constr_case.owns split ->
       Constr_case.compile ~path split
-  | Ok (Some split) -> Narrowing.compile ~path split
+  | Ok (Some split) ->
+      Typed_refusal_boundary.with_structured (fun () ->
+          Narrowing.compile ~path split)
   | Ok None -> (
       match Script_argument.split src with
       | Error error -> refuse error
-      | Ok (Some split) -> Script_argument.compile ~path split
+      | Ok (Some _) when expected ->
+          refuse
+            { Typed.code = "KARD-E2400";
+              span =
+                { Syntax.start_pos = { line = 1; column = 1 };
+                  end_pos = { line = 1; column = 1 } };
+              message = "checked program is not the canonical flagship plan" }
+      | Ok (Some split) ->
+          Typed_refusal_boundary.with_structured (fun () ->
+              Script_argument.compile ~path split)
       | Ok None ->
-          compile_without_header ~name ~path ?fc01_specialization
-            ?fc05_specialization ?residual_mode src)
+          compile_without_header_impl ~name ~path ?fc01_specialization
+            ?fc05_specialization ?residual_mode ~route_control src)
 
 let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
@@ -1850,7 +1977,7 @@ let compile_auto ?(name = "Karda-surface-residual")
   | None -> (
       try
         compile_body ~name ~path ?fc01_specialization ?fc05_specialization
-          ?residual_mode src
+          ?residual_mode ~route_control:Auto src
       with Typed.Refuse error ->
         raise (Invalid_argument (Typed.string_of_error error)))
 
@@ -1865,5 +1992,21 @@ let compile_located ?(name = "Karda-surface-residual")
   | None -> (
       try
         compile_body ~name ~path ?fc01_specialization ?fc05_specialization
-          ?residual_mode src
+          ?residual_mode ~route_control:Auto src
       with Typed.Refuse error -> Constr_case.outcome_of_error path error)
+
+(** Thin additive flagship entry: threads [Expected expected_route] through
+    {!compile_body} / {!compile_without_header_impl}. Raises [Invalid_argument]
+    like {!compile_auto}. Does not take [name] or [residual_mode]: Expected
+    ownership never reaches the vector residual that consumes them. *)
+let compile_expected_route ~expected_route
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization (src : string) : Compile.compile_outcome =
+  match Migration.detect src with
+  | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
+  | None -> (
+      try
+        compile_body ~path ?fc01_specialization ?fc05_specialization
+          ~route_control:(Expected expected_route) src
+      with Typed.Refuse error ->
+        raise (Invalid_argument (Typed.string_of_error error)))

@@ -110,6 +110,16 @@ let fc05_source =
 
 let pkh name = Cabol_kernel.Types.Pub_key_hash.of_string name
 
+let includes text part =
+  let part_length = String.length part in
+  if part_length = 0 then true
+  else
+    let rec loop index =
+      index + part_length <= String.length text
+      && (String.sub text index part_length = part || loop (index + 1))
+    in
+    loop 0
+
 let () =
   let spec_a =
     { Fc01_live.beneficiary = pkh "installed-a";
@@ -167,7 +177,88 @@ let () =
    | None -> fail "compile_located missing FC01 artifacts"
    | Some _ -> print_endline "installed compile_located signature ok");
 
-  print_endline "installed source-truth client ok"
+  (* Public Narrowing.compile / Script_argument.compile promise Invalid_argument,
+     not Typed.Refuse, on owned refusals. Messages must carry the exact
+     {!Typed.string_of_error} code+span prefix. *)
+  let starts_with text prefix =
+    let n = String.length prefix in
+    String.length text >= n && String.sub text 0 n = prefix
+  in
+  let narrowing_bad =
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     s: Spending $ ctx`script\n\
+     signed: \"ben\" in signatories\n\
+     require[\"x\"] signed"
+  in
+  (match Narrowing.split narrowing_bad with
+   | Error error ->
+       fail ("narrowing split refused early: " ^ Typed.string_of_error error)
+   | Ok None -> fail "narrowing split missed header"
+   | Ok (Some split) -> (
+       try
+         ignore (Narrowing.compile ~path:"installed-narrowing-bad.karda" split);
+         fail "Narrowing.compile unexpectedly succeeded"
+       with
+       | Invalid_argument message ->
+           let expected_prefix =
+             "KARD-E2612 line 4, column 18-line 4, column 29:"
+           in
+           if not (starts_with message expected_prefix) then
+             fail
+               ("Narrowing.compile Invalid_argument expected prefix "
+                ^ expected_prefix ^ " but got: " ^ message)
+           else print_endline "installed Narrowing.compile Invalid_argument ok"
+       | Typed.Refuse error ->
+           fail
+             ("Narrowing.compile raised Typed.Refuse ("
+              ^ Typed.string_of_error error
+              ^ "); public contract requires Invalid_argument")));
+
+  let script_argument_bad =
+    "plutus: v3\n\
+     purpose: spending\n\
+     datum: _\n\
+     redeemer: _\n\
+     \n\
+     signed: \"ben\" in signatories\n\
+     require[\"x\"] signed"
+  in
+  (match Script_argument.split script_argument_bad with
+   | Error error ->
+       fail
+         ("script_argument split refused early: " ^ Typed.string_of_error error)
+   | Ok None -> fail "script_argument split missed header"
+   | Ok (Some split) -> (
+       try
+         ignore
+           (Script_argument.compile ~path:"installed-script-arg-bad.karda" split);
+         fail "Script_argument.compile unexpectedly succeeded"
+       with
+       | Invalid_argument message ->
+           let expected_prefix =
+             "KARD-E2001 line 6, column 18-line 6, column 29:"
+           in
+           if not (starts_with message expected_prefix) then
+             fail
+               ("Script_argument.compile Invalid_argument expected prefix "
+                ^ expected_prefix ^ " but got: " ^ message)
+           else
+             print_endline
+               "installed Script_argument.compile Invalid_argument ok"
+       | Typed.Refuse error ->
+           fail
+             ("Script_argument.compile raised Typed.Refuse ("
+              ^ Typed.string_of_error error
+              ^ "); public contract requires Invalid_argument")));
+
+  print_endline "installed source-truth client ok";
+
+  (* HEAD-safe public FC03 APIs remain available from the installed package. *)
+  let _ = Fc03_live.lower_source in
+  let _ = Fc03_residual.lower_source in
+  let _ = Fc03_residual.extract in
+  print_endline "installed FC03 public APIs present"
 |client}
 
 let write_text path text =
@@ -177,6 +268,70 @@ let write_text path text =
     (fun () ->
       output_string channel text;
       flush channel)
+
+let compile_against_install ~label source =
+  let client_source =
+    Filename.temp_file ("karda_installed_" ^ label ^ "_") ".ml"
+  in
+  let out_exe =
+    Filename.temp_file ("karda_installed_" ^ label ^ "_") ".exe"
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun path -> try Sys.remove path with _ -> ())
+        [ client_source; out_exe ])
+    (fun () ->
+      write_text client_source source;
+      let compile_cmd =
+        Printf.sprintf
+          "OCAMLPATH=%s:%s ocamlfind ocamlopt -package cabol.karda -linkpkg \
+           -o %s %s"
+          (Filename.quote install_root)
+          (Filename.quote (findlib_path ()))
+          (Filename.quote out_exe) (Filename.quote client_source)
+      in
+      run_capture compile_cmd)
+
+(** Prepared FC03 seams must not be visible through installed public modules. *)
+let test_installed_fc03_prepared_seams_hidden _ =
+  let () = ignore Ox_install_ready.ready in
+  let cases =
+    [ ( "live_lower_checked",
+        {client|open Cabol_karda
+let _ = Fc03_live.lower_checked
+|client},
+        "Fc03_live.lower_checked" );
+      ( "residual_lower_checked",
+        {client|open Cabol_karda
+let _ = Fc03_residual.lower_checked
+|client},
+        "Fc03_residual.lower_checked" );
+      ( "residual_extract_from_lowered",
+        {client|open Cabol_karda
+let _ = Fc03_residual.extract_from_lowered
+|client},
+        "Fc03_residual.extract_from_lowered" ) ]
+  in
+  List.iter
+    (fun (label, source, needle) ->
+      let status, stdout, stderr = compile_against_install ~label source in
+      assert_bool
+        (Printf.sprintf
+           "%s: expected installed compile failure for %s\nstdout=%s\nstderr=%s"
+           label needle stdout stderr)
+        (status <> 0);
+      assert_bool
+        (Printf.sprintf
+           "%s: expected Unbound value diagnostic for %s\nstderr=%s" label
+           needle stderr)
+        (includes stderr "Unbound value");
+      assert_bool
+        (Printf.sprintf
+           "%s: expected unavailable symbol %s named in diagnostic\nstderr=%s"
+           label needle stderr)
+        (includes stderr needle))
+    cases
 
 let test_installed_source_truth_client _ =
   (* [Ox_install_ready] is a build-graph edge on [(package cabol)]; a missing
@@ -225,11 +380,16 @@ let test_installed_source_truth_client _ =
         [ "installed FC01 specialization independence ok";
           "installed FC05 specialization independence ok";
           "installed compile_located signature ok";
+          "installed Narrowing.compile Invalid_argument ok";
+          "installed Script_argument.compile Invalid_argument ok";
+          "installed FC03 public APIs present";
           "installed source-truth client ok" ])
 
 let suite =
   "karda-installed-source-truth-client"
   >::: [ "installed Surface signatures + specialization independence"
-         >:: test_installed_source_truth_client ]
+         >:: test_installed_source_truth_client;
+         "installed FC03 prepared seams hidden"
+         >:: test_installed_fc03_prepared_seams_hidden ]
 
 let () = run_test_tt_main suite

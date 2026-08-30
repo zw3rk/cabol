@@ -644,6 +644,41 @@ let test_publication_rollback_map_directory _ =
       assert_equal ~msg:"no stage/backup/tmp debris" []
         (list_tmp_debris directory))
 
+
+(* —— Flagship Expected-route: legacy vector must not compile —— *)
+
+let test_flagship_rejects_legacy_vector _ =
+  let marker = Filename.temp_file "karda-ox-flagship-vector" ".dir" in
+  let directory = marker ^ ".private" in
+  Unix.mkdir directory 0o700;
+  let source_path = Filename.concat directory "vector.karda" in
+  let stdout_path = Filename.concat directory "stdout" in
+  let stderr_path = Filename.concat directory "stderr" in
+  let uplc_path = Filename.concat directory "out.uplc" in
+  let map_path = Filename.concat directory "out.map.json" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter remove
+        [ source_path; stdout_path; stderr_path; uplc_path; map_path; marker ];
+      (try Unix.rmdir directory with _ -> ()))
+    (fun () ->
+      write_file source_path "ASSERT \"owner\" IN SIGNERS\n";
+      let command =
+        String.concat " "
+          [ Filename.quote karda_exe; "compile"; Filename.quote source_path;
+            "-o"; Filename.quote uplc_path; "--map-output";
+            Filename.quote map_path; "--flagship"; "fc05";
+            "--beneficiary"; "ox-flagship-ben"; "--custodian"; "ox-flagship-cus";
+            "--minimum"; "5"; "--deadline"; "10"; ">"; Filename.quote stdout_path;
+            "2>"; Filename.quote stderr_path ]
+      in
+      let status = Sys.command command in
+      let stdout = read_file stdout_path in
+      assert_equal ~msg:"flagship+vector exits 1" 1 status;
+      assert_equal ~msg:"flagship+vector empty success stdout" "" stdout;
+      assert_bool "flagship+vector no UPLC" (not (Sys.file_exists uplc_path));
+      assert_bool "flagship+vector no map" (not (Sys.file_exists map_path)))
+
 let suite =
   "ox-source-truth-p0"
   >::: [ "FC01 specialization-independent UPLC"
@@ -660,6 +695,8 @@ let suite =
          "wrong-purpose Minting runtime negatives"
          >:: test_wrong_purpose_runtime_negatives;
          "publication rollback map-as-directory"
-         >:: test_publication_rollback_map_directory ]
+         >:: test_publication_rollback_map_directory;
+         "flagship rejects legacy vector CLI"
+         >:: test_flagship_rejects_legacy_vector ]
 
 let () = run_test_tt_main suite

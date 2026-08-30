@@ -38,6 +38,22 @@ let fc05_source =
    authorized: claim_selected | cancel_selected\n\
    require[\"vault action unauthorized\"] authorized"
 
+let fc03_source =
+  "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
+   signed: authorized in tx`signatories\n\
+   votes: int' signed\n\
+   count: +/ votes\n\
+   enough: count >= 2\n\
+   require[\"not enough signatories\"] enough"
+
+(** Canonical syntax that cannot be a vector program either: owned flagship
+    routes must keep the first Canonical_parse error without Vector_parse or a
+    recovery reparse. *)
+let owned_canonical_syntax_error_source =
+  "credentials: credential' tx`outputs`address\n\
+   matches: credentials = !!!\n\
+   require[\"broken\"] matches"
+
 let pkh name = Cabol_kernel.Types.Pub_key_hash.of_string name
 
 let require_artifacts_no_errors ~label outcome =
@@ -222,6 +238,152 @@ let check_fc05 () =
   require_artifacts_no_errors ~label:"FC05" outcome;
   require_exact_sequence ~label:"FC05" ~expected events
 
+let check_fc03 () =
+  let expected =
+    [ Compile_stage_probe.Canonical_parse;
+      Compile_stage_probe.Check;
+      Compile_stage_probe.Lower_fc03 ]
+  in
+  let events, outcome =
+    Compile_stage_probe.with_capture (fun () ->
+        Surface.compile_auto ~path:"single-route-fc03.karda" fc03_source)
+  in
+  require_artifacts_no_errors ~label:"FC03" outcome;
+  require_exact_sequence ~label:"FC03" ~expected events
+
+(** Expected-route ownership must preserve the first canonical parse error:
+    no Vector_parse retry and no Canonical_parse recovery. *)
+let check_owned_canonical_syntax_error () =
+  let specialization =
+    { Fc01_live.beneficiary = pkh "single-route-syntax-ben";
+      minimum = Z.of_int 5;
+      deadline = Z.of_int 10 }
+  in
+  let expected = [ Compile_stage_probe.Canonical_parse ] in
+  let events, refused =
+    Compile_stage_probe.with_capture (fun () ->
+        try
+          ignore
+            (Surface.compile_expected_route ~expected_route:`Fc01
+               ~path:"single-route-owned-syntax.karda"
+               ~fc01_specialization:specialization
+               owned_canonical_syntax_error_source);
+          None
+        with Invalid_argument message -> Some message)
+  in
+  (match refused with
+   | None ->
+       failwith
+         "owned canonical syntax error: expected Invalid_argument refusal"
+   | Some message ->
+       if not (includes message "KARD-E2000") then
+         failwith
+           (Printf.sprintf
+              "owned canonical syntax error: expected KARD-E2000, got %S"
+              message);
+       if includes message "vector" then
+         failwith
+           (Printf.sprintf
+              "owned canonical syntax error: vector diagnostic leaked (%S)"
+              message));
+  require_exact_sequence ~label:"owned-canonical-syntax-error" ~expected events
+
+(** Auto route must still reach the vector parser after canonical failure, even
+    when FC01 / FC05 specializations are enrolled (legacy fallback retained).
+    Specializations must not change the retained vector artifact identity. *)
+let check_unowned_vector_still_retried () =
+  let vector_source = "ASSERT \"owner\" IN SIGNERS\n" in
+  let vector_path = "single-route-vector.karda" in
+  let fc01 =
+    { Fc01_live.beneficiary = pkh "single-route-vector-fc01";
+      minimum = Z.of_int 5;
+      deadline = Z.of_int 10 }
+  in
+  let fc05 =
+    { Fc05_live.beneficiary = pkh "single-route-vector-ben";
+      custodian = pkh "single-route-vector-cus";
+      minimum = Z.of_int 5;
+      deadline = Z.of_int 10 }
+  in
+  let compile_vector ~label ?fc01_specialization ?fc05_specialization () =
+    let events, outcome =
+      Compile_stage_probe.with_capture (fun () ->
+          Surface.compile_auto ~path:vector_path ?fc01_specialization
+            ?fc05_specialization vector_source)
+    in
+    require_artifacts_no_errors ~label outcome;
+    require_exact_sequence ~label
+      ~expected:
+        [ Compile_stage_probe.Canonical_parse; Compile_stage_probe.Vector_parse ]
+      events;
+    match outcome.Compile.artifacts with
+    | Some artifact -> artifact
+    | None -> failwith (label ^ ": missing artifacts after success check")
+  in
+  let baseline = compile_vector ~label:"unowned-vector" () in
+  let with_fc01 =
+    compile_vector ~label:"unowned-vector-fc01-spec"
+      ~fc01_specialization:fc01 ()
+  in
+  let with_fc05 =
+    compile_vector ~label:"unowned-vector-fc05-spec"
+      ~fc05_specialization:fc05 ()
+  in
+  let require_identical_fallback ~label (other : Backend_artifacts.t) =
+    if not (String.equal baseline.Backend_artifacts.uplc_text
+              other.Backend_artifacts.uplc_text)
+    then
+      failwith (label ^ ": uplc_text diverged from unspecialized vector fallback");
+    if not
+         (String.equal baseline.Backend_artifacts.build_fingerprint
+            other.Backend_artifacts.build_fingerprint)
+    then
+      failwith
+        (label ^ ": build_fingerprint diverged from unspecialized vector fallback");
+    if baseline.Backend_artifacts.uplc_compact_text
+       <> other.Backend_artifacts.uplc_compact_text
+    then
+      failwith
+        (label
+         ^ ": uplc_compact_text diverged from unspecialized vector fallback");
+    if baseline.Backend_artifacts.source_map_v3
+       <> other.Backend_artifacts.source_map_v3
+    then
+      failwith
+        (label ^ ": source_map_v3 diverged from unspecialized vector fallback");
+    if baseline.Backend_artifacts.residual_mode
+       <> other.Backend_artifacts.residual_mode
+    then
+      failwith
+        (label ^ ": residual_mode diverged from unspecialized vector fallback")
+  in
+  require_identical_fallback ~label:"unowned-vector-fc01-spec" with_fc01;
+  require_identical_fallback ~label:"unowned-vector-fc05-spec" with_fc05
+
+(** Additive {!Surface.compile_expected_route} library seam used by CLI
+    [--flagship]: one parse/check/lower. Black-box CLI exit/stdout/artifact
+    evidence lives in the source-truth suite, not here. *)
+let check_flagship_orchestration_seam () =
+  let specialization =
+    { Fc05_live.beneficiary = pkh "single-route-flagship-ben";
+      custodian = pkh "single-route-flagship-cus";
+      minimum = Z.of_int 5;
+      deadline = Z.of_int 10 }
+  in
+  let expected =
+    [ Compile_stage_probe.Canonical_parse;
+      Compile_stage_probe.Check;
+      Compile_stage_probe.Lower_fc05 ]
+  in
+  let events, outcome =
+    Compile_stage_probe.with_capture (fun () ->
+        Surface.compile_expected_route ~expected_route:`Fc05
+          ~path:"single-route-flagship.karda"
+          ~fc05_specialization:specialization fc05_source)
+  in
+  require_artifacts_no_errors ~label:"flagship-orchestration" outcome;
+  require_exact_sequence ~label:"flagship-orchestration" ~expected events
+
 (* Surface's hinted/owned path must pass the original checked program into
    lower_checked after using normalize_checked only as recognition proof.
    Feeding the normalized result would make source_checked lose source aliases. *)
@@ -329,7 +491,11 @@ let () =
   match Sys.getenv_opt env_key with
   | Some "pending" ->
       check_fc01 ();
+      check_fc03 ();
       check_fc05 ();
+      check_owned_canonical_syntax_error ();
+      check_unowned_vector_still_retried ();
+      check_flagship_orchestration_seam ();
       check_coarse_false_positive_fc01 ();
       check_source_checked_provenance ();
       Unix.putenv env_key "passed"

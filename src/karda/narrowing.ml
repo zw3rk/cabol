@@ -1869,7 +1869,8 @@ let compile_unwrapped ~path (sp : split) : Compile.compile_outcome =
   Compile.compile_from_cps config input
 
 let compile ~path (sp : split) : Compile.compile_outcome =
-  compile_unwrapped ~path sp
+  try compile_unwrapped ~path sp with
+  | Typed.Refuse e -> Typed_refusal_boundary.rethrow e
 
 (** Path/type-check a program body in the environment of [sp], optionally
     extending the root environment with Constr field names so arm-local

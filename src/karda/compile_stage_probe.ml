@@ -9,6 +9,7 @@ type event =
   | Vector_parse
   | Check
   | Lower_fc01
+  | Lower_fc03
   | Lower_fc05
 
 let string_of_event = function
@@ -16,6 +17,7 @@ let string_of_event = function
   | Vector_parse -> "Vector_parse"
   | Check -> "Check"
   | Lower_fc01 -> "Lower_fc01"
+  | Lower_fc03 -> "Lower_fc03"
   | Lower_fc05 -> "Lower_fc05"
 
 let string_of_events events =
