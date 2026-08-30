@@ -195,12 +195,14 @@ let require_intrinsic (statement : Core.statement) =
   match statement.Core.node with
   | Core.Require expression -> (
       match expression.Core.node with
-      | Core.Transaction_signed_by { signer } -> Ok (`Signer signer)
+      | Core.Transaction_signed_by { signer } -> Ok (`Signer_key signer)
       (* SIGNER_PRESENT(TxSigners, "56-hex") is the literal-capable spelling
          of the same ctx-membership check: the grammar admits a quoted
          PaymentKeyHash only here, so the teaching route accepts this form
-         (and F1 lowers it identically). *)
-      | Core.Signer_present { signer; _ } -> Ok (`Signer signer)
+         (and F1 lowers it identically). The checked list MAX owns the
+         live signatory walk bound. *)
+      | Core.Signer_present { signers; signer } ->
+          Ok (`Signer_present (signers, signer))
       | Core.Transaction_validity_starts_at_or_after { deadline } ->
           Ok (`Validity deadline)
       (* VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000): integer deadline
@@ -209,6 +211,14 @@ let require_intrinsic (statement : Core.statement) =
           Ok (`Validity deadline)
       | _ -> Error "unsupported REQUIRE for teaching residual compile")
   | _ -> Error "expected REQUIRE before ACCEPT"
+
+(** Checked [LIST OF PaymentKeyHash MAX N] bound for teaching SIGNER_PRESENT. *)
+let checked_signer_list_max (expression : Core.expr) =
+  match expression.Core.typ with
+  | Core.List (_, Core.PaymentKeyHash, max_size)
+    when Z.fits_int max_size && Z.sign max_size >= 0 ->
+      Some (Z.to_int max_size)
+  | _ -> None
 
 let lowering_error_outcome ~span ~inner ~message =
   {
@@ -307,9 +317,55 @@ let compile_structural_validator ~filename source (contract : Core.contract)
           with
           | Ok out -> out
           | Error message -> backend_error_outcome message)
-      | [ require; accept ] when require.Core.node <> Core.Accept -> (
-          match require_intrinsic require, accept.Core.node, terminal_accept validator with
-          | Ok (`Signer signer), Core.Accept, Ok accept_span -> (
+      | [ require; rest ] when require.Core.node <> Core.Accept -> (
+          match require_intrinsic require, rest.Core.node, terminal_accept validator with
+          | Ok (`Signer_present (signers, signer)), Core.Accept, Ok accept_span
+            -> (
+              match keyhash_literal signer, checked_signer_list_max signers with
+              | None, _ | _, None -> unsupported_at [ require ]
+              | Some pkh, Some max_signatories -> (
+                  match
+                    let* scope =
+                      fragment_result_string validator.span
+                        (Fragment.make_scope "adabasic-shared-signer")
+                    in
+                    let* success =
+                      fragment_result_string accept_span
+                        (Fragment.unit_success ~scope
+                           ~site:(fragment_site "accept" accept_span))
+                    in
+                    let* fragment =
+                      fragment_result_string require.span
+                        (Fragment.with_decoded_context
+                           ~purpose:Fragment.Guard_spending ~scope
+                           ~context_var:"ctx"
+                           ~decoder_use_site:
+                             (fragment_site "purpose" validator.span)
+                           ~stable_projection_site:None
+                           ~reject:"AdaBasic shared signer: script purpose mismatch"
+                           ~body:(fun context ->
+                             Fragment.signer_present_in_context
+                               ~max_signatories
+                               ~overflow_site:
+                                 (fragment_site "signer-overflow" require.span)
+                               ~overflow_reject:
+                                 "AdaBasic shared signer list exceeds checked MAX"
+                               ~context ~pkh
+                               ~site:(fragment_site "signer" require.span)
+                               ~reject:
+                                 "AdaBasic shared signer REQUIRE failed"
+                               ~success ()))
+                    in
+                    compile_from_fragment_with_purpose ~filename ~source
+                      ~version:"adabasic-shared-signer"
+                      ~residual_mode:Artifacts.Residual
+                      ~program_name:contract.name
+                      ~purpose:Cabol_kernel.Script_context.Spending fragment
+                    |> Result.map_error Syntax.error_to_string
+                  with
+                  | Ok out -> out
+                  | Error message -> backend_error_outcome message))
+          | Ok (`Signer_key signer), Core.Accept, Ok accept_span -> (
               match keyhash_literal signer with
               | None -> unsupported_at [ require ]
               | Some pkh -> (
@@ -372,7 +428,10 @@ let compile_structural_validator ~filename source (contract : Core.contract)
                   with
                   | Ok out -> out
                   | Error message -> backend_error_outcome message))
-          | _ -> unsupported_at [ require ])
+          (* Supported REQUIRE prefix owned this body; primary the first
+             unsupported statement (e.g. REJECT), not the earlier REQUIRE. *)
+          | Ok _, _, _ -> unsupported_at [ rest ]
+          | Error _, _, _ -> unsupported_at [ require ])
       | body -> unsupported_at body)
 
 module RSS = Residual_sc_surface
