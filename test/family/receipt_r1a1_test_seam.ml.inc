@@ -799,12 +799,13 @@ let test_defensive_copies _ =
 
 let test_production_registry_purpose_identity () =
   let routes =
-    [ "fc00", "always-accept"; "fc01", "claim"; "fc01", "refund";
+    [ "fc00", "always-accept"; "fc01", "claim"; "fc01", "port";
+      "fc01", "refund";
       "fc02", "hello-owner"; "fc03", "multisig-threshold";
       "fc04", "nft-mint-one-shot"; "fc05", "vault-claim-cancel";
       "fc06", "htlc-hashlock"; "fc07", "gift-simple" ]
   in
-  assert_equal 36 (Route_authority.count ());
+  assert_equal 40 (Route_authority.count ());
   [ "pascard"; "adabasic"; "karda"; "cardalog" ]
   |> List.iter (fun language_id ->
          routes
@@ -825,7 +826,22 @@ let test_production_registry_purpose_identity () =
                 let expected =
                   if cell_id = "fc04" then "minting" else "spending"
                 in
-                assert_equal ~msg:route_id expected actual))
+                assert_equal ~msg:route_id expected actual);
+         let authority variant =
+           Family_production_registry.route_profile_id ~language_id
+             ~cell_id:"fc01" ~variant
+           |> nominal Route_profile_id.of_string
+           |> Route_authority.lookup |> Option.get
+         in
+         let claim = authority "claim" and port = authority "port" in
+         assert_bool (language_id ^ " FC01 port identity is distinct")
+           (not
+              (Identity.equal (Route_authority.identity claim)
+                 (Route_authority.identity port)));
+         assert_bool (language_id ^ " FC01 port profile is distinct")
+           (not
+              (Bytes.equal (Route_authority.profile_payload claim)
+                 (Route_authority.profile_payload port))))
 
 let test_route_profile_r1a1 _ =
   test_fixed_profile_evidence ();
