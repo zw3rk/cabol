@@ -38,7 +38,7 @@ type leg =
   | Signer of string
   | Signer_datum of string
   | Validity of int
-  | Validity_datum
+  | Validity_datum of string
   | Paid of string * int
   | Redeemer_message of string
   | Redeemer_sha256 of string
@@ -102,8 +102,9 @@ let leg_of_predicate = function
       if not (Z.fits_int deadline) then
         Error (Message "deadline is outside the finite backend integer range")
       else Ok (Validity (Z.to_int deadline))
-  | P.V2_validity_starts_at_or_after { deadline = P.Int_datum _; _ }
-  | P.V2_validity_datum_deadline _ -> Ok Validity_datum
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_datum field; _ } ->
+      Ok (Validity_datum field)
+  | P.V2_validity_datum_deadline _ -> Ok (Validity_datum "deadline")
   | P.V2_validity_starts_after { span; _ } -> Error (Unsupported span)
   | P.V2_value_paid_to_at_least
       {
@@ -200,7 +201,7 @@ let wrap_leg ~scope ~context_var (item : located_leg) (success : F.fragment) :
       F.minting_exactly_one_token ~scope ~context_var ?max_policies:None
         ~site:(site_of ~name:"teaching.mint_one" span)
         ~reject:"pascard-teaching: must mint exactly one token" ~success
-  | Signer_datum _ | Validity_datum ->
+  | Signer_datum _ | Validity_datum _ ->
       Error { F.code = unsupported_code; message = unsupported_message }
 
 let compile_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
@@ -267,31 +268,47 @@ let compile_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
       Compile.compile_from_cps config input
 
 let is_datum_leg = function
-  | Signer_datum _ | Validity_datum -> true
+  | Signer_datum _ | Validity_datum _ -> true
   | _ -> false
 
+let datum_field_eq expected got =
+  String.equal
+    (String.lowercase_ascii expected)
+    (String.lowercase_ascii got)
+
 (** Exact permitted datum shortcut: source-ordered
-    [Signer_datum "beneficiary"; Validity_datum] and nothing else. *)
+    [Signer_datum beneficiary; Validity_datum deadline] (case-insensitive
+    field names) and nothing else. *)
 let exact_datum_shortcut_legs = function
-  | [ { leg = Signer_datum field; _ }; { leg = Validity_datum; _ } ] ->
-      String.equal field "beneficiary"
+  | [ { leg = Signer_datum signer_field; _ }; { leg = Validity_datum deadline_field; _ } ]
+    ->
+      datum_field_eq "beneficiary" signer_field
+      && datum_field_eq "deadline" deadline_field
   | _ -> false
 
 (** Locate the first leg that proves the shape is not the exact shortcut. *)
 let datum_refusal_span (legs : located_leg list) =
-  match legs with
-  | { leg = Signer_datum "beneficiary"; _ }
-    :: { leg = Validity_datum; _ }
-    :: extra
-    :: _ ->
-      extra.span
-  | { span; _ } :: _ -> span
-  | [] ->
-      {
-        S.filename = "<input>";
-        start_pos = { S.offset = 0; line = 1; column = 1 };
-        end_pos = { S.offset = 0; line = 1; column = 1 };
-      }
+  let fallback =
+    match legs with
+    | { span; _ } :: _ -> span
+    | [] ->
+        {
+          S.filename = "<input>";
+          start_pos = { S.offset = 0; line = 1; column = 1 };
+          end_pos = { S.offset = 0; line = 1; column = 1 };
+        }
+  in
+  let rec first_mismatch expected_index = function
+    | [] -> fallback
+    | { leg = Signer_datum field; _ } :: rest
+      when expected_index = 0 && datum_field_eq "beneficiary" field ->
+        first_mismatch 1 rest
+    | { leg = Validity_datum field; _ } :: rest
+      when expected_index = 1 && datum_field_eq "deadline" field ->
+        (match rest with extra :: _ -> extra.span | [] -> fallback)
+    | { span; _ } :: _ -> span
+  in
+  first_mismatch 0 legs
 
 let compile_legs ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(accept_span : S.span) (legs : located_leg list) :
