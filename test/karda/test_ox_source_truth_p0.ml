@@ -301,6 +301,7 @@ let test_checked_source_operand_mutation _ =
     artifact_of "FC01 baseline"
       (compile_fc01 ~path:"test/karda/ox-fc01-mutate-base.karda" specialization)
   in
+  (* Checked operand mutation: literalize the datum amount comparison. *)
   let mutated_source =
     "credentials: credential' tx`outputs`address\n\
      matches: credentials = datum`beneficiary\n\
@@ -325,25 +326,80 @@ let test_checked_source_operand_mutation _ =
             assert_bool "checked operand mutation changes UPLC"
               (not (String.equal baseline.uplc_text arts.uplc_text))
         | None ->
-            assert_bool "unsupported mutation is located"
-              (List.exists
-                 (fun d ->
-                   d.Diagnostic.severity = Diagnostic.Error
-                   && String.length d.code >= 6
-                   && String.sub d.code 0 6 = "KARD-E")
-                 outcome.diagnostics))
+            let errors =
+              List.filter
+                (fun d -> d.Diagnostic.severity = Diagnostic.Error)
+                outcome.diagnostics
+            in
+            (match errors with
+             | [ diag ] ->
+                 assert_equal ~msg:"unsupported mutation code" "KARD-E2213"
+                   diag.Diagnostic.code
+             | _ ->
+                 assert_failure
+                   "unsupported mutation must emit exactly one KARD-E2213"))
    | Error message ->
-       assert_bool "mutation fail-closed with owned code"
-         (includes message "KARD-E");
+       assert_bool
+         ("mutation fail-closed with owned code; message=[" ^ message ^ "]")
+         (includes message "KARD-E2213" || includes message "KARD-E2001"
+         || includes message "KARD-E2400");
        assert_bool "mutation has no vector fallback"
          (not (includes (String.lowercase_ascii message) "karda vector")));
-  (* Name-only / comment / specialization mutations must not select semantics. *)
+  (* Path-only mutation must not select semantics. *)
   let renamed =
     artifact_of "FC01 rename"
       (compile_fc01 ~path:"test/karda/ox-fc01-other-name.karda" specialization)
   in
-  assert_equal ~msg:"path/name must not select FC01 semantics" baseline.uplc_text
+  assert_equal ~msg:"path must not select FC01 semantics" baseline.uplc_text
     renamed.uplc_text;
+  (* compile_auto ~name-only mutation must not select semantics. *)
+  let named =
+    try
+      Surface.compile_auto ~name:"ox-fc01-alt-surface-name"
+        ~path:"test/karda/ox-fc01-mutate-base.karda"
+        ~fc01_specialization:specialization fc01_source
+    with Invalid_argument message ->
+      assert_failure ("~name compile: " ^ message)
+  in
+  assert_equal ~msg:"~name must not select FC01 semantics" baseline.uplc_text
+    (artifact_of "FC01 name" named).uplc_text;
+  (* Source binding-name mutation: rename a plan-significant binder. *)
+  let binding_renamed_source =
+    "credentials: credential' tx`outputs`address\n\
+     matches: credentials = datum`beneficiary\n\
+     selected: tx`outputs`value where matches\n\
+     paid: +/ selected\n\
+     paid_lovelace: lovelace' paid\n\
+     paid_enough: paid_lovelace >= datum`minimum\n\
+     unlocked: tx`validity`from >= datum`deadline\n\
+     claim_ok: paid_enough & unlocked\n\
+     require[\"vesting claim failed\"] claim_ok"
+  in
+  (match
+     try
+       Ok
+         (Surface.compile_auto ~path:"test/karda/ox-fc01-bind-rename.karda"
+            ~fc01_specialization:specialization binding_renamed_source)
+     with Invalid_argument message -> Error message
+   with
+   | Ok outcome ->
+       (match outcome.Compile.artifacts with
+        | Some arts ->
+            assert_bool "binding-name mutation changes UPLC"
+              (not (String.equal baseline.uplc_text arts.uplc_text))
+        | None ->
+            assert_bool "binding-name mutation located owned refuse"
+              (List.exists
+                 (fun d ->
+                   d.Diagnostic.severity = Diagnostic.Error
+                   && String.length d.Diagnostic.code >= 6
+                   && String.sub d.Diagnostic.code 0 6 = "KARD-E")
+                 outcome.diagnostics))
+   | Error message ->
+       assert_bool "binding-name mutation owned refuse"
+         (includes message "KARD-E");
+       assert_bool "binding-name mutation no vector fallback"
+         (not (includes (String.lowercase_ascii message) "karda vector")));
   let commented =
     try
       Surface.compile_auto ~path:"test/karda/ox-fc01-comment.karda"
@@ -375,42 +431,58 @@ let read_file path =
 
 let remove path = try Sys.remove path with _ -> ()
 
-let compile_auto_result src =
-  try Ok (Surface.compile_auto src) with Invalid_argument msg -> Error msg
+let compile_auto_result ?fc05 src =
+  try
+    Ok
+      (match fc05 with
+       | None -> Surface.compile_auto src
+       | Some spec ->
+           Surface.compile_auto ~path:"ox-owned.karda" ~fc05_specialization:spec
+             src)
+  with Invalid_argument msg -> Error msg
 
-let assert_owned_auto ~label ~code src =
-  match compile_auto_result src with
-  | Ok _ -> assert_failure (label ^ ": owned error must not compile via compile_auto")
-  | Error message ->
-      assert_bool (label ^ ": compile_auto carries " ^ code)
-        (includes message code);
-      assert_bool (label ^ ": no vector fallback")
-        (not (includes (String.lowercase_ascii message) "karda vector"));
-      assert_bool (label ^ ": no surface fallback")
-        (not (includes (String.lowercase_ascii message) "karda surface"));
-      message
+let string_of_primary_span (loc : Diagnostic.loc) =
+  Printf.sprintf "line %d, column %d-line %d, column %d" loc.line_start
+    loc.col_start loc.line_end loc.col_end
 
-let assert_owned_located ~label ~code src =
-  let out = Surface.compile_located ~path:("ox-owned-" ^ label ^ ".karda") src in
-  assert_equal ~msg:(label ^ ": no artifacts") None out.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
-      out.diagnostics
+let assert_owned_coherence ~label ~code ~span ?fc05 ?(cli_args = []) src =
+  let auto_message =
+    match compile_auto_result ?fc05 src with
+    | Ok _ ->
+        assert_failure (label ^ ": compile_auto must refuse with " ^ code)
+    | Error message ->
+        assert_bool (label ^ ": compile_auto code") (includes message code);
+        assert_bool (label ^ ": compile_auto span") (includes message span);
+        assert_bool (label ^ ": compile_auto no vector fallback")
+          (not (includes (String.lowercase_ascii message) "karda vector"));
+        message
   in
-  (match errors with
+  let located =
+    match fc05 with
+    | None -> Surface.compile_located ~path:("ox-owned-" ^ label ^ ".karda") src
+    | Some spec ->
+        Surface.compile_located ~path:("ox-owned-" ^ label ^ ".karda")
+          ~fc05_specialization:spec src
+  in
+  assert_equal ~msg:(label ^ ": located no artifacts") None
+    located.Compile.artifacts;
+  (match
+     List.filter
+       (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
+       located.diagnostics
+   with
    | [ diag ] ->
        assert_equal ~msg:(label ^ ": located code") code diag.Diagnostic.code;
-       assert_bool (label ^ ": primary span")
-         (match diag.Diagnostic.primary with Some _ -> true | None -> false)
-   | [] -> assert_failure (label ^ ": missing Error diagnostic")
+       (match diag.Diagnostic.primary with
+        | None -> assert_failure (label ^ ": located missing primary span")
+        | Some loc ->
+            assert_equal ~msg:(label ^ ": located primary span") span
+              (string_of_primary_span loc))
+   | [] -> assert_failure (label ^ ": located missing Error")
    | many ->
        assert_failure
-         (label ^ ": expected one Error, got "
+         (label ^ ": located expected one Error, got "
          ^ string_of_int (List.length many)));
-  out
-
-let assert_owned_cli ~label ~code src =
   let marker = Filename.temp_file "karda-ox-owned" ".dir" in
   let directory = marker ^ ".private" in
   Unix.mkdir directory 0o700;
@@ -418,34 +490,41 @@ let assert_owned_cli ~label ~code src =
   let stdout_path = Filename.concat directory "stdout" in
   let stderr_path = Filename.concat directory "stderr" in
   let uplc_path = Filename.concat directory "out.uplc" in
+  let map_path = Filename.concat directory "out.map.json" in
   Fun.protect
     ~finally:(fun () ->
       List.iter remove
-        [ source_path; stdout_path; stderr_path; uplc_path; marker ];
+        [ source_path; stdout_path; stderr_path; uplc_path; map_path; marker ];
       (try Unix.rmdir directory with _ -> ()))
     (fun () ->
       write_file source_path src;
       let command =
-        Printf.sprintf "%s compile %s -o %s >%s 2>%s"
-          (Filename.quote karda_exe) (Filename.quote source_path)
-          (Filename.quote uplc_path) (Filename.quote stdout_path)
-          (Filename.quote stderr_path)
+        String.concat " "
+          ([ Filename.quote karda_exe; "compile"; Filename.quote source_path;
+             "-o"; Filename.quote uplc_path; "--map-output";
+             Filename.quote map_path ]
+           @ List.map Filename.quote cli_args
+           @ [ ">"; Filename.quote stdout_path; "2>"; Filename.quote stderr_path ])
       in
       let status = Sys.command command in
       let stdout = read_file stdout_path in
       let stderr = read_file stderr_path in
       assert_equal ~msg:(label ^ ": CLI exit") 1 status;
       assert_equal ~msg:(label ^ ": empty success stdout") "" stdout;
-      assert_bool (label ^ ": CLI stderr carries " ^ code) (includes stderr code);
-      assert_bool (label ^ ": no CLI artifact") (not (Sys.file_exists uplc_path));
+      assert_bool (label ^ ": CLI code") (includes stderr code);
+      assert_bool (label ^ ": CLI span") (includes stderr span);
+      assert_bool (label ^ ": no UPLC artifact") (not (Sys.file_exists uplc_path));
+      assert_bool (label ^ ": no map artifact") (not (Sys.file_exists map_path));
       assert_bool (label ^ ": no vector fallback on CLI")
-        (not (includes (String.lowercase_ascii stderr) "karda vector")))
+        (not (includes (String.lowercase_ascii stderr) "karda vector")));
+  ignore auto_message
 
 let syntax_error_source = "credentials: [[[\n"
 let type_error_source = "xs: [1; 2]\nresult: f' xs"
 let unsupported_source = "x: 1\nrequire[\"positive\"] x >= 1"
+let shape_error_source =
+  "require_always_accept[\"always accept\"]\nextra: 1\n"
 let bad_bound_source =
-  (* Negative dynamic bound expression is rejected on the owned FC03 route. *)
   "authorized: [\"alice\"]\n\
    signed: authorized in tx`signatories\n\
    votes: int' signed\n\
@@ -463,140 +542,34 @@ let malformed_fc05_action_source =
    paid_enough: paid_lovelace >= datum`amount\n\
    unlocked: tx`validity`from >= datum`deadline\n\
    claim_ok: beneficiary_signed & unlocked & paid_enough\n\
-   claim_action: redeemer`action = 1\n\
+   claim_action: redeemer`action = \"CLAIMX\"\n\
    cancel_action: redeemer`action = \"CANCEL\"\n\
    claim_selected: claim_action & claim_ok\n\
    cancel_selected: cancel_action & custodian_signed\n\
    authorized: claim_selected | cancel_selected\n\
    require[\"vault action unauthorized\"] authorized"
 
-let extract_kard_code message =
-  let rec scan i =
-    if i + 8 > String.length message then "KARD-E0000"
-    else if String.sub message i 6 = "KARD-E" then
-      let j = ref (i + 6) in
-      while
-        !j < String.length message
-        && message.[!j] >= '0'
-        && message.[!j] <= '9'
-      do
-        incr j
-      done;
-      String.sub message i (!j - i)
-    else scan (i + 1)
-  in
-  scan 0
-
 let test_owned_errors_final_across_routes _ =
-  (* Type error — exact owned code across compile_auto / located / CLI. *)
-  let type_msg =
-    assert_owned_auto ~label:"type" ~code:"KARD-E2213" type_error_source
-  in
-  ignore type_msg;
-  ignore (assert_owned_located ~label:"type" ~code:"KARD-E2213" type_error_source);
-  assert_owned_cli ~label:"type" ~code:"KARD-E2213" type_error_source;
-  (* Unsupported checked operation. *)
-  ignore
-    (assert_owned_auto ~label:"unsupported" ~code:"KARD-E2213" unsupported_source);
-  ignore
-    (assert_owned_located ~label:"unsupported" ~code:"KARD-E2213"
-       unsupported_source);
-  assert_owned_cli ~label:"unsupported" ~code:"KARD-E2213" unsupported_source;
-  (* Syntax error — owned parse diagnostic (karda syntax …), no vector fallback. *)
-  let syntax_msg =
-    match compile_auto_result syntax_error_source with
-    | Ok _ -> assert_failure "syntax: owned error must not compile via compile_auto"
-    | Error message ->
-        assert_bool "syntax: compile_auto carries karda syntax"
-          (includes message "karda syntax");
-        assert_bool "syntax: located" (includes message "line ");
-        assert_bool "syntax: no vector fallback"
-          (not (includes (String.lowercase_ascii message) "karda vector"));
-        message
-  in
-  ignore syntax_msg;
-  let syntax_located =
-    Surface.compile_located ~path:"ox-syntax.karda" syntax_error_source
-  in
-  assert_equal None syntax_located.Compile.artifacts;
-  assert_bool "syntax located has Error"
-    (List.exists
-       (fun d -> d.Diagnostic.severity = Diagnostic.Error)
-       syntax_located.diagnostics);
-  assert_owned_cli ~label:"syntax" ~code:"karda syntax" syntax_error_source;
-  (* Bad bound — pin the first owned code through all three routes. *)
-  let bound_msg =
-    assert_owned_auto ~label:"bad-bound" ~code:"KARD-E" bad_bound_source
-  in
-  let bound_code = extract_kard_code bound_msg in
-  ignore (assert_owned_located ~label:"bad-bound" ~code:bound_code bad_bound_source);
-  assert_owned_cli ~label:"bad-bound" ~code:bound_code bad_bound_source;
-  (* Malformed FC05 action expression on the owned FC05 route. *)
+  assert_owned_coherence ~label:"syntax" ~code:"KARD-E2000"
+    ~span:"line 1, column 16-line 1, column 16" syntax_error_source;
+  assert_owned_coherence ~label:"type" ~code:"KARD-E2213"
+    ~span:"line 2, column 9-line 2, column 14" type_error_source;
+  assert_owned_coherence ~label:"owned-lowering" ~code:"KARD-E2213"
+    ~span:"line 1, column 1-line 1, column 5" unsupported_source;
+  assert_owned_coherence ~label:"shape" ~code:"KARD-E2216"
+    ~span:"line 1, column 1-line 1, column 37" shape_error_source;
+  assert_owned_coherence ~label:"bad-bound" ~code:"KARD-E2212"
+    ~span:"line 5, column 9-line 5, column 20" bad_bound_source;
   let spec =
     fc05_spec ~beneficiary:"ox-action-ben" ~custodian:"ox-action-cus"
       ~minimum:5 ~deadline:10
   in
-  let action_msg =
-    match
-      try
-        Ok
-          (Surface.compile_auto ~path:"ox-malformed-action.karda"
-             ~fc05_specialization:spec malformed_fc05_action_source)
-      with Invalid_argument msg -> Error msg
-    with
-    | Ok _ -> assert_failure "malformed FC05 action must not compile"
-    | Error message ->
-        assert_bool "malformed action owned code" (includes message "KARD-E");
-        assert_bool "malformed action no vector fallback"
-          (not (includes (String.lowercase_ascii message) "karda vector"));
-        message
-  in
-  let action_code = extract_kard_code action_msg in
-  let located_action =
-    Surface.compile_located ~path:"ox-malformed-action.karda"
-      ~fc05_specialization:spec malformed_fc05_action_source
-  in
-  assert_equal None located_action.Compile.artifacts;
-  (match
-     List.filter
-       (fun d -> d.Diagnostic.severity = Diagnostic.Error)
-       located_action.diagnostics
-   with
-   | [ diag ] ->
-       assert_equal ~msg:"malformed action located code" action_code
-         diag.Diagnostic.code
-   | _ -> assert_failure "malformed action located: expected one Error");
-  (* CLI with FC05 specialization flags. *)
-  let marker = Filename.temp_file "karda-ox-action" ".dir" in
-  let directory = marker ^ ".private" in
-  Unix.mkdir directory 0o700;
-  let source_path = Filename.concat directory "source.karda" in
-  let stdout_path = Filename.concat directory "stdout" in
-  let stderr_path = Filename.concat directory "stderr" in
-  let uplc_path = Filename.concat directory "out.uplc" in
-  Fun.protect
-    ~finally:(fun () ->
-      List.iter remove
-        [ source_path; stdout_path; stderr_path; uplc_path; marker ];
-      (try Unix.rmdir directory with _ -> ()))
-    (fun () ->
-      write_file source_path malformed_fc05_action_source;
-      let command =
-        String.concat " "
-          [ Filename.quote karda_exe; "compile"; Filename.quote source_path;
-            "-o"; Filename.quote uplc_path; "--flagship"; "fc05";
-            "--beneficiary"; "ox-action-ben"; "--custodian"; "ox-action-cus";
-            "--minimum"; "5"; "--deadline"; "10"; ">"; Filename.quote stdout_path;
-            "2>"; Filename.quote stderr_path ]
-      in
-      let status = Sys.command command in
-      assert_equal ~msg:"malformed action CLI exit" 1 status;
-      assert_equal ~msg:"malformed action empty stdout" ""
-        (read_file stdout_path);
-      assert_bool "malformed action CLI code"
-        (includes (read_file stderr_path) "KARD-E");
-      assert_bool "malformed action no CLI artifact"
-        (not (Sys.file_exists uplc_path)))
+  assert_owned_coherence ~label:"fc05-action" ~code:"KARD-E2400"
+    ~span:"line 16, column 1-line 16, column 48" ~fc05:spec
+    ~cli_args:
+      [ "--flagship"; "fc05"; "--beneficiary"; "ox-action-ben";
+        "--custodian"; "ox-action-cus"; "--minimum"; "5"; "--deadline"; "10" ]
+    malformed_fc05_action_source
 
 (* —— Retained requirement 6: wrong-purpose runtime negatives —— *)
 
