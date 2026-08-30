@@ -1173,10 +1173,13 @@ let fusion_source_map_locs ~(name : string) :
       col_end = col + 1;
     }
   in
+  (* Ast.loc lines are 1-based; source_map_v3_writer converts with
+     [line_start - 1]. A 0-line [_program] anchor encodes original line -1
+     and fails closed as SMAP-E016 when the map is validated against UPLC. *)
   let filter_keep = ("filter_keep", loc ~line:1 ~col:4) in
   let map_apply = ("map_apply", loc ~line:2 ~col:4) in
   let acc_add = ("acc_add", loc ~line:3 ~col:4) in
-  let program_anchor = ("_program", loc ~line:0 ~col:0) in
+  let program_anchor = ("_program", loc ~line:1 ~col:0) in
   let site_names = [ "filter_keep"; "map_apply"; "acc_add" ] in
   let loc_map = [ program_anchor; filter_keep; map_apply; acc_add ] in
   {
