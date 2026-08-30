@@ -43,6 +43,18 @@
 
 open Cabol_backend
 
+(** Owned parse/check/lowering refusal with a structural {!Typed.error}.
+    [compile_located] turns this into a native diagnostic; [compile_auto]
+    rewrites it to the legacy [Invalid_argument] string at the public
+    boundary only. *)
+let refuse (error : Typed.error) = raise (Typed.Refuse error)
+
+let refuse_parse (parse_error : Syntax.parse_error) =
+  refuse
+    { Typed.code = "KARD-E2000";
+      span = parse_error.Syntax.span;
+      message = parse_error.message }
+
 (** {1 Lexing helpers} *)
 
 let is_digit c = c >= '0' && c <= '9'
@@ -1060,7 +1072,7 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
                and its second with \"CANCEL\"; this selector states %S"
               branch.Family_policy.tag }
       in
-      raise (Invalid_argument (Typed.string_of_error error))
+      refuse error
   in
   canonical_tag "CLAIM" claim;
   canonical_tag "CANCEL" cancel;
@@ -1317,7 +1329,7 @@ let canonical_route (program : Syntax.program) : canonical_route =
         match Typed.check_program program with
         | Ok _ -> `Unsupported
         | Error default_error ->
-            raise (Invalid_argument (Typed.string_of_error default_error))
+            refuse default_error
 
 (** A [Diagnostic.loc] for a statement's span, for warnings that point into
     the source the caller compiled. *)
@@ -1326,6 +1338,24 @@ let compile_without_header ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
+  (* Mirror CLI --flagship FC05 preflight for owned action/plan refusals so
+     near-miss FC05 sources keep their Fc05_live code and span when a
+     specialization is supplied, instead of falling through to a weaker
+     route. Other Fc05_live errors fall through so an unused specialization
+     on FC01/FC03 remains probe-only. *)
+  (match fc05_specialization with
+   | None -> ()
+   | Some specialization -> (
+       match
+         Fc05_live.lower_source ~path
+           ~output_guard_id:public_fc05_output_guard_id
+           ~signer_guard_id:public_fc05_signer_guard_id ~specialization src
+       with
+       | Error error
+         when error.Typed.code = "KARD-E2400" || error.Typed.code = "KARD-E2458"
+         ->
+           refuse error
+       | Ok _ | Error _ -> ()));
   match Syntax.parse src with
   | Ok ((_ :: _) as program)
     when Semantic_specialization.classify program = None
@@ -1385,7 +1415,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
              | Some (tx_id, index, span) -> (
                  match Hex_literal.decode_txid ~span tx_id with
                  | Error error ->
-                     raise (Invalid_argument (Typed.string_of_error error))
+                     refuse error
                  | Ok decoded -> Some (decoded, index))
            in
            Cabol_backend.Residual_sc_pred.compile_minting_legs
@@ -1429,7 +1459,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                                 (32 bytes), got %S"
                                hex }
                        in
-                       raise (Invalid_argument (Typed.string_of_error error)))
+                       refuse error)
                  legs.Family_policy.sha256
              in
              Cabol_backend.Residual_sc_pred.compile_redeemer_legs
@@ -1503,7 +1533,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                     "the enrolled always-accept policy is the whole program: \
                      no binding or further require may sit beside it" }
               in
-              raise (Invalid_argument (Typed.string_of_error error))
+              refuse error
           | _ -> ())
         program;
       (match canonical_route program with
@@ -1516,18 +1546,18 @@ let compile_without_header ?(name = "Karda-surface-residual")
                     message =
                       "canonical lowering through Surface.compile_auto is not yet supported" }
                 in
-                raise (Invalid_argument (Typed.string_of_error error))
+                refuse error
             | Some specialization ->
                 (match
                    Fc01_live.lower_source ~path ~guard_id:public_fc01_guard_id
                      ~specialization src
                  with
                  | Error error ->
-                     raise (Invalid_argument (Fc01_live.string_of_error error))
+                     refuse error
                  | Ok plan ->
                      (match Fc01_live.compile plan with
                       | Error error ->
-                          raise (Invalid_argument (Fc01_live.string_of_error error))
+                          refuse error
                       | Ok compiled ->
                           (* Datum-bound residual: specialization is probe-only. *)
                           { artifacts = Some (Fc01_live.artifact compiled);
@@ -1537,11 +1567,11 @@ let compile_without_header ?(name = "Karda-surface-residual")
            Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
              ~maximum:(Z.of_int 8) src
          with
-         | Error error -> raise (Invalid_argument (Fc03_live.string_of_error error))
+         | Error error -> refuse error
          | Ok plan ->
              (match Fc03_live.compile plan with
               | Error error ->
-                  raise (Invalid_argument (Fc03_live.string_of_error error))
+                  refuse error
               | Ok compiled ->
                   { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
        | `Fc05 ->
@@ -1553,7 +1583,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                     message =
                       "canonical lowering through Surface.compile_auto is not yet supported" }
                 in
-                raise (Invalid_argument (Typed.string_of_error error))
+                refuse error
             | Some specialization ->
                 (match
                    Fc05_live.lower_source ~path
@@ -1562,11 +1592,11 @@ let compile_without_header ?(name = "Karda-surface-residual")
                      ~specialization src
                  with
                  | Error error ->
-                     raise (Invalid_argument (Fc05_live.string_of_error error))
+                     refuse error
                  | Ok plan ->
                      (match Fc05_live.compile plan with
                       | Error error ->
-                          raise (Invalid_argument (Fc05_live.string_of_error error))
+                          refuse error
                       | Ok compiled ->
                           (* Datum-bound residual: specialization is probe-only. *)
                           { artifacts = Some (Fc05_live.artifact compiled);
@@ -1582,12 +1612,12 @@ let compile_without_header ?(name = "Karda-surface-residual")
          | Ok plan -> (
              match Array_live.compile plan with
              | Error error ->
-                 raise (Invalid_argument (Array_live.string_of_error error))
+                 refuse error
              | Ok compiled ->
                  { artifacts = Some (Array_live.artifact compiled);
                    diagnostics = [] })
          | Error error ->
-             raise (Invalid_argument (Array_live.string_of_error error)))
+             refuse error)
        | `Unsupported ->
         let error : Typed.error =
           { code = "KARD-E2213";
@@ -1595,7 +1625,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
             message =
               "canonical lowering through Surface.compile_auto is not yet supported" }
         in
-        raise (Invalid_argument (Typed.string_of_error error)))
+        refuse error)
   | Ok [] | Error _ ->
       match parse_vector_sc_legs src with
       | Ok legs ->
@@ -1628,7 +1658,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                         line
                         (Backend_artifacts.string_of_residual_mode mode) }
                 in
-                raise (Invalid_argument (Typed.string_of_error error))
+                refuse error
           in
           compile_vector_sc_legs ~name ~residual_mode ~path legs
       | Error vec_err ->
@@ -1651,184 +1681,50 @@ let compile_without_header ?(name = "Karda-surface-residual")
           in
           (match Syntax.parse src with
            | Error parse_error when vector_shape_rejected ->
-               raise
-                 (Invalid_argument (Syntax.string_of_parse_error parse_error))
+               refuse_parse parse_error
            | _ -> raise (Invalid_argument vec_err))
 
-(** The whole-source entry: the migration gate, then the narrowing surface,
-    then the script-argument header, then the older routes.
-
-    A source that names the one argument and narrows it (see [Narrowing])
-    takes that route alone. A source with the previous round's declaration
-    header (see [Script_argument]) keeps it, unchanged. A source with no
-    declaration lines at all keeps the older routes. The dispatch is decided
-    by signature: the narrowing surface's signatures are an argument
-    declaration (`ctx: ScriptContext`), a record declaration, or a `$`
-    narrowing line, any of which before the program; the previous round's
-    signatures are its `purpose:`/`datum:`/`redeemer:` keywords. *)
-let compile_auto ?(name = "Karda-surface-residual")
+(** Shared compilation body. Owned parse/check/lowering failures raise
+    {!Owned} with a structural {!Typed.error}. [compile_auto] rewrites that
+    to the legacy [Invalid_argument] string; [compile_located] keeps the
+    structure. *)
+let compile_body ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
-  (* R5: the retired tabular dialect is not Karda. Decide this first, so a
-     tabular source is reported at its first significant tabular token rather
-     than as a downstream array-syntax error. Sources the array language still
-     owns are unaffected and keep their own located diagnostics. *)
   (match Migration.detect src with
-   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
+   | Some hit -> refuse (Migration.error hit)
    | None -> ());
   match Narrowing.split src with
-  | Error error -> raise (Invalid_argument (Typed.string_of_error error))
+  | Error error -> refuse error
   | Ok (Some split) when Constr_case.owns split ->
       Constr_case.compile ~path split
   | Ok (Some split) -> Narrowing.compile ~path split
   | Ok None -> (
       match Script_argument.split src with
-      | Error error -> raise (Invalid_argument (Typed.string_of_error error))
+      | Error error -> refuse error
       | Ok (Some split) -> Script_argument.compile ~path split
       | Ok None ->
           compile_without_header ~name ~path ?fc01_specialization
             ?fc05_specialization ?residual_mode src)
 
-(** {1 The same route, without the exception}
+let compile_auto ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization ?residual_mode (src : string) :
+    Compile.compile_outcome =
+  try
+    compile_body ~name ~path ?fc01_specialization ?fc05_specialization
+      ?residual_mode src
+  with Typed.Refuse error ->
+    raise (Invalid_argument (Typed.string_of_error error))
 
-    [compile_auto] reports every rejection by raising [Invalid_argument] with
-    a formatted message. That is its established contract and a good deal of
-    the suite pins it, so it is left alone; changing it is a breaking change
-    to a public API and belongs in its own reviewed step.
-
-    It is still the wrong shape for a compiler entry point. An exception is
-    not a diagnostic: it carries no code, no severity and no span that a
-    caller can act on, so an editor or a build tool gets a string it must
-    parse or an unhandled failure it must guess at. The other three family
-    surfaces return [compile_outcome] with a located [Diagnostic], and the
-    qualification ladder asks the same of Karda.
-
-    So this route runs exactly the same compilation and converts the
-    rejection back into the diagnostic it should have been. The location is
-    recovered from the message because that is where it currently lives --
-    [Typed.string_of_error] writes "line L, column C", [Migration.located]
-    writes "path:L:C". Recovering it is salvage, not design: when
-    [compile_auto] is migrated to return diagnostics directly, the spans
-    should be carried structurally and this parsing should be deleted. *)
-
-let recover_line (message : string) : int option =
-  let len = String.length message in
-  (* "line 12, column 4" -- what the typed checker and the parser emit. *)
-  let rec find_word i =
-    if i + 5 > len then None
-    else if String.sub message i 5 = "line " then
-      let rec digits j acc =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then
-          digits (j + 1) ((acc * 10) + (Char.code message.[j] - 48))
-        else if j > i + 5 then Some acc
-        else None
-      in
-      match digits (i + 5) 0 with Some n when n > 0 -> Some n | _ -> find_word (i + 1)
-    else find_word (i + 1)
-  in
-  (* "some/path.karda:12:4:" -- what the migration guard emits. *)
-  let rec find_colon i =
-    if i >= len then None
-    else if message.[i] = ':' then
-      let rec digits j acc seen =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then
-          digits (j + 1) ((acc * 10) + (Char.code message.[j] - 48)) true
-        else if seen && j < len && message.[j] = ':' && acc > 0 then Some acc
-        else None
-      in
-      match digits (i + 1) 0 false with
-      | Some n -> Some n
-      | None -> find_colon (i + 1)
-    else find_colon (i + 1)
-  in
-  match find_word 0 with Some n -> Some n | None -> find_colon 0
-
-let contains_sub (hay : string) (needle : string) : bool =
-  let nh = String.length hay and nn = String.length needle in
-  let rec scan i =
-    if i + nn > nh then false
-    else if String.sub hay i nn = needle then true
-    else scan (i + 1)
-  in
-  nn = 0 || scan 0
-
-let recover_code (message : string) : string =
-  let len = String.length message in
-  let rec scan i =
-    if i + 6 > len then "KARD-E0000"
-    else if String.sub message i 6 = "KARD-E" then
-      let rec digits j =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then digits (j + 1)
-        else j
-      in
-      let stop = digits (i + 6) in
-      if stop > i + 6 then String.sub message i (stop - i) else scan (i + 1)
-    else scan (i + 1)
-  in
-  scan 0
-
+(** Additive structured entry. Same route as [compile_auto], but owned
+    refusals stay as native diagnostics with exact spans — no
+    span-from-message salvage. *)
 let compile_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode (src : string) : Compile.compile_outcome =
-  (* Constr-case owns structural Typed.error spans: never recover_line. *)
-  (match Migration.detect src with
-   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
-   | None -> ());
-  match Narrowing.split src with
-  | Error error -> Constr_case.outcome_of_error path error
-  | Ok (Some split) when Constr_case.owns split ->
-      Constr_case.compile ~path split
-  | Ok (Some split) -> (
-      match
-        try Ok (Narrowing.compile ~path split) with
-        | Invalid_argument message -> Error message
-      with
-      | Ok outcome -> outcome
-      | Error message ->
-          let code = recover_code message in
-          let origin =
-            if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
-              Cabol_backend.Diagnostic.Typing
-            else Cabol_backend.Diagnostic.Parser
-          in
-          let primary =
-            Option.map
-              (fun line : Cabol_backend.Diagnostic.loc ->
-                { filename = (if contains_sub message path then path else "");
-                  line_start = line; line_end = line; col_start = 1;
-                  col_end = 1 })
-              (recover_line message)
-          in
-          { artifacts = None;
-            diagnostics =
-              [ Cabol_backend.Diagnostic.error ~code ~message ?primary
-                  ~language_id:"karda" ~origin () ] })
-  | Ok None -> (
-      match
-        try
-          Ok
-            (compile_auto ~name ~path ?fc01_specialization ?fc05_specialization
-               ?residual_mode src)
-        with Invalid_argument message -> Error message
-      with
-      | Ok outcome -> outcome
-      | Error message ->
-          let code = recover_code message in
-          let origin =
-            if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
-              Cabol_backend.Diagnostic.Typing
-            else Cabol_backend.Diagnostic.Parser
-          in
-          let primary =
-            Option.map
-              (fun line : Cabol_backend.Diagnostic.loc ->
-                { filename = (if contains_sub message path then path else "");
-                  line_start = line; line_end = line; col_start = 1;
-                  col_end = 1 })
-              (recover_line message)
-          in
-          { artifacts = None;
-            diagnostics =
-              [ Cabol_backend.Diagnostic.error ~code ~message ?primary
-                  ~language_id:"karda" ~origin () ] })
+  try
+    compile_body ~name ~path ?fc01_specialization ?fc05_specialization
+      ?residual_mode src
+  with Typed.Refuse error -> Constr_case.outcome_of_error path error

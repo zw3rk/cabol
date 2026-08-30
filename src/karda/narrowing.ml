@@ -22,9 +22,7 @@ let span_of_line line = point line 1
 
 let error ~code ~span message = ({ Typed.code; span; message } : Typed.error)
 
-exception Typed_refuse of Typed.error
-
-let refuse (e : Typed.error) = raise (Typed_refuse e)
+let refuse (e : Typed.error) = raise (Typed.Refuse e)
 
 let ( let* ) = Result.bind
 
@@ -1587,7 +1585,8 @@ let field_index (record : record_decl) (name : string) : int =
   loop 0 record.fields
 
 let split (src : string) : (split option, Typed.error) result =
-  try split_unwrapped src with Typed_refuse e -> Error e
+  try split_unwrapped src with
+  | Typed.Refuse e -> Error e
 
 let compile_unwrapped ~path (sp : split) : Compile.compile_outcome =
   let get = function
@@ -1598,7 +1597,10 @@ let compile_unwrapped ~path (sp : split) : Compile.compile_outcome =
   let program =
     match S.parse sp.body with
     | Error parse_error ->
-        raise (Invalid_argument (S.string_of_parse_error parse_error))
+        refuse
+          { Typed.code = "KARD-E2000";
+            span = parse_error.S.span;
+            message = parse_error.message }
     | Ok program -> program
   in
   let env = env_of sp in
@@ -1867,8 +1869,7 @@ let compile_unwrapped ~path (sp : split) : Compile.compile_outcome =
   Compile.compile_from_cps config input
 
 let compile ~path (sp : split) : Compile.compile_outcome =
-  try compile_unwrapped ~path sp with
-  | Typed_refuse e -> raise (Invalid_argument (Typed.string_of_error e))
+  compile_unwrapped ~path sp
 
 (** Path/type-check a program body in the environment of [sp], optionally
     extending the root environment with Constr field names so arm-local
@@ -1888,4 +1889,5 @@ let typecheck_program ?(redeemer_fields = []) (sp : split)
     in
     check_body env program;
     Ok ()
-  with Typed_refuse e -> Error e
+  with
+  | Typed.Refuse e -> Error e

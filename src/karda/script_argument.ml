@@ -22,7 +22,7 @@ let span_of_line line = point line 1
 
 let error ~code ~span message = ({ Typed.code; span; message } : Typed.error)
 
-let refuse (e : Typed.error) = raise (Invalid_argument (Typed.string_of_error e))
+let refuse (e : Typed.error) = raise (Typed.Refuse e)
 
 (* Stdlib [Result] ships no operators; the backend defines the same pair. *)
 let ( let* ) = Result.bind
@@ -825,7 +825,10 @@ let compile ~path (sp : split) : Compile.compile_outcome =
   let program =
     match S.parse sp.body with
     | Error parse_error ->
-        raise (Invalid_argument (S.string_of_parse_error parse_error))
+        refuse
+          { Typed.code = "KARD-E2000";
+            span = parse_error.S.span;
+            message = parse_error.message }
     | Ok program -> program
   in
   check_reads h program;

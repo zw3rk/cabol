@@ -54,6 +54,8 @@ type error = {
   message : string;
 }
 
+exception Refuse of error
+
 let error ~code (expression : Syntax.expr Syntax.located) message :
     (checked_expr, error) result =
   Error { code; span = expression.Syntax.span; message }
