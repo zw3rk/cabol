@@ -114,9 +114,9 @@ let test_publication_map_symlink_dir_uplc_below _ =
             map_link; "--beneficiary"; "ox-publish-ben"; "--minimum"; "5";
             "--deadline"; "10" ]
       in
-      assert_bool "publication failure exits non-zero" (code <> 0);
-      assert_equal ~msg:"publication failure empty stdout" ""
-        (read_file stdout_path);
+      let stdout = read_file stdout_path in
+      let stderr = read_file stderr_path in
+      (* State preservation first: partial publish is the primary RED. *)
       assert_equal ~msg:"UPLC sentinel byte-identical" uplc_sentinel
         (read_file uplc_real);
       assert_bool "map destination remains symlink to directory"
@@ -124,7 +124,14 @@ let test_publication_map_symlink_dir_uplc_below _ =
          st.Unix.st_kind = Unix.S_LNK
          && (Unix.stat map_link).Unix.st_kind = Unix.S_DIR);
       assert_equal ~msg:"no stage/backup/tmp debris in workspace" []
-        (list_tmp_debris directory @ list_tmp_debris real_dir))
+        (list_tmp_debris directory @ list_tmp_debris real_dir);
+      assert_equal ~msg:"publication failure empty stdout" "" stdout;
+      assert_equal ~msg:"publication failure exits 1" ~printer:string_of_int 1
+        code;
+      assert_bool "stderr carries stable karda compile: prefix"
+        (includes stderr "karda compile:");
+      assert_bool "stderr must not report an uncaught Fatal error"
+        (not (includes stderr "Fatal error")))
 
 let suite =
   "ox-review-blockers-p0"
