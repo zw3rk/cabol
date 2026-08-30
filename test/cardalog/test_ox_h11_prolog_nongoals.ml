@@ -1700,12 +1700,16 @@ let assert_generated_column_on_builtin_token ~label ~line ~column ~name =
         ok
 
 type exact_source_site = {
+  (* Stable semantic Source Map name; may differ from the source token
+     (e.g. paid_comparison over >=). *)
   name : string;
-  (** 1-based source line of the identifier. *)
+  (* Exact source bytes at line_1based:column_start_1based..column_end_1based. *)
+  source_lexeme : string;
+  (* 1-based source line of the lexeme. *)
   line_1based : int;
-  (** 1-based inclusive start column of the identifier. *)
+  (* 1-based inclusive start column of the lexeme. *)
   column_start_1based : int;
-  (** 1-based inclusive end column of the identifier (last character). *)
+  (* 1-based inclusive end column of the lexeme (last character). *)
   column_end_1based : int;
 }
 
@@ -1713,6 +1717,35 @@ let assert_exact_named_source_site ~label ~path
     (site : exact_source_site) (decoded : Source_map.decoded) =
   let want_line = site.line_1based - 1 in
   let want_col = site.column_start_1based - 1 in
+  let span_width =
+    site.column_end_1based - site.column_start_1based + 1
+  in
+  assert_equal
+    ~msg:
+      (Printf.sprintf "%s: %S span width must equal source_lexeme length" label
+         site.name)
+    span_width
+    (String.length site.source_lexeme);
+  let source_lines =
+    Array.of_list (String.split_on_char '\n' (read_file path))
+  in
+  assert_bool
+    (Printf.sprintf "%s: %S line %d out of range for source" label site.name
+       site.line_1based)
+    (site.line_1based >= 1 && site.line_1based <= Array.length source_lines);
+  let source_line = source_lines.(want_line) in
+  assert_bool
+    (Printf.sprintf
+       "%s: %S columns %d-%d outside source line length %d" label site.name
+       site.column_start_1based site.column_end_1based
+       (String.length source_line))
+    (want_col >= 0 && want_col + span_width <= String.length source_line);
+  let actual_lexeme = String.sub source_line want_col span_width in
+  assert_equal
+    ~msg:
+      (Printf.sprintf "%s: %S source bytes at %d:%d..%d" label site.name
+         site.line_1based site.column_start_1based site.column_end_1based)
+    site.source_lexeme actual_lexeme;
   let hits =
     List.filter
       (fun (m : Source_map.named_mapping) ->
@@ -1732,15 +1765,7 @@ let assert_exact_named_source_site ~label ~path
        (fun (m : Source_map.named_mapping) ->
          m.Source_map.original_line = want_line
          && m.Source_map.original_column = want_col)
-       hits);
-  (* End-relevant span: identifier occupies [start, end] inclusive in source.
-     Source Map v3 named records expose the start; demand that start plus the
-     identifier length equals the documented inclusive end. *)
-  assert_equal
-    ~msg:
-      (Printf.sprintf "%s: %S end-relevant span length" label site.name)
-    (site.column_end_1based - site.column_start_1based + 1)
-    (String.length site.name)
+       hits)
 
 let assert_meaningful_semantic_sites ~label ~path ~uplc_text ~map_text
     ~(exact_sites : exact_source_site list) ~min_distinct_original_sites =
@@ -1834,6 +1859,7 @@ let test_shipped_fc05_cancel_map_coherent_with_uplc _ =
           [
             {
               name = "fc05_cancel";
+              source_lexeme = "fc05_cancel";
               line_1based = 7;
               column_start_1based = 4;
               column_end_1based = 14;
@@ -1851,12 +1877,14 @@ let test_two_rule_signer_count_map_coherent_with_uplc _ =
           [
             {
               name = "present";
+              source_lexeme = "present";
               line_1based = 9;
               column_start_1based = 4;
               column_end_1based = 10;
             };
             {
               name = "threshold_met";
+              source_lexeme = "threshold_met";
               line_1based = 10;
               column_start_1based = 4;
               column_end_1based = 16;
@@ -1876,12 +1904,401 @@ let test_fallback_custodian_cancel_map_coherent_with_uplc _ =
           [
             {
               name = "cancel";
+              source_lexeme = "cancel";
               line_1based = 5;
               column_start_1based = 1;
               column_end_1based = 6;
             };
           ]
         ~min_distinct_original_sites:2)
+
+(** {2 Residual-map route inventory}
+
+    Bypass [ensure_residual_source_map] salvage (coherent original emit; no new
+    brittle RED): [try_bounded], [Fc05_dispatch_family.try_compile],
+    [Fc06_dispatch_family.try_compile], and fragment [try_fc05_cancel] /
+    [try_signer_count] (retained RED cases already pin those).
+
+    Salvage / single-head rewrite routes — table-driven RED below. Custodian
+    cancel keeps its dedicated case above plus hostile-filename success. *)
+
+let fc05_claim_positive_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred beneficiary(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+   pred fc05_claim(integer::out, integer::out) is semidet.\n\
+   beneficiary(ben).\n\
+   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
+sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, \
+tx_validity_lower(Lower), Lower >= 1000.\n"
+
+let fc06_claim_positive_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred buyer(payment_key_hash::in) is semidet.\n\
+   pred hashlock(string::in) is semidet.\n\
+   pred fc06_claim(payment_key_hash::out) is semidet.\n\
+   buyer(buyer).\n\
+   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+   fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
+
+let fc06_refund_positive_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred seller(payment_key_hash::in) is semidet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred fc06_refund(payment_key_hash::out) is semidet.\n\
+   seller(seller).\n\
+   fc06_refund(Seller) :- seller(Seller), tx_signatory(Seller), \
+tx_validity_lower(Lower), Lower >= 2000.\n"
+
+let fc01_claim_positive_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred tx_validity_lower(integer::out) is semidet.\n\
+   pred fc01_claim(integer::out) is semidet.\n\
+   fc01_claim(Lower) :- tx_signatory(ben), tx_validity_lower(Lower), Lower >= \
+1000.\n"
+
+let fc01_refund_positive_source =
+  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+   pred fc01_refund(payment_key_hash::out) is semidet.\n\
+   fc01_refund(cust) :- tx_signatory(cust).\n"
+
+let shared_valid_from_positive_source =
+  "pred tx_validity_lower(integer::out) is semidet.\n\
+   pred shared_valid_from() is semidet.\n\
+   shared_valid_from() :- tx_validity_lower(L), L >= 1000.\n"
+
+type salvage_residual_map_route = {
+  label : string;
+  prefix : string;
+  source : string;
+  exact_sites : exact_source_site list;
+}
+
+(** Predicate / aggregate / comparison spans are 1-based on OCaml [\\n\\]
+    continuation bytes (indent after continuations is stripped). Stable names
+    [sum], [paid_comparison], and [validity_comparison] correspond to source
+    lexemes [sum] and [>=]. *)
+let salvage_residual_map_routes : salvage_residual_map_route list =
+  [
+    {
+      label = "fc05_claim";
+      prefix = "ox_h11_s_fc05cl_";
+      source = fc05_claim_positive_source;
+      exact_sites =
+        [
+          {
+            name = "fc05_claim";
+            source_lexeme = "fc05_claim";
+            line_1based = 7;
+            column_start_1based = 1;
+            column_end_1based = 10;
+          };
+          {
+            name = "tx_signatory";
+            source_lexeme = "tx_signatory";
+            line_1based = 7;
+            column_start_1based = 46;
+            column_end_1based = 57;
+          };
+          {
+            name = "sum";
+            source_lexeme = "sum";
+            line_1based = 7;
+            column_start_1based = 65;
+            column_end_1based = 67;
+          };
+          {
+            name = "tx_output";
+            source_lexeme = "tx_output";
+            line_1based = 7;
+            column_start_1based = 69;
+            column_end_1based = 77;
+          };
+          {
+            name = "paid_comparison";
+            source_lexeme = ">=";
+            line_1based = 7;
+            column_start_1based = 113;
+            column_end_1based = 114;
+          };
+          {
+            name = "tx_validity_lower";
+            source_lexeme = "tx_validity_lower";
+            line_1based = 7;
+            column_start_1based = 120;
+            column_end_1based = 136;
+          };
+          {
+            name = "validity_comparison";
+            source_lexeme = ">=";
+            line_1based = 7;
+            column_start_1based = 152;
+            column_end_1based = 153;
+          };
+        ];
+    };
+    {
+      label = "fc06_claim";
+      prefix = "ox_h11_s_fc06cl_";
+      source = fc06_claim_positive_source;
+      exact_sites =
+        [
+          {
+            name = "fc06_claim";
+            source_lexeme = "fc06_claim";
+            line_1based = 7;
+            column_start_1based = 1;
+            column_end_1based = 10;
+          };
+          {
+            name = "hashlock";
+            source_lexeme = "hashlock";
+            line_1based = 7;
+            column_start_1based = 36;
+            column_end_1based = 43;
+          };
+          {
+            name = "tx_signatory";
+            source_lexeme = "tx_signatory";
+            line_1based = 7;
+            column_start_1based = 54;
+            column_end_1based = 65;
+          };
+        ];
+    };
+    {
+      label = "fc06_refund";
+      prefix = "ox_h11_s_fc06rf_";
+      source = fc06_refund_positive_source;
+      exact_sites =
+        [
+          {
+            name = "fc06_refund";
+            source_lexeme = "fc06_refund";
+            line_1based = 6;
+            column_start_1based = 1;
+            column_end_1based = 11;
+          };
+          {
+            name = "tx_signatory";
+            source_lexeme = "tx_signatory";
+            line_1based = 6;
+            column_start_1based = 40;
+            column_end_1based = 51;
+          };
+          {
+            name = "tx_validity_lower";
+            source_lexeme = "tx_validity_lower";
+            line_1based = 6;
+            column_start_1based = 62;
+            column_end_1based = 78;
+          };
+          {
+            name = "validity_comparison";
+            source_lexeme = ">=";
+            line_1based = 6;
+            column_start_1based = 94;
+            column_end_1based = 95;
+          };
+        ];
+    };
+    {
+      label = "signer_validity";
+      prefix = "ox_h11_s_fc01cl_";
+      source = fc01_claim_positive_source;
+      exact_sites =
+        [
+          {
+            name = "fc01_claim";
+            source_lexeme = "fc01_claim";
+            line_1based = 4;
+            column_start_1based = 1;
+            column_end_1based = 10;
+          };
+          {
+            name = "tx_signatory";
+            source_lexeme = "tx_signatory";
+            line_1based = 4;
+            column_start_1based = 22;
+            column_end_1based = 33;
+          };
+          {
+            name = "tx_validity_lower";
+            source_lexeme = "tx_validity_lower";
+            line_1based = 4;
+            column_start_1based = 41;
+            column_end_1based = 57;
+          };
+          {
+            name = "validity_comparison";
+            source_lexeme = ">=";
+            line_1based = 4;
+            column_start_1based = 73;
+            column_end_1based = 74;
+          };
+        ];
+    };
+    {
+      label = "signer_only";
+      prefix = "ox_h11_s_fc01rf_";
+      source = fc01_refund_positive_source;
+      exact_sites =
+        [
+          {
+            name = "fc01_refund";
+            source_lexeme = "fc01_refund";
+            line_1based = 3;
+            column_start_1based = 1;
+            column_end_1based = 11;
+          };
+          {
+            name = "tx_signatory";
+            source_lexeme = "tx_signatory";
+            line_1based = 3;
+            column_start_1based = 22;
+            column_end_1based = 33;
+          };
+        ];
+    };
+    {
+      label = "paid_sum";
+      prefix = "ox_h11_s_paid_";
+      source = paid_ben_source;
+      exact_sites =
+        [
+          {
+            name = "shared_paid_to";
+            source_lexeme = "shared_paid_to";
+            line_1based = 3;
+            column_start_1based = 1;
+            column_end_1based = 14;
+          };
+          {
+            name = "sum";
+            source_lexeme = "sum";
+            line_1based = 3;
+            column_start_1based = 25;
+            column_end_1based = 27;
+          };
+          {
+            name = "tx_output";
+            source_lexeme = "tx_output";
+            line_1based = 3;
+            column_start_1based = 29;
+            column_end_1based = 37;
+          };
+          {
+            name = "paid_comparison";
+            source_lexeme = ">=";
+            line_1based = 3;
+            column_start_1based = 73;
+            column_end_1based = 74;
+          };
+        ];
+    };
+    {
+      label = "validity_only";
+      prefix = "ox_h11_s_valid_";
+      source = shared_valid_from_positive_source;
+      exact_sites =
+        [
+          {
+            name = "shared_valid_from";
+            source_lexeme = "shared_valid_from";
+            line_1based = 3;
+            column_start_1based = 1;
+            column_end_1based = 17;
+          };
+          {
+            name = "tx_validity_lower";
+            source_lexeme = "tx_validity_lower";
+            line_1based = 3;
+            column_start_1based = 24;
+            column_end_1based = 40;
+          };
+          {
+            name = "validity_comparison";
+            source_lexeme = ">=";
+            line_1based = 3;
+            column_start_1based = 48;
+            column_end_1based = 49;
+          };
+        ];
+    };
+  ]
+
+(** Compile twice against the same source path and UPLC/map outputs so
+    provenance-bearing map bytes remain comparable after GREEN. *)
+let assert_salvage_residual_map_route (route : salvage_residual_map_route) =
+  with_temp_source ~prefix:route.prefix route.source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      let compile_once () =
+        List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+        let result =
+          run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+        in
+        assert_equal ~msg:(route.label ^ " compile exit") 0 result.status;
+        assert_bool (route.label ^ " wrote UPLC") (Sys.file_exists uplc);
+        assert_bool (route.label ^ " wrote map") (Sys.file_exists map);
+        (read_file uplc, read_file map)
+      in
+      let uplc_a, map_a = compile_once () in
+      assert_meaningful_semantic_sites ~label:route.label ~path ~uplc_text:uplc_a
+        ~map_text:map_a ~exact_sites:route.exact_sites
+        ~min_distinct_original_sites:
+          (max 2 (List.length route.exact_sites));
+      let uplc_b, map_b = compile_once () in
+      assert_equal ~msg:(route.label ^ " deterministic UPLC bytes") uplc_a
+        uplc_b;
+      assert_equal ~msg:(route.label ^ " deterministic map bytes") map_a map_b;
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
+
+let salvage_residual_map_route_cases =
+  List.map
+    (fun (route : salvage_residual_map_route) ->
+      (route.label ^ " salvage map coherent with UPLC")
+      >:: fun _ -> assert_salvage_residual_map_route route)
+    salvage_residual_map_routes
+
+(** Hostile basename must still publish a map coherent with emitted UPLC for
+    the retained custodian fallback (exact path + head/body predicate sites). *)
+let test_hostile_filename_custodian_map_coherent_with_uplc _ =
+  with_named_temp_source ~basename:"Prolog meta-call.clog"
+    valid_fallback_custodian_cancel_source (fun path ->
+      let uplc = Filename.chop_extension path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
+      let result =
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+      in
+      assert_equal ~msg:"hostile custodian compile exit" 0 result.status;
+      assert_bool "hostile custodian wrote UPLC" (Sys.file_exists uplc);
+      assert_bool "hostile custodian wrote map" (Sys.file_exists map);
+      let uplc_text = read_file uplc in
+      let map_text = read_file map in
+      assert_meaningful_semantic_sites ~label:"hostile_custodian_cancel" ~path
+        ~uplc_text ~map_text
+        ~exact_sites:
+          [
+            {
+              name = "cancel";
+              source_lexeme = "cancel";
+              line_1based = 5;
+              column_start_1based = 1;
+              column_end_1based = 6;
+            };
+            {
+              name = "tx_signatory";
+              source_lexeme = "tx_signatory";
+              line_1based = 5;
+              column_start_1based = 16;
+              column_end_1based = 27;
+            };
+          ]
+        ~min_distinct_original_sites:2;
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
 
 let suite =
   "OX-H11 Prolog non-goals"
@@ -1963,6 +2380,9 @@ let suite =
          >:: test_two_rule_signer_count_map_coherent_with_uplc;
          "fallback custodian cancel map coherent with UPLC"
          >:: test_fallback_custodian_cancel_map_coherent_with_uplc;
+         "hostile filename custodian map coherent with UPLC"
+         >:: test_hostile_filename_custodian_map_coherent_with_uplc;
        ]
+  @ salvage_residual_map_route_cases
 
 let () = run_test_tt_main suite
