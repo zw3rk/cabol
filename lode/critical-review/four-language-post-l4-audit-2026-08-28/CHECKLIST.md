@@ -129,6 +129,16 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   `CLOG-CHECK` must become the verified native owning code, and Karda
   `KARD-E0000` must become the native structured parser code. Correct those
   assertions only with the required explicit approval.
+  RED `5d6d0df29` and GREEN `17bbd435a` expose a bounded, non-consuming
+  `Driver_d2.Run.snapshot`. Exact artifact bytes can now seal R2/R3/R4 before
+  the same live run is consumed by D3. D2 is 47/47, D3 is 26/26, both
+  installed API boundaries pass, and a cleared GPT-5.6-sol xhigh review
+  approved the lifecycle, defensive-copy, mutation, and private-API boundary.
+  RED `8938813f0` and GREEN `c0f6fca31` add the strict census loader for the
+  forty production route authorities. It rejects duplicate JSON keys,
+  duplicate or unknown routes, unknown sources, ambiguous multi-source
+  entrypoints, and source length/digest drift. Its 6/6 gate passes both in the
+  controller and from a clean `git archive`.
 
 - [ ] **FL-W-1-03 — Bind actual retained bytes and outcomes**
   **Owner:** controller
@@ -155,7 +165,10 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   authorities drive positive tests, while template/profile-digest, operation,
   and specialization mismatches fail. A fresh GPT-5.6-sol xhigh re-review
   approved that repair after R3 17/17, R4 13/13, D3-input 10/10, R5 6/6, and
-  `@install` passed.
+  `@install` passed. `Driver_d2.Run.snapshot` (`5d6d0df29`/`17bbd435a`) now
+  supplies the non-consuming exact-byte capture needed to replace the label
+  payloads. Constructing R2/R3/R4 from those bytes and running real PluC for
+  all 568 observations remain open.
 
 - [ ] **FL-W-1-04 — Remove fabricated artifact facts**
   **Owner:** controller
