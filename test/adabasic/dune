@@ -355,30 +355,31 @@
  (name test_ox_source_truth_p0)
  (modules test_ox_source_truth_p0 ox_source_truth_paths)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
-   digestif str ounit2)
+   digestif str unix ounit2)
  (deps
+  ../../src/adabasic/adabasic_main.exe
   ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
   ../../examples/adabasic/always_accept.abas
   ../../examples/adabasic/shared_signer.abas
   ../../examples/adabasic/shared_valid_from.abas
   ../../examples/adabasic/legacy/shared_paid_to.abas
   ../../examples/adabasic/legacy/shared_signer_count.abas)
-
  (action
-  (setenv ADABASIC_FC05_PORT
-    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
-   (setenv ADABASIC_ALWAYS_ACCEPT
-     %{dep:../../examples/adabasic/always_accept.abas}
-    (setenv ADABASIC_SHARED_SIGNER
-      %{dep:../../examples/adabasic/shared_signer.abas}
-     (setenv ADABASIC_SHARED_VALID_FROM
-       %{dep:../../examples/adabasic/shared_valid_from.abas}
-      (setenv ADABASIC_LEGACY_SHARED_PAID_TO
-        %{dep:../../examples/adabasic/legacy/shared_paid_to.abas}
-       (setenv ADABASIC_LEGACY_SHARED_SIGNER_COUNT
-         %{dep:../../examples/adabasic/legacy/shared_signer_count.abas}
-        (setenv OUNIT_RUNNER sequential
-         (run %{test}))))))))))
+  (setenv ADABASIC_OX_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_FC05_PORT
+     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+    (setenv ADABASIC_ALWAYS_ACCEPT
+      %{dep:../../examples/adabasic/always_accept.abas}
+     (setenv ADABASIC_SHARED_SIGNER
+       %{dep:../../examples/adabasic/shared_signer.abas}
+      (setenv ADABASIC_SHARED_VALID_FROM
+        %{dep:../../examples/adabasic/shared_valid_from.abas}
+       (setenv ADABASIC_LEGACY_SHARED_PAID_TO
+         %{dep:../../examples/adabasic/legacy/shared_paid_to.abas}
+        (setenv ADABASIC_LEGACY_SHARED_SIGNER_COUNT
+          %{dep:../../examples/adabasic/legacy/shared_signer_count.abas}
+         (setenv OUNIT_RUNNER sequential
+          (run %{test})))))))))))
 
 (test
  (name test_purpose_overflow_p0)

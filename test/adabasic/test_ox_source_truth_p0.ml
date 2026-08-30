@@ -561,6 +561,45 @@ let compile_example_path path =
            (String.concat "; "
               (List.map Diagnostic.to_string out.diagnostics)))
 
+(** Public [adabasic check] for archived CHECK-ONLY fixtures. Library
+    [check_source] alone is not enough — the review requires the real CLI. *)
+let ox_cli =
+  match Sys.getenv_opt "ADABASIC_OX_CLI" with
+  | Some path -> path
+  | None ->
+      Filename.concat
+        (Filename.dirname (Sys.executable_name))
+        "../../src/adabasic/adabasic_main.exe"
+
+let run_public_check path =
+  assert_bool ("adabasic CLI missing at " ^ ox_cli) (Sys.file_exists ox_cli);
+  let stdout_path = Filename.temp_file "adabasic-ox-check-" ".stdout" in
+  let stderr_path = Filename.temp_file "adabasic-ox-check-" ".stderr" in
+  let read p = In_channel.with_open_bin p In_channel.input_all in
+  let remove p = try Sys.remove p with Sys_error _ -> () in
+  let close_fd fd = try Unix.close fd with Unix.Unix_error _ -> () in
+  let stdout_fd =
+    Unix.openfile stdout_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600
+  in
+  let stderr_fd =
+    Unix.openfile stderr_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600
+  in
+  let argv = [| ox_cli; "check"; path |] in
+  let pid = Unix.create_process ox_cli argv Unix.stdin stdout_fd stderr_fd in
+  close_fd stdout_fd;
+  close_fd stderr_fd;
+  let _, status = Unix.waitpid [] pid in
+  let code =
+    match status with
+    | Unix.WEXITED c -> c
+    | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+  in
+  let stdout = read stdout_path in
+  let stderr = read stderr_path in
+  remove stdout_path;
+  remove stderr_path;
+  (code, stdout, stderr)
+
 let test_shared_product_layout _ =
   List.iter
     (fun (label, path) ->
@@ -589,12 +628,21 @@ let test_shared_product_layout _ =
         && source.[0] = '\''
         && (not (includes source "\n% "))
         && (not (String.length source >= 2 && source.[0] = '%')));
-      match Adabasic_canonical_cli.check_source ~filename:path source with
+      assert_bool (label ^ ": historical CHECK-ONLY banner")
+        (includes source "CHECK-ONLY" || includes source "HISTORICAL");
+      (match Adabasic_canonical_cli.check_source ~filename:path source with
       | Ok _ -> ()
       | Error error ->
           assert_failure
-            (Printf.sprintf "%s must pass public check: %s" label
-               (Syntax.error_to_string error)))
+            (Printf.sprintf "%s must pass library check: %s" label
+               (Syntax.error_to_string error)));
+      let code, stdout, stderr = run_public_check path in
+      assert_equal ~msg:(label ^ " public adabasic check exit 0")
+        ~printer:string_of_int 0 code;
+      assert_bool
+        (Printf.sprintf "%s public check prints ok (out=%S err=%S)" label
+           stdout stderr)
+        (includes stdout "ok:" || includes stdout "ok "))
     [ ("legacy shared_paid_to", legacy_shared_paid_to_path ());
       ("legacy shared_signer_count", legacy_shared_signer_count_path ()) ]
 
