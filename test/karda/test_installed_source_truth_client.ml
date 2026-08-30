@@ -179,10 +179,11 @@ let write_text path text =
       flush channel)
 
 let test_installed_source_truth_client _ =
-  skip_if
-    (not
-       (Sys.file_exists (Filename.concat install_karda_lib "cabol_karda.cmi")))
-    "dune build @install has not produced lib/cabol/karda";
+  (* [Ox_install_ready] is a build-graph edge on [(package cabol)]; a missing
+     install tree here is a real failure, never a skip. *)
+  let () = ignore Ox_install_ready.ready in
+  assert_bool "package cabol install produced lib/cabol/karda"
+    (Sys.file_exists (Filename.concat install_karda_lib "cabol_karda.cmi"));
   let client_source =
     Filename.temp_file "karda_installed_source_truth_client_" ".ml"
   in

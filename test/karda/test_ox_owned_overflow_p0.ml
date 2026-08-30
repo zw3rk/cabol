@@ -134,21 +134,10 @@ let assert_fc05_fits ~label specialization =
       | Ok _ -> ())
 
 let karda_exe =
-  let executable =
-    if Filename.is_relative Sys.executable_name then
-      Filename.concat (Sys.getcwd ()) Sys.executable_name
-    else Sys.executable_name
-  in
-  let rec find directory =
-    let candidate = Filename.concat directory "src/karda/karda_main.exe" in
-    if Sys.file_exists candidate then candidate
-    else
-      let parent = Filename.dirname directory in
-      if parent = directory then
-        failwith "ox-overflow: could not find src/karda/karda_main.exe"
-      else find parent
-  in
-  find (Filename.dirname executable)
+  let path = Ox_cli_path_overflow.path in
+  if not (Sys.file_exists path) then
+    failwith ("ox-overflow: missing CLI build dep: " ^ path);
+  path
 
 let write_file path text =
   let oc = open_out_bin path in

@@ -49,13 +49,39 @@
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
 
+; Build-graph deps for `dune exec` from a clean archive (action-only deps
+; are not enough — they apply to runtest, not to building the .exe).
+(rule
+ (target ox_cli_path_source_truth.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_overflow.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(rule
+ (target ox_install_ready.ml)
+ (deps (package cabol))
+ (action
+  (with-stdout-to %{target}
+   (progn
+    (echo "(* Auto-generated: forces package cabol install into dune-exec. *)")
+    (echo "let ready = ()")))))
+
 ; OX source-truth P0: specialization must not bake datum-read operands.
 (test
  (name test_ox_source_truth_p0)
- (modules test_ox_source_truth_p0)
+ (modules test_ox_source_truth_p0 ox_cli_path_source_truth)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
    unix ounit2)
- (deps ../../src/karda/karda_main.exe)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -64,10 +90,9 @@
 ; OX source-truth P0 retained test 5: host-domain integer conversions.
 (test
  (name test_ox_owned_overflow_p0)
- (modules test_ox_owned_overflow_p0)
+ (modules test_ox_owned_overflow_p0 ox_cli_path_overflow)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
    zarith unix ounit2)
- (deps ../../src/karda/karda_main.exe)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -76,9 +101,8 @@
 ; OX source-truth P0 retained test 7: installed public signatures.
 (test
  (name test_installed_source_truth_client)
- (modules test_installed_source_truth_client)
+ (modules test_installed_source_truth_client ox_install_ready)
  (libraries unix ounit2)
- (deps (package cabol))
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

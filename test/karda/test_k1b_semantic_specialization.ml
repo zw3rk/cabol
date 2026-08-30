@@ -114,10 +114,8 @@ let artifact source route =
   match compile_result source route with
   | Error message -> assert_failure message
   | Ok outcome ->
-      (* Since the 2026-08-21 honesty fix the live FC01/FC05 routes carry a
-         KARD-W warning naming exactly which specialization values are baked
-         where the source reads the datum. Error diagnostics must be absent;
-         the warning must be present exactly when the route bakes. *)
+      (* Datum-bound live FC01/FC05: specialization is probe-only. Error
+         diagnostics must be absent, and no KARD-W baking warning may remain. *)
       assert_bool "specialized surface has no Error diagnostics"
         (not (List.exists (fun d -> d.Diagnostic.severity = Diagnostic.Error)
                 outcome.diagnostics));
