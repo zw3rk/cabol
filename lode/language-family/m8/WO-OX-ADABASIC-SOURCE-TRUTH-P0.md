@@ -235,6 +235,37 @@ git diff --check
 Report exact commands, exit codes, test counts, affected examples, commit
 range, and any route that remains check-only. The final worktree must be clean.
 
+## Cleared-review changes required at candidate `ab73adf13`
+
+A fresh GPT-5.6-sol xhigh review rejected the first candidate. Continue from
+that candidate only after preserving its RED/GREEN history. Close all four
+implementation blockers before requesting another review:
+
+1. `shared_signer.abas` declares `LIST OF PaymentKeyHash MAX 8`, but the
+   residual walks an unbounded signer list. Derive a bound-aware backend walk
+   from the checked source type. Retain within-bound success and over-bound
+   rejection tests, including a matching signer in ninth position.
+2. Rename the AdaBasic-only `shared_always_accept.abas` to a non-`shared_`
+   stem. The family portfolio enrolls every `shared_*` stem across all four
+   languages, and this example is both missing a PasCard peer and vacuous.
+   Do not weaken the portfolio or add another language's file from this lane.
+3. Make each exact retained `dune exec test/adabasic/...exe` command build and
+   locate `adabasic_main.exe` from a clean `git archive`. Test-action-only
+   dependencies are insufficient because a warm worktree hides the defect.
+4. When a supported signer `REQUIRE` is followed by `REJECT`, report E2401 at
+   the `REJECT`, which is the first unsupported statement. Do not attach the
+   primary span to the earlier supported requirement.
+
+The cleared review also found that the candidate changes existing test
+expectations in `test_contract_context_fc0506.ml`, `test_a4g_fc05_cli.ml`,
+`test_a4m_family_fc05_fc06.ml`, `test_a1c_eval_route.ml`,
+`test_adabasic.ml`, and `test_a2_properties.ml`. Those corrections remain
+approval-gated under the project test rule. Keep them isolated and do not
+rewrite or discard them while waiting for approval. The unchanged source-map
+size-pin failures in `test_a4f_fc01_vesting.ml` and
+`test_a4e_signer_envelope.ml` reproduce at the pre-candidate base and require
+a separate approved correction or an explicit gate waiver.
+
 ## Non-goals
 
 - OX-F04 command-namespace retirement
