@@ -360,6 +360,22 @@ val bound_int_equal :
   success:fragment ->
   (fragment, error) result
 
+(** Accept iff a bound integer lies between the inclusive [lower] and [upper]
+    bounds. Bounds are arbitrary-precision [Z.t] values and remain residual
+    UPLC integer constants. A declaration with [lower > upper] is rejected
+    with [A4G-E-INT-RANGE] before an artifact is built. *)
+val bound_int_inclusive_range :
+  scope:scope ->
+  context_var:string ->
+  value_var:string ->
+  lower:Z.t ->
+  upper:Z.t ->
+  lower_site:site ->
+  upper_site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Compute [sha2_256] over a bound byte string and compare the result with a
     second bound byte string. Neither operand is embedded in the artifact. *)
 val sha2_256_bound_equals :

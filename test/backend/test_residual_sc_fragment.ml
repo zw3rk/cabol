@@ -4463,6 +4463,67 @@ let test_bound_int_equals_literal _ =
   assert_failure_eval arts
     (spending_context ~tx_id:"tx" ~out_index:4 ~signatories:[])
 
+let test_bound_int_inclusive_range_z _ =
+  let sc = scope () in
+  let build ~lower ~upper =
+    F.with_spending_ref_field ~scope:sc ~context_var:"ctx" ~index:1
+      ~element:F.Datum_int ~site:(site "range-ref" 127)
+      ~reject:"ref index unreadable"
+      ~body:(fun index_var ->
+        let done_f =
+          get (F.unit_success ~scope:sc ~site:(site "range-fin" 128))
+        in
+        F.bound_int_inclusive_range ~scope:sc ~context_var:"ctx"
+          ~value_var:index_var ~lower ~upper
+          ~lower_site:(site "range-lower" 129)
+          ~upper_site:(site "range-upper" 130)
+          ~reject:"output index is outside the declared range" ~success:done_f)
+  in
+  let bounded = get (build ~lower:Z.one ~upper:(Z.of_int 3)) in
+  let arts, locs = assert_artifacts bounded "bound_int_range.uplc" in
+  assert_success_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:1 ~signatories:[]);
+  assert_success_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:3 ~signatories:[]);
+  assert_failure_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:0 ~signatories:[]);
+  assert_failure_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:4 ~signatories:[]);
+  let assert_generated_at site_name role line =
+    let name = generated_name site_name role 0 in
+    match List.assoc_opt name locs.Backend_input.loc_map with
+    | Some actual -> assert_equal (loc line 2) actual
+    | None -> assert_failure ("missing generated source-map name " ^ name)
+  in
+  List.iter
+    (fun role -> assert_generated_at "range-lower" role 129)
+    [ "bound_int_range_lower_k"; "bound_int_range_lower" ];
+  List.iter
+    (fun role -> assert_generated_at "range-upper" role 130)
+    [ "bound_int_range_upper_k"; "bound_int_range_upper" ];
+  let singleton = get (build ~lower:(Z.of_int 3) ~upper:(Z.of_int 3)) in
+  let singleton_arts, _ =
+    assert_artifacts singleton "bound_int_singleton_range.uplc"
+  in
+  assert_success_eval singleton_arts
+    (spending_context ~tx_id:"tx" ~out_index:3 ~signatories:[]);
+  assert_failure_eval singleton_arts
+    (spending_context ~tx_id:"tx" ~out_index:2 ~signatories:[]);
+  assert_failure_eval singleton_arts
+    (spending_context ~tx_id:"tx" ~out_index:4 ~signatories:[]);
+  let huge = Z.of_string "10000000000000000000000000000000000000000" in
+  let wide = get (build ~lower:(Z.neg huge) ~upper:huge) in
+  let wide_arts, _ = assert_artifacts wide "bound_int_wide_range.uplc" in
+  assert_success_eval wide_arts
+    (spending_context ~tx_id:"tx" ~out_index:3 ~signatories:[]);
+  assert_bool "arbitrary-precision upper bound is emitted exactly"
+    (contains ~needle:(Z.to_string huge) wide_arts.uplc_text);
+  assert_bool "arbitrary-precision lower bound is emitted exactly"
+    (contains ~needle:(Z.to_string (Z.neg huge)) wide_arts.uplc_text);
+  (match build ~lower:(Z.of_int 4) ~upper:(Z.of_int 3) with
+   | Error error -> assert_equal "A4G-E-INT-RANGE" (F.error_code error)
+   | Ok _ -> assert_failure "reversed inclusive range unexpectedly accepted")
+
 
 (* ------------------------------------------------------------------ *)
 (* S1 ABI migration: the walks decode the REAL Plutus V3 ledger shapes.
@@ -5588,6 +5649,8 @@ let suite =
          "minting CurrencySymbol is bound" >:: test_minting_policy_is_bound;
          "bound-to-bound equality" >:: test_bound_to_bound_equality;
          "bound integer equals a literal" >:: test_bound_int_equals_literal;
+         "bound integer inclusive arbitrary-precision range"
+         >:: test_bound_int_inclusive_range_z;
          "signer_present is unbounded first-match"
          >:: test_signer_present_unbounded_first_match;
          "paid-to omitted MAX is unbounded; author MAX still overflows"

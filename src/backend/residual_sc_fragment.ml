@@ -2841,6 +2841,53 @@ let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success 
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
           ~equal ~reject ~success C.PEq))
 
+(** Accept iff a bound integer lies inside an inclusive, arbitrary-precision
+    range. Keep both comparisons residual: the value is supplied by the
+    transaction, while the declared bounds remain exact [Z.t] constants in
+    the emitted program. *)
+let bound_int_inclusive_range ~scope ~context_var ~value_var ~lower ~upper
+    ~lower_site ~upper_site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context value_var in
+  let* () =
+    if Z.gt lower upper then
+      error ~code:"A4G-E-INT-RANGE"
+        (Printf.sprintf
+           "A4g integer range lower bound %s exceeds upper bound %s"
+           (Z.to_string lower) (Z.to_string upper))
+    else Ok ()
+  in
+  let* b = builder ~scope ~context_var ~success [ lower_site; upper_site ] in
+  let lower_sp = span lower_site in
+  let upper_sp = span upper_site in
+  let* lower_k =
+    fresh b ~role:"bound_int_range_lower_k" ~index:0 lower_site
+  in
+  let* lower_ok =
+    fresh b ~role:"bound_int_range_lower" ~index:0 lower_site
+  in
+  let* upper_k =
+    fresh b ~role:"bound_int_range_upper_k" ~index:0 upper_site
+  in
+  let* upper_ok =
+    fresh b ~role:"bound_int_range_upper" ~index:0 upper_site
+  in
+  let upper_check =
+    Cps_builder.letcont upper_sp upper_k [ upper_ok ]
+      (Cps_builder.if_ upper_sp (v upper_sp upper_ok) success.body
+         (Cps_builder.error upper_sp reject))
+      (Cps_builder.prim upper_sp C.PLte
+         [ v upper_sp value_var; Cps_builder.integer upper_sp upper ] upper_k)
+  in
+  let body =
+    Cps_builder.letcont lower_sp lower_k [ lower_ok ]
+      (Cps_builder.if_ lower_sp (v lower_sp lower_ok) upper_check
+         (Cps_builder.error lower_sp reject))
+      (Cps_builder.prim lower_sp C.PLte
+         [ Cps_builder.integer lower_sp lower; v lower_sp value_var ] lower_k)
+  in
+  Ok (finish b body)
+
 (** Hash one live byte-string binding and compare it with another. *)
 let sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var ~site
     ~reject ~success =
