@@ -321,7 +321,7 @@ test-class-a-family: ## Repeat-build UPLC identity on CABOL family fixtures (M4)
 	@bash lode/language-family/m4/scripts/class-a-family-fixtures.sh \
 		"$${CLASS_A_OUT:-.scratch/class-a-family}"
 
-.PHONY: test-family-portfolio test-family-native-identity test-validity-arity-pluc test-family-l4-route-runner test-family-l4-public-compile
+.PHONY: test-family-portfolio test-family-native-identity test-validity-arity-pluc test-family-frozen-data test-family-l4-route-runner test-family-l4-public-compile
 test-family-portfolio: ## Wave 10 family multi-language portfolio observational tests
 	@echo "Running family portfolio tests (test/family/test_portfolio)..."
 	@dune build @test/family/runtest --force 2>/dev/null || true
@@ -335,6 +335,9 @@ test-validity-arity-pluc: ## S-01 retained family artifacts through real PluC
 	@command -v pluc >/dev/null 2>&1 || { echo "ERROR: pluc is required for test-validity-arity-pluc" >&2; exit 1; }
 	@echo "Running S-01 real PluC validity-arity gate..."
 	@dune exec test/family/test_validity_arity_pluc.exe
+
+test-family-frozen-data: ## Retain exact tagged JSON and PluC argv bytes for every vector
+	@timeout 600 dune exec test/family/test_family_frozen_data.exe -- -runner sequential
 
 test-family-l4-route-runner: ## Bind the exact forty-route census to production authorities
 	@timeout 600 dune exec test/family/test_l4_public_route_runner.exe -- -runner sequential

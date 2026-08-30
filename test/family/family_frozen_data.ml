@@ -42,6 +42,10 @@ type frozen_case = {
   variant : string;
   expected : string;
   input : data;
+  (** Canonical compact tagged JSON retained from the census input node. *)
+  input_json_bytes : string;
+  (** Exact single argv token supplied to PluC after Data rendering. *)
+  pluc_argument_bytes : string;
   input_sha256 : string;
 }
 
@@ -77,13 +81,15 @@ let validate loaded =
   unique_ids loaded.abi_cases "abi_cases";
   loaded
 
-let parse_semantic_case : Yojson.Safe.t -> semantic_case = function
+let parse_frozen_case : Yojson.Safe.t -> frozen_case = function
   | `Assoc fields -> (
       let find key =
         match List.assoc_opt key fields with
         | Some value -> value
         | None -> fail ("missing field " ^ key)
       in
+      let input_json = find "input" in
+      let input = parse_json input_json in
       {
         id = (match find "id" with `String s -> s | _ -> fail "id");
         policy = (match find "policy" with `String s -> s | _ -> fail "policy");
@@ -92,34 +98,16 @@ let parse_semantic_case : Yojson.Safe.t -> semantic_case = function
           (match find "expected" with
           | `String ("success-unit" | "validator-failure" as s) -> s
           | _ -> fail "expected");
-        input = parse_json (find "input");
+        input;
+        input_json_bytes = Yojson.Safe.to_string input_json;
+        pluc_argument_bytes = Cabol_backend.Pluc_process.data_constant input;
         input_sha256 =
           (match find "input_sha256" with `String s -> s | _ -> fail "input_sha256");
       })
   | _ -> fail "semantic case shape"
 
-let parse_abi_case : Yojson.Safe.t -> abi_case = function
-  | `Assoc fields -> (
-      let find key =
-        match List.assoc_opt key fields with
-        | Some value -> value
-        | None -> fail ("missing field " ^ key)
-      in
-      {
-        id = (match find "id" with `String s -> s | _ -> fail "id");
-        policy =
-          (match find "policy" with `String s -> s | _ -> fail "policy");
-        variant =
-          (match find "variant" with `String s -> s | _ -> fail "variant");
-        expected =
-          (match find "expected" with
-          | `String ("success-unit" | "validator-failure" as s) -> s
-          | _ -> fail "expected");
-        input = parse_json (find "input");
-        input_sha256 =
-          (match find "input_sha256" with `String s -> s | _ -> fail "input_sha256");
-      })
-  | _ -> fail "abi case shape"
+let parse_semantic_case : Yojson.Safe.t -> semantic_case = parse_frozen_case
+let parse_abi_case : Yojson.Safe.t -> abi_case = parse_frozen_case
 
 let load path =
   let text = In_channel.with_open_text path In_channel.input_all in
