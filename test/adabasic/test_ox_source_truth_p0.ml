@@ -149,7 +149,7 @@ let test_fc01_teaching_body_matches_rename _ =
   assert_equal ~msg:"Fc01Vesting teaching body == renamed body UPLC" u_renamed
     u_fc01;
   let arts =
-    match out_fc01.artifacts with Some a -> a | None -> assert_failure "arts"
+    match out_fc01.Compile.artifacts with Some a -> a | None -> assert_failure "arts"
   in
   assert_bool "body signer accepts"
     (Eval_reference.is_unit_success
@@ -198,17 +198,37 @@ let test_honest_accept_rename_and_purpose _ =
 
 (* —— 5–7. CONTEXT rename + source mutation + comment non-interference —— *)
 
-let fc05_port =
-  let rel = "examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas" in
-  match Sys.getenv_opt "ADABASIC_FC05_PORT" with
+let resolve_baked baked =
+  if Sys.file_exists baked then baked
+  else
+    (* [%{dep:...}] expands relative to the test build dir; resolve against
+       the executable location so [dune exec] (cwd = project root) still
+       finds the baked path without scanning for examples by name. *)
+    let beside_exe =
+      Filename.concat (Filename.dirname Sys.executable_name) baked
+    in
+    if Sys.file_exists beside_exe then beside_exe else baked
+
+let require_dep_env ~baked name =
+  let baked = resolve_baked baked in
+  match Sys.getenv_opt name with
   | Some path when Sys.file_exists path -> path
-  | _ ->
-      let from_cwd = Filename.concat (Sys.getcwd ()) rel in
-      if Sys.file_exists from_cwd then from_cwd
-      else
-        Filename.concat
-          (Filename.dirname Sys.argv.(0))
-          (Filename.concat "../../../../" rel)
+  | Some path ->
+      assert_failure
+        (Printf.sprintf "%s points at missing path: %s" name path)
+  | None when Sys.file_exists baked ->
+      (* [dune exec] does not apply the test stanza [setenv]; the baked
+         path is still an exact dune [%{dep:...}] expansion. *)
+      baked
+  | None ->
+      assert_failure
+        (Printf.sprintf
+           "%s must be set by dune via an exact %%{dep:...} path (or the \
+            baked %%{dep} path must exist for dune exec): missing %s"
+           name baked)
+
+let fc05_port () =
+  require_dep_env ~baked:Ox_source_truth_paths.fc05_port "ADABASIC_FC05_PORT"
 
 let read_file path = In_channel.with_open_text path In_channel.input_all
 
@@ -272,22 +292,33 @@ let vault_ctx ~redeemer ~datum ~outputs ~signatories ~lower =
        ~script_info:(spending_script_info datum)
 
 let test_context_rename_preserves_policy _ =
-  let source = read_file fc05_port in
+  (* WO mandates contract-name invariance. Validator-name rename is out of
+     scope for this P0: [Basic_context_residual] derives scope from
+     [validator.name], so entrypoint renames change UPLC by construction.
+     Rename only [FamilyVaultPort] here. *)
+  let source = read_file (fc05_port ()) in
   let renamed =
-    source
-    |> Str.global_replace (Str.regexp_string "FamilyVaultPort") "RenamedVault"
-    |> Str.global_replace (Str.regexp_string "VALIDATOR Vault SPENDING")
-         "VALIDATOR RenamedPolicy SPENDING"
+    Str.global_replace (Str.regexp_string "FamilyVaultPort") "RenamedVault"
+      source
   in
+  assert_bool "contract-name rename changed source text"
+    (not (String.equal source renamed));
+  assert_bool "validator entrypoint name left unchanged"
+    (includes renamed "VALIDATOR Vault SPENDING");
+  let out_base = compile_surface source in
   let out = compile_surface renamed in
-  let arts =
-    match out.artifacts with
+  let arts_of label out =
+    match out.Compile.artifacts with
     | Some a -> a
     | None ->
         assert_failure
-          ("CONTEXT rename must compile: "
+          (label ^ " must compile: "
           ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
   in
+  let arts_base = arts_of "CONTEXT baseline" out_base in
+  let arts = arts_of "CONTEXT rename" out in
+  assert_equal ~msg:"contract-name-only rename preserves UPLC"
+    arts_base.uplc_text arts.uplc_text;
   let ben = pkh_string "rename-ben" in
   let cust = pkh_string "rename-cust" in
   let datum =
@@ -310,13 +341,31 @@ let test_context_rename_preserves_policy _ =
              ~signatories:[ cust ] ~lower:4000)))
 
 let test_context_operand_mutation_changes_behavior _ =
-  let source = read_file fc05_port in
-  let out = compile_surface source in
-  let arts =
-    match out.artifacts with
-    | Some a -> a
-    | None -> assert_failure "FC05 port must compile"
+  (* Mutate a checked source operand (Claim signer field), not merely the
+     runtime ScriptContext. Baseline Claim requires [beneficiary]; the mutant
+     requires [custodian] instead. *)
+  let source = read_file (fc05_port ()) in
+  let mutated =
+    Str.global_replace
+      (Str.regexp_string "REQUIRE TRANSACTION_SIGNED_BY(beneficiary)")
+      "REQUIRE TRANSACTION_SIGNED_BY(custodian)" source
   in
+  assert_bool "source operand mutation actually changed text"
+    (not (String.equal source mutated));
+  let out = compile_surface source in
+  let out_m = compile_surface mutated in
+  let arts_of label out =
+    match out.Compile.artifacts with
+    | Some a -> a
+    | None ->
+        assert_failure
+          (label ^ " must compile: "
+          ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
+  in
+  let arts = arts_of "FC05 port baseline" out in
+  let arts_m = arts_of "FC05 port mutant" out_m in
+  assert_bool "source operand mutation changes UPLC"
+    (not (String.equal arts.uplc_text arts_m.uplc_text));
   let ben = pkh_string "mut-ben" in
   let cust = pkh_string "mut-cust" in
   let datum_ok =
@@ -325,18 +374,17 @@ let test_context_operand_mutation_changes_behavior _ =
         data_i 25 ]
   in
   let claim = data_constr 0 [] in
-  assert_bool "baseline claim accepts"
+  let claim_ctx =
+    vault_ctx ~redeemer:claim ~datum:datum_ok
+      ~outputs:[ output ~pkh:ben ~lovelace:25 ]
+      ~signatories:[ ben ] ~lower:4000
+  in
+  assert_bool "baseline claim accepts with beneficiary signature"
     (Eval_reference.is_unit_success
-       (Eval_reference.evaluate_validator_with_data arts
-          (vault_ctx ~redeemer:claim ~datum:datum_ok
-             ~outputs:[ output ~pkh:ben ~lovelace:25 ]
-             ~signatories:[ ben ] ~lower:4000)));
-  assert_bool "underpayment rejects"
+       (Eval_reference.evaluate_validator_with_data arts claim_ctx));
+  assert_bool "mutated claim rejects same beneficiary-only context"
     (Eval_reference.is_failure
-       (Eval_reference.evaluate_validator_with_data arts
-          (vault_ctx ~redeemer:claim ~datum:datum_ok
-             ~outputs:[ output ~pkh:ben ~lovelace:24 ]
-             ~signatories:[ ben ] ~lower:4000)))
+       (Eval_reference.evaluate_validator_with_data arts_m claim_ctx))
 
 let test_comment_mutation_preserves_uplc _ =
   let src = teaching_signer_source ~name:"HonestSignerBody" in
@@ -345,7 +393,7 @@ let test_comment_mutation_preserves_uplc _ =
   in
   let out = compile_cli ~filename:"signer.abas" src in
   let out_c = compile_cli ~filename:"signer-commented.abas" commented in
-  match out.artifacts, out_c.artifacts with
+  match out.Compile.artifacts, out_c.Compile.artifacts with
   | Some a, Some b ->
       assert_equal ~msg:"comment mutation preserves UPLC" a.uplc_text b.uplc_text
   | _ -> assert_failure "both comment variants must compile"
@@ -354,7 +402,7 @@ let test_comment_mutation_preserves_uplc _ =
 
 let assert_final_lower ~label ~filename source =
   let out = compile_cli ~filename source in
-  assert_bool (label ^ ": no artifacts") (out.artifacts = None);
+  assert_bool (label ^ ": no artifacts") (out.Compile.artifacts = None);
   match out.diagnostics with
   | [] -> assert_failure (label ^ ": expected diagnostic")
   | d :: rest ->
@@ -419,7 +467,7 @@ END CONTRACT
 |}
   in
   let out = compile_cli ~filename:"bad-ctx.abas" src in
-  assert_bool "malformed CONTEXT: no artifacts" (out.artifacts = None);
+  assert_bool "malformed CONTEXT: no artifacts" (out.Compile.artifacts = None);
   match out.diagnostics with
   | [] -> assert_failure "malformed CONTEXT: expected diagnostic"
   | d :: rest ->
@@ -432,55 +480,67 @@ END CONTRACT
         (includes d.message "ABAS-CTX-CORE");
       assert_bool "malformed CONTEXT: has primary" (Option.is_some d.primary)
 
-(* —— Shared product examples: body-owned policies (WO step 7) —— *)
+(* —— Shared product examples: body-owned policies (WO step 7) ——
+   Paths come only from dune %{dep:...} environment variables — never from
+   cwd / executable-relative rediscovery. *)
 
-let examples_adabasic_dir =
-  let rel = "examples/adabasic" in
-  let from_cwd = Filename.concat (Sys.getcwd ()) rel in
-  if Sys.file_exists from_cwd then from_cwd
-  else
-    Filename.concat
-      (Filename.dirname Sys.argv.(0))
-      (Filename.concat "../../../../" rel)
+let always_accept_path () =
+  require_dep_env ~baked:Ox_source_truth_paths.always_accept
+    "ADABASIC_ALWAYS_ACCEPT"
 
-let example_abas name = Filename.concat examples_adabasic_dir (name ^ ".abas")
+let shared_signer_path () =
+  require_dep_env ~baked:Ox_source_truth_paths.shared_signer
+    "ADABASIC_SHARED_SIGNER"
 
-let compile_example_file name =
-  let path = example_abas name in
-  assert_bool (path ^ " exists") (Sys.file_exists path);
+let shared_valid_from_path () =
+  require_dep_env ~baked:Ox_source_truth_paths.shared_valid_from
+    "ADABASIC_SHARED_VALID_FROM"
+
+let legacy_shared_paid_to_path () =
+  require_dep_env ~baked:Ox_source_truth_paths.legacy_shared_paid_to
+    "ADABASIC_LEGACY_SHARED_PAID_TO"
+
+let legacy_shared_signer_count_path () =
+  require_dep_env ~baked:Ox_source_truth_paths.legacy_shared_signer_count
+    "ADABASIC_LEGACY_SHARED_SIGNER_COUNT"
+
+let examples_adabasic_dir () =
+  Filename.dirname (always_accept_path ())
+
+let compile_example_path path =
   let source = read_file path in
   let out = compile_cli ~filename:path source in
   match out.Compile.artifacts with
   | Some arts -> arts
   | None ->
       assert_failure
-        (Printf.sprintf "%s must compile: %s" name
+        (Printf.sprintf "%s must compile: %s" path
            (String.concat "; "
               (List.map Diagnostic.to_string out.diagnostics)))
 
 let test_shared_product_layout _ =
   List.iter
-    (fun name ->
-      assert_bool
-        (Printf.sprintf "product example %s.abas present" name)
-        (Sys.file_exists (example_abas name)))
-    [ "always_accept"; "shared_signer"; "shared_valid_from" ];
+    (fun (label, path) ->
+      assert_bool (Printf.sprintf "product example %s present" label)
+        (Sys.file_exists path))
+    [ ("always_accept", always_accept_path ());
+      ("shared_signer", shared_signer_path ());
+      ("shared_valid_from", shared_valid_from_path ()) ];
+  let product_dir = examples_adabasic_dir () in
   List.iter
     (fun name ->
+      let product = Filename.concat product_dir (name ^ ".abas") in
       assert_bool
         (Printf.sprintf "%s.abas must not remain a product example" name)
-        (not (Sys.file_exists (example_abas name)));
-      let legacy =
-        Filename.concat examples_adabasic_dir
-          (Filename.concat "legacy" (name ^ ".abas"))
-      in
-      assert_bool
-        (Printf.sprintf "%s archived under legacy/" name)
-        (Sys.file_exists legacy))
-    [ "shared_paid_to"; "shared_signer_count" ]
+        (not (Sys.file_exists product)))
+    [ "shared_paid_to"; "shared_signer_count" ];
+  assert_bool "shared_paid_to archived under legacy/"
+    (Sys.file_exists (legacy_shared_paid_to_path ()));
+  assert_bool "shared_signer_count archived under legacy/"
+    (Sys.file_exists (legacy_shared_signer_count_path ()))
 
 let test_always_accept_purpose_gate _ =
-  let arts = compile_example_file "always_accept" in
+  let arts = compile_example_path (always_accept_path ()) in
   assert_bool "always-accept accepts Spending"
     (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts (spending_ctx ())));
@@ -489,7 +549,7 @@ let test_always_accept_purpose_gate _ =
        (Eval_reference.evaluate_validator_with_data arts (minting_ctx ())))
 
 let test_shared_signer_enforces_literal _ =
-  let arts = compile_example_file "shared_signer" in
+  let arts = compile_example_path (shared_signer_path ()) in
   assert_bool "shared_signer accepts teaching keyhash"
     (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts (spending_ctx ())));
@@ -499,7 +559,7 @@ let test_shared_signer_enforces_literal _ =
           (spending_ctx ~signatories:[ decode_hex other_signer_hex ] ())))
 
 let test_shared_valid_from_enforces_deadline _ =
-  let arts = compile_example_file "shared_valid_from" in
+  let arts = compile_example_path (shared_valid_from_path ()) in
   assert_bool "shared_valid_from accepts at deadline"
     (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts
