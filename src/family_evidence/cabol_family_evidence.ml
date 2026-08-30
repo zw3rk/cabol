@@ -912,6 +912,7 @@ module Family_production_registry_internal = struct
     let cells =
       [ ("fc00", "always-accept");
         ("fc01", "claim");
+        ("fc01", "port");
         ("fc01", "refund");
         ("fc02", "hello-owner");
         ("fc03", "multisig-threshold");
@@ -951,7 +952,7 @@ module Family_production_registry = struct
   include Family_production_registry_internal
 end
 
-(* Production registry enrolls the thirty-six declared family compile routes. *)
+(* Production registry enrolls the forty declared family compile routes. *)
 let production_authority =
   Family_production_registry_internal.authorities
 

@@ -35,7 +35,7 @@ module Route_authority : sig
   val profile_payload : t -> bytes
 end
 
-(** Production registry for the thirty-six family compile routes. *)
+(** Production registry for the forty family compile routes. *)
 module Family_production_registry : sig
   val count : unit -> int
 

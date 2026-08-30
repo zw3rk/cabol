@@ -61,7 +61,8 @@ let language_id = function
 let impl_variant policy variant =
   match policy, variant with
   | "FC00", "port" | "FC00", "always-accept" -> "always-accept"
-  | "FC01", "claim" | "FC01", "port" | "FC01", "vesting-claim" -> "claim"
+  | "FC01", "claim" | "FC01", "vesting-claim" -> "claim"
+  | "FC01", "port" -> "port"
   | "FC01", "refund" | "FC01", "vesting-refund" -> "refund"
   | "FC02", "port" | "FC02", "hello-owner" -> "hello-owner"
   | "FC03", "port" | "FC03", "multisig-threshold" -> "multisig-threshold"
@@ -547,8 +548,8 @@ let () =
     exit 2);
   Printf.printf "production routes enrolled: %d (registry=%d)\n"
     (Route_authority.count ()) (Family_production_registry.count ());
-  if Route_authority.count () <> 36 then (
-    prerr_endline "emit_l4_facts: expected 36 enrolled production routes";
+  if Route_authority.count () <> 40 then (
+    prerr_endline "emit_l4_facts: expected 40 enrolled production routes";
     exit 2);
   let evidence = Yojson.Safe.from_string (read_file evidence_path) in
   match field_list evidence "implementations" with
