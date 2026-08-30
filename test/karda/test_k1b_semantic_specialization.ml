@@ -123,12 +123,13 @@ let artifact source route =
                 outcome.diagnostics));
       (match route with
        | `Fc01 | `Fc05 ->
-           assert_bool "baked live route carries its KARD-W baking warning"
-             (List.exists
-                (fun d ->
-                   String.length d.Diagnostic.code >= 8
-                   && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
-                outcome.diagnostics)
+           assert_bool "datum-bound live route carries no KARD-W baking warning"
+             (not
+                (List.exists
+                   (fun d ->
+                      String.length d.Diagnostic.code >= 8
+                      && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
+                   outcome.diagnostics))
        | `Fc03 ->
            assert_equal ~msg:"FC03 route has no diagnostics" []
              outcome.diagnostics);

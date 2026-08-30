@@ -9,14 +9,13 @@
     Datum ABI: the source reads [datum.beneficiary], [datum.amount] and
     [datum.deadline], so the locked output's datum is the three-field
     teaching product [Constr 0 [B beneficiary; I amount; I deadline]]
-    (field indices 0, 1, 2).  The residual reads the DEADLINE from the datum
-    exactly as the source does -- it is never baked from the CLI.  The paid
-    leg (beneficiary + minimum) is still bake-bound: the shared backend
-    fragment takes those two operands as constants, and no bound-variable
-    variant exists.  Baking is therefore loud (a compile-time warning
-    diagnostic) and cross-validated: the compiled artifact is probed against
-    a context built from the CLI specialization and the compile refuses if
-    the artifact rejects it. *)
+    (field indices 0, 1, 2).  The residual reads beneficiary, amount, and
+    deadline from that datum exactly as the source does -- none of them is
+    baked from the CLI specialization.  The optional specialization remains
+    for probe/compatibility only: changing it must not change the emitted
+    UPLC.  Compile still probes the artifact against a context whose datum
+    carries the stated specialization, so a self-inconsistent probe still
+    refuses. *)
 
 module S = Syntax
 module T = Typed
@@ -301,10 +300,22 @@ let build_fragment plan extracted =
   let sum_span = fused_span extracted.paid extracted.paid_lovelace in
   let done_site = site ~path "require" (I.span extracted.terminal) in
   let projection_site = site ~path "projection-fused" projection_span in
-  (* Where the source reads the datum's deadline (field 2 of the teaching
-     datum), and where it compares it. Both sites are the [unlocked]
-     operation's span: the datum deadline exists in the source only as that
-     leg's operand. *)
+  let context_decode_site =
+    site ~path "context-decode" projection_span
+  in
+  (* One owned Spending-datum envelope, then field projections where the
+     source reads each teaching-datum field. *)
+  let datum_scope_site =
+    site ~path "datum"
+      (fused_spans extracted.matches
+         [ extracted.paid_enough; extracted.unlocked ])
+  in
+  let datum_beneficiary_site =
+    site ~path "matches-datum" (I.span extracted.matches)
+  in
+  let datum_amount_site =
+    site ~path "paid_enough-datum" (I.span extracted.paid_enough)
+  in
   let datum_deadline_site =
     site ~path "unlocked-datum" (I.span extracted.unlocked)
   in
@@ -316,51 +327,64 @@ let build_fragment plan extracted =
       match done_result with
       | Error error -> fragment_error plan error
       | Ok done_fragment ->
+          (* One decoded ScriptContext prefix; one exact datum envelope;
+             fields project from that envelope; paid/validity reuse the
+             owned context. Specialization values never enter the residual. *)
           let fragment_result =
-            F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:"ctx"
-              ~decoder_use_site:projection_site ~stable_projection_site:None
+            F.with_decoded_context ~purpose:F.Guard_spending ~scope
+              ~context_var:"ctx" ~decoder_use_site:context_decode_site
+              ~stable_projection_site:(Some context_decode_site)
               ~reject:"vesting claim failed"
               ~body:(fun context ->
-                (* The deadline is read from the datum the way the source
-                   reads it, not baked from the CLI: a wrong --deadline used
-                   to compile a confidently-wrong Residual artifact. The
-                   datum walk and the bound-variable validity leg are
-                   standalone fragments over the same program parameter
-                   [ctx]; they are spliced as the paid leg's continuation
-                   (an in-context leg accepts a standalone downstream), which
-                   composes correctly at the cost of re-walks of [ctx]. *)
-                let validity_result =
-                  F.with_datum_field ~scope ~context_var:"ctx" ~index:2
-                    ~element:F.Datum_int ~site:datum_deadline_site
-                    ~reject:"vesting claim failed"
-                    ~body:(fun deadline_var ->
-                      F.validity_starts_at_or_after_bound ~scope
-                        ~context_var:"ctx" ~deadline_var ~site:unlocked_site
-                        ~reject:"vesting claim failed" ~success:done_fragment)
-                in
-                match validity_result with
-                | Error error -> Error error
-                | Ok validity_fragment ->
-                    F.bounded_value_paid_to_at_least_in_context ~context
-                      ~beneficiary_credential:
-                        (Bytes.of_string
-                           (Cabol_kernel.Types.Pub_key_hash.to_string
-                              plan.specialization.beneficiary))
-                      ~minimum:(Z.to_int plan.specialization.minimum)
-                      ?max_outputs:(Option.map Z.to_int plan.maximum)
-                      ~loop_site:(site ~path "selected"
-                                    (I.span extracted.selected))
-                      ~projection_site
-                      ~filter_site:(site ~path "matches"
-                                      (I.span extracted.matches))
-                      ~sum_site:(site ~path "paid-paid_lovelace" sum_span)
-                      ~threshold_site:(site ~path "paid_enough"
-                                         (I.span extracted.paid_enough))
-                      ~overflow_site:(site ~path "outputs-overflow" projection_span)
+                F.with_spending_datum_in_context ~context ~constr_tag:0
+                  ~constr_arity:3 ~site:datum_scope_site
+                  ~reject:"vesting claim failed"
+                  ~body:(fun datum ->
+                    F.with_datum_field_in_decoded ~datum ~index:0
+                      ~element:F.Datum_bytes ~site:datum_beneficiary_site
                       ~reject:"vesting claim failed"
-                      ~overflow_reject:
-                        "tx.outputs length exceeds the checked bound"
-                      ~success:validity_fragment)
+                      ~body:(fun beneficiary_var ->
+                        F.with_datum_field_in_decoded ~datum ~index:1
+                          ~element:F.Datum_int ~site:datum_amount_site
+                          ~reject:"vesting claim failed"
+                          ~body:(fun minimum_var ->
+                            F.with_datum_field_in_decoded ~datum ~index:2
+                              ~element:F.Datum_int ~site:datum_deadline_site
+                              ~reject:"vesting claim failed"
+                              ~body:(fun deadline_var ->
+                                match
+                                  F.validity_starts_at_or_after_bound_in_context
+                                    ~context ~deadline_var
+                                    ~site:unlocked_site
+                                    ~reject:"vesting claim failed"
+                                    ~success:done_fragment
+                                with
+                                | Error error -> Error error
+                                | Ok validity_fragment ->
+                                    F.bounded_value_paid_to_at_least_bound_in_context
+                                      ~context ~beneficiary_var ~minimum_var
+                                      ?max_outputs:
+                                        (Option.map Z.to_int plan.maximum)
+                                      ~loop_site:
+                                        (site ~path "selected"
+                                           (I.span extracted.selected))
+                                      ~projection_site
+                                      ~filter_site:
+                                        (site ~path "matches"
+                                           (I.span extracted.matches))
+                                      ~sum_site:
+                                        (site ~path "paid-paid_lovelace"
+                                           sum_span)
+                                      ~threshold_site:
+                                        (site ~path "paid_enough"
+                                           (I.span extracted.paid_enough))
+                                      ~overflow_site:
+                                        (site ~path "outputs-overflow"
+                                           projection_span)
+                                      ~reject:"vesting claim failed"
+                                      ~overflow_reject:
+                                        "tx.outputs length exceeds the checked bound"
+                                      ~success:validity_fragment)))))
           in
           (match fragment_result with
            | Error error -> fragment_error plan error
@@ -371,8 +395,7 @@ let build_fragment plan extracted =
    minimum, and the validity lower bound is the stated deadline: the probe
    the compiled artifact is cross-validated against. If the artifact rejects
    its own stated specialization, the compile refuses -- the CLI values and
-   the program disagree, and shipping that artifact would bake a confidently
-   wrong check. *)
+   the program disagree, and shipping that artifact would be dishonest. *)
 let probe_context (plan : plan) : Cabol_uplc.Uplc_ast.data =
   let open Cabol_uplc.Uplc_ast in
   let open Cabol_kernel.Sc_fixture in
@@ -399,8 +422,7 @@ let probe_context (plan : plan) : Cabol_uplc.Uplc_ast.data =
          DataList []; empty; empty; empty; empty; empty; empty; empty ])
   in
   let script_info =
-    (* Spending with a Just datum, in the same teaching shapes
-       [with_datum_field] decodes. *)
+    (* Spending with a Just datum, matching the owned Spending-datum scope. *)
     Constr
       (Z.one,
        [ Constr (Z.zero, [ B (Bytes.of_string "karda-fc01-live-probe");
@@ -409,10 +431,10 @@ let probe_context (plan : plan) : Cabol_uplc.Uplc_ast.data =
   in
   Constr (Z.zero, [ txinfo; I Z.zero; script_info ])
 
-(* Refuse an artifact that does not accept the context its own CLI
-   specialization describes. This is the honesty half of the bake-bound paid
-   leg: whatever is baked is at least self-consistent with what the source
-   program expects, or nothing is shipped. *)
+(* Refuse an artifact that does not accept the probe context built from its
+   stated specialization (written into the probe datum). Specialization does
+   not enter the residual; this only checks the probe is self-consistent with
+   datum-bound policy, or nothing is shipped. *)
 let cross_validate_specialization plan artifact =
   let outcome =
     Cabol_backend.Eval_reference.evaluate_validator_with_data artifact

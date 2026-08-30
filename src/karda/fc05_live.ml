@@ -15,15 +15,16 @@
     Datum ABI: the source reads [datum.beneficiary], [datum.custodian],
     [datum.amount] and [datum.deadline], so the locked output's datum is the
     four-field teaching product [Constr 0 [B beneficiary; B custodian; I
-    amount; I deadline]] (field indices 0-3).  The residual reads the
-    DEADLINE from the datum exactly as the source does -- it is never baked
-    from the CLI.  The signer keys and the paid leg's beneficiary+minimum are
-    still bake-bound: the shared backend signer fragment enforces the
-    author-declared [?max_signatories] bound only in its literal-key form, and
-    no bound-variable paid leg exists.  Baking is therefore loud (a
-    compile-time warning diagnostic) and cross-validated: the compiled
-    artifact is probed against a claim context built from the CLI
-    specialization and the compile refuses if the artifact rejects it. *)
+    amount; I deadline]] (field indices 0-3).  The residual reads those
+    fields from the datum exactly as the source does -- Claim uses
+    beneficiary/amount/deadline; Cancel uses custodian.  One shared
+    Spending-datum envelope validates the Constr 0 / arity-4 shape once
+    and encloses redeemer dispatch; field element decoding stays
+    branch-local.  None of the policy operands is baked from the
+    CLI specialization.  The optional specialization remains for
+    probe/compatibility only: changing it must not change the emitted UPLC.
+    Compile still probes Claim and Cancel against contexts whose datums carry
+    the stated specialization. *)
 
 module S = Syntax
 module T = Typed
@@ -445,10 +446,37 @@ let dispatch_tags ~span = function
       error "KARD-E2458" span
         "FC05 revalidated action tags are not the canonical CLAIM/CANCEL association"
 
+let signer_overflow_reject = "tx.signatories length exceeds the checked bound"
+
+(* Host [int] for an already-checked optional signer maximum. [validate_bound]
+   enforces non-negativity and [Z.fits_int] at lower; re-check before [Z.to_int]. *)
+let host_signer_maximum value =
+  match value.signer_maximum with
+  | None -> Ok None
+  | Some maximum when Z.fits_int maximum -> Ok (Some (Z.to_int maximum))
+  | Some _ ->
+      error "KARD-E2451" (program_span value.checked)
+        "signer guard maximum is outside the host integer domain"
+
+let present_signer value ~context ~signer_maximum_host ~pkh_var
+    ~membership_site ~overflow_site ~success =
+  match signer_maximum_host with
+  | None ->
+      F.signer_present_bound_in_context ~context ~pkh_var
+        ~site:membership_site ~reject:(require_message value) ~success ()
+  | Some max_signatories ->
+      F.signer_present_bound_in_context ~max_signatories
+        ~overflow_site ~overflow_reject:signer_overflow_reject ~context
+        ~pkh_var ~site:membership_site ~reject:(require_message value)
+        ~success ()
+
 let build_fragment value =
   match validate_plan_shape value with
   | Error value -> Error value
   | Ok action_tags ->
+      (match host_signer_maximum value with
+       | Error value -> Error value
+       | Ok signer_maximum_host ->
       (match operation_list value with
        | Error value -> Error value
        | Ok (credentials, matches, selected, paid, paid_lovelace,
@@ -463,9 +491,22 @@ let build_fragment value =
              fused_spans claim_selected [ _cancel_selected; authorized ]
            in
            let path = value.path in
-           (* Where the source reads the datum's deadline (field 3 of the
-              teaching datum): the [unlocked] operation's span, its own
-              stable site. *)
+           (* One shared Constr 0 / arity-4 envelope validates ScriptInfo /
+              Maybe / datum once; field element decoding stays branch-local. *)
+           let datum_scope_site =
+             site ~path "datum"
+               (fused_spans beneficiary_signed
+                  [ custodian_signed; paid_enough; unlocked ])
+           in
+           let datum_beneficiary_site =
+             site ~path "beneficiary_signed-datum" (I.span beneficiary_signed)
+           in
+           let datum_custodian_site =
+             site ~path "custodian_signed-datum" (I.span custodian_signed)
+           in
+           let datum_amount_site =
+             site ~path "paid_enough-datum" (I.span paid_enough)
+           in
            let datum_deadline_site =
              site ~path "unlocked-datum" (I.span unlocked)
            in
@@ -482,102 +523,154 @@ let build_fragment value =
                   site ~path "redeemer-projection-fused"
                     (fused_span claim_action cancel_action)
                 in
+                (* One owned outer decode; one exact datum scope enclosing
+                   dispatch. Claim projects 0/2/3; Cancel projects 1.
+                   Specialization values never enter the residual. *)
                 let fragment_result =
-                  F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:"ctx"
-                  ~decoder_use_site:redeemer_projection
-                  ~stable_projection_site:(Some redeemer_projection)
-                  ~reject:(require_message value)
-                  ~body:(fun context ->
+                  F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                    ~context_var:"ctx"
+                    ~decoder_use_site:redeemer_projection
+                    ~stable_projection_site:(Some redeemer_projection)
+                    ~reject:(require_message value)
+                    ~body:(fun context ->
+                      F.with_spending_datum_in_context ~context
+                        ~constr_tag:0 ~constr_arity:4 ~site:datum_scope_site
+                        ~reject:(require_message value)
+                        ~body:(fun datum ->
                 (match F.unit_success ~scope
                          ~site:(success_site "claim-finish" terminal) with
                  | Error fragment_error -> Error fragment_error
                  | Ok claim_finish ->
-                     (* The deadline is read from the datum the way the
-                        source reads it ([unlocked: tx.validity.from >=
-                        datum.deadline]), never baked from the CLI: a wrong
-                        --deadline used to compile a confidently wrong
-                        Residual artifact. The datum walk and the
-                        bound-variable validity leg are standalone fragments
-                        over the same program parameter [ctx], spliced as
-                        the signer leg's continuation (an in-context leg
-                        accepts a standalone downstream). *)
                      (match
-                        F.with_datum_field ~scope ~context_var:"ctx" ~index:3
-                          ~element:F.Datum_int ~site:datum_deadline_site
+                        F.with_datum_field_in_decoded ~datum ~index:0
+                          ~element:F.Datum_bytes
+                          ~site:datum_beneficiary_site
                           ~reject:(require_message value)
-                          ~body:(fun deadline_var ->
-                            F.validity_starts_at_or_after_bound ~scope
-                              ~context_var:"ctx" ~deadline_var
-                              ~site:(success_site "unlocked" unlocked)
+                          ~body:(fun beneficiary_var ->
+                            F.with_datum_field_in_decoded ~datum ~index:2
+                              ~element:F.Datum_int
+                              ~site:datum_amount_site
                               ~reject:(require_message value)
-                              ~success:claim_finish)
+                              ~body:(fun minimum_var ->
+                                F.with_datum_field_in_decoded ~datum
+                                  ~index:3 ~element:F.Datum_int
+                                  ~site:datum_deadline_site
+                                  ~reject:(require_message value)
+                                  ~body:(fun deadline_var ->
+                                    match
+                                      F.validity_starts_at_or_after_bound_in_context
+                                        ~context ~deadline_var
+                                        ~site:
+                                          (success_site "unlocked" unlocked)
+                                        ~reject:(require_message value)
+                                        ~success:claim_finish
+                                    with
+                                    | Error fragment_error ->
+                                        Error fragment_error
+                                    | Ok claim_after_validity ->
+                                        (match
+                                           present_signer value ~context
+                                             ~signer_maximum_host
+                                             ~pkh_var:beneficiary_var
+                                             ~membership_site:
+                                               (site ~path
+                                                  "beneficiary_signed"
+                                                  (I.span beneficiary_signed))
+                                             ~overflow_site:
+                                               (site ~path
+                                                  "beneficiary-signer-overflow"
+                                                  (I.span beneficiary_signed))
+                                             ~success:claim_after_validity
+                                         with
+                                         | Error fragment_error ->
+                                             Error fragment_error
+                                         | Ok claim_after_signed ->
+                                             F.bounded_value_paid_to_at_least_bound_in_context
+                                               ~context ~beneficiary_var
+                                               ~minimum_var
+                                               ?max_outputs:
+                                                 (Option.map Z.to_int
+                                                    value.output_maximum)
+                                               ~loop_site:
+                                                 (site ~path
+                                                    "claim-output-loop"
+                                                    (I.span selected))
+                                               ~projection_site:
+                                                 (site ~path
+                                                    "claim-output-projection-fused"
+                                                    output_projection)
+                                               ~filter_site:
+                                                 (site ~path "matches"
+                                                    (I.span matches))
+                                               ~sum_site:
+                                                 (site ~path "paid-sum-fused"
+                                                    paid_sum)
+                                               ~threshold_site:
+                                                 (site ~path "paid_enough"
+                                                    (I.span paid_enough))
+                                               ~overflow_site:
+                                                 (site ~path
+                                                    "claim-output-overflow"
+                                                    output_projection)
+                                               ~reject:
+                                                 (require_message value)
+                                               ~overflow_reject:
+                                                 "tx.outputs length exceeds the checked bound"
+                                               ~success:claim_after_signed))))
                       with
                       | Error fragment_error -> Error fragment_error
-                      | Ok claim_after_validity ->
-                          (match F.signer_present_in_context
-                                   ?max_signatories:
-                                     (Option.map Z.to_int value.signer_maximum)
-                                   ~context
-                                   ~pkh:(Bytes.of_string
-                                     (Cabol_kernel.Types.Pub_key_hash.to_string
-                                        value.specialization.beneficiary))
-                                   ~site:(site ~path "beneficiary_signed" (I.span beneficiary_signed))
-                                   ~reject:(require_message value)
-                                   ~success:claim_after_validity () with
+                      | Ok claim_branch ->
+                          (match F.unit_success ~scope
+                                   ~site:
+                                     (success_site "cancel-finish"
+                                        _cancel_selected) with
                            | Error fragment_error -> Error fragment_error
-                           | Ok claim_after_signed ->
-                               (match F.bounded_value_paid_to_at_least_in_context
-                                  ~context
-                                  ~beneficiary_credential:(Bytes.of_string
-                                    (Cabol_kernel.Types.Pub_key_hash.to_string
-                                       value.specialization.beneficiary))
-                                  ~minimum:(Z.to_int value.specialization.minimum)
-                                  ?max_outputs:(Option.map Z.to_int value.output_maximum)
-                                  ~loop_site:(site ~path "claim-output-loop" (I.span selected))
-                                  ~projection_site:(site ~path "claim-output-projection-fused" output_projection)
-                                  ~filter_site:(site ~path "matches" (I.span matches))
-                                  ~sum_site:(site ~path "paid-sum-fused" paid_sum)
-                                  ~threshold_site:(site ~path "paid_enough" (I.span paid_enough))
-                                  ~overflow_site:(site ~path "claim-output-overflow" output_projection)
-                                  ~reject:(require_message value)
-                                  ~overflow_reject:"tx.outputs length exceeds the checked bound"
-                                  ~success:claim_after_signed with
-                          | Error fragment_error -> Error fragment_error
-                          | Ok claim_branch ->
-                              (match F.unit_success ~scope
-                                       ~site:(success_site "cancel-finish" _cancel_selected) with
-                               | Error fragment_error -> Error fragment_error
-                               | Ok cancel_finish ->
-                                   (match F.signer_present_in_context
-                                            ?max_signatories:
-                                              (Option.map Z.to_int value.signer_maximum)
-                                            ~context
-                                            ~pkh:(Bytes.of_string
-                                              (Cabol_kernel.Types.Pub_key_hash.to_string
-                                                 value.specialization.custodian))
-                                            ~site:(site ~path "custodian_signed" (I.span custodian_signed))
-                                            ~reject:(require_message value)
-                                            ~success:cancel_finish () with
-                                    | Error fragment_error -> Error fragment_error
-                                    | Ok cancel_branch ->
-                                        (match F.dispatch_redeemer_int_in_context
-                                                 ~context
-                                                 ~first_tag
-                                                 ~first_branch_site:(site ~path "claim-action-branch"
-                                                   (I.span claim_action))
-                                                 ~first_branch:claim_branch
-                                                 ~second_tag
-                                                 ~second_branch_site:(site ~path "cancel-action-branch"
-                                                   (I.span cancel_action))
-                                                 ~second_branch:cancel_branch
-                                                 ~dispatch_site:(site ~path "dispatch-fused" dispatch)
-                                                 ~reject:(require_message value) with
-                                         | Error fragment_error -> Error fragment_error
-                                         | Ok fragment -> Ok fragment))))))))
+                           | Ok cancel_finish ->
+                               (match
+                                  F.with_datum_field_in_decoded ~datum
+                                    ~index:1 ~element:F.Datum_bytes
+                                    ~site:datum_custodian_site
+                                    ~reject:(require_message value)
+                                    ~body:(fun custodian_var ->
+                                      present_signer value ~context
+                                        ~signer_maximum_host
+                                        ~pkh_var:custodian_var
+                                        ~membership_site:
+                                          (site ~path "custodian_signed"
+                                             (I.span custodian_signed))
+                                        ~overflow_site:
+                                          (site ~path
+                                             "custodian-signer-overflow"
+                                             (I.span custodian_signed))
+                                        ~success:cancel_finish)
+                                with
+                                | Error fragment_error -> Error fragment_error
+                                | Ok cancel_branch ->
+                                    (match F.dispatch_redeemer_int_in_context
+                                             ~context
+                                             ~first_tag
+                                             ~first_branch_site:
+                                               (site ~path
+                                                  "claim-action-branch"
+                                                  (I.span claim_action))
+                                             ~first_branch:claim_branch
+                                             ~second_tag
+                                             ~second_branch_site:
+                                               (site ~path
+                                                  "cancel-action-branch"
+                                                  (I.span cancel_action))
+                                             ~second_branch:cancel_branch
+                                             ~dispatch_site:
+                                               (site ~path "dispatch-fused"
+                                                  dispatch)
+                                             ~reject:(require_message value) with
+                                     | Error fragment_error ->
+                                         Error fragment_error
+                                     | Ok fragment -> Ok fragment)))))))
                 in
                 (match fragment_result with
                  | Error fragment_error -> fragment_failure value fragment_error
-                 | Ok fragment -> Ok fragment))))
+                 | Ok fragment -> Ok fragment)))))
 
 let source_map value fragment =
   match F.to_source_map_locs ~output_file:(value.path ^ ".uplc") fragment with
@@ -587,11 +680,9 @@ let source_map value fragment =
 (* Teaching probe contexts built from the plan's stated specialization. The
    CLAIM probe pays the stated beneficiary exactly the stated minimum at the
    stated validity with the beneficiary signing; the CANCEL probe selects the
-   cancel branch with the stated custodian signing (the cancel branch's only
-   check). Together they cover every value the residual still bakes. If the
-   artifact rejects either, the compile refuses -- the CLI values and the
-   program disagree, and shipping that artifact would bake a confidently
-   wrong check. *)
+   cancel branch with the stated custodian signing. The specialization is
+   written into the probe datum (not into the artifact); if the artifact
+   rejects either probe, the compile refuses. *)
 let probe_contexts (value : plan) :
   string * Cabol_uplc.Uplc_ast.data * Cabol_uplc.Uplc_ast.data =
   let open Cabol_uplc.Uplc_ast in
@@ -630,8 +721,7 @@ let probe_contexts (value : plan) :
            empty; empty; empty; empty; empty; empty; empty ])
     in
     let script_info =
-      (* Spending with a Just datum, in the teaching shapes
-         [with_datum_field] decodes. *)
+      (* Spending with a Just datum, matching the owned Spending-datum scope. *)
       Constr
         (Z.one,
          [ Constr (Z.zero, [ B (Bytes.of_string "karda-fc05-live-probe");
@@ -661,10 +751,10 @@ let cancel_probe_context (value : plan) : Cabol_uplc.Uplc_ast.data =
   let (_, _, cancel) = probe_contexts value in
   cancel
 
-(* Refuse an artifact that does not accept the claim AND cancel contexts its
-   own CLI specialization describes. This is the honesty half of the
-   bake-bound signer and paid legs: whatever is baked is at least
-   self-consistent with what the source program expects, or nothing is
+(* Refuse an artifact that does not accept the claim AND cancel probe
+   contexts built from its stated specialization (written into the probe
+   datum). Specialization does not enter the residual; this only checks the
+   probes are self-consistent with datum-bound policy, or nothing is
    shipped. *)
 let cross_validate_specialization value artifact =
   let _, claim, cancel = probe_contexts value in

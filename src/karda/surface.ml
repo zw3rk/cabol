@@ -1321,25 +1321,7 @@ let canonical_route (program : Syntax.program) : canonical_route =
 
 (** A [Diagnostic.loc] for a statement's span, for warnings that point into
     the source the caller compiled. *)
-let statement_primary path (statement : Syntax.statement Syntax.located) :
-    Diagnostic.loc =
-  { Diagnostic.filename = path;
-    line_start = statement.Syntax.span.Syntax.start_pos.Syntax.line;
-    line_end = statement.Syntax.span.Syntax.end_pos.Syntax.line;
-    col_start = statement.Syntax.span.Syntax.start_pos.Syntax.column - 1;
-    col_end = statement.Syntax.span.Syntax.end_pos.Syntax.column - 1 }
 
-(** The older routes, unchanged: no declaration header was present. Split out
-    so the header dispatch in {!compile_auto} is one decision rather than an
-    interleaving.
-
-    Prefer the bounded, semantically recognized canonical FC01/FC03/FC05 plan
-    and route it through the existing live teaching-ScriptContext residual.
-    FC01 and FC05 require explicit compile-time teaching specialization; remaining
-    well-typed canonical programs retain the exact K1B fail-closed diagnostic.
-    Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path. A
-    source containing a vector candidate never falls back after a vector
-    diagnostic. Fixture residual demos stamp Fixture_residual. *)
 let compile_without_header ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
@@ -1556,19 +1538,9 @@ let compile_without_header ?(name = "Karda-surface-residual")
                              datum, and the artifact was cross-validated
                              against the stated specialization -- but the
                              artifact says so, loudly. *)
+                                                    (* Datum-bound residual: specialization is probe-only. *)
                           { artifacts = Some (Fc01_live.artifact compiled);
-                            diagnostics =
-                              [ Diagnostic.warning ~code:"KARD-W2401"
-                                  ~message:
-                                    ("FC01 live residual bakes the compile-time \
-                                     beneficiary and minimum into the paid-output \
-                                     leg where the source reads the datum; the \
-                                     deadline is enforced from the datum. The \
-                                     baked values were cross-validated against \
-                                     the compiled program at compile time.")
-                                  ~primary:(statement_primary path first_statement)
-                                  ~origin:Diagnostic.Lowering ~language_id:"karda" ()
-                              ] })))
+                            diagnostics = [] })))
        | `Fc03 ->
         (match
            Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
@@ -1605,26 +1577,9 @@ let compile_without_header ?(name = "Karda-surface-residual")
                       | Error error ->
                           raise (Invalid_argument (Fc05_live.string_of_error error))
                       | Ok compiled ->
-                          (* Same honesty note as FC01, plus the signer keys:
-                             the shared signer fragment enforces the declared
-                             signer bound only in its literal-key form, so the
-                             beneficiary/custodian signer legs and the paid
-                             leg bake the CLI values. The deadline is datum
-                             read; the baked values were cross-validated. *)
+                                                    (* Datum-bound residual: specialization is probe-only. *)
                           { artifacts = Some (Fc05_live.artifact compiled);
-                            diagnostics =
-                              [ Diagnostic.warning ~code:"KARD-W2450"
-                                  ~message:
-                                    ("FC05 live residual bakes the compile-time \
-                                     beneficiary, custodian and minimum into the \
-                                     signer and paid-output legs where the source \
-                                     reads the datum; the deadline is enforced \
-                                     from the datum. The baked values were \
-                                     cross-validated against the compiled program \
-                                     at compile time.")
-                                  ~primary:(statement_primary path first_statement)
-                                  ~origin:Diagnostic.Lowering ~language_id:"karda" ()
-                              ] })))
+                            diagnostics = [] })))
        | `Array_live ->
         (* Generic Array-IR fusion: typed Input/Asset idioms via
            Residual_sc_fragment. Owns well-typed minting-array programs and
