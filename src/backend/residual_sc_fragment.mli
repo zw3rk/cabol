@@ -274,6 +274,19 @@ val with_datum_field :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** {!with_datum_field} using the exact outer ScriptContext already owned by
+    {!with_decoded_context}. The datum projection does not decode or validate
+    ScriptContext/TxInfo a second time. The returned fragment remains owned by
+    [context] and must be returned through that decoder's callback. *)
+val with_datum_field_in_context :
+  context:decoded_context ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Declare the script's purpose without reading anything else.
 
     The gate used to be reachable only as a side effect of a leg that wanted
@@ -545,9 +558,33 @@ val signer_present_in_context :
   unit ->
   (fragment, error) result
 
+(** {!signer_present_in_context} with the expected key read from a bound
+    bytes variable. *)
+val signer_present_bound_in_context :
+  ?max_signatories:int ->
+  ?overflow_site:site ->
+  ?overflow_reject:string ->
+  context:decoded_context ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  unit ->
+  (fragment, error) result
+
 val validity_starts_at_or_after_in_context :
   context:decoded_context ->
   deadline:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!validity_starts_at_or_after_in_context} with the deadline read from a
+    bound integer variable. *)
+val validity_starts_at_or_after_bound_in_context :
+  context:decoded_context ->
+  deadline_var:string ->
   site:site ->
   reject:string ->
   success:fragment ->

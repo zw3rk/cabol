@@ -5325,6 +5325,25 @@ let test_decoded_datum_bound_vesting _ =
   assert_success_eval arts
     (ctx ~beneficiary:"ben" ~minimum:5 ~deadline:100 ~lower:100
        ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  let good =
+    ctx ~beneficiary:"ben" ~minimum:5 ~deadline:100 ~lower:100
+      ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]
+  in
+  assert_failure_eval arts
+    (with_script_info
+       (data_constr P.ScriptInfo.spending_tag
+          [ data_constr 0 [ data_b "tx"; data_i 0 ];
+            data_constr P.Maybe.nothing_tag [] ])
+       good);
+  assert_failure_eval arts
+    (with_script_info
+       (data_constr P.ScriptInfo.minting_tag [ data_b "policy" ])
+       good);
+  assert_failure_eval arts
+    (fc0506_context ~redeemer:(data_constr 0 [])
+       ~datum:(data_constr 0 [ data_b "ben"; data_b "not-an-int"; data_i 100 ])
+       ~outputs:[ s1_output ~pkh:"ben" ~lovelace:5 () ]
+       ~signatories:[ "ben" ] ~lower:100);
   assert_failure_eval arts
     (ctx ~beneficiary:"alice" ~minimum:5 ~deadline:100 ~lower:100
        ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
@@ -5359,7 +5378,18 @@ let test_decoded_datum_bound_vesting _ =
             String.equal name
               (generated_name "decoded-bound-beneficiary"
                  "datum_bind_ctx_uc_k" 0))
-          locs.use_site_names))
+          locs.use_site_names));
+  let second = get (decoded_datum_bound_vesting ()) in
+  let second_arts, second_locs =
+    assert_artifacts second "decoded-datum-bound-vesting.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_equal arts.uplc_text second_arts.uplc_text;
+  assert_equal arts.build_fingerprint second_arts.build_fingerprint
 
 let suite =
   "residual_sc_fragment"
