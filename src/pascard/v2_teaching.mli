@@ -4,8 +4,8 @@
     [P], [R], [RSS], [hex_bytes], [leg_of_predicate], and [extract_legs] in
     addition to [leg] / [compile_legs] / [compile_typed]. This explicit [.mli]
     preserves that full surface (no retirement). [compile_legs] stays
-    compositional via private {!V2_teaching_core}; located / purpose-span
-    machinery remains core-only. Canonical_v2 calls the core directly. *)
+    compositional via the sealed private teaching core; located / purpose-span
+    machinery remains core-only. Canonical_v2 embeds the same sealed core. *)
 
 module P = Pascore
 module R = Cabol_backend.Residual_sc_pred

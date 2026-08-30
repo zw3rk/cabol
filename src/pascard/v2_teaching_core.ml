@@ -1,8 +1,10 @@
-(** Private source-aware v2 teaching core (not installed).
+(** Sealed source-aware v2 teaching core (preprocessor-injected into
+    [V2_teaching] / [Canonical_v2]; not a library compilation unit / not
+    installed).
 
     Public {!V2_teaching} keeps the baseline [compile_typed : v2_program -> _]
-    surface. Canonical routes call this module with filename/source/purpose
-    so maps and guards are honest. *)
+    surface. Canonical routes call this nested module with
+    filename/source/purpose so maps and guards are honest. *)
 
 module P = Pascore
 module S = Surface_ast

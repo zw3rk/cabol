@@ -1,8 +1,9 @@
 (** Baseline public v2 teaching surface (installed) — frozen at 4c769021d.
 
     Full inferred 4c769 surface preserved ([P], [R], [RSS], helpers).
-    [compile_legs] / [compile_typed] delegate compositionally through private
-    {!V2_teaching_core} (no [List.find_map] collapse). *)
+    [compile_legs] / [compile_typed] delegate compositionally through the
+    sealed private [V2_teaching_core] nested by dune preprocess (no
+    [List.find_map] collapse). *)
 
 module P = Pascore
 module R = Cabol_backend.Residual_sc_pred

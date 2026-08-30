@@ -1,8 +1,9 @@
-(** Private located/config/source datum-bound core (not installed).
+(** Sealed located/config/source datum-bound core (preprocessor-injected;
+    not a library compilation unit / not installed).
 
-    Public {!Datum_bound} keeps the baseline plan signature; this module adds
-    exact sites, real [to_source_map_locs], and an explicit Spending purpose
-    gate for teaching routes. *)
+    Public {!Datum_bound} keeps the baseline plan signature; this nested
+    module adds exact sites, real [to_source_map_locs], and an explicit
+    Spending purpose gate for teaching routes. *)
 
 open Cabol_backend
 
