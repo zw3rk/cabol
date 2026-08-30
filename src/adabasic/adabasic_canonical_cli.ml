@@ -182,7 +182,7 @@ let rec keyhash_literal (expression : Core.expr) =
 
 let rec time_literal (expression : Core.expr) =
   match expression.Core.node with
-  | Core.Time value -> Some value
+  | Core.Time value -> Some (value, expression.span)
   | Core.Parenthesized inner -> time_literal inner
   | _ -> None
 
@@ -226,6 +226,14 @@ let e2401_outcome ~span =
   lowering_error_outcome ~span ~inner:"ABAS-E2401"
     ~message:"checked validator body has no supported AdaBasic lowering"
 
+let e2402_outcome ~span =
+  lowering_error_outcome ~span ~inner:"ABAS-E2402"
+    ~message:"checked validator purpose has no supported AdaBasic lowering"
+
+let e2403_outcome ~span =
+  lowering_error_outcome ~span ~inner:"ABAS-E2403"
+    ~message:"integer literal outside the finite backend range"
+
 let context_lowering_outcome (error : Syntax.error) =
   lowering_error_outcome ~span:error.span ~inner:error.code ~message:error.message
 
@@ -255,7 +263,9 @@ let compile_from_fragment_with_purpose ~filename ~source ~version ~residual_mode
 
 (** Structural non-CONTEXT lowerer: [ACCEPT] (Spending-gated), or one
     signer/validity REQUIRE then ACCEPT. Unsupported shapes are ABAS-E2401.
-    Non-Spending declarations also use generic E2401 in this ownership slice. *)
+    Non-Spending declarations are ABAS-E2402 at the validator span. Out-of-range
+    PosixTime literals are ABAS-E2403 at the literal span ([Z.fits_int] before
+    the sole [Z.to_int]). Supported route purpose remains Spending. *)
 let compile_structural_validator ~filename source (contract : Core.contract)
     (validator : Core.validator) =
   let unsupported_at (statements : Core.statement list) =
@@ -266,7 +276,7 @@ let compile_structural_validator ~filename source (contract : Core.contract)
   match validator.purpose with
   | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
   | Core.Proposing ->
-      e2401_outcome ~span:validator.span
+      e2402_outcome ~span:validator.span
   | Core.Spending -> (
       match validator.body with
       | [ { Core.node = Core.Accept; span = accept_span; _ } ] -> (
@@ -332,7 +342,9 @@ let compile_structural_validator ~filename source (contract : Core.contract)
           | Ok (`Validity deadline), Core.Accept, Ok accept_span -> (
               match time_literal deadline with
               | None -> unsupported_at [ require ]
-              | Some bound -> (
+              | Some (bound, literal_span) when not (Z.fits_int bound) ->
+                  e2403_outcome ~span:literal_span
+              | Some (bound, _literal_span) -> (
                   match
                     let* scope =
                       fragment_result_string validator.span
