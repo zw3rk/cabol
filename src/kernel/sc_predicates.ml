@@ -52,21 +52,26 @@ let project_validity_lower (txinfo : U.data) : (int, error) result =
     | U.Constr (_, [ extended; closure ]) -> (
         match (extended, closure) with
         | U.Constr (tag, [ U.I z ]), U.Constr (cl, [])
-          when Z.to_int tag = P.Interval.Extended.finite_tag -> (
-            let t = try Ok (Z.to_int z) with Z.Overflow ->
-              Error "Sc_predicates.valid_range: Z overflow" in
-            match t with
-            | Error e -> Error e
-            | Ok t ->
-                (* Plutus Bool encoding: False = Constr 0, True = Constr 1.
-                   tag 1 = True (closed) → t; 0 = False (strict) → t+1 *)
-                let cl_tag = Z.to_int cl in
-                if cl_tag = 1 then Ok t
-                else if cl_tag = 0 then Ok (t + 1)
-                else Error "Sc_predicates.valid_range: bad closure tag")
-        | U.Constr (tag, _), _ when Z.to_int tag = P.Interval.Extended.neg_inf_tag ->
+          when Z.equal tag (Z.of_int P.Interval.Extended.finite_tag) ->
+            (* Plutus Bool encoding: False = Constr 0, True = Constr 1.
+               Tag 1 is closed; tag 0 is strict and advances the effective
+               lower bound by one.  Perform that step in [Z] so [max_int]
+               cannot wrap before the public host-int boundary check. *)
+            let effective =
+              if Z.equal cl Z.one then Ok z
+              else if Z.equal cl Z.zero then Ok (Z.succ z)
+              else Error "Sc_predicates.valid_range: bad closure tag"
+            in
+            (match effective with
+            | Error _ as error -> error
+            | Ok value ->
+                if Z.fits_int value then Ok (Z.to_int value)
+                else Error "Sc_predicates.valid_range: Z overflow")
+        | U.Constr (tag, _), _
+          when Z.equal tag (Z.of_int P.Interval.Extended.neg_inf_tag) ->
             Error "Sc_predicates.valid_range: NegInf lower bound"
-        | U.Constr (tag, _), _ when Z.to_int tag = P.Interval.Extended.pos_inf_tag ->
+        | U.Constr (tag, _), _
+          when Z.equal tag (Z.of_int P.Interval.Extended.pos_inf_tag) ->
             Error "Sc_predicates.valid_range: PosInf lower bound"
         | _ -> Error "Sc_predicates.valid_range: expected Finite Extended bound")
     | _ -> Error "Sc_predicates.valid_range: expected Bound Constr [Extended; Closure]"
@@ -98,11 +103,11 @@ let project_txout_address_lovelace (o : U.data) : (string * int, error) result =
       match address with
       | U.Constr (_, credential :: _) -> (
           match credential with
-          | U.Constr (tag, [ U.B pkh ]) when Z.to_int tag = 0 -> (
+          | U.Constr (tag, [ U.B pkh ]) when Z.equal tag Z.zero -> (
               match Sc_fixture.project_lovelace_from_value value with
               | Error e -> Error e
               | Ok n -> Ok (Bytes.to_string pkh, n))
-          | U.Constr (tag, [ U.B _ ]) when Z.to_int tag = 1 -> Ok ("", 0)
+          | U.Constr (tag, [ U.B _ ]) when Z.equal tag Z.one -> Ok ("", 0)
           | _ ->
               Error
                 "Sc_predicates.TxOut: Credential expected Constr 0/1 [B hash]")
