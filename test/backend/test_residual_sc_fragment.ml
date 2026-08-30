@@ -5252,6 +5252,115 @@ let test_bound_hash_follows_datum _ =
   assert_failure_eval arts
     (ctx ~preimage:(sha256_bytes second) ~digest:(sha256_bytes second))
 
+(** Source-owned FC01/FC05 operands must compose inside one decoded context.
+
+    The standalone bound helpers are semantically correct, but each one walks
+    ScriptContext again.  A source-truthful branch with datum beneficiary,
+    minimum, deadline, signer membership, validity, and paid-to checks then
+    contains several copies of the same outer decoder.  These in-context
+    adapters keep the live operands while sharing the exact V3 prefix. *)
+let decoded_datum_bound_vesting () =
+  let sc = scope () in
+  F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc
+    ~context_var:"ctx" ~decoder_use_site:(site "decoded-bound-prefix" 530)
+    ~stable_projection_site:None ~reject:"vesting input is unreadable"
+    ~body:(fun context ->
+      F.with_datum_field_in_context ~context ~index:0
+        ~element:F.Datum_bytes ~site:(site "decoded-bound-beneficiary" 531)
+        ~reject:"beneficiary is unreadable"
+        ~body:(fun beneficiary ->
+          F.with_datum_field_in_context ~context ~index:1
+            ~element:F.Datum_int ~site:(site "decoded-bound-minimum" 532)
+            ~reject:"minimum is unreadable"
+            ~body:(fun minimum ->
+              F.with_datum_field_in_context ~context ~index:2
+                ~element:F.Datum_int ~site:(site "decoded-bound-deadline" 533)
+                ~reject:"deadline is unreadable"
+                ~body:(fun deadline ->
+                  let done_f =
+                    get
+                      (F.unit_success ~scope:sc
+                         ~site:(site "decoded-bound-finish" 534))
+                  in
+                  let paid =
+                    get
+                      (F.bounded_value_paid_to_at_least_bound_in_context
+                         ~context ~beneficiary_var:beneficiary
+                         ~minimum_var:minimum ~max_outputs:8
+                         ~loop_site:(site "decoded-bound-paid-loop" 535)
+                         ~projection_site:(site "decoded-bound-paid-project" 536)
+                         ~filter_site:(site "decoded-bound-paid-filter" 537)
+                         ~sum_site:(site "decoded-bound-paid-sum" 538)
+                         ~threshold_site:(site "decoded-bound-paid-threshold" 539)
+                         ~overflow_site:(site "decoded-bound-paid-overflow" 540)
+                         ~reject:"minimum was not paid"
+                         ~overflow_reject:"too many outputs" ~success:done_f)
+                  in
+                  let valid =
+                    get
+                      (F.validity_starts_at_or_after_bound_in_context ~context
+                         ~deadline_var:deadline
+                         ~site:(site "decoded-bound-validity" 541)
+                         ~reject:"before datum deadline" ~success:paid)
+                  in
+                  F.signer_present_bound_in_context ~max_signatories:8
+                    ~overflow_site:(site "decoded-bound-signer-overflow" 542)
+                    ~overflow_reject:"too many signatories" ~context
+                    ~pkh_var:beneficiary
+                    ~site:(site "decoded-bound-signer" 543)
+                    ~reject:"beneficiary did not sign" ~success:valid ()))))
+
+let test_decoded_datum_bound_vesting _ =
+  let fragment = get (decoded_datum_bound_vesting ()) in
+  let arts, locs =
+    assert_artifacts fragment "decoded-datum-bound-vesting.uplc"
+  in
+  let ctx ~beneficiary ~minimum ~deadline ~lower ~signatories outputs =
+    fc0506_context ~redeemer:(data_constr 0 [])
+      ~datum:
+        (data_constr 0
+           [ data_b beneficiary; data_i minimum; data_i deadline ])
+      ~outputs ~signatories ~lower
+  in
+  assert_success_eval arts
+    (ctx ~beneficiary:"ben" ~minimum:5 ~deadline:100 ~lower:100
+       ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:5 ~deadline:100 ~lower:100
+       ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  assert_success_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:200 ~lower:200
+       ~signatories:[ "alice" ]
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:201 ~lower:200
+       ~signatories:[ "alice" ]
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:200 ~lower:200
+       ~signatories:("alice" :: List.init 8 (fun index -> string_of_int index))
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_bool "datum operands remain live"
+    (uplc_contains arts "equalsByteString");
+  assert_bool "beneficiary is not baked into the artifact"
+    (not (uplc_contains arts "62656e"));
+  assert_bool "the shared prefix is generated once"
+    (List.length
+       (List.filter
+          (fun name ->
+            String.equal name
+              (generated_name "decoded-bound-prefix" "context_unconstr_k" 0))
+          locs.use_site_names)
+     = 1);
+  assert_bool "in-context datum binding does not re-decode ScriptContext"
+    (not
+       (List.exists
+          (fun name ->
+            String.equal name
+              (generated_name "decoded-bound-beneficiary"
+                 "datum_bind_ctx_uc_k" 0))
+          locs.use_site_names))
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -5363,6 +5472,8 @@ let suite =
          "paid-to operands follow the datum"
          >:: test_bound_paid_operands_follow_datum;
          "sha2-256 comparison follows the datum"
-         >:: test_bound_hash_follows_datum ]
+         >:: test_bound_hash_follows_datum;
+         "decoded context composes datum-bound policy operands"
+         >:: test_decoded_datum_bound_vesting ]
 
 let () = run_test_tt_main suite
