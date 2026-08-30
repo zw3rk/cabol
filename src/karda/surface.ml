@@ -1529,16 +1529,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                       | Error error ->
                           raise (Invalid_argument (Fc01_live.string_of_error error))
                       | Ok compiled ->
-                          (* Baking is never silent: the paid leg still takes
-                             the beneficiary and the minimum as compile-time
-                             constants where the source reads
-                             datum.beneficiary / datum.amount (no
-                             bound-variable paid fragment exists in the shared
-                             backend yet). The deadline IS read from the
-                             datum, and the artifact was cross-validated
-                             against the stated specialization -- but the
-                             artifact says so, loudly. *)
-                                                    (* Datum-bound residual: specialization is probe-only. *)
+                          (* Datum-bound residual: specialization is probe-only. *)
                           { artifacts = Some (Fc01_live.artifact compiled);
                             diagnostics = [] })))
        | `Fc03 ->
@@ -1577,7 +1568,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                       | Error error ->
                           raise (Invalid_argument (Fc05_live.string_of_error error))
                       | Ok compiled ->
-                                                    (* Datum-bound residual: specialization is probe-only. *)
+                          (* Datum-bound residual: specialization is probe-only. *)
                           { artifacts = Some (Fc05_live.artifact compiled);
                             diagnostics = [] })))
        | `Array_live ->
