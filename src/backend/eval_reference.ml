@@ -223,11 +223,6 @@ let uplc_div name op x y =
     Haskell [fromIntegral @Integer @Word8]). *)
 let byte_of_zint z = Char.chr (Z.to_int (Z.logand z (Z.of_int 0xff)))
 
-(** Non-negative [Some n] integer, else [None] (caller names the builtin). *)
-let as_index = function
-  | VConst (Uplc_ast.Integer z) when Z.sign z >= 0 -> Some (Z.to_int z)
-  | _ -> None
-
 (** Bit [i] of a ByteString seen as a big-endian unsigned integer: bit 0 is
     the LSB of the {e last} byte. INTERNAL helper for shift/rotate, whose
     own indices never leave the bytestring; the [testBitByteString] builtin
@@ -325,33 +320,43 @@ let bs_bitwise ~fill_right ~pad op xs ys =
 (** Shift the bytestring's bits by [k] (positive toward the most
     significant bit), keeping the length; bits shifted past either end are
     lost. Implemented as a bit-loop over the big-endian bit numbering. *)
-let bs_shift bs k =
+let bs_shift bs amount =
   let len = Bytes.length bs in
   let total = 8 * len in
   let out = Bytes.make len '\000' in
-  if k >= 0 then
-    (* left: out bit (i + k) = in bit i *)
-    for i = 0 to total - 1 - k do
-      if bs_test_bit bs i then ignore (bs_set_bit out (i + k) true)
-    done
-  else
-    (* right by -k: out bit i = in bit (i - k) *)
-    for i = 0 to total - 1 do
-      if bs_test_bit bs (i - k) then ignore (bs_set_bit out i true)
-    done;
+  let total_z = Z.of_int total in
+  if Z.lt amount total_z && Z.gt amount (Z.neg total_z) then (
+    let k = Z.to_int amount in
+    if k >= 0 then
+      (* left: out bit (i + k) = in bit i *)
+      for i = 0 to total - 1 - k do
+        if bs_test_bit bs i then ignore (bs_set_bit out (i + k) true)
+      done
+    else
+      (* right by -k: out bit i = in bit (i - k) *)
+      for i = 0 to total - 1 do
+        if bs_test_bit bs (i - k) then ignore (bs_set_bit out i true)
+      done);
   VConst (Uplc_ast.ByteString out)
 
 (** Rotate the bytestring's bits by [k] (positive toward the most
     significant bit), wrapping within [8 × length] bits. *)
-let bs_rotate bs k =
+let bs_rotate bs amount =
   let len = Bytes.length bs in
   let total = 8 * len in
-  let r = ((k mod total) + total) mod total in
-  let out = Bytes.make len '\000' in
-  for i = 0 to total - 1 do
-    if bs_test_bit bs i then ignore (bs_set_bit out ((i + r) mod total) true)
-  done;
-  VConst (Uplc_ast.ByteString out)
+  if total = 0 then VConst (Uplc_ast.ByteString Bytes.empty)
+  else
+    let total_z = Z.of_int total in
+    let remainder = Z.rem amount total_z in
+    let normalized =
+      if Z.sign remainder < 0 then Z.add remainder total_z else remainder
+    in
+    let r = Z.to_int normalized in
+    let out = Bytes.make len '\000' in
+    for i = 0 to total - 1 do
+      if bs_test_bit bs i then ignore (bs_set_bit out ((i + r) mod total) true)
+    done;
+    VConst (Uplc_ast.ByteString out)
 
 (** UTF-8 structural validation (overlong forms and surrogates rejected).
     [EncodeUtf8]/[DecodeUtf8] keep OCaml-string representation — the AST
@@ -630,21 +635,28 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           Ok (VConst (Uplc_ast.Integer (Z.of_int (Bytes.length xs))))
       | _ -> Error (Step_fail "lengthOfByteString: non-bytestring arg"))
   | Uplc_ast.IndexByteString, [ a; c ] -> (
-      match (as_bytestring a, as_index c) with
-      | Some xs, Some i when i < Bytes.length xs ->
-          Ok (VConst (Uplc_ast.Integer (Z.of_int (Char.code (Bytes.get xs i)))))
-      | Some _, Some _ ->
+      match (as_bytestring a, as_integer c) with
+      | Some xs, Some i
+        when Z.sign i >= 0 && Z.lt i (Z.of_int (Bytes.length xs)) ->
+          let index = Z.to_int i in
+          Ok
+            (VConst
+               (Uplc_ast.Integer (Z.of_int (Char.code (Bytes.get xs index)))))
+      | Some _, Some i when Z.sign i >= 0 ->
           Error (Step_fail "indexByteString: index out of bounds")
       | _ -> Error (Step_fail "indexByteString: expected bytestring and index"))
   | Uplc_ast.SliceByteString, [ a; c; d ] -> (
-      match (as_index a, as_index c, as_bytestring d) with
-      | Some from, Some len, Some xs when from <= Bytes.length xs ->
+      match (as_integer a, as_integer c, as_bytestring d) with
+      | Some from, Some len, Some xs
+        when Z.sign from >= 0 && Z.sign len >= 0
+             && Z.leq from (Z.of_int (Bytes.length xs)) ->
+          let from = Z.to_int from in
           let available = Bytes.length xs - from in
-          let taken = min len available in
+          let taken = Z.to_int (Z.min len (Z.of_int available)) in
           Ok
             (VConst
                (Uplc_ast.ByteString (Bytes.sub xs from taken)))
-      | Some _, Some _, Some _ ->
+      | Some from, Some len, Some _ when Z.sign from >= 0 && Z.sign len >= 0 ->
           Error (Step_fail "sliceByteString: start beyond bytestring")
       | _ ->
           Error (Step_fail "sliceByteString: negative start/length or bad args"))
@@ -686,18 +698,18 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | _ -> Error (Step_fail "complementByteString: non-bytestring arg"))
   | Uplc_ast.ShiftByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
-      | Some xs, Some k -> Ok (bs_shift xs (Z.to_int k))
+      | Some xs, Some k -> Ok (bs_shift xs k)
       | _ -> Error (Step_fail "shiftByteString: expected bytestring and integer"))
   | Uplc_ast.RotateByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
-      | Some xs, Some k -> Ok (bs_rotate xs (Z.to_int k))
+      | Some xs, Some k -> Ok (bs_rotate xs k)
       | _ -> Error (Step_fail "rotateByteString: expected bytestring and integer"))
   | Uplc_ast.TestBitByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
       | Some xs, Some i when Z.sign i >= 0 ->
           (* Plutus readBit FAILS on out-of-range indices (negative or
              beyond 8 × length) — it does not read absent bits as 0. *)
-          if Z.to_int i >= 8 * Bytes.length xs then
+          if Z.geq i (Z.of_int (8 * Bytes.length xs)) then
             Error (Step_fail "testBitByteString: index out of range")
           else Ok (VConst (Uplc_ast.Bool (bs_test_bit xs (Z.to_int i))))
       | Some _, Some _ ->
@@ -707,7 +719,9 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.WriteBitByteString, [ a; c; d ] -> (
       match (as_bytestring a, as_integer c, as_bool d) with
       | Some xs, Some i, Some set when Z.sign i >= 0 ->
-          bs_set_bit (Bytes.copy xs) (Z.to_int i) set
+          if Z.geq i (Z.of_int (8 * Bytes.length xs)) then
+            Error (Step_fail "writeBitByteString: index beyond bytestring")
+          else bs_set_bit (Bytes.copy xs) (Z.to_int i) set
       | Some _, Some _, Some _ ->
           Error (Step_fail "writeBitByteString: negative bit index")
       | _ ->
@@ -718,14 +732,21 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | Some n, Some b ->
           (* Negative count gives the empty bytestring (BS.replicate
              semantics); the byte is two's complement mod 256. *)
-          let count = max 0 (Z.to_int n) in
-          Ok
-            (VConst (Uplc_ast.ByteString (Bytes.make count (byte_of_zint b))))
+          if Z.sign n < 0 then Ok (VConst (Uplc_ast.ByteString Bytes.empty))
+          else if not (Z.fits_int n) then
+            Error (Step_fail "replicateByte: count outside host integer domain")
+          else
+            let count = Z.to_int n in
+            Ok
+              (VConst
+                 (Uplc_ast.ByteString (Bytes.make count (byte_of_zint b))))
       | _ -> Error (Step_fail "replicateByte: expected two integers"))
   | Uplc_ast.IntegerToByteString, [ a; c; d ] -> (
       match (as_bool a, as_integer c, as_integer d) with
       | Some big_endian, Some width, Some v ->
-          integer_to_bytestring ~big_endian ~width:(Z.to_int width) v
+          if not (Z.fits_int width) then
+            Error (Step_fail "integerToByteString: width outside host integer domain")
+          else integer_to_bytestring ~big_endian ~width:(Z.to_int width) v
       | _ ->
           Error
             (Step_fail
