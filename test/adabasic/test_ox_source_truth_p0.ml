@@ -198,33 +198,25 @@ let test_honest_accept_rename_and_purpose _ =
 
 (* —— 5–7. CONTEXT rename + source mutation + comment non-interference —— *)
 
-let resolve_baked baked =
-  if Sys.file_exists baked then baked
-  else
-    (* [%{dep:...}] expands relative to the test build dir; resolve against
-       the executable location so [dune exec] (cwd = project root) still
-       finds the baked path without scanning for examples by name. *)
-    let beside_exe =
-      Filename.concat (Filename.dirname Sys.executable_name) baked
-    in
-    if Sys.file_exists beside_exe then beside_exe else baked
+(** Shared-example paths come only from dune:
+    1. preferred: [setenv NAME %{dep:exact/path}] on the test stanza, or
+    2. fallback: the exact [%{dep:...}] string baked into
+       [Ox_source_truth_paths] at build time.
 
+    Never rediscover examples from [cwd], [Sys.executable_name], or by
+    scanning for filenames. *)
 let require_dep_env ~baked name =
-  let baked = resolve_baked baked in
   match Sys.getenv_opt name with
   | Some path when Sys.file_exists path -> path
   | Some path ->
       assert_failure
         (Printf.sprintf "%s points at missing path: %s" name path)
-  | None when Sys.file_exists baked ->
-      (* [dune exec] does not apply the test stanza [setenv]; the baked
-         path is still an exact dune [%{dep:...}] expansion. *)
-      baked
+  | None when Sys.file_exists baked -> baked
   | None ->
       assert_failure
         (Printf.sprintf
-           "%s must be set by dune via an exact %%{dep:...} path (or the \
-            baked %%{dep} path must exist for dune exec): missing %s"
+           "%s must be set by dune via an exact %%{dep:...} path (missing \
+            env and baked path %S)"
            name baked)
 
 let fc05_port () =
@@ -386,6 +378,43 @@ let test_context_operand_mutation_changes_behavior _ =
     (Eval_reference.is_failure
        (Eval_reference.evaluate_validator_with_data arts_m claim_ctx))
 
+(* —— Filename-only invariance: same source bytes, different ~filename ——
+   Existing rename / comment tests also rewrite CONTRACT names or insert
+   REM lines. This case keeps the source buffer byte-identical. *)
+
+let filename_invariant_source =
+  contract ~name:"FilenameInvariant" ~purpose:"SPENDING" ~body:"ACCEPT"
+
+let test_filename_only_invariance _ =
+  let out_a = compile_cli ~filename:"alpha.abas" filename_invariant_source in
+  let out_b =
+    compile_cli ~filename:"nested/beta-other.abas" filename_invariant_source
+  in
+  let arts_of label out =
+    match out.Compile.artifacts with
+    | Some a -> a
+    | None ->
+        assert_failure
+          (label ^ " must compile: "
+          ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
+  in
+  let arts_a = arts_of "filename alpha" out_a in
+  let arts_b = arts_of "filename beta" out_b in
+  assert_equal ~msg:"filename-only: byte-identical UPLC" arts_a.uplc_text
+    arts_b.uplc_text;
+  assert_bool "filename-only alpha accepts Spending"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts_a (spending_ctx ())));
+  assert_bool "filename-only beta accepts Spending"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts_b (spending_ctx ())));
+  assert_bool "filename-only alpha rejects Minting"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts_a (minting_ctx ())));
+  assert_bool "filename-only beta rejects Minting"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts_b (minting_ctx ())))
+
 let test_comment_mutation_preserves_uplc _ =
   let src = teaching_signer_source ~name:"HonestSignerBody" in
   let commented =
@@ -537,7 +566,23 @@ let test_shared_product_layout _ =
   assert_bool "shared_paid_to archived under legacy/"
     (Sys.file_exists (legacy_shared_paid_to_path ()));
   assert_bool "shared_signer_count archived under legacy/"
-    (Sys.file_exists (legacy_shared_signer_count_path ()))
+    (Sys.file_exists (legacy_shared_signer_count_path ()));
+  List.iter
+    (fun (label, path) ->
+      let source = read_file path in
+      assert_bool (label ^ ": canonical ' comments (not %)")
+        (String.length source > 0
+        && source.[0] = '\''
+        && (not (includes source "\n% "))
+        && (not (String.length source >= 2 && source.[0] = '%')));
+      match Adabasic_canonical_cli.check_source ~filename:path source with
+      | Ok _ -> ()
+      | Error error ->
+          assert_failure
+            (Printf.sprintf "%s must pass public check: %s" label
+               (Syntax.error_to_string error)))
+    [ ("legacy shared_paid_to", legacy_shared_paid_to_path ());
+      ("legacy shared_signer_count", legacy_shared_signer_count_path ()) ]
 
 let test_always_accept_purpose_gate _ =
   let arts = compile_example_path (always_accept_path ()) in
@@ -584,6 +629,8 @@ let suite =
          "CONTEXT rename preserves policy" >:: test_context_rename_preserves_policy;
          "CONTEXT operand mutation changes behavior"
          >:: test_context_operand_mutation_changes_behavior;
+         "filename-only invariance preserves UPLC"
+         >:: test_filename_only_invariance;
          "comment mutation preserves UPLC" >:: test_comment_mutation_preserves_uplc;
          "zero-validator ownership is final" >:: test_zero_validator_final;
          "multi-validator ownership is final" >:: test_multi_validator_final;
