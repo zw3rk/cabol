@@ -123,6 +123,16 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Forward set-type declarations (const before type) remain base-compatible.
+(test
+ (name test_forward_set_decl)
+ (modules test_forward_set_decl)
+ (libraries cabol.pascard cabol.backend str ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Authority-index Z.fits_int refusal without Z.Overflow.
 (test
  (name test_authority_index_overflow)
