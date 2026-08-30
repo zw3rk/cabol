@@ -62,6 +62,15 @@ module Run : sig
      replaces entries between a kernel identity check and [unlinkat]. *)
   val release : t -> (unit, error) result
 
+  (** Read every present typed output through verified no-follow descriptors
+      and bind its exact bytes, length, SHA-256, or explicit absence. The run
+      remains live, so callers can build evidence from the snapshot and later
+      pass the same run to [consume] or D3. Repeated snapshots are allowed.
+      The fixed limits are 16 MiB per file and 64 MiB combined. Returned byte
+      arrays are defensive copies. A snapshot error leaves the run and its
+      private layout available for inspection or release. *)
+  val snapshot : t -> (Snapshot.t, error) result
+
   (** Read every present typed output through verified no-follow descriptors,
       bind exact bytes/length/SHA-256 and explicit absence, then release the
       private layout. The fixed limits are 16 MiB per file and 64 MiB combined.

@@ -1593,6 +1593,13 @@ module Make (D1 : D1) = struct
         snapshot_layout value.hooks ~file_bytes ~total_bytes value.layout
           value.captured value.observations
 
+    let default_file_bytes = 16 * 1024 * 1024
+    let default_total_bytes = 64 * 1024 * 1024
+
+    let snapshot value =
+      snapshot_with ~file_bytes:default_file_bytes
+        ~total_bytes:default_total_bytes value
+
     let consume_with ~file_bytes ~total_bytes (value : run) =
       if value.released then
         error "run-already-released" "artifact-root" "D2 run was already released"
@@ -1615,7 +1622,7 @@ module Make (D1 : D1) = struct
                  Error primary)
 
     let consume value =
-      consume_with ~file_bytes:(16 * 1024 * 1024)
-        ~total_bytes:(64 * 1024 * 1024) value
+      consume_with ~file_bytes:default_file_bytes
+        ~total_bytes:default_total_bytes value
   end
 end
