@@ -117,25 +117,79 @@ let validate_optional_map_output_paths ~source ~uplc_output ~map_output =
 
 let remove_file path = try Sys.remove path with _ -> ()
 
-let temporary_output_path path =
-  Filename.temp_file ~temp_dir:(Filename.dirname path)
-    (Filename.basename path ^ ".tmp-") ".karda"
+let temporary_output_path ~temp_dir basename =
+  Filename.temp_file ~temp_dir (basename ^ ".tmp-") ".karda"
+
+(** Private typed publication abort; carries an already-stable diagnostic. *)
+exception Publication_failure of string
+
+let publication_error exn =
+  match exn with
+  | Publication_failure message -> message
+  | Sys_error message -> Printf.sprintf "karda compile: %s" message
+  | Unix.Unix_error (error, function_name, path) ->
+      Printf.sprintf "karda compile: %s(%s): %s" function_name path
+        (Unix.error_message error)
+  | exn -> Printf.sprintf "karda compile: %s" (Printexc.to_string exn)
+
+let rename_path source destination = Unix.rename source destination
+
+(** [lstat] classification that never escapes as an uncaught Unix error.
+    [Ok None] = absent; [Ok (Some kind)] = present (including broken symlinks). *)
+let lstat_kind path =
+  match Unix.lstat path with
+  | stats -> Ok (Some stats.Unix.st_kind)
+  | exception Unix.Unix_error (Unix.ENOENT, _, _) -> Ok None
+  | exception exn -> Error (publication_error exn)
+
+(** Resolve a durable directory for staging/backup of [path] while the current
+    layout still exists. Prefer [realpath] of the parent only so nested
+    destinations under a map symlink keep backups reachable after the map
+    path is replaced. *)
+let durable_parent path =
+  let parent = Filename.dirname path in
+  try Unix.realpath parent with Unix.Unix_error _ -> parent
+
+(** Durable destination path: [realpath(parent) / basename]. Never
+    [realpath] the final component, so a destination symlink is restored as
+    that symlink rather than overwriting its target. *)
+let durable_destination path =
+  Filename.concat (durable_parent path) (Filename.basename path)
 
 (** Refuse directory / non-file destinations before any rename so a failed
-    sibling publish cannot clobber an existing [-o] sentinel. *)
+    sibling publish cannot clobber an existing [-o] sentinel. Symlinks to
+    files or directories remain replaceable so the reviewed map-symlink
+    topology can exercise post-first-rename rollback rather than preflight.
+    Broken symlinks are visible via [lstat] and are likewise preserved.
+    Non-ENOENT [lstat] failures become stable [karda compile:] errors. *)
 let ensure_replaceable_file ~label path =
-  if not (Sys.file_exists path) then Ok ()
-  else
-    match (Unix.lstat path).Unix.st_kind with
-    | Unix.S_REG | Unix.S_LNK -> Ok ()
-    | Unix.S_DIR ->
-        Error
-          (Printf.sprintf
-             "karda compile: %s path is a directory: %s" label path)
-    | _ ->
-        Error
-          (Printf.sprintf
-             "karda compile: %s path is not a replaceable file: %s" label path)
+  match lstat_kind path with
+  | Error message -> Error message
+  | Ok None -> Ok ()
+  | Ok (Some Unix.S_REG) | Ok (Some Unix.S_LNK) -> Ok ()
+  | Ok (Some Unix.S_DIR) ->
+      Error
+        (Printf.sprintf
+           "karda compile: %s path is a directory: %s" label path)
+  | Ok (Some _) ->
+      Error
+        (Printf.sprintf
+           "karda compile: %s path is not a replaceable file: %s" label path)
+
+(** Exclusive backup placeholder via [Filename.temp_file]. The destination is
+    renamed over that placeholder; on rename failure the placeholder is removed
+    before re-raising, and callers record a saved backup only after success. *)
+let backup_destination ~parent ~source =
+  let placeholder =
+    Filename.temp_file ~temp_dir:parent
+      (Filename.basename source ^ ".backup-") ".karda"
+  in
+  try
+    rename_path source placeholder;
+    placeholder
+  with exn ->
+    remove_file placeholder;
+    raise exn
 
 let write_compile_outputs ~uplc_path ~map_path ~uplc_text ~source_map =
   match
@@ -144,29 +198,119 @@ let write_compile_outputs ~uplc_path ~map_path ~uplc_text ~source_map =
   with
   | Error message, _ | _, Error message -> Error message
   | Ok (), Ok () ->
+      let uplc_parent = durable_parent uplc_path in
+      let map_parent = durable_parent map_path in
+      (* Durable nodes for backup/restore only. Publish renames still target the
+         caller paths so a UPLC path below a map symlink still fails after the
+         map destination is replaced. *)
+      let uplc_node = durable_destination uplc_path in
+      let map_node = durable_destination map_path in
       let uplc_tmp = ref None in
       let map_tmp = ref None in
-      let cleanup () =
+      (* [saved] backups only: set after the destination has been renamed over
+         the exclusive placeholder. Never forget a saved backup unless restore
+         (or a successful publish cleanup) actually consumed it. *)
+      let uplc_backup = ref None in
+      let map_backup = ref None in
+      let map_published = ref false in
+      let uplc_published = ref false in
+      let cleanup_temps () =
         List.iter
           (fun path -> match path with None -> () | Some path -> remove_file path)
           [ !uplc_tmp; !map_tmp ]
       in
-      Fun.protect ~finally:cleanup (fun () ->
-          let uplc_path_tmp = temporary_output_path uplc_path in
-          uplc_tmp := Some uplc_path_tmp;
-          let map_path_tmp = temporary_output_path map_path in
-          map_tmp := Some map_path_tmp;
-          (* Preserve the established [-o] newline behavior for UPLC.  Source-map
-             bytes, by contrast, are an exact backend artifact. *)
-          write_text ~path:uplc_path_tmp uplc_text;
-          write_exact ~path:map_path_tmp source_map;
-          (* Rename the map first so a map-path failure leaves the [-o]
-             sentinel untouched. *)
-          Sys.rename map_path_tmp map_path;
-          map_tmp := None;
-          Sys.rename uplc_path_tmp uplc_path;
-          uplc_tmp := None;
-          Ok ())
+      let cleanup_consumed_backups () =
+        List.iter
+          (fun path -> match path with None -> () | Some path -> remove_file path)
+          [ !uplc_backup; !map_backup ];
+        uplc_backup := None;
+        map_backup := None
+      in
+      let restore_backup ~dest backup =
+        match !backup with
+        | None -> Ok ()
+        | Some backup_path -> (
+            try
+              (* [rename] replaces a partial publish at [dest] with the saved
+                 original (file or symlink). *)
+              rename_path backup_path dest;
+              backup := None;
+              Ok ()
+            with exn -> Error (publication_error exn))
+      in
+      let rollback () =
+        if !uplc_published then (
+          remove_file uplc_path;
+          uplc_published := false);
+        let map_restore =
+          match !map_backup with
+          | Some _ ->
+              map_published := false;
+              restore_backup ~dest:map_node map_backup
+          | None ->
+              if !map_published then (
+                remove_file map_path;
+                map_published := false);
+              Ok ()
+        in
+        let uplc_restore = restore_backup ~dest:uplc_node uplc_backup in
+        cleanup_temps ();
+        match map_restore, uplc_restore with
+        | Ok (), Ok () -> Ok ()
+        | Error message, Ok () | Ok (), Error message -> Error message
+        | Error map_message, Error uplc_message ->
+            Error
+              (Printf.sprintf "%s; %s" map_message uplc_message)
+      in
+      try
+        let uplc_path_tmp =
+          temporary_output_path ~temp_dir:uplc_parent
+            (Filename.basename uplc_path)
+        in
+        uplc_tmp := Some uplc_path_tmp;
+        let map_path_tmp =
+          temporary_output_path ~temp_dir:map_parent
+            (Filename.basename map_path)
+        in
+        map_tmp := Some map_path_tmp;
+        (* Preserve the established [-o] newline behavior for UPLC.  Source-map
+           bytes, by contrast, are an exact backend artifact. *)
+        write_text ~path:uplc_path_tmp uplc_text;
+        write_exact ~path:map_path_tmp source_map;
+        (* Backup nested UPLC before the map destination so a map symlink
+           still names the live parent. Use lstat existence so broken
+           destination symlinks are preserved; non-ENOENT lstat errors become
+           stable [karda compile:] failures inside this transaction. *)
+        (match lstat_kind uplc_node with
+         | Error message -> raise (Publication_failure message)
+         | Ok None -> ()
+         | Ok (Some _) ->
+             uplc_backup :=
+               Some (backup_destination ~parent:uplc_parent ~source:uplc_node));
+        (match lstat_kind map_node with
+         | Error message -> raise (Publication_failure message)
+         | Ok None -> ()
+         | Ok (Some _) ->
+             map_backup :=
+               Some (backup_destination ~parent:map_parent ~source:map_node));
+        (* Rename the map first so a map-path failure leaves the [-o]
+           sentinel untouched when paths are independent siblings. *)
+        rename_path map_path_tmp map_path;
+        map_tmp := None;
+        map_published := true;
+        rename_path uplc_path_tmp uplc_path;
+        uplc_tmp := None;
+        uplc_published := true;
+        (* Both destinations replaced: backups are consumed. *)
+        cleanup_consumed_backups ();
+        Ok ()
+      with exn -> (
+        match rollback () with
+        | Ok () -> Error (publication_error exn)
+        | Error restore_message ->
+            Error
+              (Printf.sprintf "%s; rollback incomplete: %s"
+                 (publication_error exn) restore_message))
 
 let cmd_version () =
   print_endline version_string;
