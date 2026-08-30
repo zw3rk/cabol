@@ -442,6 +442,25 @@ val signer_present_bound :
   success:fragment ->
   (fragment, error) result
 
+(** {!signer_present_bound} with an author-declared maximum for the complete
+    transaction signer list.
+
+    The list cardinality is checked before membership.  A match in an early
+    position therefore cannot hide an element beyond [max_signatories].  The
+    cardinality pass does not decode signer elements, so the first-match
+    behavior of {!signer_present} is otherwise unchanged. *)
+val signer_present_bound_with_max :
+  max_signatories:int ->
+  overflow_site:site ->
+  overflow_reject:string ->
+  scope:scope ->
+  context_var:string ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {!validity_starts_at_or_after} with the deadline read from a bound
     variable holding a decoded integer. *)
 val validity_starts_at_or_after_bound :

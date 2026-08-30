@@ -3578,6 +3578,56 @@ let test_datum_bound_vesting _ =
     (vesting_context ~beneficiary:"ben" ~deadline:5000 ~signatories:[ "ben" ]
        ~validity_lower:5000)
 
+(** A datum-bound signer operand and an author-declared transaction bound must
+    compose in one standalone fragment.  The bound is a cardinality contract,
+    so an early matching signer cannot hide a ninth list element. *)
+let datum_bound_signer_with_max max_signatories =
+  let sc = scope () in
+  F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
+    ~element:F.Datum_bytes ~site:(site "bounded-datum-beneficiary" 85)
+    ~reject:"datum beneficiary unreadable"
+    ~body:(fun beneficiary ->
+      let done_f =
+        get
+          (F.unit_success ~scope:sc
+             ~site:(site "bounded-signer-finish" 86))
+      in
+      F.signer_present_bound_with_max ~max_signatories
+        ~overflow_site:(site "bounded-signer-overflow" 87)
+        ~overflow_reject:"too many transaction signers" ~scope:sc
+        ~context_var:"ctx" ~pkh_var:beneficiary
+        ~site:(site "bounded-datum-signer" 88)
+        ~reject:"datum beneficiary did not sign" ~success:done_f)
+
+let test_datum_bound_signer_with_max _ =
+  let fragment = get (datum_bound_signer_with_max 8) in
+  let arts, locs = assert_artifacts fragment "datum_bound_signer_max.uplc" in
+  assert_bool "the datum signer remains a live operand"
+    (uplc_contains arts "equalsByteString");
+  assert_bool "the datum signer is not baked into the artifact"
+    (not (uplc_contains arts "62656e"));
+  assert_bool "overflow evidence is retained"
+    (List.exists
+       (fun (name, _) -> String.equal name "bounded-signer-overflow")
+       locs.loc_map);
+  let context signatories =
+    vesting_context ~beneficiary:"ben" ~deadline:0 ~signatories
+      ~validity_lower:0
+  in
+  assert_success_eval arts
+    (context ("ben" :: List.init 7 (fun _ -> "other")));
+  assert_success_eval arts
+    (context (List.init 7 (fun _ -> "other") @ [ "ben" ]));
+  assert_failure_eval arts
+    (context ("ben" :: List.init 8 (fun _ -> "other")));
+  assert_failure_eval arts
+    (context (List.init 8 (fun _ -> "other") @ [ "ben" ]));
+  assert_failure_eval arts (context (List.init 8 (fun _ -> "other")));
+  match datum_bound_signer_with_max (-1) with
+  | Error error ->
+      assert_equal "A4G-E-MAX-SIGNATORIES" (F.error_code error)
+  | Ok _ -> assert_failure "a negative signer maximum was accepted"
+
 (** A literal leg and a bound leg in one program.
 
     The PasCard lane reported that nothing pinned this: the API plainly allows
@@ -5143,6 +5193,8 @@ let suite =
          "FC01 datum-projected deadline" >:: test_fc01_datum_deadline;
          "datum-bound vesting: one artifact, many datums"
          >:: test_datum_bound_vesting;
+         "datum-bound signer enforces its transaction bound"
+         >:: test_datum_bound_signer_with_max;
          "datum-bound route is purpose gated"
          >:: test_datum_bound_is_purpose_gated;
          "datum-bound composes with a literal leg"
