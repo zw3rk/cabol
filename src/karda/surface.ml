@@ -1347,280 +1347,419 @@ let compile_without_header ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
+  let core_spec_fc01 (specialization : Fc01_live.specialization) :
+      Fc01_live_core.specialization =
+    { beneficiary = specialization.Fc01_live.beneficiary;
+      minimum = specialization.Fc01_live.minimum;
+      deadline = specialization.Fc01_live.deadline }
+  in
+  let core_spec_fc05 (specialization : Fc05_live.specialization) :
+      Fc05_live_core.specialization =
+    { beneficiary = specialization.Fc05_live.beneficiary;
+      custodian = specialization.Fc05_live.custodian;
+      minimum = specialization.Fc05_live.minimum;
+      deadline = specialization.Fc05_live.deadline }
+  in
+  (* After exact checked recognition succeeds, lower/compile failure is final.
+     Pass the original checked program into lower_checked: those cores save the
+     argument as source_checked before normalizing internally. normalize_checked
+     is recognition proof only — never feed its result as source_checked. *)
+  let finish_owned_fc01 ~program specialization checked =
+    let core_spec = core_spec_fc01 specialization in
+    match
+      Fc01_live_core.lower_checked ~path ~guard_id:public_fc01_guard_id
+        ~specialization:core_spec ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc01_live_core.compile plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc01_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
+  let finish_owned_fc05 ~program specialization checked =
+    let core_spec = core_spec_fc05 specialization in
+    match
+      Fc05_live_core.lower_checked ~path
+        ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~specialization:core_spec ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc05_live_core.compile plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc05_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
+  (* Exact-route ownership after {!canonical_route_raw}: refuse on any miss. *)
+  let compile_owned_fc01 ~(first_statement : Syntax.statement Syntax.located)
+      program specialization =
+    match
+      Typed.fc01_scalar_schema ~guard_id:public_fc01_guard_id
+        ~source:"tx.outputs length" ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc01 checked
+              with
+              | None ->
+                  refuse
+                    { Typed.code = "KARD-E2213";
+                      span = first_statement.Syntax.span;
+                      message =
+                        "canonical lowering through Surface.compile_auto is not yet supported" }
+              | Some _ ->
+                  finish_owned_fc01 ~program specialization checked))
+  in
+  let compile_owned_fc05 ~(first_statement : Syntax.statement Syntax.located)
+      program specialization =
+    match
+      Typed.fc05_schema ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~output_source:"tx.outputs length" ~signer_source:"tx.signatories length"
+        ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc05 checked
+              with
+              | None ->
+                  refuse
+                    { Typed.code = "KARD-E2213";
+                      span = first_statement.Syntax.span;
+                      message =
+                        "canonical lowering through Surface.compile_auto is not yet supported" }
+              | Some _ ->
+                  finish_owned_fc05 ~program specialization checked))
+  in
+  (* Coarse hint only: schema/check/exact recognition miss → None (fall through). *)
+  let attempt_hinted_fc01 program specialization =
+    match
+      Typed.fc01_scalar_schema ~guard_id:public_fc01_guard_id
+        ~source:"tx.outputs length" ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc01 checked
+              with
+              | None -> None
+              | Some _ ->
+                  Some (finish_owned_fc01 ~program specialization checked)))
+  in
+  let attempt_hinted_fc05 program specialization =
+    match
+      Typed.fc05_schema ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~output_source:"tx.outputs length" ~signer_source:"tx.signatories length"
+        ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc05 checked
+              with
+              | None -> None
+              | Some _ ->
+                  Some (finish_owned_fc05 ~program specialization checked)))
+  in
   match Syntax.parse src with
   | Ok ((_ :: _) as program) ->
-      if
-        Semantic_specialization.classify program = None
-        && family_policy_of program <> None
-      then
-      (* The shared family policy shape, which none of the FC01/FC03/FC05
-         recognisers matches: they want richer contracts (FC01 additionally
-         requires paid_enough >= datum.amount, which no family port states).
-         Tried only when those routes decline, so FC00/FC03/FC07 keep the
-         canonical lowering they already have. *)
-      (match family_policy_of program with
-       | Some legs when legs.Family_policy.dispatch <> None -> (
-           (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
-              this shape alone (every other leg field is empty when the
-              dispatch is set), so this case cannot half-capture another
-              policy. The legs are the source's own literals; the selectors
-              must state CLAIM/CANCEL and the lowering refuses anything else
-              at the selector's span. *)
-           match legs.Family_policy.dispatch with
-           | Some (claim, cancel) ->
-               compile_family_fc05_dispatch ~path
-                 ~residual_mode:
-                   (Option.value ~default:Backend_artifacts.Residual residual_mode)
-                 ~message:(family_require_message program) claim cancel
-           | None -> assert false)
-       | Some legs when legs.Family_policy.always ->
-           (* FC00: the enrolled unconditional policy. The recogniser accepts
-              [require_always_accept["..."]] only as the whole program, so
-              this case owns the shape alone. It lowers to the same shared,
-              purpose-gated accept-all residual the other three family
-              languages use: the program reads the ScriptContext, refuses a
-              non-Spending purpose through the S-02 gate at the shared
-              boundary, and imposes no condition of its own. *)
-           Residual_sc_pred.compile_accept_all
-             ~residual_mode:
-               (Option.value ~default:Backend_artifacts.Residual residual_mode)
-             ()
-       | Some legs when legs.Family_policy.beneficiary ->
-           (* Datum-bound vesting: the beneficiary (and deadline, when stated)
-              are read from the datum, not baked into the artifact. The
-              recogniser refuses every other combination, so this case owns
-              the shape alone. *)
-           compile_family_datum_bound ~path legs
-       | Some legs when legs.Family_policy.authority <> None
-                        || legs.Family_policy.mints_one ->
-           (* FC04: a MINTING validator, so it carries the Minting purpose
-              gate rather than the Spending one.
-
-              Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
-              exposes [tx.mint.quantity]; there is no general typed projection
-              for mint policy / token-name / ScriptInfo CurrencySymbol, and
-              [Mask_where] is Output-only. This route still lowers via the
-              shared ScriptInfo-dynamic residual for the recognised proxy
-              shape — it does not qualify L2 exact mint-by-current-policy. *)
-           let authority =
-             match legs.Family_policy.authority with
-             | None -> None
-             | Some (tx_id, index, span) -> (
-                 match Hex_literal.decode_txid ~span tx_id with
-                 | Error error ->
-                     refuse error
-                 | Ok decoded -> Some (decoded, index))
-           in
-           Cabol_backend.Residual_sc_pred.compile_minting_legs
-             ~scope_name:"karda-fc04-mint" ~accept_site:"fc04-accept"
-             ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
-             ~mint_one:legs.Family_policy.mints_one
-             ?authority ()
-       | Some legs when legs.Family_policy.message <> None
-                        || legs.Family_policy.sha256 <> None ->
-           (* Redeemer policy (FC02 / FC06). Composes with signer membership
-              only, which is what the shared builder supports, so a validity
-              bound alongside is declined rather than dropped. *)
-           if legs.Family_policy.deadline <> None then
-             raise
-               (Invalid_argument
-                  "karda: a redeemer leg with a validity bound is not yet lowered")
-           else if legs.Family_policy.threshold <> List.length legs.Family_policy.authorized
-           then
-             raise
-               (Invalid_argument
-                  "karda: a redeemer leg with a signer threshold is not yet lowered")
-           else
-             let digest =
-               Option.map
-                 (fun (hex, span) ->
-                   (* A sha256 digest is exactly 32 bytes, so anything that is
-                      not 64 hex characters can never equal the digest of any
-                      preimage: compiling it would silently produce a
-                      never-true comparison. Refuse it here, located at the
-                      conjunct that stated it, instead of crashing out of
-                      [int_of_string] (or compiling a dead check). *)
-                   match decode_hex hex with
-                   | Some bytes when Bytes.length bytes = 32 -> bytes
-                   | Some _ | None ->
-                       let error : Typed.error =
-                         { code = "KARD-E2215";
-                           span;
-                           message =
-                             Printf.sprintf
-                               "sha256' digest must be 64 hex characters \
-                                (32 bytes), got %S"
-                               hex }
-                       in
-                       refuse error)
-                 legs.Family_policy.sha256
-             in
-             Cabol_backend.Residual_sc_pred.compile_redeemer_legs
-               ~scope_name:"karda-fc02-redeemer" ~accept_site:"fc02-accept"
-               ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
-               ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
-               ?digest ~signers:legs.Family_policy.authorized ()
-       | Some legs when legs.Family_policy.deadline_datum ->
-           compile_datum_deadline_legs ~path
-             ~residual_mode:
-               (Option.value ~default:Backend_artifacts.Residual residual_mode)
-             {
-               signers = legs.Family_policy.authorized;
-               valid = None;
-               paid = None;
-               signer_count = None;
-               redeemer_message = None;
-               redeemer_sha256 = None;
-               valid_from_datum = true;
-               mint_one = None;
-               authority = None;
-               vacuous = false;
-               mode = None;
-             }
-       | Some legs ->
-           let signers = legs.Family_policy.authorized in
-           let deadline = legs.Family_policy.deadline in
-           let paid = legs.Family_policy.paid in
-           let residual_mode =
-             Option.value ~default:Backend_artifacts.Residual residual_mode
-           in
-           if signers = [] && deadline <> None && paid = None then
-             (match deadline with
-              | Some slot ->
-                  Residual_sc_pred.compile_validity_lower_ok ~residual_mode
-                    ~deadline:slot ()
-              | None -> assert false)
-           else if signers = [] && deadline = None && paid <> None then
-             (match paid with
-              | Some (addr, need) ->
-                  Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr
-                    ~need ()
-              | None -> assert false)
-           else if legs.Family_policy.threshold = List.length signers then
-             Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
-               ?deadline ?paid ()
-           else
-             (* A genuine N-of-M threshold cannot be conjoined with a validity
-                bound by the shared builders, so decline rather than drop the
-                bound. *)
-             (match deadline with
-              | Some _ -> raise (Invalid_argument "karda: signer threshold with a validity bound is not yet lowered")
-              | None ->
-                  Cabol_backend.Residual_sc_pred.compile_signer_count_ge
-                    ~authorized:signers ~threshold:legs.Family_policy.threshold ())
-       | None -> assert false)
-      else
-      (* Canonical FC01/FC03/FC05 / Array_live / unsupported path. *)
       let first_statement = List.hd program in
-      (* The enrolled always-accept policy reached this arm, so the family
-         recogniser declined the program: something sits beside the policy
-         statement. Dead code or a second policy next to "no condition" says
-         something different from "no condition" -- refuse it where it was
-         written rather than lowering a program only partly understood. *)
-      List.iter
-        (fun (statement : Syntax.statement Syntax.located) ->
-          match statement.Syntax.node with
-          | Syntax.Require_always_accept _ ->
-              let error : Typed.error =
-                { code = "KARD-E2216";
-                  span = statement.Syntax.span;
-                  message =
-                    "the enrolled always-accept policy is the whole program: \
-                     no binding or further require may sit beside it" }
-              in
-              refuse error
-          | _ -> ())
-        program;
-      (match canonical_route_raw program with
-       | `Fc01 ->
-           (match fc01_specialization with
-            | None ->
-                let error : Typed.error =
-                  { code = "KARD-E2213";
-                    span = first_statement.Syntax.span;
-                    message =
-                      "canonical lowering through Surface.compile_auto is not yet supported" }
-                in
-                refuse error
-            | Some specialization ->
-                (match
-                   Fc01_live.lower_source ~path ~guard_id:public_fc01_guard_id
-                     ~specialization src
-                 with
-                 | Error error ->
-                     refuse error
-                 | Ok plan ->
-                     (match Fc01_live.compile plan with
-                      | Error error ->
-                          refuse error
-                      | Ok compiled ->
-                          (* Datum-bound residual: specialization is probe-only. *)
-                          { artifacts = Some (Fc01_live.artifact compiled);
-                            diagnostics = [] })))
-       | `Fc03 ->
-        (match
-           Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
-             ~maximum:(Z.of_int 8) src
-         with
-         | Error error -> refuse error
-         | Ok plan ->
-             (match Fc03_live.compile plan with
-              | Error error ->
+      let compile_fallback () =
+        if
+          Semantic_specialization.classify program = None
+          && family_policy_of program <> None
+        then
+        (* The shared family policy shape, which none of the FC01/FC03/FC05
+           recognisers matches: they want richer contracts (FC01 additionally
+           requires paid_enough >= datum.amount, which no family port states).
+           Tried only when those routes decline, so FC00/FC03/FC07 keep the
+           canonical lowering they already have. *)
+        (match family_policy_of program with
+         | Some legs when legs.Family_policy.dispatch <> None -> (
+             (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
+                this shape alone (every other leg field is empty when the
+                dispatch is set), so this case cannot half-capture another
+                policy. The legs are the source's own literals; the selectors
+                must state CLAIM/CANCEL and the lowering refuses anything else
+                at the selector's span. *)
+             match legs.Family_policy.dispatch with
+             | Some (claim, cancel) ->
+                 compile_family_fc05_dispatch ~path
+                   ~residual_mode:
+                     (Option.value ~default:Backend_artifacts.Residual residual_mode)
+                   ~message:(family_require_message program) claim cancel
+             | None -> assert false)
+         | Some legs when legs.Family_policy.always ->
+             (* FC00: the enrolled unconditional policy. The recogniser accepts
+                [require_always_accept["..."]] only as the whole program, so
+                this case owns the shape alone. It lowers to the same shared,
+                purpose-gated accept-all residual the other three family
+                languages use: the program reads the ScriptContext, refuses a
+                non-Spending purpose through the S-02 gate at the shared
+                boundary, and imposes no condition of its own. *)
+             Residual_sc_pred.compile_accept_all
+               ~residual_mode:
+                 (Option.value ~default:Backend_artifacts.Residual residual_mode)
+               ()
+         | Some legs when legs.Family_policy.beneficiary ->
+             (* Datum-bound vesting: the beneficiary (and deadline, when stated)
+                are read from the datum, not baked into the artifact. The
+                recogniser refuses every other combination, so this case owns
+                the shape alone. *)
+             compile_family_datum_bound ~path legs
+         | Some legs when legs.Family_policy.authority <> None
+                          || legs.Family_policy.mints_one ->
+             (* FC04: a MINTING validator, so it carries the Minting purpose
+                gate rather than the Spending one.
+
+                Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
+                exposes [tx.mint.quantity]; there is no general typed projection
+                for mint policy / token-name / ScriptInfo CurrencySymbol, and
+                [Mask_where] is Output-only. This route still lowers via the
+                shared ScriptInfo-dynamic residual for the recognised proxy
+                shape — it does not qualify L2 exact mint-by-current-policy. *)
+             let authority =
+               match legs.Family_policy.authority with
+               | None -> None
+               | Some (tx_id, index, span) -> (
+                   match Hex_literal.decode_txid ~span tx_id with
+                   | Error error ->
+                       refuse error
+                   | Ok decoded -> Some (decoded, index))
+             in
+             Cabol_backend.Residual_sc_pred.compile_minting_legs
+               ~scope_name:"karda-fc04-mint" ~accept_site:"fc04-accept"
+               ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
+               ~mint_one:legs.Family_policy.mints_one
+               ?authority ()
+         | Some legs when legs.Family_policy.message <> None
+                          || legs.Family_policy.sha256 <> None ->
+             (* Redeemer policy (FC02 / FC06). Composes with signer membership
+                only, which is what the shared builder supports, so a validity
+                bound alongside is declined rather than dropped. *)
+             if legs.Family_policy.deadline <> None then
+               raise
+                 (Invalid_argument
+                    "karda: a redeemer leg with a validity bound is not yet lowered")
+             else if legs.Family_policy.threshold <> List.length legs.Family_policy.authorized
+             then
+               raise
+                 (Invalid_argument
+                    "karda: a redeemer leg with a signer threshold is not yet lowered")
+             else
+               let digest =
+                 Option.map
+                   (fun (hex, span) ->
+                     (* A sha256 digest is exactly 32 bytes, so anything that is
+                        not 64 hex characters can never equal the digest of any
+                        preimage: compiling it would silently produce a
+                        never-true comparison. Refuse it here, located at the
+                        conjunct that stated it, instead of crashing out of
+                        [int_of_string] (or compiling a dead check). *)
+                     match decode_hex hex with
+                     | Some bytes when Bytes.length bytes = 32 -> bytes
+                     | Some _ | None ->
+                         let error : Typed.error =
+                           { code = "KARD-E2215";
+                             span;
+                             message =
+                               Printf.sprintf
+                                 "sha256' digest must be 64 hex characters \
+                                  (32 bytes), got %S"
+                                 hex }
+                         in
+                         refuse error)
+                   legs.Family_policy.sha256
+               in
+               Cabol_backend.Residual_sc_pred.compile_redeemer_legs
+                 ~scope_name:"karda-fc02-redeemer" ~accept_site:"fc02-accept"
+                 ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
+                 ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
+                 ?digest ~signers:legs.Family_policy.authorized ()
+         | Some legs when legs.Family_policy.deadline_datum ->
+             compile_datum_deadline_legs ~path
+               ~residual_mode:
+                 (Option.value ~default:Backend_artifacts.Residual residual_mode)
+               {
+                 signers = legs.Family_policy.authorized;
+                 valid = None;
+                 paid = None;
+                 signer_count = None;
+                 redeemer_message = None;
+                 redeemer_sha256 = None;
+                 valid_from_datum = true;
+                 mint_one = None;
+                 authority = None;
+                 vacuous = false;
+                 mode = None;
+               }
+         | Some legs ->
+             let signers = legs.Family_policy.authorized in
+             let deadline = legs.Family_policy.deadline in
+             let paid = legs.Family_policy.paid in
+             let residual_mode =
+               Option.value ~default:Backend_artifacts.Residual residual_mode
+             in
+             if signers = [] && deadline <> None && paid = None then
+               (match deadline with
+                | Some slot ->
+                    Residual_sc_pred.compile_validity_lower_ok ~residual_mode
+                      ~deadline:slot ()
+                | None -> assert false)
+             else if signers = [] && deadline = None && paid <> None then
+               (match paid with
+                | Some (addr, need) ->
+                    Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr
+                      ~need ()
+                | None -> assert false)
+             else if legs.Family_policy.threshold = List.length signers then
+               Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
+                 ?deadline ?paid ()
+             else
+               (* A genuine N-of-M threshold cannot be conjoined with a validity
+                  bound by the shared builders, so decline rather than drop the
+                  bound. *)
+               (match deadline with
+                | Some _ -> raise (Invalid_argument "karda: signer threshold with a validity bound is not yet lowered")
+                | None ->
+                    Cabol_backend.Residual_sc_pred.compile_signer_count_ge
+                      ~authorized:signers ~threshold:legs.Family_policy.threshold ())
+         | None -> assert false)
+        else
+        (* Canonical FC01/FC03/FC05 / Array_live / unsupported path. *)
+        (* The enrolled always-accept policy reached this arm, so the family
+           recogniser declined the program: something sits beside the policy
+           statement. Dead code or a second policy next to "no condition" says
+           something different from "no condition" -- refuse it where it was
+           written rather than lowering a program only partly understood. *)
+        let () =
+          List.iter
+            (fun (statement : Syntax.statement Syntax.located) ->
+              match statement.Syntax.node with
+              | Syntax.Require_always_accept _ ->
+                  let error : Typed.error =
+                    { code = "KARD-E2216";
+                      span = statement.Syntax.span;
+                      message =
+                        "the enrolled always-accept policy is the whole program: \
+                         no binding or further require may sit beside it" }
+                  in
                   refuse error
-              | Ok compiled ->
-                  { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
-       | `Fc05 ->
-           (match fc05_specialization with
-            | None ->
-                let error : Typed.error =
-                  { code = "KARD-E2213";
-                    span = first_statement.Syntax.span;
-                    message =
-                      "canonical lowering through Surface.compile_auto is not yet supported" }
-                in
-                refuse error
-            | Some specialization ->
-                (match
-                   Fc05_live.lower_source ~path
-                     ~output_guard_id:public_fc05_output_guard_id
-                     ~signer_guard_id:public_fc05_signer_guard_id
-                     ~specialization src
-                 with
-                 | Error error ->
-                     refuse error
-                 | Ok plan ->
-                     (match Fc05_live.compile plan with
-                      | Error error ->
-                          refuse error
-                      | Ok compiled ->
-                          (* Datum-bound residual: specialization is probe-only. *)
-                          { artifacts = Some (Fc05_live.artifact compiled);
-                            diagnostics = [] })))
-       | `Array_live ->
-        (* Generic Array-IR fusion: typed Input/Asset idioms via
-           Residual_sc_fragment. Owns well-typed minting-array programs and
-           malformed uses of minting-only projections; preserve located
-           Typed.error from Array_live. *)
-        (match
-           Array_live.lower_source ~path ~guard_id:"karda-array-live" src
-         with
-         | Ok plan -> (
-             match Array_live.compile plan with
-             | Error error ->
-                 refuse error
-             | Ok compiled ->
-                 { artifacts = Some (Array_live.artifact compiled);
-                   diagnostics = [] })
-         | Error error ->
-             refuse error)
-       | `Unsupported ->
-        let error : Typed.error =
-          { code = "KARD-E2213";
-            span = first_statement.Syntax.span;
-            message =
-              "canonical lowering through Surface.compile_auto is not yet supported" }
+              | _ -> ())
+            program
         in
-        refuse error)
+        (match canonical_route_raw program with
+         | `Fc01 ->
+             (match fc01_specialization with
+              | None ->
+                  refuse
+                    { Typed.code = "KARD-E2213";
+                      span = first_statement.Syntax.span;
+                      message =
+                        "canonical lowering through Surface.compile_auto is not yet supported" }
+              | Some specialization ->
+                  compile_owned_fc01 ~first_statement:first_statement program specialization)
+
+         | `Fc03 ->
+          (match
+             Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
+               ~maximum:(Z.of_int 8) src
+           with
+           | Error error -> refuse error
+           | Ok plan ->
+               (match Fc03_live.compile plan with
+                | Error error ->
+                    refuse error
+                | Ok compiled ->
+                    { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
+         | `Fc05 ->
+             (match fc05_specialization with
+              | None ->
+                  refuse
+                    { Typed.code = "KARD-E2213";
+                      span = first_statement.Syntax.span;
+                      message =
+                        "canonical lowering through Surface.compile_auto is not yet supported" }
+              | Some specialization ->
+                  compile_owned_fc05 ~first_statement:first_statement program specialization)
+
+         | `Array_live ->
+          (* Generic Array-IR fusion: typed Input/Asset idioms via
+             Residual_sc_fragment. Owns well-typed minting-array programs and
+             malformed uses of minting-only projections; preserve located
+             Typed.error from Array_live. *)
+          (match
+             Array_live.lower_source ~path ~guard_id:"karda-array-live" src
+           with
+           | Ok plan -> (
+               match Array_live.compile plan with
+               | Error error ->
+                   refuse error
+               | Ok compiled ->
+                   { artifacts = Some (Array_live.artifact compiled);
+                     diagnostics = [] })
+           | Error error ->
+               refuse error)
+         | `Unsupported ->
+          let error : Typed.error =
+            { code = "KARD-E2213";
+              span = first_statement.Syntax.span;
+              message =
+                "canonical lowering through Surface.compile_auto is not yet supported" }
+          in
+          refuse error)
+
+      in
+      (* Coarse hint only for one-pass FC01/FC05; exact classify stays on fallback.
+         Schema/check/normalize miss must not become route ownership — fall through. *)
+      (match Semantic_specialization.classify_coarse program with
+       | Some Semantic_specialization.Fc01 ->
+           (match fc01_specialization with
+            | None -> compile_fallback ()
+            | Some specialization ->
+                (match attempt_hinted_fc01 program specialization with
+                 | Some outcome -> outcome
+                 | None -> compile_fallback ()))
+       | Some Semantic_specialization.Fc05 ->
+           (match fc05_specialization with
+            | None -> compile_fallback ()
+            | Some specialization ->
+                (match attempt_hinted_fc05 program specialization with
+                 | Some outcome -> outcome
+                 | None -> compile_fallback ()))
+       | Some Semantic_specialization.Fc03 | None -> compile_fallback ())
+
   | Ok [] | Error _ ->
       match parse_vector_sc_legs src with
       | Ok legs ->

@@ -378,6 +378,8 @@ let checked_for route program =
       | Error _ -> None
       | Ok checked -> Some checked
 
+(** Exact installed classifier: check under each route schema, then recognize.
+    Used by {!Surface.canonical_route} and family/Array fallthrough. *)
 let classify program =
   let try_route route =
     match checked_for route program with
@@ -393,6 +395,73 @@ let classify program =
       (match try_route Fc03 with
        | Some _ as route -> route
        | None -> try_route Fc05)
+
+(** Coarse FC01/FC05 prepared-route hint only. Binding cardinality plus
+    distinctive projections — no {!Typed.check_program}. The enrolled
+    compile path may use this to select one schema before a single check;
+    {!classify} remains the exact public classifier. *)
+let rec expr_mentions_projection path (expression : S.expr S.located) =
+  match expression.S.node with
+  | S.Projection actual -> actual = path
+  | S.String_literal _ | S.Integer_literal _ | S.Name _ -> false
+  | S.Array_literal values -> List.exists (expr_mentions_projection path) values
+  | S.Int_each value | S.Credential_each value | S.Lovelace_of value
+  | S.Sha256_of value | S.Reduction (_, value) | S.Scan value ->
+      expr_mentions_projection path value
+  | S.Generic_each (_, values) ->
+      List.exists (expr_mentions_projection path) values
+  | S.Equality_each (a, b) | S.Mask_where (a, b) | S.Membership (a, b)
+  | S.Greater_equal (a, b) | S.Greater_than (a, b)
+  | S.Boolean_and (a, b) | S.Boolean_or (a, b) ->
+      expr_mentions_projection path a || expr_mentions_projection path b
+  | S.Alignment { left; right; on; missing } ->
+      expr_mentions_projection path left || expr_mentions_projection path right
+      || expr_mentions_projection path on || expr_mentions_projection path missing
+  | S.Lookup (a, b, None) ->
+      expr_mentions_projection path a || expr_mentions_projection path b
+  | S.Lookup (a, b, Some c) ->
+      expr_mentions_projection path a || expr_mentions_projection path b
+      || expr_mentions_projection path c
+
+let program_mentions_projection path (program : S.program) =
+  List.exists
+    (fun (statement : S.statement S.located) ->
+      match statement.S.node with
+      | S.Binding binding -> expr_mentions_projection path binding.S.value
+      | S.Require require -> expr_mentions_projection path require.S.predicate
+      | S.Require_always_accept _ -> false)
+    program
+
+let syn_binding_count (program : S.program) =
+  match List.rev program with
+  | { S.node = S.Require _; _ } :: rest
+    when List.for_all
+           (function
+             | { S.node = S.Binding _; _ } -> true
+             | _ -> false)
+           rest ->
+      Some (List.length rest)
+  | _ -> None
+
+let classify_coarse program =
+  match syn_binding_count program with
+  | Some 15
+    when program_mentions_projection [ "datum"; "custodian" ] program
+         && program_mentions_projection [ "redeemer"; "action" ] program ->
+      Some Fc05
+  | Some 8
+    when not (program_mentions_projection [ "datum"; "custodian" ] program)
+         && not (program_mentions_projection [ "redeemer"; "action" ] program)
+         && program_mentions_projection [ "datum"; "beneficiary" ] program
+         && program_mentions_projection [ "datum"; "amount" ] program
+         && program_mentions_projection [ "datum"; "deadline" ] program ->
+      Some Fc01
+  | Some 5
+    when program_mentions_projection [ "tx"; "signatories" ] program
+         && not (program_mentions_projection [ "datum"; "beneficiary" ] program)
+         && not (program_mentions_projection [ "redeemer"; "action" ] program) ->
+      Some Fc03
+  | _ -> None
 
 let canonical_name aliases actual =
   match List.find_opt (fun (_, name) -> String.equal actual name) aliases with

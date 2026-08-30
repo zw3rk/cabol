@@ -595,11 +595,64 @@ let test_fc05_near_miss_ownership _ =
       [ "--flagship"; "fc05"; "--beneficiary"; "ox-overflow-ben";
         "--custodian"; "ox-overflow-cus"; "--minimum"; "0"; "--deadline"; "10" ]
 
+(* Direct-API precedence: specialization host-domain refusal before schema/check.
+   A parse-valid but check-invalid source plus a non-fitting specialization must
+   still surface the established E2424 specialization refusal, not a check error. *)
+let check_invalid_parse_valid_fc01_source =
+  "x: 1\nrequire[\"positive\"] x >= 1"
+
+let test_fc01_specialization_precedes_check _ =
+  let fitting = fc01_spec ~minimum:Z.zero ~deadline:(Z.of_int 10) in
+  (match
+     Fc01_live.lower_source ~path:"ox-fc01-spec-before-check-fitting"
+       ~guard_id:"ox-overflow-outputs" ~specialization:fitting
+       check_invalid_parse_valid_fc01_source
+   with
+   | Ok _ ->
+       assert_failure
+         "fitting specialization + check-invalid source must refuse at check"
+   | Error error ->
+       assert_bool
+         "fitting path must be a check/schema refuse, not E2424 specialization"
+         (error.Typed.code <> "KARD-E2424"));
+  let nonfitting = fc01_spec ~minimum:Z.zero ~deadline:huge_pos in
+  let expected_span =
+    match Syntax.parse check_invalid_parse_valid_fc01_source with
+    | Error parse -> assert_failure parse.Syntax.message
+    | Ok program ->
+        (match program with
+         | [] -> assert_failure "empty program"
+         | first :: rest ->
+             let span =
+               List.fold_left
+                 (fun (acc : Syntax.span) (statement : Syntax.statement Syntax.located) ->
+                   { Syntax.start_pos = acc.start_pos;
+                     end_pos = statement.Syntax.span.end_pos })
+                 first.Syntax.span rest
+             in
+             Syntax.string_of_span span)
+  in
+  assert_no_z_overflow "fc01-spec-before-check" (fun () ->
+      match
+        Fc01_live.lower_source ~path:"ox-fc01-spec-before-check"
+          ~guard_id:"ox-overflow-outputs" ~specialization:nonfitting
+          check_invalid_parse_valid_fc01_source
+      with
+      | Ok _ ->
+          assert_failure "non-fitting specialization must refuse"
+      | Error error ->
+          assert_error ~label:"fc01-spec-before-check" ~code:"KARD-E2424"
+            ~span:expected_span error;
+          assert_bool "E2424 names specialization deadline"
+            (includes error.Typed.message "specialization deadline"))
+
 let suite =
   "ox-owned-overflow-p0"
   >::: [ "FC01 host-domain matrix" >:: test_fc01_matrix;
          "FC03 host-domain matrix" >:: test_fc03_matrix;
          "FC05 host-domain matrix" >:: test_fc05_matrix;
-         "FC05 near-miss structural ownership" >:: test_fc05_near_miss_ownership ]
+         "FC05 near-miss structural ownership" >:: test_fc05_near_miss_ownership;
+         "FC01 specialization precedes check"
+         >:: test_fc01_specialization_precedes_check ]
 
 let () = run_test_tt_main suite

@@ -6,8 +6,8 @@
  (name cabol_karda)
  (public_name cabol.karda)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel yojson unix)
- (private_modules compile_stage_probe fc01_cps reference_scalar semantic_specialization single_route_internal_test typed_schema)
-(modules array_core array_ir array_live audit_plan compatibility compile_stage_probe migration family_policy fc01 fc01_cps fc01_live fc01_residual fc03_live fc03_residual fc05 fc05_cps fc05_live fc05_residual flagship_envelope hex_literal karda karda_cli_honesty karda_tooling narrowing constr_dispatch constr_case output_mask output_mask_residual reference reference_scalar single_route_internal_test smoke residual_sc script_argument semantic_specialization surface syntax typed typed_schema))
+ (private_modules compile_stage_probe fc01_cps fc01_live_core fc05_live_core reference_scalar semantic_specialization single_route_internal_test typed_schema)
+(modules array_core array_ir array_live audit_plan compatibility compile_stage_probe migration family_policy fc01 fc01_cps fc01_live fc01_live_core fc01_residual fc03_live fc03_residual fc05 fc05_cps fc05_live fc05_live_core fc05_residual flagship_envelope hex_literal karda karda_cli_honesty karda_tooling narrowing constr_dispatch constr_case output_mask output_mask_residual reference reference_scalar single_route_internal_test smoke residual_sc script_argument semantic_specialization surface syntax typed typed_schema))
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable
  (public_name karda)
