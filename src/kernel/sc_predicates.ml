@@ -124,7 +124,11 @@ let value_paid_to ~(sc : U.data) ~(address : string) : (int, error) result =
              CardaLog reference model): byte-identical duplicate outputs
              are counted once. *)
           let rec go acc seen = function
-            | [] -> Ok acc
+            | [] ->
+                if Z.fits_int acc then Ok (Z.to_int acc)
+                else
+                  Error
+                    "Sc_predicates.value_paid_to: aggregate is outside the host integer domain"
             | o :: rest ->
                 (* structural equality: two byte-identical outputs are the
                    same Set element even when allocated apart *)
@@ -134,11 +138,13 @@ let value_paid_to ~(sc : U.data) ~(address : string) : (int, error) result =
                   | Error e -> Error e
                   | Ok (addr, n) ->
                       let acc' =
-                        if String.equal addr address then acc + n else acc
+                        if String.equal addr address then
+                          Z.add acc (Z.of_int n)
+                        else acc
                       in
                       go acc' (o :: seen) rest
           in
-          go 0 [] xs
+          go Z.zero [] xs
       | Some _ -> Error "Sc_predicates.outputs: expected DataList"
       | None -> Error "Sc_predicates.outputs: missing field 2")
   | Ok _ -> Error "Sc_predicates.value_paid_to: TxInfo expected Constr"
