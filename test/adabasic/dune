@@ -342,6 +342,14 @@
     (run %{test})))))
 
 (test
+ (name test_purpose_overflow_p0)
+ (modules test_purpose_overflow_p0)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
