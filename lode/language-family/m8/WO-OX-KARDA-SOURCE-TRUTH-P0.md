@@ -191,6 +191,39 @@ identity failure is a stale controller fixture: it uses one amount as both the
 datum requirement and paid output, so `4 >= 4` correctly accepts; that fixture
 also remains approval-gated outside this lane.
 
+## Corrected candidate and final review (2026-08-30)
+
+The lane continued through controller commits `fb19d2e30` and `e213f5a39`.
+The first commit makes the common public route parse, check, select, and lower
+an owned FC01/FC03/FC05 source once; restores public Narrowing and
+Script_argument exception contracts through a private domain-local boundary;
+and puts FC03 prepared-source and structural-extraction seams behind
+Dune-private core modules. The installed `Fc03_live` and `Fc03_residual` MLIs
+are byte-identical to the committed candidate base. The second commit makes
+the CLI honesty fixtures use `Z.t`, exact Conway field classes, and the
+four-field FC05 datum without host-width conversion.
+
+Fresh GPT-5.6-sol xhigh review returned **APPROVE**, then approved the exact
+committed range `549f02039..e213f5a39`. The index is empty. Only the six
+protected audit goldens remain dirty. Focused results are: source truth 9/9,
+review blockers 3/3, owned overflow 5/5, semantic specialization 7/7,
+installed boundary 2/2, CLI honesty 6/6, FC03 live 8/8, FC05 CLI 14/14,
+narrowing 23/23, script arguments 14/14, the single-route handshake,
+examples, `dune build @install`, and `git diff --check` all pass.
+
+Do not integrate the branch until explicit approval permits these factual
+existing-test corrections:
+
+1. Give both FC05 branches a valid four-field datum envelope in the controller
+   native-identity fixture; use datum minimum 5 and paid output 4 for the Claim
+   negative.
+2. Reconcile the K1D FC01 and K1E FC05 exact source-map site assertions with
+   the new datum-owned sites.
+3. Replace the stale FC03 residual raw mapping-prefix assertion with decoded
+   Source Map v3 invariants.
+4. Rebaseline the six FC01/FC03/FC05 audit goldens only through the approved
+   OX-I05 source-map procedure.
+
 ## Commit sequence
 
 Use small trailer-free commits with visible RED/GREEN boundaries:

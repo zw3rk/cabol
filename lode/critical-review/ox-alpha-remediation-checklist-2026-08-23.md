@@ -46,9 +46,14 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   `with_datum_field` branches on the `Maybe` tag and rejects `Nothing` without
   evaluating `headList []`. Evidence: `0adf0fb08`; native-family no-datum
   regression; `make test-family-native-identity`.
-- [x] **OX-A02 — stale Karda FC05 native fixture.** Claim carries the `Just`
-  teaching datum and Cancel keeps `Nothing`. Evidence: `0adf0fb08` and the
-  same native-family gate.
+- [ ] **OX-A02 — stale Karda FC05 native fixture.** The earlier repair at
+  `0adf0fb08` gave Claim a `Just` datum but kept Cancel at `Nothing`. The
+  source-truth repair now validates one four-field FC05 datum envelope before
+  branch dispatch, so both Claim and Cancel need that envelope. The Claim
+  negative must also separate datum minimum `5` from paid output `4`; the old
+  helper used one amount for both and therefore expected the correct `4 >= 4`
+  acceptance to reject. This existing-test correction remains approval-gated.
+  Re-run `make test-family-native-identity` after approval.
 - [ ] **OX-A03 — stale family census.** Eleven source pins and five Aiken
   inventory rows were repaired at `f228ae2a5`, but later frontend integration
   reopened the current-tree requirement. `1e504cab` adds the omitted AdaBasic

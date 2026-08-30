@@ -626,6 +626,23 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   are recorded in `m8/WO-OX-KARDA-SOURCE-TRUTH-P0.md`. The six audit goldens
   and the stale controller native-identity fixture remain approval-gated; do
   not integrate this candidate until a fresh cleared review approves it.
+  **Karda corrected candidate 2026-08-30:** controller commits `fb19d2e30`
+  and `e213f5a39` close every subsequent review finding. Public compilation
+  parses/checks/selects/lowers an owned FC01/FC03/FC05 route once; FC03
+  prepared source/AST/checked seams and structural extraction live only in
+  Dune-private cores; installed FC03 MLIs are byte-identical to the candidate
+  base; Narrowing and Script_argument retain their documented public
+  `Invalid_argument` contract while Surface retains structured errors; and
+  CLI honesty fixtures keep arbitrary-precision values without `Z.to_int`.
+  Two fresh GPT-5.6-sol xhigh reviews, including an exact post-commit range
+  check, return **APPROVE**. Focused source-truth 9/9, review blockers 3/3,
+  overflow 5/5, specialization 7/7, installed boundary 2/2, CLI honesty 6/6,
+  FC03 live 8/8, FC05 CLI 14/14, narrowing 23/23, script arguments 14/14,
+  examples, `@install`, and `git diff --check` pass. Integration still waits
+  for explicit approval to correct the controller native-identity fixture,
+  the K1D/K1E exact map-site assertions, the stale FC03 residual mapping-prefix
+  assertion, and the six audit goldens. None of those files is committed by
+  the candidate.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic
