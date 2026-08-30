@@ -125,7 +125,7 @@
 (executable
  (name test_receipt_r3)
  (modules test_receipt_r3 cabol_family_evidence_r3_testable)
- (libraries cabol.family_evidence ounit2))
+ (libraries cabol.family_evidence yojson ounit2))
 
 ; R4 test-only source-synchronized seam. It binds typed cost and serialization
 ; facts to accepted R3 vectors without exposing test authority through install.

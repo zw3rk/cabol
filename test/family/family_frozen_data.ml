@@ -40,6 +40,7 @@ type frozen_case = {
   id : string;
   policy : string;
   variant : string;
+  expected : string;
   input : data;
   input_sha256 : string;
 }
@@ -87,6 +88,10 @@ let parse_semantic_case : Yojson.Safe.t -> semantic_case = function
         id = (match find "id" with `String s -> s | _ -> fail "id");
         policy = (match find "policy" with `String s -> s | _ -> fail "policy");
         variant = (match find "variant" with `String s -> s | _ -> fail "variant");
+        expected =
+          (match find "expected" with
+          | `String ("success-unit" | "validator-failure" as s) -> s
+          | _ -> fail "expected");
         input = parse_json (find "input");
         input_sha256 =
           (match find "input_sha256" with `String s -> s | _ -> fail "input_sha256");
@@ -106,6 +111,10 @@ let parse_abi_case : Yojson.Safe.t -> abi_case = function
           (match find "policy" with `String s -> s | _ -> fail "policy");
         variant =
           (match find "variant" with `String s -> s | _ -> fail "variant");
+        expected =
+          (match find "expected" with
+          | `String ("success-unit" | "validator-failure" as s) -> s
+          | _ -> fail "expected");
         input = parse_json (find "input");
         input_sha256 =
           (match find "input_sha256" with `String s -> s | _ -> fail "input_sha256");

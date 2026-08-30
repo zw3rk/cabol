@@ -72,6 +72,7 @@ def export_frozen_cases():
             "id": case.id,
             "policy": case.policy,
             "variant": case.variant,
+            "expected": case.expected,
             "input": tree,
             "input_sha256": digest("c32.input", tree),
         })
@@ -91,6 +92,7 @@ def export_frozen_cases():
                 "id": f"abi-{variant}-{category}",
                 "policy": policy,
                 "variant": variant,
+                "expected": "validator-failure",
                 "input": transformed,
                 "input_sha256": digest("c32.input", transformed),
             })
@@ -120,6 +122,7 @@ def authority_frozen_cases():
             "id": case.id,
             "policy": case.policy,
             "variant": case.variant,
+            "expected": case.expected,
             "input": tree,
             "input_sha256": digest("c32.input", tree),
         })
@@ -139,6 +142,7 @@ def authority_frozen_cases():
                 "id": f"abi-{variant}-{category}",
                 "policy": policy,
                 "variant": variant,
+                "expected": "validator-failure",
                 "input": transformed,
                 "input_sha256": digest("c32.input", transformed),
             })
@@ -197,7 +201,7 @@ def validate_frozen_cases(data, label="FROZEN"):
             auth = auth_by_id.get(case_id)
             if auth is None:
                 fail(f"{label}-UNKNOWN-ID:{case_id}")
-            for key in ("policy", "variant", "input", "input_sha256"):
+            for key in ("policy", "variant", "expected", "input", "input_sha256"):
                 if case.get(key) != auth[key]:
                     fail(f"{label}-CASE-MISMATCH:{case_id}:{key}")
             if digest("c32.input", case["input"]) != case["input_sha256"]:

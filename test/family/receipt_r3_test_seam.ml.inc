@@ -7,9 +7,12 @@ let parse_purpose value = Option.get (Purpose.of_string value)
 let parse_route_id value = Option.get (Route_profile_id.of_string value)
 
 let accepted_r2 ?(cell_id = "fc01") ?(purpose = "spending")
-    ?(route_id = "pascard.r3.compile") generation =
+    ?(route_id = "pascard.fc01.claim.compile") ?language_id
+    ?language_version ?suffix generation =
   let authority =
-    authority (r2_profile ~cell_id ~purpose ~route_id ())
+    authority
+      (r2_profile ~cell_id ~purpose ~route_id ?language_id ?language_version
+         ?suffix ())
   in
   match R2.accept_authority authority (ok_candidate generation) with
   | Ok value -> value
@@ -54,10 +57,22 @@ let ok_tool ?generation ?support ?version default_generation id =
         ^ R3.string_of_error_code (R3.error_code error))
 
 let vector ?input_generation ?context_generation ?tool_generation
-    ?(purpose = "spending") ?(route = "pascard.r3.compile")
+    ?purpose ?route
     ?(support = R3.Supported) ?(tool_version = Some "1.2.3")
     ?(expected = R3.Accept) ?(actual = R3.Actual_accept) receipt id =
   let generation = R2.Accepted.generation receipt in
+  let identity =
+    Route_authority.identity (R2.Accepted.authority receipt)
+  in
+  let purpose =
+    Option.value purpose
+      ~default:(Purpose.to_string (Identity.purpose identity))
+  in
+  let route =
+    Option.value route
+      ~default:
+        (Route_profile_id.to_string (Identity.route_profile_id identity))
+  in
   let choose = Option.value ~default:generation in
   let input =
     ok_exact (choose input_generation) id R3.Retained_input
@@ -272,6 +287,188 @@ let complete_set cell_id =
   in
   receipt, vectors
 
+type frozen_expectation = {
+  frozen_id : string;
+  frozen_policy : string;
+  frozen_variant : string;
+  frozen_expected : R3.expected_outcome;
+}
+
+let rec project_root directory =
+  if Sys.file_exists (Filename.concat directory "dune-project") then directory
+  else
+    let parent = Filename.dirname directory in
+    if parent = directory then assert_failure "cannot find project root"
+    else project_root parent
+
+let frozen_cases_path () =
+  Filename.concat (project_root (Sys.getcwd ()))
+    "test/family/frozen_semantic_cases.json"
+
+let json_string fields key =
+  match List.assoc_opt key fields with
+  | Some (`String value) -> value
+  | _ -> assert_failure ("frozen case has no string field " ^ key)
+
+let frozen_expectation = function
+  | `Assoc fields ->
+      let expected =
+        match json_string fields "expected" with
+        | "success-unit" -> R3.Accept
+        | "validator-failure" -> R3.Reject
+        | value -> assert_failure ("unknown frozen outcome " ^ value)
+      in
+      { frozen_id = json_string fields "id";
+        frozen_policy = json_string fields "policy";
+        frozen_variant = json_string fields "variant";
+        frozen_expected = expected }
+  | _ -> assert_failure "frozen case must be an object"
+
+let frozen_case_lists () =
+  match Yojson.Safe.from_file (frozen_cases_path ()) with
+  | `Assoc fields ->
+      let list key =
+        match List.assoc_opt key fields with
+        | Some (`List rows) -> List.map frozen_expectation rows
+        | _ -> assert_failure ("frozen case file has no list " ^ key)
+      in
+      list "semantic_cases", list "abi_cases"
+  | _ -> assert_failure "frozen case file must be an object"
+
+let semantic_variant_of_spec
+    (spec : Family_production_registry_internal.spec) =
+  match spec.cell, spec.variant with
+  | "fc01", ("claim" | "port") -> "vesting-claim"
+  | "fc01", "refund" -> "vesting-refund"
+  | _, variant -> variant
+
+let frozen_vectors_for_spec
+    (spec : Family_production_registry_internal.spec) =
+  let semantic, abi = frozen_case_lists () in
+  let policy = String.uppercase_ascii spec.cell in
+  let variant = semantic_variant_of_spec spec in
+  let belongs row =
+    row.frozen_policy = policy && row.frozen_variant = variant
+  in
+  List.filter belongs semantic @ List.filter belongs abi
+
+let accepted_for_spec (spec : Family_production_registry_internal.spec)
+    generation =
+  let purpose =
+    Family_production_registry_internal.purpose ~cell_id:spec.cell
+    |> Option.get |> Purpose.to_string
+  in
+  accepted_r2 ~cell_id:spec.cell ~purpose
+    ~route_id:(Family_production_registry_internal.route_id spec)
+    ~language_id:spec.language_id ~language_version:spec.language_version
+    ~suffix:spec.suffix generation
+
+let complete_route_set (spec : Family_production_registry_internal.spec) =
+  let generation =
+    generation
+      ("r3-generation-" ^ Family_production_registry_internal.route_id spec)
+  in
+  let receipt = accepted_for_spec spec generation in
+  let vectors =
+    frozen_vectors_for_spec spec
+    |> List.map (fun row ->
+           let actual =
+             match row.frozen_expected with
+             | R3.Accept -> R3.Actual_accept
+             | R3.Reject -> R3.Actual_reject
+           in
+           ok_vector ~expected:row.frozen_expected ~actual receipt row.frozen_id)
+    |> Array.of_list
+  in
+  receipt, vectors
+
+let expected_route_vector_count
+    (spec : Family_production_registry_internal.spec) =
+  match spec.cell with
+  | "fc00" -> 9
+  | "fc01" -> 11
+  | "fc02" | "fc03" -> 14
+  | "fc04" -> 18
+  | "fc05" -> 19
+  | "fc06" -> 23
+  | "fc07" -> 12
+  | _ -> assert_failure "unexpected production cell"
+
+let test_current_route_specific_complete_sets _ =
+  let total = ref 0 in
+  Family_production_registry_internal.specs
+  |> List.iter (fun spec ->
+         let receipt, vectors = complete_route_set spec in
+         let expected = expected_route_vector_count spec in
+         assert_equal ~msg:(Family_production_registry_internal.route_id spec)
+           expected (Array.length vectors);
+         total := !total + Array.length vectors;
+         match R3.Complete_set.seal receipt vectors with
+         | Error error ->
+             assert_failure
+               (Family_production_registry_internal.route_id spec ^ ": "
+              ^ R3.string_of_error_code (R3.error_code error))
+         | Ok complete ->
+             assert_equal expected
+               (Array.length (R3.Complete_set.vectors complete)));
+  assert_equal ~msg:"all forty enrolled route observations" 568 !total
+
+let test_fc01_route_variants_cannot_lend_vectors _ =
+  let find variant =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = variant)
+  in
+  let claim = find "claim" in
+  let port = find "port" in
+  let refund = find "refund" in
+  let ids spec =
+    frozen_vectors_for_spec spec
+    |> List.map (fun row -> row.frozen_id)
+    |> List.sort String.compare
+  in
+  assert_equal (ids claim) (ids port);
+  assert_bool "claim and refund have distinct frozen cases"
+    (ids claim <> ids refund);
+  let receipt, claim_vectors = complete_route_set claim in
+  let refund_vector =
+    let _, vectors = complete_route_set refund in
+    vectors.(0)
+  in
+  (* Re-seal the borrowed ID under the claim receipt so the failure is the
+     route-specific case law, not the receipt identity. *)
+  let borrowed_id = R3.Vector_id.to_string (R3.Vector.id refund_vector) in
+  let borrowed =
+    ok_vector ~expected:(R3.Vector.expected refund_vector)
+      ~actual:
+        (match R3.Vector.actual refund_vector with
+        | R3.Actual_accept -> R3.Actual_accept
+        | _ -> R3.Actual_reject)
+      receipt borrowed_id
+  in
+  let substituted = Array.copy claim_vectors in
+  substituted.(0) <- borrowed;
+  expect_r3_error R3.Unexpected_vector
+    (R3.Complete_set.seal receipt substituted)
+
+let test_retired_vector_id_is_not_current_authority _ =
+  let spec =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = "claim")
+  in
+  let receipt, vectors = complete_route_set spec in
+  let retired =
+    ok_vector ~expected:R3.Accept ~actual:R3.Actual_accept receipt
+      "signed-late-paid-accept"
+  in
+  let substituted = Array.copy vectors in
+  substituted.(0) <- retired;
+  expect_r3_error R3.Unexpected_vector
+    (R3.Complete_set.seal receipt substituted)
+
 let test_all_frozen_complete_sets _ =
   [ "fc00", 2; "fc01", 3; "fc02", 3; "fc03", 4; "fc04", 2; "fc05", 5;
     "fc06", 3; "fc07", 3; "native-showcase", 2 ]
@@ -368,6 +565,12 @@ let test_receipt_r3 =
     "purpose and route identity" >:: test_purpose_and_route_identity;
     "strict outcome classes" >:: test_strict_outcome_classes;
     "tool support state" >:: test_tool_support_state_is_typed;
+    "current route-specific complete sets"
+    >:: test_current_route_specific_complete_sets;
+    "FC01 route variants cannot lend vectors"
+    >:: test_fc01_route_variants_cannot_lend_vectors;
+    "retired vector ID is not current authority"
+    >:: test_retired_vector_id_is_not_current_authority;
     "all frozen complete sets" >:: test_all_frozen_complete_sets;
     "complete set cardinality and substitution"
     >:: test_complete_set_rejects_missing_duplicate_and_substitution;
