@@ -139,44 +139,81 @@ let pending_text ~path text =
     contents = Bytes.of_string (with_final_newline text);
   }
 
+(** Follow symlinks ([Unix.stat]) so a symlink [-o] that resolves to the
+    source inode is still detected as an alias. [ENOENT] means "not present,
+    therefore not the same file". Any other [stat] failure (notably [ENOTDIR]
+    when [-o] nests under a regular file) is a path error — never silently
+    treated as non-identity. *)
+let stat_for_identity path =
+  try Ok (`Present (Unix.stat path)) with
+  | Unix.Unix_error (Unix.ENOENT, _, _) -> Ok `Absent
+  | Unix.Unix_error (error, _function_name, accessed_path) ->
+      Error
+        (Printf.sprintf "stat(%s): %s" accessed_path
+           (Unix.error_message error))
+
 let same_file_identity a b =
-  try
-    let sa = Unix.stat a in
-    let sb = Unix.stat b in
-    sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino
-  with Unix.Unix_error (Unix.ENOENT, _, _) -> false
+  match stat_for_identity a, stat_for_identity b with
+  | Error message, _ | _, Error message -> Error message
+  | Ok `Absent, _ | _, Ok `Absent -> Ok false
+  | Ok (`Present sa), Ok (`Present sb) ->
+      Ok (sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino)
 
 (** Refuse [-o] that aliases the source path (same string or same inode,
-    including symlink-to-source) before any artifact write. *)
+    including symlink-to-source) before any artifact write. Pathological
+    output paths that cannot be [stat]'d (e.g. [SOURCE/child] when [SOURCE]
+    is a regular file → [ENOTDIR]) become controlled [Error]s, not fatals. *)
 let reject_source_output_alias ~source ~output =
-  if String.equal source output || same_file_identity source output then
+  if String.equal source output then
     Error
       "adabasic compile: refusing to overwrite source (-o aliases the input \
        file)"
-  else Ok ()
+  else
+    match same_file_identity source output with
+    | Error message ->
+        Error
+          (Printf.sprintf
+             "adabasic compile: cannot publish to output path (%s)" message)
+    | Ok true ->
+        Error
+          "adabasic compile: refusing to overwrite source (-o aliases the \
+           input file)"
+    | Ok false -> Ok ()
+
+let reject_source_map_alias ~source ~map_path =
+  if String.equal source map_path then
+    Error
+      "adabasic compile: refusing to overwrite source (source-map path \
+       aliases the input file)"
+  else
+    match same_file_identity source map_path with
+    | Error message ->
+        Error
+          (Printf.sprintf
+             "adabasic compile: cannot publish to source-map path (%s)" message)
+    | Ok true ->
+        Error
+          "adabasic compile: refusing to overwrite source (source-map path \
+           aliases the input file)"
+    | Ok false -> Ok ()
 
 let publish_file_artifacts ~source ~uplc_path ~uplc_text ~map_opt =
   match reject_source_output_alias ~source ~output:uplc_path with
   | Error _ as err -> err
   | Ok () -> (
       match map_opt with
-      | Some (map_path, _)
-        when same_file_identity source map_path || String.equal source map_path
-        ->
-          Error
-            "adabasic compile: refusing to overwrite source (source-map path \
-             aliases the input file)"
-      | _ ->
-          let files =
-            match map_opt with
-            | None -> [ pending_text ~path:uplc_path uplc_text ]
-            | Some (map_path, map_json) ->
+      | None ->
+          Adabasic_contract_install.install
+            [ pending_text ~path:uplc_path uplc_text ]
+      | Some (map_path, map_json) -> (
+          match reject_source_map_alias ~source ~map_path with
+          | Error _ as err -> err
+          | Ok () ->
+              Adabasic_contract_install.install
                 [
                   pending_text ~path:uplc_path uplc_text;
                   pending_text ~path:map_path map_json;
-                ]
-          in
-          Adabasic_contract_install.install files)
+                ]))
 
 let read_stdin () = In_channel.input_all stdin
 
