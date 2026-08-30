@@ -1327,6 +1327,19 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             default = List.map resolve_statement default; span }
   in
   let body = List.map resolve_statement program.S.body in
+  let span_of_typed_statement = function
+    | P.V2_accept span -> span
+    | P.V2_require (_, span) -> span
+    | P.V2_case { span; _ } -> span
+  in
+  let first_statement_after_accept body =
+    let rec go = function
+      | [] -> None
+      | P.V2_accept _ :: next :: _ -> Some next
+      | _ :: rest -> go rest
+    in
+    go body
+  in
   let body_shape_ok body =
     match body with
     | [ P.V2_case _ ] -> true
@@ -1336,9 +1349,14 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             List.for_all (function P.V2_require _ -> true | _ -> false) prefix
         | _ -> false)
   in
-  if not (body_shape_ok body) then
-    add "PASC-P5-E012" program.S.span
-      "wrong canonical v2 statement shape";
+  (match first_statement_after_accept body with
+  | Some stmt ->
+      add "PASC-P5-E012" (span_of_typed_statement stmt)
+        "accept must be the final statement"
+  | None ->
+      if not (body_shape_ok body) then
+        add "PASC-P5-E012" program.S.span
+          "wrong canonical v2 statement shape");
   let diagnostics = List.rev !diagnostics in
   if diagnostics <> [] then Error diagnostics
   else

@@ -93,6 +93,12 @@ let unsupported_at (span : S.span) =
 type extract_error =
   | Unsupported of S.span
   | Message of string
+  | Located_message of string * S.span
+
+let span_of_statement = function
+  | P.V2_accept span -> span
+  | P.V2_require (_, span) -> span
+  | P.V2_case { span; _ } -> span
 
 let leg_of_predicate = function
   | P.V2_signed_by { signer = P.Bytes_lit (s, _); _ } -> Ok (Signer s)
@@ -137,9 +143,13 @@ let extract_legs (body : P.v2_statement list) :
             (* Prefer the full checked require span over a narrower
                predicate-internal span so E022 points at the source leg. *)
             Error (Unsupported span)
-        | Error (Message _ as err) -> Error err
+        | Error (Message _ as err) | Error (Located_message _ as err) ->
+            Error err
         | Ok leg -> go ({ leg; span } :: acc) rest)
-    | P.V2_accept _ :: _ -> Error (Message "accept must be the final statement")
+    | P.V2_accept _ :: next :: _ ->
+        Error
+          (Located_message
+             ("accept must be the final statement", span_of_statement next))
     | P.V2_case { span; _ } :: _ -> Error (Unsupported span)
   in
   go [] body
@@ -338,6 +348,16 @@ let compile_typed (program : P.v2_program) : Compile.compile_outcome =
   let accept_span = accept_span_of_body program.P.body in
   match extract_legs program.P.body with
   | Error (Unsupported span) -> unsupported_at span
+  | Error (Located_message (message, span)) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            Diag.error ~code:"PASC-P5-E012" ~message
+              ~primary:(diag_loc_of_span span) ~origin:Diag.Lowering ~language_id
+              ();
+          ];
+      }
   | Error (Message message) ->
       {
         artifacts = None;
