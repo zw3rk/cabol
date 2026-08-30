@@ -5331,8 +5331,8 @@ let test_decoded_datum_scope_validation _ =
       (F.unit_success ~scope:sc
          ~site:(site "decoded-datum-validation-done" 545))
   in
-  let call ~tag ~arity ~index =
-    F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc
+  let call ~purpose ~tag ~arity ~index =
+    F.with_decoded_context ~purpose ~scope:sc
       ~context_var:"ctx"
       ~decoder_use_site:(site "decoded-datum-validation-prefix" 546)
       ~stable_projection_site:None ~reject:"context is unreadable"
@@ -5354,10 +5354,18 @@ let test_decoded_datum_scope_validation _ =
     | Error error -> assert_equal code (F.error_code error)
     | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
   in
-  expect "A4G-E-DATUM-TAG" (call ~tag:(-1) ~arity:3 ~index:None);
-  expect "A4G-E-DATUM-ARITY" (call ~tag:0 ~arity:(-1) ~index:None);
-  expect "A4G-E-DATUM-INDEX" (call ~tag:0 ~arity:3 ~index:(Some (-1)));
-  expect "A4G-E-DATUM-INDEX" (call ~tag:0 ~arity:3 ~index:(Some 3))
+  expect "A4G-E-DATUM-TAG"
+    (call ~purpose:F.Guard_spending ~tag:(-1) ~arity:3 ~index:None);
+  expect "A4G-E-DATUM-ARITY"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:(-1) ~index:None);
+  expect "A4G-E-DATUM-INDEX"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:3 ~index:(Some (-1)));
+  expect "A4G-E-DATUM-INDEX"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:3 ~index:(Some 3));
+  expect "A4G-E-DATUM-PURPOSE"
+    (call ~purpose:F.Guard_certifying ~tag:0 ~arity:3 ~index:None);
+  expect "A4G-E-DATUM-PURPOSE"
+    (call ~purpose:F.Guard_proposing ~tag:0 ~arity:3 ~index:None)
 
 let test_decoded_datum_bound_vesting _ =
   let fragment = get (decoded_datum_bound_vesting ()) in
