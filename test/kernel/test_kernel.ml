@@ -1195,6 +1195,100 @@ let test_sc_fixture_decode_fails_closed _ctxt =
     (replace_sc_txinfo_field base Cabol_common.Plutus_v3.TxInfo.outputs
        malformed_outputs)
 
+let test_sc_fixture_host_width_fail_closed _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let huge = Z.shift_left Z.one 256 in
+  let base =
+    Kernel.Sc_fixture.to_script_context_data
+      (Kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  let sc_tag, tx_tag, tx_fields, redeemer, script = sc_fixture_parts base in
+  let rebuild ?(sc_tag = sc_tag) ?(tx_tag = tx_tag) ?(redeemer = redeemer)
+      ?(script = script) ?(tx_fields = tx_fields) () =
+    Constr (sc_tag, [ Constr (tx_tag, tx_fields); redeemer; script ])
+  in
+  assert_fixture_decode_error "huge ScriptContext tag"
+    (rebuild ~sc_tag:huge ());
+  assert_fixture_decode_error "huge TxInfo tag" (rebuild ~tx_tag:huge ());
+  assert_fixture_decode_error "huge teaching redeemer"
+    (rebuild ~redeemer:(I huge) ());
+  let huge_script_tag =
+    match script with
+    | Constr (_, fields) -> Constr (huge, fields)
+    | _ -> assert_failure "expected Spending ScriptInfo"
+  in
+  assert_fixture_decode_error "huge ScriptInfo tag"
+    (rebuild ~script:huge_script_tag ());
+  let mutate_spending f =
+    match script with
+    | Constr
+        ( tag,
+          [ Constr (ref_tag, [ B tx_id; I index ]);
+            Constr (maybe_tag, [ Constr (datum_tag, [ B ben; I deadline ]) ]) ] )
+      ->
+        f tag ref_tag tx_id index maybe_tag datum_tag ben deadline
+    | _ -> assert_failure "expected canonical teaching Spending ScriptInfo"
+  in
+  let huge_index_script =
+    mutate_spending
+      (fun tag ref_tag tx_id _index maybe_tag datum_tag ben deadline ->
+        Constr
+          ( tag,
+            [ Constr (ref_tag, [ B tx_id; I huge ]);
+              Constr
+                (maybe_tag, [ Constr (datum_tag, [ B ben; I deadline ]) ]) ] ))
+  in
+  assert_fixture_decode_error "huge TxOutRef index"
+    (rebuild ~script:huge_index_script ());
+  let huge_deadline_script =
+    mutate_spending
+      (fun tag ref_tag tx_id index maybe_tag datum_tag ben _deadline ->
+        Constr
+          ( tag,
+            [ Constr (ref_tag, [ B tx_id; I index ]);
+              Constr
+                (maybe_tag, [ Constr (datum_tag, [ B ben; I huge ]) ]) ] ))
+  in
+  assert_fixture_decode_error "huge datum deadline"
+    (rebuild ~script:huge_deadline_script ());
+  assert_fixture_decode_error "huge canonical Maybe tag"
+    (rebuild
+       ~tx_fields:
+         (replace_data_field tx_fields
+            Cabol_common.Plutus_v3.TxInfo.current_treasury_amount
+            (Constr (huge, [])))
+       ());
+  let output_with value =
+    Constr
+      ( Z.zero,
+        [ Constr (Z.zero, []); value; Constr (Z.zero, []);
+          Constr (Z.one, []) ] )
+  in
+  let with_outputs outputs =
+    rebuild
+      ~tx_fields:
+        (replace_data_field tx_fields Cabol_common.Plutus_v3.TxInfo.outputs
+           (DataList outputs))
+      ()
+  in
+  assert_fixture_decode_error "huge teaching Value integer"
+    (with_outputs [ output_with (Constr (Z.zero, [ I huge ])) ]);
+  assert_fixture_decode_error "huge canonical Value integer"
+    (with_outputs
+       [ output_with
+           (Map
+              [ (B Bytes.empty, Map [ (B Bytes.empty, I huge) ]) ]) ]);
+  let valid_value =
+    Map [ (B Bytes.empty, Map [ (B Bytes.empty, I Z.zero) ]) ]
+  in
+  let huge_tag_output =
+    match output_with valid_value with
+    | Constr (_, fields) -> Constr (huge, fields)
+    | _ -> assert false
+  in
+  assert_fixture_decode_error "huge TxOut tag"
+    (with_outputs [ huge_tag_output ])
+
 (** The fixture host records intentionally remain Spending/Minting-only. The
     common V3 vocabulary handles the other four exact ScriptInfo shapes, but
     this teaching codec must reject them until exact host payloads exist. *)
@@ -1812,6 +1906,8 @@ let suite =
          >:: test_sc_fixture_canonical_v3_stub_fields;
          "OX-D04: synthetic fixture decode fails closed"
          >:: test_sc_fixture_decode_fails_closed;
+         "OX-D04: fixture host-width inputs fail closed"
+         >:: test_sc_fixture_host_width_fail_closed;
          "OX-D04: fixture host purpose boundary"
          >:: test_sc_fixture_host_purpose_boundary;
          "S1: sc_fixture shared Data blob roundtrip"
