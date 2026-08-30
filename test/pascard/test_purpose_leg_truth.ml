@@ -198,6 +198,33 @@ end.|}
   assert_unit ~label:"deleted second accepts 1500" deleted
     (spending_ctx ~validity_lower:1500 ())
 
+(* —— 2b. Installed-shaped public compile_legs: exact find_map RED ——
+   Old V2_teaching.compile_legs used List.find_map on Validity and kept only
+   the first deadline (1000). Retained eval at lower=1500 would then wrongly
+   accept. Compositional bridge must keep both legs. *)
+
+let test_public_compile_legs_two_validity_no_find_map _ =
+  let module T = Cabol_pascard.V2_teaching in
+  let out = T.compile_legs [ T.Validity 1000; T.Validity 2000 ] in
+  let arts =
+    match out.Cabol_backend.Compile.artifacts with
+    | Some a -> a
+    | None ->
+        assert_failure
+          ("public compile_legs two Validity: expected artifacts; diagnostics="
+          ^ String.concat "; "
+              (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+  in
+  assert_fail
+    ~label:"public compile_legs rejects Spending lower=1500 (second Validity)"
+    arts
+    (spending_ctx ~validity_lower:1500 ());
+  assert_fail
+    ~label:"public compile_legs rejects lower=1000 (meets first only)" arts
+    (spending_ctx ~validity_lower:1000 ());
+  assert_unit ~label:"public compile_legs accepts Spending lower=2000" arts
+    (spending_ctx ~validity_lower:2000 ())
+
 (* —— 3. Two paid legs —— *)
 
 let two_paid_source ~a1 ~n1 ~a2 ~n2 =
@@ -779,6 +806,136 @@ let assert_teaching_source_map ~label ~src_path ~filename arts =
         || String.equal sources_entry src_path
         || Filename.check_suffix sources_entry (Filename.basename filename))
 
+(* —— PROGRAM provenance: must pin program declaration (L1 → line0=0), not PURPOSE ——
+   teaching_map_source: L1 program / L3 purpose minting. Span_final maps PROGRAM
+   from loc_table [_program]; without honest program.span evidence it wrongly
+   inherits the purpose site. *)
+
+let test_teaching_program_mapping_at_declaration_not_purpose _ =
+  let dir = Filename.temp_dir "purpose_program_map_" "" in
+  let src_path = Filename.concat dir "TeachMap.pascard" in
+  let uplc = Filename.concat dir "out.uplc" in
+  write_bin src_path teaching_map_source;
+  let out = Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path in
+  match out.Cabol_backend.Compile.artifacts with
+  | None ->
+      assert_failure
+        ("PROGRAM map: no artifacts; "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+  | Some arts -> (
+      assert_teaching_source_map ~label:"PROGRAM provenance map" ~src_path
+        ~filename:src_path arts;
+      let map_text = Option.get arts.Arts.source_map_v3 in
+      match Smr.decode ~empty_policy:Smr.Require_nonempty map_text with
+      | Error err ->
+          assert_failure ("PROGRAM map decode: " ^ Smr.error_to_string err)
+      | Ok decoded ->
+          let program_mappings =
+            List.filter
+              (fun (m : Smr.named_mapping) -> String.equal m.Smr.name "PROGRAM")
+              decoded.Smr.named_mappings
+          in
+          assert_bool "named PROGRAM mapping present"
+            (program_mappings <> []);
+          List.iter
+            (fun (m : Smr.named_mapping) ->
+              assert_equal
+                ~msg:
+                  (Printf.sprintf
+                     "PROGRAM original_line must be 0 (program decl), got %d \
+                      (purpose minting would be line0=2)"
+                     m.Smr.original_line)
+                0 m.Smr.original_line;
+              assert_bool "PROGRAM must not sit on purpose line (line0=2)"
+                (m.Smr.original_line <> 2))
+            program_mappings)
+
+(* —— Fixed Signer + Validity_datum(deadline) — FC01-shaped composition —— *)
+
+let fixed_signer_datum_deadline_source =
+  {|program FixedSignerDatumDeadline;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.|}
+
+let test_fixed_signer_plus_validity_datum _ =
+  let arts =
+    arts_of ~label:"fixed signer + datum deadline"
+      fixed_signer_datum_deadline_source
+  in
+  (* Portfolio sc() keeps c01_beneficiary_pkh in the datum; the fixed signer
+     is [ben], independent of the datum beneficiary field. *)
+  let fx =
+    Fx.Spending
+      {
+        tx_id = "fixed-ddl";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 1000;
+        lovelace_have = 100;
+        lovelace_need = 0;
+        datum_beneficiary = "c01_beneficiary_pkh";
+      }
+  in
+  let good =
+    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:1000 fx
+  in
+  let bad_signer =
+    Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
+  in
+  let bad_time =
+    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:0 fx
+  in
+  assert_unit ~label:"fixed+datum both legs ok" arts good;
+  assert_fail ~label:"fixed signer leg load-bearing" arts bad_signer;
+  assert_fail ~label:"datum deadline leg load-bearing" arts bad_time;
+  assert_fail ~label:"fixed+datum rejects Minting" arts (minting_ctx ());
+  let dir = Filename.temp_dir "fixed_signer_map_" "" in
+  let src_path = Filename.concat dir "FixedSignerDatumDeadline.pascard" in
+  let uplc = Filename.concat dir "out.uplc" in
+  write_bin src_path fixed_signer_datum_deadline_source;
+  let out = Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path in
+  match out.Cabol_backend.Compile.artifacts with
+  | None -> assert_failure "fixed+datum map: expected artifacts"
+  | Some map_arts ->
+      assert_teaching_source_map ~label:"fixed+datum map" ~src_path
+        ~filename:src_path map_arts;
+      let map_text = Option.get map_arts.Arts.source_map_v3 in
+      match Smr.decode ~empty_policy:Smr.Require_nonempty map_text with
+      | Error err ->
+          assert_failure ("fixed+datum decode: " ^ Smr.error_to_string err)
+      | Ok decoded ->
+          let has_named ~stable ~line0 ~col0 =
+            List.exists
+              (fun (m : Smr.named_mapping) ->
+                (String.equal m.Smr.name stable
+                ||
+                let needle =
+                  let buf = Buffer.create 32 in
+                  String.iter
+                    (fun c -> Printf.bprintf buf "x%02x" (Char.code c))
+                    stable;
+                  Buffer.contents buf
+                in
+                match String.split_on_char '_' m.Smr.name with
+                | "a4g" :: _ :: encoded_site :: _ ->
+                    String.equal encoded_site needle
+                | _ -> false)
+                && m.Smr.original_line = line0
+                && m.Smr.original_column = col0)
+              decoded.Smr.named_mappings
+          in
+          (* L5 SignedBy(ben); L6 StartsAtOrAfter(Datum.deadline) — Ast col 3. *)
+          assert_bool "teaching.signer a4g at fixed SignedBy (L5C3)"
+            (has_named ~stable:"teaching.signer.L5C3" ~line0:4 ~col0:3);
+          assert_bool "datum-deadline at Validity_datum REQUIRE (L6C3)"
+            (has_named ~stable:"datum-deadline" ~line0:5 ~col0:3)
+
 let test_teaching_source_map_filename_and_uplc _ =
   let dir = Filename.temp_dir "purpose_teach_map_" "" in
   let src_path = Filename.concat dir "TeachMap.pascard" in
@@ -1154,6 +1311,39 @@ let test_cli_source_map_atomic_publish _ =
   assert_equal ~msg:"CLI map-dir: uplc sentinel preserved" sentinel_uplc
     (read_bin io_uplc);
   assert_bool "CLI map-dir: map path still a directory" (Sys.is_directory io_map);
+  (* —— Law 6: diagnostic failures keep stdout empty for every stub combo —— *)
+  let bad_src = Filename.concat dir "StartsAfterLiteral.pascard" in
+  write_bin bad_src
+    {|program BadStartsAfter;
+params Context
+begin
+  require Context.Validity.StartsAfter(1);
+  accept
+end.|};
+  let run_fail_silent ~label args =
+    let bad_uplc = Filename.concat dir (label ^ ".uplc") in
+    let bad_map = bad_uplc ^ ".map" in
+    write_bin bad_uplc sentinel_uplc;
+    write_bin bad_map sentinel_map;
+    write_bin stdout_path "STALE-STDOUT\n";
+    write_bin stderr_path "";
+    let status =
+      run_pascard_cli ~cli
+        ~args:("compile" :: bad_src :: "-o" :: bad_uplc :: args)
+        ~stdout_path ~stderr_path
+    in
+    assert_bool (label ^ ": nonzero exit") (status <> 0);
+    assert_equal ~msg:(label ^ ": stdout empty") "" (read_bin stdout_path);
+    assert_equal ~msg:(label ^ ": uplc sentinel") sentinel_uplc
+      (read_bin bad_uplc);
+    assert_equal ~msg:(label ^ ": map sentinel") sentinel_map (read_bin bad_map)
+  in
+  run_fail_silent ~label:"cost-report" [ "--cost-report" ];
+  run_fail_silent ~label:"blueprint" [ "--blueprint" ];
+  run_fail_silent ~label:"cost+blueprint" [ "--cost-report"; "--blueprint" ];
+  run_fail_silent ~label:"source-map" [ "--source-map" ];
+  run_fail_silent ~label:"source-map+cost"
+    [ "--source-map"; "--cost-report" ];
   (* Unique stage/backup temps must not linger after success or rollback. *)
   let leftover_stage_or_bak =
     let contains hay needle =
@@ -1182,12 +1372,16 @@ let suite =
          "minting purpose rejects Spending / accepts Minting"
          >:: test_minting_purpose_not_spending_guard;
          "two validity legs conjunction" >:: test_two_validity_conjunction;
+         "public compile_legs two Validity no find_map"
+         >:: test_public_compile_legs_two_validity_no_find_map;
          "two paid legs conjunction" >:: test_two_paid_conjunction;
          "two message legs conjunction" >:: test_two_message_conjunction;
          "two sha256 legs conjunction" >:: test_two_sha256_conjunction;
          "two authority legs conjunction" >:: test_two_authority_conjunction;
          "mixed signer/validity/paid preserve all"
          >:: test_mixed_legs_preserve_all;
+         "fixed Signer + Validity_datum deadline composition"
+         >:: test_fixed_signer_plus_validity_datum;
          "datum shortcut keeps both legs"
          >:: test_datum_shortcut_keeps_both_legs;
          "unknown Datum signer field is exact E022"
@@ -1204,6 +1398,8 @@ let suite =
          >:: test_nested_case_arm_accept_not_terminal;
          "teaching --source-map uses real filename and validates"
          >:: test_teaching_source_map_filename_and_uplc;
+         "PROGRAM maps to program declaration line0=0 not purpose"
+         >:: test_teaching_program_mapping_at_declaration_not_purpose;
          "source purpose authoritative; API fills omitted only"
          >:: test_source_purpose_authoritative_over_api;
          "atomic publish injected allocation/backup-2/publish-2"

@@ -166,6 +166,7 @@
  (deps
   ../../examples/pascard/v2_const_elements_client.ml
   ../../examples/pascard/v2_set_members_client.ml
+  ../../examples/pascard/v2_teaching_validity_datum_client.ml
   (package cabol))
  (package cabol)
  (action
