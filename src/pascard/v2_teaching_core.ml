@@ -200,8 +200,10 @@ let leg_of_predicate = function
       else Ok (Paid (beneficiary, Z.to_int amount))
   | P.V2_value_paid_to_at_least { span; _ } -> Error (Unsupported span)
   | P.V2_redeemer_message { message; _ } -> Ok (Redeemer_message message)
-  | P.V2_redeemer_sha256 { digest = P.Bytes_lit (digest, _); _ } ->
-      Ok (Redeemer_sha256 digest)
+  | P.V2_redeemer_sha256 { digest = P.Bytes_lit (digest, _); span; _ } -> (
+      match hex_bytes digest with
+      | None -> Error (Unsupported span)
+      | Some _ -> Ok (Redeemer_sha256 digest))
   | P.V2_redeemer_sha256 { digest = P.Bytes_datum _; span; _ } ->
       Error (Unsupported span)
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
@@ -301,29 +303,59 @@ let compile_fragment_legs ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
-  let ( let* ) = Result.bind in
+  let open struct
+    type fold_error =
+      | Unsupported_at of S.span
+      | Frag of F.error
+  end in
   let built =
-    let* scope = F.scope "pascard-teaching" in
-    let* terminal =
-      F.unit_success ~scope ~site:(site_of ~name:"teaching.accept" accept_span)
-    in
-    let* body =
-      List.fold_left
-        (fun acc item ->
-          let* success = acc in
-          wrap_leg ~scope ~context_var:"ctx" item success)
-        (Ok terminal) (List.rev legs)
-    in
-    F.declare_purpose ~purpose:(guard_of_purpose purpose) ~scope
-      ~context_var:"ctx"
-      ~site:(site_of ~name:"teaching.purpose" purpose_span)
-      ~reject:"pascard-teaching: the script does not run for this purpose"
-      ~success:body
+    match F.scope "pascard-teaching" with
+    | Error err -> Error (Frag err)
+    | Ok scope -> (
+        match
+          F.unit_success ~scope
+            ~site:(site_of ~name:"teaching.accept" accept_span)
+        with
+        | Error err -> Error (Frag err)
+        | Ok terminal -> (
+            let body =
+              List.fold_left
+                (fun acc item ->
+                  match acc with
+                  | Error _ as e -> e
+                  | Ok success -> (
+                      match
+                        wrap_leg ~scope ~context_var:"ctx" item success
+                      with
+                      | Ok frag -> Ok frag
+                      | Error err
+                        when String.equal (F.error_code err) unsupported_code ->
+                          Error (Unsupported_at item.span)
+                      | Error err -> Error (Frag err)))
+                (Ok terminal) (List.rev legs)
+            in
+            match body with
+            | Error _ as e -> e
+            | Ok body -> (
+                match
+                  F.declare_purpose ~purpose:(guard_of_purpose purpose) ~scope
+                    ~context_var:"ctx"
+                    ~site:(site_of ~name:"teaching.purpose" purpose_span)
+                    ~reject:
+                      "pascard-teaching: the script does not run for this purpose"
+                    ~success:body
+                with
+                | Error err
+                  when String.equal (F.error_code err) unsupported_code ->
+                    Error (Unsupported_at purpose_span)
+                | Error err -> Error (Frag err)
+                | Ok fragment -> Ok fragment)))
   in
   match built with
-  | Error err when String.equal (F.error_code err) unsupported_code ->
+  | Error (Unsupported_at span) -> unsupported_at span
+  | Error (Frag err) when String.equal (F.error_code err) unsupported_code ->
       unsupported_outcome ()
-  | Error err ->
+  | Error (Frag err) ->
       {
         artifacts = None;
         diagnostics =
@@ -395,10 +427,10 @@ let exact_datum_shortcut_legs = function
       && datum_field_eq "deadline" deadline_field
   | _ -> false
 
-(** Locate the first leg that proves a datum-bearing teaching shape is not a
-    supported shortcut / fixed-signer+deadline composition. Prefer the offending
-    [Validity_datum] (unknown field or duplicate deadline) over a valid leading
-    fixed [Signer]. *)
+(** First combination-breaking leg across both supported datum-bearing shapes:
+    exact [Signer_datum beneficiary; Validity_datum deadline], and zero or more
+    fixed [Signer] plus exactly one [Validity_datum deadline] in any order.
+    Incomplete shapes at EOF cite the last seen require span. *)
 let datum_refusal_span (legs : located_leg list) =
   let fallback =
     match legs with
@@ -410,36 +442,62 @@ let datum_refusal_span (legs : located_leg list) =
           end_pos = { S.offset = 0; line = 1; column = 1 };
         }
   in
-  match
-    List.find_map
-      (function
-        | { leg = Validity_datum field; span }
-          when not (datum_field_eq "deadline" field) ->
-            Some span
-        | _ -> None)
-      legs
-  with
-  | Some span -> span
-  | None -> (
-      let validity_datums =
-        List.filter
-          (fun i -> match i.leg with Validity_datum _ -> true | _ -> false)
-          legs
-      in
-      match validity_datums with
-      | _ :: ({ span; _ } as _extra) :: _ -> span
-      | _ ->
-          let rec first_mismatch expected_index = function
-            | [] -> fallback
-            | { leg = Signer_datum field; _ } :: rest
-              when expected_index = 0 && datum_field_eq "beneficiary" field ->
-                first_mismatch 1 rest
-            | { leg = Validity_datum field; _ } :: rest
-              when expected_index = 1 && datum_field_eq "deadline" field ->
-                (match rest with extra :: _ -> extra.span | [] -> fallback)
-            | { span; _ } :: _ -> span
-          in
-          first_mismatch 0 legs)
+  let open struct
+    type exact_st =
+      | Ex_start
+      | Ex_after_ben
+      | Ex_complete
+      | Ex_dead
+
+    type fixed_st =
+      | Fx_alive of int
+      | Fx_dead
+  end in
+  let step_exact st leg =
+    match st with
+    | Ex_dead -> Ex_dead
+    | Ex_complete -> Ex_dead
+    | Ex_start -> (
+        match leg with
+        | Signer_datum field when datum_field_eq "beneficiary" field ->
+            Ex_after_ben
+        | _ -> Ex_dead)
+    | Ex_after_ben -> (
+        match leg with
+        | Validity_datum field when datum_field_eq "deadline" field ->
+            Ex_complete
+        | _ -> Ex_dead)
+  in
+  let step_fixed st leg =
+    match st with
+    | Fx_dead -> Fx_dead
+    | Fx_alive n -> (
+        match leg with
+        | Signer _ -> Fx_alive n
+        | Validity_datum field when datum_field_eq "deadline" field ->
+            if n = 0 then Fx_alive 1 else Fx_dead
+        | _ -> Fx_dead)
+  in
+  let exact_viable = function Ex_dead -> false | _ -> true in
+  let fixed_viable = function Fx_dead -> false | _ -> true in
+  let exact_complete = function Ex_complete -> true | _ -> false in
+  let fixed_complete = function Fx_alive 1 -> true | _ -> false in
+  let rec scan exact fixed last_span = function
+    | [] ->
+        if
+          (exact_viable exact && not (exact_complete exact))
+          || (fixed_viable fixed && not (fixed_complete fixed))
+        then last_span
+        else fallback
+    | { leg; span } :: rest ->
+        let exact' = step_exact exact leg in
+        let fixed' = step_fixed fixed leg in
+        let before = exact_viable exact || fixed_viable fixed in
+        let after = exact_viable exact' || fixed_viable fixed' in
+        if before && not after then span
+        else scan exact' fixed' span rest
+  in
+  scan Ex_start (Fx_alive 0) fallback legs
 
 (** Shape check for fixed-signer + datum-deadline composition: exactly one
     [Validity_datum deadline], zero or more fixed [Signer] legs, nothing else.
