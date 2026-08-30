@@ -1,13 +1,23 @@
-# Legacy AdaBasic PROGRAM archive (non-build)
+# Legacy AdaBasic archive (non-build)
 
 These files use the **retired** ABAS-0 `PROGRAM` line surface (host-fold teaching,
 residual SC sugar, MAP/TX_OUTPUTS stand-ins, the historically optional
 `END IF`, etc.). They are kept for historical audit only. The archived source
 now includes `END IF`; current parsers reject the omitted form.
 
-They are **not** compiled by `make examples-adabasic` and are **not** reachable
-from the public `adabasic` CLI after surface retirement (2026-08-27). Use
-canonical `CONTRACT … END CONTRACT` in the parent directory, or
-`adabasic compile-contract` / `adabasic contract compile` for family FC ports.
+Two strata live here; neither is compiled by `make examples-adabasic`:
+
+1. **Retired PROGRAM surface** — ABAS-0 line programs (host-fold teaching,
+   residual SC sugar, MAP/TX_OUTPUTS stand-ins). Unreachable from the public
+   `adabasic` CLI after surface retirement (2026-08-27).
+2. **Historical CONTRACT name-route fixtures** — `shared_paid_to.abas` and
+   `shared_signer_count.abas`. Bodies are ACCEPT-only and do **not** enforce
+   the policies their filenames suggest. They are check-only/historical
+   inventory, pending a general paid-to / signer-count structural lowerer.
+
+Use canonical `CONTRACT … END CONTRACT` product examples in the parent
+directory (`always_accept.abas`, `shared_signer.abas`,
+`shared_valid_from.abas`), or `adabasic compile-contract` /
+`adabasic contract compile` for family FC ports.
 
 See `lode/language-family/SURFACE-RETIREMENT-POLICY.md`.

@@ -432,6 +432,83 @@ END CONTRACT
         (includes d.message "ABAS-CTX-CORE");
       assert_bool "malformed CONTEXT: has primary" (Option.is_some d.primary)
 
+(* —— Shared product examples: body-owned policies (WO step 7) —— *)
+
+let examples_adabasic_dir =
+  let rel = "examples/adabasic" in
+  let from_cwd = Filename.concat (Sys.getcwd ()) rel in
+  if Sys.file_exists from_cwd then from_cwd
+  else
+    Filename.concat
+      (Filename.dirname Sys.argv.(0))
+      (Filename.concat "../../../../" rel)
+
+let example_abas name = Filename.concat examples_adabasic_dir (name ^ ".abas")
+
+let compile_example_file name =
+  let path = example_abas name in
+  assert_bool (path ^ " exists") (Sys.file_exists path);
+  let source = read_file path in
+  let out = compile_cli ~filename:path source in
+  match out.Compile.artifacts with
+  | Some arts -> arts
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s must compile: %s" name
+           (String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics)))
+
+let test_shared_product_layout _ =
+  List.iter
+    (fun name ->
+      assert_bool
+        (Printf.sprintf "product example %s.abas present" name)
+        (Sys.file_exists (example_abas name)))
+    [ "always_accept"; "shared_signer"; "shared_valid_from" ];
+  List.iter
+    (fun name ->
+      assert_bool
+        (Printf.sprintf "%s.abas must not remain a product example" name)
+        (not (Sys.file_exists (example_abas name)));
+      let legacy =
+        Filename.concat examples_adabasic_dir
+          (Filename.concat "legacy" (name ^ ".abas"))
+      in
+      assert_bool
+        (Printf.sprintf "%s archived under legacy/" name)
+        (Sys.file_exists legacy))
+    [ "shared_paid_to"; "shared_signer_count" ]
+
+let test_always_accept_purpose_gate _ =
+  let arts = compile_example_file "always_accept" in
+  assert_bool "always-accept accepts Spending"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (spending_ctx ())));
+  assert_bool "always-accept rejects Minting"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts (minting_ctx ())))
+
+let test_shared_signer_enforces_literal _ =
+  let arts = compile_example_file "shared_signer" in
+  assert_bool "shared_signer accepts teaching keyhash"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (spending_ctx ())));
+  assert_bool "shared_signer rejects other keyhash"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx ~signatories:[ decode_hex other_signer_hex ] ())))
+
+let test_shared_valid_from_enforces_deadline _ =
+  let arts = compile_example_file "shared_valid_from" in
+  assert_bool "shared_valid_from accepts at deadline"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx ~lower:1000 ())));
+  assert_bool "shared_valid_from rejects below deadline"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx ~lower:999 ())))
+
 let suite =
   "ox-source-truth-p0"
   >::: [
@@ -453,6 +530,14 @@ let suite =
          "mixed-CONTEXT ownership is final" >:: test_mixed_context_final;
          "malformed CONTEXT is owned lowering"
          >:: test_malformed_context_owned_lowering;
+         "shared product layout is source-truthful"
+         >:: test_shared_product_layout;
+         "always_accept purpose-gates"
+         >:: test_always_accept_purpose_gate;
+         "shared_signer enforces teaching keyhash"
+         >:: test_shared_signer_enforces_literal;
+         "shared_valid_from enforces deadline"
+         >:: test_shared_valid_from_enforces_deadline;
        ]
 
 let () = run_test_tt_main suite

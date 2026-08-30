@@ -1,4 +1,4 @@
-CONTRACT SharedSignerCount
+CONTRACT SharedAlwaysAccept
 TARGET Cardano.PlutusV3
 VALIDATOR Main SPENDING
 ACCEPT

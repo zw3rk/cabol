@@ -36,8 +36,10 @@
   (setenv ADABASIC_A2_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv ADABASIC_A2_SAMPLE
     %{dep:../../examples/adabasic/fixtures/structured_property_gate.abas}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+    (setenv ADABASIC_A2_SHARED_SIGNER
+      %{dep:../../examples/adabasic/shared_signer.abas}
+      (setenv OUNIT_RUNNER sequential
+       (run %{test})))))))
 
 (test
  (name test_a4g_fc05_residual)
@@ -334,7 +336,13 @@
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
    digestif str ounit2)
  (deps
-  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas)
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+  ../../examples/adabasic/always_accept.abas
+  ../../examples/adabasic/shared_signer.abas
+  ../../examples/adabasic/shared_valid_from.abas
+  ../../examples/adabasic/legacy/shared_paid_to.abas
+  ../../examples/adabasic/legacy/shared_signer_count.abas)
+
  (action
   (setenv ADABASIC_FC05_PORT
     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}

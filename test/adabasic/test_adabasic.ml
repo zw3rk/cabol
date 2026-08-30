@@ -5852,7 +5852,7 @@ let nb_w1_examples_dir =
     must exist on disk and round-trip through [Surface.parse_program] +
     [Basic_ir.compile_program]. Sorted for stable test output. *)
 let nb_w1_required_samples =
-  [ "shared_signer"; "shared_signer_count"; "shared_valid_from" ]
+  [ "always_accept"; "shared_signer"; "shared_valid_from" ]
 
 let nb_w1_sample_path name = Filename.concat nb_w1_examples_dir (name ^ ".abas")
 
@@ -5876,9 +5876,9 @@ let nb_w1_compile name =
       Error (Printf.sprintf "no artifacts; diags=[%s]" diags)
   | Some arts -> Ok arts.uplc_text
 
-(** DEF-021: examples/adabasic/ ships at least the three required samples
-    (hello_gate, map_sum, sc_outputs_sum) plus a README. Guards against an
-    accidental deletion or rename of a fixture. *)
+(** DEF-021: examples/adabasic/ ships the three body-owned product samples
+    (always_accept, shared_signer, shared_valid_from) plus a README.
+    Guards against accidental deletion or rename of a fixture. *)
 let test_nb_w1_examples_present _ =
   assert_bool "examples/adabasic/ directory exists"
     (Sys.is_directory nb_w1_examples_dir);
