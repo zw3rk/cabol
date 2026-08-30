@@ -72,6 +72,7 @@ printf '%s\n' \
   '  ignore D2.execute;' \
   '  ignore D2.Run.observations;' \
   '  ignore D2.Run.release;' \
+  '  ignore D2.Run.snapshot;' \
   '  ignore D2.Run.consume;' \
   '  ignore D2.Observation.entry;' \
   '  ignore D2.Observation.status;' \

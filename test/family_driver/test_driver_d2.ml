@@ -161,6 +161,7 @@ let descriptor_count () = Array.length (Sys.readdir "/dev/fd")
 
 let test_public_surface_exists _ =
   ignore Cabol_family_driver.Driver_d2.execute;
+  ignore Cabol_family_driver.Driver_d2.Run.snapshot;
   ignore Cabol_family_driver.Driver_d2.Run.consume;
   ignore Cabol_family_driver.Driver_d2.Snapshot.observations;
   ignore Cabol_family_driver.Driver_d2.Snapshot.Output.sha256;
@@ -273,6 +274,50 @@ let test_consume_snapshots_outputs_and_releases _ = with_temp @@ fun root ->
     (D2.Run.release run);
   assert_error_at "run-already-released" "artifact-root"
     (D2.Run.consume run)
+
+let test_snapshot_is_non_consuming_and_defensive _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let artifact_root = D1.artifact_root plan in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let first = D2.Run.snapshot run |> get_ok in
+  assert_bool "snapshot retained the private root" (Sys.file_exists artifact_root);
+  let first_output =
+    only_snapshot_observation first |> D2.Snapshot.Observation.outputs
+    |> fun values -> values.(0)
+  in
+  let copied = Option.get (D2.Snapshot.Output.bytes first_output) in
+  Bytes.set copied 0 'X';
+  assert_equal (Some "(program 1.1.0 (con unit))\n")
+    (Option.map Bytes.to_string (D2.Snapshot.Output.bytes first_output));
+  let second = D2.Run.snapshot run |> get_ok in
+  let second_output =
+    only_snapshot_observation second |> D2.Snapshot.Observation.outputs
+    |> fun values -> values.(0)
+  in
+  assert_equal (Some "(program 1.1.0 (con unit))\n")
+    (Option.map Bytes.to_string (D2.Snapshot.Output.bytes second_output));
+  ignore (D2.Run.consume run |> get_ok);
+  assert_bool "consume removed the private root"
+    (not (Sys.file_exists artifact_root));
+  assert_error_at "run-already-released" "artifact-root" (D2.Run.snapshot run)
+
+let test_consume_detects_mutation_after_public_snapshot _ =
+  with_temp @@ fun root ->
+  let fixture = fixture root in
+  let plan = prepare fixture ["case.pascard", "success"] in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  ignore (D2.Run.snapshot run |> get_ok);
+  let output =
+    only_observation run |> D2.Observation.outputs |> fun values -> values.(0)
+  in
+  ignore (Unix.select [] [] [] 0.01);
+  write (D2.Output.path output)
+    (String.make (String.length "(program 1.1.0 (con unit))\n") 'z');
+  assert_error_at "output-changed-before-release" "artifact-root"
+    (D2.Run.consume run);
+  assert_bool "changed output remains for inspection"
+    (Sys.file_exists (D1.artifact_root plan))
 
 let test_consume_preserves_missing_output_state _ = with_temp @@ fun root ->
   let fixture = fixture root in
@@ -989,6 +1034,10 @@ let suite =
     "success bytes outputs and release" >:: test_success_bytes_outputs_and_release;
     "consume snapshots and releases"
     >:: test_consume_snapshots_outputs_and_releases;
+    "snapshot is non-consuming and defensive"
+    >:: test_snapshot_is_non_consuming_and_defensive;
+    "consume detects mutation after public snapshot"
+    >:: test_consume_detects_mutation_after_public_snapshot;
     "consume missing output state"
     >:: test_consume_preserves_missing_output_state;
     "consume mixed present missing state"
