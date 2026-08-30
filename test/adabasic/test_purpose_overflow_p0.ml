@@ -481,8 +481,14 @@ let suite =
             "cli-huge-positive-atomic";
           test_cli_overflow_atomic_stdout huge_negative
             "cli-huge-negative-atomic";
+          test_cli_overflow_absent_output min_int_minus_one
+            "cli-min_int-1-absent-output";
           test_cli_overflow_absent_output max_int_plus_one
             "cli-max_int+1-absent-output";
+          test_cli_overflow_absent_output huge_positive
+            "cli-huge-positive-absent-output";
+          test_cli_overflow_absent_output huge_negative
+            "cli-huge-negative-absent-output";
         ]
 
 let () = run_test_tt_main suite
