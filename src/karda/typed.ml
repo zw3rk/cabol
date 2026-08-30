@@ -585,6 +585,7 @@ let check_binding ?(schema = default_schema)
       Ok { source_binding = binding; value }
 
 let check_program ?(schema = default_schema) (program : Syntax.program) =
+  Compile_stage_probe.emit Check;
   let binding_statements =
     List.filter_map
       (fun (statement : Syntax.statement Syntax.located) ->

@@ -247,6 +247,7 @@ let vector_shape_error =
     whenever they were mixed with a leg that ignores unknown lines. *)
 let parse_vector_sc_legs_unguarded (src : string) :
     (vector_sc_legs, string) result =
+  Compile_stage_probe.emit Vector_parse;
   let numbered = vector_noncomment_lines_numbered src in
   let lines = List.map snd numbered in
   let source_has_vector_candidate = has_vector_candidate src in

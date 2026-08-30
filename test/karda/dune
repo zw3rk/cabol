@@ -127,6 +127,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; One-pass route law: private self-test via -linkall + env handshake.
+(test
+ (name test_ox_single_route_linkall)
+ (modules test_ox_single_route_linkall)
+ (libraries cabol.karda)
+ (link_flags (:standard -linkall))
+ (package cabol)
+ (action
+  (setenv CABOL_KARDA_INTERNAL_SINGLE_ROUTE_TEST_STATE pending
+   (run %{test}))))
+
 ; Review-blocker regressions for Constr-case (red then green).
 (test
  (name test_constr_case_review)
