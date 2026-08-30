@@ -123,7 +123,39 @@ These are the reviewer’s punch list for Wave 11+.
 
 ---
 
-## 5. Recommended next ports (post-W10)
+## 5. How to read family evidence
+
+The family levels are internal evidence levels. **L4** is earned only when an
+exact enrolled public route produces route-bound publication facts through
+the D1/D2/D3 and reproducibility gates. L4 is not an external product release.
+It does not imply that two languages share an IR, serialized size, execution
+cost, or general language completeness. The
+[post-L4 dossier](../../lode/critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md)
+defines the current acceptance boundary.
+
+Shared examples and language showcases are discovery and regression inputs.
+Only sources enrolled as family ports can qualify one of the 40 implementation
+routes; compiling a similar shared example cannot substitute for that route.
+
+The frozen invalid-source vocabulary for a future real publication rebuild
+keeps each frontend's native machine codes. No accepted L4 facts currently
+exist. Keeping these codes avoids a breaking rename:
+
+| Language | Sealed invalid-route code vocabulary |
+|----------|--------------------------------------|
+| PasCard | `PASC-P5-E010` |
+| AdaBasic | `ABAS-E-UNSUPPORTED-CHAR` |
+| Karda | `KARD-E0000` |
+| CardaLog | `CLOG-CHECK`, with `CLOG-RESIDUAL-SC` on the residual route |
+
+The family JSON envelope is shared; the language code is not. Wave 2 tracks
+native structured diagnostics and the removal of CardaLog's wrapper-generated
+`CLOG-CHECK`. Do not treat the schema-only diagnostic seam as public CLI
+parity until those executable probes pass.
+
+---
+
+## 6. Recommended next ports (post-W10)
 
 1. Finish real public D1/D2/D3 execution and retained-outcome evidence.
 2. Close route ownership, purpose, bound, and canonical V3 ABI defects.
@@ -133,7 +165,7 @@ These are the reviewer’s punch list for Wave 11+.
 
 ---
 
-## 6. Verification pointers
+## 7. Verification pointers
 
 ```bash
 make test-family-portfolio

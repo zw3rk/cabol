@@ -364,7 +364,7 @@ MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"7bd5c27d4edacfcf1a7e4435049074ed7e354b4c1bb98975aa2c3d693687ec79",
     "examples/family/DEFECTS.md":"88c052888e925c1c3b94e185441b440197f2403f7de5da2b9128d0cd5932e770",
-    "examples/family/EXPOSE.md":"f9ba0e47214b2dfae4f9dd834390c4e5bc83bba3dc30faf6a438489ea336ca94",
+    "examples/family/EXPOSE.md":"ced7000bfc658e286579280584c4bfe24168a262e97f0734160635d8555a1684",
     "examples/family/contracts/FC00-always-accept/SPEC.md":"0b2f736cf0ab3721e40db5e77cda7220f40e2982d2eb06238812a3c7080be797",
     "examples/family/contracts/FC00-always-accept/STATUS.md":"7562de6e4854fd51ce67fb48d724b14258dfbc52f0095050d3409ae31d933c36",
     "examples/family/contracts/FC01-vesting/SPEC.md":"18562665a0e4354227b0670f8b2c8f73a63dea5873d39e8a83f259aaccfeed1f",

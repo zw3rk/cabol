@@ -135,6 +135,12 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   `vesting-refund`. The 40 enrolled routes require 568 observations. R3,
   R4, D3-input, and R5 gates pass with the new roots. Exact retained Data
   bytes, observed tool identity, and actual execution remain open in this row.
+  RED `99cdd8d3` and GREEN `a43ba5f2` additionally require
+  `Route_authority.lookup` plus full `Identity.equal`; exact production
+  authorities drive positive tests, while template/profile-digest, operation,
+  and specialization mismatches fail. A fresh GPT-5.6-sol xhigh re-review
+  approved that repair after R3 17/17, R4 13/13, D3-input 10/10, R5 6/6, and
+  `@install` passed.
 
 - [ ] **FL-W-1-04 — Remove fabricated artifact facts**
   **Owner:** controller
@@ -1028,28 +1034,39 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
 
 ## Wave 5 — Polish / optional
 
-- [ ] **FL-W5-01 — Optional family diagnostic code vocabulary table**
+- [x] **FL-W5-01 — Optional family diagnostic code vocabulary table**
   **Owner:** controller
   **Finding:** FL-L01
   **Work:** Document closed per-language invalid-route codes in FAMILY docs,
   or harmonize to one family-wide code with language_id field (breaking).
   **Verify:** docs or tests pin vocabulary.
   **Breaks:** only if codes are unified.
+  **Closure evidence (2026-08-30):** `EXPOSE.md` preserves the four native
+  invalid-source code vocabularies instead of performing a breaking rename.
+  It also identifies `CLOG-CHECK` as wrapper-generated debt under Wave 2 and
+  distinguishes the schema seam from executable CLI parity.
 
-- [ ] **FL-W5-02 — EXPOSE “how to read L4” section**
+- [x] **FL-W5-02 — EXPOSE “how to read L4” section**
   **Owner:** controller
   **Work:** Short section: L4 is an internal evidence level earned only from
   exact route-bound publication facts; it is not an external product release
   and does not imply equal serialized size, ExUnits, or IR. Point here.
   **Verify:** EXPOSE links this dossier.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** the expose defines L4 as internal,
+  exact-route-bound D1/D2/D3 publication evidence and states that it is not a
+  release, equal IR/size/ExUnits claim, or general language-completeness claim.
+  It links this checklist as the acceptance authority.
 
-- [ ] **FL-W5-03 — Shared-example vs family-port disclaimer**
+- [x] **FL-W5-03 — Shared-example vs family-port disclaimer**
   **Owner:** controller
   **Finding:** FL-L03
   **Work:** One sentence in PORTFOLIO or EXPOSE.
   **Verify:** present.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** `EXPOSE.md` now states that shared
+  examples and showcases are discovery/regression inputs and cannot
+  substitute for one of the 40 enrolled family routes.
 
 - [~] **FL-W5-04 — Remove forbidden trailer from baseline history**
   **Owner:** controller, only with explicit user approval
