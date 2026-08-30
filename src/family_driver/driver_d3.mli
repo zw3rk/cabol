@@ -21,9 +21,10 @@ end
     complete 0700 bundle visible. A parent-directory fsync failure after that
     rename returns [Parent_sync_uncertain], not a false failure. The checks
     detect sequential and accidental races; they do not claim exclusion of a
-    continuously hostile same-UID process. The receipt copies the sealed R2
-    invalid diagnostic. D3 does not parse command output or claim that the D2
-    invalid route emitted that diagnostic. *)
+    continuously hostile same-UID process. For the invalid route, D3 requires
+    empty stdout and one LF-terminated [cabol.family.diagnostic/v1] JSON line
+    on stderr. It verifies that line's code and span against the sealed R2
+    diagnostic before publication. *)
 val publish :
   destination_parent:string ->
   destination_leaf:string ->
