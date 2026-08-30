@@ -608,6 +608,16 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   corrections and approval-gated existing-test changes are recorded in
   `m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`. Do not integrate the candidate until
   a second cleared review approves it.
+  **Karda candidate review 2026-08-30:** cleared GPT-5.6-sol xhigh review
+  rejects `7ab1c1030` despite green focused gates. The common installed path
+  still parses, checks, classifies, or lowers one source repeatedly across
+  `Surface`, `Semantic_specialization`, FC01/FC05 live lowerers, and the CLI.
+  Two-file publication can replace the map and then fail to publish UPLC,
+  leaving a mixed generation. Commit `a21d12b9e` also crossed the explicitly
+  frozen OX-I05 source-map boundary. The blocking repair and retained tests
+  are recorded in `m8/WO-OX-KARDA-SOURCE-TRUTH-P0.md`. The six audit goldens
+  and the stale controller native-identity fixture remain approval-gated; do
+  not integrate this candidate until a fresh cleared review approves it.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic
