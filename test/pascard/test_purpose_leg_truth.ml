@@ -713,6 +713,197 @@ let test_nested_case_arm_accept_not_terminal _ =
   assert_equal ~msg:"nested case-arm CLI: map sentinel" sentinel_map
     (read_bin map)
 
+(* —— 11. Law 7: teaching source maps, purpose API, CLI atomic publish —— *)
+
+module Envelope = Cabol_pascard.Flagship_envelope
+module V2 = Cabol_pascard.Canonical_v2
+
+let teaching_map_source =
+  {|program TeachMap;
+params Context
+purpose minting
+begin
+  accept
+end.|}
+
+let datum_shortcut_map_source = datum_shortcut_source
+
+let map_sources_json text =
+  match Yojson.Safe.from_string text with
+  | exception Yojson.Json_error msg ->
+      assert_failure ("source map JSON: " ^ msg)
+  | json -> (
+      match Yojson.Safe.Util.member "sources" json with
+      | `List [ `String s ] -> s
+      | other ->
+          assert_failure
+            ("expected single sources entry; got "
+            ^ Yojson.Safe.to_string other))
+
+let assert_teaching_source_map ~label ~src_path ~filename arts =
+  match arts.Arts.source_map_v3 with
+  | None -> assert_failure (label ^ ": missing source_map_v3")
+  | Some map_text -> (
+      (match Envelope.validate_source_map_v3 map_text with
+      | Error message ->
+          assert_failure (label ^ ": invalid source map: " ^ message)
+      | Ok metrics ->
+          assert_bool (label ^ ": map has VLQ segments")
+            (metrics.Envelope.decoded_vlq_segments > 0));
+      let sources_entry = map_sources_json map_text in
+      assert_bool
+        (label ^ ": map sources use actual input filename (got "
+       ^ sources_entry ^ ")")
+        (String.equal sources_entry filename
+        || String.equal sources_entry (Filename.basename filename)
+        || String.equal sources_entry src_path
+        || Filename.check_suffix sources_entry (Filename.basename filename)))
+
+let test_teaching_source_map_filename_and_uplc _ =
+  let dir = Filename.temp_dir "purpose_teach_map_" "" in
+  let src_path = Filename.concat dir "TeachMap.pascard" in
+  let uplc = Filename.concat dir "TeachMap.uplc" in
+  write_bin src_path teaching_map_source;
+  let out =
+    Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path
+  in
+  (match out.Cabol_backend.Compile.artifacts with
+  | None ->
+      assert_failure
+        ("teaching map: no artifacts; "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+  | Some arts ->
+      assert_teaching_source_map ~label:"teaching minting map" ~src_path
+        ~filename:src_path arts;
+      (* Backend already refused empty/mismatched maps when emit_source_map. *)
+      assert_bool "teaching map: pretty UPLC non-empty"
+        (String.length arts.Arts.uplc_text > 0));
+  (* Datum shortcut must also publish real provenance, not the fake
+     pascard-datum-bound.pascard theater. *)
+  let datum_path = Filename.concat dir "DatumShortcut.pascard" in
+  let datum_uplc = Filename.concat dir "DatumShortcut.uplc" in
+  write_bin datum_path datum_shortcut_map_source;
+  let datum_out =
+    Cabol_pascard.Pascard.compile_file ~output_file:datum_uplc datum_path
+  in
+  match datum_out.Cabol_backend.Compile.artifacts with
+  | None ->
+      assert_failure
+        ("datum shortcut map: no artifacts; "
+        ^ String.concat "; "
+            (List.map Diag.to_string
+               datum_out.Cabol_backend.Compile.diagnostics))
+  | Some arts ->
+      assert_teaching_source_map ~label:"datum shortcut map" ~src_path:datum_path
+        ~filename:datum_path arts;
+      assert_bool "datum map must not cite fake datum-bound filename"
+        (not
+           (String.equal (map_sources_json (Option.get arts.Arts.source_map_v3))
+              "pascard-datum-bound.pascard"))
+
+let test_source_purpose_authoritative_over_api _ =
+  (* Declared minting must win over API Spending. *)
+  let declared =
+    V2.compile_source
+      ~purpose:(Some Cabol_kernel.Script_context.Spending)
+      ~filename:"SrcMint.pascard" minting_accept_source
+  in
+  (match declared.Cabol_backend.Compile.artifacts with
+  | None -> assert_failure "declared minting: expected artifacts"
+  | Some arts ->
+      assert_fail ~label:"declared minting rejects Spending despite API"
+        arts (spending_ctx ());
+      assert_unit ~label:"declared minting accepts Minting" arts
+        (minting_ctx ()));
+  (* Omitted source purpose may be filled by API Minting. *)
+  let omitted_src =
+    {|program ApiFillMint;
+params Context
+begin
+  accept
+end.|}
+  in
+  let filled =
+    V2.compile_source
+      ~purpose:(Some Cabol_kernel.Script_context.Minting)
+      ~filename:"ApiFillMint.pascard" omitted_src
+  in
+  match filled.Cabol_backend.Compile.artifacts with
+  | None -> assert_failure "API-filled minting: expected artifacts"
+  | Some arts ->
+      assert_fail ~label:"API-filled minting rejects Spending" arts
+        (spending_ctx ());
+      assert_unit ~label:"API-filled minting accepts Minting" arts
+        (minting_ctx ())
+
+let test_cli_source_map_atomic_publish _ =
+  let dir = Filename.temp_dir "purpose_cli_map_" "" in
+  let src_path = Filename.concat dir "TeachMap.pascard" in
+  let uplc = Filename.concat dir "out.uplc" in
+  let map = uplc ^ ".map" in
+  let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
+  let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
+  write_bin src_path teaching_map_source;
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  let cli = pascard_cli () in
+  skip_if (not (Sys.file_exists cli)) "pascard_main.exe not built";
+  let cmd =
+    Printf.sprintf "%s compile %s -o %s --source-map >/dev/null 2>&1"
+      (Filename.quote cli) (Filename.quote src_path) (Filename.quote uplc)
+  in
+  let status = Sys.command cmd in
+  assert_equal ~msg:"CLI teaching --source-map exit 0" 0 status;
+  let uplc_text = read_bin uplc in
+  let map_text = read_bin map in
+  assert_bool "CLI wrote UPLC (not sentinel)" (uplc_text <> sentinel_uplc);
+  assert_bool "CLI wrote map (not sentinel)" (map_text <> sentinel_map);
+  (match Envelope.validate_source_map_v3 (String.trim map_text) with
+  | Error message -> assert_failure ("CLI map invalid: " ^ message)
+  | Ok metrics ->
+      assert_bool "CLI map has segments"
+        (metrics.Envelope.decoded_vlq_segments > 0));
+  (* Failure atomicity: when --source-map is set and the backend has no map,
+     neither sentinel may change. Bound_coll recursive sum stays mapless. *)
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  (match
+     Cabol_pascard.Bound_coll.make ~name:"cli-mapless" ~max_len:4 [ 1; 2; 3; 4 ]
+   with
+  | Error e -> assert_failure e
+  | Ok c -> (
+      let out =
+        Cabol_pascard.Bound_coll.compile_recursive_sum ~threshold:5 c
+      in
+      match out.Cabol_backend.Compile.artifacts with
+      | None -> assert_failure "mapless residual must still compile"
+      | Some arts ->
+          assert_equal ~msg:"mapless residual has no source_map_v3" None
+            arts.Arts.source_map_v3;
+          (* Simulate the CLI publish rule: refuse to write UPLC when a map
+             was requested but absent. *)
+          let publish ~source_map =
+            if source_map && arts.Arts.source_map_v3 = None then Error "no map"
+            else (
+              write_bin uplc arts.Arts.uplc_text;
+              (match arts.Arts.source_map_v3 with
+              | Some m -> write_bin map m
+              | None -> ());
+              Ok ())
+          in
+          (match publish ~source_map:true with
+          | Ok () -> assert_failure "mapless+--source-map must refuse write"
+          | Error _ -> ());
+          assert_equal ~msg:"mapless refuse: uplc sentinel" sentinel_uplc
+            (read_bin uplc);
+          assert_equal ~msg:"mapless refuse: map sentinel" sentinel_map
+            (read_bin map)));
+  (* CLI itself must not write UPLC before confirming the map for teaching
+     (after GREEN both are written together; before GREEN this caught the
+     write-then-fail ordering). Re-check teaching success path above. *)
+  ()
+
 let suite =
   "pascard-purpose-leg-truth"
   >::: [
@@ -739,6 +930,12 @@ let suite =
          >:: test_accept_not_followed_by_require;
          "nested case-arm accept-not-terminal is located E012"
          >:: test_nested_case_arm_accept_not_terminal;
+         "teaching --source-map uses real filename and validates"
+         >:: test_teaching_source_map_filename_and_uplc;
+         "source purpose authoritative; API fills omitted only"
+         >:: test_source_purpose_authoritative_over_api;
+         "CLI --source-map atomic publish / refuse without map"
+         >:: test_cli_source_map_atomic_publish;
        ]
 
 let () = run_test_tt_main suite

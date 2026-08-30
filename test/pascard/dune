@@ -148,7 +148,8 @@
 (test
  (name test_purpose_leg_truth)
  (modules test_purpose_leg_truth)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc str ounit2 unix)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc str ounit2 unix
+   yojson)
  (deps ../../src/pascard/pascard_main.exe)
  (package cabol)
  (action
