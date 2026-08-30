@@ -201,22 +201,35 @@ let test_honest_accept_rename_and_purpose _ =
 (** Shared-example paths come only from dune:
     1. preferred: [setenv NAME %{dep:exact/path}] on the test stanza, or
     2. fallback: the exact [%{dep:...}] string baked into
-       [Ox_source_truth_paths] at build time.
+       [Ox_source_truth_paths] at build time, resolved as written or
+       beside [Sys.executable_name] (dune places deps next to the test
+       binary).
 
-    Never rediscover examples from [cwd], [Sys.executable_name], or by
-    scanning for filenames. *)
+    Never rediscover examples from [cwd] or by scanning for filenames. *)
+let resolve_baked baked =
+  if Sys.file_exists baked then baked
+  else
+    let beside_exe =
+      Filename.concat (Filename.dirname Sys.executable_name) baked
+    in
+    if Sys.file_exists beside_exe then beside_exe else baked
+
 let require_dep_env ~baked name =
+  let baked = resolve_baked baked in
   match Sys.getenv_opt name with
   | Some path when Sys.file_exists path -> path
   | Some path ->
       assert_failure
         (Printf.sprintf "%s points at missing path: %s" name path)
-  | None when Sys.file_exists baked -> baked
+  | None when Sys.file_exists baked ->
+      (* [dune exec] does not apply the test stanza [setenv]; the baked
+         path is still an exact dune [%{dep:...}] expansion. *)
+      baked
   | None ->
       assert_failure
         (Printf.sprintf
-           "%s must be set by dune via an exact %%{dep:...} path (missing \
-            env and baked path %S)"
+           "%s must be set by dune via an exact %%{dep:...} path (or the \
+            baked %%{dep} path must exist for dune exec): missing %s"
            name baked)
 
 let fc05_port () =
@@ -510,8 +523,9 @@ END CONTRACT
       assert_bool "malformed CONTEXT: has primary" (Option.is_some d.primary)
 
 (* —— Shared product examples: body-owned policies (WO step 7) ——
-   Paths come only from dune %{dep:...} environment variables — never from
-   cwd / executable-relative rediscovery. *)
+   Paths come only from dune %{dep:...} env or the baked %{dep} string
+   resolved beside [Sys.executable_name] — never from cwd or filename
+   rediscovery. *)
 
 let always_accept_path () =
   require_dep_env ~baked:Ox_source_truth_paths.always_accept
