@@ -350,6 +350,16 @@
    (run %{test}))))
 
 (test
+ (name test_generic_atomic_publish_p0)
+ (modules test_generic_atomic_publish_p0)
+ (libraries unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_GENERIC_ATOMIC_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
