@@ -127,6 +127,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Final-review: refusal boundary + CLI honesty Z-safety.
+(test
+ (name test_karda_cli_honesty)
+ (modules test_karda_cli_honesty)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; One-pass route law: private self-test via -linkall + env handshake.
 (test
  (name test_ox_single_route_linkall)
