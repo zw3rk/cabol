@@ -366,9 +366,9 @@ MANUAL_HASHES = {
     "examples/family/DEFECTS.md":"88c052888e925c1c3b94e185441b440197f2403f7de5da2b9128d0cd5932e770",
     "examples/family/EXPOSE.md":"f9ba0e47214b2dfae4f9dd834390c4e5bc83bba3dc30faf6a438489ea336ca94",
     "examples/family/contracts/FC00-always-accept/SPEC.md":"0b2f736cf0ab3721e40db5e77cda7220f40e2982d2eb06238812a3c7080be797",
-    "examples/family/contracts/FC00-always-accept/STATUS.md":"baa68403aa3a7980b758f7700f2aad68e9b753983d2a17a18c6bf64e31a6ce74",
+    "examples/family/contracts/FC00-always-accept/STATUS.md":"7562de6e4854fd51ce67fb48d724b14258dfbc52f0095050d3409ae31d933c36",
     "examples/family/contracts/FC01-vesting/SPEC.md":"18562665a0e4354227b0670f8b2c8f73a63dea5873d39e8a83f259aaccfeed1f",
-    "examples/family/contracts/FC01-vesting/STATUS.md":"5b8455722aa36e5ac371da029175dd76fe0080e9f63ff493efda964d4049e0da",
+    "examples/family/contracts/FC01-vesting/STATUS.md":"e13f4b86638399c5ea8e15ccd41835e7f3d687f34024fbace2d16987b31e35d0",
     "examples/family/contracts/FC02-hello-owner/SPEC.md":"1bac6bfbc4fccf9adae6108dd3518ed52f20bee198c2bee16eac19e2766d8414",
     "examples/family/contracts/FC02-hello-owner/STATUS.md":"e6bd70ed6059643dd16c459f3cdcec944b0999190442a46b0898d4bd52eaab6a",
     "examples/family/contracts/FC03-multisig-threshold/SPEC.md":"b8c5a27d2df1f6c1188d885dab5ea7e8a86d2a661d8494b5887907cabd642904",
@@ -376,11 +376,11 @@ MANUAL_HASHES = {
     "examples/family/contracts/FC04-nft-mint-one-shot/SPEC.md":"763ff9c0331253c371cc7fb157e836ff1cfe68cfeee35673ab2958a404dfbfd5",
     "examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md":"9e7c6a5ee4cfff1ab1c3ea59a809fe4c2e04d98065bd939bbe0e686b5ad7d077",
     "examples/family/contracts/FC05-vault-claim-cancel/SPEC.md":"df0c0c5e165be2f024b991429f0a798bb57f7aa3d5a049f800aa43904c85792d",
-    "examples/family/contracts/FC05-vault-claim-cancel/STATUS.md":"d08b8938d77fac05e4b36d385e6e868d1a14fad3a059c8d75816071f717a5c22",
+    "examples/family/contracts/FC05-vault-claim-cancel/STATUS.md":"6ea78f45361dd46c8751bffdb7eaa00d4446c69c6636301b5f791dbb21adfcfd",
     "examples/family/contracts/FC06-htlc-hashlock/SPEC.md":"993c1484dd135a41aa0cb5b593edb695e280a33ad83551c8969fc2f40ca6353c",
     "examples/family/contracts/FC06-htlc-hashlock/STATUS.md":"eabddfdb3c4a888ad3cde715234af53b843bff1af001a93a63a25c075bba2da2",
     "examples/family/contracts/FC07-gift-simple/SPEC.md":"b2b1bdb7a90e40eb6a5d5c3172243071489aa3b24fa9ef39edd00a33ce5453b4",
-    "examples/family/contracts/FC07-gift-simple/STATUS.md":"07549d697245e47ac9683f4c73521da9679236f571ba12e721d1ab772ba5da61",
+    "examples/family/contracts/FC07-gift-simple/STATUS.md":"28b3a38ac3ccaafb6a8197097acc4c935f7f1b4ad1ffac6a61f33c9f597ed7c3",
 }
 LANG_EXT = {".pascard": "PasCard", ".abas": "AdaBasic", ".karda": "Karda", ".clog": "CardaLog"}
 LANG_DIR = {v: k for k, v in LANG_EXT.items()}

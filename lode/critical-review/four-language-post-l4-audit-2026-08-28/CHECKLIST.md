@@ -706,7 +706,7 @@ generated/manual refresh after the corrected roots and levels settle.
   rather than current public samples. The public-probe audit, mutation
   self-test, and generated-byte-identity gate all pass at `dc3160862`.
 
-- [ ] **FL-W0-06 — Add STATUS notes for known pretty-UPLC shape (interim)**
+- [x] **FL-W0-06 — Add STATUS notes for known pretty-UPLC shape (interim)**
   **Owner:** controller
   **Finding:** FL-M05, FL-H01
   **Work:** Until comparable measurement lands, stamp
@@ -716,6 +716,12 @@ generated/manual refresh after the corrected roots and levels settle.
   ExUnits are not inferred from that number.
   **Verify:** STATUS files cite sizes; manual hashes refreshed if tracked.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** the four affected STATUS files now cite
+  current `cell_evidence.json` pretty-text lengths for Karda FC00,
+  FC01-refund, FC05-cancel, and FC07; CardaLog FC07; and PasCard FC05 claim,
+  each beside the AdaBasic reference. Every note states that pretty text does
+  not imply Flat/double-CBOR size or ExUnits. All four manual hashes are
+  refreshed and `--check-generated` passes.
 
 ---
 
