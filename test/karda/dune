@@ -49,6 +49,17 @@
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
 
+; OX source-truth P0: specialization must not bake datum-read operands.
+(test
+ (name test_ox_source_truth_p0)
+ (modules test_ox_source_truth_p0)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Review-blocker regressions for Constr-case (red then green).
 (test
  (name test_constr_case_review)
