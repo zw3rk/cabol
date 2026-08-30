@@ -1111,6 +1111,59 @@ let test_fixed_signer_duplicate_validity_e022_at_extra _ =
     ~label:"fixed Signer + duplicate Datum.deadline"
     ~line:7 ~col_start:3 ~col_end:60 fixed_signer_duplicate_validity_source
 
+(* —— General E022 ownership: first combination-breaking leg, not the valid Signer —— *)
+
+let fixed_signer_deadline_then_paid_source =
+  {|program FixedSignerDeadlinePaid;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  require Context.Tx.ValuePaidToAtLeast(ben, 40);
+  accept
+end.|}
+
+(* L7 Paid REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
+let test_fixed_signer_deadline_paid_e022_at_paid _ =
+  assert_exact_unsupported
+    ~label:"fixed Signer+deadline then Paid"
+    ~line:7 ~col_start:3 ~col_end:50 fixed_signer_deadline_then_paid_source
+
+let fixed_signer_then_signer_datum_deadline_source =
+  {|program FixedSignerPlusSignerDatum;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.|}
+
+(* L6 conflicting Signer_datum REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
+let test_fixed_signer_then_signer_datum_e022_at_signer_datum _ =
+  assert_exact_unsupported
+    ~label:"fixed Signer then Signer_datum+deadline"
+    ~line:6 ~col_start:3 ~col_end:50 fixed_signer_then_signer_datum_deadline_source
+
+(* Unlowerable Redeemer.Sha256 digest must keep a located E022 on the REQUIRE.
+   Odd-length hex fails hex_bytes inside wrap_leg; that must not become a
+   primary-less unsupported_outcome. *)
+let bad_redeemer_sha256_source =
+  {|program BadSha256;
+params Context
+purpose spending
+begin
+  require Context.Redeemer.Sha256("x");
+  accept
+end.|}
+
+(* L5 Sha256 REQUIRE: len=39 → columns 3..39 inclusive, exclusive end 40. *)
+let test_bad_redeemer_sha256_e022_at_require _ =
+  assert_exact_unsupported ~label:"Redeemer.Sha256 odd hex"
+    ~line:5 ~col_start:3 ~col_end:40 bad_redeemer_sha256_source
+
 let test_teaching_source_map_filename_and_uplc _ =
   let dir = Filename.temp_dir "purpose_teach_map_" "" in
   let src_path = Filename.concat dir "TeachMap.pascard" in
@@ -1563,6 +1616,12 @@ let suite =
          >:: test_fixed_signer_unknown_validity_e022_at_datum;
          "fixed Signer + duplicate Validity_datum E022 at extra REQUIRE"
          >:: test_fixed_signer_duplicate_validity_e022_at_extra;
+         "fixed Signer+deadline then Paid E022 at Paid REQUIRE"
+         >:: test_fixed_signer_deadline_paid_e022_at_paid;
+         "fixed Signer then Signer_datum E022 at Signer_datum REQUIRE"
+         >:: test_fixed_signer_then_signer_datum_e022_at_signer_datum;
+         "Redeemer.Sha256 odd hex E022 at REQUIRE with primary"
+         >:: test_bad_redeemer_sha256_e022_at_require;
          "datum shortcut keeps both legs"
          >:: test_datum_shortcut_keeps_both_legs;
          "unknown Datum signer field is exact E022"
