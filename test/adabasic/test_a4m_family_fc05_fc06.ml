@@ -136,6 +136,71 @@ let arts_of label path =
         (a.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
       a
 
+module F05 = Cabol_adabasic.Basic_fc05_residual
+module F06 = Cabol_adabasic.Basic_fc06_residual
+
+let key name =
+  let bytes = Bytes.make 28 '\000' in
+  Bytes.blit_string name 0 bytes 0 (min (String.length name) 28);
+  bytes
+
+let hex_of_bytes bytes =
+  let buf = Buffer.create (Bytes.length bytes * 2) in
+  Bytes.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buf
+
+let outcome_arts label = function
+  | Ok compiled ->
+      let out = F05.compile_outcome compiled in
+      (match out.Compile.artifacts with
+       | Some a ->
+           assert_bool (label ^ ": residual mode")
+             (a.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
+           a
+       | None ->
+           assert_failure
+             (Printf.sprintf "%s: residual compile produced no artifacts: %s" label
+                (String.concat "; "
+                   (List.map Diagnostic.to_string out.diagnostics))))
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: residual compile failed: %s" label
+           (F05.error_to_string err))
+
+let arts_of_claim_stem path =
+  outcome_arts "FC05 claim stem"
+    (F05.compile_claim_source ~filename:path ~source:(read_file path)
+       ~beneficiary:(key "ben") ~deadline:(Z.of_int 1000) ~minimum:(Z.of_int 40))
+
+let arts_of_cancel_stem path =
+  outcome_arts "FC05 cancel stem"
+    (F05.compile_cancel_source ~filename:path ~source:(read_file path)
+       ~custodian:(key "cust"))
+
+let arts_of_refund_stem path =
+  match
+    F06.compile_refund_source ~filename:path ~source:(read_file path)
+      ~seller:(key "seller") ~deadline:(Z.of_int 1000)
+  with
+  | Ok compiled ->
+      let out = F06.compile_outcome compiled in
+      (match out.Compile.artifacts with
+       | Some a ->
+           assert_bool "FC06 refund stem: residual mode"
+             (a.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
+           a
+       | None ->
+           assert_failure
+             (Printf.sprintf "FC06 refund stem: no artifacts: %s"
+                (String.concat "; "
+                   (List.map Diagnostic.to_string out.diagnostics))))
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "FC06 refund stem: %s" (F06.error_to_string err))
+
+
 let accepts label arts ctx =
   assert_bool
     (Printf.sprintf "%s: expected accept, got %s" label
@@ -153,35 +218,39 @@ let rejects label arts ctx =
        (Eval_reference.evaluate_validator_with_data arts ctx))
 
 let test_fc05_cancel _ =
-  let a = arts_of "FC05 cancel stem" fc05_cancel_path in
+  let a = arts_of_cancel_stem fc05_cancel_path in
+  let cust = Bytes.to_string (key "cust") in
+  let ben = Bytes.to_string (key "ben") in
   accepts "cancel/cust" a
-    (sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("x", 1) ]);
+    (sc ~signatories:[ cust ] ~validity_lower:2000 ~output_addrs:[ ("x", 1) ]);
   rejects "cancel/ben" a
-    (sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("x", 1) ]);
+    (sc ~signatories:[ ben ] ~validity_lower:2000 ~output_addrs:[ ("x", 1) ]);
   rejects "cancel/empty" a
     (sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
   rejects "cancel/rewarding" a
     (foreign_purpose
-       (sc ~signatories:[ "cust" ] ~validity_lower:2000
+       (sc ~signatories:[ cust ] ~validity_lower:2000
           ~output_addrs:[ ("x", 1) ]))
 
 let test_fc05_claim _ =
-  let a = arts_of "FC05 claim stem" fc05_claim_path in
+  let a = arts_of_claim_stem fc05_claim_path in
+  let ben = Bytes.to_string (key "ben") in
+  let cust = Bytes.to_string (key "cust") in
   accepts "claim/ben-late-paid" a
-    (sc ~signatories:[ "ben" ] ~validity_lower:2000
-       ~output_addrs:[ ("ben", 50) ]);
+    (sc ~signatories:[ ben ] ~validity_lower:2000
+       ~output_addrs:[ (ben, 50) ]);
   rejects "claim/underpaid" a
-    (sc ~signatories:[ "ben" ] ~validity_lower:2000
-       ~output_addrs:[ ("ben", 5) ]);
+    (sc ~signatories:[ ben ] ~validity_lower:2000
+       ~output_addrs:[ (ben, 5) ]);
   rejects "claim/early" a
-    (sc ~signatories:[ "ben" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ]);
+    (sc ~signatories:[ ben ] ~validity_lower:0 ~output_addrs:[ (ben, 50) ]);
   rejects "claim/unsigned" a
-    (sc ~signatories:[ "cust" ] ~validity_lower:2000
-       ~output_addrs:[ ("ben", 50) ]);
+    (sc ~signatories:[ cust ] ~validity_lower:2000
+       ~output_addrs:[ (ben, 50) ]);
   rejects "claim/rewarding" a
     (foreign_purpose
-       (sc ~signatories:[ "ben" ] ~validity_lower:2000
-          ~output_addrs:[ ("ben", 50) ]))
+       (sc ~signatories:[ ben ] ~validity_lower:2000
+          ~output_addrs:[ (ben, 50) ]))
 
 let test_fc05_combined _ =
   let a = arts_of "FC05 combined port" fc05_port_path in
@@ -278,16 +347,18 @@ let test_fc06_claim _ =
 
 let test_fc06_refund _ =
   (* Support stem only — PARAMETER refund.abas, not the qualifying artifact. *)
-  let a = arts_of "FC06 refund stem" fc06_refund_path in
+  let a = arts_of_refund_stem fc06_refund_path in
+  let seller = Bytes.to_string (key "seller") in
+  let buyer = Bytes.to_string (key "buyer") in
   accepts "refund/seller-late" a
-    (sc ~signatories:[ "seller" ] ~validity_lower:2000 ~output_addrs:[]);
+    (sc ~signatories:[ seller ] ~validity_lower:2000 ~output_addrs:[]);
   rejects "refund/seller-early" a
-    (sc ~signatories:[ "seller" ] ~validity_lower:999 ~output_addrs:[]);
+    (sc ~signatories:[ seller ] ~validity_lower:999 ~output_addrs:[]);
   rejects "refund/wrong-signer" a
-    (sc ~signatories:[ "buyer" ] ~validity_lower:2000 ~output_addrs:[]);
+    (sc ~signatories:[ buyer ] ~validity_lower:2000 ~output_addrs:[]);
   rejects "refund/rewarding" a
     (foreign_purpose
-       (sc ~signatories:[ "seller" ] ~validity_lower:2000 ~output_addrs:[]))
+       (sc ~signatories:[ seller ] ~validity_lower:2000 ~output_addrs:[]))
 
 (* ------------------------------------------------------------------ *)
 (* CLI half: stems keep teaching eval; combined ports check/compile and
@@ -310,6 +381,8 @@ module Cli = struct
 end
 
 let test_cli_family_ports _ =
+  let cust_hex = hex_of_bytes (key "cust") in
+  let ben_hex = hex_of_bytes (key "ben") in
   let cases =
     [ ("check claim stem", [ "check"; fc05_claim_path ], 0);
       ("check cancel stem", [ "check"; fc05_cancel_path ], 0);
@@ -320,19 +393,20 @@ let test_cli_family_ports _ =
        [ "compile"; fc05_port_path; "-o"; "/tmp/a4m-fc05.uplc" ], 0);
       ("compile fc06 port",
        [ "compile"; fc06_port_path; "-o"; "/tmp/a4m-fc06.uplc" ], 0);
-      ("compile refund stem",
-       [ "compile"; fc06_refund_path; "-o"; "/tmp/a4m-fc06r.uplc" ], 0);
-      ("eval cancel cust", [ "eval"; fc05_cancel_path; "--tx-signer"; "cust" ], 0);
-      ("eval cancel ben", [ "eval"; fc05_cancel_path; "--tx-signer"; "ben" ], 2);
-      ("eval refund seller late",
+      (* Refund PARAMETER stem: typed public CLI has no Refund validator —
+         in-process F06 cells cover seller/deadline; generic routes refuse
+         with canonical ABAS-E2401. *)
+      ("compile refund stem refuses generic",
+       [ "compile"; fc06_refund_path; "-o"; "/tmp/a4m-fc06r.uplc" ], 1);
+      ("eval refund stem refuses generic",
        [ "eval"; fc06_refund_path; "--tx-signer"; "seller";
-         "--tx-validity-lower"; "2000" ], 0);
-      ("eval refund seller early",
-       [ "eval"; fc06_refund_path; "--tx-signer"; "seller";
-         "--tx-validity-lower"; "999" ], 2);
-      ("eval refund wrong signer",
-       [ "eval"; fc06_refund_path; "--tx-signer"; "buyer";
-         "--tx-validity-lower"; "2000" ], 2);
+         "--tx-validity-lower"; "2000" ], 1);
+      ("contract eval cancel cust",
+       [ "contract"; "eval"; fc05_cancel_path; "--validator"; "Cancel";
+         "--custodian-hex"; cust_hex; "--tx-signer-hex"; cust_hex ], 0);
+      ("contract eval cancel ben",
+       [ "contract"; "eval"; fc05_cancel_path; "--validator"; "Cancel";
+         "--custodian-hex"; cust_hex; "--tx-signer-hex"; ben_hex ], 2);
       (* Combined FC06 under teaching redeemer/datum cannot open the
          hashlock — fail-closed, not a theater accept. *)
       ("eval fc06 port buyer",
@@ -345,7 +419,11 @@ let test_cli_family_ports _ =
       let status, out, err = Cli.run args in
       assert_bool
         (Printf.sprintf "%s: status=%d out=%S err=%S" label status out err)
-        (status = expected))
+        (status = expected);
+      if expected <> 0 && includes label "refuses generic" then
+        assert_bool
+          (Printf.sprintf "%s: stderr must name ABAS-E2401; err=%S" label err)
+          (includes err "ABAS-E2401"))
     cases
 
 let test_cli_unknown_action_rejected _ =

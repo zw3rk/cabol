@@ -494,7 +494,7 @@ END CONTRACT
       match out.diagnostics with
       | [] -> assert_failure "expected a diagnostic"
       | d :: _ -> (
-          assert_equal ~msg:"public check envelope" "ABAS-CHECK" d.code;
+          assert_equal ~msg:"public lower envelope" "ABAS-LOWER" d.code;
           assert_bool "inner CONTEXT core code in message"
             (includes d.message "ABAS-CTX-CORE");
           assert_bool "message forbids ACCEPT default"
