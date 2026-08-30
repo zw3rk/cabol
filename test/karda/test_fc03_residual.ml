@@ -399,7 +399,7 @@ let test_source_validation_and_bounds _ =
     (F.compile_source ~path:"examples/karda/fc03-huge.karda"
        ~guard_id:"fc03-signers"
        ~maximum:(Z.of_string "999999999999999999999999999999") ~signers:[] source);
-  assert_lower_error "KARD-E2424"
+  assert_lower_error "KARD-E2212"
     (String.concat "\n"
        [ "authorized: [\"alice\"]"; "signed: authorized in tx`signatories";
          "votes: int' signed"; "count: +/ votes";

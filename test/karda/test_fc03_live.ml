@@ -435,7 +435,7 @@ let test_invalid_inputs_and_forged_plan _ctx =
             "count: +/ votes"; "enough: count >= 3";
             "require[\"x\"] enough" ]));
   let huge_threshold = Z.shift_left Z.one 1000 |> Z.to_string in
-  assert_error "KARD-E2424"
+  assert_error "KARD-E2212"
     (Live.lower_source ~path ~guard_id ~maximum
        (String.concat "\n"
           [ "authorized: [\"alice\"; \"bob\"]";
