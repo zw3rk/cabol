@@ -2118,6 +2118,65 @@ let decoded_fragment ?(projection = None) callback =
        ~stable_projection_site:projection ~reject:"malformed context"
        ~body:callback)
 
+let decoded_bounded_signer_fragment () =
+  decoded_fragment (fun context ->
+      let sc = scope () in
+      let unit_success =
+        get
+          (F.unit_success ~scope:sc
+             ~site:(site "3b-bounded-signer-success" 290))
+      in
+      F.signer_present_in_context ~max_signatories:8
+        ~overflow_site:(site "3b-bounded-signer-overflow" 291)
+        ~overflow_reject:"3b too many signers" ~context
+        ~pkh:(Bytes.of_string "ben")
+        ~site:(site "3b-bounded-signer" 292) ~reject:"3b signer missing"
+        ~success:unit_success ())
+
+let test_decoded_context_bounded_signer _ =
+  let fragment = decoded_bounded_signer_fragment () in
+  let arts, _ = assert_artifacts fragment "decoded-bounded-signer.uplc" in
+  let context signatories = context_data ~outputs:[] ~signatories ~lower:0 in
+  assert_success_eval arts
+    (context (data_b "ben" :: List.init 7 (fun _ -> data_b "other")));
+  assert_success_eval arts
+    (context (List.init 7 (fun _ -> data_b "other") @ [ data_b "ben" ]));
+  assert_failure_eval arts
+    (context (data_b "ben" :: List.init 8 (fun _ -> data_b "other")));
+  assert_failure_eval arts
+    (context (List.init 8 (fun _ -> data_b "other") @ [ data_b "ben" ]));
+  (* Cardinality does not change first-match element decoding inside MAX. *)
+  assert_success_eval arts (context [ data_b "ben"; data_i 7 ]);
+  assert_failure_eval arts
+    (context (List.init 8 (fun _ -> data_b "other")));
+  let sc = scope () in
+  let invalid_overflow_site : F.site =
+    { stable_name = "aliased-context-signer";
+      loc = { (loc 293 2) with line_start = 0 } }
+  in
+  let aliased_result =
+    F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc
+      ~context_var:"ctx" ~decoder_use_site:(site "aliased-decoder" 294)
+      ~stable_projection_site:None ~reject:"malformed context"
+      ~body:(fun context ->
+        let done_f =
+          get
+            (F.unit_success ~scope:sc
+               ~site:(site "aliased-context-finish" 295))
+        in
+        F.signer_present_in_context ~max_signatories:8
+          ~overflow_site:invalid_overflow_site
+          ~overflow_reject:"too many transaction signers" ~context
+          ~pkh:(Bytes.of_string "ben")
+          ~site:(site "aliased-context-signer" 293)
+          ~reject:"signer missing" ~success:done_f ())
+  in
+  match aliased_result with
+  | Error error -> assert_equal "A4G-E-SITE" (F.error_code error)
+  | Ok _ ->
+      assert_failure
+        "an invalid aliased in-context overflow location bypassed validation"
+
 let decoded_paid_fragment () =
   decoded_fragment (fun context ->
       let sc = scope () in
@@ -3610,6 +3669,21 @@ let test_datum_bound_signer_with_max _ =
     (List.exists
        (fun (name, _) -> String.equal name "bounded-signer-overflow")
        locs.loc_map);
+  let overflow_loc = loc 87 2 in
+  List.iter
+    (fun name -> assert_equal (Some overflow_loc) (List.assoc_opt name locs.loc_map))
+    (generated_at "bounded-signer-overflow"
+       [ ("signer_overflow_bound_k", 0); ("signer_overflow_bound", 0) ]);
+  let second = get (datum_bound_signer_with_max 8) in
+  let second_arts, second_locs =
+    assert_artifacts second "datum_bound_signer_max.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_artifacts_equal arts second_arts;
   let context signatories =
     vesting_context ~beneficiary:"ben" ~deadline:0 ~signatories
       ~validity_lower:0
@@ -3623,10 +3697,46 @@ let test_datum_bound_signer_with_max _ =
   assert_failure_eval arts
     (context (List.init 8 (fun _ -> "other") @ [ "ben" ]));
   assert_failure_eval arts (context (List.init 8 (fun _ -> "other")));
-  match datum_bound_signer_with_max (-1) with
-  | Error error ->
-      assert_equal "A4G-E-MAX-SIGNATORIES" (F.error_code error)
-  | Ok _ -> assert_failure "a negative signer maximum was accepted"
+  let malformed_after_match =
+    mutate_txinfo_fields
+      (List.mapi (fun index field ->
+           if index = P.TxInfo.signatories then
+             data_list [ data_b "ben"; data_i 7 ]
+           else field))
+      (context [])
+  in
+  assert_success_eval arts malformed_after_match;
+  (match datum_bound_signer_with_max (-1) with
+   | Error error ->
+       assert_equal "A4G-E-MAX-SIGNATORIES" (F.error_code error)
+   | Ok _ -> assert_failure "a negative signer maximum was accepted");
+  let sc = scope () in
+  let invalid_overflow_site : F.site =
+    { stable_name = "aliased-bounded-signer";
+      loc = { (loc 89 2) with line_start = 0 } }
+  in
+  let aliased_site = site "aliased-bounded-signer" 89 in
+  let aliased_result =
+    F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
+      ~element:F.Datum_bytes ~site:(site "aliased-datum" 90)
+      ~reject:"datum beneficiary unreadable"
+      ~body:(fun beneficiary ->
+        let done_f =
+          get
+            (F.unit_success ~scope:sc
+               ~site:(site "aliased-bounded-finish" 91))
+        in
+        F.signer_present_bound_with_max ~max_signatories:8
+          ~overflow_site:invalid_overflow_site
+          ~overflow_reject:"too many transaction signers" ~scope:sc
+          ~context_var:"ctx" ~pkh_var:beneficiary ~site:aliased_site
+          ~reject:"datum beneficiary did not sign" ~success:done_f)
+  in
+  match aliased_result with
+  | Error error -> assert_equal "A4G-E-SITE" (F.error_code error)
+  | Ok _ ->
+      assert_failure
+        "an invalid aliased overflow location bypassed site validation"
 
 (** A literal leg and a bound leg in one program.
 
@@ -4193,6 +4303,22 @@ let signer_only_fragment () =
 let test_signer_present_unbounded_first_match _ =
   let fragment = signer_only_fragment () in
   let arts, locs = assert_artifacts fragment "signer-unbounded.uplc" in
+  let expected_prefix =
+    generated_at "signer-only"
+      [ ("signer_null_k", 0); ("signer_is_nil", 0);
+        ("signer_head_k", 0); ("signer_head", 0); ("signer_unb_k", 0);
+        ("signer_bytes", 0); ("signer_equals_k", 0); ("signer_equal", 0);
+        ("signer_tail_k", 0); ("signer_tail", 0); ("signer_self", 0);
+        ("signer_xs", 0); ("signer_loop", 0); ("signer_data_k", 0);
+        ("signer_data", 0); ("signer_list_k", 0); ("signer_list", 0) ]
+  in
+  let rec take count = function
+    | _ when count <= 0 -> []
+    | [] -> []
+    | head :: rest -> head :: take (count - 1) rest
+  in
+  assert_exact_names expected_prefix
+    (take (List.length expected_prefix) locs.use_site_names);
   List.iter
     (fun name ->
       assert_bool
@@ -5163,6 +5289,8 @@ let suite =
          >:: test_decoded_context_3a_none_projection_collision;
          "decoded context 3A ownership" >:: test_decoded_context_3a_ownership;
          "decoded context 3A determinism" >:: test_decoded_context_3a_determinism;
+         "decoded context signer maximum is cardinality"
+         >:: test_decoded_context_bounded_signer;
          "decoded context 3B paid" >:: test_decoded_context_3b_paid;
          "decoded context 3B count dispatch"
          >:: test_decoded_context_3b_count_dispatch;

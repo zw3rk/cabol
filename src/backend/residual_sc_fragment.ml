@@ -780,6 +780,92 @@ let signer_present_names b site =
       signer_tail_k; signer_tail; signer_self; signer_xs; signer_loop;
       signer_list_k; signer_list }
 
+type signer_cardinality_names = {
+  signer_bound_null_k : string;
+  signer_bound_is_nil : string;
+  signer_bound_tail_k : string;
+  signer_bound_tail : string;
+  signer_bound_self : string;
+  signer_bound_xs : string;
+  signer_bound_loop : string;
+  signer_bound_list_k : string;
+  signer_bound_list : string;
+  signer_bound_counter : remaining_counter_names;
+}
+
+let signer_cardinality_names b membership_site overflow_site =
+  let* signer_bound_null_k =
+    fresh b ~role:"signer_bound_null_k" ~index:0 membership_site
+  in
+  let* signer_bound_is_nil =
+    fresh b ~role:"signer_bound_is_nil" ~index:0 membership_site
+  in
+  let* signer_bound_tail_k =
+    fresh b ~role:"signer_bound_tail_k" ~index:0 membership_site
+  in
+  let* signer_bound_tail =
+    fresh b ~role:"signer_bound_tail" ~index:0 membership_site
+  in
+  let* signer_bound_self =
+    fresh b ~role:"signer_bound_self" ~index:0 membership_site
+  in
+  let* signer_bound_xs =
+    fresh b ~role:"signer_bound_xs" ~index:0 membership_site
+  in
+  let* signer_bound_loop =
+    fresh b ~role:"signer_bound_loop" ~index:0 membership_site
+  in
+  let* signer_bound_list_k =
+    fresh b ~role:"signer_bound_list_k" ~index:0 membership_site
+  in
+  let* signer_bound_list =
+    fresh b ~role:"signer_bound_list" ~index:0 membership_site
+  in
+  let* remaining = fresh b ~role:"signer_remaining" ~index:0 membership_site in
+  let* remaining2 =
+    fresh b ~role:"signer_remaining2" ~index:0 membership_site
+  in
+  let* decrement_k =
+    fresh b ~role:"signer_decrement_k" ~index:0 membership_site
+  in
+  let* bound_k =
+    fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
+  in
+  let* over_bound =
+    fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+  in
+  Ok
+    { signer_bound_null_k; signer_bound_is_nil; signer_bound_tail_k;
+      signer_bound_tail; signer_bound_self; signer_bound_xs;
+      signer_bound_loop; signer_bound_list_k; signer_bound_list;
+      signer_bound_counter =
+        { remaining; remaining2; decrement_k; bound_k; over_bound } }
+
+let signer_cardinality_guard ~sp ~overflow_sp ~overflow_reject
+    ~signatories_data ~on_valid ~bound (names : signer_cardinality_names) =
+  let counter = Some names.signer_bound_counter in
+  let advance =
+    list_walk_advance ~sp ~self:names.signer_bound_self
+      ~xs:names.signer_bound_xs ~tail_k:names.signer_bound_tail_k
+      ~tail:names.signer_bound_tail ~next_args:[] counter
+  in
+  let walk =
+    list_walk_null ~sp ~xs:names.signer_bound_xs
+      ~null_k:names.signer_bound_null_k ~is_nil:names.signer_bound_is_nil
+      ~on_null:on_valid ~on_element:advance
+      ~reject_term:(Cps_builder.error overflow_sp overflow_reject) counter
+  in
+  Cps_builder.letcont sp names.signer_bound_list_k
+    [ names.signer_bound_list ]
+    (Cps_builder.let_ sp names.signer_bound_loop
+       (fix_list_walk ~self:names.signer_bound_self
+          ~xs:names.signer_bound_xs
+          ~remaining:names.signer_bound_counter.remaining walk)
+       (start_list_walk ~sp ~loop:names.signer_bound_loop
+          ~xs_term:(v sp names.signer_bound_list) [] bound))
+    (Cps_builder.prim sp C.PUnListData [ v sp signatories_data ]
+       names.signer_bound_list_k)
+
 (* First-match membership: null → reject; head equals pkh → success; else
    self (tail). Same shape as [Residual_sc_pred.signer_member_core]. *)
 let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
@@ -827,9 +913,34 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
+  (* Preserve the original public evidence order: walk binders, retained
+     TxInfo field, then decoded-list binders.  [to_source_map_locs] exposes
+     this order, so moving the field allocation ahead of the walk would be an
+     installed metadata change even though the generated binder strings and
+     CPS behavior stayed equal. *)
+  let* signer_null_k = fresh b ~role:"signer_null_k" ~index:0 site in
+  let* signer_is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
+  let* signer_head_k = fresh b ~role:"signer_head_k" ~index:0 site in
+  let* signer_head = fresh b ~role:"signer_head" ~index:0 site in
+  let* signer_bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
+  let* signer_head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
+  let* signer_eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
+  let* signer_equal = fresh b ~role:"signer_equal" ~index:0 site in
+  let* signer_tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
+  let* signer_tail = fresh b ~role:"signer_tail" ~index:0 site in
+  let* signer_self = fresh b ~role:"signer_self" ~index:0 site in
+  let* signer_xs = fresh b ~role:"signer_xs" ~index:0 site in
+  let* signer_loop = fresh b ~role:"signer_loop" ~index:0 site in
   let* sig_data_k = fresh b ~role:"signer_data_k" ~index:0 site in
   let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
-  let* names = signer_present_names b site in
+  let* signer_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
+  let* signer_list = fresh b ~role:"signer_list" ~index:0 site in
+  let names =
+    { signer_null_k; signer_is_nil; signer_head_k; signer_head;
+      signer_bytes_k; signer_head_bytes; signer_eq_k; signer_equal;
+      signer_tail_k; signer_tail; signer_self; signer_xs; signer_loop;
+      signer_list_k; signer_list }
+  in
   let* cn = context_names b site in
   let core =
     signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
@@ -861,6 +972,7 @@ let signer_present_bound_with_max_gen ~max_signatories
     validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
       ~label:"max_signatories" ~minimum:0 (Some max_signatories)
   in
+  let* () = validate_site overflow_site in
   let builder_sites : site list =
     if String.equal overflow_site.stable_name site.stable_name then [ site ]
     else [ site; overflow_site ]
@@ -871,48 +983,15 @@ let signer_present_bound_with_max_gen ~max_signatories
   let* sig_data_k = fresh b ~role:"signer_data_k" ~index:0 site in
   let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
   let* membership_names = signer_present_names b site in
-  let* bound_null_k = fresh b ~role:"signer_bound_null_k" ~index:0 site in
-  let* bound_is_nil = fresh b ~role:"signer_bound_is_nil" ~index:0 site in
-  let* bound_tail_k = fresh b ~role:"signer_bound_tail_k" ~index:0 site in
-  let* bound_tail = fresh b ~role:"signer_bound_tail" ~index:0 site in
-  let* bound_self = fresh b ~role:"signer_bound_self" ~index:0 site in
-  let* bound_xs = fresh b ~role:"signer_bound_xs" ~index:0 site in
-  let* bound_loop = fresh b ~role:"signer_bound_loop" ~index:0 site in
-  let* bound_list_k = fresh b ~role:"signer_bound_list_k" ~index:0 site in
-  let* bound_list = fresh b ~role:"signer_bound_list" ~index:0 site in
-  let* remaining = fresh b ~role:"signer_remaining" ~index:0 site in
-  let* remaining2 = fresh b ~role:"signer_remaining2" ~index:0 site in
-  let* decrement_k = fresh b ~role:"signer_decrement_k" ~index:0 site in
-  let* bound_k =
-    fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
-  in
-  let* over_bound =
-    fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
-  in
-  let counter =
-    Some { remaining; remaining2; decrement_k; bound_k; over_bound }
-  in
+  let* cardinality_names = signer_cardinality_names b site overflow_site in
   let membership =
     signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
       ~signatories_data:sig_data membership_names
   in
-  let advance =
-    list_walk_advance ~sp ~self:bound_self ~xs:bound_xs
-      ~tail_k:bound_tail_k ~tail:bound_tail ~next_args:[] counter
-  in
-  let cardinality_walk =
-    list_walk_null ~sp ~xs:bound_xs ~null_k:bound_null_k
-      ~is_nil:bound_is_nil ~on_null:membership ~on_element:advance
-      ~reject_term:(Cps_builder.error overflow_sp overflow_reject) counter
-  in
   let cardinality =
-    Cps_builder.letcont sp bound_list_k [ bound_list ]
-      (Cps_builder.let_ sp bound_loop
-         (fix_list_walk ~self:bound_self ~xs:bound_xs ~remaining
-            cardinality_walk)
-         (start_list_walk ~sp ~loop:bound_loop ~xs_term:(v sp bound_list) []
-            bound))
-      (Cps_builder.prim sp C.PUnListData [ v sp sig_data ] bound_list_k)
+    signer_cardinality_guard ~sp ~overflow_sp ~overflow_reject
+      ~signatories_data:sig_data ~on_valid:membership ~bound
+      cardinality_names
   in
   let* cn = context_names b site in
   let txinfo_validation ~from_var ~body =
@@ -1029,7 +1108,9 @@ let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
   let* () =
     match bound with
     | Walk_unbounded -> Ok ()
-    | Walk_at_most _ -> validate_message "overflow" overflow_reject
+    | Walk_at_most _ ->
+        let* () = validate_site overflow_site in
+        validate_message "overflow" overflow_reject
   in
   let builder_sites =
     match bound with
@@ -1041,74 +1122,25 @@ let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
   in
   let* b = in_context_builder context ~success builder_sites in
   let sp = span membership_site in
-  let* null_k = fresh b ~role:"signer_null_k" ~index:0 membership_site in
-  let* is_nil = fresh b ~role:"signer_is_nil" ~index:0 membership_site in
-  let* head_k = fresh b ~role:"signer_head_k" ~index:0 membership_site in
-  let* head = fresh b ~role:"signer_head" ~index:0 membership_site in
-  let* bytes_k = fresh b ~role:"signer_unb_k" ~index:0 membership_site in
-  let* head_bytes = fresh b ~role:"signer_bytes" ~index:0 membership_site in
-  let* eq_k = fresh b ~role:"signer_equals_k" ~index:0 membership_site in
-  let* equal = fresh b ~role:"signer_equal" ~index:0 membership_site in
-  let* tail_k = fresh b ~role:"signer_tail_k" ~index:0 membership_site in
-  let* tail = fresh b ~role:"signer_tail" ~index:0 membership_site in
-  let* self = fresh b ~role:"signer_self" ~index:0 membership_site in
-  let* xs = fresh b ~role:"signer_xs" ~index:0 membership_site in
-  let* loop = fresh b ~role:"signer_loop" ~index:0 membership_site in
-  let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 membership_site in
-  let* sig_list = fresh b ~role:"signer_list" ~index:0 membership_site in
-  let* counter =
+  let* membership_names = signer_present_names b membership_site in
+  let* cardinality_names =
     match bound with
     | Walk_unbounded -> Ok None
     | Walk_at_most _ ->
-        let* remaining =
-          fresh b ~role:"signer_remaining" ~index:0 membership_site
-        in
-        let* remaining2 =
-          fresh b ~role:"signer_remaining2" ~index:0 membership_site
-        in
-        let* decrement_k =
-          fresh b ~role:"signer_decrement_k" ~index:0 membership_site
-        in
-        let* bound_k =
-          fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
-        in
-        let* over_bound =
-          fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
-        in
-        Ok
-          (Some
-             { remaining; remaining2; decrement_k; bound_k; over_bound })
+        let* names = signer_cardinality_names b membership_site overflow_site in
+        Ok (Some names)
   in
-  let pkh_term = bytes sp pkh in
-  let reject_term = Cps_builder.error sp reject in
-  let overflow_term = Cps_builder.error (span overflow_site) overflow_reject in
-  let miss =
-    list_walk_advance ~sp ~self ~xs ~tail_k ~tail ~next_args:[] counter
-  in
-  let inspect =
-    Cps_builder.letcont sp head_k [ head ]
-      (Cps_builder.letcont sp bytes_k [ head_bytes ]
-         (Cps_builder.letcont sp eq_k [ equal ]
-            (Cps_builder.if_ sp (v sp equal) success.body miss)
-            (Cps_builder.prim sp C.PEqualsByteString
-               [ pkh_term; v sp head_bytes ] eq_k))
-         (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
-      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
-  in
-  let walk =
-    list_walk_null ~sp ~xs ~null_k ~is_nil ~on_null:reject_term
-      ~on_element:inspect ~reject_term:overflow_term counter
-  in
-  let remaining_name =
-    match counter with None -> None | Some r -> Some r.remaining
+  let membership =
+    signer_present_core ~sp ~pkh_term:(bytes sp pkh) ~reject ~success
+      ~signatories_data:context.raw_signatories membership_names
   in
   let body =
-    Cps_builder.letcont sp sig_list_k [ sig_list ]
-      (Cps_builder.let_ sp loop
-         (fix_list_walk ~self ~xs ?remaining:remaining_name walk)
-         (start_list_walk ~sp ~loop ~xs_term:(v sp sig_list) [] bound))
-      (Cps_builder.prim sp C.PUnListData
-         [ v sp context.raw_signatories ] sig_list_k)
+    match cardinality_names with
+    | None -> membership
+    | Some names ->
+        signer_cardinality_guard ~sp ~overflow_sp:(span overflow_site)
+          ~overflow_reject ~signatories_data:context.raw_signatories
+          ~on_valid:membership ~bound names
   in
   Ok (finish ~owner:(Some context.owner) b body)
 

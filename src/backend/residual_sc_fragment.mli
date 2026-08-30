@@ -529,6 +529,10 @@ val with_decoded_context :
   body:(decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
+(** First-match signer membership using an already decoded context.  When
+    [max_signatories] is supplied, the complete list cardinality is checked
+    before membership, so an early match cannot hide an over-bound suffix.
+    The cardinality pass does not decode elements. *)
 val signer_present_in_context :
   ?max_signatories:int ->
   ?overflow_site:site ->
