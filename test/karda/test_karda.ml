@@ -6472,7 +6472,7 @@ let test_k1c_public_fc03_negative_policy _ =
   assert_code "threshold above cardinality" "KARD-E2212" "threshold"
     (source "\"a\"; \"b\"" "3");
   let huge = Z.shift_left Z.one 1000 |> Z.to_string in
-  assert_code "huge threshold" "KARD-E2212" "threshold"
+  assert_code "huge threshold" "KARD-E2424" "threshold"
     (source "\"a\"; \"b\"" huge)
 
 let test_k1c_public_fc03_determinism _ =
