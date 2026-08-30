@@ -7,40 +7,32 @@
     [Cabol_backend.Residual_sc_fragment]:
 
     {v
-    declare_purpose Guard_spending
-      with_datum_field (field i, bytes)      -- beneficiary PubKeyHash
-        with_datum_field (field j, integer)  -- deadline PosixTime
-          validity_starts_at_or_after_bound  -- tx validity ≥ datum deadline
-            signer_present_bound            -- datum beneficiary signed
-              unit_success
+    with_datum_field (field i, bytes)      -- beneficiary PubKeyHash
+      with_datum_field (field j, integer)  -- deadline PosixTime
+        validity_starts_at_or_after_bound  -- tx validity ≥ datum deadline
+          signer_present_bound            -- datum beneficiary signed
+            unit_success
     v}
 
     Datum-field bindings go outermost (ascending field index), legs
     innermost (signer outer of validity), matching the fragment-composition
-    convention the backend test "datum-bound vesting" pins. The Spending
-    purpose gate is an explicit [declare_purpose] site — not metadata. *)
+    convention the backend test "datum-bound vesting" pins. The route
+    carries the S-02 Spending purpose gate via the fragment program itself,
+    so a Minting context fails closed without a datum walk. *)
 
 open Cabol_backend
-
-module F = Residual_sc_fragment
 
 let language_id = "pascard"
 
 (* W5 / PASC-6 freeze stamp (matches examples/pascard/AUDIT-FREEZE.md). *)
 let language_version = "0.1.0-rc1"
 
-type sites = {
-  beneficiary_field : F.site;
-  deadline_field : F.site;
-  signer : F.site;
-  validity : F.site;
-  accept : F.site;
-  purpose : F.site;
-}
-
-let compile ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
-    ?source ?sites ~(beneficiary : (string * int) option)
+(** Compile the datum-bound plan. [beneficiary] / [deadline] carry
+    (field name, 0-based index) for the bytes / integer datum fields; at
+    least one must be present (the lower guarantees this). *)
+let compile ~(beneficiary : (string * int) option)
     ~(deadline : (string * int) option) () : Compile.compile_outcome =
+  let module F = Residual_sc_fragment in
   let fail message = invalid_arg ("pascard datum-bound: " ^ message) in
   if beneficiary = None && deadline = None then
     fail "plan needs at least one datum-bound leg";
@@ -48,42 +40,24 @@ let compile ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
     | Ok value -> value
     | Error error -> fail (F.error_message error)
   in
-  let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
-  let legacy_loc line : Cabol_common.Ast.loc =
-    {
-      filename;
-      line_start = line;
-      line_end = line;
-      col_start = 0;
-      col_end = 0;
-    }
+  let loc line : Cabol_common.Ast.loc =
+    { filename = "pascard-datum-bound.pascard";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
   in
-  let legacy_site name line : F.site =
-    { F.stable_name = name; loc = legacy_loc line }
-  in
-  let resolved : sites =
-    match sites with
-    | Some s -> s
-    | None ->
-        {
-          beneficiary_field = legacy_site "datum-beneficiary" 10;
-          deadline_field = legacy_site "datum-deadline" 11;
-          signer = legacy_site "signer-bound" 4;
-          validity = legacy_site "validity-bound" 3;
-          accept = legacy_site "accept" 5;
-          purpose = legacy_site "purpose" 1;
-        }
-  in
+  let site name line : F.site = { F.stable_name = name; loc = loc line } in
   let scope = get (F.scope "pascard-datum-bound") in
-  let done_f = get (F.unit_success ~scope ~site:resolved.accept) in
-  let legs ~(ben_var : string option) ~(ddl_var : string option) : F.fragment =
+  let done_f = get (F.unit_success ~scope ~site:(site "accept" 5)) in
+  (* Legs: validity inner, signer outer — the fragment convention keeps
+     the signer gate outermost so the cheapest reject fires first. *)
+  let legs ~(ben_var : string option) ~(ddl_var : string option) : F.fragment
+      =
     let valid =
       match ddl_var with
       | None -> done_f
       | Some var ->
           get
             (F.validity_starts_at_or_after_bound ~scope ~context_var:"ctx"
-               ~deadline_var:var ~site:resolved.validity
+               ~deadline_var:var ~site:(site "validity-bound" 3)
                ~reject:
                  "pascard: validity lower bound is before the datum deadline"
                ~success:done_f)
@@ -93,16 +67,11 @@ let compile ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
     | Some var ->
         get
           (F.signer_present_bound ~scope ~context_var:"ctx" ~pkh_var:var
-             ~site:resolved.signer
+             ~site:(site "signer-bound" 4)
              ~reject:"pascard: datum beneficiary did not sign" ~success:valid)
   in
-  let field_site name =
-    if String.equal (String.lowercase_ascii name) "beneficiary" then
-      resolved.beneficiary_field
-    else if String.equal (String.lowercase_ascii name) "deadline" then
-      resolved.deadline_field
-    else legacy_site ("datum-" ^ name) 10
-  in
+  (* Bindings outermost-first in ascending field index: field 0 is wrapped
+     first and stays in scope for every inner binding and leg. *)
   let specs =
     (match beneficiary with
      | Some (name, index) -> [ (name, index, F.Datum_bytes) ]
@@ -119,7 +88,7 @@ let compile ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
     | [] -> Ok (legs ~ben_var ~ddl_var)
     | (name, index, element) :: remaining ->
         F.with_datum_field ~scope ~context_var:"ctx" ~index ~element
-          ~site:(field_site name)
+          ~site:(site ("datum-" ^ name) (10 + index))
           ~reject:("pascard: datum field " ^ name ^ " unreadable")
           ~body:(fun binder ->
             let ben_var' =
@@ -130,43 +99,29 @@ let compile ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
             in
             bind_fields remaining ~ben_var:ben_var' ~ddl_var:ddl_var')
   in
-  let inner = get (bind_fields specs ~ben_var:None ~ddl_var:None) in
-  let fragment =
-    get
-      (F.declare_purpose ~purpose:F.Guard_spending ~scope ~context_var:"ctx"
-         ~site:resolved.purpose
-         ~reject:"pascard: the script does not run for this purpose"
-         ~success:inner)
-  in
-  let source_map_locs =
-    match F.to_source_map_locs ~output_file fragment with
-    | Ok locs -> locs
-    | Error error -> fail (F.error_code error ^ ": " ^ F.error_message error)
-  in
+  let fragment = get (bind_fields specs ~ben_var:None ~ddl_var:None) in
   let program =
     Cabol_backend.Cps_builder.program ~name:"pascard-datum-bound"
       ~params:[ "ctx" ] ~body:(F.term fragment) ()
   in
-  let base = Option.value config ~default:(Backend_config.default ()) in
   let config =
-    {
-      base with
+    let c = Backend_config.default () in
+    { c with
       language_id;
       language_version;
       pretty = true;
-      emit_source_map = true;
-      residual_mode = Some Backend_artifacts.Residual;
+      emit_source_map = false;
+      residual_mode = Some Backend_artifacts.Residual
     }
   in
   let input : Backend_input.t =
-    {
-      program;
-      source_files = [ { path = filename; content = source } ];
+    { program;
+      source_files = [];
       field_strategy = No_fields;
       language_id;
       language_version;
       purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = Some source_map_locs;
+      source_map_locs = None
     }
   in
   Compile.compile_from_cps config input

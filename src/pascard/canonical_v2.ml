@@ -975,8 +975,8 @@ let use_teaching_route ?purpose (program : P.v2_program) =
 
 let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option = None) ?(filename = "<input>") ?output_file ~source program =
   if use_teaching_route ?purpose program then
-    V2_teaching.compile_typed ?config ~purpose ~filename ?output_file ~source
-      program
+    V2_teaching_core.compile_typed ?config ~purpose ~filename ?output_file
+      ~source program
   else
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
   let purpose =

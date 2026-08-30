@@ -34,14 +34,17 @@
   residual_sc
   residual_sc_surface
   datum_bound
+  datum_bound_core
   script_record
   family_fc_residual
   recovery_vault
   measurement_tools
   vesting_portfolio
   flagship_envelope
-  flagship_process)
- (private_modules flagship_process measurement_tools nongoal))
+  flagship_process
+  v2_teaching_core)
+ (private_modules flagship_process measurement_tools nongoal datum_bound_core
+   v2_teaching_core))
 
 (executable
  (public_name pascard)
