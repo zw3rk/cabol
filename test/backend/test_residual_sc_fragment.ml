@@ -5252,6 +5252,250 @@ let test_bound_hash_follows_datum _ =
   assert_failure_eval arts
     (ctx ~preimage:(sha256_bytes second) ~digest:(sha256_bytes second))
 
+(** Source-owned FC01/FC05 operands must compose inside one decoded context.
+
+    The standalone bound helpers are semantically correct, but each one walks
+    ScriptContext again.  A source-truthful branch with datum beneficiary,
+    minimum, deadline, signer membership, validity, and paid-to checks then
+    contains several copies of the same outer decoder.  These in-context
+    adapters keep the live operands while sharing the exact V3 prefix. *)
+let decoded_datum_bound_vesting () =
+  let sc = scope () in
+  F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc
+    ~context_var:"ctx" ~decoder_use_site:(site "decoded-bound-prefix" 530)
+    ~stable_projection_site:None ~reject:"vesting input is unreadable"
+    ~body:(fun context ->
+      F.with_spending_datum_in_context ~context ~constr_tag:0
+        ~constr_arity:3 ~site:(site "decoded-bound-datum" 531)
+        ~reject:"vesting datum has the wrong shape"
+        ~body:(fun datum ->
+          F.with_datum_field_in_decoded ~datum ~index:0
+            ~element:F.Datum_bytes
+            ~site:(site "decoded-bound-beneficiary" 532)
+            ~reject:"beneficiary is unreadable"
+            ~body:(fun beneficiary ->
+              F.with_datum_field_in_decoded ~datum ~index:1
+                ~element:F.Datum_int
+                ~site:(site "decoded-bound-minimum" 533)
+                ~reject:"minimum is unreadable"
+                ~body:(fun minimum ->
+                  F.with_datum_field_in_decoded ~datum ~index:2
+                    ~element:F.Datum_int
+                    ~site:(site "decoded-bound-deadline" 534)
+                    ~reject:"deadline is unreadable"
+                    ~body:(fun deadline ->
+                      let done_f =
+                        get
+                          (F.unit_success ~scope:sc
+                             ~site:(site "decoded-bound-finish" 535))
+                      in
+                      let paid =
+                        get
+                          (F.bounded_value_paid_to_at_least_bound_in_context
+                             ~context ~beneficiary_var:beneficiary
+                             ~minimum_var:minimum ~max_outputs:8
+                             ~loop_site:(site "decoded-bound-paid-loop" 536)
+                             ~projection_site:
+                               (site "decoded-bound-paid-project" 537)
+                             ~filter_site:
+                               (site "decoded-bound-paid-filter" 538)
+                             ~sum_site:(site "decoded-bound-paid-sum" 539)
+                             ~threshold_site:
+                               (site "decoded-bound-paid-threshold" 540)
+                             ~overflow_site:
+                               (site "decoded-bound-paid-overflow" 541)
+                             ~reject:"minimum was not paid"
+                             ~overflow_reject:"too many outputs"
+                             ~success:done_f)
+                      in
+                      let valid =
+                        get
+                          (F.validity_starts_at_or_after_bound_in_context
+                             ~context ~deadline_var:deadline
+                             ~site:(site "decoded-bound-validity" 542)
+                             ~reject:"before datum deadline" ~success:paid)
+                      in
+                      F.signer_present_bound_in_context ~max_signatories:8
+                        ~overflow_site:
+                          (site "decoded-bound-signer-overflow" 543)
+                        ~overflow_reject:"too many signatories" ~context
+                        ~pkh_var:beneficiary
+                        ~site:(site "decoded-bound-signer" 544)
+                        ~reject:"beneficiary did not sign" ~success:valid
+                        ())))))
+
+let test_decoded_datum_scope_validation _ =
+  let sc = scope () in
+  let done_f =
+    get
+      (F.unit_success ~scope:sc
+         ~site:(site "decoded-datum-validation-done" 545))
+  in
+  let call ~purpose ~tag ~arity ~index =
+    F.with_decoded_context ~purpose ~scope:sc
+      ~context_var:"ctx"
+      ~decoder_use_site:(site "decoded-datum-validation-prefix" 546)
+      ~stable_projection_site:None ~reject:"context is unreadable"
+      ~body:(fun context ->
+        F.with_spending_datum_in_context ~context ~constr_tag:tag
+          ~constr_arity:arity
+          ~site:(site "decoded-datum-validation-scope" 547)
+          ~reject:"datum shape mismatch"
+          ~body:(fun datum ->
+            match index with
+            | None -> Ok done_f
+            | Some field_index ->
+                F.with_datum_field_in_decoded ~datum ~index:field_index
+                  ~element:F.Datum_int
+                  ~site:(site "decoded-datum-validation-field" 548)
+                  ~reject:"datum field mismatch" ~body:(fun _ -> Ok done_f)))
+  in
+  let expect code = function
+    | Error error -> assert_equal code (F.error_code error)
+    | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
+  in
+  expect "A4G-E-DATUM-TAG"
+    (call ~purpose:F.Guard_spending ~tag:(-1) ~arity:3 ~index:None);
+  expect "A4G-E-DATUM-ARITY"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:(-1) ~index:None);
+  expect "A4G-E-DATUM-INDEX"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:3 ~index:(Some (-1)));
+  expect "A4G-E-DATUM-INDEX"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:3 ~index:(Some 3));
+  expect "A4G-E-DATUM-PURPOSE"
+    (call ~purpose:F.Guard_certifying ~tag:0 ~arity:3 ~index:None);
+  expect "A4G-E-DATUM-PURPOSE"
+    (call ~purpose:F.Guard_proposing ~tag:0 ~arity:3 ~index:None)
+
+let test_decoded_datum_bound_vesting _ =
+  let fragment = get (decoded_datum_bound_vesting ()) in
+  let arts, locs =
+    assert_artifacts fragment "decoded-datum-bound-vesting.uplc"
+  in
+  let ctx ~beneficiary ~minimum ~deadline ~lower ~signatories outputs =
+    fc0506_context ~redeemer:(data_constr 0 [])
+      ~datum:
+        (data_constr 0
+           [ data_b beneficiary; data_i minimum; data_i deadline ])
+      ~outputs ~signatories ~lower
+  in
+  assert_success_eval arts
+    (ctx ~beneficiary:"ben" ~minimum:5 ~deadline:100 ~lower:100
+       ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  let good =
+    ctx ~beneficiary:"ben" ~minimum:5 ~deadline:100 ~lower:100
+      ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]
+  in
+  let tx_ref = data_constr 0 [ data_b "tx"; data_i 0 ] in
+  let datum =
+    data_constr 0 [ data_b "ben"; data_i 5; data_i 100 ]
+  in
+  let spending_with maybe_datum =
+    with_script_info
+      (data_constr P.ScriptInfo.spending_tag [ tx_ref; maybe_datum ])
+      good
+  in
+  (* A decoded datum scope must validate the whole source-declared envelope
+     once.  Merely finding the requested fields is not enough: unknown Maybe
+     variants, surplus fields, and the wrong datum constructor are distinct
+     values and must fail closed. *)
+  assert_failure_eval arts (spending_with (data_constr 2 [ datum ]));
+  assert_failure_eval arts
+    (spending_with (data_constr P.Maybe.just_tag []));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag [ datum; data_i 999 ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 7 [ data_b "ben"; data_i 5; data_i 100 ] ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 0 [ data_b "ben"; data_i 5 ] ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 0
+              [ data_b "ben"; data_i 5; data_i 100; data_i 999 ] ]));
+  assert_failure_eval arts
+    (with_script_info
+       (data_constr P.ScriptInfo.spending_tag
+          [ data_constr 0 [ data_b "tx"; data_i 0 ];
+            data_constr P.Maybe.nothing_tag [] ])
+       good);
+  assert_failure_eval arts
+    (with_script_info
+       (data_constr P.ScriptInfo.minting_tag [ data_b "policy" ])
+       good);
+  assert_failure_eval arts
+    (fc0506_context ~redeemer:(data_constr 0 [])
+       ~datum:(data_constr 0 [ data_b "ben"; data_b "not-an-int"; data_i 100 ])
+       ~outputs:[ s1_output ~pkh:"ben" ~lovelace:5 () ]
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:5 ~deadline:100 ~lower:100
+       ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  assert_success_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:200 ~lower:200
+       ~signatories:[ "alice" ]
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:201 ~lower:200
+       ~signatories:[ "alice" ]
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:200 ~lower:200
+       ~signatories:("alice" :: List.init 8 (fun index -> string_of_int index))
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_bool "datum operands remain live"
+    (uplc_contains arts "equalsByteString");
+  assert_bool "beneficiary is not baked into the artifact"
+    (not (uplc_contains arts "62656e"));
+  assert_bool "the shared prefix is generated once"
+    (List.length
+       (List.filter
+          (fun name ->
+            String.equal name
+              (generated_name "decoded-bound-prefix" "context_unconstr_k" 0))
+          locs.use_site_names)
+     = 1);
+  let assert_generated_once site_name role index =
+    let expected = generated_name site_name role index in
+    assert_equal ~msg:(site_name ^ ": " ^ role) 1
+      (List.length
+         (List.filter (fun name -> String.equal name expected)
+            locs.use_site_names))
+  in
+  assert_generated_once "decoded-bound-datum"
+    "datum_scope_maybe_unconstr_k" 0;
+  assert_generated_once "decoded-bound-datum"
+    "datum_scope_datum_unconstr_k" 0;
+  assert_generated_once "decoded-bound-datum" "datum_scope_datum_fields_k" 0;
+  List.iter
+    (fun field_site ->
+      assert_bool (field_site ^ " does not decode the datum envelope")
+        (not
+           (List.exists
+              (fun name ->
+                String.equal name
+                  (generated_name field_site
+                     "datum_scope_datum_unconstr_k" 0))
+              locs.use_site_names)))
+    [ "decoded-bound-beneficiary"; "decoded-bound-minimum";
+      "decoded-bound-deadline" ];
+  let second = get (decoded_datum_bound_vesting ()) in
+  let second_arts, second_locs =
+    assert_artifacts second "decoded-datum-bound-vesting.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_equal arts.uplc_text second_arts.uplc_text;
+  assert_equal arts.build_fingerprint second_arts.build_fingerprint
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -5363,6 +5607,10 @@ let suite =
          "paid-to operands follow the datum"
          >:: test_bound_paid_operands_follow_datum;
          "sha2-256 comparison follows the datum"
-         >:: test_bound_hash_follows_datum ]
+         >:: test_bound_hash_follows_datum;
+         "decoded datum scope validates its declaration"
+         >:: test_decoded_datum_scope_validation;
+         "decoded context composes datum-bound policy operands"
+         >:: test_decoded_datum_bound_vesting ]
 
 let () = run_test_tt_main suite

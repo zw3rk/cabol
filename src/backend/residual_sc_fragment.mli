@@ -36,6 +36,10 @@ type scope
     callback. *)
 type decoded_context
 
+(** A source-declared Spending datum whose complete envelope has been checked
+    inside one [decoded_context]. *)
+type decoded_datum
+
 type error = {
   code : string;
   message : string;
@@ -267,6 +271,32 @@ val datum_field_binder : scope:scope -> site:site -> index:int -> string
 val with_datum_field :
   scope:scope ->
   context_var:string ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** Enter one owned Spending-datum scope using the ScriptContext fields already
+    held by {!with_decoded_context}. This checks the exact [Just] tag and arity,
+    then the declared datum constructor tag and arity, exactly once. The datum
+    is available only to [body], and the result must return through the owning
+    decoded-context callback. *)
+val with_spending_datum_in_context :
+  context:decoded_context ->
+  constr_tag:int ->
+  constr_arity:int ->
+  site:site ->
+  reject:string ->
+  body:(decoded_datum -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** Project and decode one field from an exact {!decoded_datum}. This does not
+    decode ScriptContext, ScriptInfo, Maybe, or the datum constructor again.
+    [index] must be inside the arity declared by the owning datum scope. *)
+val with_datum_field_in_decoded :
+  datum:decoded_datum ->
   index:int ->
   element:datum_element ->
   site:site ->
@@ -545,9 +575,33 @@ val signer_present_in_context :
   unit ->
   (fragment, error) result
 
+(** {!signer_present_in_context} with the expected key read from a bound
+    bytes variable. *)
+val signer_present_bound_in_context :
+  ?max_signatories:int ->
+  ?overflow_site:site ->
+  ?overflow_reject:string ->
+  context:decoded_context ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  unit ->
+  (fragment, error) result
+
 val validity_starts_at_or_after_in_context :
   context:decoded_context ->
   deadline:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!validity_starts_at_or_after_in_context} with the deadline read from a
+    bound integer variable. *)
+val validity_starts_at_or_after_bound_in_context :
+  context:decoded_context ->
+  deadline_var:string ->
   site:site ->
   reject:string ->
   success:fragment ->
