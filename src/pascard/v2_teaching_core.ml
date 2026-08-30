@@ -419,8 +419,9 @@ let datum_refusal_span (legs : located_leg list) =
   in
   first_mismatch 0 legs
 
-(** FC01-shaped composition: one or more fixed [Signer] legs plus exactly one
-    [Validity_datum deadline], and nothing else (no [Signer_datum], paid, …). *)
+(** FC01-shaped composition: zero or more fixed [Signer] legs plus exactly one
+    [Validity_datum deadline], and nothing else (no [Signer_datum], paid, …).
+    Empty signers is the baseline public [compile_legs [Validity_datum]] case. *)
 let fixed_signers_plus_deadline_datum (legs : located_leg list) =
   let validity_datums =
     List.filter
@@ -443,7 +444,7 @@ let fixed_signers_plus_deadline_datum (legs : located_leg list) =
   in
   match (validity_datums, signer_datums, other, fixed_signers) with
   | [ { leg = Validity_datum field; span } ], [], [], signers
-    when datum_field_eq "deadline" field && signers <> [] ->
+    when datum_field_eq "deadline" field ->
       Some (span, signers)
   | _ -> None
 

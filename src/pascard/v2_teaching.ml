@@ -1,9 +1,22 @@
 (** Baseline public v2 teaching surface (installed) — frozen at 4c769021d.
 
-    Exact public signatures: nullary [Validity_datum] and
-    [compile_legs : leg list -> outcome] with no [located_leg] /
-    [~purpose] / [~accept_span]. Implementation delegates through the private
-    compositional bridge in {!V2_teaching_core} (no [List.find_map] collapse). *)
+    Full inferred 4c769 surface preserved ([P], [R], [RSS], helpers).
+    [compile_legs] / [compile_typed] delegate compositionally through private
+    {!V2_teaching_core} (no [List.find_map] collapse). *)
+
+module P = Pascore
+module R = Cabol_backend.Residual_sc_pred
+module RSS = Residual_sc_surface
+
+let hex_bytes hex =
+  let n = String.length hex in
+  if n mod 2 <> 0 then None
+  else
+    try
+      Some
+        (Bytes.init (n / 2) (fun i ->
+             Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
+    with _ -> None
 
 type leg =
   | Signer of string
@@ -15,6 +28,55 @@ type leg =
   | Redeemer_sha256 of string
   | Authority of string * int
   | Mint_one
+
+let leg_of_predicate = function
+  | P.V2_signed_by { signer = P.Bytes_lit (s, _); _ } -> Ok (Signer s)
+  | P.V2_signed_by { signer = P.Bytes_datum field; _ } ->
+      Ok (Signer_datum field)
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
+      if not (Z.fits_int deadline) then
+        Error "deadline is outside the finite backend integer range"
+      else Ok (Validity (Z.to_int deadline))
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_datum _; _ }
+  | P.V2_validity_datum_deadline _ -> Ok Validity_datum
+  | P.V2_validity_starts_after { deadline = P.Int_datum _; _ } ->
+      Error
+        "strict StartsAfter(Datum.*) requires the family FC06 case shape"
+  | P.V2_validity_starts_after { deadline = P.Int_lit _; _ } ->
+      Error "strict StartsAfter with a literal uses the family FC06 route"
+  | P.V2_value_paid_to_at_least
+      {
+        beneficiary = P.Bytes_lit (beneficiary, _);
+        amount = P.Int_lit amount;
+        _;
+      } ->
+      if not (Z.fits_int amount) then
+        Error "minimum amount is outside the finite backend integer range"
+      else Ok (Paid (beneficiary, Z.to_int amount))
+  | P.V2_value_paid_to_at_least _ ->
+      Error "datum-bound ValuePaidToAtLeast uses the family FC05 route"
+  | P.V2_redeemer_message { message; _ } -> Ok (Redeemer_message message)
+  | P.V2_redeemer_sha256 { digest = P.Bytes_lit (digest, _); _ } ->
+      Ok (Redeemer_sha256 digest)
+  | P.V2_redeemer_sha256 { digest = P.Bytes_datum _; _ } ->
+      Error "datum-bound Sha256 uses the family FC06 route"
+  | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
+  | P.V2_mints_exactly_one _ -> Ok Mint_one
+  | P.V2_unique_count_at_least _ ->
+      Error "v2 threshold programs use the flagship FC03 route"
+
+let extract_legs (body : P.v2_statement list) : (leg list, string) result =
+  let rec go acc = function
+    | [] -> Error "v2 teaching program must end with accept"
+    | [ P.V2_accept _ ] -> Ok (List.rev acc)
+    | P.V2_require (pred, _) :: rest -> (
+        match leg_of_predicate pred with
+        | Error message -> Error message
+        | Ok leg -> go (leg :: acc) rest)
+    | P.V2_accept _ :: _ -> Error "accept must be the final statement"
+    | P.V2_case _ :: _ -> Error "v2 case dispatch uses the flagship FC05 route"
+  in
+  go [] body
 
 let to_public_leg : leg -> V2_teaching_core.public_leg = function
   | Signer s -> V2_teaching_core.Public_leg.Signer s
@@ -30,6 +92,6 @@ let to_public_leg : leg -> V2_teaching_core.public_leg = function
 let compile_legs (legs : leg list) : Cabol_backend.Compile.compile_outcome =
   V2_teaching_core.compile_public_legs (List.map to_public_leg legs)
 
-let compile_typed (program : Pascore.v2_program) :
+let compile_typed (program : P.v2_program) :
     Cabol_backend.Compile.compile_outcome =
   V2_teaching_core.compile_typed ~source:"" program
