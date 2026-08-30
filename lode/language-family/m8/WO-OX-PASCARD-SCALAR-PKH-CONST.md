@@ -296,3 +296,26 @@ Commit a new test-only RED and a separate GREEN:
 
 The next cleared review starts from controller integration `2c7c50816` and
 must compare the public interface directly with `966dc018c`.
+
+## Final full-audit repair closure
+
+The corrective lane `8885d16b6..d85adc1dd` was merged into controller
+`master` as `df2ee09a3` on 2026-08-30. It restores the exact public
+`v2_const_decl.elements : expr list` record, retains the additive
+`v2_const_init`, validates provisional Named `set(...)` constants against the
+complete final set table so forward set declarations remain valid, and stops
+non-fitting authority indices before `Z.to_int`.
+
+Controller post-merge evidence passes: API 2/2, installed clients 2/2,
+authority overflow 6/6, Named non-set refusal 2/2, forward set declarations
+3/3, scalar PKH 29/29, portfolio 27/27, native identity 4/4, and
+`dune build @install`. `make test-pascard` has only the approval-gated source
+map size pin `40357` to `40202`; a fresh reviewer reproduced the same failure
+at `8885d16b6`, before this lane.
+
+A fresh read-only GPT-5.6-sol xhigh review returned **APPROVE** with no
+findings. It reproduced every RED/GREEN transition, matched the integrated FE
+patch to the lane with stable patch ID
+`1f664cb664bbfd0865c99618a8dd0693c47abf28`, and found ACL, whitespace,
+trailers, and lane cleanliness sound. The verbatim response is appended to
+`lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.

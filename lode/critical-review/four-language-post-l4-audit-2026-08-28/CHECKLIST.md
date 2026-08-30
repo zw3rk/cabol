@@ -492,6 +492,18 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   shape through private bridge/resolver metadata. The same repair must stop an
   oversized authority index after its located diagnostic instead of still
   calling `Z.to_int` and raising `Z.Overflow`.
+  **Scalar/API closure 2026-08-30:** integrated merge `df2ee09a3` restores the
+  exact installed `elements : expr list` record, retains the additive
+  initializer type and per-parse aggregate span, preserves forward set-type
+  declarations, refuses action/unknown Named `set(...)` with exact E004, and
+  makes non-fitting authority indices an atomic E010 refusal. Installed
+  clients, focused suites, portfolio 27/27, native identity 4/4, and
+  `@install` pass. Fresh GPT-5.6-sol xhigh review approved the merged range;
+  the known `40357` to `40202` map-size failure is identical at the lane base.
+  This closes OX-E12 but not this family-wide source-truth row. PasCard purpose
+  and repeated-leg truth are now active in isolated worktree
+  `cabol-pascard-purpose-legs-p0` under
+  `m8/WO-OX-PASCARD-PURPOSE-LEGS-P0.md`.
   **Fresh P0 evidence 2026-08-30:** CardaLog `try_paid_sum` ignores its source
   beneficiary and hardcodes `"ben"`; changing the operand to `alice` produced
   byte-identical UPLC. PasCard teaching lowering uses `List.find_map` and can

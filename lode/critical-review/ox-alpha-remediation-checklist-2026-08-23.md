@@ -536,7 +536,7 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   OX-I03 harness/parser/routing repair, `timeout 1200 nix develop -c make
   test-pascard` passes every PasCard stanza, including the 407-case main suite.
 
-- [ ] **OX-E12 — scalar constant API compatibility and checked authority
+- [x] **OX-E12 — scalar constant API compatibility and checked authority
   indices.** Scalar `PaymentKeyHash` constants and exact opaque-byte behavior
   were integrated through `2c7c50816`, but the scored full-language audit
   found that the installed dispatch-base
@@ -547,12 +547,23 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   `set(...)` spans through private per-parse metadata. Add a real external
   installed-package client. In the same TDD slice, stop an oversized positive
   or negative authority index after exact located `PASC-P5-E010`; never call
-  `Z.to_int` after the failed bound check. Cursor is executing this work in
-  isolated branch `family/pascard-ox-scalar-api` from controller `8885d16b`.
-  Closure requires separate trailer-free RED/GREEN commits, all focused and
-  installed-client gates, family portfolio/native identity, and a fresh
-  cleared GPT-5.6-sol xhigh review. Do not use the shared source-map golden
-  rebaseline to hide a PasCard failure.
+  `Z.to_int` after the failed bound check.
+  **Closure (`df2ee09a3`, 2026-08-30):** trailer-free RED/GREEN history
+  `db2a747eb`…`d85adc1dd` restores the exact `elements : expr list` record,
+  keeps `v2_const_init` additive, validates forward Named set constants
+  against the final set table, retains aggregate `set(...)` provenance in a
+  per-parse sidecar, and stops non-fitting authority indices before
+  `Z.to_int`. Two clients compile and run against only the installed package.
+  Controller post-merge gates pass: API 2/2, installed clients 2/2, overflow
+  6/6, named refusal 2/2, forward declarations 3/3, scalar PKH 29/29,
+  portfolio 27/27, native identity 4/4, and `dune build @install`. A fresh
+  GPT-5.6-sol xhigh review returned **APPROVE** with no findings and matched
+  the integrated FE patch to the lane by stable patch ID
+  `1f664cb664bbfd0865c99618a8dd0693c47abf28`. The only full PasCard failure
+  is the separately tracked source-map size pin `40357` to `40202`; the
+  reviewer reproduced it unchanged at lane base `8885d16b`, so it is not an
+  OX-E12 regression. The verbatim final review is retained in
+  `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
 
 ## F. AdaBasic findings
 
