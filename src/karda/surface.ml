@@ -1348,19 +1348,6 @@ let compile_without_header ?(name = "Karda-surface-residual")
     Compile.compile_outcome =
   match Syntax.parse src with
   | Ok ((_ :: _) as program) ->
-      (* Caller-supplied FC05 specialization selects the FC05 owner after this
-         single parse. Non-FC05 shapes refuse here without a second
-         Fc05_live.lower_source preflight. *)
-      (match fc05_specialization with
-       | Some _ -> (
-           match Semantic_specialization.classify program with
-           | Some Semantic_specialization.Fc05 -> ()
-           | _ ->
-               refuse
-                 { Typed.code = "KARD-E2400";
-                   span = (List.hd program).Syntax.span;
-                   message = "checked program is not the canonical FC05 plan" })
-       | None -> ());
       if
         Semantic_specialization.classify program = None
         && family_policy_of program <> None
@@ -1692,16 +1679,15 @@ let compile_without_header ?(name = "Karda-surface-residual")
            | _ -> raise (Invalid_argument vec_err))
 
 (** Shared compilation body. Owned parse/check/lowering failures raise
-    {!Owned} with a structural {!Typed.error}. [compile_auto] rewrites that
-    to the legacy [Invalid_argument] string; [compile_located] keeps the
-    structure. *)
+    {!Typed.Refuse} with a structural {!Typed.error}. [compile_auto] rewrites
+    that to the legacy [Invalid_argument] string; [compile_located] keeps the
+    structure. Migration is handled at the public entry points so
+    [compile_auto] can emit [Migration.located ~path] while [compile_located]
+    keeps a structured [Migration.error]. *)
 let compile_body ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
-  (match Migration.detect src with
-   | Some hit -> refuse (Migration.error hit)
-   | None -> ());
   match Narrowing.split src with
   | Error error -> refuse error
   | Ok (Some split) when Constr_case.owns split ->
@@ -1719,11 +1705,14 @@ let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
-  try
-    compile_body ~name ~path ?fc01_specialization ?fc05_specialization
-      ?residual_mode src
-  with Typed.Refuse error ->
-    raise (Invalid_argument (Typed.string_of_error error))
+  match Migration.detect src with
+  | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
+  | None -> (
+      try
+        compile_body ~name ~path ?fc01_specialization ?fc05_specialization
+          ?residual_mode src
+      with Typed.Refuse error ->
+        raise (Invalid_argument (Typed.string_of_error error)))
 
 (** Additive structured entry. Same route as [compile_auto], but owned
     refusals stay as native diagnostics with exact spans — no
@@ -1731,7 +1720,10 @@ let compile_auto ?(name = "Karda-surface-residual")
 let compile_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode (src : string) : Compile.compile_outcome =
-  try
-    compile_body ~name ~path ?fc01_specialization ?fc05_specialization
-      ?residual_mode src
-  with Typed.Refuse error -> Constr_case.outcome_of_error path error
+  match Migration.detect src with
+  | Some hit -> Constr_case.outcome_of_error path (Migration.error hit)
+  | None -> (
+      try
+        compile_body ~name ~path ?fc01_specialization ?fc05_specialization
+          ?residual_mode src
+      with Typed.Refuse error -> Constr_case.outcome_of_error path error)

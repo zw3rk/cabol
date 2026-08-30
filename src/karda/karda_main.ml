@@ -214,10 +214,51 @@ let cmd_compile (path : string) (out_opt : string option)
       prerr_endline (Migration.located ~path hit);
       1
   | None ->
-  (* Ownership of near-miss FC05 actions is structural inside
-     [Surface.compile_auto] (classifier → Fc05_live once). Do not preflight
-     [Fc05_live.lower_source] here: that would parse/check twice and risk
-     specialization-driven route selection outside the owned seam. *)
+  (* --flagship fc05 is CLI fail-closed: classifier-only, no Fc05_live.lower.
+     Library [compile_auto ~fc05_specialization] stays probe-only on FC01/FC03. *)
+  let flagship_owns_fc05 =
+    match fc05_specialization with
+    | None -> true
+    | Some _ -> (
+        match Syntax.parse src with
+        | Error _ -> true
+        | Ok program -> (
+            try
+              match Surface.canonical_route program with
+              | `Fc05 -> true
+              | _ ->
+                  let span =
+                    match program with
+                    | [] ->
+                        { Syntax.start_pos = { line = 1; column = 1 };
+                          end_pos = { line = 1; column = 1 } }
+                    | first :: _ -> first.Syntax.span
+                  in
+                  prerr_endline
+                    (Typed.string_of_error
+                       { Typed.code = "KARD-E2400";
+                         span;
+                         message =
+                           "checked program is not the canonical FC05 plan" });
+                  false
+            with Invalid_argument _ ->
+              let span =
+                match program with
+                | [] ->
+                    { Syntax.start_pos = { line = 1; column = 1 };
+                      end_pos = { line = 1; column = 1 } }
+                | first :: _ -> first.Syntax.span
+              in
+              prerr_endline
+                (Typed.string_of_error
+                   { Typed.code = "KARD-E2400";
+                     span;
+                     message = "checked program is not the canonical FC05 plan"
+                   });
+              false))
+  in
+  if not flagship_owns_fc05 then 1
+  else
   match parse_and_compile ~path ?fc01_specialization
                    ?fc05_specialization ?residual_mode src with
   | None -> 1
