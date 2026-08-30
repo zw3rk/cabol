@@ -128,6 +128,56 @@ let write_uplc ~path_opt text =
       if text = "" || text.[String.length text - 1] <> '\n' then print_newline ()
   | Some path -> write_text ~path text
 
+(** Match [write_text]/[write_uplc] final-newline normalization for install
+    payloads (bytes are written verbatim by [Adabasic_contract_install]). *)
+let with_final_newline text =
+  if text = "" || text.[String.length text - 1] <> '\n' then text ^ "\n" else text
+
+let pending_text ~path text =
+  {
+    Adabasic_contract_install.path;
+    contents = Bytes.of_string (with_final_newline text);
+  }
+
+let same_file_identity a b =
+  try
+    let sa = Unix.stat a in
+    let sb = Unix.stat b in
+    sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino
+  with Unix.Unix_error (Unix.ENOENT, _, _) -> false
+
+(** Refuse [-o] that aliases the source path (same string or same inode,
+    including symlink-to-source) before any artifact write. *)
+let reject_source_output_alias ~source ~output =
+  if String.equal source output || same_file_identity source output then
+    Error
+      "adabasic compile: refusing to overwrite source (-o aliases the input \
+       file)"
+  else Ok ()
+
+let publish_file_artifacts ~source ~uplc_path ~uplc_text ~map_opt =
+  match reject_source_output_alias ~source ~output:uplc_path with
+  | Error _ as err -> err
+  | Ok () -> (
+      match map_opt with
+      | Some (map_path, _)
+        when same_file_identity source map_path || String.equal source map_path
+        ->
+          Error
+            "adabasic compile: refusing to overwrite source (source-map path \
+             aliases the input file)"
+      | _ ->
+          let files =
+            match map_opt with
+            | None -> [ pending_text ~path:uplc_path uplc_text ]
+            | Some (map_path, map_json) ->
+                [
+                  pending_text ~path:uplc_path uplc_text;
+                  pending_text ~path:map_path map_json;
+                ]
+          in
+          Adabasic_contract_install.install files)
+
 let read_stdin () = In_channel.input_all stdin
 
 (** Read a source file, or stdin when [path] is ["-"]. Mirrors the convention
@@ -274,34 +324,46 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
                 | None when source_map -> Some (default_uplc_path path)
                 | None -> None
               in
-              write_uplc ~path_opt:uplc_path arts.uplc_text;
-              let map_status =
-                if not source_map then Ok ()
-                else
-                  match (uplc_path, arts.source_map_v3) with
-                  | None, _ ->
-                      Error
-                        "adabasic compile: --source-map requires a file output \
-                         (-o or default .uplc path)"
-                  | Some uplc, Some map_json ->
-                      let map_file = uplc ^ ".map" in
-                      write_text ~path:map_file map_json;
-                      Ok ()
-                  | Some _, None ->
-                      Error
-                        "adabasic compile: --source-map requested but backend \
-                         returned no source_map_v3"
-              in
-              (match map_status with
-              | Error msg ->
-                  prerr_endline msg;
-                  1
-              | Ok () ->
+              match uplc_path with
+              | None ->
+                  (* Stdout-only compilation: unchanged UPLC emit path. *)
+                  write_uplc ~path_opt:None arts.uplc_text;
                   Printf.printf "uplc_text length: %d mode=%s stamp=%s ok\n"
                     (String.length arts.uplc_text) lbl (mode_stamp arts);
                   emit_blueprint ();
                   print_diagnostics out.diagnostics;
-                  0)
+                  0
+              | Some uplc -> (
+                  let map_prep =
+                    if not source_map then Ok None
+                    else
+                      match arts.source_map_v3 with
+                      | Some map_json -> Ok (Some (uplc ^ ".map", map_json))
+                      | None ->
+                          Error
+                            "adabasic compile: --source-map requested but \
+                             backend returned no source_map_v3"
+                  in
+                  match map_prep with
+                  | Error msg ->
+                      prerr_endline msg;
+                      1
+                  | Ok map_opt -> (
+                      match
+                        publish_file_artifacts ~source:path ~uplc_path:uplc
+                          ~uplc_text:arts.uplc_text ~map_opt
+                      with
+                      | Error msg ->
+                          prerr_endline msg;
+                          1
+                      | Ok () ->
+                          Printf.printf
+                            "uplc_text length: %d mode=%s stamp=%s ok\n"
+                            (String.length arts.uplc_text) lbl
+                            (mode_stamp arts);
+                          emit_blueprint ();
+                          print_diagnostics out.diagnostics;
+                          0))
             end
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit).

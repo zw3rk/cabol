@@ -1,9 +1,22 @@
-(** OX generic artifact-publication P0 — prove that [adabasic compile -o …
-    --source-map] currently performs partial writes, and that the companion
-    [Adabasic_contract_install] injected-rename suite remains the rollback gate.
+(** OX generic artifact-publication P0 — durable contract for
+    [adabasic compile -o OUT --source-map]:
 
-    This suite drives the real [adabasic_main] executable. It does not
-    re-implement install rollback internals. *)
+    - Publication of UPLC and the requested map is one transaction via
+      [Adabasic_contract_install]; a map-path directory failure leaves any
+      pre-existing OUT sentinel (or absent OUT) unchanged and prints no
+      success stdout.
+    - [-o] that aliases the source path (same path or symlink-to-source) is
+      refused before any write.
+    - Hostile [REJECT] sources leave pre-existing OUT / OUT.map sentinels
+      byte-identical and print no success summary.
+    - Successful [ACCEPT] publishes nonempty UPLC together with a
+      [Cabol_backend.Source_map_v3_reader]-validated map, then prints the
+      success summary.
+    - No [.adabasic-contract-*.stage] / [.backup] debris remains.
+
+    Companion gate: [test_a4g_fc05_contract_install] (injected second-rename
+    rollback). This suite drives the real [adabasic_main] executable and does
+    not re-implement install rollback internals. *)
 
 open OUnit2
 
@@ -279,8 +292,16 @@ let test_successful_accept_publishes_atomically _ =
       let map_json = read_bytes map_path in
       assert_bool "UPLC nonempty" (String.length uplc > 0);
       assert_bool "map nonempty" (String.length map_json > 0);
-      assert_bool "map looks like JSON object"
-        (String.length map_json > 0 && map_json.[0] = '{');
+      (match
+         Cabol_backend.Source_map_v3_reader.validate_generated_text
+           ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty
+           ~generated_text:uplc map_json
+       with
+       | Ok _ -> ()
+       | Error err ->
+           assert_failure
+             ("source map must validate against emitted UPLC: "
+             ^ Cabol_backend.Source_map_v3_reader.error_to_string err));
       assert_bool "success summary printed"
         (includes stdout "uplc_text length:" && includes stdout " ok\n");
       assert_no_install_debris directory)
