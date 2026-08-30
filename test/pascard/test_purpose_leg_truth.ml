@@ -623,6 +623,96 @@ let test_accept_not_followed_by_require _ =
     (read_bin uplc);
   assert_equal ~msg:"after-accept CLI: map sentinel" sentinel_map (read_bin map)
 
+(* Nested case-arm bodies are statement lists too — accept must stay terminal
+   inside Cancel (and any nested list), not only at program.body. *)
+let nested_case_after_accept_source =
+  {|program NestedAfterAccept;
+params Context
+type RecoveryAction = (Claim, Cancel);
+begin
+  case Context.Redeemer of
+  Claim: begin
+    require Context.Tx.SignedBy(beneficiary);
+    require Context.Validity.StartsAtOrAfter(1000);
+    require Context.Tx.ValuePaidToAtLeast(beneficiary, 40);
+    accept
+  end;
+  Cancel: begin
+    accept
+    require Context.Tx.SignedBy(custodian);
+  end
+  end
+end.|}
+
+(* Line 14: "    require Context.Tx.SignedBy(custodian);"
+   4-space indent → columns 5..43 inclusive, exclusive end 44. *)
+let assert_located_accept_not_terminal_at ~label ~via ~line ~col_start ~col_end
+    out =
+  assert_equal ~msg:(label ^ ": artifacts=None (" ^ via ^ ")") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun d -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  let e012 =
+    List.filter
+      (fun d ->
+        String.equal d.Diag.code accept_not_terminal_code
+        && String.equal d.Diag.message accept_not_terminal_message)
+      errors
+  in
+  assert_equal ~msg:(label ^ ": exactly one located E012 (" ^ via ^ ")") 1
+    (List.length e012);
+  let d = List.hd e012 in
+  assert_bool (label ^ ": not E022 (" ^ via ^ ")")
+    (d.Diag.code <> unsupported_code);
+  match d.Diag.primary with
+  | None -> assert_failure (label ^ ": missing primary span (" ^ via ^ ")")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": start line (" ^ via ^ ")") line
+        loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": end line (" ^ via ^ ")") line
+        loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": start column (" ^ via ^ ")") col_start
+        loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": end column (" ^ via ^ ")") col_end
+        loc.Diag.col_end
+
+let test_nested_case_arm_accept_not_terminal _ =
+  let dir = Filename.temp_dir "purpose_nested_accept_" "" in
+  let src_path = Filename.concat dir "NestedAfterAccept.pascard" in
+  let uplc = Filename.concat dir "out.uplc" in
+  let map = uplc ^ ".map" in
+  let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
+  let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
+  write_bin src_path nested_case_after_accept_source;
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  let file_out =
+    Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path
+  in
+  assert_located_accept_not_terminal_at ~label:"nested case-arm"
+    ~via:"compile_file" ~line:14 ~col_start:5 ~col_end:44 file_out;
+  assert_equal ~msg:"nested case-arm file: uplc sentinel" sentinel_uplc
+    (read_bin uplc);
+  assert_equal ~msg:"nested case-arm file: map sentinel" sentinel_map
+    (read_bin map);
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
+  let cli = pascard_cli () in
+  skip_if (not (Sys.file_exists cli)) "pascard_main.exe not built";
+  let cmd =
+    Printf.sprintf "%s compile %s -o %s --source-map >/dev/null 2>&1"
+      (Filename.quote cli) (Filename.quote src_path) (Filename.quote uplc)
+  in
+  let status = Sys.command cmd in
+  assert_bool "nested case-arm CLI: non-zero exit" (status <> 0);
+  assert_equal ~msg:"nested case-arm CLI: uplc sentinel" sentinel_uplc
+    (read_bin uplc);
+  assert_equal ~msg:"nested case-arm CLI: map sentinel" sentinel_map
+    (read_bin map)
+
 let suite =
   "pascard-purpose-leg-truth"
   >::: [
@@ -647,6 +737,8 @@ let suite =
          >:: test_starts_after_literal_unsupported;
          "accept-not-terminal is located E012 with file/CLI atomicity"
          >:: test_accept_not_followed_by_require;
+         "nested case-arm accept-not-terminal is located E012"
+         >:: test_nested_case_arm_accept_not_terminal;
        ]
 
 let () = run_test_tt_main suite
