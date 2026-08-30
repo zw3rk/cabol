@@ -114,6 +114,13 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   artifact, missing/extra output, or diagnostic-channel mutation fails; D1,
   D2, D3, installed-boundary, and full accepted-route integration gates pass.
   **Breaks:** existing synthetic L4 roots are retired.
+  **Progress (2026-08-30):** RED `4d6852697` adds the shared installed-command
+  preflight for the exact enrolled argv, silent success, five typed outputs,
+  one structured invalid diagnostic, exit `2`, and atomic no-artifact failure.
+  It currently stops at the first truthful mismatch: installed PasCard rejects
+  `--source` as an unknown flag. Karda's bounded FE work order is
+  `m8/WO-L4-KARDA-PUBLIC-COMPILE.md`; equivalent isolated slices remain for
+  the other three frontends before D1/D2/D3 execution can become green.
 
 - [ ] **FL-W-1-03 — Bind actual retained bytes and outcomes**
   **Owner:** controller
@@ -153,6 +160,12 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   **Verify:** each R2 file fact equals the D2 snapshot byte-for-byte; stub
   sentinel mutants are rejected.
   **Breaks:** synthetic publication roots are retired.
+  **Progress (2026-08-30):** RED `4d6852697` rejects missing/empty pretty,
+  compact, map, fingerprint, or blueprint files. It also rejects an empty
+  `compiledCode`, a `*Stub: true` marker, or a blueprint fingerprint that is
+  not the exact separately published fingerprint. No generated artifact is
+  credited until the installed frontend commands pass this gate and D2/D3
+  bind the same bytes.
 
 - [ ] **FL-W-1-05 — Demote, independently review, then re-promote L4**
   **Owner:** controller + cleared independent reviewer
