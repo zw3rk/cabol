@@ -166,6 +166,23 @@ findlib_path="$prefix_real/lib"
 installed_stublibs="$prefix_real/lib/stublibs"
 test -f "$installed_stublibs/dllcabol_common_stubs.so"
 
+# Dune [private_modules] hides a unit from the wrapped facade, but can still
+# install that unit below [.private].  Source-sealed implementation helpers
+# must not exist anywhere in the installed tree or install manifest.
+private_unit_leaks="$workdir/private-unit-leaks"
+: > "$private_unit_leaks"
+find -L "$prefix_real" -type f -print \
+  | awk 'tolower($0) ~ /purpose_gate_names/' >> "$private_unit_leaks"
+if test -f "$private_root/_build/default/cabol.install"; then
+  rg -n -i 'purpose_gate_names' "$private_root/_build/default/cabol.install" \
+    >> "$private_unit_leaks" || true
+fi
+if test -s "$private_unit_leaks"; then
+  cat "$private_unit_leaks" >&2
+  echo 'backend private purpose-gate name planner leaked into the install' >&2
+  exit 1
+fi
+
 # The private cores are preprocessed into production facade objects.  Public
 # signatures alone cannot prove that test factories were erased from those
 # objects, so scan both OCaml archives/objects and native symbol containers.
