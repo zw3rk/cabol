@@ -168,22 +168,29 @@ let project_lovelace_from_value (v : U.data) : (int, string) result =
         List.fold_left
           (fun acc (sym, inner) ->
             match (sym, acc) with
-            | U.B bs, Some n when Bytes.length bs = 0 ->
+            | U.B bs, Some n ->
+                let is_ada = Bytes.length bs = 0 in
                 let tn_sum =
                   match inner with
                   | U.Map ts ->
                       List.fold_left
                         (fun a (tn, q) ->
                           match (tn, a) with
-                          | U.B tbs, Some s when Bytes.length tbs = 0 -> (
+                          | U.B tbs, Some s -> (
                               match q with
-                              | U.I z -> Some (Z.add s z)
+                              | U.I _ when not is_ada -> Some s
+                              | U.I z when Bytes.length tbs = 0 ->
+                                  Some (Z.add s z)
+                              | U.I _ -> None
                               | _ -> None)
                           | _ -> None)
                         (Some Z.zero) ts
                   | _ -> None
                 in
-                (match tn_sum with Some s -> Some (Z.add n s) | None -> None)
+                (match tn_sum with
+                | Some s when is_ada -> Some (Z.add n s)
+                | Some _ -> Some n
+                | None -> None)
             | _ -> None)
           (Some Z.zero) entries
       in
@@ -531,7 +538,11 @@ let decode_spending_out_ref (d : U.data) :
       (tag, [ U.Constr (ref_tag, [ U.B txb; U.I idx ]); _maybe ])
     when Z.equal tag (Z.of_int P.ScriptInfo.spending_tag)
          && Z.equal ref_tag Z.zero ->
-      (match host_int ~what:"Spending TxOutRef index" idx with
+      (match
+         if Z.sign idx < 0 then
+           Error "Spending TxOutRef index: expected a non-negative integer"
+         else host_int ~what:"Spending TxOutRef index" idx
+       with
       | Error _ as error -> error
       | Ok index -> Ok (Bytes.to_string txb, index))
   | _ -> Error "Spending ScriptInfo: expected Constr 1 [TxOutRef, Maybe]"
