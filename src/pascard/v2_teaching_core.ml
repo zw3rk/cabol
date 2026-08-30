@@ -395,7 +395,10 @@ let exact_datum_shortcut_legs = function
       && datum_field_eq "deadline" deadline_field
   | _ -> false
 
-(** Locate the first leg that proves the shape is not the exact shortcut. *)
+(** Locate the first leg that proves a datum-bearing teaching shape is not a
+    supported shortcut / fixed-signer+deadline composition. Prefer the offending
+    [Validity_datum] (unknown field or duplicate deadline) over a valid leading
+    fixed [Signer]. *)
 let datum_refusal_span (legs : located_leg list) =
   let fallback =
     match legs with
@@ -407,21 +410,40 @@ let datum_refusal_span (legs : located_leg list) =
           end_pos = { S.offset = 0; line = 1; column = 1 };
         }
   in
-  let rec first_mismatch expected_index = function
-    | [] -> fallback
-    | { leg = Signer_datum field; _ } :: rest
-      when expected_index = 0 && datum_field_eq "beneficiary" field ->
-        first_mismatch 1 rest
-    | { leg = Validity_datum field; _ } :: rest
-      when expected_index = 1 && datum_field_eq "deadline" field ->
-        (match rest with extra :: _ -> extra.span | [] -> fallback)
-    | { span; _ } :: _ -> span
-  in
-  first_mismatch 0 legs
+  match
+    List.find_map
+      (function
+        | { leg = Validity_datum field; span }
+          when not (datum_field_eq "deadline" field) ->
+            Some span
+        | _ -> None)
+      legs
+  with
+  | Some span -> span
+  | None -> (
+      let validity_datums =
+        List.filter
+          (fun i -> match i.leg with Validity_datum _ -> true | _ -> false)
+          legs
+      in
+      match validity_datums with
+      | _ :: ({ span; _ } as _extra) :: _ -> span
+      | _ ->
+          let rec first_mismatch expected_index = function
+            | [] -> fallback
+            | { leg = Signer_datum field; _ } :: rest
+              when expected_index = 0 && datum_field_eq "beneficiary" field ->
+                first_mismatch 1 rest
+            | { leg = Validity_datum field; _ } :: rest
+              when expected_index = 1 && datum_field_eq "deadline" field ->
+                (match rest with extra :: _ -> extra.span | [] -> fallback)
+            | { span; _ } :: _ -> span
+          in
+          first_mismatch 0 legs)
 
-(** FC01-shaped composition: zero or more fixed [Signer] legs plus exactly one
-    [Validity_datum deadline], and nothing else (no [Signer_datum], paid, …).
-    Empty signers is the baseline public [compile_legs [Validity_datum]] case. *)
+(** Shape check for fixed-signer + datum-deadline composition: exactly one
+    [Validity_datum deadline], zero or more fixed [Signer] legs, nothing else.
+    Returns the original source-ordered leg list when valid. *)
 let fixed_signers_plus_deadline_datum (legs : located_leg list) =
   let validity_datums =
     List.filter
@@ -433,19 +455,16 @@ let fixed_signers_plus_deadline_datum (legs : located_leg list) =
       (fun i -> match i.leg with Signer_datum _ -> true | _ -> false)
       legs
   in
-  let fixed_signers =
-    List.filter (fun i -> match i.leg with Signer _ -> true | _ -> false) legs
-  in
   let other =
     List.filter
       (fun i ->
         match i.leg with Signer _ | Validity_datum _ -> false | _ -> true)
       legs
   in
-  match (validity_datums, signer_datums, other, fixed_signers) with
-  | [ { leg = Validity_datum field; span } ], [], [], signers
+  match (validity_datums, signer_datums, other) with
+  | [ { leg = Validity_datum field; _ } ], [], []
     when datum_field_eq "deadline" field ->
-      Some (span, signers)
+      Some legs
   | _ -> None
 
 let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
@@ -492,31 +511,36 @@ let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
       in
       Compile.compile_from_cps config input
 
-(** Compose fixed signers under [validity_lower_at_least_datum_deadline],
-    matching [Residual_line_dsl.compile_datum_deadline_route]. *)
+(** Compose fixed Signer / Validity_datum deadline legs in source order.
+    [List.rev] + fold wraps the first source leg outermost. *)
 let compile_fixed_signers_deadline_datum ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
-    ~(purpose_span : S.span) ~(program_span : S.span) ~deadline_span
-    (signers : located_leg list) : Compile.compile_outcome =
+    ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
+    Compile.compile_outcome =
   let ( let* ) = Result.bind in
+  let wrap_ordered ~scope ~context_var (item : located_leg) (success : F.fragment)
+      : (F.fragment, F.error) result =
+    match item.leg with
+    | Signer _ -> wrap_leg ~scope ~context_var item success
+    | Validity_datum field when datum_field_eq "deadline" field ->
+        F.validity_lower_at_least_datum_deadline ~scope ~context_var
+          ~site:(named_site ~filename ~name:"datum-deadline" item.span)
+          ~reject:
+            "pascard-teaching: validity lower bound is before the datum deadline"
+          ~success
+    | _ -> Error { F.code = unsupported_code; message = unsupported_message }
+  in
   let built =
     let* scope = F.scope "pascard-teaching" in
     let* terminal =
       F.unit_success ~scope ~site:(site_of ~name:"teaching.accept" accept_span)
     in
-    let* with_signers =
+    let* body =
       List.fold_left
         (fun acc item ->
           let* success = acc in
-          wrap_leg ~scope ~context_var:"ctx" item success)
-        (Ok terminal) (List.rev signers)
-    in
-    let* body =
-      F.validity_lower_at_least_datum_deadline ~scope ~context_var:"ctx"
-        ~site:(named_site ~filename ~name:"datum-deadline" deadline_span)
-        ~reject:
-          "pascard-teaching: validity lower bound is before the datum deadline"
-        ~success:with_signers
+          wrap_ordered ~scope ~context_var:"ctx" item success)
+        (Ok terminal) (List.rev legs)
     in
     F.declare_purpose ~purpose:(guard_of_purpose purpose) ~scope
       ~context_var:"ctx"
@@ -570,10 +594,10 @@ let compile_legs ?config ~filename ~output_file ~source
         | _ -> unsupported_at (datum_refusal_span legs))
     | Cabol_kernel.Script_context.Spending, false -> (
         match fixed_signers_plus_deadline_datum legs with
-        | Some (deadline_span, signers) ->
+        | Some ordered_legs ->
             compile_fixed_signers_deadline_datum ?config ~filename ~output_file
               ~source ~purpose ~accept_span ~purpose_span ~program_span
-              ~deadline_span signers
+              ordered_legs
         | None -> unsupported_at (datum_refusal_span legs))
     | _ -> unsupported_at (datum_refusal_span legs)
   else
