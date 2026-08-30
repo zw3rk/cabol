@@ -624,10 +624,12 @@ let decode_quoted_hex_literal ~subject ~hex_len ~byte_len ~code ~normalize ~repo
         None
 
 let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
+  let exception Resolve_refused in
   let diagnostics = ref [] in
   let add ?related code primary message =
     diagnostics := v2_diagnostic ?related code primary message :: !diagnostics
   in
+  try
   let report code span message = add code span message in
   let decode_quoted_pkh span value =
     decode_quoted_hex_literal ~subject:"PaymentKeyHash" ~hex_len:56 ~byte_len:28
@@ -847,16 +849,25 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     let pkh_constants =
       List.filter_map
         (fun (constant : S.v2_const_decl) ->
-          match constant.S.typ, constant.S.init with
-          | S.Scalar S.PaymentKeyHash, S.Scalar_value expr -> (
+          match constant.S.typ with
+          | S.Scalar S.PaymentKeyHash -> (
+              let expr =
+                match constant.S.elements with
+                | [ expr ] -> Some expr
+                | _ ->
+                    add "PASC-P5-E005" constant.S.span
+                      "PaymentKeyHash constant requires a single quoted 56-hex literal";
+                    None
+              in
               let decoded =
                 match expr with
-                | S.String_literal { value; span } ->
+                | Some (S.String_literal { value; span }) ->
                     decode_quoted_pkh span value
-                | _ ->
+                | Some expr ->
                     add "PASC-P5-E005" (S.span_of_expr expr)
                       "PaymentKeyHash constant requires a quoted 56-hex literal";
                     None
+                | None -> None
               in
               match decoded with
               | None -> None
@@ -896,51 +907,57 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     let constants =
       List.filter_map
         (fun (constant : S.v2_const_decl) ->
-          match constant.S.typ, constant.S.init with
-          | S.Named name, S.Set_members elements ->
-              let set_type =
-                match find_ident name.S.spelling set_types with
-                | Some typ -> typ
-                | None ->
-                    add "PASC-P5-E004" name.S.span
-                      (Printf.sprintf "unknown bounded-set type %S"
-                         name.S.spelling);
-                    { P.id = -1; spelling = name.S.spelling;
-                      element = P.PaymentKeyHash; capacity = Z.one;
-                      span = name.S.span }
-              in
-              let raw_elements = List.filter_map resolve_set_member elements in
-              if Z.of_int (List.length elements) > set_type.P.capacity then
-                add "PASC-P5-E008" constant.S.span
-                  (Printf.sprintf
-                     "initializer contains %d raw member(s), capacity is %s"
-                     (List.length elements) (Z.to_string set_type.P.capacity));
-              let elements = normalize raw_elements in
-              if elements = [] then
-                add "PASC-P5-E006" constant.S.span
-                  "configured bounded set must not be empty";
-              let set_expr_span =
-                match
-                  List.find_opt
-                    (fun (n, _) ->
-                      String.equal (key n) (key constant.S.name.S.spelling))
-                    set_expr_spans
-                with
-                | Some (_, span) -> span
-                | None -> constant.S.span
-              in
-              Some
-                { P.name = constant.S.name.S.spelling; typ = set_type; elements;
-                  (* Aggregate [set(...)] expression span when provided via the
-                     additive bridge sidecar; otherwise declaration span. *)
-                  span = set_expr_span }
-          | S.Scalar S.PaymentKeyHash, S.Scalar_value _ -> None
-          | S.Scalar _, S.Set_members _
-          | S.Named _, S.Scalar_value _
+          match constant.S.typ with
+          | S.Named name -> (
+              match find_ident name.S.spelling set_types with
+              | None ->
+                  add "PASC-P5-E004" name.S.span
+                    (Printf.sprintf
+                       "constant type %s is not PaymentKeyHash or a declared \
+                        bounded set"
+                       name.S.spelling);
+                  None
+              | Some set_type ->
+                  let elements = constant.S.elements in
+                  let raw_elements =
+                    List.filter_map resolve_set_member elements
+                  in
+                  if Z.of_int (List.length elements) > set_type.P.capacity then
+                    add "PASC-P5-E008" constant.S.span
+                      (Printf.sprintf
+                         "initializer contains %d raw member(s), capacity is %s"
+                         (List.length elements)
+                         (Z.to_string set_type.P.capacity));
+                  let elements = normalize raw_elements in
+                  if elements = [] then
+                    add "PASC-P5-E006" constant.S.span
+                      "configured bounded set must not be empty";
+                  let set_expr_span =
+                    match
+                      List.find_opt
+                        (fun (n, _) ->
+                          String.equal (key n)
+                            (key constant.S.name.S.spelling))
+                        set_expr_spans
+                    with
+                    | Some (_, span) -> span
+                    | None -> constant.S.span
+                  in
+                  Some
+                    {
+                      P.name = constant.S.name.S.spelling;
+                      typ = set_type;
+                      elements;
+                      (* Aggregate [set(...)] expression span when provided via
+                         the additive bridge sidecar; otherwise declaration span. *)
+                      span = set_expr_span;
+                    })
+          | S.Scalar S.PaymentKeyHash -> None
           | _ ->
               add "PASC-P5-E004" constant.S.span
                 (Printf.sprintf
-                   "constant type %s is not PaymentKeyHash or a bounded set"
+                   "constant type %s is not PaymentKeyHash or a declared \
+                    bounded set"
                    (v2_type_name constant.S.typ));
               None)
         program.S.constants
@@ -1114,7 +1131,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         P.V2_redeemer_sha256
           { context = expect_context context;
             digest = expect_digest_operand digest; span }
-    | S.V2_authority_spent { context; tx_id; index; span; _ } ->
+    | S.V2_authority_spent { context; tx_id; index; index_span; span; _ } ->
         let tx_value =
           match tx_id with
           | S.Payment_key_hash_literal { value; _ } -> value
@@ -1127,11 +1144,19 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                 "expected an authority tx id literal";
               ""
         in
-        if not (Z.fits_int index) then
-          add "PASC-P5-E010" span "authority index must be a finite integer";
+        if not (Z.fits_int index) then (
+          add "PASC-P5-E010" index_span
+            "authority index must be a finite integer";
+          (* No [Z.to_int] and no substitute index — Ok is unreachable once
+             diagnostics are non-empty. *)
+          raise_notrace Resolve_refused);
         P.V2_authority_spent
-          { context = expect_context context; tx_id = tx_value;
-            index = Z.to_int index; span }
+          {
+            context = expect_context context;
+            tx_id = tx_value;
+            index = Z.to_int index;
+            span;
+          }
     | S.V2_mints_exactly_one { context; span; _ } ->
         P.V2_mints_exactly_one { context = expect_context context; span }
     | S.V2_value_paid_to_at_least { context; beneficiary; amount; span; _ } ->
@@ -1320,6 +1345,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     Ok { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
          parameters; purpose = program.S.purpose; sets = List.map snd set_types;
          constants; pkh_constants; actions; body; span = program.S.span }
+  with Resolve_refused -> Error (List.rev !diagnostics)
 
 let resolve_v2 (program : S.v2_program) =
   resolve_v2_with_set_expr_spans ~set_expr_spans:[] program

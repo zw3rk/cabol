@@ -634,7 +634,7 @@ let fc03_membership_mappings map =
     [fc03.membership] mapping (no source pre-filter), require nonempty exact
     filename provenance, then assert the complete (line,column) set is exactly
     the aggregate [set(...)] start. Reject declaration and member-token
-    columns. Public [Set_members] remains [expr list] (source-compat). *)
+    columns. Public [v2_const_decl.elements] remains [expr list]. *)
 let assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
     ~decl_span ~member_spans =
   let mappings = fc03_membership_mappings map in
@@ -722,7 +722,7 @@ end.|}
       | Ok parsed -> (
           let decl_span, member_spans =
             match List.rev parsed.V2.surface.S.constants with
-            | { S.init = S.Set_members members; span; _ } :: _ ->
+            | { S.elements = members; span; typ = S.Named _; _ } :: _ ->
                 span, List.map S.span_of_expr members
             | _ -> assert_failure "expected set(a, b, c) constant"
           in
@@ -1031,7 +1031,7 @@ end.|}
       | Ok parsed -> (
           let decl_span, member_span =
             match parsed.V2.surface.S.constants with
-            | [ _; { S.init = S.Set_members [ member ]; span; _ } ] ->
+            | [ _; { S.elements = [ member ]; span; typ = S.Named _; _ } ] ->
                 span, S.span_of_expr member
             | _ ->
                 assert_failure

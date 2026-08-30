@@ -359,6 +359,54 @@ let v2_type_decl ~filename cursor type_token =
       let* set, cursor = v2_parse_set ~filename cursor type_token in
       Ok (`Set set, cursor)
 
+let type_ref_display = function
+  | S.Scalar s -> (
+      match s with
+      | S.Integer -> "Integer"
+      | S.Boolean -> "Boolean"
+      | S.PaymentKeyHash -> "PaymentKeyHash"
+      | S.Lovelace -> "Lovelace"
+      | S.PosixTime -> "PosixTime"
+      | S.ScriptContext -> "ScriptContext")
+  | S.Named n -> n.S.spelling
+
+let is_declared_set_type ~(declared_sets : S.v2_set_decl list) = function
+  | S.Named name ->
+      let key = String.lowercase_ascii name.S.spelling in
+      List.exists
+        (fun (decl : S.v2_set_decl) ->
+          String.equal (String.lowercase_ascii decl.S.name.S.spelling) key)
+        declared_sets
+  | _ -> false
+
+(** After all headers are collected, Named set constants must name a member of
+    the complete [program.sets] table (forward declarations allowed). Action /
+    unknown Named types refuse here so [of_v2_string] never returns Ok. *)
+let validate_named_consts_against_final_sets ~sets
+    (constants : S.v2_const_decl list) =
+  let rec loop = function
+    | [] -> Ok ()
+    | (constant : S.v2_const_decl) :: rest -> (
+        match constant.S.typ with
+        | S.Named name when not (is_declared_set_type ~declared_sets:sets constant.S.typ)
+          ->
+            Error
+              (v2_error ~code:"PASC-P5-E004" name.S.span
+                 (Printf.sprintf
+                    "constant type %s is not PaymentKeyHash or a declared \
+                     bounded set"
+                    name.S.spelling))
+        | S.Named _ | S.Scalar S.PaymentKeyHash -> loop rest
+        | S.Scalar _ ->
+            Error
+              (v2_error ~code:"PASC-P5-E004" constant.S.span
+                 (Printf.sprintf
+                    "constant type %s is not PaymentKeyHash or a declared \
+                     bounded set"
+                    (type_ref_display constant.S.typ))))
+  in
+  loop constants
+
 let v2_parse_const ~filename cursor const_token =
   let* name, cursor = v2_take_ident ~filename ~what:"a constant name" cursor in
   let* _, cursor = v2_take ~filename ~what:"':'" (fun t -> t.token = Parser.COLON) cursor in
@@ -374,7 +422,7 @@ let v2_parse_const ~filename cursor const_token =
               cursor
           in
           Ok
-            ( { S.name; typ; init = S.Scalar_value value;
+            ( { S.name; typ; elements = [ value ];
                 span = v2_span const_token semi },
               None,
               cursor )
@@ -382,28 +430,9 @@ let v2_parse_const ~filename cursor const_token =
           Error
             (v2_error ~code:"PASC-P5-E005" (S.span_of_expr value)
                "PaymentKeyHash constant requires a quoted 56-hex literal"))
-  | S.Scalar _ -> (
-      match cursor with
-      | token :: _ ->
-          Error
-            (v2_error ~code:"PASC-P5-E004" token.span
-               (Printf.sprintf
-                  "constant type %s is not PaymentKeyHash or a bounded set"
-                  (match typ with
-                   | S.Scalar s ->
-                       (match s with
-                        | S.Integer -> "Integer"
-                        | S.Boolean -> "Boolean"
-                        | S.PaymentKeyHash -> "PaymentKeyHash"
-                        | S.Lovelace -> "Lovelace"
-                        | S.PosixTime -> "PosixTime"
-                        | S.ScriptContext -> "ScriptContext")
-                   | S.Named n -> n.S.spelling)))
-      | [] ->
-          Error
-            (v2_error ~code:"PASC-P5-E004" (v2_eof_span ~filename)
-               "constant type is not PaymentKeyHash or a bounded set"))
   | S.Named _ ->
+        (* Provisional set(...) parse; membership is checked against the
+           complete final [program.sets] after headers finish. *)
         let* set_token, cursor =
           v2_take ~filename ~what:"set"
             (fun t ->
@@ -439,10 +468,22 @@ let v2_parse_const ~filename cursor const_token =
         in
         let set_expr_span = v2_span set_token rparen in
         Ok
-          ( { S.name; typ; init = S.Set_members elements;
+          ( { S.name; typ; elements;
               span = v2_span const_token semi },
             Some set_expr_span,
             cursor )
+  | S.Scalar _ -> (
+      match cursor with
+      | token :: _ ->
+          Error
+            (v2_error ~code:"PASC-P5-E004" token.span
+               (Printf.sprintf
+                  "constant type %s is not PaymentKeyHash or a declared bounded set"
+                  (type_ref_display typ)))
+      | [] ->
+          Error
+            (v2_error ~code:"PASC-P5-E004" (v2_eof_span ~filename)
+               "constant type is not PaymentKeyHash or a declared bounded set"))
 
 let v2_case_projection ~filename cursor =
   match cursor with
@@ -604,6 +645,7 @@ let of_v2_bridged ?(filename = "<input>") source =
     let* sets, constants, set_expr_spans, actions, cursor =
       headers [] [] [] [] cursor
     in
+    let* () = validate_named_consts_against_final_sets ~sets constants in
     let action_type =
       match actions with
       | [ action ] -> action.S.name
