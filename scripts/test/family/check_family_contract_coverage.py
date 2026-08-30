@@ -24,6 +24,9 @@ for _fc in range(8):
     DOCS += [ROOT / f"examples/family/contracts/{_name}/SPEC.md",
              ROOT / f"examples/family/contracts/{_name}/STATUS.md"]
 BLOCK_BEGIN, BLOCK_END = "<!-- C32-GENERATED-BEGIN -->", "<!-- C32-GENERATED-END -->"
+R3_AUTHORITY = ROOT / "src/family_evidence/cabol_family_evidence.ml"
+R3_BEGIN = "  (* R3-FROZEN-VECTORS-GENERATED-BEGIN *)"
+R3_END = "  (* R3-FROZEN-VECTORS-GENERATED-END *)"
 
 L4_FACTS_TRUSTED_PROVENANCE = "exact_public_route_v1"
 
@@ -2125,6 +2128,62 @@ def generated_block(manifest):
         qualification, BLOCK_END])
 
 
+def r3_route_vector_rows(manifest):
+    """Derive each enrolled route variant's exact R3 case law."""
+    semantic = semantic_rows()
+    abi = abi_rows()
+    registered = sorted({(row[0], row[2])
+                         for row in manifest["implementation_rows"]})
+    rows = []
+    for policy, route_variant in registered:
+        semantic_variant = semantic_variant_for(
+            policy, route_variant, route_variant)
+        abi_variant = abi_variant_for_stem(
+            policy, route_variant, semantic_variant)
+        cases = [row for row in semantic
+                 if row["policy"] == policy
+                 and row["variant"] == semantic_variant]
+        cases += [row for row in abi if row["variant"] == abi_variant]
+        if not cases:
+            fail(f"R3-ROUTE-VECTORS-EMPTY:{policy}:{route_variant}")
+        rows.append((policy.lower(), route_variant,
+                     [(row["id"], row["expected"]) for row in cases]))
+    return rows
+
+
+def r3_route_vector_block(manifest):
+    lines = [R3_BEGIN,
+             "  let generated_required_vectors =",
+             "    [|"]
+    for cell, route_variant, cases in r3_route_vector_rows(manifest):
+        lines += [f'      ("{cell}", "{route_variant}",', "       [|"]
+        for case_id, expected in cases:
+            constructor = "Accept" if expected == "success-unit" else "Reject"
+            lines.append(f'         ("{case_id}", {constructor});')
+        lines.append("       |]);")
+    lines += ["    |]", R3_END]
+    return "\n".join(lines)
+
+
+def replace_r3_block(block):
+    text = R3_AUTHORITY.read_text()
+    pattern = re.compile(re.escape(R3_BEGIN) + r".*?" + re.escape(R3_END),
+                         re.DOTALL)
+    if len(pattern.findall(text)) != 1:
+        fail("R3-GENERATED-MARKERS")
+    R3_AUTHORITY.write_text(pattern.sub(block, text))
+
+
+def check_r3_block(manifest):
+    text = R3_AUTHORITY.read_text()
+    expected = r3_route_vector_block(manifest)
+    pattern = re.compile(re.escape(R3_BEGIN) + r".*?" + re.escape(R3_END),
+                         re.DOTALL)
+    matches = pattern.findall(text)
+    if matches != [expected]:
+        fail("R3-GENERATED-DRIFT")
+
+
 def replace_block(path, block):
     old = path.read_text() if path.exists() else ""
     if BLOCK_BEGIN in old:
@@ -2197,6 +2256,7 @@ def report_text(manifest):
 def generate():
     manifest = load_manifest(); check_manifest_shape(manifest); check_manual_hashes(); REPORT.write_text(report_text(manifest)); block = generated_block(manifest)
     for path in DOCS: replace_block(path, block)
+    replace_r3_block(r3_route_vector_block(manifest))
     print("generated family contract coverage: PASS"); return 0
 
 
@@ -2207,6 +2267,7 @@ def check_generated():
         text = path.read_text()
         if text.count(BLOCK_BEGIN) != 1 or text.count(BLOCK_END) != 1: print(f"AUDIT-ERROR: GENERATED: {path}"); return 2
         if text.split(BLOCK_BEGIN, 1)[1].split(BLOCK_END, 1)[0].strip() != expected.split(BLOCK_BEGIN, 1)[1].split(BLOCK_END, 1)[0].strip(): print(f"AUDIT-ERROR: GENERATED: {path}"); return 2
+    check_r3_block(manifest)
     print("generated family contract coverage: PASS"); return 0
 
 
@@ -2215,6 +2276,17 @@ def self_test():
     assert len(rows) == 77 and len(abi) == 54
     assert all(row["observed"] == row["expected"] for row in rows + abi)
     assert all(evaluate(spec.policy, spec.variant, BASES[spec.base]) == "success-unit" for spec in BASE_SPECS)
+    route_vectors = r3_route_vector_rows(load_manifest())
+    assert len(route_vectors) == 10
+    assert [len(cases) for _, _, cases in route_vectors] == [9, 11, 11, 11, 14, 14, 18, 19, 23, 12]
+    assert sum(len(cases) for _, _, cases in route_vectors) == 142
+    claim = next(cases for cell, variant, cases in route_vectors
+                 if (cell, variant) == ("fc01", "claim"))
+    port = next(cases for cell, variant, cases in route_vectors
+                if (cell, variant) == ("fc01", "port"))
+    refund = next(cases for cell, variant, cases in route_vectors
+                  if (cell, variant) == ("fc01", "refund"))
+    assert claim == port and claim != refund
     assert evaluate("FC03", "multisig-threshold", materialize(next(c for c in CASES if c.id == "fc03-a1-a1-a2-accept"))) == "success-unit"
     assert evaluate("FC03", "multisig-threshold", materialize(next(c for c in CASES if c.id == "fc03-more-than-eight-reject"))) == "validator-failure"
     assert evaluate("FC04", "nft-mint-one-shot", materialize(next(c for c in CASES if c.id == "fc04-missing-authority"))) == "validator-failure"

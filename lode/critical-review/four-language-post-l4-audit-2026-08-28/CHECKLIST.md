@@ -127,6 +127,14 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   require R3/R5 failure; prove every retained ID maps to the exact portfolio
   vector bytes used for evaluation.
   **Breaks:** all current R3/R5 roots change.
+  **Progress (2026-08-30):** production `R3.Complete_set` no longer accepts
+  the retired 2--5-vector cell lists. The census generator now owns the exact
+  semantic+ABI ID/outcome set for each of the ten registered route variants,
+  and `--check-generated` locks the private production table to `CASES` and
+  `ABI_CATEGORIES`. Claim and port use `vesting-claim`; refund uses
+  `vesting-refund`. The 40 enrolled routes require 568 observations. R3,
+  R4, D3-input, and R5 gates pass with the new roots. Exact retained Data
+  bytes, observed tool identity, and actual execution remain open in this row.
 
 - [ ] **FL-W-1-04 — Remove fabricated artifact facts**
   **Owner:** controller

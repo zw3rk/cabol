@@ -41,7 +41,7 @@ let test_d3_input_seals_one_r4_fact_per_vector _ =
        (R3.Complete_set.sha256
           (D3_input.Accepted.retained_vectors accepted)));
   let sealed_facts = D3_input.Accepted.r4_facts accepted in
-  assert_equal 3 (Array.length sealed_facts);
+  assert_equal 11 (Array.length sealed_facts);
   let sealed_ids () =
     D3_input.Accepted.r4_facts accepted
     |> Array.map (fun fact ->
@@ -85,60 +85,78 @@ let test_d3_input_rejects_missing_duplicate_and_extra_facts _ =
   let receipt, vectors, complete = complete_r3 "fc01" in
   let facts = r4_facts vectors in
   expect_d3_input_error D3_input.Missing_r4_fact
-    (D3_input.seal receipt complete (Array.sub facts 0 2));
-  expect_d3_input_error D3_input.Duplicate_r4_fact
     (D3_input.seal receipt complete
-       [| facts.(0); facts.(0); facts.(2) |]);
+       (Array.sub facts 0 (Array.length facts - 1)));
+  let duplicate = Array.copy facts in
+  duplicate.(Array.length duplicate - 1) <- duplicate.(0);
+  expect_d3_input_error D3_input.Duplicate_r4_fact
+    (D3_input.seal receipt complete duplicate);
   let unexpected =
     ok_vector ~expected:R3.Reject ~actual:R3.Actual_reject receipt
       "borrowed-negative"
     |> ok_r4_bundle
   in
+  let extra = Array.copy facts in
+  extra.(0) <- unexpected;
   expect_d3_input_error D3_input.Unexpected_r4_fact
-    (D3_input.seal receipt complete
-       [| facts.(0); facts.(1); unexpected |])
+    (D3_input.seal receipt complete extra)
 
 let test_d3_input_rejects_cross_generation_fact _ =
   let receipt, vectors, complete = complete_r3 "fc01" in
   let facts = r4_facts vectors in
   let other_receipt = accepted_r2 (generation "other-d3-generation") in
+  let id = R3.Vector_id.to_string (R3.Vector.id vectors.(0)) in
   let borrowed =
-    ok_vector other_receipt "mature-claim-accept" |> ok_r4_bundle
+    ok_vector ~expected:(R3.Vector.expected vectors.(0))
+      ~actual:(R3.Vector.actual vectors.(0)) other_receipt id
+    |> ok_r4_bundle
   in
+  let changed = Array.copy facts in
+  changed.(0) <- borrowed;
   expect_d3_input_error D3_input.Generation_mismatch
-    (D3_input.seal receipt complete
-       [| borrowed; facts.(1); facts.(2) |])
+    (D3_input.seal receipt complete changed)
 
 let test_d3_input_rejects_same_generation_cross_receipt_fact _ =
   let receipt, vectors, complete = complete_r3 "fc01" in
   let facts = r4_facts vectors in
   let same_generation = R2.Accepted.generation receipt in
-  let other_receipt =
-    accepted_r2 ~route_id:"pascard.r3.borrowed" same_generation
+  let port_spec =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = "port")
   in
+  let other_receipt =
+    accepted_for_spec port_spec same_generation
+  in
+  let id = R3.Vector_id.to_string (R3.Vector.id vectors.(0)) in
   let borrowed =
-    ok_vector ~route:"pascard.r3.borrowed" other_receipt
-      "mature-claim-accept"
+    ok_vector ~expected:(R3.Vector.expected vectors.(0))
+      ~actual:(R3.Vector.actual vectors.(0)) other_receipt id
     |> ok_r4_bundle
   in
+  let changed = Array.copy facts in
+  changed.(0) <- borrowed;
   expect_d3_input_error D3_input.Receipt_mismatch
-    (D3_input.seal receipt complete
-       [| borrowed; facts.(1); facts.(2) |])
+    (D3_input.seal receipt complete changed)
 
 let test_d3_input_rejects_same_id_vector_substitution _ =
   let receipt, vectors, complete = complete_r3 "fc01" in
   let facts = r4_facts vectors in
   let generation = R2.Accepted.generation receipt in
-  let id = "mature-claim-accept" in
+  let original = vectors.(0) in
+  let id = R3.Vector_id.to_string (R3.Vector.id original) in
   let input = ok_exact generation id R3.Retained_input "changed input" in
   let context = ok_exact generation id R3.Script_context ("context:" ^ id) in
   let tool = ok_tool generation id in
+  let identity = Route_authority.identity (R2.Accepted.authority receipt) in
   let substituted =
     match
       R3.Vector.seal receipt ~id:(vector_id id)
-        ~purpose:(parse_purpose "spending")
-        ~route_profile_id:(parse_route_id "pascard.r3.compile")
-        ~input ~context ~expected:R3.Accept ~actual:R3.Actual_accept ~tool
+        ~purpose:(Identity.purpose identity)
+        ~route_profile_id:(Identity.route_profile_id identity)
+        ~input ~context ~expected:(R3.Vector.expected original)
+        ~actual:(R3.Vector.actual original) ~tool
     with
     | Ok vector -> ok_r4_bundle vector
     | Error error ->
@@ -146,9 +164,10 @@ let test_d3_input_rejects_same_id_vector_substitution _ =
           ("substituted vector rejected before D3: "
          ^ R3.string_of_error_code (R3.error_code error))
   in
+  let changed = Array.copy facts in
+  changed.(0) <- substituted;
   expect_d3_input_error D3_input.Vector_receipt_mismatch
-    (D3_input.seal receipt complete
-       [| substituted; facts.(1); facts.(2) |])
+    (D3_input.seal receipt complete changed)
 
 let test_d3_input_rejects_cross_receipt_complete_set _ =
   let _, _, complete = complete_r3 "fc01" in
@@ -176,7 +195,7 @@ let test_d3_input_v1_fact_root_golden _ =
   let receipt, vectors, complete = complete_r3 "fc01" in
   let accepted = ok_d3_input receipt complete (r4_facts vectors) in
   assert_equal ~printer:Fun.id
-    "c6fad823a8097a1c65df2f556b8d4ecc4e3263e9897e25ea5252750b99b1bdac"
+    "8d9c4b8b424f4e80200b1943e403d17858f6a636d435fbc0e7bdfbe3700108db"
     (Sha256_hex.to_string (D3_input.Accepted.fact_root accepted))
 
 let test_stable_d3_input_error_codes _ =

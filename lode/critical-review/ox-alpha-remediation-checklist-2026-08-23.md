@@ -83,10 +83,11 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   disabled. Its dormant builder does not execute enrolled D1/D2/D3 routes: it uses
   in-process FE calls, label strings instead of retained input/context bytes,
   expected-as-actual outcomes, fallback map/blueprint facts, a hardcoded tool
-  identity, and one compiled artifact copied into both alleged R5 runs. It also
-  hardcodes 36 enrolled routes while the current census has 40 implementation
-  rows; reconcile the exact retained route topology rather than equating those
-  counts. Implement public route execution, real retained bytes/outcomes, two
+  identity, and one compiled artifact copied into both alleged R5 runs. The
+  production registry now enrolls all 40 routes, and R3 derives the exact 568
+  route observations from the current 77 semantic + 54 ABI census law instead
+  of the retired short vector lists. Implement public route execution, real
+  retained bytes/outcomes, two
   independent generations, complete frozen semantics/ABI, D3 validation,
   serial/parallel/clean-checkout identity, and cleared review before checking
   this row.

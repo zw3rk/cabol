@@ -231,62 +231,6 @@ let test_tool_support_state_is_typed _ =
     (vector ~support:R3.Unsupported ~actual:R3.Actual_accept receipt
        "mature-claim-accept")
 
-let expected_vectors cell_id =
-  match cell_id with
-  | "fc00" ->
-      [ "signed-late-paid-accept", R3.Accept;
-        "mint-one-with-authority-reject", R3.Reject ]
-  | "fc01" ->
-      [ "mature-claim-accept", R3.Accept;
-        "early-claim-reject", R3.Reject;
-        "wrong-claim-reject", R3.Reject ]
-  | "fc02" ->
-      [ "redeemer-hello-owner-accept", R3.Accept;
-        "message-wrong-reject", R3.Reject;
-        "owner-signer-reject", R3.Reject ]
-  | "fc03" ->
-      [ "two-of-three-accept", R3.Accept;
-        "one-of-three-reject", R3.Reject;
-        "duplicate-signer-reject", R3.Reject;
-        "over-bound-input-reject", R3.Reject ]
-  | "fc04" ->
-      [ "mint-one-with-authority-accept", R3.Accept;
-        "mint-one-without-authority-reject", R3.Reject ]
-  | "fc05" ->
-      [ "claim-accept", R3.Accept;
-        "claim-reject", R3.Reject;
-        "cancel-accept", R3.Accept;
-        "cancel-reject", R3.Reject;
-        "unknown-action-reject", R3.Reject ]
-  | "fc06" ->
-      [ "redeemer-preimage-buyer-accept", R3.Accept;
-        "wrong-preimage-reject", R3.Reject;
-        "missing-buyer-reject", R3.Reject ]
-  | "fc07" ->
-      [ "signed-late-paid-accept", R3.Accept;
-        "wrong-beneficiary-reject", R3.Reject;
-        "missing-signer-reject", R3.Reject ]
-  | "native-showcase" ->
-      [ "native-positive", R3.Accept; "native-negative", R3.Reject ]
-  | _ -> assert_failure "test requested an unfrozen complete vector set"
-
-let complete_set cell_id =
-  let generation = generation ("r3-generation-" ^ cell_id) in
-  let purpose = if cell_id = "fc04" then "minting" else "spending" in
-  let receipt = accepted_r2 ~cell_id ~purpose generation in
-  let vectors =
-    expected_vectors cell_id
-    |> List.map (fun (id, expected) ->
-           let actual =
-             match expected with
-             | R3.Accept -> R3.Actual_accept
-             | R3.Reject -> R3.Actual_reject
-           in
-           ok_vector ~purpose ~expected ~actual receipt id)
-    |> Array.of_list
-  in
-  receipt, vectors
-
 type frozen_expectation = {
   frozen_id : string;
   frozen_policy : string;
@@ -361,7 +305,7 @@ let accepted_for_spec (spec : Family_production_registry_internal.spec)
   accepted_r2 ~cell_id:spec.cell ~purpose
     ~route_id:(Family_production_registry_internal.route_id spec)
     ~language_id:spec.language_id ~language_version:spec.language_version
-    ~suffix:spec.suffix generation
+    generation
 
 let complete_route_set (spec : Family_production_registry_internal.spec) =
   let generation =
@@ -381,6 +325,40 @@ let complete_route_set (spec : Family_production_registry_internal.spec) =
     |> Array.of_list
   in
   receipt, vectors
+
+let default_spec cell_id =
+  Family_production_registry_internal.specs
+  |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+         spec.language_id = "pascard" && spec.cell = cell_id
+         && (cell_id <> "fc01" || spec.variant = "claim"))
+
+let expected_vectors cell_id =
+  if cell_id = "native-showcase" then
+    [ "native-positive", R3.Accept; "native-negative", R3.Reject ]
+  else
+    frozen_vectors_for_spec (default_spec cell_id)
+    |> List.map (fun row -> row.frozen_id, row.frozen_expected)
+
+let complete_set cell_id =
+  if cell_id <> "native-showcase" then complete_route_set (default_spec cell_id)
+  else
+    let receipt =
+      accepted_r2 ~cell_id:"native-showcase"
+        ~route_id:"pascard.native-showcase.compile"
+        (generation "native-showcase-generation")
+    in
+    let vectors =
+      expected_vectors cell_id
+      |> List.map (fun (id, expected) ->
+             let actual =
+               match expected with
+               | R3.Accept -> R3.Actual_accept
+               | R3.Reject -> R3.Actual_reject
+             in
+             ok_vector ~expected ~actual receipt id)
+      |> Array.of_list
+    in
+    receipt, vectors
 
 let expected_route_vector_count
     (spec : Family_production_registry_internal.spec) =
@@ -469,64 +447,90 @@ let test_retired_vector_id_is_not_current_authority _ =
   expect_r3_error R3.Unexpected_vector
     (R3.Complete_set.seal receipt substituted)
 
-let test_all_frozen_complete_sets _ =
-  [ "fc00", 2; "fc01", 3; "fc02", 3; "fc03", 4; "fc04", 2; "fc05", 5;
-    "fc06", 3; "fc07", 3; "native-showcase", 2 ]
-  |> List.iter (fun (cell_id, count) ->
-         let receipt, vectors = complete_set cell_id in
-         match R3.Complete_set.seal receipt vectors with
-         | Error error ->
-             assert_failure
-               (cell_id ^ ": "
-               ^ R3.string_of_error_code (R3.error_code error))
-         | Ok complete ->
-             assert_equal count
-               (Array.length (R3.Complete_set.vectors complete)))
+let test_native_showcase_complete_set _ =
+  let receipt =
+    accepted_r2 ~cell_id:"native-showcase"
+      ~route_id:"pascard.native-showcase.compile"
+      (generation "native-showcase-generation")
+  in
+  let vectors =
+    [| ok_vector receipt "native-positive";
+       ok_vector ~expected:R3.Reject ~actual:R3.Actual_reject receipt
+         "native-negative" |]
+  in
+  match R3.Complete_set.seal receipt vectors with
+  | Error error ->
+      assert_failure
+        ("native-showcase: "
+        ^ R3.string_of_error_code (R3.error_code error))
+  | Ok complete ->
+      assert_equal 2 (Array.length (R3.Complete_set.vectors complete))
 
 let test_complete_set_rejects_missing_duplicate_and_substitution _ =
-  let receipt, vectors = complete_set "fc01" in
+  let spec =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = "claim")
+  in
+  let receipt, vectors = complete_route_set spec in
   expect_r3_error R3.Missing_vector
-    (R3.Complete_set.seal receipt (Array.sub vectors 0 2));
+    (R3.Complete_set.seal receipt
+       (Array.sub vectors 0 (Array.length vectors - 1)));
+  let duplicate = Array.copy vectors in
+  duplicate.(Array.length duplicate - 1) <- duplicate.(0);
   expect_r3_error R3.Duplicate_vector
-    (R3.Complete_set.seal receipt [| vectors.(0); vectors.(0); vectors.(2) |]);
+    (R3.Complete_set.seal receipt duplicate);
   let substituted =
     ok_vector ~expected:R3.Reject ~actual:R3.Actual_reject receipt
       "borrowed-negative"
   in
+  let unexpected = Array.copy vectors in
+  unexpected.(0) <- substituted;
   expect_r3_error R3.Unexpected_vector
-    (R3.Complete_set.seal receipt [| vectors.(0); vectors.(1); substituted |]);
+    (R3.Complete_set.seal receipt unexpected);
+  let wrong_id = R3.Vector_id.to_string (R3.Vector.id vectors.(1)) in
   let wrong_outcome =
     ok_vector ~expected:R3.Accept ~actual:R3.Actual_accept receipt
-      "early-claim-reject"
+      wrong_id
   in
+  let wrong = Array.copy vectors in
+  wrong.(1) <- wrong_outcome;
   expect_r3_error R3.Expected_outcome_mismatch
-    (R3.Complete_set.seal receipt
-       [| vectors.(0); wrong_outcome; vectors.(2) |])
+    (R3.Complete_set.seal receipt wrong)
 
 let test_complete_set_rejects_cross_receipt_and_unfrozen_cardinality _ =
-  let _, vectors = complete_set "fc01" in
-  let other =
-    accepted_r2 ~route_id:"pascard.r3.other" (generation "other-generation")
+  let find variant =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = variant)
   in
+  let _, vectors = complete_route_set (find "claim") in
+  let other, _ = complete_route_set (find "port") in
   expect_r3_error R3.Receipt_mismatch
     (R3.Complete_set.seal other vectors);
-  let underfilled = accepted_r2 ~cell_id:"fc02" (generation "fc02-generation") in
-  let one = ok_vector underfilled "redeemer-hello-owner-accept" in
-  expect_r3_error R3.Missing_vector
-    (R3.Complete_set.seal underfilled [| one |])
+  let unenrolled =
+    accepted_r2 ~cell_id:"fc02" ~route_id:"pascard.fc02.unenrolled.compile"
+      (generation "fc02-generation")
+  in
+  let one = ok_vector unenrolled "fc02-accept" in
+  expect_r3_error R3.Cardinality_unfrozen
+    (R3.Complete_set.seal unenrolled [| one |])
 
 let test_complete_set_enforces_frozen_purpose _ =
   let fc01_generation = generation "fc01-minting-generation" in
   let receipt = accepted_r2 ~purpose:"minting" fc01_generation in
-  let vector = ok_vector ~purpose:"minting" receipt "mature-claim-accept" in
+  let vector = ok_vector ~purpose:"minting" receipt "fc01-claim-accept" in
   expect_r3_error R3.Purpose_mismatch
     (R3.Complete_set.seal receipt [| vector |]);
   let fc04_generation = generation "fc04-spending-generation" in
   let receipt =
-    accepted_r2 ~cell_id:"fc04" ~purpose:"spending" fc04_generation
+    accepted_r2 ~cell_id:"fc04" ~purpose:"spending"
+      ~route_id:"pascard.fc04.nft-mint-one-shot.compile" fc04_generation
   in
   let vector =
-    ok_vector receipt "mint-one-with-authority-accept"
+    ok_vector receipt "fc04-accept"
   in
   expect_r3_error R3.Purpose_mismatch
     (R3.Complete_set.seal receipt [| vector |])
@@ -571,7 +575,7 @@ let test_receipt_r3 =
     >:: test_fc01_route_variants_cannot_lend_vectors;
     "retired vector ID is not current authority"
     >:: test_retired_vector_id_is_not_current_authority;
-    "all frozen complete sets" >:: test_all_frozen_complete_sets;
+    "native showcase complete set" >:: test_native_showcase_complete_set;
     "complete set cardinality and substitution"
     >:: test_complete_set_rejects_missing_duplicate_and_substitution;
     "complete set receipt and unfrozen cardinality"

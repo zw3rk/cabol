@@ -2197,52 +2197,208 @@ module Retained_vector_r3_internal = struct
          (R2.Accepted.generation expected)
          (R2.Accepted.generation actual)
 
-  let required_vectors cell_id =
-    let entry id expected = (id, expected) in
-    match Cell_id.to_string cell_id with
-    | "fc00" ->
-        Some
-          [ entry "signed-late-paid-accept" Accept;
-            entry "mint-one-with-authority-reject" Reject ]
-    | "fc01" ->
-        Some
-          [ entry "mature-claim-accept" Accept;
-            entry "early-claim-reject" Reject;
-            entry "wrong-claim-reject" Reject ]
-    | "fc02" ->
-        Some
-          [ entry "redeemer-hello-owner-accept" Accept;
-            entry "message-wrong-reject" Reject;
-            entry "owner-signer-reject" Reject ]
-    | "fc03" ->
-        Some
-          [ entry "two-of-three-accept" Accept;
-            entry "one-of-three-reject" Reject;
-            entry "duplicate-signer-reject" Reject;
-            entry "over-bound-input-reject" Reject ]
-    | "fc04" ->
-        Some
-          [ entry "mint-one-with-authority-accept" Accept;
-            entry "mint-one-without-authority-reject" Reject ]
-    | "fc05" ->
-        Some
-          [ entry "claim-accept" Accept; entry "claim-reject" Reject;
-            entry "cancel-accept" Accept; entry "cancel-reject" Reject;
-            entry "unknown-action-reject" Reject ]
-    | "fc06" ->
-        Some
-          [ entry "redeemer-preimage-buyer-accept" Accept;
-            entry "wrong-preimage-reject" Reject;
-            entry "missing-buyer-reject" Reject ]
-    | "fc07" ->
-        Some
-          [ entry "signed-late-paid-accept" Accept;
-            entry "wrong-beneficiary-reject" Reject;
-            entry "missing-signer-reject" Reject ]
-    | "native-showcase" ->
-        Some
-          [ entry "native-positive" Accept; entry "native-negative" Reject ]
-    | _ -> None
+  (* R3-FROZEN-VECTORS-GENERATED-BEGIN *)
+  let generated_required_vectors =
+    [|
+      ("fc00", "always-accept",
+       [|
+         ("fc00-accept", Accept);
+         ("fc00-datum-arbitrary", Accept);
+         ("fc00-redeemer-arbitrary", Accept);
+         ("abi-always-accept-wrong-known-purpose", Reject);
+         ("abi-always-accept-unknown-scriptinfo-tag", Reject);
+         ("abi-always-accept-short-scriptinfo-fields", Reject);
+         ("abi-always-accept-long-scriptinfo-fields", Reject);
+         ("abi-always-accept-malformed-outer-scriptcontext", Reject);
+         ("abi-always-accept-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc01", "claim",
+       [|
+         ("fc01-claim-accept", Accept);
+         ("fc01-claim-early", Reject);
+         ("fc01-claim-missing-beneficiary", Reject);
+         ("fc01-claim-wrong-signer", Reject);
+         ("fc01-claim-payment-noninterference", Accept);
+         ("abi-vesting-claim-wrong-known-purpose", Reject);
+         ("abi-vesting-claim-unknown-scriptinfo-tag", Reject);
+         ("abi-vesting-claim-short-scriptinfo-fields", Reject);
+         ("abi-vesting-claim-long-scriptinfo-fields", Reject);
+         ("abi-vesting-claim-malformed-outer-scriptcontext", Reject);
+         ("abi-vesting-claim-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc01", "port",
+       [|
+         ("fc01-claim-accept", Accept);
+         ("fc01-claim-early", Reject);
+         ("fc01-claim-missing-beneficiary", Reject);
+         ("fc01-claim-wrong-signer", Reject);
+         ("fc01-claim-payment-noninterference", Accept);
+         ("abi-vesting-claim-wrong-known-purpose", Reject);
+         ("abi-vesting-claim-unknown-scriptinfo-tag", Reject);
+         ("abi-vesting-claim-short-scriptinfo-fields", Reject);
+         ("abi-vesting-claim-long-scriptinfo-fields", Reject);
+         ("abi-vesting-claim-malformed-outer-scriptcontext", Reject);
+         ("abi-vesting-claim-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc01", "refund",
+       [|
+         ("fc01-refund-accept", Accept);
+         ("fc01-refund-wrong-custodian", Reject);
+         ("fc01-refund-missing-custodian", Reject);
+         ("fc01-refund-time-noninterference", Accept);
+         ("fc01-refund-payment-noninterference", Accept);
+         ("abi-vesting-refund-wrong-known-purpose", Reject);
+         ("abi-vesting-refund-unknown-scriptinfo-tag", Reject);
+         ("abi-vesting-refund-short-scriptinfo-fields", Reject);
+         ("abi-vesting-refund-long-scriptinfo-fields", Reject);
+         ("abi-vesting-refund-malformed-outer-scriptcontext", Reject);
+         ("abi-vesting-refund-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc02", "hello-owner",
+       [|
+         ("fc02-accept", Accept);
+         ("fc02-message-missing-bang", Reject);
+         ("fc02-message-extra-nul", Reject);
+         ("fc02-message-wrong", Reject);
+         ("fc02-redeemer-wrong-data-shape", Reject);
+         ("fc02-owner-signer", Reject);
+         ("fc02-output-noninterference", Accept);
+         ("fc02-unused-context-noninterference", Accept);
+         ("abi-hello-owner-wrong-known-purpose", Reject);
+         ("abi-hello-owner-unknown-scriptinfo-tag", Reject);
+         ("abi-hello-owner-short-scriptinfo-fields", Reject);
+         ("abi-hello-owner-long-scriptinfo-fields", Reject);
+         ("abi-hello-owner-malformed-outer-scriptcontext", Reject);
+         ("abi-hello-owner-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc03", "multisig-threshold",
+       [|
+         ("fc03-accept", Accept);
+         ("fc03-a1-a1-a2-accept", Accept);
+         ("fc03-a1-a2-other-accept", Accept);
+         ("fc03-a1-a1-reject", Reject);
+         ("fc03-a1-other-reject", Reject);
+         ("fc03-one-reject", Reject);
+         ("fc03-none-reject", Reject);
+         ("fc03-more-than-eight-reject", Reject);
+         ("abi-multisig-threshold-wrong-known-purpose", Reject);
+         ("abi-multisig-threshold-unknown-scriptinfo-tag", Reject);
+         ("abi-multisig-threshold-short-scriptinfo-fields", Reject);
+         ("abi-multisig-threshold-long-scriptinfo-fields", Reject);
+         ("abi-multisig-threshold-malformed-outer-scriptcontext", Reject);
+         ("abi-multisig-threshold-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc04", "nft-mint-one-shot",
+       [|
+         ("fc04-accept", Accept);
+         ("fc04-missing-authority", Reject);
+         ("fc04-duplicate-authority", Reject);
+         ("fc04-wrong-authority", Reject);
+         ("fc04-mint-missing", Reject);
+         ("fc04-mint-current-zero", Reject);
+         ("fc04-mint-current-extra-zero", Reject);
+         ("fc04-mint-alternate-token-accept", Accept);
+         ("fc04-mint-unrelated-policy-accept", Accept);
+         ("fc04-mint-wrong-policy", Reject);
+         ("fc04-mint-negative", Reject);
+         ("fc04-input-noninterference", Accept);
+         ("abi-nft-mint-one-shot-wrong-known-purpose", Reject);
+         ("abi-nft-mint-one-shot-unknown-scriptinfo-tag", Reject);
+         ("abi-nft-mint-one-shot-short-scriptinfo-fields", Reject);
+         ("abi-nft-mint-one-shot-long-scriptinfo-fields", Reject);
+         ("abi-nft-mint-one-shot-malformed-outer-scriptcontext", Reject);
+         ("abi-nft-mint-one-shot-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc05", "vault-claim-cancel",
+       [|
+         ("fc05-claim-accept", Accept);
+         ("fc05-claim-wrong-signer", Reject);
+         ("fc05-claim-early", Reject);
+         ("fc05-claim-underpayment", Reject);
+         ("fc05-cancel-accept", Accept);
+         ("fc05-cancel-wrong-custodian", Reject);
+         ("fc05-unknown", Reject);
+         ("fc05-claim-wrong-arity", Reject);
+         ("fc05-cancel-wrong-arity", Reject);
+         ("fc05-claim-fee-noninterference", Accept);
+         ("fc05-cancel-fee-noninterference", Accept);
+         ("fc05-cancel-payment-noninterference", Accept);
+         ("fc05-cancel-time-noninterference", Accept);
+         ("abi-vault-claim-cancel-wrong-known-purpose", Reject);
+         ("abi-vault-claim-cancel-unknown-scriptinfo-tag", Reject);
+         ("abi-vault-claim-cancel-short-scriptinfo-fields", Reject);
+         ("abi-vault-claim-cancel-long-scriptinfo-fields", Reject);
+         ("abi-vault-claim-cancel-malformed-outer-scriptcontext", Reject);
+         ("abi-vault-claim-cancel-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc06", "htlc-hashlock",
+       [|
+         ("fc06-claim-accept", Accept);
+         ("fc06-unknown-action", Reject);
+         ("fc06-wrong-preimage", Reject);
+         ("fc06-empty-preimage", Reject);
+         ("fc06-wrong-hash", Reject);
+         ("fc06-missing-buyer", Reject);
+         ("fc06-wrong-buyer", Reject);
+         ("fc06-datum-wrong-arity", Reject);
+         ("fc06-claim-redeemer-wrong-arity", Reject);
+         ("fc06-refund-accept", Accept);
+         ("fc06-refund-lower-equal", Reject);
+         ("fc06-refund-lower-minus-one", Reject);
+         ("fc06-refund-missing-seller", Reject);
+         ("fc06-refund-wrong-seller", Reject);
+         ("fc06-refund-buyer-noninterference", Accept);
+         ("fc06-refund-hashlock-noninterference", Accept);
+         ("fc06-refund-redeemer-wrong-arity", Reject);
+         ("abi-htlc-hashlock-wrong-known-purpose", Reject);
+         ("abi-htlc-hashlock-unknown-scriptinfo-tag", Reject);
+         ("abi-htlc-hashlock-short-scriptinfo-fields", Reject);
+         ("abi-htlc-hashlock-long-scriptinfo-fields", Reject);
+         ("abi-htlc-hashlock-malformed-outer-scriptcontext", Reject);
+         ("abi-htlc-hashlock-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+      ("fc07", "gift-simple",
+       [|
+         ("fc07-accept", Accept);
+         ("fc07-wrong-beneficiary", Reject);
+         ("fc07-wrong-signer", Reject);
+         ("fc07-missing-signer", Reject);
+         ("fc07-wrong-redeemer", Accept);
+         ("fc07-unrelated-txid-noninterference", Accept);
+         ("abi-gift-simple-wrong-known-purpose", Reject);
+         ("abi-gift-simple-unknown-scriptinfo-tag", Reject);
+         ("abi-gift-simple-short-scriptinfo-fields", Reject);
+         ("abi-gift-simple-long-scriptinfo-fields", Reject);
+         ("abi-gift-simple-malformed-outer-scriptcontext", Reject);
+         ("abi-gift-simple-malformed-consumed-txinfo-or-scriptinfo-field", Reject);
+       |]);
+    |]
+  (* R3-FROZEN-VECTORS-GENERATED-END *)
+
+  let registered_spec identity =
+    Family_production_registry_internal.specs
+    |> List.find_opt
+         (fun (spec : Family_production_registry_internal.spec) ->
+           Language_id.to_string (Identity.language_id identity)
+             = spec.language_id
+           && Language_version.to_string (Identity.language_version identity)
+              = spec.language_version
+           && Cell_id.to_string (Identity.cell_id identity) = spec.cell
+           && Route_profile_id.to_string (Identity.route_profile_id identity)
+              = Family_production_registry_internal.route_id spec)
+
+  let required_vectors identity =
+    if Cell_id.to_string (Identity.cell_id identity) = "native-showcase" then
+      Some [ "native-positive", Accept; "native-negative", Reject ]
+    else
+      match registered_spec identity with
+      | None -> None
+      | Some spec ->
+          Array.find_opt
+            (fun (cell, variant, _) ->
+              cell = spec.cell && variant = spec.variant)
+            generated_required_vectors
+          |> Option.map (fun (_, _, vectors) -> Array.to_list vectors)
 
   let required_purpose cell_id =
     Family_production_registry_internal.purpose
@@ -2279,7 +2435,7 @@ module Retained_vector_r3_internal = struct
       let identity =
         Route_authority.identity (R2.Accepted.authority receipt)
       in
-      match required_vectors (Identity.cell_id identity) with
+      match required_vectors identity with
       | None ->
           r3_error Cardinality_unfrozen
             "this cell has no frozen exact runtime-vector cardinality"
