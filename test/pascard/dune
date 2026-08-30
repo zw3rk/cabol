@@ -144,6 +144,20 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; WO-OX-PASCARD-PURPOSE-LEGS-P0 — purpose coherence + conjunctive teaching legs.
+; Links pascard_cli_support (non-public) for injected fs_ops publish mutants only.
+(test
+ (name test_purpose_leg_truth)
+ (modules test_purpose_leg_truth)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel
+   cabol.uplc str ounit2 unix yojson)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PURPOSE_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; External clients linked only against @install lib/cabol/pascard.
 (test
  (name test_installed_elements_client)
@@ -152,6 +166,7 @@
  (deps
   ../../examples/pascard/v2_const_elements_client.ml
   ../../examples/pascard/v2_set_members_client.ml
+  ../../examples/pascard/v2_teaching_validity_datum_client.ml
   (package cabol))
  (package cabol)
  (action

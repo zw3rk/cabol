@@ -1243,6 +1243,19 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           "case scrutinee must be Context.Redeemer";
         P.Integer_literal (Z.zero, S.span_of_expr expr)
   in
+  let span_of_typed_statement = function
+    | P.V2_accept span -> span
+    | P.V2_require (_, span) -> span
+    | P.V2_case { span; _ } -> span
+  in
+  let first_statement_after_accept_list body =
+    let rec go = function
+      | [] -> None
+      | P.V2_accept _ :: next :: _ -> Some next
+      | _ :: rest -> go rest
+    in
+    go body
+  in
   let rec resolve_statement = function
     | S.V2_accept span -> P.V2_accept span
     | S.V2_require { requirement; span } ->
@@ -1315,10 +1328,19 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         in
         List.iter2
           (fun (surface_arm : S.v2_case_arm) (typed_arm : P.v2_case_arm) ->
-            if not (branch_shape surface_arm.S.label.S.spelling typed_arm.P.body) then
-              add "PASC-P5-E019" surface_arm.S.span
-                (Printf.sprintf "wrong statement shape for %s case arm"
-                   surface_arm.S.label.S.spelling))
+            (* Post-accept statements are reported as located E012 by the
+               recursive terminality walk; do not also emit E019 for the same
+               arm when the shape failure is exactly non-terminal accept. *)
+            match first_statement_after_accept_list typed_arm.P.body with
+            | Some _ -> ()
+            | None ->
+                if
+                  not
+                    (branch_shape surface_arm.S.label.S.spelling typed_arm.P.body)
+                then
+                  add "PASC-P5-E019" surface_arm.S.span
+                    (Printf.sprintf "wrong statement shape for %s case arm"
+                       surface_arm.S.label.S.spelling))
           arms typed_arms;
         if default <> [] then
           add "PASC-P5-E020" span "extra default case arm is not permitted";
@@ -1327,6 +1349,23 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             default = List.map resolve_statement default; span }
   in
   let body = List.map resolve_statement program.S.body in
+  let rec validate_accept_terminality stmts =
+    (match first_statement_after_accept_list stmts with
+    | Some stmt ->
+        add "PASC-P5-E012" (span_of_typed_statement stmt)
+          "accept must be the final statement"
+    | None -> ());
+    List.iter
+      (function
+        | P.V2_case { arms; default; _ } ->
+            List.iter
+              (fun (arm : P.v2_case_arm) ->
+                validate_accept_terminality arm.P.body)
+              arms;
+            validate_accept_terminality default
+        | P.V2_accept _ | P.V2_require _ -> ())
+      stmts
+  in
   let body_shape_ok body =
     match body with
     | [ P.V2_case _ ] -> true
@@ -1336,9 +1375,13 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             List.for_all (function P.V2_require _ -> true | _ -> false) prefix
         | _ -> false)
   in
-  if not (body_shape_ok body) then
-    add "PASC-P5-E012" program.S.span
-      "wrong canonical v2 statement shape";
+  validate_accept_terminality body;
+  if
+    (match first_statement_after_accept_list body with
+    | Some _ -> false
+    | None -> not (body_shape_ok body))
+  then
+    add "PASC-P5-E012" program.S.span "wrong canonical v2 statement shape";
   let diagnostics = List.rev !diagnostics in
   if diagnostics <> [] then Error diagnostics
   else

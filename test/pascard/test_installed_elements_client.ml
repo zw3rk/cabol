@@ -25,6 +25,10 @@ let client_source =
 let set_members_client_source =
   Filename.concat project_root "examples/pascard/v2_set_members_client.ml"
 
+let validity_datum_client_source =
+  Filename.concat project_root
+    "examples/pascard/v2_teaching_validity_datum_client.ml"
+
 let run_capture cmd =
   let stdout_path = Filename.temp_file "install_client_out_" ".txt" in
   let stderr_path = Filename.temp_file "install_client_err_" ".txt" in
@@ -107,6 +111,89 @@ let test_set_members_client_links_against_install _ =
     ~source:set_members_client_source
     ~expect_stdout:"v2_const_init.Set_members ok"
 
+let test_validity_datum_client_links_against_install _ =
+  compile_and_run_install_client ~label:"validity_datum"
+    ~source:validity_datum_client_source
+    ~expect_stdout:"v2_teaching.Validity_datum compile_legs ok"
+
+(** Case-insensitive, symlink-following scan of the install tree and
+    [_build/default/cabol.install] for sealed/non-public units that must not
+    ship with [cabol.pascard]. *)
+let path_contains_ci hay needle =
+  let hay_l = String.lowercase_ascii hay in
+  let needle_l = String.lowercase_ascii needle in
+  let n = String.length needle_l in
+  let len = String.length hay_l in
+  let rec loop i =
+    if i + n > len then false
+    else if String.sub hay_l i n = needle_l then true
+    else loop (i + 1)
+  in
+  loop 0
+
+let forbidden_install_needles =
+  [
+    "datum_bound_core";
+    "v2_teaching_core";
+    "cli_atomic_publish";
+    "pascard_cli_support";
+  ]
+
+let collect_install_paths root =
+  let acc = ref [] in
+  let rec walk path =
+    let real =
+      try Unix.realpath path with _ -> path
+    in
+    acc := real :: !acc;
+    match Unix.stat real with
+    | { st_kind = S_DIR; _ } -> (
+        try
+          let entries = Sys.readdir real in
+          Array.iter
+            (fun name ->
+              if name <> "." && name <> ".." then
+                walk (Filename.concat real name))
+            entries
+        with _ -> ())
+    | _ -> ()
+  in
+  if Sys.file_exists root then walk root;
+  !acc
+
+let test_private_cores_absent_from_install _ =
+  skip_if
+    (not (Sys.file_exists (Filename.concat install_pascard_lib "cabol_pascard.cmi")))
+    "dune build @install has not produced lib/cabol/pascard";
+  let install_default =
+    Filename.concat project_root "_build/install/default"
+  in
+  let manifest = Filename.concat project_root "_build/default/cabol.install" in
+  assert_bool "cabol.install present after @install" (Sys.file_exists manifest);
+  let paths = collect_install_paths install_default in
+  let manifest_text =
+    let ic = open_in_bin manifest in
+    let len = in_channel_length ic in
+    let data = really_input_string ic len in
+    close_in ic;
+    data
+  in
+  List.iter
+    (fun needle ->
+      let path_hits =
+        List.filter (fun p -> path_contains_ci p needle) paths
+      in
+      assert_equal
+        ~msg:
+          (Printf.sprintf
+             "install tree must not contain %S; hits=%s" needle
+             (String.concat "; " path_hits))
+        [] path_hits;
+      assert_bool
+        (Printf.sprintf "cabol.install must not mention %S" needle)
+        (not (path_contains_ci manifest_text needle)))
+    forbidden_install_needles
+
 let suite =
   "pascard-installed-elements-client"
   >::: [
@@ -114,6 +201,10 @@ let suite =
          >:: test_elements_client_links_against_install;
          "compile/link Set_members against _build/install/.../pascard"
          >:: test_set_members_client_links_against_install;
+         "compile/link Validity_datum compile_legs against install"
+         >:: test_validity_datum_client_links_against_install;
+         "private cores absent from install tree and cabol.install"
+         >:: test_private_cores_absent_from_install;
        ]
 
 let () = run_test_tt_main suite

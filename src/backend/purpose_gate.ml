@@ -57,6 +57,14 @@ let gate_names taken count =
   in
   pick 0 [] count
 
+(** Exact wrapper names that {!gate_term} will introduce around [body].
+
+    Source-map construction happens before the finalized fragment calls
+    [gate_term].  Exposing this deterministic census lets that earlier phase
+    attach the purpose site's location to the same collision-free names,
+    instead of guessing fixed [zN] binders or emitting an empty map. *)
+let gate_names_for_body ~body = gate_names (term_names body) 24
+
 (** The ScriptInfo shape a purpose must present: constructor tag and arity.
 
     Spending is [Constr 1 [TxOutRef; Maybe Datum]] and Minting is
@@ -94,7 +102,7 @@ let of_kernel_purpose (p : Cabol_kernel.Script_context.purpose) : purpose =
     as an untouched subtree — nothing inside it is rewritten. *)
 let gate_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
   let reject_term = Cps_builder.error sp reject in
-  match gate_names (term_names body) 24 with
+  match gate_names_for_body ~body with
   | [ c_uc_k; c_pair; c_snd_k; c_fields; c_t1_k; c_t1; c_t2_k; c_t2;
       si_k; si; si_uc_k; si_pair; si_tag_k; si_tag; tag_eq_k; tag_eq;
       si_snd_k; si_fields; si_t1_k; si_t1; si_t2_k; si_t2; two_k; two ] ->

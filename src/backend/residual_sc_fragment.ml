@@ -64,6 +64,10 @@ type spending_guard = {
   guard_site : site;
   guard_reject : string;
   guard_purpose : guard_purpose;
+  (** [true] only for an explicit [declare_purpose]. Other entry points have
+      their own generated business-leg names and keep their frozen mapping
+      inventory unchanged. *)
+  map_generated_names : bool;
 }
 
 type fragment = {
@@ -854,7 +858,8 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 type dispatch_redeemer_int_core_names = {
   redeemer_int_k : string;
@@ -1287,7 +1292,8 @@ let with_decoded_context ~purpose ~scope ~context_var
               Some { guard_context_var = context_var;
                      guard_site = decoder_use_site;
                      guard_reject = reject;
-                     guard_purpose = purpose };
+                     guard_purpose = purpose;
+                     map_generated_names = false };
             decoded_context = Some context_var }
 
 (** Dispatch a constructor-valued redeemer after the shared outer decoder has
@@ -1517,7 +1523,8 @@ let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_minting })
+           guard_reject = reject; guard_purpose = Guard_minting;
+           map_generated_names = false })
 
 (** W10-D003 / FC04 mint leg: accept iff, under this script's own
     CurrencySymbol, the transaction mints exactly one TokenName at quantity
@@ -1741,7 +1748,8 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_minting })
+           guard_reject = reject; guard_purpose = Guard_minting;
+           map_generated_names = false })
 
 (** W10-D003 / FC04 authority leg: accept iff the frozen authority reference is
     among [TxInfo.inputs] exactly once.
@@ -1930,7 +1938,8 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_minting })
+           guard_reject = reject; guard_purpose = Guard_minting;
+           map_generated_names = false })
 
 (** W10-D001 / FC02: accept iff the ScriptContext redeemer is exactly
     [message].
@@ -1985,7 +1994,8 @@ let redeemer_message_is ~scope ~context_var ~message ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 (** W10-D004 / FC06: accept iff [sha256(redeemer)] equals [digest].
 
@@ -2047,7 +2057,8 @@ let redeemer_hash_is ~scope ~context_var ~digest ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 (* Emit [count] PTailList steps from [from_var], binding the final list to
    [var] via [k], then continue with [body]. *)
 let tails_to sp ~from_var ~count ~k ~var body =
@@ -2232,7 +2243,8 @@ let guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
       (finish b body
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
-             guard_reject = reject; guard_purpose = Guard_spending })
+             guard_reject = reject; guard_purpose = Guard_spending;
+             map_generated_names = false })
 
 (** The binder [with_datum_field] will introduce, computable in advance.
 
@@ -2388,7 +2400,8 @@ let with_datum_field ~scope ~context_var ~index ~element ~site ~reject ~body =
       (finish b body_term
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
-             guard_reject = reject; guard_purpose = Guard_spending })
+             guard_reject = reject; guard_purpose = Guard_spending;
+             map_generated_names = false })
 
 (** Declare the script's purpose without reading anything else.
 
@@ -2415,7 +2428,8 @@ let declare_purpose ~purpose ~scope ~context_var ~site ~reject ~success =
     (finish b success.body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = purpose })
+           guard_reject = reject; guard_purpose = purpose;
+           map_generated_names = true })
 
 (** {1 Comparing bound values}
 
@@ -2624,7 +2638,8 @@ let with_spending_ref_field ~scope ~context_var ~index ~element ~site ~reject
       (finish b body_term
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
-             guard_reject = reject; guard_purpose = Guard_spending })
+             guard_reject = reject; guard_purpose = Guard_spending;
+             map_generated_names = false })
 
 let minting_policy_role = "minting_policy_value"
 
@@ -2672,7 +2687,8 @@ let with_minting_policy ~scope ~context_var ~site ~reject ~body =
     (finish b body_term
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_minting })
+           guard_reject = reject; guard_purpose = Guard_minting;
+           map_generated_names = false })
 
 (** {1 Binding the redeemer}
 
@@ -2760,7 +2776,8 @@ let with_redeemer_value ~purpose ~scope ~context_var ~element ~site ~reject
     (finish b body_term
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = purpose })
+           guard_reject = reject; guard_purpose = purpose;
+           map_generated_names = false })
 
 (** Bind field [index] of a record redeemer, decoded at [element]. *)
 let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
@@ -2819,7 +2836,8 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
       (finish b body_term
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
-             guard_reject = reject; guard_purpose = purpose })
+             guard_reject = reject; guard_purpose = purpose;
+             map_generated_names = false })
 
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
@@ -3091,7 +3109,8 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
           Some { guard_context_var = context_var;
                  guard_site = projection_site;
                  guard_reject = reject;
-                 guard_purpose = Guard_spending };
+                 guard_purpose = Guard_spending;
+                 map_generated_names = false };
         decoded_context = Some context_var }
 
 let validate_authorized authorized =
@@ -3739,7 +3758,8 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = loop_site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
     ~authorized ~threshold ?max_signatories ~loop_site ~membership_site
@@ -4403,7 +4423,8 @@ let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
     ~success =
@@ -4511,7 +4532,8 @@ let validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 (** The original constant-deadline entry point, unchanged for callers. *)
 let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
@@ -5589,7 +5611,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = threshold_site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
     ~beneficiary_var ~minimum_var ?max_outputs ~loop_site ~projection_site
@@ -5648,7 +5671,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = threshold_site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 (* ------------------------------------------------------------------ *)
 (* S-02: the ScriptInfo purpose gate.                                   *)
@@ -5703,14 +5727,29 @@ let to_source_map_locs ~output_file (fragment : fragment) =
       if String.trim output_file = "" then
         error ~code:"A4G-E-OUTPUT-FILE" "A4g output_file must not be empty"
       else
-        let loc_map = List.map (fun e -> (e.name, e.loc)) fragment.evidence in
+        (* [declare_purpose] records its guard before [term] inserts the shared
+           purpose-gate wrapper. Predict the exact collision-free wrapper
+           names from the same body so even a purpose-only validator has real
+           generated names mapped to the declared source site. *)
+        let purpose_gate_evidence =
+          match fragment.spending_guard with
+          | None -> []
+          | Some guard when guard.map_generated_names ->
+              List.map
+                (fun name ->
+                  { name; loc = guard.guard_site.loc; use_site = true })
+                (Purpose_gate.gate_names_for_body ~body:fragment.body)
+          | Some _ -> []
+        in
+        let evidence = fragment.evidence @ purpose_gate_evidence in
+        let loc_map = List.map (fun e -> (e.name, e.loc)) evidence in
         let use_locs =
           List.filter_map
             (fun e -> if e.use_site then Some (e.name, e.loc) else None)
-            fragment.evidence
+            evidence
         in
         let use_site_names =
           List.filter_map (fun e -> if e.use_site then Some e.name else None)
-            fragment.evidence
+            evidence
         in
         Ok Backend_input.{ loc_map; use_locs; use_site_names; output_file }
