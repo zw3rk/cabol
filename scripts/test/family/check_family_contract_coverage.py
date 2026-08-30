@@ -363,7 +363,7 @@ EXPECTED_SEMANTIC_ROOT = "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"7bd5c27d4edacfcf1a7e4435049074ed7e354b4c1bb98975aa2c3d693687ec79",
-    "examples/family/DEFECTS.md":"88c052888e925c1c3b94e185441b440197f2403f7de5da2b9128d0cd5932e770",
+    "examples/family/DEFECTS.md":"ff8dedc4496b05587c95b77b810cdfed59927922afc918c191d1dc3616069dd7",
     "examples/family/EXPOSE.md":"ced7000bfc658e286579280584c4bfe24168a262e97f0734160635d8555a1684",
     "examples/family/contracts/FC00-always-accept/SPEC.md":"0b2f736cf0ab3721e40db5e77cda7220f40e2982d2eb06238812a3c7080be797",
     "examples/family/contracts/FC00-always-accept/STATUS.md":"7562de6e4854fd51ce67fb48d724b14258dfbc52f0095050d3409ae31d933c36",
@@ -1363,8 +1363,85 @@ def check_inventory_assertion(manifest, src):
 LEVEL_ORDER = ["L0", "L1", "L2", "L3", "L4"]
 
 
+def derived_implementation_gates(manifest):
+    """Map (policy, language, variant) → (level, first_gate) from evidence."""
+    rows, _ = promotion_rows(manifest)
+    return {
+        (policy, language, variant): (level, reason)
+        for policy, language, variant, _, level, reason in rows
+    }
+
+
+def primary_implementation_variant(policy, language, manifest):
+    """Canonical cell face for (policy, language).
+
+    Manifest topology names the cell face explicitly:
+    - binding role ``primary`` (FC00/FC02–FC04/FC07 port bindings);
+    - else declared variant ``port`` (FC01 claim/port/refund set);
+    - else binding role ``action-dispatch`` (combined FC05/FC06);
+    - else the sole enrolled variant.
+
+    Never invents a lexicographic tie-break among claim/refund siblings."""
+    impls = [
+        row for row in manifest["implementation_rows"]
+        if row[0] == policy and row[1] == language
+    ]
+    if not impls:
+        fail(f"CELL-PRIMARY-MISSING:{policy}/{language}")
+    for row in impls:
+        for _source_id, role in row[3]:
+            if role == "primary":
+                return row[2]
+    for row in impls:
+        if row[2] == "port":
+            return row[2]
+    for row in impls:
+        for _source_id, role in row[3]:
+            if role == "action-dispatch":
+                return row[2]
+    if len(impls) == 1:
+        return impls[0][2]
+    fail(f"CELL-PRIMARY-AMBIGUOUS:{policy}/{language}:"
+         f"{sorted(row[2] for row in impls)}")
+
+
+def derived_cell_gates(manifest):
+    """Map (policy, language) → (level, first_gate) from evidence.
+
+    Level is the minimum across every enrolled implementation (weakest
+    program). The first_gate is the gate of the primary cell face among
+    implementations that share that minimum level — not a lexical pick of
+    claim before port."""
+    derived_impl = derived_implementation_gates(manifest)
+    by_cell = {}
+    for (policy, language, variant), (level, reason) in derived_impl.items():
+        by_cell.setdefault((policy, language), []).append(
+            (variant, level, reason))
+    out = {}
+    for (policy, language), items in by_cell.items():
+        min_level = min(
+            (level for _, level, _ in items),
+            key=lambda level: LEVEL_ORDER.index(level))
+        at_min = {
+            variant: reason for variant, level, reason in items
+            if level == min_level
+        }
+        primary = primary_implementation_variant(policy, language, manifest)
+        if primary in at_min:
+            reason = at_min[primary]
+        elif "port" in at_min:
+            reason = at_min["port"]
+        elif len(at_min) == 1:
+            reason = next(iter(at_min.values()))
+        else:
+            fail(f"CELL-GATE-AMBIGUOUS:{policy}/{language}:"
+                 f"{sorted(at_min)}")
+        out[(policy, language)] = (min_level, reason)
+    return out
+
+
 def check_declared_levels(manifest, cells):
-    """Declared levels must match what the recorded evidence supports.
+    """Declared levels and first_gate must match what the recorded evidence supports.
 
     This used to read `if any(row[2] != "L0")`, which asserted the answer
     instead of computing it: the census could not have reported a promotion
@@ -1374,32 +1451,45 @@ def check_declared_levels(manifest, cells):
     A cell's level is the lowest of its implementations. A cell is a claim
     about a language handling a policy, and it is only as good as its weakest
     program -- FC05 is not "vault claim/cancel" if cancel qualifies and claim
-    does not."""
+    does not. The cell's first_gate is the primary cell face's gate among
+    those minimum-level implementations (binding role ``primary``, else
+    variant ``port``, else sole / action-dispatch) — never a lexical
+    claim/refund tie-break."""
     rows, _ = promotion_rows(manifest)
     if not rows:
         # No evidence recorded: the census cannot derive anything, so it holds
-        # everything at L0 rather than trusting the declaration.
+        # everything at L0 / census-only rather than trusting the declaration.
+        # Implementations must be checked too — otherwise a row can claim L4
+        # "published" with no evidence file at all.
         if any(row[2] != "L0" or row[3] != "census-only" for row in cells):
             fail("CELL-LEVEL")
+        for row in manifest["implementation_rows"]:
+            key = (row[0], row[1], row[2])
+            if row[4] != "L0":
+                fail(f"IMPLEMENTATION-LEVEL:{key} declared {row[4]} derived L0")
+            if row[5] != "census-only":
+                fail(f"IMPLEMENTATION-GATE:{key} declared {row[5]!r} derived 'census-only'")
         return
-    derived_impl = {}
-    for policy, language, variant, _, level, _ in rows:
-        derived_impl[(policy, language, variant)] = level
+    derived_impl = derived_implementation_gates(manifest)
     for row in manifest["implementation_rows"]:
         key = (row[0], row[1], row[2])
-        if key not in derived_impl: fail(f"IMPLEMENTATION-LEVEL-MISSING:{key}")
-        if row[4] != derived_impl[key]:
-            fail(f"IMPLEMENTATION-LEVEL:{key} declared {row[4]} derived {derived_impl[key]}")
-    derived_cell = {}
-    for (policy, language, _), level in derived_impl.items():
-        current = derived_cell.get((policy, language))
-        if current is None or LEVEL_ORDER.index(level) < LEVEL_ORDER.index(current):
-            derived_cell[(policy, language)] = level
+        if key not in derived_impl:
+            fail(f"IMPLEMENTATION-LEVEL-MISSING:{key}")
+        level, reason = derived_impl[key]
+        if row[4] != level:
+            fail(f"IMPLEMENTATION-LEVEL:{key} declared {row[4]} derived {level}")
+        if row[5] != reason:
+            fail(f"IMPLEMENTATION-GATE:{key} declared {row[5]!r} derived {reason!r}")
+    derived_cell = derived_cell_gates(manifest)
     for row in cells:
         key = (row[0], row[1])
-        if key not in derived_cell: fail(f"CELL-LEVEL-MISSING:{key}")
-        if row[2] != derived_cell[key]:
-            fail(f"CELL-LEVEL:{key} declared {row[2]} derived {derived_cell[key]}")
+        if key not in derived_cell:
+            fail(f"CELL-LEVEL-MISSING:{key}")
+        level, reason = derived_cell[key]
+        if row[2] != level:
+            fail(f"CELL-LEVEL:{key} declared {row[2]} derived {level}")
+        if row[3] != reason:
+            fail(f"CELL-GATE:{key} declared {row[3]!r} derived {reason!r}")
 
 
 def check_cell_purpose_registry(manifest):

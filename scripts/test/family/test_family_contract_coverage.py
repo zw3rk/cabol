@@ -880,6 +880,200 @@ class CensusTests(unittest.TestCase):
         self.assertTrue(any("review" in reason for reason in reasons))
         self.assertIn("root mismatch", reasons)
 
+    def test_declared_first_gates_match_derived_evidence(self):
+        """Implementation and cell first_gate must equal evidence-derived gates.
+
+        Pins the FC00/Karda cell mismatch: declared ``root mismatch`` while the
+        sole always-accept implementation derives ``no accepted source review``.
+        FC01 cells follow the primary ``port`` face, not claim/refund lexical
+        order.
+        """
+        manifest = law.load_manifest()
+        derived_impl = law.derived_implementation_gates(manifest)
+        derived_cell = law.derived_cell_gates(manifest)
+        self.assertEqual(
+            derived_impl[("FC00", "Karda", "always-accept")],
+            ("L0", "no accepted source review"),
+        )
+        self.assertEqual(
+            derived_cell[("FC00", "Karda")],
+            ("L0", "no accepted source review"),
+        )
+        self.assertEqual(
+            law.primary_implementation_variant("FC01", "PasCard", manifest),
+            "port",
+        )
+        self.assertEqual(
+            derived_cell[("FC01", "PasCard")],
+            ("L0", "no accepted source review"),
+        )
+        for row in manifest["implementation_rows"]:
+            key = (row[0], row[1], row[2])
+            self.assertEqual(
+                (row[4], row[5]),
+                derived_impl[key],
+                msg=f"implementation first_gate drift at {key}",
+            )
+        for row in manifest["cell_rows"]:
+            key = (row[0], row[1])
+            self.assertEqual(
+                (row[2], row[3]),
+                derived_cell[key],
+                msg=f"cell first_gate drift at {key}",
+            )
+        karda_fc00 = next(
+            row for row in manifest["cell_rows"]
+            if row[0] == "FC00" and row[1] == "Karda"
+        )
+        self.assertEqual(karda_fc00[3], "no accepted source review")
+
+    def test_cell_primary_variant_prefers_port_over_claim_refund(self):
+        """FC01 cell face is the port variant from manifest topology, not lex-min."""
+        manifest = law.load_manifest()
+        for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+            self.assertEqual(
+                law.primary_implementation_variant("FC01", language, manifest),
+                "port",
+            )
+            self.assertEqual(
+                law.primary_implementation_variant("FC00", language, manifest),
+                "always-accept",
+            )
+        # Binding role ``primary`` selects the sole FC02 face.
+        self.assertEqual(
+            law.primary_implementation_variant("FC02", "PasCard", manifest),
+            "hello-owner",
+        )
+        # Combined dispatcher is the FC05/FC06 cell face.
+        self.assertEqual(
+            law.primary_implementation_variant(
+                "FC05", "PasCard", manifest),
+            "vault-claim-cancel",
+        )
+        derived = law.derived_cell_gates(manifest)
+        # Port's review gap, not claim's root mismatch.
+        self.assertEqual(
+            derived[("FC01", "PasCard")][1], "no accepted source review")
+        claim = law.derived_implementation_gates(manifest)[
+            ("FC01", "PasCard", "claim")]
+        self.assertEqual(claim[1], "root mismatch")
+
+    def test_audit_rejects_mutated_implementation_first_gate(self):
+        """Public --audit must fail IMPLEMENTATION-GATE when one impl gate drifts."""
+        manifest_path = law.MANIFEST
+        original = manifest_path.read_bytes()
+        self.addCleanup(lambda: manifest_path.write_bytes(original))
+        mutated = json.loads(original)
+        row = next(
+            row for row in mutated["implementation_rows"]
+            if row[:3] == ["FC00", "Karda", "always-accept"]
+        )
+        row[5] = "mutated-implementation-gate"
+        manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
+        script = (
+            "set -o pipefail; "
+            "python3 scripts/test/family/check_family_contract_coverage.py "
+            "--audit 2>&1 | tee /tmp/ox-c08-impl-gate.out; "
+            "exit ${PIPESTATUS[0]}"
+        )
+        completed = subprocess.run(
+            ["bash", "-lc", script],
+            cwd=str(law.ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
+        combined = completed.stdout + completed.stderr
+        self.assertIn("AUDIT-ERROR", combined)
+        self.assertIn("IMPLEMENTATION-GATE", combined)
+        self.assertIn("FC00", combined)
+        self.assertIn("Karda", combined)
+
+    def test_audit_rejects_mutated_cell_first_gate(self):
+        """Public --audit must fail CELL-GATE when one cell gate drifts."""
+        manifest_path = law.MANIFEST
+        original = manifest_path.read_bytes()
+        self.addCleanup(lambda: manifest_path.write_bytes(original))
+        mutated = json.loads(original)
+        row = next(
+            row for row in mutated["cell_rows"]
+            if row[0] == "FC00" and row[1] == "Karda"
+        )
+        row[3] = "mutated-cell-gate"
+        manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
+        script = (
+            "set -o pipefail; "
+            "python3 scripts/test/family/check_family_contract_coverage.py "
+            "--audit 2>&1 | tee /tmp/ox-c08-cell-gate.out; "
+            "exit ${PIPESTATUS[0]}"
+        )
+        completed = subprocess.run(
+            ["bash", "-lc", script],
+            cwd=str(law.ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
+        combined = completed.stdout + completed.stderr
+        self.assertIn("AUDIT-ERROR", combined)
+        self.assertIn("CELL-GATE", combined)
+        self.assertIn("FC00", combined)
+        self.assertIn("Karda", combined)
+
+    def test_audit_rejects_inflated_implementation_without_evidence(self):
+        """With no cell_evidence, an L4 implementation claim must fail audit."""
+        evidence_path = law.EVIDENCE
+        manifest_path = law.MANIFEST
+        original_manifest = manifest_path.read_bytes()
+        original_evidence = evidence_path.read_bytes()
+        hidden = evidence_path.with_suffix(".json.ox-c08-hidden")
+
+        def restore():
+            if hidden.exists():
+                hidden.replace(evidence_path)
+            elif not evidence_path.exists():
+                evidence_path.write_bytes(original_evidence)
+            manifest_path.write_bytes(original_manifest)
+
+        self.addCleanup(restore)
+        if evidence_path.exists():
+            evidence_path.replace(hidden)
+        mutated = json.loads(original_manifest)
+        for row in mutated["cell_rows"]:
+            row[2] = "L0"
+            row[3] = "census-only"
+        for row in mutated["implementation_rows"]:
+            row[4] = "L0"
+            row[5] = "census-only"
+        inflated = next(
+            row for row in mutated["implementation_rows"]
+            if row[:3] == ["FC00", "Karda", "always-accept"]
+        )
+        inflated[4] = "L4"
+        inflated[5] = "published"
+        manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
+        script = (
+            "set -o pipefail; "
+            "python3 scripts/test/family/check_family_contract_coverage.py "
+            "--audit 2>&1 | tee /tmp/ox-c08-no-evidence-impl.out; "
+            "exit ${PIPESTATUS[0]}"
+        )
+        completed = subprocess.run(
+            ["bash", "-lc", script],
+            cwd=str(law.ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
+        combined = completed.stdout + completed.stderr
+        self.assertIn("AUDIT-ERROR", combined)
+        self.assertIn("IMPLEMENTATION-LEVEL", combined)
+        self.assertIn("FC00", combined)
+        self.assertIn("Karda", combined)
+
     def test_stale_semantic_review_blocks_l3_not_l2_route(self):
         """Missing semantic review roots cap at L2; they must not erase L2 route evidence."""
         implementation = {"policy": "FC00", "language": "PasCard",
