@@ -1312,24 +1312,27 @@ let program_mentions_minting_array (program : Syntax.program) =
     program
 
 let canonical_route (program : Syntax.program) : canonical_route =
-  match Semantic_specialization.classify program with
-  | Some Semantic_specialization.Fc01 -> `Fc01
-  | Some Semantic_specialization.Fc03 -> `Fc03
-  | Some Semantic_specialization.Fc05 -> `Fc05
-  | None ->
-      (* Minting-array ownership before default_schema: mention of
-         minting-only projections (including malformed uses), or full
-         Array_live recognition (check + lower + fuse). Unrelated programs
-         keep the K1B default-schema diagnostic. *)
-      if
-        program_mentions_minting_array program
-        || Array_live.recognises_program program
-      then `Array_live
-      else
-        match Typed.check_program program with
-        | Ok _ -> `Unsupported
-        | Error default_error ->
-            refuse default_error
+  try
+    match Semantic_specialization.classify program with
+    | Some Semantic_specialization.Fc01 -> `Fc01
+    | Some Semantic_specialization.Fc03 -> `Fc03
+    | Some Semantic_specialization.Fc05 -> `Fc05
+    | None ->
+        (* Minting-array ownership before default_schema: mention of
+           minting-only projections (including malformed uses), or full
+           Array_live recognition (check + lower + fuse). Unrelated programs
+           keep the K1B default-schema diagnostic. *)
+        if
+          program_mentions_minting_array program
+          || Array_live.recognises_program program
+        then `Array_live
+        else
+          match Typed.check_program program with
+          | Ok _ -> `Unsupported
+          | Error default_error ->
+              refuse default_error
+  with Typed.Refuse error ->
+    raise (Invalid_argument (Typed.string_of_error error))
 
 (** A [Diagnostic.loc] for a statement's span, for warnings that point into
     the source the caller compiled. *)
@@ -1339,9 +1342,24 @@ let compile_without_header ?(name = "Karda-surface-residual")
     ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
   match Syntax.parse src with
-  | Ok ((_ :: _) as program)
-    when Semantic_specialization.classify program = None
-         && family_policy_of program <> None ->
+  | Ok ((_ :: _) as program) ->
+      (* Caller-supplied FC05 specialization selects the FC05 owner after this
+         single parse. Non-FC05 shapes refuse here without a second
+         Fc05_live.lower_source preflight. *)
+      (match fc05_specialization with
+       | Some _ -> (
+           match Semantic_specialization.classify program with
+           | Some Semantic_specialization.Fc05 -> ()
+           | _ ->
+               refuse
+                 { Typed.code = "KARD-E2400";
+                   span = (List.hd program).Syntax.span;
+                   message = "checked program is not the canonical FC05 plan" })
+       | None -> ());
+      if
+        Semantic_specialization.classify program = None
+        && family_policy_of program <> None
+      then
       (* The shared family policy shape, which none of the FC01/FC03/FC05
          recognisers matches: they want richer contracts (FC01 additionally
          requires paid_enough >= datum.amount, which no family port states).
@@ -1498,7 +1516,9 @@ let compile_without_header ?(name = "Karda-surface-residual")
                   Cabol_backend.Residual_sc_pred.compile_signer_count_ge
                     ~authorized:signers ~threshold:legs.Family_policy.threshold ())
        | None -> assert false)
-  | Ok ((first_statement :: _) as program) ->
+      else
+      (* Canonical FC01/FC03/FC05 / Array_live / unsupported path. *)
+      let first_statement = List.hd program in
       (* The enrolled always-accept policy reached this arm, so the family
          recogniser declined the program: something sits beside the policy
          statement. Dead code or a second policy next to "no condition" says
