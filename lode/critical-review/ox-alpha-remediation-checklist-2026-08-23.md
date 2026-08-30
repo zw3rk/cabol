@@ -872,8 +872,19 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   at merge `89ad3dde8`. Three RED source-span expectations are themselves
   factually wrong because OCaml line continuation removes their apparent
   indentation; their approval-gated correction is recorded under OX-I05.
-  After that correction, implement only lowering-owned semantic mappings for
-  the exact published UPLC and obtain a sixth cleared review.
+  A sixth review of the next uncommitted repair rejected the branch again:
+  FC05 cancel and signer-count now compile their UPLC and maps coherently in
+  one backend call, but every other accepted route can still pass through
+  `ensure_residual_source_map`, which discards the generated UPLC and attaches
+  its mappings to different published bytes. The exact retained custodian
+  route has 242 out-of-bounds generated coordinates. The new head mappings
+  also use whole atom spans instead of exact predicate-identifier spans.
+  Controller RED `e8ef9b5e` preserves the custodian mismatch. Keep the row
+  open until post-hoc map replacement and retitling are removed, every
+  admitted route compiles lowering-owned UPLC plus map once (or refuses), all
+  accepted routes have coordinate/provenance/semantic-site coverage, the
+  factual coordinate corrections are approved, and a seventh cleared review
+  approves the exact clean branch.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
