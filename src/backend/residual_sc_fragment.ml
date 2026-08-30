@@ -94,6 +94,7 @@ type constr_branch = {
 
 type decoded_context = {
   owner : unit ref;
+  purpose : guard_purpose;
   scope : scope;
   context_var : string;
   projection_site : site option;
@@ -1319,7 +1320,8 @@ let with_decoded_context ~purpose ~scope ~context_var
   let* signatories = fresh b ~role:"signatories" ~index:0 site in
   let owner = ref () in
   let context =
-    { owner; scope; context_var; projection_site = stable_projection_site;
+    { owner; purpose; scope; context_var;
+      projection_site = stable_projection_site;
       raw_context_fields = sc_fields;
       raw_redeemer = redeemer; raw_outputs = outputs;
       raw_valid_range = valid_range; raw_signatories = signatories }
@@ -2544,7 +2546,10 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
     ~constr_arity ~site ~reject ~body =
   let* () = validate_site site in
   let* () = validate_message "reject" reject in
-  if constr_tag < 0 then
+  if context.purpose <> Guard_spending then
+    error ~code:"A4G-E-DATUM-PURPOSE"
+      "a Spending datum scope requires a Spending decoded context"
+  else if constr_tag < 0 then
     error ~code:"A4G-E-DATUM-TAG"
       (Printf.sprintf "datum constructor tag must not be negative, got %d"
          constr_tag)
