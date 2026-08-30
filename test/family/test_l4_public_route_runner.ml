@@ -252,6 +252,20 @@ let entry_identity entry =
    D1.Entry.route_profile_id entry |> Evidence.Route_profile_id.to_string,
    D1.Entry.logical_source entry)
 
+let string_of_artifact = function
+  | Evidence.Route_profile_d1.Uplc -> "uplc"
+  | Compact_uplc -> "compact"
+  | Source_map -> "map"
+  | Fingerprint -> "fingerprint"
+  | Blueprint -> "blueprint"
+  | Flat -> "flat"
+  | Double_cbor -> "double-cbor"
+
+let print_outputs values =
+  values
+  |> List.map (fun (kind, path) -> string_of_artifact kind ^ "=" ^ path)
+  |> String.concat "\n"
+
 let test_stages_exact_eighty_route_d1_plan _ = with_temp @@ fun root ->
   with_fake_path root @@ fun () ->
   let workspace = Filename.concat root "generation" in
@@ -295,7 +309,7 @@ let test_stages_exact_eighty_route_d1_plan _ = with_temp @@ fun root ->
           assert_bool "resolved executable is absolute"
             (not (Filename.is_relative executable));
           assert_equal (D1.Entry.source_path entry) source;
-          assert_equal
+          assert_equal ~printer:print_outputs
             [ Evidence.Route_profile_d1.Uplc, pretty;
               Evidence.Route_profile_d1.Compact_uplc, compact;
               Evidence.Route_profile_d1.Source_map, map;
@@ -358,6 +372,87 @@ let test_stage_rejects_unsafe_workspace _ = with_temp @@ fun root ->
     (Runner.stage_generation ~workspace:nonempty loaded);
   assert_equal "keep" (read (Filename.concat nonempty "sentinel"))
 
+let language_suffix = function
+  | "AdaBasic" -> ".abas"
+  | "CardaLog" -> ".clog"
+  | "Karda" -> ".karda"
+  | "PasCard" -> ".pascard"
+  | language -> assert_failure ("unknown language " ^ language)
+
+let test_staged_profile_source_sequence_is_exact _ = with_temp @@ fun root ->
+  with_fake_path root @@ fun () ->
+  let workspace = Filename.concat root "generation" in
+  Unix.mkdir workspace 0o700;
+  let loaded = Runner.load_file ~repo_root coverage_path |> get_ok in
+  let routes =
+    Runner.routes loaded
+    |> List.sort (fun left right ->
+           String.compare (Runner.Route.route_profile_id left)
+             (Runner.Route.route_profile_id right))
+  in
+  let staged = Runner.stage_generation ~workspace loaded |> get_ok in
+  let plan = staged_plan staged in
+  let expected =
+    List.mapi
+      (fun index route ->
+        let prefix = Printf.sprintf "%03d" index in
+        let profile = Runner.Route.route_profile_id route in
+        let suffix = language_suffix (Runner.Route.language route) in
+        let root_id =
+          "sources-" ^ String.lowercase_ascii (Runner.Route.language route)
+        in
+        let source =
+          Runner.Route.compile_source route |> Runner.Source.bytes
+          |> Bytes.to_string
+        in
+        [ ("r" ^ prefix ^ "-invalid", "c" ^ prefix ^ "-invalid", `Invalid,
+           profile, root_id ^ "/r" ^ prefix ^ "-invalid" ^ suffix,
+           source ^ "\n@@@\n");
+          ("r" ^ prefix ^ "-positive", "c" ^ prefix ^ "-positive", `Positive,
+           profile, root_id ^ "/r" ^ prefix ^ "-positive" ^ suffix, source) ])
+      routes
+    |> List.concat
+  in
+  let actual =
+    D1.Plan.entries plan
+    |> List.map (fun entry ->
+           (D1.Entry.route_id entry, D1.Entry.case_id entry,
+            D1.Entry.case_class entry,
+            D1.Entry.route_profile_id entry
+            |> Evidence.Route_profile_id.to_string,
+            D1.Entry.logical_source entry, read (D1.Entry.source_path entry)))
+  in
+  assert_equal expected actual;
+  ignore (D1.Plan.release_unstarted plan)
+
+let test_stage_rejects_d1_unsafe_paths_before_writes _ = with_temp @@ fun root ->
+  let loaded = Runner.load_file ~repo_root coverage_path |> get_ok in
+  let assert_untouched path =
+    assert_error "workspace-path" "$workspace"
+      (Runner.stage_generation ~workspace:path loaded);
+    assert_equal [] (Sys.readdir path |> Array.to_list)
+  in
+  let control = Filename.concat root "control\npath" in
+  Unix.mkdir control 0o700;
+  assert_untouched control;
+  let invalid_utf8 = Filename.concat root ("invalid-" ^ String.make 1 '\255') in
+  Unix.mkdir invalid_utf8 0o700;
+  assert_untouched invalid_utf8;
+  let root_depth =
+    String.split_on_char '/' root
+    |> List.filter (fun component -> not (String.equal component ""))
+    |> List.length
+  in
+  let rec make_deep parent remaining =
+    if remaining = 0 then parent
+    else
+      let child = Filename.concat parent (Printf.sprintf "d%02d" remaining) in
+      Unix.mkdir child 0o700;
+      make_deep child (remaining - 1)
+  in
+  let deep = make_deep root (64 - root_depth) in
+  assert_untouched deep
+
 let suite =
   "l4-public-route-runner" >::: [
     "exact authoritative matrix" >:: test_loads_exact_authoritative_matrix;
@@ -369,6 +464,10 @@ let suite =
     "exact eighty-route D1 plan" >:: test_stages_exact_eighty_route_d1_plan;
     "logical generation identity" >:: test_generation_layout_is_logically_reproducible;
     "unsafe workspace" >:: test_stage_rejects_unsafe_workspace;
+    "exact staged profile source sequence"
+    >:: test_staged_profile_source_sequence_is_exact;
+    "D1-unsafe paths rejected before writes"
+    >:: test_stage_rejects_d1_unsafe_paths_before_writes;
   ]
 
 let () = run_test_tt_main suite
