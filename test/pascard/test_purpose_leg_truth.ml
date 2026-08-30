@@ -489,6 +489,23 @@ let test_datum_duplicate_validity_e022 _ =
   assert_exact_unsupported ~label:"duplicate Datum.deadline validity"
     ~line:7 ~col_start:3 ~col_end:60 datum_duplicate_validity_source
 
+(* Unknown Validity_datum field must not compile as the deadline shortcut. *)
+let datum_unknown_validity_source =
+  {|program DatumUnknownValidity;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.unlock_time);
+  accept
+end.|}
+
+(* Line 6: "  require Context.Validity.StartsAtOrAfter(Datum.unlock_time);"
+   len=62 → columns 3..62 inclusive, exclusive end 63. *)
+let test_datum_unknown_validity_field_e022 _ =
+  assert_exact_unsupported ~label:"unknown Datum validity field"
+    ~line:6 ~col_start:3 ~col_end:63 datum_unknown_validity_source
+
 (* —— 9. Deliberate unsupported: literal StartsAfter (FC06-only) —— *)
 
 let starts_after_literal_source =
@@ -540,6 +557,8 @@ let suite =
          >:: test_datum_unknown_signer_field_e022;
          "duplicate Datum.deadline validity is exact E022"
          >:: test_datum_duplicate_validity_e022;
+         "unknown Datum.unlock_time validity is exact E022"
+         >:: test_datum_unknown_validity_field_e022;
          "StartsAfter literal is exact unsupported E022"
          >:: test_starts_after_literal_unsupported;
          "accept must be terminal" >:: test_accept_not_followed_by_require;
