@@ -125,13 +125,14 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
           print_endline
             {|{"ok":false,"pascardStub":true,"error":"no artifacts"}|}
   in
+  (* Law 6: every failure path keeps stdout empty (no cost/blueprint stubs)
+     and must not publish UPLC/map artifacts. *)
   if Diagnostic.has_error out.diagnostics then (
     if family_diagnostic then (
       emit_machine_diagnostic out.diagnostics;
       1)
     else (
       print_diagnostics out.diagnostics;
-      emit_stubs ();
       1))
   else
     match out.artifacts with
@@ -140,7 +141,6 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
           "pascard: compile produced no artifacts without Error \
            diagnostics (internal)";
         print_diagnostics out.diagnostics;
-        emit_stubs ();
         1
     | Some arts ->
         let uplc_path =
