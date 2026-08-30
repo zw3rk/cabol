@@ -451,7 +451,11 @@ let test_datum_shortcut_keeps_both_legs _ =
   in
   assert_unit ~label:"datum both legs ok" arts good;
   assert_fail ~label:"datum signer leg load-bearing" arts bad_signer;
-  assert_fail ~label:"datum validity leg load-bearing" arts bad_time
+  assert_fail ~label:"datum validity leg load-bearing" arts bad_time;
+  (* Backend_input.purpose is metadata only — Guard_spending must reject a
+     well-formed Minting ScriptContext. *)
+  assert_fail ~label:"datum shortcut rejects Minting context" arts
+    (minting_ctx ())
 
 (* Unknown Signer_datum field must not compile as the beneficiary shortcut. *)
 let datum_unknown_signer_source =
@@ -812,10 +816,95 @@ let test_teaching_source_map_filename_and_uplc _ =
   | Some arts ->
       assert_teaching_source_map ~label:"datum shortcut map" ~src_path:datum_path
         ~filename:datum_path arts;
+      let map_text = Option.get arts.Arts.source_map_v3 in
       assert_bool "datum map must not cite fake datum-bound filename"
         (not
-           (String.equal (map_sources_json (Option.get arts.Arts.source_map_v3))
-              "pascard-datum-bound.pascard"))
+           (String.equal (map_sources_json map_text)
+              "pascard-datum-bound.pascard"));
+      (* Stable-name-specific provenance: fragment sites emit as the stable
+         name and/or a4g_<scope>_<encoded-site>_… binders; Purpose_gate uses
+         zN pinned to the purpose site. Coordinates are Source Map v3
+         zero-based. *)
+      (match Smr.decode ~empty_policy:Smr.Require_nonempty map_text with
+      | Error err ->
+          assert_failure
+            ("datum shortcut decode: " ^ Smr.error_to_string err)
+      | Ok decoded ->
+          let encoded_component_is_valid text =
+            let is_lower_hex c =
+              (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+            in
+            let rec loop index =
+              if index = String.length text then String.length text > 0
+              else if text.[index] <> 'x' || index + 2 >= String.length text then
+                false
+              else if
+                (not (is_lower_hex text.[index + 1]))
+                || not (is_lower_hex text.[index + 2])
+              then false
+              else loop (index + 3)
+            in
+            loop 0
+          in
+          let encoded_source_name text =
+            let buffer = Buffer.create (String.length text * 3) in
+            String.iter
+              (fun c -> Printf.bprintf buffer "x%02x" (Char.code c))
+              text;
+            Buffer.contents buffer
+          in
+          let name_matches mapping_name stable_name =
+            String.equal mapping_name stable_name
+            ||
+            match String.split_on_char '_' mapping_name with
+            | [ "a4g"; encoded_scope; encoded_site; encoded_role; index ] ->
+                encoded_component_is_valid encoded_scope
+                && encoded_component_is_valid encoded_site
+                && String.equal encoded_site (encoded_source_name stable_name)
+                && encoded_component_is_valid encoded_role
+                && String.length index > 0
+                && String.for_all
+                     (fun c -> c >= '0' && c <= '9')
+                     index
+            | _ -> false
+          in
+          let is_purpose_gate_name name =
+            String.length name >= 2
+            && name.[0] = 'z'
+            && String.for_all
+                 (fun c -> c >= '0' && c <= '9')
+                 (String.sub name 1 (String.length name - 1))
+          in
+          let has_named ~stable ~line0 ~col0 =
+            List.exists
+              (fun (m : Smr.named_mapping) ->
+                name_matches m.Smr.name stable
+                && m.Smr.original_line = line0
+                && m.Smr.original_column = col0)
+              decoded.Smr.named_mappings
+          in
+          let has_purpose ~line0 ~col0 =
+            List.exists
+              (fun (m : Smr.named_mapping) ->
+                (name_matches m.Smr.name "purpose" || is_purpose_gate_name m.Smr.name)
+                && m.Smr.original_line = line0
+                && m.Smr.original_column = col0)
+              decoded.Smr.named_mappings
+          in
+          (* L3 purpose → Ast col 1; L5/L6 requires → Ast col 3.
+             Writer stores Ast.col_start as original_column (not col-1).
+             Declared-purpose routes have no unique retained ACCEPT binder —
+             do not assert an ACCEPT named mapping. *)
+          assert_bool "datum-beneficiary at signer REQUIRE (L5C3)"
+            (has_named ~stable:"datum-beneficiary" ~line0:4 ~col0:3);
+          assert_bool "signer-bound at signer REQUIRE (L5C3)"
+            (has_named ~stable:"signer-bound" ~line0:4 ~col0:3);
+          assert_bool "datum-deadline at validity REQUIRE (L6C3)"
+            (has_named ~stable:"datum-deadline" ~line0:5 ~col0:3);
+          assert_bool "validity-bound at validity REQUIRE (L6C3)"
+            (has_named ~stable:"validity-bound" ~line0:5 ~col0:3);
+          assert_bool "purpose guard at PURPOSE keyword (L3C1)"
+            (has_purpose ~line0:2 ~col0:1))
 
 let test_source_purpose_authoritative_over_api _ =
   (* Declared minting must win over API Spending. *)
@@ -926,7 +1015,49 @@ let test_cli_source_map_atomic_publish _ =
   assert_equal ~msg:"CLI mapless: uplc sentinel preserved" sentinel_uplc
     (read_bin mapless_uplc);
   assert_equal ~msg:"CLI mapless: map sentinel preserved" sentinel_map
-    (read_bin mapless_map)
+    (read_bin mapless_map);
+  (* —— Map I/O failure: .map path is a directory; stage/rollback must keep
+     existing UPLC/map sentinels and leave success stdout empty. —— *)
+  let io_src = Filename.concat dir "IoFail.pascard" in
+  let io_uplc = Filename.concat dir "iofail.uplc" in
+  let io_map = io_uplc ^ ".map" in
+  write_bin io_src teaching_map_source;
+  write_bin io_uplc sentinel_uplc;
+  (try Unix.mkdir io_map 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  assert_bool "map destination is a directory" (Sys.is_directory io_map);
+  write_bin stdout_path "STALE-STDOUT\n";
+  write_bin stderr_path "";
+  let io_status =
+    run_pascard_cli ~cli
+      ~args:[ "compile"; io_src; "-o"; io_uplc; "--source-map" ]
+      ~stdout_path ~stderr_path
+  in
+  assert_bool "CLI map-dir --source-map: nonzero exit" (io_status <> 0);
+  assert_equal ~msg:"CLI map-dir: success stdout empty" "" (read_bin stdout_path);
+  assert_equal ~msg:"CLI map-dir: uplc sentinel preserved" sentinel_uplc
+    (read_bin io_uplc);
+  assert_bool "CLI map-dir: map path still a directory" (Sys.is_directory io_map);
+  (* Unique stage/backup temps must not linger after success or rollback. *)
+  let leftover_stage_or_bak =
+    let contains hay needle =
+      let n = String.length needle in
+      let len = String.length hay in
+      let rec loop i =
+        if i + n > len then false
+        else if String.sub hay i n = needle then true
+        else loop (i + 1)
+      in
+      loop 0
+    in
+    Array.to_list (Sys.readdir dir)
+    |> List.filter (fun name ->
+           let lower = String.lowercase_ascii name in
+           Filename.check_suffix lower ".pascard-stage"
+           || Filename.check_suffix lower ".pascard-bak"
+           || contains lower ".pascard-stage-"
+           || contains lower ".pascard-bak-")
+  in
+  assert_equal ~msg:"CLI left no stage/bak temps" [] leftover_stage_or_bak
 
 let suite =
   "pascard-purpose-leg-truth"

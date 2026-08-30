@@ -279,12 +279,66 @@ let test_unused_scalar_const_route_invariant _ =
     bare.Arts.residual_mode unused.Arts.residual_mode;
   assert_equal ~msg:"unused scalar residual mode is Residual"
     (Some Arts.Residual) unused.Arts.residual_mode;
-  (* Accept-all teaching route does not emit a source map — do not treat
-     None=None as map evidence (see FC03 unused pin below). *)
-  assert_equal ~msg:"accept-all route does not promise a source map" None
-    bare.Arts.source_map_v3;
-  assert_equal ~msg:"unused accept-all still has no source map" None
-    unused.Arts.source_map_v3;
+  (* Accept-all teaching route emits a real source map under law 7. Bare vs
+     unused-const ACCEPT lines differ by one source line, so maps must not
+     be required byte-identical. Omitted-purpose routes map the purpose gate
+     to the fallback ACCEPT span — validate each map against its UPLC and
+     pin a purpose-gate binder at that span. *)
+  let bare_map =
+    match bare.Arts.source_map_v3 with
+    | Some m -> m
+    | None -> assert_failure "bare accept-all missing source map"
+  in
+  let unused_map =
+    match unused.Arts.source_map_v3 with
+    | Some m -> m
+    | None -> assert_failure "unused accept-all missing source map"
+  in
+  (match
+     Source_map.validate_generated_text ~empty_policy:Source_map.Require_nonempty
+       ~generated_text:bare.Arts.uplc_text bare_map
+   with
+  | Error err ->
+      assert_failure
+        ("bare map validate: " ^ Source_map.error_to_string err)
+  | Ok _ -> ());
+  (match
+     Source_map.validate_generated_text ~empty_policy:Source_map.Require_nonempty
+       ~generated_text:unused.Arts.uplc_text unused_map
+   with
+  | Error err ->
+      assert_failure
+        ("unused map validate: " ^ Source_map.error_to_string err)
+  | Ok _ -> ());
+  let purpose_gate_at ~label ~map ~line1 ~col1 =
+    match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+    | Error err ->
+        assert_failure (label ^ ": decode: " ^ Source_map.error_to_string err)
+    | Ok decoded ->
+        let line0 = line1 - 1 in
+        let is_gate_name name =
+          String.length name >= 2
+          && name.[0] = 'z'
+          && String.for_all
+               (fun c -> c >= '0' && c <= '9')
+               (String.sub name 1 (String.length name - 1))
+        in
+        let hit =
+          List.exists
+            (fun (m : Source_map.named_mapping) ->
+              is_gate_name m.Source_map.name
+              && m.Source_map.original_line = line0
+              && m.Source_map.original_column = col1)
+            decoded.Source_map.named_mappings
+        in
+        assert_bool
+          (Printf.sprintf "%s: purpose-gate mapping at L%dC%d" label line1 col1)
+          hit
+  in
+  (* bare: accept on line 4; unused const inserts a line → accept on line 5.
+     Both are `  accept` → column 3. *)
+  purpose_gate_at ~label:"bare" ~map:bare_map ~line1:4 ~col1:3;
+  purpose_gate_at ~label:"unused" ~map:unused_map ~line1:5 ~col1:3;
   assert_bool "bare accept still succeeds"
     (Eval.is_unit_success
        (Eval.evaluate_validator_with_data unused (spending ~signatories:[])));
