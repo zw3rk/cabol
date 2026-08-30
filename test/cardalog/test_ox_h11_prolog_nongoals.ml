@@ -1864,6 +1864,25 @@ let test_two_rule_signer_count_map_coherent_with_uplc _ =
           ]
         ~min_distinct_original_sites:2)
 
+(** Retained RED: exact custodian cancel(Key) specialization-miss fallback must
+    publish a Source Map coherent with the emitted UPLC (not a map for a
+    discarded residual document). Rule head [cancel] is 1-based 5:1-6. *)
+let test_fallback_custodian_cancel_map_coherent_with_uplc _ =
+  compile_with_map ~prefix:"ox_h11_fbmap_" valid_fallback_custodian_cancel_source
+    (fun ~path ~uplc_text ~map_text ->
+      assert_meaningful_semantic_sites ~label:"custodian_cancel" ~path ~uplc_text
+        ~map_text
+        ~exact_sites:
+          [
+            {
+              name = "cancel";
+              line_1based = 5;
+              column_start_1based = 1;
+              column_end_1based = 6;
+            };
+          ]
+        ~min_distinct_original_sites:2)
+
 let suite =
   "OX-H11 Prolog non-goals"
   >::: [
@@ -1942,6 +1961,8 @@ let suite =
          >:: test_shipped_fc05_cancel_map_coherent_with_uplc;
          "two-rule signer-count map coherent with UPLC"
          >:: test_two_rule_signer_count_map_coherent_with_uplc;
+         "fallback custodian cancel map coherent with UPLC"
+         >:: test_fallback_custodian_cancel_map_coherent_with_uplc;
        ]
 
 let () = run_test_tt_main suite
