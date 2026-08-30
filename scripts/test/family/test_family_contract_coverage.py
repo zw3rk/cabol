@@ -199,12 +199,43 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(law.evaluate("FC06", "htlc-hashlock", claim), "success-unit")
         self.assertEqual(law.evaluate("FC06", "htlc-hashlock", refund), "success-unit")
 
-    def test_fc06_unknown_redeemer_action_rejects_without_new_case(self):
-        mutant = law.clone(law.BASES["FC06-claim"])
-        law.put(mutant, law.REDEEMER, law.C(9))
-        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", mutant), "validator-failure")
-        law.put(mutant, law.REDEEMER, law.C(0, law.B(law.PREIMAGE), law.I(1)))
-        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", mutant), "validator-failure")
+    def test_fc06_unknown_redeemer_action_is_frozen_and_executed(self):
+        case_id = "fc06-unknown-action"
+        case = self.case(case_id)
+        self.assertEqual(case.expected, "validator-failure")
+        self.assertIn(
+            case_id, law.required_semantic_ids("FC06", "htlc-hashlock"))
+        self.assertEqual(
+            law.evaluate("FC06", "htlc-hashlock", self.tree(case_id)),
+            "validator-failure")
+
+        manifest = law.load_manifest()
+        bindings = law.implementation_bindings(manifest)
+        evidence = law.load_evidence()
+        authority = law.frozen_authority()["by_id"][case_id]
+        for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+            with self.subTest(language=language):
+                bound = bindings[("FC06", language, "htlc-hashlock")]
+                dispatch_paths = {
+                    binding["path"] for binding in bound
+                    if binding["role"] == "action-dispatch"
+                }
+                self.assertEqual(len(dispatch_paths), 1)
+                executed = [
+                    row for row in evidence["implementations"]
+                    if row["policy"] == "FC06"
+                    and row["language"] == language
+                    and row.get("source_path") in dispatch_paths
+                ]
+                self.assertEqual(len(executed), 1)
+                results = [
+                    row for row in executed[0]["semantic_results"]
+                    if row["id"] == case_id
+                ]
+                self.assertEqual(len(results), 1)
+                self.assertIs(results[0]["observed"], False)
+                self.assertEqual(
+                    results[0]["input_sha256"], authority["input_sha256"])
 
     def test_fc05_fc06_canonical_v3_scriptcontext_pins(self):
         nothing = law.maybe_nothing()
@@ -451,14 +482,19 @@ class CensusTests(unittest.TestCase):
         """Split claim/refund showcases cannot replace the frozen FC06 port."""
         manifest = law.load_manifest()
         bound = law.implementation_bindings(manifest)
+        expected_paths = {
+            "PasCard": "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
+            "AdaBasic": "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
+            "Karda": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+            "CardaLog": "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+        }
         for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
             with self.subTest(language=language):
                 bindings = bound[("FC06", language, "htlc-hashlock")]
                 dispatch = [binding for binding in bindings
                             if binding["role"] == "action-dispatch"]
                 self.assertEqual(len(dispatch), 1)
-                self.assertIn(Path(dispatch[0]["path"]).stem,
-                              law.FC06_DISPATCH_STEMS)
+                self.assertEqual(dispatch[0]["path"], expected_paths[language])
                 self.assertIsNone(
                     law.required_topology_blocker("FC06", bindings))
 
@@ -467,6 +503,62 @@ class CensusTests(unittest.TestCase):
                 self.assertEqual(
                     law.required_topology_blocker("FC06", split_only),
                     "frozen FC06 action-dispatch source missing")
+
+        cardalog = bound[("FC06", "CardaLog", "htlc-hashlock")]
+        relabeled_split = [
+            dict(binding, role=("action-dispatch"
+                                if Path(binding["path"]).stem == "port"
+                                else binding["role"]))
+            for binding in cardalog
+            if Path(binding["path"]).stem != "dispatch"
+        ]
+        self.assertEqual(
+            law.required_topology_blocker("FC06", relabeled_split),
+            "frozen FC06 action-dispatch source is not an enrolled combined route")
+
+        duplicate_dispatch = [
+            dict(binding, role=("action-dispatch"
+                                if Path(binding["path"]).stem == "port"
+                                else binding["role"]))
+            for binding in cardalog
+        ]
+        self.assertEqual(
+            law.required_topology_blocker("FC06", duplicate_dispatch),
+            "frozen FC06 requires exactly one action-dispatch source")
+
+        def mutate_cardalog_bindings(rewrite):
+            mutated = copy.deepcopy(manifest)
+            row = next(
+                row for row in mutated["implementation_rows"]
+                if row[:3] == ["FC06", "CardaLog", "htlc-hashlock"])
+            row[3] = rewrite(row[3])
+            return mutated
+
+        relabeled_manifest = mutate_cardalog_bindings(
+            lambda rows: [
+                [source_id, ("action-dispatch"
+                             if source_id == "source-086" else role)]
+                for source_id, role in rows if source_id != "source-085"
+            ])
+        with self.assertRaisesRegex(
+                ValueError,
+                "IMPLEMENTATION-SOURCE-DISPATCH:FC06/CardaLog/htlc-hashlock"):
+            law.check_implementation_source_topology(
+                relabeled_manifest, law.source_rows(
+                    relabeled_manifest, law.tracked_files()))
+
+        duplicate_manifest = mutate_cardalog_bindings(
+            lambda rows: [
+                [source_id, ("action-dispatch"
+                             if source_id == "source-086" else role)]
+                for source_id, role in rows
+            ])
+        with self.assertRaisesRegex(
+                ValueError,
+                "IMPLEMENTATION-SOURCE-DISPATCH:FC06/CardaLog/htlc-hashlock"):
+            law.check_implementation_source_topology(
+                duplicate_manifest, law.source_rows(
+                    duplicate_manifest, law.tracked_files()))
 
     def test_frozen_topology_roles_cap_promotion(self):
         manifest = law.load_manifest()
