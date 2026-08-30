@@ -25,6 +25,20 @@ post-L4 checklist tracks these as FL-W-1-12…15. Its Wave 6 separately records
 the bounded ancestor-completeness programme; it is not an ISO-language claim
 or a substitute for the active FC00–FC07 evidence gate.
 
+**PasCard P0 repair status (2026-08-30):** merge `3659f32e8` makes checked
+source purpose authoritative, composes supported teaching legs in source
+order, gives invalid/incompatible legs exact final diagnostics, and publishes
+UPLC plus its map transactionally. The dispatch-base installed API is
+preserved; teaching/datum cores, CLI support, atomic publication, and the
+shared purpose-name planner are source-sealed from installed packages.
+GPT-5.6-sol xhigh independently approved the lane and controller substrate.
+Purpose-leg 27/27, installed boundary 4/4, portfolio 27/27, native identity
+4/4, backend residual 70/70, examples, `@install`, and fresh byte/native
+findlib clients pass. The only full PasCard failure is the separately tracked,
+approval-gated FC05 map-size pin `40357` to `40202`. This closes the PasCard
+P0 purpose/repeated-leg slice; it does not make the wider PasCard language or
+the family-wide FL-W-1-12…14 rows complete.
+
 **Active post-L4 repair note (2026-08-28):** AdaBasic (`78dd75b36`), CardaLog
 (`23202c5b3..47ebf5983`), PasCard (`63446b430..243e179c2`), and Karda
 (`674d8246c..a6a62b405`) exact-binding changes are integrated and independently
@@ -410,11 +424,13 @@ or senior-review law. GLM dispatch helpers remain available at
   client, focused suites, `make test-pascard`, portfolio 27/27, native
   identity 4/4, and `dune build @install` all passed. Independent
   focused GPT-5.6-sol xhigh verdict: APPROVE. Integrated through `2c7c50816`.
-  **Later full-language audit correction:** the lane changed the installed
-  `v2_const_decl.elements` record field to `init`; the focused review tested a
-  lane-local constructor instead of the dispatch-base API. Treat this feature
-  as an integration checkpoint, not closed, until the original record shape
-  is restored without losing the scalar semantics.
+  **Later full-language audit correction and closure:** the lane changed the
+  installed `v2_const_decl.elements` record field to `init`; the focused review
+  tested a lane-local constructor instead of the dispatch-base API. Merge `df2ee09a3`
+  restores the exact record shape without losing scalar semantics, and merge
+  `3659f32e8` subsequently preserves the full dispatch-base `V2_teaching` API
+  while fixing source-purpose, repeated-leg, and atomic-artifact truth. Both
+  corrective slices received fresh GPT-5.6-sol xhigh approval.
 - 2026-08-09 (identity close): four isolated Luna implementation lanes plus fresh skeptic audits closed Gates 1–10 at their explicit bounded canonical routes. Final controller matrix: backend 102; PasCard 430; AdaBasic 408; CardaLog 439; Karda 403; portfolio 13; native identity 4; all four examples targets green. Default migrations remain approval-gated; ISO/general-purpose Pascal completeness, general on-chain Datalog/Prolog, and generic K/q/SQL engines remain explicit non-goals.
 - 2026-08-09: Source-identity Waves 0–5 integrated through isolated Luna lanes: all FC01/FC03/FC05 canonical public routes now traverse their normal located parser, language-owned typed IR, and shared backend; public/direct and retained-artifact anti-theater evidence pinned. Controller totals: PasCard 412 / AdaBasic 404 / CardaLog 438 / Karda 402; backend 102; portfolio 13; native identity 4.
 - 2026-08-09 (Wave 6): fresh lane skeptics corrected CardaLog/Karda option-value compatibility, moved PasCard envelope measurement onto the public route, added AdaBasic all-flagship parallel determinism, and exposed opt-in Karda map output. Remaining identity gaps are now explicit approval or artifact-policy boundaries in the active table, not completion claims.
