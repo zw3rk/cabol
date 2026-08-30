@@ -3864,6 +3864,45 @@ let test_declare_purpose_alone _ =
   assert_success_eval spend_arts (spending ~signatories:[ "ben" ]);
   assert_failure_eval spend_arts (minting ~signatories:[ "ben" ])
 
+(** An explicit purpose guard must carry its source site into the emitted map
+    even when it wraps only [unit_success].  This is the smallest route that
+    exposed the gap: [declare_purpose] creates its gate binders during
+    finalization, after the fragment evidence was previously frozen. *)
+let test_declare_purpose_alone_source_map _ =
+  let sc = scope () in
+  let done_f =
+    get (F.unit_success ~scope:sc ~site:(site "dp-map-finish" 101))
+  in
+  let declared =
+    get
+      (F.declare_purpose ~purpose:F.Guard_minting ~scope:sc
+         ~context_var:"ctx" ~site:(site "dp-map-purpose" 103)
+         ~reject:"wrong purpose" ~success:done_f)
+  in
+  let arts, _ = assert_artifacts declared "declare_map.uplc" in
+  let map =
+    match arts.Backend_artifacts.source_map_v3 with
+    | Some map -> map
+    | None -> assert_failure "declare_purpose map is absent"
+  in
+  match
+    Source_map_v3_reader.validate_generated_text
+      ~empty_policy:Source_map_v3_reader.Require_nonempty
+      ~generated_text:arts.Backend_artifacts.uplc_text map
+  with
+  | Error error ->
+      assert_failure
+        ("declare_purpose map: "
+        ^ Source_map_v3_reader.error_to_string error)
+  | Ok decoded ->
+      assert_bool "declare_purpose generated mapping retains its exact site"
+        (List.exists
+           (fun (mapping : Source_map_v3_reader.named_mapping) ->
+             String.equal mapping.source source_file
+             && mapping.original_line = 102
+             && mapping.original_column = 2)
+           decoded.named_mappings)
+
 (** The two precedence rules agree.
 
     [finish] keeps the outermost explicit guard; [with_decoded_context] used
@@ -5114,6 +5153,8 @@ let suite =
          "outermost declared purpose wins" >:: test_outermost_purpose_wins;
          "a non-V3 target is refused" >:: test_non_v3_target_is_refused;
          "a purpose can be declared alone" >:: test_declare_purpose_alone;
+         "a declared purpose retains its source-map site"
+         >:: test_declare_purpose_alone_source_map;
          "purpose precedence agrees across routes"
          >:: test_purpose_precedence_agrees;
          "spending TxOutRef txid is bound" >:: test_spending_ref_is_bound;
