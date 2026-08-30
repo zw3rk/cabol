@@ -5329,6 +5329,38 @@ let test_decoded_datum_bound_vesting _ =
     ctx ~beneficiary:"ben" ~minimum:5 ~deadline:100 ~lower:100
       ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]
   in
+  let tx_ref = data_constr 0 [ data_b "tx"; data_i 0 ] in
+  let datum =
+    data_constr 0 [ data_b "ben"; data_i 5; data_i 100 ]
+  in
+  let spending_with maybe_datum =
+    with_script_info
+      (data_constr P.ScriptInfo.spending_tag [ tx_ref; maybe_datum ])
+      good
+  in
+  (* A decoded datum scope must validate the whole source-declared envelope
+     once.  Merely finding the requested fields is not enough: unknown Maybe
+     variants, surplus fields, and the wrong datum constructor are distinct
+     values and must fail closed. *)
+  assert_failure_eval arts (spending_with (data_constr 2 [ datum ]));
+  assert_failure_eval arts
+    (spending_with (data_constr P.Maybe.just_tag []));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag [ datum; data_i 999 ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 7 [ data_b "ben"; data_i 5; data_i 100 ] ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 0 [ data_b "ben"; data_i 5 ] ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 0
+              [ data_b "ben"; data_i 5; data_i 100; data_i 999 ] ]));
   assert_failure_eval arts
     (with_script_info
        (data_constr P.ScriptInfo.spending_tag
