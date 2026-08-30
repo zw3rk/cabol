@@ -1837,7 +1837,27 @@ let test_w6_005_host_width_fail_closed _ctxt =
   in
   let sc = Constr (Z.zero, [ txinfo ]) in
   assert_sc_predicate_error "huge Credential tag" (fun () ->
-      Kernel.Sc_predicates.value_paid_to ~sc ~address:"ben")
+      Kernel.Sc_predicates.value_paid_to ~sc ~address:"ben");
+  let paid_output amount marker =
+    Constr
+      ( Z.zero,
+        [ Constr
+            ( Z.zero,
+              [ Constr (Z.zero, [ B (Bytes.of_string "ben") ]) ] );
+          Constr (Z.zero, [ I amount ]);
+          I (Z.of_int marker) ] )
+  in
+  let overflowing_txinfo =
+    Constr
+      ( Z.zero,
+        replace_data_field txinfo_fields Cabol_common.Plutus_v3.TxInfo.outputs
+          (DataList
+             [ paid_output (Z.of_int max_int) 0;
+               paid_output Z.one 1 ]))
+  in
+  assert_sc_predicate_error "aggregate paid value exceeds host width" (fun () ->
+      Kernel.Sc_predicates.value_paid_to
+        ~sc:(Constr (Z.zero, [ overflowing_txinfo ])) ~address:"ben")
 
 
 let suite =
