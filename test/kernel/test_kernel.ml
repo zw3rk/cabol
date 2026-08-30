@@ -1845,6 +1845,20 @@ let test_w6_005_host_width_fail_closed _ctxt =
               (bound
                  (Constr (Z.one, [ I (Z.of_int max_int) ]))
                  (Constr (Z.zero, []))))));
+  let expect_lower label expected lower =
+    match Kernel.Sc_predicates.project_validity_lower
+            (txinfo_with_valid_range (interval lower)) with
+    | Ok actual -> assert_equal ~msg:label ~printer:string_of_int expected actual
+    | Error message -> assert_failure (label ^ ": " ^ message)
+  in
+  expect_lower "closed max_int lower bound" max_int
+    (bound
+       (Constr (Z.one, [ I (Z.of_int max_int) ]))
+       (Constr (Z.one, [])));
+  expect_lower "strict max_int-1 lower bound" max_int
+    (bound
+       (Constr (Z.one, [ I (Z.of_int (max_int - 1)) ]))
+       (Constr (Z.zero, [])));
   let txinfo_fields = List.init 3 (fun _ -> Constr (Z.zero, [])) in
   let malformed_output =
     Constr
@@ -1880,7 +1894,32 @@ let test_w6_005_host_width_fail_closed _ctxt =
   in
   assert_sc_predicate_error "aggregate paid value exceeds host width" (fun () ->
       Kernel.Sc_predicates.value_paid_to
-        ~sc:(Constr (Z.zero, [ overflowing_txinfo ])) ~address:"ben")
+        ~sc:(Constr (Z.zero, [ overflowing_txinfo ])) ~address:"ben");
+  let paid_context amounts =
+    let outputs =
+      List.mapi (fun marker amount -> paid_output amount marker) amounts
+    in
+    let txinfo =
+      Constr
+        ( Z.zero,
+          replace_data_field txinfo_fields
+            Cabol_common.Plutus_v3.TxInfo.outputs (DataList outputs) )
+    in
+    Constr (Z.zero, [ txinfo ])
+  in
+  assert_sc_predicate_error "aggregate paid value underflows host width"
+    (fun () ->
+      Kernel.Sc_predicates.value_paid_to
+        ~sc:(paid_context [ Z.of_int min_int; Z.minus_one ]) ~address:"ben");
+  match
+    Kernel.Sc_predicates.value_paid_to
+      ~sc:(paid_context [ Z.of_int max_int; Z.one; Z.minus_one ])
+      ~address:"ben"
+  with
+  | Ok actual ->
+      assert_equal ~msg:"arbitrary-width cancellation" ~printer:string_of_int
+        max_int actual
+  | Error message -> assert_failure ("arbitrary-width cancellation: " ^ message)
 
 
 let suite =
