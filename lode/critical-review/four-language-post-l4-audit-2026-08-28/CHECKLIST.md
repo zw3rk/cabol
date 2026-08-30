@@ -571,6 +571,17 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   purpose-leg suite. This proves the repaired PasCard teaching routes, not all
   PasCard collection bounds and not the AdaBasic/CardaLog/Karda route set; the
   family-wide row remains open.
+  **Controller host-width status 2026-08-30:** RED/GREEN pairs
+  `54fae71f0`/`a24ff4e3c` and `bc6cb4c36`/`c4f7e3f6c` remove host-int
+  accumulation wrap, accept valid multi-asset Values while projecting only
+  ADA, and reject negative or non-fitting fixture indices. Kernel 71/71 and
+  install pass; fresh GPT-5.6-sol xhigh review approved those fixes. The same
+  review blocks evaluator closure: `sliceByteString` must unlift signed Int64
+  and follow `take/drop`; `replicateByte` and `integerToByteString` must enforce
+  the 8192-byte protocol cap before conversion/allocation; Cons/replicate byte
+  arguments must enforce Word8 rather than wrap modulo 256. The exact report
+  is `GPT56-SOL-XHIGH-HOST-WIDTH-REVIEW-2026-08-30.md`. Three existing wrong
+  assertions require explicit approval before correction.
 
 - [~] **FL-W-1-15 — Migrate active frozen Spending vectors to canonical V3**
   **Owner:** controller harness + all four FE lanes
@@ -1192,6 +1203,13 @@ ISO-complete host-language compatibility.
   target intrinsic.
   **Breaks:** additive source surface; target/version availability and any
   emitted artifact/cost changes require normal ABI and evidence review.
+  **Fresh target-conformance finding 2026-08-30:** the current AST/text layer
+  names official `ReadBit`/`WriteBits` as `testBitByteString` and
+  `writeBitByteString`, and models the write operation with one Integer instead
+  of the official list of Integer indices. Decide whether to add exact target
+  names beside compatibility aliases or perform a versioned migration. Until
+  exact arity and retained behavior are tested, do not count this pair as
+  exposed UPLC builtin coverage.
 
 - [ ] **FL-W6-12 — Stabilize installed APIs and retire prototype surfaces**
   **Owner:** controller API policy + all four FE lanes
