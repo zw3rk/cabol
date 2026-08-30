@@ -1033,7 +1033,7 @@
     "abi_cases": 54,
     "abi_root": "5557cdb658e78c3b3838a879933fe47be772336576165ef531d6192ca57f2f43",
     "bases_root": "e92438a1983f5bbe7cdbcd682b35aed518c041d1553180a6324964190e21cfaa",
-    "expected_semantic_root": "ef05e8fee3f67a5f8db6c38df667c886b20d0f4f29328ebf3b111f27fbda438f",
+    "expected_semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f",
     "policy_roots": [
       "6792b6dee5a2c58dec2d6bf9d3d0812533567bc3e153fa7e3b933f0773956872",
       "8c3259e7e2c1682620ec531c57aa953b67c4fb9406346ac78856fd9fe7928d14",
@@ -1045,11 +1045,11 @@
       "f64c91f05e202bc506d2d2680c17546f37cb10a84e2953c835c6428f39230c8d"
     ],
     "policy_table_root": "8286adaaeef7c481c60bd8066c62b0eb9b2fbb7c3dbba7e2e638e0fcefb6babb",
-    "semantic_case_ids_sha256": "7fb658e94061dc653e2a7768df0f2cbbc4eb22c8f3ba8817c77fc95fdc583bc0",
-    "semantic_cases": 76,
-    "semantic_root": "ef05e8fee3f67a5f8db6c38df667c886b20d0f4f29328ebf3b111f27fbda438f",
-    "total_cases": 130,
-    "vector_root": "6f518a225a1fb251f82b1492a2c4cb57db18277e517fc85ddd16ec785e48b7fb",
+    "semantic_case_ids_sha256": "6cf9bededeb2042c2580a94b472f515bbf902a0f9fc306bcc6b320e499317e7f",
+    "semantic_cases": 77,
+    "semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f",
+    "total_cases": 131,
+    "vector_root": "02ed0a979e2e3f68afbfc455533424f7926a7edfddcaaf6506080e92b4e60a67",
     "vector_schema_root": "b82833f34554cfe54c14e752b496b96871575739da7ae7def47c6b9ca57c3f8a"
   },
   "source_rows": [

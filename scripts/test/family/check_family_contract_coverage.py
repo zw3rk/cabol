@@ -179,7 +179,7 @@ def validate_frozen_cases(data, label="FROZEN"):
     if data.get("semantic_root") != authority["semantic_root"]:
         fail(f"{label}-SEMANTIC-ROOT")
     for field, expected_len, auth_cases in (
-        ("semantic_cases", 76, authority["semantic_cases"]),
+        ("semantic_cases", 77, authority["semantic_cases"]),
         ("abi_cases", 54, authority["abi_cases"]),
     ):
         cases = data.get(field)
@@ -254,15 +254,35 @@ def validate_execution_rows(rows, required_ids, authority_by_id, label):
 FC05_DISPATCH_STEMS = frozenset({"vault", "dispatch", "port"})
 FC06_CLAIM_STEMS = frozenset({"port", "claim"})
 FC06_DISPATCH_STEMS = frozenset({"port", "dispatch"})
+FROZEN_DISPATCH_PATHS = {
+    "FC05": frozenset({
+        "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard",
+        "examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas",
+        "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
+        "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog",
+    }),
+    "FC06": frozenset({
+        "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
+        "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
+        "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+        "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+    }),
+}
 
 
 def required_topology_blocker(policy, bindings):
-    """Return the first frozen-policy role missing from declared sources."""
-    roles = {binding["role"] for binding in bindings}
-    if policy == "FC05" and "action-dispatch" not in roles:
-        return "frozen FC05 action-dispatch source missing"
-    if policy == "FC06" and "action-dispatch" not in roles:
-        return "frozen FC06 action-dispatch source missing"
+    """Require one exact combined dispatcher for each multi-action policy."""
+    if policy not in FROZEN_DISPATCH_PATHS:
+        return None
+    dispatch = [binding for binding in bindings
+                if binding["role"] == "action-dispatch"]
+    if not dispatch:
+        return f"frozen {policy} action-dispatch source missing"
+    if len(dispatch) != 1:
+        return f"frozen {policy} requires exactly one action-dispatch source"
+    if dispatch[0].get("path") not in FROZEN_DISPATCH_PATHS[policy]:
+        return (f"frozen {policy} action-dispatch source is not an enrolled "
+                "combined route")
     return None
 
 
@@ -332,7 +352,7 @@ def merge_l4_facts_field(fields, facts):
     return merged
 
 # This constant is changed only after the executable evaluator and lock tests pass.
-EXPECTED_SEMANTIC_ROOT = "ef05e8fee3f67a5f8db6c38df667c886b20d0f4f29328ebf3b111f27fbda438f"
+EXPECTED_SEMANTIC_ROOT = "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f"
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"4d896726fe7f8464c38d4b5dfcf7dbd34d93cd1614e6ad492819ee33d5f661f0",
@@ -350,7 +370,7 @@ MANUAL_HASHES = {
     "examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md":"9e7c6a5ee4cfff1ab1c3ea59a809fe4c2e04d98065bd939bbe0e686b5ad7d077",
     "examples/family/contracts/FC05-vault-claim-cancel/SPEC.md":"df0c0c5e165be2f024b991429f0a798bb57f7aa3d5a049f800aa43904c85792d",
     "examples/family/contracts/FC05-vault-claim-cancel/STATUS.md":"d08b8938d77fac05e4b36d385e6e868d1a14fad3a059c8d75816071f717a5c22",
-    "examples/family/contracts/FC06-htlc-hashlock/SPEC.md":"f88646ac546f351c65b07f179a90ad76dda332e3b7e8631ecabba55f2463c87e",
+    "examples/family/contracts/FC06-htlc-hashlock/SPEC.md":"993c1484dd135a41aa0cb5b593edb695e280a33ad83551c8969fc2f40ca6353c",
     "examples/family/contracts/FC06-htlc-hashlock/STATUS.md":"eabddfdb3c4a888ad3cde715234af53b843bff1af001a93a63a25c075bba2da2",
     "examples/family/contracts/FC07-gift-simple/SPEC.md":"b2b1bdb7a90e40eb6a5d5c3172243071489aa3b24fa9ef39edd00a33ce5453b4",
     "examples/family/contracts/FC07-gift-simple/STATUS.md":"07549d697245e47ac9683f4c73521da9679236f571ba12e721d1ab772ba5da61",
@@ -748,6 +768,7 @@ def _cases():
     for case_id, expected, base, change in specs: add(case_id, "FC05", "vault-claim-cancel", expected, base, change)
     fc6_claim = BASES["FC06-claim"]; fc6_refund = BASES["FC06-refund"]
     add("fc06-claim-accept", "FC06", "htlc-hashlock", "success-unit", "FC06-claim")
+    add("fc06-unknown-action", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(9), "context.redeemer"))
     add("fc06-wrong-preimage", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(0, text_bytes("wrong")), "claim.redeemer.preimage"))
     add("fc06-empty-preimage", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(0, B("")), "claim.redeemer.preimage"))
     add("fc06-wrong-hash", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(v3_datum_path(2), B(HASHLOCK_HEX), B(hashlib.sha256(b"wrong-hash").digest()), "datum.hashlock"))
@@ -1105,7 +1126,7 @@ def root_bundle(semantic=None, abi=None):
 def check_semantic_lock(manifest):
     rows = semantic_rows(); abi = abi_rows(); bundle = root_bundle(rows, abi); assertion = manifest["semantic_assertion"]
     if EXPECTED_SEMANTIC_ROOT != bundle["semantic_root"]: fail("CHECKER-ROOT-STALE")
-    if assertion.get("semantic_cases") != 76 or assertion.get("abi_cases") != 54 or assertion.get("total_cases") != 130: fail("SEMANTIC-ASSERTION")
+    if assertion.get("semantic_cases") != 77 or assertion.get("abi_cases") != 54 or assertion.get("total_cases") != 131: fail("SEMANTIC-ASSERTION")
     for key, expected in bundle.items():
         if assertion.get(key) != expected: fail(f"SEMANTIC-LOCK:{key}")
     if assertion.get("expected_semantic_root") != bundle["semantic_root"]: fail("SEMANTIC-EXPECTED-ROOT")
@@ -1404,6 +1425,7 @@ def check_implementation_source_topology(manifest, src):
     for implementation in manifest["implementation_rows"]:
         policy, language, variant, bindings = implementation[:4]
         identity = f"{policy}/{language}/{variant}"
+        resolved_bindings = []
         if not isinstance(bindings, list) or not bindings:
             fail(f"IMPLEMENTATION-SOURCE-EMPTY:{identity}")
         if not all(isinstance(binding, list) and len(binding) == 2
@@ -1461,7 +1483,16 @@ def check_implementation_source_topology(manifest, src):
                         and classification in ("frontend", "showcase")))
             if not allowed_role:
                 fail(f"IMPLEMENTATION-SOURCE-ROLE:{identity}:{role}:{path}")
+            resolved_bindings.append({
+                "source_id": source_id,
+                "path": path,
+                "role": role,
+            })
             owners.setdefault(source_id, []).append(identity)
+
+        blocker = required_topology_blocker(policy, resolved_bindings)
+        if blocker:
+            fail(f"IMPLEMENTATION-SOURCE-DISPATCH:{identity}:{blocker}")
 
     invalid_ownership = {
         source_id: source_owners
@@ -1493,8 +1524,8 @@ def check_topology(manifest, src):
 
 def check_semantics(manifest):
     semantic = semantic_rows(); abi = abi_rows()
-    if len(semantic) != 76 or len(abi) != 54: fail("VECTOR-COUNT")
-    expected_counts = {f"FC{i:02d}": count for i, count in enumerate([3, 10, 8, 8, 12, 13, 16, 6])}
+    if len(semantic) != 77 or len(abi) != 54: fail("VECTOR-COUNT")
+    expected_counts = {f"FC{i:02d}": count for i, count in enumerate([3, 10, 8, 8, 12, 13, 17, 6])}
     if {policy: sum(row["policy"] == policy for row in semantic) for policy in expected_counts} != expected_counts: fail("SEMANTIC-COUNTS")
     if {row["category"] for row in abi} != set(ABI_CATEGORIES) or len({row["variant"] for row in abi}) != 9: fail("ABI-MATRIX")
     for row in semantic + abi:
@@ -2028,7 +2059,7 @@ def audit():
             cell_dist[row[2]] = cell_dist.get(row[2], 0) + 1
         cell_summary = ",".join(f"{level}={cell_dist[level]}"
                                 for level in LEVEL_ORDER if level in cell_dist)
-        print(f"semantic=76, abi=54, total=130, declared={cell_summary}")
+        print(f"semantic=77, abi=54, total=131, declared={cell_summary}")
         return 0
     except (OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.CalledProcessError) as error:
         print(f"AUDIT-ERROR: {error}"); return 2
@@ -2086,7 +2117,7 @@ def generated_block(manifest):
     qualification = qualification_boundary_text(manifest)
     return "\n".join([BLOCK_BEGIN, "<!-- Generated by the C32 checker; manual text is outside this block. -->",
         f"- Census: {live['cell_total']} cells ({cell_summary}); sources: {live['source_total']}; Aiken references: {live['aiken_total']}.", f"- Shared corpus per language: PasCard {live['frontend_by_language']['PasCard']}, AdaBasic {live['frontend_by_language']['AdaBasic']}, Karda {live['frontend_by_language']['Karda']}, CardaLog {live['frontend_by_language']['CardaLog']} (equal by gate); showcases {live['showcase_by_language']['PasCard']}/{live['showcase_by_language']['AdaBasic']}/{live['showcase_by_language']['Karda']}/{live['showcase_by_language']['CardaLog']}.",
-        "- Semantic kernel: 76 semantic cases + 54 derived ABI cases.",
+        "- Semantic kernel: 77 semantic cases + 54 derived ABI cases.",
         qualification, BLOCK_END])
 
 
@@ -2156,7 +2187,7 @@ def promotion_text(manifest):
 
 def report_text(manifest):
     live = live_inventory_counts(manifest, source_rows(manifest, tracked_files()))
-    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest), "", "## Inventory", "", f"- Shared corpus (canonical family ports + cross-language shared examples): PasCard {live['frontend_by_language']['PasCard']}, AdaBasic {live['frontend_by_language']['AdaBasic']}, Karda {live['frontend_by_language']['Karda']}, CardaLog {live['frontend_by_language']['CardaLog']}. These must be equal; the checker fails on drift.", f"- Language showcases (native demos, legitimately unequal): PasCard {live['showcase_by_language']['PasCard']}, AdaBasic {live['showcase_by_language']['AdaBasic']}, Karda {live['showcase_by_language']['Karda']}, CardaLog {live['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {live['frontend_total']}.", f"- CABOL references: {live['cabol_total']}; Aiken references: {live['aiken_total']}; total source rows: {live['source_total']}.", f"- Equality groups: {live['equality_group_total']}; implementations: {live['implementation_total']}; cells: {live['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route — library and CLI — rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 uses the enrolled unconditional always-accept route (`require_always_accept`); it must accept materially different valid Spending contexts and reject malformed and wrong-purpose inputs through the shared ABI boundary.", "", "## Declared cells", "", *promotion_text(manifest), ""])
+    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest), "", "## Inventory", "", f"- Shared corpus (canonical family ports + cross-language shared examples): PasCard {live['frontend_by_language']['PasCard']}, AdaBasic {live['frontend_by_language']['AdaBasic']}, Karda {live['frontend_by_language']['Karda']}, CardaLog {live['frontend_by_language']['CardaLog']}. These must be equal; the checker fails on drift.", f"- Language showcases (native demos, legitimately unequal): PasCard {live['showcase_by_language']['PasCard']}, AdaBasic {live['showcase_by_language']['AdaBasic']}, Karda {live['showcase_by_language']['Karda']}, CardaLog {live['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {live['frontend_total']}.", f"- CABOL references: {live['cabol_total']}; Aiken references: {live['aiken_total']}; total source rows: {live['source_total']}.", f"- Equality groups: {live['equality_group_total']}; implementations: {live['implementation_total']}; cells: {live['cell_total']}.", "", "## Semantic kernel", "", "77 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route — library and CLI — rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 uses the enrolled unconditional always-accept route (`require_always_accept`); it must accept materially different valid Spending contexts and reject malformed and wrong-purpose inputs through the shared ABI boundary.", "", "## Declared cells", "", *promotion_text(manifest), ""])
 
 
 def generate():
@@ -2177,7 +2208,7 @@ def check_generated():
 
 def self_test():
     rows = semantic_rows(); abi = abi_rows()
-    assert len(rows) == 76 and len(abi) == 54
+    assert len(rows) == 77 and len(abi) == 54
     assert all(row["observed"] == row["expected"] for row in rows + abi)
     assert all(evaluate(spec.policy, spec.variant, BASES[spec.base]) == "success-unit" for spec in BASE_SPECS)
     assert evaluate("FC03", "multisig-threshold", materialize(next(c for c in CASES if c.id == "fc03-a1-a1-a2-accept"))) == "success-unit"

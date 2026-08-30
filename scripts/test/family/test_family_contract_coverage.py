@@ -61,11 +61,11 @@ class CensusTests(unittest.TestCase):
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
-        self.assertEqual(len(rows), 76)
+        self.assertEqual(len(rows), 77)
         self.assertEqual({p: sum(row["policy"] == p for row in rows)
                           for p in law.POLICIES},
                          {"FC00": 3, "FC01": 10, "FC02": 8, "FC03": 8,
-                          "FC04": 12, "FC05": 13, "FC06": 16, "FC07": 6})
+                          "FC04": 12, "FC05": 13, "FC06": 17, "FC07": 6})
         self.assertTrue(all(row["observed"] == row["expected"] for row in rows))
         abi = law.abi_rows()
         self.assertEqual(len(abi), 54)
@@ -475,7 +475,7 @@ class CensusTests(unittest.TestCase):
              if row[:3] == ["FC05", "PasCard", "vault-claim-cancel"])[3] = [[
                  source_id("FC05", "PasCard", stem="claim"),
                  "claim-support"]]
-        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-OWNERSHIP"):
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-DISPATCH"):
             law.check_implementation_source_topology(orphan, src)
 
     def test_fc06_requires_one_combined_action_dispatch_source(self):

@@ -55,7 +55,7 @@ type frozen_cases = {
 }
 
 let required_schema = "cabol.family.frozen-cases/1"
-let expected_semantic_count = 76
+let expected_semantic_count = 77
 let expected_abi_count = 54
 
 let unique_ids cases label =
