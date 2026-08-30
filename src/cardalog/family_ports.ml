@@ -376,96 +376,192 @@ let span_to_loc (span : Syntax.span) : Cabol_common.Ast.loc =
     col_end = column span.end_pos.column;
   }
 
-let source_map_text_ok ~input_file text =
-  match
-    Cabol_backend.Source_map_v3.decode
-      ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty text
-  with
-  | Error _ -> false
-  | Ok decoded ->
-      decoded.stats.segment_count > 0
-      && decoded.named_mappings <> []
-      && List.exists
-           (fun (m : Cabol_backend.Source_map_v3.named_mapping) ->
-             m.source = input_file)
-           decoded.named_mappings
+(** {1 OX-H11 fifth-rejection family residual fragment compile}
 
-(** After a successful residual compile that omitted maps, regenerate a real
-    Source Map v3 from the UPLC term using Checked head/rule spans. Never
-    fabricate line-1 anchors or basename-only provenance. *)
-let ensure_residual_source_map ~input_file ~site_name ~use_span
-    (outcome : Cabol_backend.Compile.compile_outcome) =
-  match outcome.Cabol_backend.Compile.artifacts with
-  | None -> outcome
-  | Some arts -> (
-      let map_ok =
-        match arts.source_map_v3 with
-        | None -> false
-        | Some text when String.trim text = "" -> false
-        | Some text -> source_map_text_ok ~input_file text
+    FC05 cancel and two-rule signer-count lower through
+    [Residual_sc_fragment] once with [emit_source_map = true]. Live program /
+    continuation parameters carry Checked head names; sites retain exact
+    Checked spans. No post-hoc map rewrite, unused marker lets, or optimizer
+    downgrade. *)
+
+module Fragment = Cabol_backend.Residual_sc_fragment
+module Cps_builder = Cabol_backend.Cps_builder
+
+let loc_at ~input_file (span : Syntax.span) : Cabol_common.Ast.loc =
+  let loc = span_to_loc span in
+  { loc with filename = input_file }
+
+let fragment_site ~input_file stable_name (span : Syntax.span) : Fragment.site =
+  { Fragment.stable_name; loc = loc_at ~input_file span }
+
+let cps_span ~input_file (span : Syntax.span) : Cps_builder.span =
+  let loc = loc_at ~input_file span in
+  {
+    Cabol_backend.Diagnostic.filename = loc.filename;
+    line_start = loc.line_start;
+    line_end = loc.line_end;
+    col_start = loc.col_start;
+    col_end = loc.col_end;
+  }
+
+let family_fragment_config ~seed =
+  let base = Cabol_backend.Backend_config.default () in
+  {
+    base with
+    language_id = "cardalog";
+    language_version = "0.0.0";
+    compiler_version = "cardalog-family-fragment";
+    deterministic_seed = seed;
+    emit_source_map = true;
+    pretty = true;
+    validate_semantics = false;
+    residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
+  }
+
+let compile_family_fragment ~filename ~source ~seed ~program_name ~params ~body
+    ~error_span fragment =
+  match Fragment.to_source_map_locs ~output_file:(filename ^ ".uplc") fragment with
+  | Error e ->
+      refused ~code:"CLOG-SURFACE" ~span:error_span
+        (Printf.sprintf "family fragment source map: %s: %s"
+           (Fragment.error_code e) (Fragment.error_message e))
+  | Ok locs ->
+      let program =
+        Cps_builder.program ~name:program_name ~params ~body ()
       in
-      if map_ok then outcome
-      else
-        let use_loc =
-          let loc = span_to_loc use_span in
-          { loc with filename = input_file }
-        in
-        (* Root program loc gives the pretty-printer a real source site;
-           head name is the semantic label for named mappings. *)
-        let loc_map = [ ("_program", use_loc); (site_name, use_loc) ] in
-        let use_locs = [ (site_name, use_loc) ] in
-        let synthetic_names = Hashtbl.create 1 in
-        let _uplc_text, enhanced =
-          Cabol_uplc.Span_final_complete.generate_complete ~pretty:true
-            ~use_locs ~loc_map ~synthetic_names arts.uplc_program.term
-        in
-        let generated =
-          Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced
-        in
-        (* Retitle the structural PROGRAM root (fed by [_program]) to the
-           Checked head name — generated positions stay those of the real
-           UPLC pretty-print, not a fabricated line-1 anchor. *)
-        let mappings =
-          List.map
-            (fun (m : Cabol_uplc.Position_tracker.mapping) ->
-              match m.name with
-              | Some "PROGRAM"
-                when m.source_loc.Cabol_common.Ast.filename = input_file ->
-                  { m with name = Some site_name }
-              | _ -> m)
-            generated
-        in
-        let map_json =
-          Cabol_uplc.Source_map_v3_writer.generate ~input_file
-            ~output_file:(input_file ^ ".uplc") ~mappings
-        in
-        if source_map_text_ok ~input_file map_json then
-          {
-            outcome with
-            artifacts = Some { arts with source_map_v3 = Some map_json };
-          }
-        else
-          refused ~code:"CLOG-SURFACE" ~span:use_span
-            "successful residual compile omitted a nonempty Source Map v3 \
-             with exact input provenance")
+      let input : Cabol_backend.Backend_input.t =
+        {
+          program;
+          source_files = [ { path = filename; content = Some source } ];
+          field_strategy = Cabol_backend.Backend_input.No_fields;
+          language_id = "cardalog";
+          language_version = "0.0.0";
+          purpose = Some Cabol_kernel.Script_context.Spending;
+          source_map_locs = Some locs;
+        }
+      in
+      Cabol_backend.Compile.compile_from_cps (family_fragment_config ~seed) input
 
-let with_residual_map ~filename (checked : Checked.program) outcome =
-  let site_name, use_span =
-    match rules checked with
-    | rule :: _ -> (rule.head.predicate, rule.head.span)
-    | [] -> (
-        match checked with
-        | statement :: _ -> ("cardalog", statement.span)
-        | [] ->
-            ( "cardalog",
-              {
-                Syntax.start_pos = { filename; line = 1; column = 1 };
-                end_pos = { filename; line = 1; column = 1 };
-              } ))
-  in
-  ensure_residual_source_map ~input_file:filename ~site_name ~use_span outcome
+let compile_fc05_cancel_fragment ~filename ~source (rule : Checked.rule)
+    ~(sig_goal : Checked.goal) ~cust =
+  let site = fragment_site ~input_file:filename in
+  (* Host-resolved custodian credential; named map sites use exact predicate
+     identifier spans. Diagnostics keep the broader head span. *)
+  let head_pred_span = rule.head.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-fc05-cancel" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "FC05 cancel scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"fc05_cancel"
+          ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
+          ~stable_projection_site:
+            (Some (site "tx_signatory_projection" sig_pred_span))
+          ~reject:"FC05 cancel: malformed ScriptContext"
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site "fc05_cancel" head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish ->
+                Fragment.signer_present_in_context ~context
+                  ~pkh:(Bytes.of_string cust)
+                  ~site:(site "tx_signatory" sig_pred_span)
+                  ~reject:"FC05 cancel: custodian did not sign" ~success:finish
+                  ())
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "FC05 cancel fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          Some
+            (compile_family_fragment ~filename ~source
+               ~seed:"cardalog-family-fc05-cancel-v1"
+               ~program_name:"CardaLog-family-FC05-cancel"
+               ~params:[ "fc05_cancel" ]
+               ~body:(Fragment.term fragment) ~error_span:rule.head.span
+               fragment))
 
-let try_signer_count (checked : Checked.program) =
+let compile_signer_count_fragment ~filename ~source
+    ~(present_rule : Checked.rule) ~(threshold_rule : Checked.rule)
+    ~(auth_goal : Checked.goal) ~(sig_goal : Checked.goal)
+    ~(count_span : Syntax.span) ~(cmp_span : Syntax.span) ~authorized ~threshold
+    =
+  let site = fragment_site ~input_file:filename in
+  let present_pred_span = present_rule.head.source.predicate.span in
+  let threshold_pred_span = threshold_rule.head.source.predicate.span in
+  let auth_pred_span = auth_goal.atom.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-signer-count" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:present_rule.head.span
+           (Printf.sprintf "signer-count scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"present"
+          ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
+          ~stable_projection_site:(Some (site "tx_signatory" sig_pred_span))
+          ~reject:"signer-count: malformed ScriptContext"
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site "threshold_met" threshold_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish ->
+                (* Retained H11 teaching bound: >8 signatories reject. *)
+                Fragment.bounded_authorized_signer_count_at_least_in_context
+                  ~context
+                  ~authorized:(List.map Bytes.of_string authorized)
+                  ~threshold ~max_signatories:8
+                  ~loop_site:(site "present" present_pred_span)
+                  ~membership_site:(site "authorized_signer" auth_pred_span)
+                  ~sum_site:(site "count" count_span)
+                  ~threshold_site:(site "comparison" cmp_span)
+                  ~overflow_site:(site "overflow" threshold_rule.span)
+                  ~reject:"signer-count: threshold not met"
+                  ~overflow_reject:"signer-count: signatory bound exceeded"
+                  ~success:finish)
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:present_rule.head.span
+               (Printf.sprintf "signer-count fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let present_sp = cps_span ~input_file:filename present_pred_span in
+          let threshold_sp =
+            cps_span ~input_file:filename threshold_pred_span
+          in
+          let k = "cardalog_family_present_boundary" in
+          (* Rule-boundary continuation: [present] is the live context binder
+             consumed by fragment projections; [threshold_met] is the program
+             parameter passed into that continuation. *)
+          let body =
+            Cps_builder.letcont present_sp k [ "present" ]
+              (Fragment.term fragment)
+              (Cps_builder.cont_app threshold_sp k
+                 [ Cps_builder.var threshold_sp "threshold_met" ])
+          in
+          Some
+            (compile_family_fragment ~filename ~source
+               ~seed:"cardalog-family-signer-count-v1"
+               ~program_name:"CardaLog-family-signer-count"
+               ~params:[ "threshold_met" ] ~body
+               ~error_span:present_rule.head.span fragment))
+
+let try_signer_count ~filename ~source (checked : Checked.program) =
   (* Frozen FC03-shaped teaching residual with term flow:
      present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
      threshold_met(Count) :- count(present(_), Count), N <= Count. *)
@@ -530,7 +626,7 @@ let try_signer_count (checked : Checked.program) =
               then rule_b, rule_a
               else rule_a, rule_b
             in
-            let present_flow =
+            let present_goals =
               match
                 ( sole_arg present_rule.head,
                   present_rule.body,
@@ -545,9 +641,9 @@ let try_signer_count (checked : Checked.program) =
                   | Some auth_key, Some sig_key
                     when same_term head_key auth_key && same_term head_key sig_key
                     ->
-                      true
-                  | _ -> false)
-              | _ -> false
+                      Some (auth_goal, sig_goal)
+                  | _ -> None)
+              | _ -> None
             in
             let threshold_flow =
               match
@@ -561,29 +657,35 @@ let try_signer_count (checked : Checked.program) =
               with
               | Some head_count, [ count_goal; cmp_goal ], true -> (
                   match count_goal.aggregate, cmp_goal.comparison with
-                  | ( Some (Checked.Count { result; _ }),
-                      Some { left; operator = Syntax.Less_equal; right; _ } )
+                  | ( Some (Checked.Count { result; span = count_span; _ }),
+                      Some
+                        {
+                          left;
+                          operator = Syntax.Less_equal;
+                          right;
+                          span = cmp_span;
+                          _;
+                        } )
                     when same_term head_count result && same_term result right ->
                       (match int_literal left with
-                       | Some n when Z.gt n Z.zero -> Some n
+                       | Some n when Z.gt n Z.zero ->
+                           Some (n, count_span, cmp_span)
                        | _ -> None)
                   | _ -> None)
               | _ -> None
             in
-            if present_flow then
-              match threshold_flow with
-              | Some n -> (
-                  match int_of_z_finite n with
-                  | Some threshold ->
-                      Some
-                        (Residual_sc_surface.compile_signer_count_ge
-                           ~authorized ~threshold ())
-                  | None ->
-                      Some
-                        (refused_int_out_of_range ~span:threshold_rule.span
-                           ~label:"signer-count threshold" n))
-              | None -> None
-            else None)
+            match present_goals, threshold_flow with
+            | Some (auth_goal, sig_goal), Some (n, count_span, cmp_span) -> (
+                match int_of_z_finite n with
+                | Some threshold ->
+                    compile_signer_count_fragment ~filename ~source
+                      ~present_rule ~threshold_rule ~auth_goal ~sig_goal
+                      ~count_span ~cmp_span ~authorized ~threshold
+                | None ->
+                    Some
+                      (refused_int_out_of_range ~span:threshold_rule.span
+                         ~label:"signer-count threshold" n))
+            | _ -> None)
         | _ -> None)
 
 let try_fc05_claim (checked : Checked.program) =
@@ -893,7 +995,7 @@ let try_fc06_refund (checked : Checked.program) =
       fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).
     Body order is custodian then signatory (opposite of the teaching
     [cancel] fallback). *)
-let try_fc05_cancel (checked : Checked.program) =
+let try_fc05_cancel ~filename ~source (checked : Checked.program) =
   match pkh_atoms (facts checked "custodian"), rules checked with
   | [ cust_fact ], [ rule ]
     when residual_program_ok checked rule
@@ -932,7 +1034,8 @@ let try_fc05_cancel (checked : Checked.program) =
             when same_term head_key cust_key && same_term head_key sig_key -> (
               match resolve_key ~fact_pred:"custodian" checked head_key with
               | Some cust when String.equal cust cust_fact ->
-                  Some (R.compile_residual_sc_legs ~signers:[ cust ] ())
+                  compile_fc05_cancel_fragment ~filename ~source rule ~sig_goal
+                    ~cust
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -1232,28 +1335,21 @@ let try_typed_residual ~filename src =
           Some (payment_key_hash_literal_error_outcome error)
       | Error _ -> None
       | Ok checked ->
-          let wrap = function
-            | None -> None
-            | Some outcome ->
-                Some (with_residual_map ~filename checked outcome)
-          in
           first_some
             [
-              wrap (try_bounded ~filename src);
-              wrap
-                (Fc05_dispatch_family.try_compile ~filename ~source:src checked);
-              wrap
-                (Fc06_dispatch_family.try_compile ~filename ~source:src checked);
-              wrap (try_fc05_claim checked);
-              wrap (try_fc05_cancel checked);
-              wrap (try_custodian_cancel checked);
-              wrap (try_fc06_claim checked);
-              wrap (try_fc06_refund checked);
-              wrap (try_signer_count checked);
-              wrap (try_signer_validity checked);
-              wrap (try_signer_only checked);
-              wrap (try_paid_sum checked);
-              wrap (try_validity_only checked);
+              try_bounded ~filename src;
+              Fc05_dispatch_family.try_compile ~filename ~source:src checked;
+              Fc06_dispatch_family.try_compile ~filename ~source:src checked;
+              try_fc05_claim checked;
+              try_fc05_cancel ~filename ~source:src checked;
+              try_custodian_cancel checked;
+              try_fc06_claim checked;
+              try_fc06_refund checked;
+              try_signer_count ~filename ~source:src checked;
+              try_signer_validity checked;
+              try_signer_only checked;
+              try_paid_sum checked;
+              try_validity_only checked;
             ])
 
 let try_compile ~filename src =
