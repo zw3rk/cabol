@@ -608,6 +608,14 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   corrections and approval-gated existing-test changes are recorded in
   `m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`. Do not integrate the candidate until
   a second cleared review approves it.
+  **AdaBasic continuation review 2026-08-30:** commits `b0b360476`,
+  `b9ea29ba4`, and `d1c16222c` close the MAX-8 ninth-signer defect, correct
+  E2401 ownership, and make three retained suites clean-archive complete.
+  Fresh GPT-5.6-sol xhigh re-review still rejects the candidate because every
+  published map names `source_filename.uplc` rather than the caller's actual
+  `-o` UPLC path. The exact RED/fix requirement is now in the work order.
+  Existing expectation migrations, the non-`shared_` example rename, and
+  three historical map-size corrections remain approval-gated.
   **Karda candidate review 2026-08-30:** cleared GPT-5.6-sol xhigh review
   rejects `7ab1c1030` despite green focused gates. The common installed path
   still parses, checks, classifies, or lowers one source repeatedly across

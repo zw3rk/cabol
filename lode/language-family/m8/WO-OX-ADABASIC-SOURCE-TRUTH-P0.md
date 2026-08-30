@@ -292,6 +292,26 @@ existing expectation-file migrations listed above also still need explicit
 approval. Examples, native identity 4/4, installed client 1/1, `@install`,
 diff check, ACL scan, and trailer scan pass.
 
+### Cleared re-review of `d1c16222c` — one production blocker
+
+A fresh GPT-5.6-sol xhigh review returned **REQUEST CHANGES** for one new
+artifact-truth defect. `Backend_input` defines Source Map v3 `file` as the
+generated UPLC output path, but the AdaBasic lowerers set it to
+`source_filename ^ ".uplc"`. The CLI then publishes that unchanged beside
+the caller's actual `-o` path. A successful probe requested
+`actual-output.uplc`, published `actual-output.uplc.map`, but the map named
+`shared_always_accept.abas.uplc` as its generated file.
+
+Add a RED CLI regression that compiles to an unrelated absolute output name
+and requires the parsed map `file` to equal that exact requested output path.
+Cover the generic structural route and each retained source-owned residual
+route affected by the shared builder. Fix ownership at publication or by
+passing the real output identity into lowering; do not derive it from the
+source filename and do not rewrite an already serialized map with string
+replacement. Preserve atomic publication. Request another cleared review
+after the fix. The reviewer approved the remaining production behavior but
+did not approve the example, expectation, or size-pin changes above.
+
 ## Non-goals
 
 - OX-F04 command-namespace retirement
