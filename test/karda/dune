@@ -54,7 +54,31 @@
  (name test_ox_source_truth_p0)
  (modules test_ox_source_truth_p0)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
-   ounit2)
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; OX source-truth P0 retained test 5: host-domain integer conversions.
+(test
+ (name test_ox_owned_overflow_p0)
+ (modules test_ox_owned_overflow_p0)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; OX source-truth P0 retained test 7: installed public signatures.
+(test
+ (name test_installed_source_truth_client)
+ (modules test_installed_source_truth_client)
+ (libraries unix ounit2)
+ (deps (package cabol))
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
