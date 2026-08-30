@@ -406,7 +406,7 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   frozen FC05 action semantics only; it does not by itself establish L3/L4
   promotion or publication.
 
-- [~] **FL-W-1-10 — Complete FC06 claim/refund semantics**
+- [x] **FL-W-1-10 — Complete FC06 claim/refund semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Add refund dispatch, deadline and seller checks, invalid-action
@@ -416,12 +416,20 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   negative, malformed action, and wrong purpose execute through each public
   route.
   **Breaks:** source, ABI/topology, and artifact roots.
-  **Evidence (partial):** PasCard has only a claim source. AdaBasic, Karda, and
-  CardaLog have separate claim/refund sources. No language has the required
-  combined action-dispatch source and executable invalid-action route.
-  `7dce4ca59` records the exact roles and makes each missing role a promotion
-  blocker. A different split-source architecture needs reviewed user
-  acceptance before this item can close.
+  **Closure evidence (independently re-audited 2026-08-30):** PasCard
+  `port.pascard`, AdaBasic `port.abas`, Karda `port.karda`, and CardaLog
+  `dispatch.clog` are the exact enrolled combined action-dispatch sources.
+  The frozen FC06 authority contains 17 semantic cases plus six ABI cases,
+  including claim/refund positives, every branch conjunct negative, malformed
+  arities, wrong purpose, and `fc06-unknown-action` (`Constr 9 []`). Each
+  language's public `test_contract_context_fc0506` route executes the same
+  authority and passed 9/9. Topology requires exactly one action dispatcher at
+  the enrolled path; relabeled split-source and duplicate-dispatch mutants fail
+  with `IMPLEMENTATION-SOURCE-DISPATCH`. Controller self-tests passed 37/37;
+  the audit passed with 153 sources, 40 implementations, 32 cells, 77 semantic
+  and 54 ABI cases; generated-byte identity, portfolio 27/27, and native
+  identity 4/4 also passed at `73148f39a`. All cells remain honestly L0; this
+  closure does not imply L3/L4 publication.
 
 - [x] **FL-W-1-11 — Bind ledger, overlay, and unique route authority**
   **Owner:** controller

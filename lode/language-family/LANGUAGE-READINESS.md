@@ -6,9 +6,9 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
-**Updated:** 2026-08-29 (four-language support audit integrated; canonical V3
-vector migration and remaining Step 4 semantics precede the FC05/FC06 action
-boundary)
+**Updated:** 2026-08-30 (four-language support audit integrated; FC05/FC06
+combined action semantics independently closed; canonical V3, route truth,
+source truth, bounds/purpose, and publication remain open)
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
@@ -38,6 +38,20 @@ findlib clients pass. The only full PasCard failure is the separately tracked,
 approval-gated FC05 map-size pin `40357` to `40202`. This closes the PasCard
 P0 purpose/repeated-leg slice; it does not make the wider PasCard language or
 the family-wide FL-W-1-12…14 rows complete.
+
+**FC05/FC06 combined-action status (2026-08-30):** integration tip
+`73148f39a` closes the frozen action-semantic boundary in all four languages.
+FC05 executes 13 semantic plus six ABI cases. FC06 executes 17 semantic plus
+six ABI cases, including retained unknown-action rejection. Each language's
+exact public-route suite passes 9/9. The census enforces one exact enrolled
+combined dispatcher per language and rejects relabeled split sources and
+duplicate dispatchers. GPT-5.6-sol xhigh independently approved the repaired
+range. Controller self-tests pass 37/37; the audit reports 153 sources, 40
+implementations, 32 cells, 77 semantic cases, and 54 ABI cases; generated
+identity, portfolio 27/27, and native identity 4/4 pass. All 32 cells remain
+L0. This closes FL-W-1-09 and FL-W-1-10 only. It does not supply exact D1/D2/D3
+publication, fresh source review, canonical V3 conformance, or the wider
+source-language completeness work.
 
 **Active post-L4 repair note (2026-08-28):** AdaBasic (`78dd75b36`), CardaLog
 (`23202c5b3..47ebf5983`), PasCard (`63446b430..243e179c2`), and Karda
