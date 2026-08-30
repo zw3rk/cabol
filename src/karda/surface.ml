@@ -1338,24 +1338,6 @@ let compile_without_header ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
-  (* Mirror CLI --flagship FC05 preflight for owned action/plan refusals so
-     near-miss FC05 sources keep their Fc05_live code and span when a
-     specialization is supplied, instead of falling through to a weaker
-     route. Other Fc05_live errors fall through so an unused specialization
-     on FC01/FC03 remains probe-only. *)
-  (match fc05_specialization with
-   | None -> ()
-   | Some specialization -> (
-       match
-         Fc05_live.lower_source ~path
-           ~output_guard_id:public_fc05_output_guard_id
-           ~signer_guard_id:public_fc05_signer_guard_id ~specialization src
-       with
-       | Error error
-         when error.Typed.code = "KARD-E2400" || error.Typed.code = "KARD-E2458"
-         ->
-           refuse error
-       | Ok _ | Error _ -> ()));
   match Syntax.parse src with
   | Ok ((_ :: _) as program)
     when Semantic_specialization.classify program = None

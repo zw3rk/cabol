@@ -29,18 +29,35 @@ let bind option f =
 
 let pick aliases role candidates predicate =
   let used actual = List.exists (fun (_, name) -> String.equal actual name) aliases in
-  match
+  let matches =
     List.filter
       (fun candidate ->
         let name = candidate.T.source_binding.S.node.S.name.S.node in
         not (used name) && predicate aliases candidate.T.value)
       candidates
-  with
-  | [ candidate ] ->
+  in
+  let choose = function
+    | [ candidate ] -> Some candidate
+    | many ->
+        (* Near-miss FC05 actions both satisfy [action_any]. Prefer a binding
+           whose source name is the role when present; otherwise take the
+           first unused match so renamed aliases still classify in order. *)
+        (match
+           List.find_opt
+             (fun candidate ->
+               String.equal role
+                 candidate.T.source_binding.S.node.S.name.S.node)
+             many
+         with
+         | Some _ as hit -> hit
+         | None -> (match many with candidate :: _ -> Some candidate | [] -> None))
+  in
+  match choose matches with
+  | Some candidate ->
       Some
         (candidate,
          (role, candidate.T.source_binding.S.node.S.name.S.node) :: aliases)
-  | _ -> None
+  | None -> None
 
 let rec pick_roles aliases candidates = function
   | [] -> Some aliases
@@ -57,11 +74,6 @@ let projection path expression =
 let named aliases role expression =
   match List.assoc_opt role aliases, expression.T.form with
   | Some expected, T.Checked_name actual -> String.equal expected actual
-  | _ -> false
-
-let string_literal expected expression =
-  match expression.T.form with
-  | T.Checked_string_literal actual -> String.equal expected actual
   | _ -> false
 
 let integer_literal expression =
@@ -249,11 +261,13 @@ let boolean_or aliases left_role right_role expression =
       named aliases left_role left && named aliases right_role right
   | _ -> false
 
-let action literal expression =
+let action_any expression =
   match expression.T.form with
   | T.Checked_equality (left, right) ->
       projection [ "redeemer"; "action" ] left
-      && string_literal literal right
+      && (match right.T.form with
+          | T.Checked_string_literal _ -> true
+          | _ -> false)
   | _ -> false
 
 let fc05 checked =
@@ -319,8 +333,8 @@ let fc05 checked =
                    | _ -> false)
                   && named aliases "paid_enough" right
               | _ -> false));
-          ("claim_action", (fun _ value -> action "CLAIM" value));
-          ("cancel_action", (fun _ value -> action "CANCEL" value));
+          ("claim_action", (fun _ value -> action_any value));
+          ("cancel_action", (fun _ value -> action_any value));
           ("claim_selected", (fun aliases value ->
               boolean_and aliases "claim_action" "claim_ok" value));
           ("cancel_selected", (fun aliases value ->

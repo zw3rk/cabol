@@ -1231,15 +1231,23 @@ let validate_checked_plan (checked : checked_program) =
                      Checked_greater_equal (_, right) ->
                        (match right.form with
                         | Checked_integer_literal threshold
+                          when not (Z.fits_int threshold) ->
+                            Some
+                              ( enough.source.span,
+                                "KARD-E2424",
+                                "FC03 threshold is outside the host integer domain" )
+                        | Checked_integer_literal threshold
                           when Z.sign threshold < 0 || Z.gt threshold maximum ->
-                            Some enough.source.span
+                            Some
+                              ( enough.source.span,
+                                "KARD-E2212",
+                                "FC03 threshold must be between zero and authorized cardinality" )
                         | _ -> None)
                    | _ -> None
                  in
                  (match threshold_error with
-                  | Some span ->
-                      Error { code = "KARD-E2212"; span;
-                              message = "FC03 threshold must be between zero and authorized cardinality" }
+                  | Some (span, code, message) ->
+                      Error { code; span; message }
                   | None ->
                       (match duplicate_authorized with
                        | Some (span, text) ->

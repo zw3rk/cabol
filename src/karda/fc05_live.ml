@@ -322,8 +322,16 @@ let lower_source ~path ~output_guard_id ~signer_guard_id ?output_maximum
     ?signer_maximum ~specialization source =
   match S.parse source with
   | Error parse -> error "KARD-E2000" parse.span parse.message
-  | Ok _ ->
-      let span = point in
+  | Ok syntax ->
+      let span =
+        match syntax with
+        | [] -> point
+        | first :: rest ->
+            List.fold_left
+              (fun (acc : S.span) (statement : S.statement S.located) ->
+                { S.start_pos = acc.start_pos; end_pos = statement.span.end_pos })
+              first.span rest
+      in
       (match
          (match output_maximum with
           | None -> Ok ()

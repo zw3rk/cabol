@@ -202,13 +202,10 @@ let cmd_compile (path : string) (out_opt : string option)
   match read_file path with
   | Error message -> unreadable_file path message
   | Ok src -> (
-  (* The retired-dialect boundary comes FIRST, before the FC05 preflight below.
-     The preflight lowers through Fc05_live, which knows nothing about the
-     tabular dialect, so with --flagship fc05 a tabular file used to fail with
-     whatever canonical-parse error surfaced (KARD-E2000 pointing at a colon)
-     instead of the located KARD-E1008 saying the dialect is retired. The
-     unflagged route was guarded inside parse_and_compile and this one slipped
-     past it. Found by independent review 2026-08-18. *)
+  (* Migration must run before Surface so tabular dialect keeps KARD-E1008
+     rather than a later canonical-parse diagnostic. FC05 near-miss ownership
+     is structural inside Surface (classifier → Fc05_live once); no separate
+     Fc05_live preflight here. *)
   match Migration.detect src with
   | Some hit ->
       (* [Migration.located ~path] is the same formatting the unflagged route
@@ -217,27 +214,11 @@ let cmd_compile (path : string) (out_opt : string option)
       prerr_endline (Migration.located ~path hit);
       1
   | None ->
-  (* [Surface.compile_auto ~fc05_specialization] is the sole compilation and
-     artifact path. This preflight is only typed structural recognition by the
-     FC05 live owner; it prevents the additive FC05 flag from accidentally
-     permitting the existing FC03/legacy routes. *)
-  let fc05_source_is_structural =
-    match fc05_specialization with
-    | None -> true
-    | Some specialization ->
-        (match
-           Fc05_live.lower_source ~path
-             ~output_guard_id:Surface.public_fc05_output_guard_id
-             ~signer_guard_id:Surface.public_fc05_signer_guard_id
-             ~specialization src
-         with
-         | Ok _ -> true
-         | Error error ->
-             prerr_endline (Fc05_live.string_of_error error);
-             false)
-  in
-  if not fc05_source_is_structural then 1
-  else match parse_and_compile ~path ?fc01_specialization
+  (* Ownership of near-miss FC05 actions is structural inside
+     [Surface.compile_auto] (classifier → Fc05_live once). Do not preflight
+     [Fc05_live.lower_source] here: that would parse/check twice and risk
+     specialization-driven route selection outside the owned seam. *)
+  match parse_and_compile ~path ?fc01_specialization
                    ?fc05_specialization ?residual_mode src with
   | None -> 1
   | Some out ->
