@@ -146,6 +146,51 @@ Every newly repaired route must still validate its map against the exact
 emitted UPLC. Report the inherited failures separately. A broad green claim is
 invalid until OX-I05 is resolved with explicit approval.
 
+## Independent final review — blocking corrections (2026-08-30)
+
+A cleared GPT-5.6-sol xhigh review of merge base `64510ae0f` through candidate
+`7ab1c1030` returned **REQUEST CHANGES**. Green focused suites do not override
+the following three defects.
+
+1. **One owned source still crosses repeated parse/check/lower pipelines.**
+   `Surface.compile_without_header` parses and classifies, then
+   `canonical_route_raw` classifies again. `Semantic_specialization.classify`
+   checks independently for FC01, FC03, and FC05. FC01 and FC05 live lowering
+   parse/check/lower again, and both repeat plan lowering or validation. The
+   CLI also parses/classifies before calling `Surface`. Refactor the common
+   installed compilation boundary around one prepared checked programme and
+   one selected lowering route. The CLI must consume that same result. Add
+   retained instrumentation or dependency-injected counters that fail if one
+   public compile performs more than one parse, one check, or one owned
+   lowering. Do not use caches, exception text, or a second classifier to make
+   the counter pass.
+2. **Two-file publication can leave a mixed generation.**
+   `karda_main.ml` renames the map first and the UPLC second without rollback.
+   The existing directory-target test fails during preflight and does not
+   exercise failure after the first rename. Add a RED regression using the
+   reviewed reachable case: a map destination symlink to a directory and the
+   UPLC destination below that symlink. Preflight currently accepts it; the
+   first rename replaces the symlink and the second rename fails. Implement a
+   real two-output transaction with backups and rollback. On every injected
+   failure, both old outputs must remain byte-identical and no stage or backup
+   file may remain.
+3. **Commit `a21d12b9e` crosses the frozen OX-I05 boundary.** Restore the five
+   affected files to their pre-commit behavior in a normal forward commit:
+   `src/karda/array_core.ml`, `src/karda/array_core.mli`,
+   `test/karda/test_fc03_residual.ml`,
+   `test/karda/test_output_mask_residual.ml`, and `test/karda/test_karda.ml`.
+   Do not rewrite history. Do not compensate by refreshing any source-map or
+   audit golden. The inherited OX-I05 failures remain a separately approved
+   programme.
+
+The reviewer separately confirmed that the six dirty FC01/FC03/FC05 audit
+goldens contain only source-truth artifact byte-size changes
+(`2029→2018`, `1585→1570`, `8786→8767`) with unchanged fingerprints and
+mapping-segment counts. They remain approval-gated and unstaged. The native
+identity failure is a stale controller fixture: it uses one amount as both the
+datum requirement and paid output, so `4 >= 4` correctly accepts; that fixture
+also remains approval-gated outside this lane.
+
 ## Commit sequence
 
 Use small trailer-free commits with visible RED/GREEN boundaries:
