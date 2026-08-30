@@ -397,12 +397,11 @@ let fc03_maximum_expect = function
   | _ -> ("KARD-E2424", fc03_program_span)
 
 let fc03_threshold_expect = function
-  | "min_int" | "max_int" ->
-      (* Host-representable but outside authorized cardinality. *)
-      fun z -> ("KARD-E2212", threshold_span z)
   | _ ->
-      (* Outside host [int] domain — overflow code, not the cardinality bound. *)
-      fun z -> ("KARD-E2424", threshold_span z)
+      (* Source thresholds use the stable cardinality/bound code (KARD-E2212),
+         including values outside the host [int] width. Host-domain E2424 is
+         reserved for genuine conversion sites such as signer [maximum]. *)
+      fun z -> ("KARD-E2212", threshold_span z)
 
 let test_fc03_matrix _ =
   List.iter
