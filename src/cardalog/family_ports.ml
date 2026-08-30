@@ -378,11 +378,11 @@ let span_to_loc (span : Syntax.span) : Cabol_common.Ast.loc =
 
 (** {1 OX-H11 fifth-rejection family residual fragment compile}
 
-    FC05 cancel and two-rule signer-count lower through
-    [Residual_sc_fragment] once with [emit_source_map = true]. Live program /
-    continuation parameters carry Checked head names; sites retain exact
-    Checked spans. No post-hoc map rewrite, unused marker lets, or optimizer
-    downgrade. *)
+    FC05 cancel, two-rule signer-count, custodian-cancel fallback, signer-only,
+    and validity-only lower through [Residual_sc_fragment] once with
+    [emit_source_map = true]. Live program / continuation parameters carry
+    Checked head names; sites retain exact Checked spans. No post-hoc map
+    rewrite, unused marker lets, or optimizer downgrade. *)
 
 module Fragment = Cabol_backend.Residual_sc_fragment
 module Cps_builder = Cabol_backend.Cps_builder
@@ -560,6 +560,178 @@ let compile_signer_count_fragment ~filename ~source
                ~program_name:"CardaLog-family-signer-count"
                ~params:[ "threshold_met" ] ~body
                ~error_span:present_rule.head.span fragment))
+
+let compile_custodian_cancel_fragment ~filename ~source (rule : Checked.rule)
+    ~(sig_goal : Checked.goal) ~cust =
+  let site = fragment_site ~input_file:filename in
+  (* Host-resolved custodian credential; named map sites use exact predicate
+     identifier spans. Diagnostics keep the broader head span. *)
+  let head_pred_span = rule.head.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-custodian-cancel" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "custodian cancel scope: %s: %s"
+              (Fragment.error_code e) (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"tx_signatory"
+          ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
+          ~stable_projection_site:
+            (Some (site "tx_signatory_projection" sig_pred_span))
+          ~reject:"custodian cancel: malformed ScriptContext"
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site "cancel" head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish ->
+                Fragment.signer_present_in_context ~context
+                  ~pkh:(Bytes.of_string cust)
+                  ~site:(site "tx_signatory" sig_pred_span)
+                  ~reject:"custodian cancel: custodian did not sign"
+                  ~success:finish ())
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "custodian cancel fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let head_sp = cps_span ~input_file:filename head_pred_span in
+          let body_sp = cps_span ~input_file:filename sig_pred_span in
+          let k = "cardalog_family_custodian_cancel_boundary" in
+          let body =
+            Cps_builder.letcont body_sp k [ "tx_signatory" ]
+              (Fragment.term fragment)
+              (Cps_builder.cont_app head_sp k
+                 [ Cps_builder.var head_sp "cancel" ])
+          in
+          Some
+            (compile_family_fragment ~filename ~source
+               ~seed:"cardalog-family-custodian-cancel-v1"
+               ~program_name:"CardaLog-family-custodian-cancel"
+               ~params:[ "cancel" ] ~body ~error_span:rule.head.span
+               fragment))
+
+let compile_signer_only_fragment ~filename ~source (rule : Checked.rule)
+    ~(sig_goal : Checked.goal) ~signer =
+  let site = fragment_site ~input_file:filename in
+  let head_pred_span = rule.head.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-signer-only" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "signer-only scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"tx_signatory"
+          ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
+          ~stable_projection_site:
+            (Some (site "tx_signatory_projection" sig_pred_span))
+          ~reject:"signer-only: malformed ScriptContext"
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site "fc01_refund" head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish ->
+                Fragment.signer_present_in_context ~context
+                  ~pkh:(Bytes.of_string signer)
+                  ~site:(site "tx_signatory" sig_pred_span)
+                  ~reject:"signer-only: required signer missing"
+                  ~success:finish ())
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "signer-only fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let head_sp = cps_span ~input_file:filename head_pred_span in
+          let body_sp = cps_span ~input_file:filename sig_pred_span in
+          let k = "cardalog_family_signer_only_boundary" in
+          let body =
+            Cps_builder.letcont body_sp k [ "tx_signatory" ]
+              (Fragment.term fragment)
+              (Cps_builder.cont_app head_sp k
+                 [ Cps_builder.var head_sp "fc01_refund" ])
+          in
+          Some
+            (compile_family_fragment ~filename ~source
+               ~seed:"cardalog-family-signer-only-v1"
+               ~program_name:"CardaLog-family-signer-only"
+               ~params:[ "fc01_refund" ] ~body ~error_span:rule.head.span
+               fragment))
+
+let compile_validity_only_fragment ~filename ~source (rule : Checked.rule)
+    ~(lower_goal : Checked.goal) ~deadline ~(cmp_operator_span : Syntax.span) =
+  let site = fragment_site ~input_file:filename in
+  let head_pred_span = rule.head.source.predicate.span in
+  let lower_pred_span = lower_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-validity-only" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "validity-only scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"tx_validity_lower"
+          ~decoder_use_site:(site "tx_validity_lower_context" lower_pred_span)
+          ~stable_projection_site:
+            (Some (site "tx_validity_lower" lower_pred_span))
+          ~reject:"validity-only: malformed ScriptContext"
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site "shared_valid_from" head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish ->
+                Fragment.validity_starts_at_or_after_in_context ~context
+                  ~deadline
+                  ~site:(site "validity_comparison" cmp_operator_span)
+                  ~reject:"validity-only: validity lower before bound"
+                  ~success:finish)
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "validity-only fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          (* Live identity chain keeps both semantic names binder-live:
+             shared_valid_from (param) -> validity_comparison ->
+             tx_validity_lower (context_var) -> fragment. *)
+          let head_sp = cps_span ~input_file:filename head_pred_span in
+          let cmp_sp = cps_span ~input_file:filename cmp_operator_span in
+          let lower_sp = cps_span ~input_file:filename lower_pred_span in
+          let k_cmp = "cardalog_family_validity_comparison_boundary" in
+          let k_lower = "cardalog_family_validity_only_boundary" in
+          let body =
+            Cps_builder.letcont lower_sp k_lower [ "tx_validity_lower" ]
+              (Fragment.term fragment)
+              (Cps_builder.letcont cmp_sp k_cmp [ "validity_comparison" ]
+                 (Cps_builder.cont_app lower_sp k_lower
+                    [ Cps_builder.var cmp_sp "validity_comparison" ])
+                 (Cps_builder.cont_app head_sp k_cmp
+                    [ Cps_builder.var head_sp "shared_valid_from" ]))
+          in
+          Some
+            (compile_family_fragment ~filename ~source
+               ~seed:"cardalog-family-validity-only-v1"
+               ~program_name:"CardaLog-family-validity-only"
+               ~params:[ "shared_valid_from" ] ~body
+               ~error_span:rule.head.span fragment))
 
 let try_signer_count ~filename ~source (checked : Checked.program) =
   (* Frozen FC03-shaped teaching residual with term flow:
@@ -1041,7 +1213,7 @@ let try_fc05_cancel ~filename ~source (checked : Checked.program) =
       | _ -> None)
   | _ -> None
 
-let try_custodian_cancel (checked : Checked.program) =
+let try_custodian_cancel ~filename ~source (checked : Checked.program) =
   (* Retained fallback positive admits only [cancel]. Shipped [fc05_cancel]
      uses [try_fc05_cancel] (custodian then tx_signatory body order). *)
   match pkh_atoms (facts checked "custodian"), rules checked with
@@ -1082,7 +1254,8 @@ let try_custodian_cancel (checked : Checked.program) =
             when same_term head_key sig_key && same_term head_key cust_key -> (
               match resolve_key ~fact_pred:"custodian" checked head_key with
               | Some cust when String.equal cust cust_fact ->
-                  Some (R.compile_residual_sc_legs ~signers:[ cust ] ())
+                  compile_custodian_cancel_fragment ~filename ~source rule
+                    ~sig_goal ~cust
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -1155,7 +1328,7 @@ let try_signer_validity (checked : Checked.program) =
       | _ -> None)
   | _ -> None
 
-let try_signer_only (checked : Checked.program) =
+let try_signer_only ~filename ~source (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
@@ -1183,7 +1356,8 @@ let try_signer_only (checked : Checked.program) =
           | Some sig_key when same_term head_key sig_key -> (
               match key_string sig_key with
               | Some signer ->
-                  Some (R.compile_residual_sc_legs ~signers:[ signer ] ())
+                  compile_signer_only_fragment ~filename ~source rule ~sig_goal
+                    ~signer
               | None -> None)
           | _ -> None)
       | _ -> None)
@@ -1248,7 +1422,7 @@ let try_paid_sum (checked : Checked.program) =
       | _ -> None)
   | _ -> None
 
-let try_validity_only (checked : Checked.program) =
+let try_validity_only ~filename ~source (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
@@ -1283,6 +1457,7 @@ let try_validity_only (checked : Checked.program) =
                   left = lower_left;
                   operator = Syntax.Greater_equal;
                   right = lower_right;
+                  source = cmp_source;
                   _;
                 } )
             when same_term lower_key lower_left -> (
@@ -1290,7 +1465,9 @@ let try_validity_only (checked : Checked.program) =
               | Some bound -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      Some (R.compile_residual_sc_legs ~deadline ())
+                      compile_validity_only_fragment ~filename ~source rule
+                        ~lower_goal ~deadline
+                        ~cmp_operator_span:cmp_source.operator.span
                   | None ->
                       Some
                         (refused_int_out_of_range ~span:cmp_goal.span
@@ -1342,14 +1519,14 @@ let try_typed_residual ~filename src =
               Fc06_dispatch_family.try_compile ~filename ~source:src checked;
               try_fc05_claim checked;
               try_fc05_cancel ~filename ~source:src checked;
-              try_custodian_cancel checked;
+              try_custodian_cancel ~filename ~source:src checked;
               try_fc06_claim checked;
               try_fc06_refund checked;
               try_signer_count ~filename ~source:src checked;
               try_signer_validity checked;
-              try_signer_only checked;
+              try_signer_only ~filename ~source:src checked;
               try_paid_sum checked;
-              try_validity_only checked;
+              try_validity_only ~filename ~source:src checked;
             ])
 
 let try_compile ~filename src =
