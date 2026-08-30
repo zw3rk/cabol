@@ -385,7 +385,7 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   FC00 artifact 806 bytes; `make test-karda` 12/12; portfolio 27/27; tooling-cli
   FC00 probe skips stale `_build` copies.
 
-- [~] **FL-W-1-09 — Repair FC05 action semantics**
+- [x] **FL-W-1-09 — Repair FC05 action semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Implement the frozen claim/cancel action dispatch in every
@@ -395,12 +395,16 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   **Verify:** claim and cancel positives, each conjunct negative, malformed
   redeemer, and unknown action all execute against the public retained route.
   **Breaks:** source topology and artifact roots may change.
-  **Evidence (partial):** PasCard `vault.pascard`, Karda `port.karda`, and
-  CardaLog `dispatch.clog` provide action dispatch. AdaBasic has separate
-  claim/cancel support sources only; its CLI rejects an unknown action before
-  source execution, which is not the required public retained dispatch.
-  `7dce4ca59` records these roles explicitly and caps AdaBasic at L2 until the
-  dispatch route exists or a reviewed architecture change is accepted.
+  **Closure evidence (independently re-audited 2026-08-30):** PasCard
+  `vault.pascard`, AdaBasic `port.abas`, Karda `port.karda`, and CardaLog
+  `dispatch.clog` are combined FC05 action-dispatch sources. Each language's
+  public `test_contract_context_fc0506` suite is registered in Dune and pins
+  the 13 semantic cases plus six ABI cases, including malformed and unknown
+  actions, a second datum set, and rename invariance. The controller topology
+  binds an `action-dispatch` source for all four languages. On 2026-08-30 all
+  four focused suites passed 9/9 through their public routes. This closes the
+  frozen FC05 action semantics only; it does not by itself establish L3/L4
+  promotion or publication.
 
 - [~] **FL-W-1-10 — Complete FC06 claim/refund semantics**
   **Owner:** all four FE lanes; controller harness/integration
