@@ -144,6 +144,16 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; WO-OX-PASCARD-PURPOSE-LEGS-P0 — purpose coherence + conjunctive teaching legs.
+(test
+ (name test_purpose_leg_truth)
+ (modules test_purpose_leg_truth)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc str ounit2 unix)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; External clients linked only against @install lib/cabol/pascard.
 (test
  (name test_installed_elements_client)
