@@ -79,7 +79,7 @@ repair:
 6. Keep installed legacy modules and explicitly parameterized policy APIs
    intact in this slice. Removing installed APIs belongs to the separate
    compatibility-retirement work.
-7. For every successful public compile, require
+7. For every successful compile through the canonical generic route, require
    `checked validator purpose = backend purpose = emitted runtime guard`.
    Implement an honestly supported purpose or return a stable located
    unsupported-purpose diagnostic. Never substitute Spending.
@@ -93,18 +93,55 @@ repair:
 - Remove `try_family_shared` from the enrolled canonical compile route.
 - Remove every contract-name semantic branch from the enrolled
   `try_fc_dispatch` route, including `FamilyAlwaysAccept`.
+- After one parse/check, require exactly one validator. Zero validators,
+  multiple validators, and mixed-CONTEXT contracts receive one final located
+  lowering diagnostic. Do not use `List.hd` or retry another compiler.
 - Route only through checked structural lowerers. Reuse
-  `Basic_context_residual` where the source already declares the required
-  context and operands.
+  `Basic_context_residual` exactly once where that one validator declares the
+  required context and operands. Any owned context-lowering error is final and
+  has lowering origin.
+- For a validator without CONTEXT, support only these checked source-owned
+  shapes in this slice:
+
+  - `[ACCEPT]`, compiled as a purpose-gated accept route;
+  - one signer-literal `REQUIRE`, then `ACCEPT`;
+  - one validity-literal `REQUIRE`, then `ACCEPT`, after an exact
+    `Z.fits_int` check.
+
+  Every other checked body receives the unsupported-body diagnostic. This
+  includes `REJECT`, extra statements, and weaker shapes reached after a more
+  specific owner failed.
+- Support Spending only for those bounded structural routes. Return the
+  located unsupported-purpose diagnostic for Minting, Certifying, Rewarding,
+  Voting, and Proposing. All-six implementation is outside this P0 repair.
 - Do not replace name dispatch with a filename check, source substring scan,
   comment marker, or another frozen recognizer.
-- Add a located lowering outcome. Freeze these public fields unless an
-  existing stronger convention requires a compatible spelling:
+- Add a located lowering outcome. `Diagnostic.t` has one structured code. In
+  this slice `ABAS-LOWER` is the envelope code; the inner code remains in the
+  wrapped message. Freeze these fields unless an existing stronger convention
+  requires a compatible spelling:
+
   - outer code: `ABAS-LOWER`;
   - inner stable code: `ABAS-E2401`;
   - origin: lowering;
   - message: `checked validator body has no supported AdaBasic lowering`;
   - primary: the first unsupported statement.
+
+- Freeze two adjacent diagnostics:
+
+  - `ABAS-E2402`: unsupported validator purpose, primary at the validator
+    declaration;
+  - `ABAS-E2403`: integer outside the finite backend range, primary at the
+    numeric literal.
+
+- Preserve the installed signatures of
+  `Adabasic_canonical_cli.compile_source`, `Surface.parse_and_compile`, the
+  typed residual modules, and `Adabasic_contract_install`. Any new helper
+  module is private and absent from `dune build @install`.
+- Reuse `Adabasic_contract_install` for the generic UPLC/map artifact set.
+  Reject source/output aliasing before any write. Stage all requested files,
+  publish them as one transaction, and restore pre-existing files if any
+  allocation, backup, or publish step fails.
 - Migrate current `examples/adabasic/shared_*.abas` sources only when they can
   state their real policy honestly. A name-selected example must not remain a
   product example. If a policy has no checked structural lowerer, keep its
@@ -116,20 +153,39 @@ repair:
 Make one focused trailer-free RED commit before implementation. It must retain
 at least these public-route regressions:
 
-1. `SharedPaidTo` with `REJECT "always reject"` fails lowering and cannot emit
-   the paid-to artifact.
+1. `SharedPaidTo` with `REJECT "always reject"` fails through both installed
+   `Adabasic_canonical_cli.compile_source` and `Surface.parse_and_compile`,
+   returns exactly one located `ABAS-E2401`, and cannot emit paid-to semantics.
 2. `FamilyAlwaysAccept` with a rejecting body cannot compile as accept-all.
-3. Renaming an honestly supported contract preserves artifact and behavior.
-4. Mutating a source credential, amount, deadline, action, or terminal changes
+3. `Fc01Vesting` with a teaching-compatible one-REQUIRE body proves that an
+   FC01-owner error cannot fall through to the weaker teaching lowerer.
+4. An honest `[ACCEPT]` validator compiles from its body, rejects a
+   wrong-purpose ScriptContext, and preserves UPLC and verdicts after contract
+   or filename rename. A rename may legitimately change source-map `sources`
+   and `sourcesContent`; do not require byte-identical maps.
+5. Renaming an honestly supported CONTEXT contract preserves UPLC and
+   behavior.
+6. Mutating a source credential, amount, deadline, action, or terminal changes
    the artifact/observed behavior or produces a located error.
-5. A comment or unused-binding mutation does not change supported behavior.
-6. An owned structural-lowering error cannot reach a later route.
-7. `compile -o OUT --source-map` failure leaves every requested artifact absent
-   and preserves pre-existing sentinels.
-8. A valid source-purpose mutation changes the runtime guard and observed
-   wrong-purpose behavior, or returns the located unsupported-purpose error.
-9. Host-width boundary and huge `PosixTime` inputs return exactly one stable
-   located diagnostic, empty success stdout, and no artifact changes.
+7. A comment or unused-binding mutation does not change supported behavior.
+8. Zero-validator, multiple-validator, mixed-CONTEXT, and owned
+   structural-lowering errors are final and cannot reach another route.
+9. A post-compile publication failure is real: make `OUT.map` a directory
+   while `OUT` contains a sentinel. `compile -o OUT --source-map` exits 1,
+   keeps stdout empty, preserves the sentinel and directory, leaves absent
+   outputs absent, and leaves no stage/backup files. Also pin `-o SOURCE` as an
+   early byte-preserving refusal.
+10. Run one teaching source under all six declared purposes. Spending succeeds
+    and rejects a wrong-purpose context. The other five return exactly one
+    located `ABAS-E2402` and no artifacts.
+11. Test `PosixTime` at `min_int`, `max_int`, `min_int-1`, `max_int+1`, and
+    very large positive and negative values. Only the fitting pair may reach
+    conversion; every other value returns exactly one located `ABAS-E2403`,
+    empty success stdout, and no artifact changes.
+12. Inventory the old generic name-route tests and all four top-level
+    `shared_*.abas` examples. Move policy tests to explicit typed contract
+    routes, or relabel unsupported sources check-only/historical. Do not leave
+    a false generic compile claim to keep the example gate green.
 
 Then make focused GREEN commits. Source/example migrations must be separate
 from compiler-route implementation when they are large enough to obscure the
@@ -171,6 +227,8 @@ timeout 1200 nix develop -c make test-adabasic
 timeout 1200 nix develop -c make examples-adabasic
 timeout 1200 nix develop -c make test-family-portfolio
 timeout 1200 nix develop -c make test-family-native-identity
+timeout 1200 nix develop -c dune build @install
+timeout 1200 nix develop -c dune exec test/adabasic/test_installed_source_truth_client.exe -- -runner sequential
 git diff --check
 ```
 
@@ -185,3 +243,21 @@ range, and any route that remains check-only. The final worktree must be clean.
 - General functions, records, collections, or `Basic_core` lowering
 - Installed legacy API/module removal
 - Frontend-independent evidence regeneration
+- Making `PosixTime` non-negative; this slice preserves the current signed,
+  arbitrary-precision source domain and checks only the unavoidable host-width
+  boundary.
+- General non-Spending evaluation fixtures or all-six-purpose lowering.
+
+## Required semantic commit sequence
+
+Keep the reviewable RED/GREEN boundaries visible:
+
+1. `test(adabasic): expose canonical source-truth fallthroughs` (RED).
+2. `fix(adabasic): make canonical lowering checked-source-owned` (GREEN).
+3. `test(adabasic): expose purpose and PosixTime width lies` (RED).
+4. `fix(adabasic): enforce Spending purpose and checked integer width` (GREEN).
+5. `test(adabasic): expose partial generic artifact writes` (RED).
+6. `fix(adabasic): install generic artifacts transactionally` (GREEN).
+7. A separate example/old-route test migration commit.
+8. An installed-client compatibility test and gate commit when not already
+   covered by an earlier RED.
