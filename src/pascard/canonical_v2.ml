@@ -974,11 +974,16 @@ let use_teaching_route ?purpose (program : P.v2_program) =
       | Error _ -> not (is_fc05_case program.P.body))
 
 let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option = None) ?(filename = "<input>") ?output_file ~source program =
-  if use_teaching_route ?purpose program then V2_teaching.compile_typed program
+  if use_teaching_route ?purpose program then
+    V2_teaching.compile_typed ?config ~purpose ~filename ?output_file ~source
+      program
   else
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
   let purpose =
-    Option.value purpose ~default:Cabol_kernel.Script_context.Spending
+    match program.P.purpose, purpose with
+    | Some p, _ -> p
+    | None, Some p -> p
+    | None, None -> Cabol_kernel.Script_context.Spending
   in
   if purpose <> Cabol_kernel.Script_context.Spending then
     failure "PASC-P5-E013"

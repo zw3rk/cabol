@@ -76,6 +76,42 @@ let site_of ~(name : string) (span : S.span) : F.site =
     loc = ast_loc_of_span span;
   }
 
+(** Fixed stable-name site for datum-bound map pins. *)
+let named_site ~filename ~(name : string) (span : S.span) : F.site =
+  let loc = ast_loc_of_span span in
+  { F.stable_name = name; loc = { loc with filename } }
+
+(** Best exact PURPOSE keyword span from [source], without extending public
+    v2_program / parsed records. Falls back to [accept_span]. *)
+let purpose_span_of_source ~filename ~source ~(accept_span : S.span) : S.span =
+  try
+    let lexbuf = Lexing.from_string source in
+    lexbuf.lex_curr_p <- { lexbuf.lex_curr_p with pos_fname = filename };
+    let position (p : Lexing.position) : S.position =
+      {
+        S.offset = p.pos_cnum;
+        line = p.pos_lnum;
+        column = p.pos_cnum - p.pos_bol + 1;
+      }
+    in
+    let rec loop () =
+      let token = Lexer.v2_token lexbuf in
+      let span =
+        {
+          S.filename = filename;
+          start_pos = position (Lexing.lexeme_start_p lexbuf);
+          end_pos = position (Lexing.lexeme_end_p lexbuf);
+        }
+      in
+      match token with
+      | Parser.EOF -> accept_span
+      | Parser.PURPOSE -> span
+      | Parser.NEWLINE -> loop ()
+      | _ -> loop ()
+    in
+    loop ()
+  with _ -> accept_span
+
 let unsupported_outcome ?(primary : Diag.loc option = None) () :
     Compile.compile_outcome =
   {
@@ -193,9 +229,11 @@ let guard_of_purpose = function
   | Voting -> F.Guard_voting
   | Proposing -> F.Guard_proposing
 
-let effective_purpose (program : P.v2_program) =
-  Option.value program.P.purpose
-    ~default:Cabol_kernel.Script_context.Spending
+let effective_purpose ~api_purpose (program : P.v2_program) =
+  match program.P.purpose with
+  | Some p -> p
+  | None ->
+      Option.value api_purpose ~default:Cabol_kernel.Script_context.Spending
 
 let wrap_leg ~scope ~context_var (item : located_leg) (success : F.fragment) :
     (F.fragment, F.error) result =
@@ -245,8 +283,9 @@ let wrap_leg ~scope ~context_var (item : located_leg) (success : F.fragment) :
   | Signer_datum _ | Validity_datum _ ->
       Error { F.code = unsupported_code; message = unsupported_message }
 
-let compile_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
-    ~(accept_span : S.span) (legs : located_leg list) :
+let compile_fragment_legs ?config ~filename ~output_file ~source
+    ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
+    ~(purpose_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
   let ( let* ) = Result.bind in
   let built =
@@ -263,7 +302,7 @@ let compile_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
     in
     F.declare_purpose ~purpose:(guard_of_purpose purpose) ~scope
       ~context_var:"ctx"
-      ~site:(site_of ~name:"teaching.purpose" accept_span)
+      ~site:(site_of ~name:"teaching.purpose" purpose_span)
       ~reject:"pascard-teaching: the script does not run for this purpose"
       ~success:body
   in
@@ -279,34 +318,46 @@ let compile_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
               ~origin:Diag.Lowering ~language_id ();
           ];
       }
-  | Ok fragment ->
-      let program =
-        Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
-          ~body:(F.term fragment) ()
-      in
-      let config =
-        let c = Backend_config.default () in
-        {
-          c with
-          language_id;
-          language_version;
-          pretty = true;
-          emit_source_map = false;
-          residual_mode = Some Backend_artifacts.Residual;
-        }
-      in
-      let input : Backend_input.t =
-        {
-          program;
-          source_files = [];
-          field_strategy = No_fields;
-          language_id;
-          language_version;
-          purpose = Some purpose;
-          source_map_locs = None;
-        }
-      in
-      Compile.compile_from_cps config input
+  | Ok fragment -> (
+      match F.to_source_map_locs ~output_file fragment with
+      | Error err ->
+          {
+            artifacts = None;
+            diagnostics =
+              [
+                Diag.error ~code:(F.error_code err)
+                  ~message:(F.error_message err) ~origin:Diag.Lowering
+                  ~language_id ();
+              ];
+          }
+      | Ok source_map_locs ->
+          let program =
+            Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
+              ~body:(F.term fragment) ()
+          in
+          let base = Option.value config ~default:(Backend_config.default ()) in
+          let config =
+            {
+              base with
+              language_id;
+              language_version;
+              pretty = true;
+              emit_source_map = true;
+              residual_mode = Some Backend_artifacts.Residual;
+            }
+          in
+          let input : Backend_input.t =
+            {
+              program;
+              source_files = [ { path = filename; content = Some source } ];
+              field_strategy = No_fields;
+              language_id;
+              language_version;
+              purpose = Some purpose;
+              source_map_locs = Some source_map_locs;
+            }
+          in
+          Compile.compile_from_cps config input)
 
 let is_datum_leg = function
   | Signer_datum _ | Validity_datum _ -> true
@@ -351,18 +402,37 @@ let datum_refusal_span (legs : located_leg list) =
   in
   first_mismatch 0 legs
 
-let compile_legs ~(purpose : Cabol_kernel.Script_context.purpose)
-    ~(accept_span : S.span) (legs : located_leg list) :
+let compile_legs ?config ~filename ~output_file ~source
+    ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
+    ~(purpose_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
   let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
   if has_datum then
     match (purpose, exact_datum_shortcut_legs legs) with
-    | Cabol_kernel.Script_context.Spending, true ->
-        Datum_bound.compile
-          ~beneficiary:(Some ("beneficiary", 0))
-          ~deadline:(Some ("deadline", 1)) ()
+    | Cabol_kernel.Script_context.Spending, true -> (
+        match legs with
+        | [ { span = signer_span; _ }; { span = validity_span; _ } ] ->
+            let sites : Datum_bound.sites =
+              {
+                beneficiary_field =
+                  named_site ~filename ~name:"datum-beneficiary" signer_span;
+                deadline_field =
+                  named_site ~filename ~name:"datum-deadline" validity_span;
+                signer = named_site ~filename ~name:"signer-bound" signer_span;
+                validity =
+                  named_site ~filename ~name:"validity-bound" validity_span;
+                accept = named_site ~filename ~name:"accept" accept_span;
+                purpose = named_site ~filename ~name:"purpose" purpose_span;
+              }
+            in
+            Datum_bound.compile ?config ~filename ~output_file ~source ~sites
+              ~beneficiary:(Some ("beneficiary", 0))
+              ~deadline:(Some ("deadline", 1)) ()
+        | _ -> unsupported_at (datum_refusal_span legs))
     | _ -> unsupported_at (datum_refusal_span legs)
-  else compile_fragment_legs ~purpose ~accept_span legs
+  else
+    compile_fragment_legs ?config ~filename ~output_file ~source ~purpose
+      ~accept_span ~purpose_span legs
 
 let accept_span_of_body body =
   match List.rev body with
@@ -374,9 +444,16 @@ let accept_span_of_body body =
         end_pos = { S.offset = 0; line = 1; column = 1 };
       }
 
-let compile_typed (program : P.v2_program) : Compile.compile_outcome =
-  let purpose = effective_purpose program in
+let compile_typed ?config
+    ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source (program : P.v2_program) :
+    Compile.compile_outcome =
+  let purpose = effective_purpose ~api_purpose:purpose program in
+  let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
   let accept_span = accept_span_of_body program.P.body in
+  let purpose_span =
+    purpose_span_of_source ~filename ~source ~accept_span
+  in
   match extract_legs program.P.body with
   | Error (Unsupported span) -> unsupported_at span
   | Error (Located_message (message, span)) ->
@@ -398,4 +475,6 @@ let compile_typed (program : P.v2_program) : Compile.compile_outcome =
               ~language_id ();
           ];
       }
-  | Ok legs -> compile_legs ~purpose ~accept_span legs
+  | Ok legs ->
+      compile_legs ?config ~filename ~output_file ~source ~purpose ~accept_span
+        ~purpose_span legs
