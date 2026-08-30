@@ -1,7 +1,7 @@
 (* WO-OX-PASCARD-PURPOSE-LEGS-P0 — purpose coherence and conjunctive teaching
    legs. Public compile must stamp source purpose on the runtime guard and
    retain every checked require in source order (or refuse with one located
-   unsupported-lowering diagnostic and no artifacts). *)
+   unsupported-teaching-lowering diagnostic and no artifacts). *)
 
 open OUnit2
 
@@ -58,6 +58,11 @@ let minting_ctx ?(policy = String.make 28 'p') ?(entries = [])
          lovelace_need = 0;
        })
 
+let decode_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad hex: " ^ hex)
+
 let assert_unit ~label arts data =
   let ev = Eval.evaluate_validator_with_data arts data in
   assert_bool
@@ -70,13 +75,14 @@ let assert_fail ~label arts data =
     (label ^ ": expected failure; got " ^ Eval.string_of_outcome ev)
     (Eval.is_failure ev)
 
-(** Exact unsupported-lowering refusal: one Error, exact code/message family,
-    located primary, artifacts=None, and atomic non-write of output paths. *)
-let unsupported_code = "PASC-P5-E020"
+(** Distinct from PASC-P5-E020 (extra/default case arm). *)
+let unsupported_code = "PASC-P5-E022"
 
-let unsupported_message_needle = "unsupported lowering"
+let unsupported_message =
+  "unsupported teaching lowering: this checked require combination has no \
+   correct residual lowerer"
 
-let assert_unsupported_no_artifacts ~label ~line src =
+let assert_exact_unsupported ~label ~line ~col_start ~col_end src =
   let dir = Filename.temp_dir "purpose_legs_" "" in
   let src_path = Filename.concat dir "prog.pascard" in
   let uplc = Filename.concat dir "out.uplc" in
@@ -91,9 +97,7 @@ let assert_unsupported_no_artifacts ~label ~line src =
   write src_path src;
   write uplc sentinel_uplc;
   write map sentinel_map;
-  let out =
-    Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path
-  in
+  let out = Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path in
   assert_equal ~msg:(label ^ ": artifacts=None") None
     out.Cabol_backend.Compile.artifacts;
   let errors =
@@ -104,17 +108,15 @@ let assert_unsupported_no_artifacts ~label ~line src =
   assert_equal ~msg:(label ^ ": exactly one error") 1 (List.length errors);
   let d = List.hd errors in
   assert_equal ~msg:(label ^ ": unsupported code") unsupported_code d.Diag.code;
-  assert_bool (label ^ ": unsupported message")
-    (let m = String.lowercase_ascii d.Diag.message in
-     try
-       ignore
-         (Str.search_forward (Str.regexp_string unsupported_message_needle) m 0);
-       true
-     with Not_found -> false);
+  assert_equal ~msg:(label ^ ": unsupported message") unsupported_message
+    d.Diag.message;
   (match d.Diag.primary with
   | None -> assert_failure (label ^ ": missing primary span")
   | Some loc ->
-      assert_equal ~msg:(label ^ ": primary line") line loc.Diag.line_start);
+      assert_equal ~msg:(label ^ ": start line") line loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": end line") line loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": start column") col_start loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": end column") col_end loc.Diag.col_end);
   let read path =
     let ic = open_in_bin path in
     let len = in_channel_length ic in
@@ -143,7 +145,7 @@ let test_minting_purpose_not_spending_guard _ =
   assert_unit ~label:"minting accept accepts Minting context" arts
     (minting_ctx ())
 
-(* —— 2. Two validity legs: both load-bearing —— *)
+(* —— 2. Two validity legs: both load-bearing; independent first/second mutants —— *)
 
 let two_validity_source ~d1 ~d2 =
   Printf.sprintf
@@ -156,39 +158,45 @@ begin
 end.|}
     d1 d2
 
-let test_two_validity_conjunction_or_unsupported _ =
+let test_two_validity_conjunction _ =
   let src = two_validity_source ~d1:1000 ~d2:2000 in
-  let out = compile src in
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_unsupported_no_artifacts ~label:"two validity unsupported"
-        ~line:4 src
-  | Some arts ->
-      (* Conjunction: must pass only when both deadlines are met. *)
-      assert_fail ~label:"validity misses first bound" arts
-        (spending_ctx ~validity_lower:1500 ());
-      assert_fail ~label:"validity meets first only" arts
-        (spending_ctx ~validity_lower:1000 ());
-      assert_unit ~label:"validity meets both" arts
-        (spending_ctx ~validity_lower:2000 ());
-      let mutant = arts_of ~label:"validity mutant" (two_validity_source ~d1:1000 ~d2:3000) in
-      assert_bool "mutating second validity changes UPLC"
-        (arts.Arts.uplc_text <> mutant.Arts.uplc_text);
-      assert_fail ~label:"mutant second bound rejects 2000" mutant
-        (spending_ctx ~validity_lower:2000 ());
-      let deleted =
-        arts_of ~label:"validity delete second"
-          {|program OneValidity;
+  let arts = arts_of ~label:"two validity" src in
+  assert_fail ~label:"validity between bounds fails" arts
+    (spending_ctx ~validity_lower:1500 ());
+  assert_fail ~label:"validity meets first only" arts
+    (spending_ctx ~validity_lower:1000 ());
+  assert_unit ~label:"validity meets both" arts
+    (spending_ctx ~validity_lower:2000 ());
+  let mutant_first =
+    arts_of ~label:"validity mutant first" (two_validity_source ~d1:500 ~d2:2000)
+  in
+  assert_bool "mutating first validity changes UPLC"
+    (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
+  assert_unit ~label:"mutant first still needs 2000" mutant_first
+    (spending_ctx ~validity_lower:2000 ());
+  assert_fail ~label:"mutant first rejects 1500" mutant_first
+    (spending_ctx ~validity_lower:1500 ());
+  let mutant_second =
+    arts_of ~label:"validity mutant second"
+      (two_validity_source ~d1:1000 ~d2:3000)
+  in
+  assert_bool "mutating second validity changes UPLC"
+    (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text);
+  assert_fail ~label:"mutant second rejects 2000" mutant_second
+    (spending_ctx ~validity_lower:2000 ());
+  let deleted =
+    arts_of ~label:"validity delete second"
+      {|program OneValidity;
 params Context
 begin
   require Context.Validity.StartsAtOrAfter(1000);
   accept
 end.|}
-      in
-      assert_bool "deleting second validity changes UPLC"
-        (arts.Arts.uplc_text <> deleted.Arts.uplc_text);
-      assert_unit ~label:"deleted second accepts 1500" deleted
-        (spending_ctx ~validity_lower:1500 ())
+  in
+  assert_bool "deleting second validity changes UPLC"
+    (arts.Arts.uplc_text <> deleted.Arts.uplc_text);
+  assert_unit ~label:"deleted second accepts 1500" deleted
+    (spending_ctx ~validity_lower:1500 ())
 
 (* —— 3. Two paid legs —— *)
 
@@ -203,27 +211,29 @@ begin
 end.|}
     a1 n1 a2 n2
 
-let test_two_paid_conjunction_or_unsupported _ =
+let test_two_paid_conjunction _ =
   let src = two_paid_source ~a1:pkh_ben ~n1:40 ~a2:pkh_carol ~n2:10 in
-  let out = compile src in
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_unsupported_no_artifacts ~label:"two paid unsupported" ~line:4 src
-  | Some arts ->
-      assert_fail ~label:"paid missing carol" arts
-        (spending_ctx ~outputs:[ (pkh_ben, 40) ] ());
-      assert_fail ~label:"paid missing ben" arts
-        (spending_ctx ~outputs:[ (pkh_carol, 10) ] ());
-      assert_unit ~label:"paid both" arts
-        (spending_ctx ~outputs:[ (pkh_ben, 40); (pkh_carol, 10) ] ());
-      let mutant =
-        arts_of ~label:"paid mutant"
-          (two_paid_source ~a1:pkh_ben ~n1:40 ~a2:pkh_carol ~n2:99)
-      in
-      assert_bool "mutating second paid changes UPLC"
-        (arts.Arts.uplc_text <> mutant.Arts.uplc_text)
+  let arts = arts_of ~label:"two paid" src in
+  assert_fail ~label:"paid missing carol" arts
+    (spending_ctx ~outputs:[ (pkh_ben, 40) ] ());
+  assert_fail ~label:"paid missing ben" arts
+    (spending_ctx ~outputs:[ (pkh_carol, 10) ] ());
+  assert_unit ~label:"paid both" arts
+    (spending_ctx ~outputs:[ (pkh_ben, 40); (pkh_carol, 10) ] ());
+  let mutant_first =
+    arts_of ~label:"paid mutant first"
+      (two_paid_source ~a1:pkh_ben ~n1:99 ~a2:pkh_carol ~n2:10)
+  in
+  assert_bool "mutating first paid changes UPLC"
+    (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
+  let mutant_second =
+    arts_of ~label:"paid mutant second"
+      (two_paid_source ~a1:pkh_ben ~n1:40 ~a2:pkh_carol ~n2:99)
+  in
+  assert_bool "mutating second paid changes UPLC"
+    (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text)
 
-(* —— 4. Two message legs —— *)
+(* —— 4. Two message legs: distinct so a single-leg keep cannot look green —— *)
 
 let two_message_source ~m1 ~m2 =
   Printf.sprintf
@@ -236,29 +246,106 @@ begin
 end.|}
     m1 m2
 
-let test_two_message_conjunction_or_unsupported _ =
-  let src = two_message_source ~m1:"hello" ~m2:"hello" in
-  let out = compile src in
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_unsupported_no_artifacts ~label:"two message unsupported" ~line:4
-        src
-  | Some arts ->
-      assert_unit ~label:"both messages match" arts
-        (spending_ctx ~redeemer_bytes:"hello" ());
-      assert_fail ~label:"wrong redeemer message" arts
-        (spending_ctx ~redeemer_bytes:"nope" ());
-      let mutant =
-        arts_of ~label:"message mutant"
-          (two_message_source ~m1:"hello" ~m2:"world")
-      in
-      assert_bool "mutating second message changes UPLC"
-        (arts.Arts.uplc_text <> mutant.Arts.uplc_text)
+let test_two_message_conjunction _ =
+  (* Distinct messages: honest conjunction cannot accept either alone.
+     First-leg-only would wrongly accept m1 and ignore m2. *)
+  let src = two_message_source ~m1:"alpha" ~m2:"beta" in
+  let arts = arts_of ~label:"two message" src in
+  assert_fail ~label:"message alpha alone must fail" arts
+    (spending_ctx ~redeemer_bytes:"alpha" ());
+  assert_fail ~label:"message beta alone must fail" arts
+    (spending_ctx ~redeemer_bytes:"beta" ());
+  let mutant_first =
+    arts_of ~label:"message mutant first"
+      (two_message_source ~m1:"ALPHA" ~m2:"beta")
+  in
+  assert_bool "mutating first message changes UPLC"
+    (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
+  let mutant_second =
+    arts_of ~label:"message mutant second"
+      (two_message_source ~m1:"alpha" ~m2:"BETA")
+  in
+  assert_bool "mutating second message changes UPLC"
+    (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text);
+  (* Redundant identical legs must still not collapse to a single require. *)
+  let twin = two_message_source ~m1:"hello" ~m2:"hello" in
+  let twin_arts = arts_of ~label:"twin message" twin in
+  let single =
+    arts_of ~label:"single message"
+      {|program OneMessage;
+params Context
+begin
+  require Context.Redeemer.Message("hello");
+  accept
+end.|}
+  in
+  assert_bool "two identical message legs must not collapse to one"
+    (twin_arts.Arts.uplc_text <> single.Arts.uplc_text)
 
-(* —— 5. Two authority legs —— *)
+(* —— 5. Two SHA-256 legs —— *)
 
-let txid_a = String.make 64 'a'
-let txid_b = String.make 64 'b'
+let digest_a =
+  "7ea8727d5f5a31d138a09da8f037ec2233bf224c66a27f79aa350aaa1eec1ebf"
+let digest_b =
+  "769dd0c7de94c9d1d3f1f9ee05c94761c8be536afec78e2bc85213574cf006e9"
+let preimage_a = "preimage-a"
+let preimage_b = "preimage-b"
+
+let two_sha256_source ~h1 ~h2 =
+  Printf.sprintf
+    {|program TwoSha256;
+params Context
+begin
+  require Context.Redeemer.Sha256("%s");
+  require Context.Redeemer.Sha256("%s");
+  accept
+end.|}
+    h1 h2
+
+let test_two_sha256_conjunction _ =
+  let src = two_sha256_source ~h1:digest_a ~h2:digest_b in
+  let arts = arts_of ~label:"two sha256" src in
+  assert_fail ~label:"sha256 preimage-a alone must fail" arts
+    (spending_ctx ~redeemer_bytes:preimage_a ());
+  assert_fail ~label:"sha256 preimage-b alone must fail" arts
+    (spending_ctx ~redeemer_bytes:preimage_b ());
+  let mutant_first =
+    arts_of ~label:"sha256 mutant first"
+      (two_sha256_source ~h1:digest_b ~h2:digest_b)
+  in
+  assert_bool "mutating first sha256 changes UPLC"
+    (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
+  let mutant_second =
+    arts_of ~label:"sha256 mutant second"
+      (two_sha256_source ~h1:digest_a ~h2:digest_a)
+  in
+  assert_bool "mutating second sha256 changes UPLC"
+    (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text);
+  let twin = two_sha256_source ~h1:digest_a ~h2:digest_a in
+  let twin_arts = arts_of ~label:"twin sha256" twin in
+  let single =
+    arts_of ~label:"single sha256"
+      (Printf.sprintf
+         {|program OneSha256;
+params Context
+begin
+  require Context.Redeemer.Sha256("%s");
+  accept
+end.|}
+         digest_a)
+  in
+  assert_bool "two identical sha256 legs must not collapse to one"
+    (twin_arts.Arts.uplc_text <> single.Arts.uplc_text);
+  assert_unit ~label:"twin identical sha256 accepts matching preimage"
+    twin_arts
+    (spending_ctx ~redeemer_bytes:preimage_a ())
+
+(* —— 6. Two authority legs —— *)
+
+let txid_a_hex = String.make 64 'a'
+let txid_b_hex = String.make 64 'b'
+let txid_a = decode_hex txid_a_hex
+let txid_b = decode_hex txid_b_hex
 
 let two_authority_source ~tx1 ~ix1 ~tx2 ~ix2 =
   Printf.sprintf
@@ -272,35 +359,33 @@ begin
 end.|}
     tx1 ix1 tx2 ix2
 
-let test_two_authority_conjunction_or_unsupported _ =
-  let src = two_authority_source ~tx1:txid_a ~ix1:0 ~tx2:txid_b ~ix2:1 in
-  let out = compile src in
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_unsupported_no_artifacts ~label:"two authority unsupported"
-        ~line:5 src
-  | Some arts ->
-      let policy = String.make 28 'p' in
-      let both =
-        minting_ctx ~policy
-          ~input_refs:[ (txid_a, 0); (txid_b, 1) ]
-          ()
-      in
-      let only_first =
-        minting_ctx ~policy ~input_refs:[ (txid_a, 0) ] ()
-      in
-      assert_unit ~label:"both authorities present" arts both;
-      assert_fail ~label:"missing second authority" arts only_first;
-      assert_fail ~label:"authority program rejects Spending" arts
-        (spending_ctx ());
-      let mutant =
-        arts_of ~label:"authority mutant"
-          (two_authority_source ~tx1:txid_a ~ix1:0 ~tx2:txid_b ~ix2:2)
-      in
-      assert_bool "mutating second authority changes UPLC"
-        (arts.Arts.uplc_text <> mutant.Arts.uplc_text)
+let test_two_authority_conjunction _ =
+  let src =
+    two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1
+  in
+  let arts = arts_of ~label:"two authority" src in
+  let policy = String.make 28 'p' in
+  let both =
+    minting_ctx ~policy ~input_refs:[ (txid_a, 0); (txid_b, 1) ] ()
+  in
+  let only_first = minting_ctx ~policy ~input_refs:[ (txid_a, 0) ] () in
+  assert_unit ~label:"both authorities present" arts both;
+  assert_fail ~label:"missing second authority" arts only_first;
+  assert_fail ~label:"authority program rejects Spending" arts (spending_ctx ());
+  let mutant_first =
+    arts_of ~label:"authority mutant first"
+      (two_authority_source ~tx1:txid_a_hex ~ix1:9 ~tx2:txid_b_hex ~ix2:1)
+  in
+  assert_bool "mutating first authority changes UPLC"
+    (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
+  let mutant_second =
+    arts_of ~label:"authority mutant second"
+      (two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:2)
+  in
+  assert_bool "mutating second authority changes UPLC"
+    (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text)
 
-(* —— 6. Mixed legs (signer ∧ validity ∧ paid) preserve every source require —— *)
+(* —— 7. Mixed legs (signer ∧ validity ∧ paid) —— *)
 
 let mixed_source =
   Printf.sprintf
@@ -329,12 +414,11 @@ let test_mixed_legs_preserve_all _ =
     (spending_ctx ~signatories:[ pkh_alice ] ~validity_lower:1000
        ~outputs:[ (pkh_ben, 40) ] ())
 
-(* —— 7. Datum shortcut must not drop legs —— *)
+(* —— 8. Datum shortcut (teaching Datum.* fields) —— *)
 
 let datum_shortcut_source =
   {|program DatumShortcut;
-type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
-params Datum: VestingDatum; Context
+params Context
 purpose spending
 begin
   require Context.Tx.SignedBy(Datum.beneficiary);
@@ -343,44 +427,49 @@ begin
 end.|}
 
 let test_datum_shortcut_keeps_both_legs _ =
-  (* Public compile must succeed with both datum-bound legs retained: a
-     Spending context that fails either leg must reject. *)
-  let out = compile datum_shortcut_source in
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      (* If the teaching/datum route cannot lower this shape yet, it must be
-         an exact unsupported refusal rather than a silent partial program. *)
-      assert_unsupported_no_artifacts ~label:"datum shortcut unsupported"
-        ~line:6 datum_shortcut_source
-  | Some arts ->
-      let fx =
-        Fx.Spending
-          {
-            tx_id = "datum-short";
-            out_index = 0;
-            redeemer_int = 0;
-            deadline_posix_ms = 1000;
-            lovelace_have = 100;
-            lovelace_need = 0;
-            datum_beneficiary = pkh_ben;
-          }
-      in
-      let good =
-        Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:1000
-          fx
-      in
-      let bad_signer =
-        Fx.to_script_context_data ~signatories:[ pkh_alice ]
-          ~validity_lower:1000 fx
-      in
-      let bad_time =
-        Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:0 fx
-      in
-      assert_unit ~label:"datum both legs ok" arts good;
-      assert_fail ~label:"datum signer leg load-bearing" arts bad_signer;
-      assert_fail ~label:"datum validity leg load-bearing" arts bad_time
+  let arts = arts_of ~label:"datum shortcut" datum_shortcut_source in
+  let fx =
+    Fx.Spending
+      {
+        tx_id = "datum-short";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 1000;
+        lovelace_have = 100;
+        lovelace_need = 0;
+        datum_beneficiary = pkh_ben;
+      }
+  in
+  let good =
+    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:1000 fx
+  in
+  let bad_signer =
+    Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
+  in
+  let bad_time =
+    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:0 fx
+  in
+  assert_unit ~label:"datum both legs ok" arts good;
+  assert_fail ~label:"datum signer leg load-bearing" arts bad_signer;
+  assert_fail ~label:"datum validity leg load-bearing" arts bad_time
 
-(* —— 8. Statement after terminal accept is refused —— *)
+(* —— 9. Deliberate unsupported: literal StartsAfter (FC06-only) —— *)
+
+let starts_after_literal_source =
+  {|program BadStartsAfter;
+params Context
+begin
+  require Context.Validity.StartsAfter(1000);
+  accept
+end.|}
+
+(* Line 3: "  require Context.Validity.StartsAfter(1000);"
+   1-based columns 3..45 inclusive → exclusive end column 46. *)
+let test_starts_after_literal_unsupported _ =
+  assert_exact_unsupported ~label:"StartsAfter literal"
+    ~line:3 ~col_start:3 ~col_end:46 starts_after_literal_source
+
+(* —— 10. Accept must be terminal —— *)
 
 let test_accept_not_followed_by_require _ =
   let src =
@@ -402,18 +491,17 @@ let suite =
   >::: [
          "minting purpose rejects Spending / accepts Minting"
          >:: test_minting_purpose_not_spending_guard;
-         "two validity legs conjunction or unsupported"
-         >:: test_two_validity_conjunction_or_unsupported;
-         "two paid legs conjunction or unsupported"
-         >:: test_two_paid_conjunction_or_unsupported;
-         "two message legs conjunction or unsupported"
-         >:: test_two_message_conjunction_or_unsupported;
-         "two authority legs conjunction or unsupported"
-         >:: test_two_authority_conjunction_or_unsupported;
+         "two validity legs conjunction" >:: test_two_validity_conjunction;
+         "two paid legs conjunction" >:: test_two_paid_conjunction;
+         "two message legs conjunction" >:: test_two_message_conjunction;
+         "two sha256 legs conjunction" >:: test_two_sha256_conjunction;
+         "two authority legs conjunction" >:: test_two_authority_conjunction;
          "mixed signer/validity/paid preserve all"
          >:: test_mixed_legs_preserve_all;
          "datum shortcut keeps both legs"
          >:: test_datum_shortcut_keeps_both_legs;
+         "StartsAfter literal is exact unsupported E022"
+         >:: test_starts_after_literal_unsupported;
          "accept must be terminal" >:: test_accept_not_followed_by_require;
        ]
 
