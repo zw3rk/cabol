@@ -1,12 +1,28 @@
 (** General v2 Pascal teaching compile — family FC ports and shared examples.
 
     Flagship FC01/FC03/FC05 dispatch stays in {!Canonical_v2}; everything
-    else that parses as v2 Menhir Pascal lowers here through the shared
-    {!Cabol_backend.Residual_sc_pred} builders. *)
+    else that parses as v2 Menhir Pascal lowers here through
+    {!Cabol_backend.Residual_sc_fragment} as a source-ordered conjunction,
+    stamped with the checked source purpose. *)
 
 module P = Pascore
-module R = Cabol_backend.Residual_sc_pred
-module RSS = Residual_sc_surface
+module S = Surface_ast
+module F = Cabol_backend.Residual_sc_fragment
+module Diag = Cabol_backend.Diagnostic
+module Compile = Cabol_backend.Compile
+module Backend_config = Cabol_backend.Backend_config
+module Backend_input = Cabol_backend.Backend_input
+module Backend_artifacts = Cabol_backend.Backend_artifacts
+module Cps_builder = Cabol_backend.Cps_builder
+
+let language_id = "pascard"
+let language_version = "0.1.0-rc1"
+
+let unsupported_code = "PASC-P5-E022"
+
+let unsupported_message =
+  "unsupported teaching lowering: this checked require combination has no \
+   correct residual lowerer"
 
 let hex_bytes hex =
   let n = String.length hex in
@@ -29,109 +45,289 @@ type leg =
   | Authority of string * int
   | Mint_one
 
+type located_leg = {
+  leg : leg;
+  span : S.span;
+}
+
+let diag_loc_of_span (span : S.span) : Diag.loc =
+  {
+    filename = span.S.filename;
+    line_start = span.S.start_pos.S.line;
+    line_end = span.S.end_pos.S.line;
+    col_start = span.S.start_pos.S.column;
+    col_end = span.S.end_pos.S.column;
+  }
+
+let ast_loc_of_span (span : S.span) : Cabol_common.Ast.loc =
+  {
+    filename = span.S.filename;
+    line_start = span.S.start_pos.S.line;
+    line_end = span.S.end_pos.S.line;
+    col_start = span.S.start_pos.S.column;
+    col_end = span.S.end_pos.S.column;
+  }
+
+let site_of ~(name : string) (span : S.span) : F.site =
+  {
+    F.stable_name =
+      Printf.sprintf "%s.L%dC%d" name span.S.start_pos.S.line
+        span.S.start_pos.S.column;
+    loc = ast_loc_of_span span;
+  }
+
+let unsupported_outcome ?(primary : Diag.loc option = None) () :
+    Compile.compile_outcome =
+  {
+    artifacts = None;
+    diagnostics =
+      [
+        Diag.error ~code:unsupported_code ~message:unsupported_message ?primary
+          ~origin:Diag.Lowering ~language_id ();
+      ];
+  }
+
+let unsupported_at (span : S.span) =
+  unsupported_outcome ~primary:(Some (diag_loc_of_span span)) ()
+
+type extract_error =
+  | Unsupported of S.span
+  | Message of string
+
 let leg_of_predicate = function
   | P.V2_signed_by { signer = P.Bytes_lit (s, _); _ } -> Ok (Signer s)
   | P.V2_signed_by { signer = P.Bytes_datum field; _ } ->
       Ok (Signer_datum field)
   | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
       if not (Z.fits_int deadline) then
-        Error "deadline is outside the finite backend integer range"
+        Error (Message "deadline is outside the finite backend integer range")
       else Ok (Validity (Z.to_int deadline))
   | P.V2_validity_starts_at_or_after { deadline = P.Int_datum _; _ }
   | P.V2_validity_datum_deadline _ -> Ok Validity_datum
-  | P.V2_validity_starts_after { deadline = P.Int_datum _; _ } ->
-      Error
-        "strict StartsAfter(Datum.*) requires the family FC06 case shape"
-  | P.V2_validity_starts_after { deadline = P.Int_lit _; _ } ->
-      Error "strict StartsAfter with a literal uses the family FC06 route"
+  | P.V2_validity_starts_after { span; _ } -> Error (Unsupported span)
   | P.V2_value_paid_to_at_least
-      { beneficiary = P.Bytes_lit (beneficiary, _); amount = P.Int_lit amount; _ } ->
+      {
+        beneficiary = P.Bytes_lit (beneficiary, _);
+        amount = P.Int_lit amount;
+        _;
+      } ->
       if not (Z.fits_int amount) then
-        Error "minimum amount is outside the finite backend integer range"
+        Error
+          (Message "minimum amount is outside the finite backend integer range")
       else Ok (Paid (beneficiary, Z.to_int amount))
-  | P.V2_value_paid_to_at_least _ ->
-      Error "datum-bound ValuePaidToAtLeast uses the family FC05 route"
+  | P.V2_value_paid_to_at_least { span; _ } -> Error (Unsupported span)
   | P.V2_redeemer_message { message; _ } -> Ok (Redeemer_message message)
   | P.V2_redeemer_sha256 { digest = P.Bytes_lit (digest, _); _ } ->
       Ok (Redeemer_sha256 digest)
-  | P.V2_redeemer_sha256 { digest = P.Bytes_datum _; _ } ->
-      Error "datum-bound Sha256 uses the family FC06 route"
+  | P.V2_redeemer_sha256 { digest = P.Bytes_datum _; span; _ } ->
+      Error (Unsupported span)
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
-  | P.V2_unique_count_at_least _ ->
-      Error "v2 threshold programs use the flagship FC03 route"
+  | P.V2_unique_count_at_least { span; _ } -> Error (Unsupported span)
 
-let extract_legs (body : P.v2_statement list) : (leg list, string) result =
+let extract_legs (body : P.v2_statement list) :
+    (located_leg list, extract_error) result =
   let rec go acc = function
-    | [] -> Error "v2 teaching program must end with accept"
+    | [] -> Error (Message "v2 teaching program must end with accept")
     | [ P.V2_accept _ ] -> Ok (List.rev acc)
-    | P.V2_require (pred, _) :: rest -> (
+    | P.V2_require (pred, span) :: rest -> (
         match leg_of_predicate pred with
-        | Error message -> Error message
-        | Ok leg -> go (leg :: acc) rest)
-    | P.V2_accept _ :: _ -> Error "accept must be the final statement"
-    | P.V2_case _ :: _ -> Error "v2 case dispatch uses the flagship FC05 route"
+        | Error (Unsupported _) ->
+            (* Prefer the full checked require span over a narrower
+               predicate-internal span so E022 points at the source leg. *)
+            Error (Unsupported span)
+        | Error (Message _ as err) -> Error err
+        | Ok leg -> go ({ leg; span } :: acc) rest)
+    | P.V2_accept _ :: _ -> Error (Message "accept must be the final statement")
+    | P.V2_case { span; _ } :: _ -> Error (Unsupported span)
   in
   go [] body
 
-let compile_legs (legs : leg list) : Cabol_backend.Compile.compile_outcome =
-  if legs = [] then R.compile_accept_all ()
-  else
-    let signers = List.filter_map (function Signer s -> Some s | _ -> None) legs in
-    let signer_datum =
-      List.find_map (function Signer_datum _ -> Some () | _ -> None) legs
-    in
-    let deadline =
-      List.find_map (function Validity n -> Some n | _ -> None) legs
-    in
-    let paid =
-      List.find_map (function Paid (a, n) -> Some (a, n) | _ -> None) legs
-    in
-    let message =
-      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
-    in
-    let sha256 =
-      List.find_map
-        (function Redeemer_sha256 h -> hex_bytes h | _ -> None)
-        legs
-    in
-    let authority =
-      List.find_map (function Authority (t, i) -> Some (t, i) | _ -> None) legs
-    in
-    let mint_one = List.exists (function Mint_one -> true | _ -> false) legs in
-    let datum_validity =
-      List.exists (function Validity_datum -> true | _ -> false) legs in
-    if datum_validity && signer_datum <> None then
-      Datum_bound.compile ~beneficiary:(Some ("beneficiary", 0))
-        ~deadline:(Some ("deadline", 1)) ()
-    else if datum_validity then (
-      if paid <> None then
-        Cabol_backend.Compile.
-          {
-            artifacts = None;
-            diagnostics =
-              [ Cabol_backend.Diagnostic.error ~code:"PASC-P5-E012"
-                  ~message:
-                    "Datum.deadline validity composes with signer checks only"
-                  ~origin:Cabol_backend.Diagnostic.Lowering
-                  ~language_id:"pascard" () ];
-          }
-      else RSS.compile_datum_deadline_signers ~signers ())
-    else if authority <> None || mint_one then
-      R.compile_minting_legs ?authority ~mint_one ()
-    else if message <> None || sha256 <> None then
-      R.compile_redeemer_legs ?message ?digest:sha256 ~signers ()
-    else R.compile_residual_sc_legs ~signers ?deadline ?paid ()
+let guard_of_purpose = function
+  | Cabol_kernel.Script_context.Minting -> F.Guard_minting
+  | Spending -> F.Guard_spending
+  | Rewarding -> F.Guard_rewarding
+  | Certifying -> F.Guard_certifying
+  | Voting -> F.Guard_voting
+  | Proposing -> F.Guard_proposing
 
-let compile_typed (program : P.v2_program) : Cabol_backend.Compile.compile_outcome =
-  match extract_legs program.P.body with
-  | Error message ->
-      Cabol_backend.Compile.
+let effective_purpose (program : P.v2_program) =
+  Option.value program.P.purpose
+    ~default:Cabol_kernel.Script_context.Spending
+
+let wrap_leg ~scope ~context_var (item : located_leg) (success : F.fragment) :
+    (F.fragment, F.error) result =
+  let span = item.span in
+  match item.leg with
+  | Signer pkh ->
+      F.signer_present ~scope ~context_var ~pkh:(Bytes.of_string pkh)
+        ~site:(site_of ~name:"teaching.signer" span)
+        ~reject:"pascard-teaching: required signer missing" ~success
+  | Validity deadline ->
+      F.validity_starts_at_or_after ~scope ~context_var ~deadline
+        ~site:(site_of ~name:"teaching.validity" span)
+        ~reject:"pascard-teaching: validity lower bound not met" ~success
+  | Paid (addr, need) ->
+      F.bounded_value_paid_to_at_least ~scope ~context_var
+        ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
+        ?max_outputs:None
+        ~loop_site:(site_of ~name:"teaching.paid.loop" span)
+        ~projection_site:(site_of ~name:"teaching.paid.projection" span)
+        ~filter_site:(site_of ~name:"teaching.paid.filter" span)
+        ~sum_site:(site_of ~name:"teaching.paid.sum" span)
+        ~threshold_site:(site_of ~name:"teaching.paid.threshold" span)
+        ~overflow_site:(site_of ~name:"teaching.paid.overflow" span)
+        ~reject:"pascard-teaching: value paid below minimum"
+        ~overflow_reject:"pascard-teaching: too many paid outputs" ~success
+  | Redeemer_message message ->
+      F.redeemer_message_is ~scope ~context_var
+        ~message:(Bytes.of_string message)
+        ~site:(site_of ~name:"teaching.redeemer.message" span)
+        ~reject:"pascard-teaching: redeemer message mismatch" ~success
+  | Redeemer_sha256 hex -> (
+      match hex_bytes hex with
+      | None -> Error { F.code = unsupported_code; message = unsupported_message }
+      | Some digest ->
+          F.redeemer_hash_is ~scope ~context_var ~digest
+            ~site:(site_of ~name:"teaching.redeemer.sha256" span)
+            ~reject:"pascard-teaching: redeemer sha256 mismatch" ~success)
+  | Authority (tx_id, index) ->
+      F.minting_authority_input_spent ~scope ~context_var
+        ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
+        ~site:(site_of ~name:"teaching.authority" span)
+        ~reject:"pascard-teaching: authority reference not spent" ~success
+  | Mint_one ->
+      F.minting_exactly_one_token ~scope ~context_var ?max_policies:None
+        ~site:(site_of ~name:"teaching.mint_one" span)
+        ~reject:"pascard-teaching: must mint exactly one token" ~success
+  | Signer_datum _ | Validity_datum ->
+      Error { F.code = unsupported_code; message = unsupported_message }
+
+let compile_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(accept_span : S.span) (legs : located_leg list) :
+    Compile.compile_outcome =
+  let ( let* ) = Result.bind in
+  let built =
+    let* scope = F.scope "pascard-teaching" in
+    let* terminal =
+      F.unit_success ~scope ~site:(site_of ~name:"teaching.accept" accept_span)
+    in
+    let* body =
+      List.fold_left
+        (fun acc item ->
+          let* success = acc in
+          wrap_leg ~scope ~context_var:"ctx" item success)
+        (Ok terminal) (List.rev legs)
+    in
+    F.declare_purpose ~purpose:(guard_of_purpose purpose) ~scope
+      ~context_var:"ctx"
+      ~site:(site_of ~name:"teaching.purpose" accept_span)
+      ~reject:"pascard-teaching: the script does not run for this purpose"
+      ~success:body
+  in
+  match built with
+  | Error err when String.equal (F.error_code err) unsupported_code ->
+      unsupported_outcome ()
+  | Error err ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            Diag.error ~code:(F.error_code err) ~message:(F.error_message err)
+              ~origin:Diag.Lowering ~language_id ();
+          ];
+      }
+  | Ok fragment ->
+      let program =
+        Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
+          ~body:(F.term fragment) ()
+      in
+      let config =
+        let c = Backend_config.default () in
         {
-          artifacts = None;
-          diagnostics =
-            [ Cabol_backend.Diagnostic.error ~code:"PASC-P5-E012" ~message
-                ~origin:Cabol_backend.Diagnostic.Lowering ~language_id:"pascard" ()
-            ];
+          c with
+          language_id;
+          language_version;
+          pretty = true;
+          emit_source_map = false;
+          residual_mode = Some Backend_artifacts.Residual;
         }
-  | Ok legs -> compile_legs legs
+      in
+      let input : Backend_input.t =
+        {
+          program;
+          source_files = [];
+          field_strategy = No_fields;
+          language_id;
+          language_version;
+          purpose = Some purpose;
+          source_map_locs = None;
+        }
+      in
+      Compile.compile_from_cps config input
+
+let is_datum_leg = function
+  | Signer_datum _ | Validity_datum -> true
+  | _ -> false
+
+(** Exact permitted datum shortcut: source-ordered
+    [Signer_datum "beneficiary"; Validity_datum] and nothing else. *)
+let exact_datum_shortcut_legs = function
+  | [ { leg = Signer_datum field; _ }; { leg = Validity_datum; _ } ] ->
+      String.equal field "beneficiary"
+  | _ -> false
+
+(** Locate the first leg that proves the shape is not the exact shortcut. *)
+let datum_refusal_span (legs : located_leg list) =
+  match legs with
+  | { leg = Signer_datum "beneficiary"; _ }
+    :: { leg = Validity_datum; _ }
+    :: extra
+    :: _ ->
+      extra.span
+  | { span; _ } :: _ -> span
+  | [] ->
+      {
+        S.filename = "<input>";
+        start_pos = { S.offset = 0; line = 1; column = 1 };
+        end_pos = { S.offset = 0; line = 1; column = 1 };
+      }
+
+let compile_legs ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(accept_span : S.span) (legs : located_leg list) :
+    Compile.compile_outcome =
+  let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
+  if has_datum then
+    match (purpose, exact_datum_shortcut_legs legs) with
+    | Cabol_kernel.Script_context.Spending, true ->
+        Datum_bound.compile
+          ~beneficiary:(Some ("beneficiary", 0))
+          ~deadline:(Some ("deadline", 1)) ()
+    | _ -> unsupported_at (datum_refusal_span legs)
+  else compile_fragment_legs ~purpose ~accept_span legs
+
+let accept_span_of_body body =
+  match List.rev body with
+  | P.V2_accept span :: _ -> span
+  | _ ->
+      {
+        S.filename = "<input>";
+        start_pos = { S.offset = 0; line = 1; column = 1 };
+        end_pos = { S.offset = 0; line = 1; column = 1 };
+      }
+
+let compile_typed (program : P.v2_program) : Compile.compile_outcome =
+  let purpose = effective_purpose program in
+  let accept_span = accept_span_of_body program.P.body in
+  match extract_legs program.P.body with
+  | Error (Unsupported span) -> unsupported_at span
+  | Error (Message message) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            Diag.error ~code:"PASC-P5-E012" ~message ~origin:Diag.Lowering
+              ~language_id ();
+          ];
+      }
+  | Ok legs -> compile_legs ~purpose ~accept_span legs

@@ -464,11 +464,12 @@ begin
   accept
 end.|}
 
-(* Line 4: "  require Context.Tx.SignedBy(Datum.custodian);"
-   len=45 → columns 3..45 inclusive, exclusive end 46. *)
+(* Line 5: "  require Context.Tx.SignedBy(Datum.custodian);"
+   (program/params/purpose/begin precede it)
+   len=47 → columns 3..47 inclusive, exclusive end 48. *)
 let test_datum_unknown_signer_field_e022 _ =
   assert_exact_unsupported ~label:"unknown Datum signer field"
-    ~line:4 ~col_start:3 ~col_end:46 datum_unknown_signer_source
+    ~line:5 ~col_start:3 ~col_end:48 datum_unknown_signer_source
 
 (* Extra duplicate Validity_datum must not collapse into one Datum_bound. *)
 let datum_duplicate_validity_source =
@@ -482,11 +483,11 @@ begin
   accept
 end.|}
 
-(* Line 6: second "  require Context.Validity.StartsAtOrAfter(Datum.deadline);"
-   len=58 → columns 3..58 inclusive, exclusive end 59. *)
+(* Line 7: second deadline require (extra datum leg after the exact pair).
+   len=59 → columns 3..59 inclusive, exclusive end 60. *)
 let test_datum_duplicate_validity_e022 _ =
   assert_exact_unsupported ~label:"duplicate Datum.deadline validity"
-    ~line:6 ~col_start:3 ~col_end:59 datum_duplicate_validity_source
+    ~line:7 ~col_start:3 ~col_end:60 datum_duplicate_validity_source
 
 (* —— 9. Deliberate unsupported: literal StartsAfter (FC06-only) —— *)
 
@@ -498,11 +499,11 @@ begin
   accept
 end.|}
 
-(* Line 3: "  require Context.Validity.StartsAfter(1000);"
+(* Line 4: "  require Context.Validity.StartsAfter(1000);"
    1-based columns 3..45 inclusive → exclusive end column 46. *)
 let test_starts_after_literal_unsupported _ =
   assert_exact_unsupported ~label:"StartsAfter literal"
-    ~line:3 ~col_start:3 ~col_end:46 starts_after_literal_source
+    ~line:4 ~col_start:3 ~col_end:46 starts_after_literal_source
 
 (* —— 10. Accept must be terminal —— *)
 
