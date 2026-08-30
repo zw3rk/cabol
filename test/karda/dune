@@ -98,6 +98,25 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Atomic two-output publication: map-symlink→directory with UPLC below.
+(rule
+ (target ox_cli_path_review_blockers.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(test
+ (name test_ox_review_blockers_p0)
+ (modules test_ox_review_blockers_p0 ox_cli_path_review_blockers)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; OX source-truth P0 retained test 7: installed public signatures.
 (test
  (name test_installed_source_truth_client)
