@@ -913,9 +913,34 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
+  (* Preserve the original public evidence order: walk binders, retained
+     TxInfo field, then decoded-list binders.  [to_source_map_locs] exposes
+     this order, so moving the field allocation ahead of the walk would be an
+     installed metadata change even though the generated binder strings and
+     CPS behavior stayed equal. *)
+  let* signer_null_k = fresh b ~role:"signer_null_k" ~index:0 site in
+  let* signer_is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
+  let* signer_head_k = fresh b ~role:"signer_head_k" ~index:0 site in
+  let* signer_head = fresh b ~role:"signer_head" ~index:0 site in
+  let* signer_bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
+  let* signer_head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
+  let* signer_eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
+  let* signer_equal = fresh b ~role:"signer_equal" ~index:0 site in
+  let* signer_tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
+  let* signer_tail = fresh b ~role:"signer_tail" ~index:0 site in
+  let* signer_self = fresh b ~role:"signer_self" ~index:0 site in
+  let* signer_xs = fresh b ~role:"signer_xs" ~index:0 site in
+  let* signer_loop = fresh b ~role:"signer_loop" ~index:0 site in
   let* sig_data_k = fresh b ~role:"signer_data_k" ~index:0 site in
   let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
-  let* names = signer_present_names b site in
+  let* signer_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
+  let* signer_list = fresh b ~role:"signer_list" ~index:0 site in
+  let names =
+    { signer_null_k; signer_is_nil; signer_head_k; signer_head;
+      signer_bytes_k; signer_head_bytes; signer_eq_k; signer_equal;
+      signer_tail_k; signer_tail; signer_self; signer_xs; signer_loop;
+      signer_list_k; signer_list }
+  in
   let* cn = context_names b site in
   let core =
     signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
@@ -947,6 +972,7 @@ let signer_present_bound_with_max_gen ~max_signatories
     validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
       ~label:"max_signatories" ~minimum:0 (Some max_signatories)
   in
+  let* () = validate_site overflow_site in
   let builder_sites : site list =
     if String.equal overflow_site.stable_name site.stable_name then [ site ]
     else [ site; overflow_site ]
@@ -1082,7 +1108,9 @@ let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
   let* () =
     match bound with
     | Walk_unbounded -> Ok ()
-    | Walk_at_most _ -> validate_message "overflow" overflow_reject
+    | Walk_at_most _ ->
+        let* () = validate_site overflow_site in
+        validate_message "overflow" overflow_reject
   in
   let builder_sites =
     match bound with
