@@ -121,27 +121,52 @@ let temporary_output_path path =
   Filename.temp_file ~temp_dir:(Filename.dirname path)
     (Filename.basename path ^ ".tmp-") ".karda"
 
+(** Refuse directory / non-file destinations before any rename so a failed
+    sibling publish cannot clobber an existing [-o] sentinel. *)
+let ensure_replaceable_file ~label path =
+  if not (Sys.file_exists path) then Ok ()
+  else
+    match (Unix.lstat path).Unix.st_kind with
+    | Unix.S_REG | Unix.S_LNK -> Ok ()
+    | Unix.S_DIR ->
+        Error
+          (Printf.sprintf
+             "karda compile: %s path is a directory: %s" label path)
+    | _ ->
+        Error
+          (Printf.sprintf
+             "karda compile: %s path is not a replaceable file: %s" label path)
+
 let write_compile_outputs ~uplc_path ~map_path ~uplc_text ~source_map =
-  let uplc_tmp = ref None in
-  let map_tmp = ref None in
-  let cleanup () =
-    List.iter
-      (fun path -> match path with None -> () | Some path -> remove_file path)
-      [ !uplc_tmp; !map_tmp ]
-  in
-  Fun.protect ~finally:cleanup (fun () ->
-      let uplc_path_tmp = temporary_output_path uplc_path in
-      uplc_tmp := Some uplc_path_tmp;
-      let map_path_tmp = temporary_output_path map_path in
-      map_tmp := Some map_path_tmp;
-      (* Preserve the established [-o] newline behavior for UPLC.  Source-map
-         bytes, by contrast, are an exact backend artifact. *)
-      write_text ~path:uplc_path_tmp uplc_text;
-      write_exact ~path:map_path_tmp source_map;
-      Sys.rename uplc_path_tmp uplc_path;
-      uplc_tmp := None;
-      Sys.rename map_path_tmp map_path;
-      map_tmp := None)
+  match
+    ensure_replaceable_file ~label:"-o" uplc_path,
+    ensure_replaceable_file ~label:"--map-output" map_path
+  with
+  | Error message, _ | _, Error message -> Error message
+  | Ok (), Ok () ->
+      let uplc_tmp = ref None in
+      let map_tmp = ref None in
+      let cleanup () =
+        List.iter
+          (fun path -> match path with None -> () | Some path -> remove_file path)
+          [ !uplc_tmp; !map_tmp ]
+      in
+      Fun.protect ~finally:cleanup (fun () ->
+          let uplc_path_tmp = temporary_output_path uplc_path in
+          uplc_tmp := Some uplc_path_tmp;
+          let map_path_tmp = temporary_output_path map_path in
+          map_tmp := Some map_path_tmp;
+          (* Preserve the established [-o] newline behavior for UPLC.  Source-map
+             bytes, by contrast, are an exact backend artifact. *)
+          write_text ~path:uplc_path_tmp uplc_text;
+          write_exact ~path:map_path_tmp source_map;
+          (* Rename the map first so a map-path failure leaves the [-o]
+             sentinel untouched. *)
+          Sys.rename map_path_tmp map_path;
+          map_tmp := None;
+          Sys.rename uplc_path_tmp uplc_path;
+          uplc_tmp := None;
+          Ok ())
 
 let cmd_version () =
   print_endline version_string;
@@ -247,13 +272,19 @@ let cmd_compile (path : string) (out_opt : string option)
                     prerr_endline "karda compile: --map-output requires -o";
                     1
                 | Some uplc_path ->
-                    write_compile_outputs ~uplc_path ~map_path
-                      ~uplc_text:a.uplc_text ~source_map;
-                    Printf.printf "stamp=%s ok\n"
-                      (Cabol_backend.Backend_artifacts.cli_stamp_of_option
-                         a.residual_mode);
-                    print_diagnostics out.diagnostics;
-                    0)
+                    (match
+                       write_compile_outputs ~uplc_path ~map_path
+                         ~uplc_text:a.uplc_text ~source_map
+                     with
+                     | Error message ->
+                         prerr_endline message;
+                         1
+                     | Ok () ->
+                         Printf.printf "stamp=%s ok\n"
+                           (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                              a.residual_mode);
+                         print_diagnostics out.diagnostics;
+                         0))
            | None, _ ->
                write_uplc ~path_opt:uplc_path a.uplc_text;
                Printf.printf "stamp=%s ok\n"
