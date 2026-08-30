@@ -139,6 +139,20 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   duplicate or unknown routes, unknown sources, ambiguous multi-source
   entrypoints, and source length/digest drift. Its 6/6 gate passes both in the
   controller and from a clean `git archive`.
+  RED `b7da610df` and `495eaa51f`, boundary coverage `dfb7c44f2`, and
+  production `ce8a5b9ac` now stage the forty census-owned route profiles as
+  eighty D1 invocations: one exact positive source and one exact invalid
+  source per profile. The canonical manifest has four discover roots, eighty
+  cases, and eighty routes. Staging rejects a non-empty, non-owned,
+  non-private, non-canonical, invalid-UTF-8, control-bearing, overlong, or
+  over-deep workspace before its first write; files and directories use
+  exclusive private creation. A cleared GPT-5.6-sol xhigh review approved the
+  production guard and the 4096/4097-byte plus canonical-form boundaries.
+  The focused target runs twelve tests; nine pass. Its only failures are three
+  approval-gated corrections to newly added expectations: canonical D1 output
+  slot order, the `root-id:relative-path` logical-source separator, and the
+  macOS-invalid attempt to create an invalid-UTF-8 directory name. Actual D1
+  execution of these plans and D2/D3 receipt construction remain open.
 
 - [ ] **FL-W-1-03 — Bind actual retained bytes and outcomes**
   **Owner:** controller
