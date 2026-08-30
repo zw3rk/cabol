@@ -209,6 +209,17 @@
  (modules test_family_strict_json family_strict_json)
  (libraries ounit2 yojson))
 
+(executable
+ (name test_family_frozen_data)
+ (modules test_family_frozen_data family_frozen_data family_strict_json)
+ (libraries
+  cabol.common
+  cabol.backend
+  cabol.uplc
+  ounit2
+  unix
+  yojson))
+
 ; Strict census-to-production loader for the forty enrolled public routes.
 (executable
  (name test_l4_public_route_runner)
