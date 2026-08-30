@@ -20,12 +20,16 @@
 
 open OUnit2
 
+(** Prefer the dune-generated realpath build dep so [dune exec] from a clean
+    archive builds and locates [adabasic_main.exe]; env remains an override. *)
 let cli_path =
   match Sys.getenv_opt "ADABASIC_GENERIC_ATOMIC_CLI" with
   | Some path -> path
   | None ->
-      Filename.concat (Sys.getcwd ())
-        "_build/default/src/adabasic/adabasic_main.exe"
+      let path = Ox_cli_path_generic_atomic.path in
+      if not (Sys.file_exists path) then
+        failwith ("generic-atomic: missing CLI build dep: " ^ path);
+      path
 
 let accept_source =
   {|CONTRACT AtomicAccept

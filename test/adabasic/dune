@@ -351,9 +351,35 @@
 'let legacy_shared_paid_to = \"%{dep:../../examples/adabasic/legacy/shared_paid_to.abas}\"' \
 'let legacy_shared_signer_count = \"%{dep:../../examples/adabasic/legacy/shared_signer_count.abas}\"'"))))
 
+; Build-graph deps for `dune exec` from a clean archive (action-only / setenv
+; deps are not enough — they apply to runtest, not to building the .exe).
+(rule
+ (target ox_cli_path_source_truth.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_overflow.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_generic_atomic.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
 (test
  (name test_ox_source_truth_p0)
- (modules test_ox_source_truth_p0 ox_source_truth_paths)
+ (modules test_ox_source_truth_p0 ox_source_truth_paths ox_cli_path_source_truth)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
    digestif str unix ounit2)
  (deps
@@ -383,7 +409,7 @@
 
 (test
  (name test_purpose_overflow_p0)
- (modules test_purpose_overflow_p0)
+ (modules test_purpose_overflow_p0 ox_cli_path_overflow)
  (libraries cabol.adabasic cabol.backend cabol.kernel unix ounit2)
  (deps ../../src/adabasic/adabasic_main.exe)
  (action
@@ -394,7 +420,7 @@
 
 (test
  (name test_generic_atomic_publish_p0)
- (modules test_generic_atomic_publish_p0)
+ (modules test_generic_atomic_publish_p0 ox_cli_path_generic_atomic)
  (libraries cabol.backend unix ounit2)
  (deps ../../src/adabasic/adabasic_main.exe)
  (action

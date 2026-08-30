@@ -255,12 +255,16 @@ let test_overflow_via_surface _ =
 
 (* —— Real CLI: PosixTime overflow keeps publish atomic and stdout empty —— *)
 
+(** Prefer the dune-generated realpath build dep so [dune exec] from a clean
+    archive builds and locates [adabasic_main.exe]; env remains an override. *)
 let cli_path =
   match Sys.getenv_opt "ADABASIC_PURPOSE_OVERFLOW_CLI" with
   | Some path -> path
   | None ->
-      Filename.concat (Sys.getcwd ())
-        "_build/default/src/adabasic/adabasic_main.exe"
+      let path = Ox_cli_path_overflow.path in
+      if not (Sys.file_exists path) then
+        failwith ("purpose-overflow: missing CLI build dep: " ^ path);
+      path
 
 let remove_noerr path = try Sys.remove path with Sys_error _ -> ()
 

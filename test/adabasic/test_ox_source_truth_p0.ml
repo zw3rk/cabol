@@ -562,14 +562,17 @@ let compile_example_path path =
               (List.map Diagnostic.to_string out.diagnostics)))
 
 (** Public [adabasic check] for archived CHECK-ONLY fixtures. Library
-    [check_source] alone is not enough — the review requires the real CLI. *)
+    [check_source] alone is not enough — the review requires the real CLI.
+    Prefer the dune-generated realpath build dep so [dune exec] from a clean
+    archive builds and locates [adabasic_main.exe]; env remains an override. *)
 let ox_cli =
   match Sys.getenv_opt "ADABASIC_OX_CLI" with
   | Some path -> path
   | None ->
-      Filename.concat
-        (Filename.dirname (Sys.executable_name))
-        "../../src/adabasic/adabasic_main.exe"
+      let path = Ox_cli_path_source_truth.path in
+      if not (Sys.file_exists path) then
+        failwith ("ox-source-truth: missing CLI build dep: " ^ path);
+      path
 
 let run_public_check path =
   assert_bool ("adabasic CLI missing at " ^ ox_cli) (Sys.file_exists ox_cli);
