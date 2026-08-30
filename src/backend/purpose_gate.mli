@@ -45,12 +45,6 @@ val gate_term :
 (** Wrap [body] in the purpose gate. Wrapper names are chosen against a census
     of [body], so they cannot collide with anything already bound there. *)
 
-val gate_names_for_body :
-  body:Cabol_cps.Cps_ast.term -> string list
-(** The exact collision-free wrapper names that [gate_term] will introduce
-    around [body]. This supports source-map construction, which precedes final
-    gate insertion. *)
-
 val gate_program :
   reject:string ->
   purpose:purpose ->

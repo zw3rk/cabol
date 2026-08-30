@@ -5738,7 +5738,7 @@ let to_source_map_locs ~output_file (fragment : fragment) =
               List.map
                 (fun name ->
                   { name; loc = guard.guard_site.loc; use_site = true })
-                (Purpose_gate.gate_names_for_body ~body:fragment.body)
+                (Purpose_gate_names.for_body ~body:fragment.body)
           | Some _ -> []
         in
         let evidence = fragment.evidence @ purpose_gate_evidence in
