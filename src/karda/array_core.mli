@@ -323,12 +323,6 @@ val bulk_filter_map_sum_list_walk_residual_program :
   reject_message:string ->
   Cabol_cps.Cps_ast.program
 
-(** KARD-4 fusion source-map loc table. [_program] must use a 1-based
-    [Ast.loc.line_start]; [0] encodes as original line [-1] and fails
-    SMAP-E016 when the map is validated against emitted UPLC. *)
-val fusion_source_map_locs :
-  name:string -> Cabol_backend.Backend_input.source_map_locs
-
 val compile_bulk_filter_map_sum_list_walk_residual :
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->

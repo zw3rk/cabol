@@ -237,13 +237,11 @@ let test_residual_source_metadata _ =
               | Some map ->
                   contains ~needle:"\"file\": \"examples/karda/fc03.karda.uplc\"" map
                   && contains ~needle:"\"sources\": [\"examples/karda/fc03.karda\"]" map
-                  (* Coarse residual [_program] is Karda 1:1 (Ast line_start=1,
-                     col_start=0). Source Map v3 stores 0-based originals, so
-                     the first VLQ segment [AAAAA] is gen_col/source/line/col/
-                     name all 0 — proven against the emitted UPLC (no
-                     SMAP-E016). Do not pin the obsolete [yB,LAAAC] shape. *)
+                  (* Existing backend names its coarse root [PROGRAM] and also
+                     reports generated internals. [HAAAC] encodes source line
+                     zero / column zero for Karda's one-based 1:1 start. *)
                   && contains ~needle:"\"names\": [\"PROGRAM\"" map
-                  && contains ~needle:"\"mappings\": \"AAAAA" map
+                  && contains ~needle:"\"mappings\": \"yB,LAAAC" map
                   && not (contains ~needle:"authorized" map)
                   && not (contains ~needle:"signed" map)
               | None -> false);

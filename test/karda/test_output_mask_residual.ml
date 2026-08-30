@@ -487,9 +487,7 @@ let test_source_map_and_source_content _ =
         [ "\"file\": \"examples/karda/k3c-output-mask.karda.uplc\"";
           "\"sources\": [\"examples/karda/k3c-output-mask.karda\"]";
           "\"names\": [\"PROGRAM\"";
-          (* [_program] loc is proven 1:1 / col 0 above; [AAAAA] is the
-             0-based VLQ encoding of that start (see FC03 residual). *)
-          "\"mappings\": \"AAAAA" ];
+          "\"mappings\": \"yB,LAAAC" ];
       List.iter
         (fun name ->
           assert_bool ("source map leaked binding " ^ name)

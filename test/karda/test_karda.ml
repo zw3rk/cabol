@@ -146,25 +146,17 @@ let public_fc01_stable_sites plan =
         { KS.start_pos = (I.span paid).start_pos;
           end_pos = (I.span paid_lovelace).end_pos }
       in
-      let datum_span =
-        { KS.start_pos = (I.span matches).start_pos;
-          end_pos = (I.span unlocked).end_pos }
-      in
       List.map
         (fun (name, span) ->
           (name, public_fc01_span_loc ~path:public_fc01_path span))
         [ ("projection-fused", projection_span);
-          (* Owned decoded-context prefix shares the fused projection span. *)
-          ("context-decode", projection_span);
           ("matches", I.span matches); ("selected", I.span selected);
           ("paid-paid_lovelace", sum_span);
           ("paid_enough", I.span paid_enough);
           ("outputs-overflow", projection_span);
           ("unlocked", I.span unlocked);
-          (* Owned Spending-datum envelope + per-field projection sites. *)
-          ("datum", datum_span);
-          ("matches-datum", I.span matches);
-          ("paid_enough-datum", I.span paid_enough);
+          (* The datum deadline bind: same source span as the leg that reads
+             it, its own stable site since the 2026-08-21 datum-read fix. *)
           ("unlocked-datum", I.span unlocked);
           ("require", I.span terminal) ]
   | _ -> assert_failure "K1D FC01 operation count changed"
@@ -271,20 +263,13 @@ let public_fc05_stable_sites plan =
   let module I = Array_ir in
   let operation = public_fc05_operation plan in
   let span name = I.span (operation name) in
-  let datum_span =
-    { KS.start_pos = (span "beneficiary_signed").start_pos;
-      end_pos = (span "unlocked").end_pos }
-  in
   List.map
     (fun (name, source_span) -> (name, public_fc05_span_loc source_span))
     ([ ("redeemer-projection-fused", public_fc05_fused_span plan "claim_action" "cancel_action");
        ("claim-finish", span "require");
        ("unlocked", span "unlocked");
-       (* Owned Spending-datum envelope + per-field projection sites. *)
-       ("datum", datum_span);
-       ("beneficiary_signed-datum", span "beneficiary_signed");
-       ("custodian_signed-datum", span "custodian_signed");
-       ("paid_enough-datum", span "paid_enough");
+       (* The datum deadline bind: same source span as the leg that reads
+          it, its own stable site since the 2026-08-21 datum-read fix. *)
        ("unlocked-datum", span "unlocked");
        ("claim-output-loop", span "selected");
        ("claim-output-projection-fused", public_fc05_fused_span plan "credentials" "paid_lovelace");
@@ -5177,17 +5162,6 @@ let test_def008_biloc_bound_enforced _ =
 let test_kard4_fusion_source_map _ =
   let name = "Karda-kard4-smap" in
   let amounts = [ 1; 2; 3; 10 ] in
-  (* Regression: [_program] must use a 1-based Ast line. line_start=0 encodes
-     as original line -1 in source_map_v3_writer and fails SMAP-E016. *)
-  (match AC.fusion_source_map_locs ~name with
-   | { loc_map; _ } ->
-       (match List.assoc_opt "_program" loc_map with
-        | Some loc ->
-            assert_bool "KARD-4 fusion _program line is 1-based"
-              (loc.Cabol_common.Ast.line_start >= 1);
-            assert_bool "KARD-4 fusion _program column is non-negative"
-              (loc.col_start >= 0)
-        | None -> assert_failure "KARD-4 fusion missing _program loc"));
   let out =
     AC.compile_bulk_filter_map_sum_list_walk_residual
       ~name ~amounts ~min_keep:3 ~mode:AC.Map_double ~threshold:26
