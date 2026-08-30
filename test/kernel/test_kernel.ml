@@ -1240,6 +1240,17 @@ let test_sc_fixture_host_width_fail_closed _ctxt =
   in
   assert_fixture_decode_error "huge TxOutRef index"
     (rebuild ~script:huge_index_script ());
+  let negative_index_script =
+    mutate_spending
+      (fun tag ref_tag tx_id _index maybe_tag datum_tag ben deadline ->
+        Constr
+          ( tag,
+            [ Constr (ref_tag, [ B tx_id; I Z.minus_one ]);
+              Constr
+                (maybe_tag, [ Constr (datum_tag, [ B ben; I deadline ]) ]) ] ))
+  in
+  assert_fixture_decode_error "negative TxOutRef index"
+    (rebuild ~script:negative_index_script ());
   let huge_deadline_script =
     mutate_spending
       (fun tag ref_tag tx_id index maybe_tag datum_tag ben _deadline ->
@@ -1507,10 +1518,22 @@ let test_def020_map_nested_depth _ctxt =
   (match v with
   | Map [ (B _, Map [ (B _, I z) ]) ] when Z.equal z (Z.of_int 77) -> ()
   | _ -> assert_failure "DEF-020 expected nested Map depth 2");
-  match Kernel.Sc_fixture.project_lovelace_from_value v with
+  (match Kernel.Sc_fixture.project_lovelace_from_value v with
   | Ok 77 -> ()
   | Ok n -> assert_failure (Printf.sprintf "expected 77, got %d" n)
-  | Error e -> assert_failure e
+  | Error e -> assert_failure e);
+  let multiasset =
+    Map
+      [ (B Bytes.empty, Map [ (B Bytes.empty, I (Z.of_int 77)) ]);
+        ( B (Bytes.of_string "policy"),
+          Map [ (B (Bytes.of_string "token"), I (Z.of_int 999)) ] ) ]
+  in
+  match Kernel.Sc_fixture.project_lovelace_from_value multiasset with
+  | Ok 77 -> ()
+  | Ok n ->
+      assert_failure
+        (Printf.sprintf "multi-asset Value expected 77 lovelace, got %d" n)
+  | Error e -> assert_failure ("multi-asset Value: " ^ e)
 
 (** DEF-020 (rebased, S1 ABI migration): duplicate CurrencySymbol keys are
     a Data-level invariant violation the ledger never produces.  Both the
