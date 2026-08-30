@@ -665,6 +665,51 @@ let test_shared_signer_enforces_literal _ =
        (Eval_reference.evaluate_validator_with_data arts
           (spending_ctx ~signatories:[ decode_hex other_signer_hex ] ())))
 
+(** Checked [LIST OF PaymentKeyHash MAX 8] must bound the live signatory walk.
+    Within-bound matching succeeds; a matching key only in ninth position must
+    reject (overflow before membership), not silently succeed via an unbounded
+    walk. *)
+let test_shared_signer_max8_bound _ =
+  let arts = compile_example_path (shared_signer_path ()) in
+  let filler = String.make 28 '\x01' in
+  let within_bound =
+    [ filler; filler; filler; filler; filler; filler; filler; signer_bytes ]
+  in
+  let ninth_matching =
+    [ filler; filler; filler; filler; filler; filler; filler; filler;
+      signer_bytes ]
+  in
+  assert_bool "MAX 8 within-bound matching signer accepts"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx ~signatories:within_bound ())));
+  assert_bool "MAX 8 overflows before ninth matching signer"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx ~signatories:ninth_matching ())))
+
+(** Supported signer REQUIRE then unsupported REJECT: E2401 primary must name
+    the REJECT (first unsupported statement), not the earlier REQUIRE. *)
+let test_signer_require_then_reject_e2401_at_reject _ =
+  let src =
+    Printf.sprintf
+      {|CONTRACT SignerThenReject
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Main SPENDING
+PARAMETER TxSigners AS Signers
+REQUIRE SIGNER_PRESENT(TxSigners, "%s")
+REJECT "unsupported after require"
+END VALIDATOR
+END CONTRACT
+|}
+      signer_hex
+  in
+  let out = compile_cli ~filename:"signer-then-reject.abas" src in
+  (* REJECT line is 7; columns cover the REJECT statement. *)
+  assert_exact_e2401 ~label:"signer REQUIRE then REJECT"
+    ~filename:"signer-then-reject.abas" out ~line:7 ~col_start:1 ~col_end:35
+
 let test_shared_valid_from_enforces_deadline _ =
   let arts = compile_example_path (shared_valid_from_path ()) in
   assert_bool "shared_valid_from accepts at deadline"
@@ -705,6 +750,10 @@ let suite =
          >:: test_always_accept_purpose_gate;
          "shared_signer enforces teaching keyhash"
          >:: test_shared_signer_enforces_literal;
+         "shared_signer MAX 8 bounds live signatory walk"
+         >:: test_shared_signer_max8_bound;
+         "signer REQUIRE then REJECT points E2401 at REJECT"
+         >:: test_signer_require_then_reject_e2401_at_reject;
          "shared_valid_from enforces deadline"
          >:: test_shared_valid_from_enforces_deadline;
        ]
