@@ -656,7 +656,7 @@ generated/manual refresh after the corrected roots and levels settle.
   measurement gaps. Its manual hash is refreshed; generated-doc and
   portfolio gates pass.
 
-- [ ] **FL-W0-03 — Refresh central level narrative**
+- [x] **FL-W0-03 — Refresh central level narrative**
   **Owner:** controller
   **Finding:** FL-M03
   **Work:** Update `lode/GAPS.md`, `LANGUAGE-READINESS.md`,
@@ -666,6 +666,14 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** no central or generated document presents stale L3-blocked or
   false L4-complete prose as current; generated-doc and link/hash gates pass.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** `PORTFOLIO.md` now records all 32 cells,
+  the exact 40-route topology, the 31/32 grammar boundary, the 27-test
+  portfolio, and the 77+54 frozen corpus without the obsolete N/A rows.
+  `FOUR-COMPLETE-STATUS.md`, `LANGUAGE-READINESS.md`, and `GAPS.md` now put a
+  current supersession fence before the historical L3/publication-only text.
+  The generated coverage report and all 20 SPEC/STATUS/document blocks
+  already derive the live 40-L0 boundary. The PORTFOLIO manual hash is
+  refreshed; `--check-generated`, `--audit`, and portfolio 27/27 pass.
 
 - [x] **FL-W0-04 — Fix stale comments in `test_portfolio.ml`**
   **Owner:** controller

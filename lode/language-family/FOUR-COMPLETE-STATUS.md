@@ -4,6 +4,17 @@
 
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
+> **Current qualification boundary (2026-08-30):** this file preserves a
+> frozen historical completion record. It is not the live FC00--FC07 status.
+> The post-L4 audit rejected the promotion reported at `70fb4c89`. The current
+> generated census records **40 L0 implementations**: 29 have a root mismatch
+> and 11 have no accepted current source review. Publication is not the only
+> remaining gate. Use
+> [`FAMILY-CONTRACT-COVERAGE.md`](./FAMILY-CONTRACT-COVERAGE.md),
+> [`LANGUAGE-READINESS.md`](./LANGUAGE-READINESS.md), and the
+> [post-L4 checklist](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md)
+> for current evidence.
+
 > **2026-08-14 superseding readiness boundary:** the newer
 > [`GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`](./GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal)
 > is open. Its approved breaking decision removes Karda's public tabular

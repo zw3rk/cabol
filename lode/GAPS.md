@@ -1,3 +1,14 @@
+## 2026-08-30 family qualification correction — OPEN
+
+The post-L4 audit rejected the promotion reported at `70fb4c89`. The live
+generated census records 40 L0 implementations: 29 have a root mismatch and
+11 have no accepted current source review. The 2026-08-23 ox-alpha section
+below is retained as a historical review outcome. Its “L3; publication only”
+sentence is not the current state. Current work includes route/source truth,
+canonical V3 behavior, bounds and purpose, exact execution evidence, fresh
+review, and publication. See
+`lode/critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md`.
+
 ## 2026-08-26 Midnight/ZKIR open work mirrored from the design-doc checklist — OPEN
 
 The ZKIR backend state review

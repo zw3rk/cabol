@@ -10,6 +10,15 @@
 combined action semantics independently closed; canonical V3, route truth,
 source truth, bounds/purpose, and publication remain open)
 
+**Current qualification boundary:** the generated census records **40 L0
+implementations**: 29 have a root mismatch and 11 have no accepted current
+source review. Commit `70fb4c89` and the 2026-08-23 ox-alpha L3 result are
+historical promotion baselines that the post-L4 audit rejected after source,
+artifact, route, and evidence changes. Publication is not the only remaining
+gate. The current authority is
+[`FAMILY-CONTRACT-COVERAGE.md`](./FAMILY-CONTRACT-COVERAGE.md) plus the
+[post-L4 checklist](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md).
+
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
 **Historical residual/full-WP goal (closed):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
