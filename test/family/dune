@@ -209,6 +209,20 @@
  (modules test_family_strict_json family_strict_json)
  (libraries ounit2 yojson))
 
+; Strict census-to-production loader for the forty enrolled public routes.
+(executable
+ (name test_l4_public_route_runner)
+ (modules
+  test_l4_public_route_runner
+  l4_public_route_runner
+  family_strict_json)
+ (libraries
+  cabol.common
+ cabol.family_evidence
+  ounit2
+  unix
+  yojson))
+
 ; L4 facts emitter: publication/reproducibility overlay from cell evidence.
 (executable
  (name emit_l4_facts)
