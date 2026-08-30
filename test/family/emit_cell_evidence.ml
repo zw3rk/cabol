@@ -206,7 +206,8 @@ let semantic_variant_for policy stem =
   | "FC00", "port" -> "always-accept"
   | "FC01", "claim" | "FC01", "port" -> "vesting-claim"
   | "FC01", "refund" -> "vesting-refund"
-  | "FC06", "claim" | "FC06", "port" -> "htlc-claim"
+  | "FC06", "port" | "FC06", "dispatch" -> "htlc-hashlock"
+  | "FC06", "claim" -> "htlc-claim"
   | "FC06", "refund" -> "htlc-refund"
   | "FC05", _ -> "vault-claim-cancel"
   | _, stem -> abi_variant_for policy stem

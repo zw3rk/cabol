@@ -4,14 +4,14 @@ This report is generated from the compact census and checker-owned semantic law.
 
 ## Boundary
 
-Declared implementation levels are derived from recorded evidence, not asserted: 12 L0, 28 L2. Every level above L0 requires an independent review entry in `test/family/cell_review.json`; the census cannot raise one on its own.
+Declared implementation levels are derived from recorded evidence, not asserted: 40 L0. Every level above L0 requires an independent review entry in `test/family/cell_review.json`; the census cannot raise one on its own.
 
 ## Inventory
 
 - Shared corpus (canonical family ports + cross-language shared examples): PasCard 15, AdaBasic 15, Karda 15, CardaLog 15. These must be equal; the checker fails on drift.
-- Language showcases (native demos, legitimately unequal): PasCard 45, AdaBasic 16, Karda 7, CardaLog 15.
+- Language showcases (native demos, legitimately unequal): PasCard 45, AdaBasic 17, Karda 7, CardaLog 16.
 - Frontend sources total: 60.
-- CABOL references: 8; Aiken references: 15; total source rows: 151.
+- CABOL references: 8; Aiken references: 15; total source rows: 153.
 - Equality groups: 0; implementations: 40; cells: 32.
 
 ## Semantic kernel
@@ -24,25 +24,21 @@ R5 retired the tabular dialect. The public Karda route — library and CLI — r
 
 ## Declared cells
 
-- 8 implementations at L0: no accepted source review.
-- 4 implementations at L2: semantic outcome mismatch (fc01-claim-accept).
-- 4 implementations at L2: semantic outcome mismatch (fc01-refund-accept).
-- 4 implementations at L2: semantic outcome mismatch (fc02-accept).
-- 4 implementations at L2: semantic outcome mismatch (fc03-accept).
-- 4 implementations at L2: semantic outcome mismatch (fc04-accept).
-- 4 implementations at L2: semantic outcome mismatch (fc07-accept).
-- 3 implementations at L2: abi outcome mismatch (abi-always-accept-malformed-consumed-txinfo-or-scriptinfo-field).
-- 2 implementations at L0: no accepted source review (refund).
-- 1 implementations at L0: no accepted source review (cancel).
-- 1 implementations at L2: semantic outcome mismatch (fc06-claim-accept).
-- 1 implementations at L0: no accepted source review (port).
+- 29 implementations at L0: root mismatch.
+- 11 implementations at L0: no accepted source review.
 
-Machine facts recorded for 51 sources: 51 reach their policy through a route that rejects malformed and semantically invalid input with a located diagnostic, and each carries an artifact digest and 12 vector outcomes checked against the policy the census owns.
+Machine facts recorded for 53 sources: 51 reach their policy through a route that rejects malformed and semantically invalid input with a located diagnostic, and each carries an artifact digest and 12 vector outcomes checked against the policy the census owns.
 
-- FC05/CardaLog/cancel: compiled and measured, but no declared implementation claims it.
-- FC05/CardaLog/claim: compiled and measured, but no declared implementation claims it.
-- FC05/Karda/cancel: compiled and measured, but no declared implementation claims it.
-- FC05/Karda/claim: compiled and measured, but no declared implementation claims it.
-- FC05/PasCard/cancel: compiled and measured, but no declared implementation claims it.
-- FC05/PasCard/claim: compiled and measured, but no declared implementation claims it.
-- FC06/CardaLog/claim: compiled and measured, but no declared implementation claims it.
+- FC05/AdaBasic/cancel: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC05/AdaBasic/claim: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC05/CardaLog/cancel: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC05/CardaLog/claim: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC05/Karda/cancel: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC05/Karda/claim: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC05/PasCard/cancel: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC05/PasCard/claim: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC06/AdaBasic/refund: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC06/CardaLog/claim: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC06/CardaLog/port: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC06/CardaLog/refund: compiled and measured, but is not selected as qualifying implementation evidence.
+- FC06/Karda/refund: compiled and measured, but is not selected as qualifying implementation evidence.

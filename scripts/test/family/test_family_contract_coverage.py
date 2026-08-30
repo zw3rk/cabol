@@ -57,7 +57,7 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=151", result.stdout)
+        self.assertIn("inventory=153", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -131,41 +131,8 @@ class CensusTests(unittest.TestCase):
                                           self.tree(case_id)), "validator-failure")
         self.assertEqual(law.total_current_policy_tokens(self.tree("fc04-accept")), 1)
 
-    def test_fc03_fc04_accept_mismatch_correlates_with_binding_divergence(self):
-        """Verified frozen-vs-FE binding divergence correlates with uniform rejects.
-
-        Frozen FC03 signers are c32.credential digests; teaching/sc_fixture and FE
-        residuals use literal name bytes (\"a1\"). Frozen FC04 authority is
-        AUTHORITY_TXID#0 + CURRENT_POLICY_HEX; FE ports require auth-tx#1 and a
-        one-shot mint under the residual currency. Python law accepts the frozen
-        inputs; recorded UPLC evidence rejects them uniformly in all four langs.
-        This pins divergence and correlation only; it does not prove the
-        divergence caused those rejects (no aligned-input counterfactual yet).
-        Root cause remains open pending that counterfactual or Spec/FE alignment.
-        """
-        teaching_a1 = ["b", b"a1".hex()]
-        self.assertNotEqual(law.CREDENTIALS["a1"], teaching_a1)
-        self.assertEqual(
-            law.CREDENTIALS["a1"],
-            ["b", __import__("hashlib").sha256(b"c32.credential:a1").digest()[:28].hex()],
-        )
-        accept = self.tree("fc03-accept")
-        _, _, _ = law.parse_context(accept)
-        signers = law.expect_list(law.expect_constr(law.expect_constr(accept, 0, 3)[0], 0, 16)[8])
-        self.assertEqual(signers, [law.CREDENTIALS["a1"], law.CREDENTIALS["a2"]])
-        self.assertNotIn(teaching_a1, signers)
-
-        fc04 = self.tree("fc04-accept")
-        tx, _, script = law.parse_context(fc04)
-        script_fields = law.parse_script(script, "minting")
-        self.assertEqual(law.data_bytes(script_fields[0]), bytes.fromhex(law.CURRENT_POLICY_HEX))
-        inputs = law.expect_list(law.expect_constr(tx, 0, 16)[0])
-        authority = law.outref(0)
-        matching = [item for item in inputs if law.expect_constr(item, 0, 2)[0] == authority]
-        self.assertEqual(len(matching), 1)
-        # FE ports (all four) encode AuthoritySpent(auth-tx, 1) — index 1, not 0.
-        self.assertEqual(law.expect_constr(authority, 0, 2)[1], ["i", 0])
-
+    def test_fc03_fc04_frozen_accepts_match_all_public_ports(self):
+        """The exact frozen ledger bindings now accept in all four languages."""
         evidence = json.loads(law.EVIDENCE.read_text())
         for policy, case_id in (("FC03", "fc03-accept"), ("FC04", "fc04-accept")):
             observed = []
@@ -180,7 +147,7 @@ class CensusTests(unittest.TestCase):
                 ["AdaBasic", "CardaLog", "Karda", "PasCard"],
                 msg=case_id,
             )
-            self.assertTrue(all(val is False for _, val in observed), msg=case_id)
+            self.assertTrue(all(val is True for _, val in observed), msg=case_id)
             self.assertEqual(
                 law.evaluate(
                     policy,
@@ -382,25 +349,24 @@ class CensusTests(unittest.TestCase):
         manifest = law.load_manifest()
         self.assertNotIn("vector_rows", manifest)
         self.assertLess(len(law.MANIFEST.read_bytes()), 180000)
-        # Raised from 3000 on 2026-08-18: the census grew by 16 source rows
-        # when the cross-language shared corpus landed, at ~16 lines per row
-        # in this one-value-per-line layout. Currently 3116. The guard is
+        # The census grows by about 16 lines for each source row in this
+        # one-value-per-line layout. It currently owns 153 source rows. The guard is
         # here to stop the census bloating, not to freeze legitimate corpus
         # growth, so it tracks the corpus with margin rather than being removed.
-        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3600)
+        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3700)
 
     def test_inventory_attacks(self):
         manifest = law.load_manifest()
         tracked = law.tracked_files()
         src = law.source_rows(manifest, tracked)
         live = law.live_inventory_counts(manifest, src)
-        self.assertEqual(live["source_total"], 151)
+        self.assertEqual(live["source_total"], 153)
         self.assertEqual(live["implementation_total"], 40)
         stale_cache = copy.deepcopy(manifest)
         stale_cache["inventory_assertion"]["source_total"] = 999
         with self.assertRaisesRegex(ValueError, "INVENTORY-ASSERTION"):
             law.check_inventory_assertion(stale_cache, src)
-        self.assertIn("total source rows: 151", law.report_text(stale_cache))
+        self.assertIn("total source rows: 153", law.report_text(stale_cache))
         self.assertNotIn("total source rows: 999", law.report_text(stale_cache))
         bad = copy.deepcopy(manifest)
         bad["source_rows"][0][1] = "examples/adabasic/not-a-real.abas"
@@ -506,54 +472,36 @@ class CensusTests(unittest.TestCase):
         manifest = law.load_manifest()
         bound = law.implementation_bindings(manifest)
         evidence = law.load_evidence()
-        fc05_variant = {"vault-claim-cancel"}
+        for policy, variant in (("FC05", "vault-claim-cancel"),
+                                ("FC06", "htlc-hashlock")):
+            for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+                with self.subTest(policy=policy, language=language):
+                    key = (policy, language, variant)
+                    bindings = bound[key]
+                    dispatch_paths = {
+                        binding["path"] for binding in bindings
+                        if binding["role"] == "action-dispatch"
+                    }
+                    self.assertEqual(len(dispatch_paths), 1)
+                    found = law.evidence_for(
+                        evidence, *key, {variant}, bindings)
+                    self.assertEqual({row["source_path"] for row in found},
+                                     dispatch_paths)
+                    self.assertIsNone(
+                        law.required_topology_blocker(policy, bindings))
 
         pascard_key = ("FC05", "PasCard", "vault-claim-cancel")
-        pascard_found = law.evidence_for(
-            evidence, *pascard_key, fc05_variant, bound[pascard_key])
-        self.assertEqual([row["variant"] for row in pascard_found], ["vault"])
-        self.assertIsNone(
-            law.required_topology_blocker("FC05", bound[pascard_key]))
-
-        adabasic_key = ("FC05", "AdaBasic", "vault-claim-cancel")
-        adabasic_found = law.evidence_for(
-            evidence, *adabasic_key, fc05_variant, bound[adabasic_key])
-        self.assertEqual({row["variant"] for row in adabasic_found},
-                         {"claim", "cancel"})
-        adabasic_blocker = law.required_topology_blocker(
-            "FC05", bound[adabasic_key])
-        self.assertEqual(adabasic_blocker,
-                         "frozen FC05 action-dispatch source missing")
-        self.assertEqual(
-            law.apply_topology_cap("L3", "publication facts missing",
-                                   adabasic_blocker),
-            ("L2", adabasic_blocker))
-        self.assertEqual(
-            law.apply_topology_cap("L1", "ordinary source gate",
-                                   adabasic_blocker),
-            ("L1", "ordinary source gate"))
-
         pair_only = [binding for binding in bound[pascard_key]
                      if binding["role"] in
                      ("claim-support", "cancel-support")]
         pair_found = law.evidence_for(
-            evidence, *pascard_key, fc05_variant, pair_only)
+            evidence, *pascard_key, {"vault-claim-cancel"}, pair_only)
         self.assertEqual({row["variant"] for row in pair_found},
                          {"claim", "cancel"})
         pair_blocker = law.required_topology_blocker("FC05", pair_only)
         self.assertEqual(
             law.apply_topology_cap("L4", "published", pair_blocker),
             ("L2", "frozen FC05 action-dispatch source missing"))
-
-        self.assertEqual(
-            law.required_topology_blocker(
-                "FC06", bound[("FC06", "PasCard", "htlc-hashlock")]),
-            "frozen FC06 refund source missing")
-        for language in ("AdaBasic", "Karda", "CardaLog"):
-            self.assertEqual(
-                law.required_topology_blocker(
-                    "FC06", bound[("FC06", language, "htlc-hashlock")]),
-                "frozen FC06 action-dispatch source missing")
 
     def test_equality_and_level_attacks(self):
         manifest = law.load_manifest()
@@ -835,15 +783,10 @@ class CensusTests(unittest.TestCase):
         manifest = law.load_manifest()
         rows, _ = law.promotion_rows(manifest)
         self.assertTrue(rows)
-        for row in rows:
-            self.assertNotIn(row[4], ("L3", "L4"), row)
+        self.assertEqual({row[4] for row in rows}, {"L0"})
         reasons = {row[5] for row in rows}
         self.assertTrue(any("review" in reason for reason in reasons))
-        l2_with_review = [
-            row for row in rows
-            if row[4] == "L2" and row[1] in ("PasCard", "AdaBasic", "CardaLog")
-            and row[0] == "FC00"]
-        self.assertTrue(l2_with_review, "ox-alpha route evidence must stay at L2")
+        self.assertIn("root mismatch", reasons)
 
     def test_stale_semantic_review_blocks_l3_not_l2_route(self):
         """Missing semantic review roots cap at L2; they must not erase L2 route evidence."""

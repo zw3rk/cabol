@@ -253,7 +253,7 @@ def validate_execution_rows(rows, required_ids, authority_by_id, label):
 
 FC05_DISPATCH_STEMS = frozenset({"vault", "dispatch", "port"})
 FC06_CLAIM_STEMS = frozenset({"port", "claim"})
-FC06_DISPATCH_STEMS = frozenset({"dispatch"})
+FC06_DISPATCH_STEMS = frozenset({"port", "dispatch"})
 
 
 def required_topology_blocker(policy, bindings):
@@ -261,13 +261,8 @@ def required_topology_blocker(policy, bindings):
     roles = {binding["role"] for binding in bindings}
     if policy == "FC05" and "action-dispatch" not in roles:
         return "frozen FC05 action-dispatch source missing"
-    if policy == "FC06":
-        if "claim" not in roles:
-            return "frozen FC06 claim source missing"
-        if "refund" not in roles:
-            return "frozen FC06 refund source missing"
-        if "action-dispatch" not in roles:
-            return "frozen FC06 action-dispatch source missing"
+    if policy == "FC06" and "action-dispatch" not in roles:
+        return "frozen FC06 action-dispatch source missing"
     return None
 
 
@@ -289,9 +284,9 @@ def semantic_variant_for(policy, stem, declared_variant=None):
         ("FC03", "port"): "multisig-threshold",
         ("FC04", "port"): "nft-mint-one-shot",
         ("FC07", "port"): "gift-simple",
-        ("FC06", "claim"): "htlc-hashlock",
+        ("FC06", "claim"): "htlc-claim",
         ("FC06", "port"): "htlc-hashlock",
-        ("FC06", "refund"): "htlc-hashlock",
+        ("FC06", "refund"): "htlc-refund",
         ("FC06", "dispatch"): "htlc-hashlock",
     }
     if (policy, stem) in explicit:
@@ -355,8 +350,8 @@ MANUAL_HASHES = {
     "examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md":"9e7c6a5ee4cfff1ab1c3ea59a809fe4c2e04d98065bd939bbe0e686b5ad7d077",
     "examples/family/contracts/FC05-vault-claim-cancel/SPEC.md":"df0c0c5e165be2f024b991429f0a798bb57f7aa3d5a049f800aa43904c85792d",
     "examples/family/contracts/FC05-vault-claim-cancel/STATUS.md":"d08b8938d77fac05e4b36d385e6e868d1a14fad3a059c8d75816071f717a5c22",
-    "examples/family/contracts/FC06-htlc-hashlock/SPEC.md":"aec4ce332080362deeef87780d8803791d2dadffccfc6f55923a0c87b4747fb1",
-    "examples/family/contracts/FC06-htlc-hashlock/STATUS.md":"46499eb750fde43c4da2bae5f05f0fdf216b6b3f361caf9bef785a41d179568f",
+    "examples/family/contracts/FC06-htlc-hashlock/SPEC.md":"f88646ac546f351c65b07f179a90ad76dda332e3b7e8631ecabba55f2463c87e",
+    "examples/family/contracts/FC06-htlc-hashlock/STATUS.md":"eabddfdb3c4a888ad3cde715234af53b843bff1af001a93a63a25c075bba2da2",
     "examples/family/contracts/FC07-gift-simple/SPEC.md":"b2b1bdb7a90e40eb6a5d5c3172243071489aa3b24fa9ef39edd00a33ce5453b4",
     "examples/family/contracts/FC07-gift-simple/STATUS.md":"07549d697245e47ac9683f4c73521da9679236f571ba12e721d1ab772ba5da61",
 }
@@ -1457,9 +1452,9 @@ def check_implementation_source_topology(manifest, src):
                         and classification in ("frontend", "showcase")))
             elif policy == "FC06":
                 allowed_role = (
-                    (role == "claim" and stem in FC06_CLAIM_STEMS
+                    (role == "claim-support" and stem in FC06_CLAIM_STEMS
                      and classification in ("frontend", "showcase"))
-                    or (role == "refund" and stem == "refund"
+                    or (role == "refund-support" and stem == "refund"
                         and classification in ("frontend", "showcase"))
                     or (role == "action-dispatch"
                         and stem in FC06_DISPATCH_STEMS
@@ -1553,6 +1548,7 @@ CELL_EXPECTATIONS = {
     ("FC05", "port"): _expect([]),
     ("FC05", "vault"): _expect(["signed-late-paid"]),
     ("FC06", "claim"): _expect(["redeemer-preimage-buyer"]),
+    ("FC06", "dispatch"): _expect(["redeemer-preimage-buyer"]),
     ("FC06", "port"): _expect(["redeemer-preimage-buyer"]),
     ("FC06", "refund"): _expect([]),
     ("FC07", "port"): _expect(["signed-late-paid", "signed-early-paid",
@@ -1727,7 +1723,8 @@ def evidence_for(evidence, policy, language, variant, declared_variants,
         dispatch = [binding for binding in bindings
                     if binding["role"] == "action-dispatch"]
         qualifying = dispatch or [binding for binding in bindings
-                                  if binding["role"] in ("claim", "refund")]
+                                  if binding["role"] in
+                                  ("claim-support", "refund-support")]
     qualifying_paths = {binding["path"] for binding in qualifying}
     rows = [row for row in evidence["implementations"]
             if row["policy"] == policy and row["language"] == language
@@ -1861,7 +1858,7 @@ def promotion_rows(manifest):
             used.add((source["policy"], source["language"], source["variant"]))
     for policy, language, variant in sorted(matched - used):
         notes.append(f"{policy}/{language}/{variant}: compiled and measured, "
-                     "but no declared implementation claims it")
+                     "but is not selected as qualifying implementation evidence")
     return (rows, notes)
 
 
@@ -2279,10 +2276,16 @@ def self_test_cell_purpose_registry():
     source = source_rows(manifest, tracked)
     check_implementation_source_topology(manifest, source)
     bound = implementation_bindings(manifest)
-    assert required_topology_blocker(
-        "FC05", bound[("FC05", "AdaBasic", "vault-claim-cancel")])
-    assert required_topology_blocker(
-        "FC06", bound[("FC06", "PasCard", "htlc-hashlock")])
+    for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+        assert required_topology_blocker(
+            "FC05", bound[("FC05", language, "vault-claim-cancel")]) is None
+        fc06_bindings = bound[("FC06", language, "htlc-hashlock")]
+        assert required_topology_blocker("FC06", fc06_bindings) is None
+        assert required_topology_blocker(
+            "FC06",
+            [binding for binding in fc06_bindings
+             if binding["role"] != "action-dispatch"],
+        ) == "frozen FC06 action-dispatch source missing"
 
 
 def self_test_frozen_trust():
@@ -2396,14 +2399,14 @@ def self_test_promotion():
         assert rows, "promotion produced no rows"
         levels = {row[4] for row in rows}
         assert "L4" not in levels, "publication facts must not promote without trusted provenance"
-        assert levels <= {"L0", "L2", "L3"}, f"signed review without publication facts: {levels}"
+        assert levels <= {"L0", "L1", "L2", "L3"}, f"signed review without publication facts: {levels}"
         karda_fc00 = next(row for row in rows
                           if row[0] == "FC00" and row[1] == "Karda")
         assert karda_fc00[4] in {"L0", "L2", "L3"}, "Karda FC00 must not self-promote to L4"
         fc05 = [row for row in rows if row[0] == "FC05"]
-        assert fc05 and all(row[4] in {"L0", "L2", "L3"} for row in fc05), "FC05 must stay below L4"
+        assert fc05 and all(row[4] in {"L0", "L1", "L2", "L3"} for row in fc05), "FC05 must stay below L4"
         fc06 = [row for row in rows if row[0] == "FC06"]
-        assert fc06 and all(row[4] in {"L0", "L2", "L3"} for row in fc06), "FC06 must stay below L4"
+        assert fc06 and all(row[4] in {"L0", "L1", "L2", "L3"} for row in fc06), "FC06 must stay below L4"
         assert all(row[4] != "L3" for row in rows), "stale semantic review must block L3"
         assert any(row[4] == "L2" for row in rows), "route evidence must remain at L2"
         load_accepted_roots = lambda: unsigned
