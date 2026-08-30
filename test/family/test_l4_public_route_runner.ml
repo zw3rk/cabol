@@ -2,6 +2,7 @@ open OUnit2
 
 module Evidence = Cabol_family_evidence
 module Runner = L4_public_route_runner
+module D1 = Cabol_family_driver.Driver_d1
 
 let rec find_repo_root directory =
   let marker = Filename.concat directory "test/family/family_contract_coverage.json" in
@@ -17,6 +18,26 @@ let coverage_path =
   Filename.concat repo_root "test/family/family_contract_coverage.json"
 
 let read path = In_channel.with_open_bin path In_channel.input_all
+
+let write ?(mode = 0o600) path contents =
+  Out_channel.with_open_bin path (fun channel -> output_string channel contents);
+  Unix.chmod path mode
+
+let rec remove_tree path =
+  match (Unix.lstat path).Unix.st_kind with
+  | Unix.S_DIR ->
+      let names = Sys.readdir path |> Array.to_list in
+      List.iter (fun name -> remove_tree (Filename.concat path name)) names;
+      Unix.rmdir path
+  | _ -> Unix.unlink path
+
+let with_temp action =
+  let marker = Filename.temp_file "cabol-l4-route-runner-" ".tmp" in
+  Sys.remove marker;
+  Unix.mkdir marker 0o700;
+  Fun.protect
+    ~finally:(fun () -> if Sys.file_exists marker then remove_tree marker)
+    (fun () -> action (Unix.realpath marker))
 
 let get_ok = function
   | Ok value -> value
@@ -203,6 +224,140 @@ let test_rejects_ambiguous_entrypoint_and_bad_digest _ =
   assert_error "source-digest" "$.source_rows[source-039].sha256"
     (Runner.load_bytes ~repo_root bad_digest)
 
+let with_fake_path root action =
+  let bin = Filename.concat root "bin" in
+  Unix.mkdir bin 0o700;
+  List.iter
+    (fun name ->
+      write ~mode:0o700 (Filename.concat bin name) "#!/bin/sh\nexit 0\n")
+    [ "pascard"; "adabasic"; "karda"; "cardalog" ];
+  let prior = Option.value ~default:"" (Sys.getenv_opt "PATH") in
+  Unix.putenv "PATH" (bin ^ ":" ^ prior);
+  Fun.protect ~finally:(fun () -> Unix.putenv "PATH" prior) action
+
+let get_d1 = function
+  | Ok value -> value
+  | Error error ->
+      assert_failure (D1.error_code error ^ ": " ^ D1.error_message error)
+
+let staged_plan staged =
+  D1.prepare
+    ~manifest_path:(Runner.Staged.manifest_path staged)
+    ~artifact_parent:(Runner.Staged.artifact_parent staged)
+  |> get_d1
+
+let entry_identity entry =
+  (D1.Entry.route_id entry, D1.Entry.case_id entry,
+   D1.Entry.case_class entry,
+   D1.Entry.route_profile_id entry |> Evidence.Route_profile_id.to_string,
+   D1.Entry.logical_source entry)
+
+let test_stages_exact_eighty_route_d1_plan _ = with_temp @@ fun root ->
+  with_fake_path root @@ fun () ->
+  let workspace = Filename.concat root "generation" in
+  Unix.mkdir workspace 0o700;
+  let loaded = Runner.load_file ~repo_root coverage_path |> get_ok in
+  let staged = Runner.stage_generation ~workspace loaded |> get_ok in
+  let manifest = read (Runner.Staged.manifest_path staged) in
+  assert_bool "manifest is NUL terminated"
+    (String.length manifest > 0 && manifest.[String.length manifest - 1] = '\000');
+  assert_bool "manifest has no line framing" (not (String.contains manifest '\n'));
+  let tokens = String.split_on_char '\000' manifest in
+  assert_equal "cabol.family.driver-manifest" (List.nth tokens 0);
+  assert_equal "1" (List.nth tokens 1);
+  assert_equal "164" (List.nth tokens 2);
+  let plan = staged_plan staged in
+  let entries = D1.Plan.entries plan in
+  assert_equal 80 (List.length entries);
+  let positives =
+    List.filter (fun entry -> D1.Entry.case_class entry = `Positive) entries
+  and invalids =
+    List.filter (fun entry -> D1.Entry.case_class entry = `Invalid) entries
+  in
+  assert_equal 40 (List.length positives);
+  assert_equal 40 (List.length invalids);
+  assert_equal 0
+    (List.filter (fun entry -> D1.Entry.case_class entry = `Negative) entries
+     |> List.length);
+  let by_profile = Hashtbl.create 40 in
+  List.iter
+    (fun entry ->
+      let profile =
+        D1.Entry.route_profile_id entry |> Evidence.Route_profile_id.to_string
+      in
+      Hashtbl.replace by_profile profile
+        (1 + Option.value ~default:0 (Hashtbl.find_opt by_profile profile));
+      let argv = D1.Entry.argv entry |> Array.to_list in
+      match argv with
+      | [ executable; "compile"; "--family-diagnostic"; "--source"; source;
+          "--out"; pretty; "--compact-out"; compact; "--map"; map;
+          "--fingerprint"; fingerprint; "--blueprint"; blueprint ] ->
+          assert_bool "resolved executable is absolute"
+            (not (Filename.is_relative executable));
+          assert_equal (D1.Entry.source_path entry) source;
+          assert_equal
+            [ Evidence.Route_profile_d1.Uplc, pretty;
+              Evidence.Route_profile_d1.Compact_uplc, compact;
+              Evidence.Route_profile_d1.Source_map, map;
+              Evidence.Route_profile_d1.Fingerprint, fingerprint;
+              Evidence.Route_profile_d1.Blueprint, blueprint ]
+            (D1.Entry.outputs entry |> Array.to_list)
+      | _ -> assert_failure ("unexpected argv for " ^ D1.Entry.route_id entry))
+    entries;
+  assert_equal 40 (Hashtbl.length by_profile);
+  Hashtbl.iter (fun _ count -> assert_equal 2 count) by_profile;
+  List.iter
+    (fun invalid ->
+      let profile =
+        D1.Entry.route_profile_id invalid |> Evidence.Route_profile_id.to_string
+      in
+      let positive =
+        List.find
+          (fun entry ->
+            Evidence.Route_profile_id.to_string (D1.Entry.route_profile_id entry)
+            = profile)
+          positives
+      in
+      assert_equal
+        (read (D1.Entry.source_path positive) ^ "\n@@@\n")
+        (read (D1.Entry.source_path invalid)))
+    invalids;
+  (match D1.Plan.revalidate plan with
+   | Ok () -> ()
+   | Error error -> assert_failure (D1.error_message error));
+  (match D1.Plan.release_unstarted plan with
+   | Ok () -> ()
+   | Error error -> assert_failure (D1.error_message error))
+
+let test_generation_layout_is_logically_reproducible _ = with_temp @@ fun root ->
+  with_fake_path root @@ fun () ->
+  let loaded = Runner.load_file ~repo_root coverage_path |> get_ok in
+  let prepare leaf =
+    let workspace = Filename.concat root leaf in
+    Unix.mkdir workspace 0o700;
+    Runner.stage_generation ~workspace loaded |> get_ok |> staged_plan
+  in
+  let first = prepare "generation-a"
+  and second = prepare "generation-b" in
+  assert_equal
+    (List.map entry_identity (D1.Plan.entries first))
+    (List.map entry_identity (D1.Plan.entries second));
+  ignore (D1.Plan.release_unstarted first);
+  ignore (D1.Plan.release_unstarted second)
+
+let test_stage_rejects_unsafe_workspace _ = with_temp @@ fun root ->
+  let loaded = Runner.load_file ~repo_root coverage_path |> get_ok in
+  let wrong_mode = Filename.concat root "wrong-mode" in
+  Unix.mkdir wrong_mode 0o755;
+  assert_error "workspace-mode" "$workspace"
+    (Runner.stage_generation ~workspace:wrong_mode loaded);
+  let nonempty = Filename.concat root "nonempty" in
+  Unix.mkdir nonempty 0o700;
+  write (Filename.concat nonempty "sentinel") "keep";
+  assert_error "workspace-not-empty" "$workspace"
+    (Runner.stage_generation ~workspace:nonempty loaded);
+  assert_equal "keep" (read (Filename.concat nonempty "sentinel"))
+
 let suite =
   "l4-public-route-runner" >::: [
     "exact authoritative matrix" >:: test_loads_exact_authoritative_matrix;
@@ -211,6 +366,9 @@ let suite =
     "route count and duplicate" >:: test_rejects_wrong_route_count_and_duplicate;
     "unknown route and source" >:: test_rejects_unknown_route_and_source;
     "entrypoint and digest" >:: test_rejects_ambiguous_entrypoint_and_bad_digest;
+    "exact eighty-route D1 plan" >:: test_stages_exact_eighty_route_d1_plan;
+    "logical generation identity" >:: test_generation_layout_is_logically_reproducible;
+    "unsafe workspace" >:: test_stage_rejects_unsafe_workspace;
   ]
 
 let () = run_test_tt_main suite

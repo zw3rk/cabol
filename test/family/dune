@@ -229,7 +229,8 @@
   family_strict_json)
  (libraries
   cabol.common
- cabol.family_evidence
+  cabol.family_evidence
+  cabol.family_driver
   ounit2
   unix
   yojson))
