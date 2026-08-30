@@ -936,6 +936,181 @@ let test_fixed_signer_plus_validity_datum _ =
           assert_bool "datum-deadline at Validity_datum REQUIRE (L6C3)"
             (has_named ~stable:"datum-deadline" ~line0:5 ~col0:3)
 
+(* —— Fixed Signer + Validity_datum: source order must survive lowering ——
+   Partitioned lowering wraps deadline outside every signer, so Signer→deadline
+   and deadline→Signer collapse to the same residual. Compositional fold over
+   retained located legs in source order must emit distinct UPLC for the two
+   orders (runtime conjunction alone is not a sufficient check). *)
+
+let fixed_deadline_then_signer_source =
+  {|program FixedDeadlineThenSigner;
+params Context
+purpose spending
+begin
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  require Context.Tx.SignedBy(ben);
+  accept
+end.|}
+
+let test_fixed_signer_deadline_source_order_emitted _ =
+  let arts_signer_first =
+    arts_of ~label:"Signer then Datum.deadline"
+      fixed_signer_datum_deadline_source
+  in
+  let arts_deadline_first =
+    arts_of ~label:"Datum.deadline then Signer" fixed_deadline_then_signer_source
+  in
+  let fx =
+    Fx.Spending
+      {
+        tx_id = "order-ddl";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 1000;
+        lovelace_have = 100;
+        lovelace_need = 0;
+        datum_beneficiary = "c01_beneficiary_pkh";
+      }
+  in
+  let good =
+    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:1000 fx
+  in
+  let bad_signer =
+    Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
+  in
+  let bad_time =
+    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:0 fx
+  in
+  let encode_site text =
+    let buffer = Buffer.create (String.length text * 3) in
+    String.iter
+      (fun c -> Printf.bprintf buffer "x%02x" (Char.code c))
+      text;
+    Buffer.contents buffer
+  in
+  let first_names_index arts ~site_substr =
+    match arts.Arts.source_map_v3 with
+    | None -> assert_failure "order: missing source_map_v3"
+    | Some map_text -> (
+        match Yojson.Safe.from_string map_text with
+        | exception Yojson.Json_error msg ->
+            assert_failure ("order map json: " ^ msg)
+        | json ->
+            let names =
+              match Yojson.Safe.Util.member "names" json with
+              | `List xs ->
+                  List.map
+                    (function
+                      | `String s -> s
+                      | _ -> assert_failure "order: non-string names entry")
+                    xs
+              | _ -> assert_failure "order: missing names array"
+            in
+            let needle = encode_site site_substr in
+            let rec loop i = function
+              | [] -> None
+              | name :: rest ->
+                  if contains name needle then Some i else loop (i + 1) rest
+            and contains hay needle =
+              let n = String.length needle in
+              let len = String.length hay in
+              let rec go i =
+                if i + n > len then false
+                else if String.sub hay i n = needle then true
+                else go (i + 1)
+              in
+              go 0
+            in
+            loop 0 names)
+  in
+  (* Partitioned lowering wraps deadline outside signers, so datum-deadline
+     binders are emitted before teaching.signer even for Signer-then-deadline
+     source. Compositional fold must put the first source leg's site first. *)
+  let signer_idx =
+    first_names_index arts_signer_first ~site_substr:"teaching.signer"
+  in
+  let deadline_idx =
+    first_names_index arts_signer_first ~site_substr:"datum-deadline"
+  in
+  (match (signer_idx, deadline_idx) with
+  | Some s, Some d ->
+      assert_bool
+        (Printf.sprintf
+           "Signer-then-deadline: teaching.signer names idx %d must precede \
+            datum-deadline idx %d"
+           s d)
+        (s < d)
+  | _ ->
+      assert_failure
+        (Printf.sprintf
+           "Signer-then-deadline missing site names (signer=%s deadline=%s)"
+           (match signer_idx with None -> "none" | Some i -> string_of_int i)
+           (match deadline_idx with None -> "none" | Some i -> string_of_int i)));
+  let df_deadline_idx =
+    first_names_index arts_deadline_first ~site_substr:"datum-deadline"
+  in
+  let df_signer_idx =
+    first_names_index arts_deadline_first ~site_substr:"teaching.signer"
+  in
+  (match (df_deadline_idx, df_signer_idx) with
+  | Some d, Some s ->
+      assert_bool
+        (Printf.sprintf
+           "deadline-then-Signer: datum-deadline names idx %d must precede \
+            teaching.signer idx %d"
+           d s)
+        (d < s)
+  | _ -> assert_failure "deadline-then-Signer missing site names");
+  assert_bool
+    "Signer-then-deadline vs deadline-then-Signer must emit distinct UPLC"
+    (arts_signer_first.Arts.uplc_text <> arts_deadline_first.Arts.uplc_text);
+  assert_unit ~label:"signer-first both ok" arts_signer_first good;
+  assert_fail ~label:"signer-first signer load-bearing" arts_signer_first
+    bad_signer;
+  assert_fail ~label:"signer-first deadline load-bearing" arts_signer_first
+    bad_time;
+  assert_unit ~label:"deadline-first both ok" arts_deadline_first good;
+  assert_fail ~label:"deadline-first signer load-bearing" arts_deadline_first
+    bad_signer;
+  assert_fail ~label:"deadline-first deadline load-bearing" arts_deadline_first
+    bad_time
+
+(* —— Fixed Signer + bad Validity_datum: E022 must cite the invalid datum REQUIRE ——
+   datum_refusal_span currently assumes a Signer_datum beneficiary prefix, so
+   fixed Signer + unknown/duplicate Validity_datum can point at the valid signer. *)
+
+let fixed_signer_unknown_validity_source =
+  {|program FixedSignerUnknownValidity;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(Datum.unlock_time);
+  accept
+end.|}
+
+(* L6 unlock_time require: len=62 → columns 3..62 inclusive, exclusive end 63. *)
+let test_fixed_signer_unknown_validity_e022_at_datum _ =
+  assert_exact_unsupported ~label:"fixed Signer + unknown Datum.unlock_time"
+    ~line:6 ~col_start:3 ~col_end:63 fixed_signer_unknown_validity_source
+
+let fixed_signer_duplicate_validity_source =
+  {|program FixedSignerDupValidity;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.|}
+
+(* L7 second deadline require (extra after the accepted pair shape). *)
+let test_fixed_signer_duplicate_validity_e022_at_extra _ =
+  assert_exact_unsupported
+    ~label:"fixed Signer + duplicate Datum.deadline"
+    ~line:7 ~col_start:3 ~col_end:60 fixed_signer_duplicate_validity_source
+
 let test_teaching_source_map_filename_and_uplc _ =
   let dir = Filename.temp_dir "purpose_teach_map_" "" in
   let src_path = Filename.concat dir "TeachMap.pascard" in
@@ -1382,6 +1557,12 @@ let suite =
          >:: test_mixed_legs_preserve_all;
          "fixed Signer + Validity_datum deadline composition"
          >:: test_fixed_signer_plus_validity_datum;
+         "fixed Signer/deadline source order survives lowering"
+         >:: test_fixed_signer_deadline_source_order_emitted;
+         "fixed Signer + unknown Validity_datum E022 at datum REQUIRE"
+         >:: test_fixed_signer_unknown_validity_e022_at_datum;
+         "fixed Signer + duplicate Validity_datum E022 at extra REQUIRE"
+         >:: test_fixed_signer_duplicate_validity_e022_at_extra;
          "datum shortcut keeps both legs"
          >:: test_datum_shortcut_keeps_both_legs;
          "unknown Datum signer field is exact E022"
