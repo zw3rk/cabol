@@ -48,7 +48,7 @@ val signer_guard_id : plan -> string
 val output_maximum : plan -> Z.t option
 val signer_maximum : plan -> Z.t option
 
-val compile : ?output_file:string -> plan -> (compiled, error) result
+val compile : plan -> (compiled, error) result
 val plan : compiled -> plan
 val cps_program : compiled -> Cabol_cps.Cps_ast.program
 val input : compiled -> Cabol_backend.Backend_input.t

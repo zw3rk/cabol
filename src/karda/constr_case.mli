@@ -3,17 +3,22 @@
 
 val owns : Narrowing.split -> bool
 
+val try_compile :
+  path:string ->
+  Narrowing.split ->
+  Cabol_backend.Compile.compile_outcome option
+
 val compile :
   path:string ->
-  ?output_file:string ->
   Narrowing.split ->
   Cabol_backend.Compile.compile_outcome
 
-val try_compile :
+(** Additive: stamp Source Map v3 [file] to [output_file]. *)
+val compile_for_output :
   path:string ->
-  ?output_file:string ->
+  output_file:string ->
   Narrowing.split ->
-  Cabol_backend.Compile.compile_outcome option
+  Cabol_backend.Compile.compile_outcome
 
 val outcome_of_error :
   string -> Typed.error -> Cabol_backend.Compile.compile_outcome

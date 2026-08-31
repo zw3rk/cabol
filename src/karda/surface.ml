@@ -2413,13 +2413,14 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              | None -> assert false)
           else
             (match
-               Array_live.lower_source ~path ~guard_id:"karda-array-live" src
+               Array_live_impl.lower_source ~path ~guard_id:"karda-array-live"
+                 src
              with
              | Ok plan -> (
-                 match Array_live.compile ~output_file plan with
+                 match Array_live_impl.compile ~output_file plan with
                  | Error error -> refuse error
                  | Ok compiled ->
-                     { artifacts = Some (Array_live.artifact compiled);
+                     { artifacts = Some (Array_live_impl.artifact compiled);
                        diagnostics = [] })
              | Error error -> refuse error)
          | `Unsupported ->
@@ -2580,8 +2581,11 @@ let compile_body ?(name = "Karda-surface-residual")
             { Syntax.start_pos = { line = 1; column = 1 };
               end_pos = { line = 1; column = 1 } };
           message = "checked program is not the canonical flagship plan" }
-  | Ok (Some split) when Constr_case.owns split ->
-      Constr_case.compile ~path ?output_file split
+  | Ok (Some split) when Constr_case.owns split -> (
+      match output_file with
+      | Some output_file ->
+          Constr_case.compile_for_output ~path ~output_file split
+      | None -> Constr_case.compile ~path split)
   | Ok (Some split) ->
       Typed_refusal_boundary.with_structured (fun () ->
           Narrowing.compile ~path split)
@@ -2604,14 +2608,14 @@ let compile_body ?(name = "Karda-surface-residual")
 
 let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode ?output_file (src : string) :
+    ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
   match Migration.detect src with
   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
   | None -> (
       try
         compile_body ~name ~path ?fc01_specialization ?fc05_specialization
-          ?residual_mode ?output_file ~route_control:Auto src
+          ?residual_mode ~route_control:Auto src
       with
       | Typed.Refuse error ->
           let legacy =
@@ -2771,7 +2775,7 @@ let empty_assert_hit (src : string) (hit : Migration.hit) : bool =
     error is projected through the legacy Invalid_argument API. *)
 let compile_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
-    ?residual_mode ?output_file (src : string) : Compile.compile_outcome =
+    ?residual_mode (src : string) : Compile.compile_outcome =
   try
     (match Migration.detect src with
      | Some hit when empty_assert_hit src hit -> ()
@@ -2786,7 +2790,7 @@ let compile_located ?(name = "Karda-surface-residual")
         let public_split = narrowing_split_of_impl located_split.split in
         let outcome =
           if Constr_case.owns public_split then
-            Constr_case.compile ~path ?output_file public_split
+            Constr_case.compile ~path public_split
           else Narrowing_impl.compile_from_located ~path located_split
         in
         Narrowing_impl.enrich_be_e011 ~path
@@ -2797,7 +2801,41 @@ let compile_located ?(name = "Karda-surface-residual")
             Script_argument_impl.compile_from_structured ~path structured
         | None ->
             compile_without_header_located ~name ~path ?fc01_specialization
-              ?fc05_specialization ?residual_mode ?output_file src)
+              ?fc05_specialization ?residual_mode src)
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.outcome ~path error
+
+(** Narrow additive public-profile entry: same structured diagnostics as
+    {!compile_located}, with owning Source Map [file] stamped to [output_file]. *)
+let compile_located_for_output ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
+    ?residual_mode ~output_file (src : string) : Compile.compile_outcome =
+  try
+    (match Migration.detect src with
+     | Some hit when empty_assert_hit src hit -> ()
+     | Some hit ->
+         raise_legacy ~code:Migration.code
+           ~span:(sr_span (Migration.error hit).span)
+           ~message:(Migration.message hit) ~origin:Diagnostic.Parser
+           ~legacy:(Migration.located ~path hit)
+     | None -> ());
+    match Narrowing_impl.split_structured src with
+    | Some located_split ->
+        let public_split = narrowing_split_of_impl located_split.split in
+        let outcome =
+          if Constr_case.owns public_split then
+            Constr_case.compile_for_output ~path ~output_file public_split
+          else Narrowing_impl.compile_from_located ~path located_split
+        in
+        Narrowing_impl.enrich_be_e011 ~path
+          ~plutus_span:located_split.plutus_span outcome
+    | None -> (
+        match Script_argument_impl.split_structured src with
+        | Some structured ->
+            Script_argument_impl.compile_from_structured ~path structured
+        | None ->
+            compile_without_header_located ~name ~path ?fc01_specialization
+              ?fc05_specialization ?residual_mode ~output_file src)
   with Structured_refuse.Controlled error ->
     Structured_refuse.outcome ~path error
 

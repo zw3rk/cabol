@@ -689,7 +689,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
   | Ok source ->
       let outcome =
         without_compiler_chatter (fun () ->
-            Surface.compile_located ~path:profile.source
+            Surface.compile_located_for_output ~path:profile.source
               ~output_file:profile.pretty source)
       in
       if Diagnostic.has_error outcome.diagnostics then (

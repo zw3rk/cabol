@@ -801,15 +801,18 @@ let outcome_of_error path (detail : Typed.error) =
   outcome_of_staged_error path
     { detail; origin = Cabol_backend.Diagnostic.Typing }
 
-let compile ~path ?output_file (sp : Narrowing.split) =
+let compile_for_output ~path ~output_file (sp : Narrowing.split) =
   match parse_case_body sp with
   | Error e -> outcome_of_staged_error path e
   | Ok case -> (
       match build_plan ~path sp case with
       | Error e -> outcome_of_staged_error path e
       | Ok plan ->
-          Constr_dispatch.compile_plan ~path ?output_file
+          Constr_dispatch.compile_plan_for_output ~path ~output_file
             ~name:"karda-constr-case" plan)
 
-let try_compile ~path ?output_file (sp : Narrowing.split) =
-  if owns sp then Some (compile ~path ?output_file sp) else None
+let compile ~path (sp : Narrowing.split) =
+  compile_for_output ~path ~output_file:(path ^ ".uplc") sp
+
+let try_compile ~path (sp : Narrowing.split) =
+  if owns sp then Some (compile ~path sp) else None

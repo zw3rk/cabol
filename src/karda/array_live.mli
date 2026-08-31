@@ -12,7 +12,7 @@ val lower_source :
   string ->
   (plan, Typed.error) result
 
-val compile : ?output_file:string -> plan -> (compiled, Typed.error) result
+val compile : plan -> (compiled, Typed.error) result
 
 val array_plan : plan -> Array_ir.plan
 val checked_program : plan -> Typed.checked_program
