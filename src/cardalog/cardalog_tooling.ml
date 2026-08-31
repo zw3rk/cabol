@@ -1658,6 +1658,15 @@ let compile_bounded_auth ~input_file =
   | Ok artifact -> Ok artifact
   | Error failure -> Error (format_compile_failure failure)
 
+let compile_public_structured ~input_file ~output_file:_ =
+  Error
+    {
+      phase = Phase_surface;
+      code = "CLOG-PUBLIC-E-NOT-IMPLEMENTED";
+      span = default_failure_span input_file;
+      message = "the exact CardaLog public compile route is not implemented";
+    }
+
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an
    additional checked-structure validation and never infers or changes that
