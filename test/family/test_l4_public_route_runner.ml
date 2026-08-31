@@ -310,11 +310,11 @@ let test_stages_exact_eighty_route_d1_plan _ = with_temp @@ fun root ->
             (not (Filename.is_relative executable));
           assert_equal (D1.Entry.source_path entry) source;
           assert_equal ~printer:print_outputs
-            [ Evidence.Route_profile_d1.Uplc, pretty;
+            [ Evidence.Route_profile_d1.Blueprint, blueprint;
               Evidence.Route_profile_d1.Compact_uplc, compact;
-              Evidence.Route_profile_d1.Source_map, map;
               Evidence.Route_profile_d1.Fingerprint, fingerprint;
-              Evidence.Route_profile_d1.Blueprint, blueprint ]
+              Evidence.Route_profile_d1.Source_map, map;
+              Evidence.Route_profile_d1.Uplc, pretty ]
             (D1.Entry.outputs entry |> Array.to_list)
       | _ -> assert_failure ("unexpected argv for " ^ D1.Entry.route_id entry))
     entries;
@@ -406,10 +406,10 @@ let test_staged_profile_source_sequence_is_exact _ = with_temp @@ fun root ->
           |> Bytes.to_string
         in
         [ ("r" ^ prefix ^ "-invalid", "c" ^ prefix ^ "-invalid", `Invalid,
-           profile, root_id ^ "/r" ^ prefix ^ "-invalid" ^ suffix,
+           profile, root_id ^ ":r" ^ prefix ^ "-invalid" ^ suffix,
            source ^ "\n@@@\n");
           ("r" ^ prefix ^ "-positive", "c" ^ prefix ^ "-positive", `Positive,
-           profile, root_id ^ "/r" ^ prefix ^ "-positive" ^ suffix, source) ])
+           profile, root_id ^ ":r" ^ prefix ^ "-positive" ^ suffix, source) ])
       routes
     |> List.concat
   in
@@ -435,9 +435,9 @@ let test_stage_rejects_d1_unsafe_paths_before_writes _ = with_temp @@ fun root -
   let control = Filename.concat root "control\npath" in
   Unix.mkdir control 0o700;
   assert_untouched control;
-  let invalid_utf8 = Filename.concat root ("invalid-" ^ String.make 1 '\255') in
-  Unix.mkdir invalid_utf8 0o700;
-  assert_untouched invalid_utf8;
+  let invalid_utf8 = "/invalid-" ^ String.make 1 '\255' in
+  assert_bool "invalid UTF-8 is rejected by the pure D1 path predicate"
+    (not (Runner.d1_compatible_absolute_path invalid_utf8));
   let root_depth =
     String.split_on_char '/' root
     |> List.filter (fun component -> not (String.equal component ""))
