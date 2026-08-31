@@ -53,15 +53,19 @@ let assert_no_artifact ~msg out =
       | [] -> assert_failure (msg ^ ": expected a diagnostic")
       | d :: _ -> d)
 
-let assert_diag ~code ~origin ~line ~col ~filename (d : Diagnostic.t) =
+let assert_diag ~code ~origin ~message ~line ~col ~end_line ~end_col ~filename
+    (d : Diagnostic.t) =
   assert_equal ~msg:"diagnostic code" ~printer:(fun s -> s) code d.code;
   assert_equal ~msg:"diagnostic origin" origin d.origin;
+  assert_equal ~msg:"diagnostic message" ~printer:(fun s -> s) message d.message;
   match d.primary with
   | None -> assert_failure "expected primary location"
   | Some loc ->
       assert_equal ~msg:"filename" ~printer:(fun s -> s) filename loc.filename;
       assert_equal ~msg:"line" ~printer:string_of_int line loc.line_start;
-      assert_equal ~msg:"column" ~printer:string_of_int col loc.col_start
+      assert_equal ~msg:"column" ~printer:string_of_int col loc.col_start;
+      assert_equal ~msg:"end line" ~printer:string_of_int end_line loc.line_end;
+      assert_equal ~msg:"end column" ~printer:string_of_int end_col loc.col_end
 
 let data_i n = U.I (Z.of_int n)
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
@@ -414,8 +418,9 @@ let test_trailing_after_on_colon_refused _ =
     (String.index "on Claim: junk" 'j' + 1);
   let out = compile_source ~path:"on-junk.karda" src in
   let d = assert_no_artifact ~msg:"text after on colon" out in
-  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:10 ~col:11
-    ~filename:"on-junk.karda" d
+  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Parser
+    ~message:"no text is allowed after `on <ConstrName>:`"
+    ~line:10 ~col:11 ~end_line:10 ~end_col:15 ~filename:"on-junk.karda" d
 
 let test_trailing_after_other_refused _ =
   let src =
@@ -442,8 +447,9 @@ extra: 1
   let d = assert_no_artifact ~msg:"content after other:" out in
   (* Absolute layout: `other:` is line 16; first significant trailer `extra: 1`
      is line 17 (not 18 — there is no blank line between them). *)
-  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:17 ~col:1
-    ~filename:"other-trail.karda" d
+  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Parser
+    ~message:"no significant content is allowed after `other: reject \"...\"`"
+    ~line:17 ~col:1 ~end_line:17 ~end_col:9 ~filename:"other-trail.karda" d
 
 let test_blank_comment_padding_preserves_span _ =
   (* Blank + comment inside Claim arm; decoy equality on absolute line 14.
@@ -475,8 +481,10 @@ other: reject "unknown"
   let d = assert_no_artifact ~msg:"unsupported equality with padded spans" out in
   (* Policy: point at the equality expression (`d`beneficiary…`), which begins
      at column 10 after `  decoy: `, not at the binding name (column 3). *)
-  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:14 ~col:10
-    ~filename:"pad-span.karda" d
+  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing
+    ~message:
+      "unsupported equality conjunct in Constr arm (only sha256 preimage = datum digest is lowered)"
+    ~line:14 ~col:10 ~end_line:14 ~end_col:37 ~filename:"pad-span.karda" d
 
 (* ---------- 7. rename arm-local bindings; identical artifact bytes ---------- *)
 
@@ -595,8 +603,10 @@ other: reject "unknown"
 |}
   in
   let out = compile_source ~path:"missing-arm.karda" src in
-  let _ = assert_no_artifact ~msg:"missing Cancel arm" out in
-  ()
+  let d = assert_no_artifact ~msg:"missing Cancel arm" out in
+  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing
+    ~message:"declared Constr `Cancel` has no `on` arm"
+    ~line:5 ~col:1 ~end_line:5 ~end_col:1 ~filename:"missing-arm.karda" d
 
 let test_duplicate_arm_refused _ =
   let src =
@@ -622,8 +632,10 @@ other: reject "unknown"
 |}
   in
   let out = compile_source ~path:"dup-arm.karda" src in
-  let _ = assert_no_artifact ~msg:"duplicate on Claim arm" out in
-  ()
+  let d = assert_no_artifact ~msg:"duplicate on Claim arm" out in
+  assert_diag ~code:"KARD-E2603" ~origin:Diagnostic.Typing
+    ~message:"duplicate `on Claim:` arm"
+    ~line:19 ~col:1 ~end_line:19 ~end_col:1 ~filename:"dup-arm.karda" d
 
 let test_malformed_constr_fields_refused _ =
   let src =
@@ -693,8 +705,9 @@ let test_malformed_arm_expression_located _ =
   in
   let out = compile_source ~path:"arm-parse.karda" src in
   let d = assert_no_artifact ~msg:"malformed arm expression" out in
-  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing ~line:11 ~col:11
-    ~filename:"arm-parse.karda" d
+  assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Parser
+    ~message:"unexpected character"
+    ~line:11 ~col:11 ~end_line:11 ~end_col:14 ~filename:"arm-parse.karda" d
 
 let suite =
   "karda_constr_case_review"

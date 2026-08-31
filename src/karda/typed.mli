@@ -154,6 +154,12 @@ type error = {
   message : string;
 }
 
+exception Refuse of error
+(** Structural owned refusal. Prefer raising this over formatting
+    [string_of_error] into [Invalid_argument]; [Surface.compile_located]
+    consumes it natively and [compile_auto] rewrites it at the legacy
+    boundary. *)
+
 val check_expr :
   ?schema:schema ->
   Syntax.expr Syntax.located ->

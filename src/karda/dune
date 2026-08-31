@@ -6,8 +6,24 @@
  (name cabol_karda)
  (public_name cabol.karda)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel yojson unix)
- (private_modules fc01_cps reference_scalar semantic_specialization typed_schema)
-(modules array_core array_ir array_live audit_plan compatibility migration family_policy fc01 fc01_cps fc01_live fc01_residual fc03_live fc03_residual fc05 fc05_cps fc05_live fc05_residual flagship_envelope hex_literal karda karda_cli_honesty karda_tooling narrowing constr_dispatch constr_case output_mask output_mask_residual reference reference_scalar smoke residual_sc script_argument semantic_specialization surface syntax typed typed_schema))
+ ; Option A (FL-W2 xhigh): Structured_refuse in private typed_schema;
+ ; semantic cores in private narrowing_impl / script_argument_impl /
+ ; family_policy_impl (located recognition sidecar — not installed API).
+ ; Public Narrowing / Script_argument / Family_policy are thin mli-sealed facades.
+ ; Installed .ml is not an API boundary; helpers have no public CMI.
+ (private_modules array_live_impl compile_stage_probe family_policy_impl fc01_cps
+   fc01_live_core fc03_live_core fc03_residual_core fc05_live_core narrowing_impl
+   reference_scalar script_argument_impl semantic_specialization
+   single_route_internal_test typed_refusal_boundary typed_schema)
+ (modules array_core array_ir array_live array_live_impl audit_plan compatibility
+   compile_stage_probe migration family_policy family_policy_impl fc01 fc01_cps
+   fc01_live fc01_live_core fc01_residual fc03_live fc03_live_core fc03_residual
+   fc03_residual_core fc05 fc05_cps fc05_live fc05_live_core fc05_residual
+   flagship_envelope hex_literal karda karda_cli_honesty karda_tooling narrowing
+   narrowing_impl constr_dispatch constr_case output_mask output_mask_residual
+   reference reference_scalar single_route_internal_test smoke residual_sc
+   script_argument script_argument_impl semantic_specialization surface syntax typed
+   typed_refusal_boundary typed_schema))
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable
  (public_name karda)

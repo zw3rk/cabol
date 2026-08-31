@@ -204,10 +204,15 @@ let test_unrepresentable_shapes_are_rejected _ =
       (fun () -> ignore (S.serialize (invalid_program expression)))
   in
   invalid "array literals must be nonempty" (located (S.Array_literal []));
-  invalid "array literal elements must be homogeneous strings or integers"
+  invalid
+    "array literal elements must be homogeneous strings, integers, or names bound to those scalar types"
     (located (S.Array_literal [ string "x"; integer 1 ]));
-  invalid "array literal elements must be homogeneous strings or integers"
-    (located (S.Array_literal [ variable "x" ]));
+  assert_equal "x: [x]"
+    (S.serialize (invalid_program (located (S.Array_literal [ variable "x" ]))));
+  invalid
+    "array literal elements must be homogeneous strings, integers, or names bound to those scalar types"
+    (located
+       (S.Array_literal [ located (S.Projection [ "tx"; "signatories" ]) ]));
   invalid "generic each argument list must be nonempty"
     (located (S.Generic_each (name "f", [])));
   invalid "lookup default must be an integer literal"
