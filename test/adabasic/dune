@@ -149,6 +149,14 @@
    (run %{test}))))
 
 (test
+ (name test_adabasic_installed_api)
+ (modules test_adabasic_installed_api)
+ (libraries ounit2 unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
  (name test_a4h_fc01_cli)
  (modules test_a4h_fc01_cli a4h_fc01_test_paths)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
