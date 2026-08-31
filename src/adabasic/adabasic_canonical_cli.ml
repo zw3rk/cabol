@@ -140,6 +140,18 @@ let check_error_outcome error =
 let typing_error_outcome error =
   static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
 
+let exact_error_outcome ~origin (error : Syntax.error) =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:error.code
+          ~message:(Syntax.error_to_string error)
+          ~primary:(Runtime.builder_span error.span)
+          ~origin ~language_id:"adabasic" ();
+      ];
+  }
+
 let backend_error_outcome message =
   {
     Compile.artifacts = None;
@@ -532,7 +544,7 @@ let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
   && String.equal error.message "CONTRACT requires at least one VALIDATOR"
 
-let compile_source_for_output ~output_file ~filename source =
+let compile_source_for_output_exact ~output_file ~filename source =
   match route_source ~filename source with
   | Legacy_program -> legacy_program_outcome ~filename source
   | Narrowing -> (
@@ -546,12 +558,35 @@ let compile_source_for_output ~output_file ~filename source =
       match Syntax_parser.parse ~filename source with
       | Error error when missing_validator_parse_error error ->
           e2401_outcome ~span:error.span
-      | Error error -> check_error_outcome error
+      | Error error ->
+          exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
       | Ok program -> (
           match Basic_check.check program with
-          | Error error -> typing_error_outcome error
+          | Error error ->
+              exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
           | Ok contract ->
               compile_checked_contract ~output_file ~filename source contract))
+
+let compatibility_check_envelope (outcome : Compile.compile_outcome) =
+  let diagnostics =
+    List.map
+      (fun (diagnostic : Cabol_backend.Diagnostic.t) ->
+        match diagnostic.origin with
+        | Cabol_backend.Diagnostic.Parser | Cabol_backend.Diagnostic.Typing
+          when String.starts_with ~prefix:"ABAS-E" diagnostic.code ->
+            { diagnostic with code = "ABAS-CHECK" }
+        | _ -> diagnostic)
+      outcome.diagnostics
+  in
+  { outcome with diagnostics }
+
+let compile_source_for_output ~output_file ~filename source =
+  let outcome =
+    compile_source_for_output_exact ~output_file ~filename source
+  in
+  match route_source ~filename source with
+  | Canonical -> compatibility_check_envelope outcome
+  | Narrowing | Legacy_program -> outcome
 
 let compile_source ~filename source =
   compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename source

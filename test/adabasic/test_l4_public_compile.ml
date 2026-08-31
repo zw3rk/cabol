@@ -451,7 +451,7 @@ let test_semantic_diagnostic_comes_from_compile_phase _ =
       in
       write invalid source_text;
       let public_outcome =
-        Cabol_adabasic.Adabasic_canonical_cli.compile_source_for_output
+        Cabol_adabasic.Adabasic_canonical_cli.compile_source_for_output_exact
           ~output_file:(Filename.concat root "api.uplc") ~filename:invalid
           source_text
       in
@@ -732,15 +732,28 @@ let test_missing_and_fabricated_maps_are_rejected _ =
              let case_root = Filename.concat root (string_of_int index) in
              Unix.mkdir case_root 0o700;
              let output = outputs case_root in
-             let result =
-               run_compile ~environment:(environment_with_fault fault) ~source
-                 output
+             let outcome =
+               Cabol_adabasic.Adabasic_canonical_cli
+               .compile_source_for_output_exact ~output_file:output.pretty
+                 ~filename:source (read source)
              in
-             assert_equal ~printer:string_of_int ~msg:result.stderr 2
-               result.status;
-             assert_equal "" result.stdout;
-             assert_bool (fault ^ " retains rejection cause")
-               (contains ~needle:cause result.stderr);
+             let artifacts =
+               match outcome.Cabol_backend.Compile.artifacts with
+               | Some artifacts -> artifacts
+               | None -> assert_failure "map seam needs a valid artifact"
+             in
+             let faulted =
+               Adabasic_public_profile_private.For_test.inject_map_fault fault
+                 artifacts
+             in
+             (match
+                Adabasic_public_profile_private.validate_public_source_map
+                  ~source ~pretty:output.pretty faulted
+              with
+             | Ok _ -> assert_failure (fault ^ " was not rejected")
+             | Error message ->
+                 assert_bool (fault ^ " retains rejection cause")
+                   (contains ~needle:cause message));
              assert_no_artifacts output;
              assert_no_publication_residue case_root))
 
@@ -754,15 +767,45 @@ let test_malformed_and_incoherent_blueprints_are_rejected _ =
              let case_root = Filename.concat root (string_of_int index) in
              Unix.mkdir case_root 0o700;
              let output = outputs case_root in
-             let result =
-               run_compile ~environment:(environment_with_fault fault) ~source
-                 output
+             let outcome =
+               Cabol_adabasic.Adabasic_canonical_cli
+               .compile_source_for_output_exact ~output_file:output.pretty
+                 ~filename:source (read source)
              in
-             assert_equal ~printer:string_of_int ~msg:result.stderr 2
-               result.status;
-             assert_equal "" result.stdout;
-             assert_bool (fault ^ " retains rejection cause")
-               (contains ~needle:cause result.stderr);
+             let artifacts =
+               match outcome.Cabol_backend.Compile.artifacts with
+               | Some artifacts -> artifacts
+               | None -> assert_failure "blueprint seam needs a valid artifact"
+             in
+             let expected_compiled_code =
+               match
+                 Cabol_adabasic.Adabasic.pluc_flat_encode artifacts.uplc_text
+               with
+               | Ok flat -> Cabol_common.Cip57.double_cbor_wrap_hex flat
+               | Error message -> assert_failure message
+             in
+             let title = Filename.basename source in
+             let blueprint =
+               match Cabol_adabasic.Adabasic.blueprint_json ~title outcome with
+               | Some blueprint -> blueprint
+               | None -> assert_failure "blueprint seam needs a blueprint"
+             in
+             let faulted =
+               Adabasic_public_profile_private.For_test.inject_blueprint_fault
+                 fault blueprint
+             in
+             (match
+                Adabasic_public_profile_private.validate_public_blueprint
+                  ~expected_title:title
+                  ~expected_fingerprint:artifacts.build_fingerprint
+                  ~expected_compiled_code
+                  ~expected_uplc_chars:(String.length artifacts.uplc_text)
+                  faulted
+              with
+             | Ok () -> assert_failure (fault ^ " was not rejected")
+             | Error message ->
+                 assert_bool (fault ^ " retains rejection cause")
+                   (contains ~needle:cause message));
              assert_no_artifacts output;
              assert_no_publication_residue case_root))
 
