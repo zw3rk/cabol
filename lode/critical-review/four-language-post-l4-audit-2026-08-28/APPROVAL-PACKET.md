@@ -2,6 +2,13 @@
 
 **Prepared:** 2026-08-31
 
+**Decision recorded:** 2026-08-31. The user approved every concrete ID in
+the recommended decision set: `AB-01`--`AB-04`, `PC-01`--`PC-02`,
+`CL-01`--`CL-03`, `KD-01`--`KD-05`, `EV-01`, `D1-01`--`D1-03`, `R1-01`,
+`CV3-01`, and `SM-01`. `CV3-02` was not part of that decision because its
+complete generated old/new delta does not exist yet. It still requires the
+specified candidate and a decision on that exact delta.
+
 **Controller baseline at latest reconciliation:** `467626709`
 
 **Scope:** only the exact test expectations, generated map candidates,
