@@ -18,5 +18,5 @@
 (executable
  (public_name adabasic)
  (name adabasic_main)
- (libraries cabol.adabasic cabol.backend cabol.kernel)
+ (libraries cabol.adabasic cabol.backend cabol.kernel yojson)
  (modules adabasic_main adabasic_contract_cli))

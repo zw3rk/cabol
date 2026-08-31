@@ -45,6 +45,7 @@ let usage () =
   List.iter prerr_endline
     [ "Usage:";
       "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual]";
+      "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT";
       "  adabasic contract compile FILE.abas --validator Claim --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc [--emit-flat]";
       "  adabasic contract check FILE.abas --validator VALIDATOR [policy flags]";
       "  adabasic contract eval FILE.abas --validator VALIDATOR [policy flags] [live-context flags]";
@@ -412,6 +413,105 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
                           0))
             end
 
+type public_compile_profile = {
+  source : string;
+  pretty : string;
+  compact : string;
+  source_map : string;
+  fingerprint : string;
+  blueprint : string;
+}
+
+let blueprint_is_real blueprint =
+  try
+    match Yojson.Safe.from_string blueprint with
+    | `Assoc fields ->
+        List.assoc_opt "adabasicStub" fields = Some (`Bool false)
+        && (match List.assoc_opt "validators" fields with
+           | Some (`List [ `Assoc validator ]) -> (
+               match List.assoc_opt "compiledCode" validator with
+               | Some (`String compiled) -> compiled <> ""
+               | _ -> false)
+           | _ -> false)
+    | _ -> false
+  with Yojson.Json_error _ -> false
+
+let emit_public_syntax_diagnostic (error : Syntax.error) =
+  let primary : Diagnostic.loc =
+    { filename = error.span.start.filename;
+      line_start = error.span.start.line;
+      line_end = error.span.stop.line;
+      col_start = error.span.start.column;
+      col_end = error.span.stop.column }
+  in
+  emit_machine_diagnostic
+    [ Diagnostic.error ~code:error.code ~message:error.message ~primary
+        ~origin:Diagnostic.Parser ~language_id:"adabasic" () ]
+
+(** Compile the exact installed family profile and publish its five outputs as
+    one transaction.  Compilation, compact/map/blueprint validation, and
+    destination preflight all finish before the first destination changes. *)
+let cmd_compile_public_profile (profile : public_compile_profile) =
+  match read_file profile.source with
+  | Error message ->
+      prerr_endline message;
+      2
+  | Ok source -> (
+      match Adabasic_canonical_cli.check_source ~filename:profile.source source with
+      | Error error ->
+          emit_public_syntax_diagnostic error;
+          2
+      | Ok _ ->
+      let outcome =
+        Adabasic_canonical_cli.compile_source_for_output
+          ~output_file:profile.pretty ~filename:profile.source source
+      in
+      if Diagnostic.has_error outcome.diagnostics then (
+        emit_machine_diagnostic outcome.diagnostics;
+        2)
+      else
+        match outcome.artifacts with
+        | None ->
+            prerr_endline
+              "adabasic: public compile produced no artifacts without Error diagnostics";
+            2
+        | Some artifacts -> (
+            match
+              ( artifacts.uplc_compact_text,
+                artifacts.source_map_v3,
+                Adabasic.blueprint_json
+                  ~title:(Filename.basename profile.source) outcome )
+            with
+            | None, _, _ ->
+                prerr_endline
+                  "adabasic: public compile produced no compact UPLC";
+                2
+            | _, None, _ ->
+                prerr_endline "adabasic: public compile produced no source map";
+                2
+            | _, _, None ->
+                prerr_endline "adabasic: public compile produced no blueprint";
+                2
+            | Some compact, Some source_map, Some blueprint ->
+                if not (blueprint_is_real blueprint) then (
+                  prerr_endline
+                    "adabasic: public compile requires a non-stub CIP-57 blueprint";
+                  2)
+                else
+                  match
+                    Adabasic_contract_install.install
+                      [ pending_text ~path:profile.pretty artifacts.uplc_text;
+                        pending_text ~path:profile.compact compact;
+                        pending_text ~path:profile.source_map source_map;
+                        pending_text ~path:profile.fingerprint
+                          artifacts.build_fingerprint;
+                        pending_text ~path:profile.blueprint blueprint ]
+                  with
+                  | Ok () -> 0
+                  | Error message ->
+                      prerr_endline message;
+                      2))
+
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit).
 
     2026-08-28: canonical CONTRACT sources are checked STATICALLY
@@ -644,6 +744,92 @@ let parse_compile_args (args : string list) :
   in
   loop None None false false Mode_any false args
 
+let parse_public_compile_args (args : string list) :
+    (public_compile_profile, string) result =
+  let duplicate flag = Error ("adabasic compile: duplicate " ^ flag) in
+  let missing flag =
+    Error ("adabasic compile: " ^ flag ^ " requires an argument")
+  in
+  let rec loop source pretty compact source_map fingerprint blueprint
+      family_diagnostic = function
+    | [] -> (
+        match
+          ( source,
+            pretty,
+            compact,
+            source_map,
+            fingerprint,
+            blueprint,
+            family_diagnostic )
+        with
+        | Some source, Some pretty, Some compact, Some source_map,
+          Some fingerprint, Some blueprint, true ->
+            Ok { source; pretty; compact; source_map; fingerprint; blueprint }
+        | _, _, _, _, _, _, false ->
+            Error
+              "adabasic compile: public profile requires --family-diagnostic"
+        | None, _, _, _, _, _, _ ->
+            Error "adabasic compile: missing --source"
+        | _, None, _, _, _, _, _ -> Error "adabasic compile: missing --out"
+        | _, _, None, _, _, _, _ ->
+            Error "adabasic compile: missing --compact-out"
+        | _, _, _, None, _, _, _ -> Error "adabasic compile: missing --map"
+        | _, _, _, _, None, _, _ ->
+            Error "adabasic compile: missing --fingerprint"
+        | _, _, _, _, _, None, _ ->
+            Error "adabasic compile: missing --blueprint")
+    | "--family-diagnostic" :: rest ->
+        if family_diagnostic then duplicate "--family-diagnostic"
+        else
+          loop source pretty compact source_map fingerprint blueprint true rest
+    | "--source" :: [] -> missing "--source"
+    | "--source" :: value :: rest ->
+        if source <> None then duplicate "--source"
+        else
+          loop (Some value) pretty compact source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--out" :: [] -> missing "--out"
+    | "--out" :: value :: rest ->
+        if pretty <> None then duplicate "--out"
+        else
+          loop source (Some value) compact source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--compact-out" :: [] -> missing "--compact-out"
+    | "--compact-out" :: value :: rest ->
+        if compact <> None then duplicate "--compact-out"
+        else
+          loop source pretty (Some value) source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--map" :: [] -> missing "--map"
+    | "--map" :: value :: rest ->
+        if source_map <> None then duplicate "--map"
+        else
+          loop source pretty compact (Some value) fingerprint blueprint
+            family_diagnostic rest
+    | "--fingerprint" :: [] -> missing "--fingerprint"
+    | "--fingerprint" :: value :: rest ->
+        if fingerprint <> None then duplicate "--fingerprint"
+        else
+          loop source pretty compact source_map (Some value) blueprint
+            family_diagnostic rest
+    | "--blueprint" :: [] -> missing "--blueprint"
+    | "--blueprint" :: value :: rest ->
+        if blueprint <> None then duplicate "--blueprint"
+        else
+          loop source pretty compact source_map fingerprint (Some value)
+            family_diagnostic rest
+    | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
+        Error
+          (Printf.sprintf
+             "adabasic compile: unknown public-profile flag %S" flag)
+    | argument :: _ ->
+        Error
+          (Printf.sprintf
+             "adabasic compile: unexpected public-profile argument %S"
+             argument)
+  in
+  loop None None None None None None false args
+
 let run_legacy_compile ~command args =
   match parse_compile_args args with
   | Error msg ->
@@ -711,7 +897,14 @@ let main () =
   | _ :: "program" :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "program" :: "compile" :: rest ->
       run_legacy_compile ~command:"program compile" rest
-  | _ :: "compile" :: rest -> run_legacy_compile ~command:"compile" rest
+  | _ :: "compile" :: rest ->
+      if List.mem "--source" rest then
+        (match parse_public_compile_args rest with
+        | Error message ->
+            prerr_endline message;
+            2
+        | Ok profile -> cmd_compile_public_profile profile)
+      else run_legacy_compile ~command:"compile" rest
   | _ :: "compile-contract" :: rest -> Adabasic_contract_cli.run rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);
