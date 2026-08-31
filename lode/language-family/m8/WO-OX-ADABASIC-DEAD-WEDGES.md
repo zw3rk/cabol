@@ -1,10 +1,10 @@
 # WORK ORDER — OX-B07 / OX-F03 AdaBasic dead teaching wedges
 
-**Lane:** AdaBasic  
-**Fresh worktree:** `/Users/angerman/Projects/zw3rk/cabol-adabasic-dead-wedges-r2`  
-**Branch:** `family/adabasic-dead-wedges-r2`  
-**Base:** controller `master` at dispatch time  
-**ACL (write only):** `src/adabasic`, `test/adabasic`, `examples/adabasic`  
+**Lane:** AdaBasic
+**Fresh worktree:** `/Users/angerman/Projects/zw3rk/cabol-adabasic-dead-wedges-r2`
+**Branch:** `family/adabasic-dead-wedges-r2`
+**Base:** controller `master` at dispatch time
+**ACL (write only):** `src/adabasic`, `test/adabasic`, `examples/adabasic`
 **Decision authority:** `lode/language-family/SURFACE-RETIREMENT-POLICY.md`
 D-A, approved 2026-08-27
 
