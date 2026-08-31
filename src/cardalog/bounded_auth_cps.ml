@@ -38,14 +38,14 @@ let site stable_name span : Fragment.site = { stable_name; loc = source_loc span
 
 let fragment_error plan label (error : Fragment.error) =
   Error
-    {
-      Plan.phase = Plan.Bounded_auth;
-      code = "CLOG-LC2-E-CPS";
-      span = plan.Plan.spans.finish;
-      message =
-        Printf.sprintf "%s: %s: %s" label (Fragment.error_code error)
-          (Fragment.error_message error);
-    }
+    ({
+       code = "CLOG-LC2-E-CPS";
+       span = plan.Plan.spans.finish;
+       message =
+         Printf.sprintf "%s: %s: %s" label (Fragment.error_code error)
+           (Fragment.error_message error);
+     }
+      : Plan.error)
 
 let build_lowered plan =
   (* The decoded context is owned by [with_decoded_context]; keeping this
@@ -125,12 +125,13 @@ let compile plan =
         | None -> "backend produced no artifact"
       in
       Error
-        {
-          Plan.phase = Plan.Bounded_auth;
-          code = "CLOG-LC2-E-BACKEND";
-          span = plan.spans.finish;
-          message = "shared backend rejected bounded-auth residual: " ^ message;
-        }
+        ({
+           code = "CLOG-LC2-E-BACKEND";
+           span = plan.spans.finish;
+           message =
+             "shared backend rejected bounded-auth residual: " ^ message;
+         }
+          : Plan.error)
   | Some artifact ->
       (match artifact.uplc_compact_text, artifact.source_map_v3 with
        | Some compact, Some source_map ->
@@ -144,20 +145,20 @@ let compile plan =
            Ok { plan; outcome; artifacts; metrics; program; source_map_locs = locs }
        | None, _ ->
            Error
-             {
-               Plan.phase = Plan.Bounded_auth;
-               code = "CLOG-LC2-E-BACKEND";
-               span = plan.spans.finish;
-               message = "shared backend produced no compact UPLC";
-             }
+             ({
+                code = "CLOG-LC2-E-BACKEND";
+                span = plan.spans.finish;
+                message = "shared backend produced no compact UPLC";
+              }
+               : Plan.error)
        | _, None ->
            Error
-             {
-               Plan.phase = Plan.Bounded_auth;
-               code = "CLOG-LC2-E-BACKEND";
-               span = plan.spans.finish;
-               message = "shared backend produced no source map";
-             })
+             ({
+                code = "CLOG-LC2-E-BACKEND";
+                span = plan.spans.finish;
+                message = "shared backend produced no source map";
+              }
+               : Plan.error))
 
 let compile_plan = compile
 let evaluate compiled data =

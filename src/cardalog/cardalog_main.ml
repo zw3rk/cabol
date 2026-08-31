@@ -48,21 +48,201 @@ let default_uplc_path (src : string) : string =
   in
   base ^ ".uplc"
 
-let write_text ~path text =
-  let oc = open_out path in
-  Fun.protect
-    ~finally:(fun () -> close_out_noerr oc)
-    (fun () ->
-      output_string oc text;
-      if text = "" || text.[String.length text - 1] <> '\n' then
-        output_char oc '\n')
+let newline_terminated text =
+  if text = "" || text.[String.length text - 1] <> '\n' then text ^ "\n"
+  else text
 
-let write_uplc ~path_opt text =
-  match path_opt with
-  | None ->
-      print_string text;
-      if text = "" || text.[String.length text - 1] <> '\n' then print_newline ()
-  | Some path -> write_text ~path text
+type pending_output = { path : string; contents : bytes }
+
+type staged_output = {
+  destination : string;
+  stage : string;
+  backup : string option;
+}
+
+let remove_noerr path = try Sys.remove path with _ -> ()
+
+let exception_message = function
+  | Sys_error message -> message
+  | Unix.Unix_error (error, function_name, path) ->
+      Printf.sprintf "%s(%s): %s" function_name path
+        (Unix.error_message error)
+  | exn -> Printexc.to_string exn
+
+let destination_state path =
+  let directory = Filename.dirname path in
+  let writable_parent () =
+    try
+      Unix.access directory [ Unix.W_OK ];
+      Ok ()
+    with Unix.Unix_error (error, function_name, accessed_path) ->
+      Error
+        (Printf.sprintf "%s(%s): %s" function_name accessed_path
+           (Unix.error_message error))
+  in
+  try
+    match (Unix.lstat path).Unix.st_kind with
+    | Unix.S_REG -> Result.map (fun () -> true) (writable_parent ())
+    | _ -> Error (Printf.sprintf "destination is not a regular file: %s" path)
+  with
+  | Unix.Unix_error (Unix.ENOENT, _, _) ->
+      Result.map (fun () -> false) (writable_parent ())
+  | Unix.Unix_error (error, function_name, accessed_path) ->
+      Error
+        (Printf.sprintf "%s(%s): %s" function_name accessed_path
+           (Unix.error_message error))
+
+let write_bytes path contents =
+  let output = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr output)
+    (fun () ->
+      output_bytes output contents;
+      flush output)
+
+let copy_file source destination =
+  let input_channel = open_in_bin source in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr input_channel)
+    (fun () ->
+      let output_channel = open_out_bin destination in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr output_channel)
+        (fun () ->
+          let buffer = Bytes.create 65536 in
+          let rec loop () =
+            let count = input input_channel buffer 0 (Bytes.length buffer) in
+            if count > 0 then (
+              output output_channel buffer 0 count;
+              loop ())
+          in
+          loop ();
+          flush output_channel))
+
+let temporary_path path kind =
+  Filename.temp_file ~temp_dir:(Filename.dirname path)
+    (Filename.basename path ^ ".cardalog-" ^ kind ^ "-") ".tmp"
+
+(** Stage every output before replacing any destination. If a later rename
+    fails, restore every pre-existing destination from its same-directory
+    backup and remove each newly-created destination. *)
+let publish_outputs_atomically (files : pending_output list) =
+  let rec preflight acc = function
+    | [] -> Ok (List.rev acc)
+    | file :: rest -> (
+        match destination_state file.path with
+        | Error _ as error -> error
+        | Ok existed -> preflight ((file, existed) :: acc) rest)
+  in
+  match preflight [] files with
+  | Error _ as error -> error
+  | Ok states ->
+      let temporary_paths = ref [] in
+      let staged = ref [] in
+      let cleanup ~keep =
+        List.iter
+          (fun path -> if not (List.mem path keep) then remove_noerr path)
+          !temporary_paths
+      in
+      (try
+         List.iter
+           (fun (file, existed) ->
+             let stage = temporary_path file.path "stage" in
+             temporary_paths := stage :: !temporary_paths;
+             write_bytes stage file.contents;
+             let backup =
+               if existed then (
+                 let backup = temporary_path file.path "backup" in
+                 temporary_paths := backup :: !temporary_paths;
+                 copy_file file.path backup;
+                 Some backup)
+               else None
+             in
+             staged := { destination = file.path; stage; backup } :: !staged)
+           states;
+         let ordered = List.rev !staged in
+         let installed = ref [] in
+         (try
+            List.iter
+              (fun file ->
+                Unix.rename file.stage file.destination;
+                installed := file.destination :: !installed)
+              ordered;
+            cleanup ~keep:[];
+            Ok ()
+          with install_error ->
+            List.iter remove_noerr !installed;
+            let restore_failures = ref [] in
+            let retained_backups = ref [] in
+            List.iter
+              (fun file ->
+                match file.backup with
+                | None -> ()
+                | Some backup ->
+                    (try Unix.rename backup file.destination
+                     with restore_error ->
+                       retained_backups := backup :: !retained_backups;
+                       restore_failures :=
+                         (file.destination, backup, exception_message restore_error)
+                         :: !restore_failures))
+              ordered;
+            cleanup ~keep:!retained_backups;
+            let install_message = exception_message install_error in
+            (match List.rev !restore_failures with
+             | [] -> Error install_message
+             | failures ->
+                 let details =
+                   List.map
+                     (fun (destination, backup, message) ->
+                       Printf.sprintf
+                         "restore of %s from retained backup %s failed: %s"
+                         destination backup message)
+                     failures
+                 in
+                 Error
+                   (Printf.sprintf "%s; rollback incomplete: %s" install_message
+                      (String.concat "; " details))))
+       with stage_error ->
+         cleanup ~keep:[];
+         Error (exception_message stage_error))
+
+let publish_compile_artifact ~uplc_path ~source_map artifact =
+  let files =
+    { path = uplc_path;
+      contents = Bytes.of_string (newline_terminated artifact.Cardalog_tooling.uplc_text) }
+    ::
+    if source_map then
+      [
+        { path = uplc_path ^ ".map";
+          contents =
+            Bytes.of_string
+              (newline_terminated artifact.Cardalog_tooling.source_map) };
+      ]
+    else []
+  in
+  publish_outputs_atomically files
+
+let emit_compile_artifact ~uplc_path_opt ~source_map artifact =
+  let published =
+    match uplc_path_opt with
+    | None ->
+        print_string artifact.Cardalog_tooling.uplc_text;
+        if artifact.uplc_text = ""
+           || artifact.uplc_text.[String.length artifact.uplc_text - 1] <> '\n'
+        then print_newline ();
+        Ok ()
+    | Some uplc_path -> publish_compile_artifact ~uplc_path ~source_map artifact
+  in
+  match published with
+  | Error message ->
+      prerr_endline
+        ("cardalog compile: cannot publish artifacts atomically: " ^ message);
+      1
+  | Ok () ->
+      Printf.printf "stamp=%s ok\n"
+        (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+           artifact.Cardalog_tooling.residual_mode);
+      0
 
 let print_cli_text text =
   print_string text;
@@ -93,20 +273,7 @@ let cmd_compile_flagship (path : string) (out_opt : string option)
         | None when source_map -> Some (default_uplc_path path)
         | None -> None
       in
-      write_uplc ~path_opt:uplc_path artifact.uplc_text;
-      Printf.printf "stamp=%s ok\n"
-        (Cabol_backend.Backend_artifacts.cli_stamp_of_option
-           artifact.residual_mode);
-      if source_map then
-        match uplc_path with
-        | None ->
-            prerr_endline
-              "cardalog compile: --source-map requires a file output (-o or default .uplc path)";
-            1
-        | Some uplc ->
-            write_text ~path:(uplc ^ ".map") artifact.source_map;
-            0
-      else 0
+      emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map artifact
 
 let cmd_compile_native (path : string) (out_opt : string option)
     ~(source_map : bool) ~family_diagnostic : int =
@@ -121,19 +288,7 @@ let cmd_compile_native (path : string) (out_opt : string option)
         | None when source_map -> Some (default_uplc_path path)
         | None -> None
       in
-      write_uplc ~path_opt:uplc_path artifact.uplc_text;
-      Printf.printf "stamp=%s ok\n"
-        (Cabol_backend.Backend_artifacts.cli_stamp_of_option artifact.residual_mode);
-      if source_map then
-        match uplc_path with
-        | None ->
-            prerr_endline
-              "cardalog compile: --source-map requires a file output (-o or default .uplc path)";
-            1
-        | Some uplc ->
-            write_text ~path:(uplc ^ ".map") artifact.source_map;
-            0
-      else 0
+      emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map artifact
 
 type tooling_cli_options = {
   input_file : string;

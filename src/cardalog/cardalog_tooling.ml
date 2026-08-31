@@ -984,9 +984,18 @@ let phase_of_plan = function
   | Bounded_auth_plan.Specialization -> Phase_specialization
   | Bounded_auth_plan.Bounded_auth -> Phase_bounded_auth
 
-let failure_of_plan_error (error : Bounded_auth_plan.error) =
+let failure_of_structured_error (error : Bounded_auth_plan.structured_error) =
   {
     phase = phase_of_plan error.phase;
+    code = error.code;
+    span = error.span;
+    message = error.message;
+  }
+
+(** CPS / public three-field plan errors carry no phase; treat as bounded-auth. *)
+let failure_of_plan_error (error : Bounded_auth_plan.error) =
+  {
+    phase = Phase_bounded_auth;
     code = error.code;
     span = error.span;
     message = error.message;
@@ -1138,8 +1147,8 @@ let prepare_bounded_auth_structured ~input_file =
       match Syntax.parse ~filename:input_file source with
       | Error parse_error ->
           (* Mirror Bounded_auth_plan.parse_error_result without double work. *)
-          (match Bounded_auth_plan.build ~filename:input_file source with
-           | Error error -> Error (failure_of_plan_error error)
+          (match Bounded_auth_plan.build_structured ~filename:input_file source with
+           | Error error -> Error (failure_of_structured_error error)
            | Ok _ ->
                (* build should not succeed if parse failed; keep parse envelope. *)
                Error
@@ -1151,8 +1160,8 @@ let prepare_bounded_auth_structured ~input_file =
                  })
       | Ok syntax -> (
           let formatted_source = Syntax.pretty syntax in
-          match Bounded_auth_plan.build ~filename:input_file source with
-          | Error error -> Error (failure_of_plan_error error)
+          match Bounded_auth_plan.build_structured ~filename:input_file source with
+          | Error error -> Error (failure_of_structured_error error)
           | Ok candidate -> (
               match Bounded_auth_cps.compile candidate with
               | Error error -> Error (failure_of_plan_error error)
