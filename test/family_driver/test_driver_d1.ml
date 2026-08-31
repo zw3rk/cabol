@@ -222,7 +222,7 @@ let test_argument_ordinals _ = with_temp @@ fun root ->
         (Array.to_list argv);
       ignore (Driver.release_unstarted plan)
 
-let test_public_empty_registry _ = with_temp @@ fun root ->
+let test_public_production_registry_unknown_profile _ = with_temp @@ fun root ->
   let fixture = fixture root in
   write (Filename.concat fixture.discover "ok.pascard") "program";
   let records =
@@ -230,12 +230,12 @@ let test_public_empty_registry _ = with_temp @@ fun root ->
       case "c1" "positive" "sources" "ok.pascard";
       route "r1" "c1" "test.compile" ] in
   write fixture.manifest_path (manifest records);
-  assert_equal 0 (Cabol_family_evidence.Route_authority.count ());
+  assert_equal 40 (Cabol_family_evidence.Route_authority.count ());
   let before = Sys.readdir fixture.artifacts |> Array.to_list in
   let result = Cabol_family_driver.Driver_d1.prepare
       ~manifest_path:fixture.manifest_path ~artifact_parent:fixture.artifacts in
   (match result with
-   | Ok _ -> assert_failure "empty production authority accepted a route"
+   | Ok _ -> assert_failure "production authority accepted an unknown route"
    | Error value ->
        assert_equal ~printer:Fun.id "unknown-accepted-profile"
          (Cabol_family_driver.Driver_d1.error_code value);
@@ -1059,7 +1059,8 @@ let suite =
     "release refuses content" >:: test_release_refuses_content;
     "native file binding" >:: test_native_file_binding;
     "argument ordinals" >:: test_argument_ordinals;
-    "public empty registry" >:: test_public_empty_registry;
+    "public production registry rejects unknown profile"
+    >:: test_public_production_registry_unknown_profile;
     "manifest lexical errors" >:: test_manifest_lexical_errors;
     "manifest encoding bounds" >:: test_manifest_encoding_bounds;
     "manifest structure errors" >:: test_manifest_structure_errors;

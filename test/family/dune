@@ -70,7 +70,7 @@
   ounit2
   unix))
 
-; R1-A0 strict typed receipt identity and empty authority boundary.
+; R1-A0 strict typed receipt identity and production authority boundary.
 (test
  (name test_receipt_r1)
  (libraries cabol.family_evidence ounit2)
