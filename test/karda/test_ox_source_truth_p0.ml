@@ -291,6 +291,85 @@ let test_fc05_datum_controls_claim_and_cancel _ =
     (accepts arts cancel_ignores_claim_fields);
   assert_bool "unknown action rejects" (rejects arts unknown_action)
 
+(* OX-A02 / WO-OX-KARDA-SOURCE-TRUTH-P0: Cancel needs the same four-field Just
+   datum envelope as Claim. The controller native-identity Cancel vector still
+   supplies datum=None (pre-source-truth); do not weaken Karda to accept that.
+   This pin uses Fc05_live with the family harness identities. *)
+let test_fc05_cancel_requires_four_field_datum _ =
+  let module L05 = Fc05_live in
+  let specialization =
+    { L05.beneficiary = Types.Pub_key_hash.of_string "fc05-live-beneficiary";
+      custodian = Types.Pub_key_hash.of_string "fc05-live-custodian";
+      minimum = Z.of_int 5;
+      deadline = Z.of_int 10 }
+  in
+  let plan =
+    match
+      L05.lower_source ~path:"ox-a02-fc05.karda"
+        ~output_guard_id:"fc05-live-outputs" ~signer_guard_id:"fc05-live-signers"
+        ~output_maximum:(Z.of_int 8) ~signer_maximum:(Z.of_int 8)
+        ~specialization fc05_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (L05.string_of_error error)
+  in
+  let compiled =
+    match L05.compile plan with
+    | Ok compiled -> compiled
+    | Error error -> assert_failure (L05.string_of_error error)
+  in
+  let beneficiary = "fc05-live-beneficiary" in
+  let custodian = "fc05-live-custodian" in
+  let teaching_datum =
+    U.Constr
+      ( Z.zero,
+        [ U.B (Bytes.of_string beneficiary);
+          U.B (Bytes.of_string custodian);
+          U.I specialization.minimum;
+          U.I (Z.of_int 10) ] )
+  in
+  let empty = U.DataList [] in
+  let context ~datum ~action_tag ~signers =
+    let script_info =
+      let maybe =
+        match datum with
+        | None ->
+            U.Constr
+              (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, [])
+        | Some d ->
+            U.Constr
+              (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag, [ d ])
+      in
+      U.Constr
+        ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
+          [ U.Constr
+              ( Z.zero,
+                [ U.B (Bytes.of_string "ox-a02-cancel"); U.I Z.zero ] );
+            maybe ] )
+    in
+    let txinfo =
+      U.Constr
+        ( Z.zero,
+          [ empty; empty; empty; empty; empty; empty; empty;
+            Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:0 ();
+            U.DataList signers; empty; empty; empty; empty; empty; empty;
+            empty ] )
+    in
+    U.Constr (Z.zero, [ txinfo; action_tag; script_info ])
+  in
+  let cancel_with_datum =
+    context ~datum:(Some teaching_datum) ~action_tag:(U.I (Z.of_int 2))
+      ~signers:[ U.B (Bytes.of_string custodian) ]
+  in
+  let cancel_without_datum =
+    context ~datum:None ~action_tag:(U.I (Z.of_int 2))
+      ~signers:[ U.B (Bytes.of_string custodian) ]
+  in
+  assert_bool "OX-A02 Cancel accepts with four-field Just datum"
+    (Eval.is_unit_success (L05.evaluate compiled cancel_with_datum));
+  assert_bool "OX-A02 Cancel fails closed on Nothing datum"
+    (not (Eval.is_unit_success (L05.evaluate compiled cancel_without_datum)))
+
 (* —— Retained requirement 3: checked source operand mutation —— *)
 
 let test_checked_source_operand_mutation _ =
@@ -432,17 +511,27 @@ let read_file path =
 let remove path = try Sys.remove path with _ -> ()
 
 let test_shared_signer_named_binding _ =
+  (* Portfolio fc03_a1 is decode_hex_exact → 28 bytes. Authorizing the
+     56-character ASCII spelling of the hex is a false-positive exact-key
+     gate: the readable source keeps quoted hex on [ben], but lowering must
+     embed the PaymentKeyHash bytes. *)
   let path =
     match Sys.getenv_opt "KARDA_SHARED_SIGNER" with
     | Some path -> path
     | None -> Filename.concat (Sys.getcwd ()) "examples/karda/shared_signer.karda"
   in
   let source = read_file path in
-  let shared_key =
+  let shared_key_hex =
     "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
   in
+  let shared_key_bytes =
+    match Residual_line_dsl.decode_hex shared_key_hex with
+    | Some bytes -> Bytes.to_string bytes
+    | None -> assert_failure "shared key hex is invalid"
+  in
+  assert_equal ~printer:string_of_int 28 (String.length shared_key_bytes);
   assert_bool "shared key has readable ben binding"
-    (includes source ("ben: \"" ^ shared_key ^ "\""));
+    (includes source ("ben: \"" ^ shared_key_hex ^ "\""));
   assert_bool "authorized list uses ben binding"
     (includes source "authorized: [ben]");
   assert_bool "old raw ben literal is retired"
@@ -454,7 +543,7 @@ let test_shared_signer_named_binding _ =
        assert_equal ~printer:Fun.id "ben" ben_binding.Syntax.name.node;
        (match ben_binding.Syntax.value.node with
         | Syntax.String_literal value ->
-            assert_equal ~printer:Fun.id shared_key value
+            assert_equal ~printer:Fun.id shared_key_hex value
         | _ -> assert_failure "ben must bind the shared key string literal");
        (match authorized_binding.Syntax.value.node with
         | Syntax.Array_literal
@@ -478,11 +567,12 @@ let test_shared_signer_named_binding _ =
            lovelace_need = 0;
            datum_beneficiary = "" })
   in
-  assert_bool "exact shared signer key accepts"
-    (accepts artifact (context shared_key));
+  assert_bool "decoded 28-byte PaymentKeyHash accepts"
+    (accepts artifact (context shared_key_bytes));
+  assert_bool "ASCII hex spelling rejects"
+    (rejects artifact (context shared_key_hex));
   assert_bool "old placeholder signer rejects"
     (rejects artifact (context "ben"))
-
 let compile_auto_result ?fc05 src =
   try
     Ok
@@ -751,6 +841,8 @@ let suite =
          >:: test_fc05_specialization_independent_uplc;
          "FC05 datum controls claim and cancel"
          >:: test_fc05_datum_controls_claim_and_cancel;
+         "FC05 Cancel requires four-field datum envelope"
+         >:: test_fc05_cancel_requires_four_field_datum;
          "checked source operand mutation"
          >:: test_checked_source_operand_mutation;
          "owned errors final across compile_auto/located/CLI"
