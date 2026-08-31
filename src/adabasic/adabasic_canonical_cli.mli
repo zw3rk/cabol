@@ -31,6 +31,15 @@ val explain_source :
 val compile_source :
   filename:string -> string -> Compile.compile_outcome
 
+(** Like [compile_source], but stamps Source Map v3 top-level [file] with the
+    exact UPLC publication path chosen by the CLI ([-o] or default
+    [--source-map] path) before backend compilation. *)
+val compile_source_for_output :
+  output_file:string ->
+  filename:string ->
+  string ->
+  Compile.compile_outcome
+
 type eval_context = {
   eval_signatories : string list;
   eval_validity_lower : int;

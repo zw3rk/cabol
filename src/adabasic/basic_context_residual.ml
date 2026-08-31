@@ -349,7 +349,7 @@ let backend_config () =
     deterministic_seed = "adabasic-context-narrowing";
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
-let compile_contract ~filename ~source (contract : Core.contract) =
+let compile_contract ~output_file ~filename ~source (contract : Core.contract) =
   match contract.validators with
   | [ validator ] when Option.is_some validator.context ->
       let* fragment = lower_validator contract validator in
@@ -359,7 +359,7 @@ let compile_contract ~filename ~source (contract : Core.contract) =
       in
       let* locs =
         fragment_result validator.span
-          (Fragment.to_source_map_locs ~output_file:(filename ^ ".uplc") fragment)
+          (Fragment.to_source_map_locs ~output_file fragment)
       in
       let outcome =
         Compile.compile_from_cps (backend_config ())
@@ -379,11 +379,15 @@ let compile_contract ~filename ~source (contract : Core.contract) =
       error_at contract.span malformed_core
         "CONTEXT compile expects exactly one CONTEXT validator"
 
-let compile_source ~filename ~source contract =
-  try compile_contract ~filename ~source contract with
+let compile_source_for_output ~output_file ~filename ~source contract =
+  try compile_contract ~output_file ~filename ~source contract with
   | exn ->
       error_at
         { Syntax.start = { filename; line = 1; column = 0 };
           stop = { filename; line = 1; column = 0 } }
         backend_failure
         (Printf.sprintf "CONTEXT backend exception: %s" (Printexc.to_string exn))
+
+let compile_source ~filename ~source contract =
+  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename ~source
+    contract

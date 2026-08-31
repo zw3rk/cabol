@@ -247,13 +247,13 @@ let e2403_outcome ~span =
 let context_lowering_outcome (error : Syntax.error) =
   lowering_error_outcome ~span:error.span ~inner:error.code ~message:error.message
 
-let compile_from_fragment_with_purpose ~filename ~source ~version ~residual_mode
-    ~program_name ~purpose fragment =
+let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
+    ~residual_mode ~program_name ~purpose fragment =
   let* locs =
     fragment_result
       { Syntax.start = { filename; line = 1; column = 1 };
         stop = { filename; line = 1; column = 1 } }
-      (Fragment.to_source_map_locs ~output_file:(filename ^ ".uplc") fragment)
+      (Fragment.to_source_map_locs ~output_file fragment)
   in
   let program =
     Builder.program ~name:program_name ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
@@ -276,8 +276,8 @@ let compile_from_fragment_with_purpose ~filename ~source ~version ~residual_mode
     Non-Spending declarations are ABAS-E2402 at the validator span. Out-of-range
     PosixTime literals are ABAS-E2403 at the literal span ([Z.fits_int] before
     the sole [Z.to_int]). Supported route purpose remains Spending. *)
-let compile_structural_validator ~filename source (contract : Core.contract)
-    (validator : Core.validator) =
+let compile_structural_validator ~output_file ~filename source
+    (contract : Core.contract) (validator : Core.validator) =
   let unsupported_at (statements : Core.statement list) =
     match statements with
     | stmt :: _ -> e2401_outcome ~span:stmt.span
@@ -309,7 +309,7 @@ let compile_structural_validator ~filename source (contract : Core.contract)
                    ~reject:"AdaBasic accept: script purpose mismatch"
                    ~body:(fun _ -> Ok success))
             in
-            compile_from_fragment_with_purpose ~filename ~source
+            compile_from_fragment_with_purpose ~output_file ~filename ~source
               ~version:"adabasic-structural-accept"
               ~residual_mode:Artifacts.Residual ~program_name:contract.name
               ~purpose:Cabol_kernel.Script_context.Spending fragment
@@ -356,8 +356,8 @@ let compile_structural_validator ~filename source (contract : Core.contract)
                                  "AdaBasic shared signer REQUIRE failed"
                                ~success ()))
                     in
-                    compile_from_fragment_with_purpose ~filename ~source
-                      ~version:"adabasic-shared-signer"
+                    compile_from_fragment_with_purpose ~output_file ~filename
+                      ~source ~version:"adabasic-shared-signer"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
                       ~purpose:Cabol_kernel.Script_context.Spending fragment
@@ -386,8 +386,8 @@ let compile_structural_validator ~filename source (contract : Core.contract)
                            ~reject:"AdaBasic shared signer REQUIRE failed"
                            ~success)
                     in
-                    compile_from_fragment_with_purpose ~filename ~source
-                      ~version:"adabasic-shared-signer"
+                    compile_from_fragment_with_purpose ~output_file ~filename
+                      ~source ~version:"adabasic-shared-signer"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
                       ~purpose:Cabol_kernel.Script_context.Spending fragment
@@ -419,8 +419,8 @@ let compile_structural_validator ~filename source (contract : Core.contract)
                            ~reject:"AdaBasic shared valid-from REQUIRE failed"
                            ~success)
                     in
-                    compile_from_fragment_with_purpose ~filename ~source
-                      ~version:"adabasic-shared-valid-from"
+                    compile_from_fragment_with_purpose ~output_file ~filename
+                      ~source ~version:"adabasic-shared-valid-from"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
                       ~purpose:Cabol_kernel.Script_context.Spending fragment
@@ -448,7 +448,8 @@ let format_source ~filename source =
 
 let explain_source ~filename source = Basic_core_explain.explain_source ~filename source
 
-let compile_checked_contract ~filename source (contract : Core.contract) =
+let compile_checked_contract ~output_file ~filename source
+    (contract : Core.contract) =
   match contract.validators with
   | [] -> e2401_outcome ~span:contract.span
   | _ :: _ :: _ as validators ->
@@ -461,19 +462,26 @@ let compile_checked_contract ~filename source (contract : Core.contract) =
   | [ validator ] -> (
       match validator.context with
       | Some _ -> (
-          match Ctx.compile_source ~filename ~source contract with
+          match
+            Ctx.compile_source_for_output ~output_file ~filename ~source contract
+          with
           | Ok outcome -> outcome
           | Error error -> context_lowering_outcome error)
-      | None -> compile_structural_validator ~filename source contract validator)
+      | None ->
+          compile_structural_validator ~output_file ~filename source contract
+            validator)
 
 let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
   && String.equal error.message "CONTRACT requires at least one VALIDATOR"
 
-let compile_source ~filename source =
+let compile_source_for_output ~output_file ~filename source =
   match route_source ~filename source with
   | Legacy_program -> backend_error_outcome (legacy_retire_message ~command:"compile")
   | Narrowing -> (
+      (* Narrowing residual surface does not yet accept an output path; keep
+         historical try_compile behavior. Canonical CLI publication uses this
+         entry point only for CONTRACT routes. *)
       match RSS.try_compile source with
       | Some out -> out
       | None ->
@@ -488,7 +496,11 @@ let compile_source ~filename source =
       | Ok program -> (
           match Basic_check.check program with
           | Error error -> check_error_outcome error
-          | Ok contract -> compile_checked_contract ~filename source contract))
+          | Ok contract ->
+              compile_checked_contract ~output_file ~filename source contract))
+
+let compile_source ~filename source =
+  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename source
 
 type eval_context = {
   eval_signatories : string list;

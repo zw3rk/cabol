@@ -309,7 +309,22 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
       1
   | Ok src when reject_legacy_program ~command ~filename:path src -> 1
   | Ok src ->
-      let out = Adabasic_canonical_cli.compile_source ~filename:path src in
+      (* Select the published UPLC path once: explicit [-o], else
+         [default_uplc_path] when [--source-map], else stdout-only. Reuse for
+         source-map stamping and artifact publication. *)
+      let uplc_path =
+        match out_opt with
+        | Some p -> Some p
+        | None when source_map -> Some (default_uplc_path path)
+        | None -> None
+      in
+      let out =
+        match uplc_path with
+        | Some output ->
+            Adabasic_canonical_cli.compile_source_for_output ~output_file:output
+              ~filename:path src
+        | None -> Adabasic_canonical_cli.compile_source ~filename:path src
+      in
       let emit_blueprint () =
         if blueprint then
           match Adabasic.blueprint_stub_json ~title:(Filename.basename path) out
@@ -355,12 +370,6 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
               1
             end
             else begin
-              let uplc_path =
-                match out_opt with
-                | Some p -> Some p
-                | None when source_map -> Some (default_uplc_path path)
-                | None -> None
-              in
               match uplc_path with
               | None ->
                   (* Stdout-only compilation: unchanged UPLC emit path. *)
