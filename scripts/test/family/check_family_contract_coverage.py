@@ -566,36 +566,7 @@ def value(ada=0, extra=None):
     return M(*pairs)
 
 
-def txout(name="other", ada=0, datum=None):
-    option = C(0, datum if datum is not None else C(0))
-    return C(0, address(name), value(ada), option, C(1))
-
-
-def txin(index=0): return C(0, outref(index), txout("other", 0))
-def bound(number): return C(0, C(1, I(number)), C(0))
-def interval(lower=1000, upper=2000): return C(0, bound(lower), bound(upper))
-
-
-def txinfo(inputs=None, outputs=None, mint=None, signers=None, lower=1000, upper=2000,
-           fee=2, txid="22" * 32):
-    return C(0, L(*(list(inputs) if inputs is not None else [txin()])),
-             L(), L(*(list(outputs) if outputs is not None else [txout("ben", 40)])), I(fee),
-             mint if mint is not None else value(0, [(B("aa" * 28), M((B("bb"), I(1))))]),
-             L(), M(), interval(lower, upper), L(*(list(signers) if signers is not None else
-             [CREDENTIALS["a1"], CREDENTIALS["a2"]])), M(), M(), B(txid), M(), L(), I(0), I(0))
-
-
-def context(script_tag=1, datum=None, redeemer=None, inputs=None, outputs=None, mint=None,
-            signers=None, lower=1000, upper=2000, fee=2, txid="22" * 32):
-    if script_tag == 1:
-        script = C(1, outref(), txout("other", 0, datum if datum is not None else C(0)))
-    else:
-        script = C(0, B(CURRENT_POLICY_HEX))
-    return C(0, txinfo(inputs, outputs, mint, signers, lower, upper, fee, txid),
-             redeemer if redeemer is not None else C(0), script)
-
-
-# --- Plutus V3 canonical constructors (FC05/FC06 only; tags from plutus_v3.ml) ---
+# --- Canonical Plutus V3 constructors (tags from plutus_v3.ml) ---
 # Maybe Just = Constr 0 [a]; Maybe Nothing = Constr 1 []
 # OutputDatum NoOutputDatum = Constr 0 []; inline = Constr 2 [Datum]
 # Bool False = Constr 0 []; True = Constr 1 []
@@ -604,49 +575,53 @@ def maybe_nothing(): return C(1)
 def no_output_datum(): return C(0)
 
 
-def v3_txout(name="other", ada=0):
+def txout(name="other", ada=0):
     return C(0, address(name), value(ada), no_output_datum(), maybe_nothing())
 
 
-def v3_txin(index=0): return C(0, outref(index), v3_txout("other", 0))
+def txin(index=0): return C(0, outref(index), txout("other", 0))
 
 
-def v3_bound(number, closed=True):
+def bound(number, closed=True):
     return C(0, C(1, I(number)), C(1) if closed else C(0))
 
 
-def v3_interval(lower=1000, upper=2000):
-    return C(0, v3_bound(lower, True), v3_bound(upper, False))
+def interval(lower=1000, upper=2000):
+    return C(0, bound(lower, True), bound(upper, False))
 
 
-def v3_txinfo(inputs=None, outputs=None, mint=None, signers=None, lower=1000, upper=2000,
-              fee=2, txid="22" * 32):
-    return C(0, L(*(list(inputs) if inputs is not None else [v3_txin()])),
-             L(), L(*(list(outputs) if outputs is not None else [v3_txout("ben", 40)])), I(fee),
+def txinfo(inputs=None, outputs=None, mint=None, signers=None, lower=1000, upper=2000,
+           fee=2, txid="22" * 32):
+    return C(0, L(*(list(inputs) if inputs is not None else [txin()])),
+             L(), L(*(list(outputs) if outputs is not None else [txout("ben", 40)])), I(fee),
              mint if mint is not None else value(0, [(B("aa" * 28), M((B("bb"), I(1))))]),
-             L(), M(), v3_interval(lower, upper), L(*(list(signers) if signers is not None else
+             L(), M(), interval(lower, upper), L(*(list(signers) if signers is not None else
              [CREDENTIALS["a1"], CREDENTIALS["a2"]])), M(), M(), B(txid), M(), L(),
              maybe_nothing(), maybe_nothing())
 
 
-def v3_context(datum=None, redeemer=None, inputs=None, outputs=None, mint=None,
-               signers=None, lower=1000, upper=2000, fee=2, txid="22" * 32):
-    """Spending ScriptContext with canonical ScriptInfo = Constr 1 [TxOutRef, Just Datum]."""
-    payload = datum if datum is not None else C(0)
-    script = C(1, outref(), maybe_just(payload))
-    return C(0, v3_txinfo(inputs, outputs, mint, signers, lower, upper, fee, txid),
+def context(script_tag=1, datum=None, redeemer=None, inputs=None, outputs=None,
+            mint=None, signers=None, lower=1000, upper=2000, fee=2,
+            txid="22" * 32):
+    """Canonical V3 ScriptContext for Spending or Minting."""
+    if script_tag == 1:
+        payload = datum if datum is not None else C(0)
+        script = C(1, outref(), maybe_just(payload))
+    else:
+        script = C(0, B(CURRENT_POLICY_HEX))
+    return C(0, txinfo(inputs, outputs, mint, signers, lower, upper, fee, txid),
              redeemer if redeemer is not None else C(0), script)
 
 
 TXINFO, REDEEMER, SCRIPTINFO = (2, 0), (2, 1), (2, 2)
 def txfield(index): return TXINFO + (2, index)
-def script_datum_base(): return SCRIPTINFO + (2, 1, 2, 2, 2, 0)
+def script_datum_base(): return SCRIPTINFO + (2, 1, 2, 0)
 def datum_path(index): return script_datum_base() + (2, index)
 DATUM_PATH = script_datum_base()
-# Canonical Spending ScriptInfo Just Datum payload path (FC05/FC06).
-def v3_script_datum_base(): return SCRIPTINFO + (2, 1, 2, 0)
-def v3_datum_path(index): return v3_script_datum_base() + (2, index)
-V3_DATUM_PATH = v3_script_datum_base()
+# Retained aliases for callers of the partial FC05/FC06 candidate.
+def v3_script_datum_base(): return script_datum_base()
+def v3_datum_path(index): return datum_path(index)
+V3_DATUM_PATH = DATUM_PATH
 MINT_PATH = txfield(4)
 SIGNERS_PATH = txfield(8)
 LOWER_PATH = txfield(7) + (2, 0, 2, 0, 2, 0)
@@ -678,14 +653,14 @@ BASES = {
     "FC03": context(datum=C(0), redeemer=C(0), signers=[CREDENTIALS["a1"], CREDENTIALS["a2"]]),
     "FC04": context(script_tag=0, inputs=[txin(0)], signers=[CREDENTIALS["a1"]],
                     mint=M((B(CURRENT_POLICY_HEX), M((B("bb"), I(1))))), datum=C(0)),
-    "FC05-claim": v3_context(datum=C(0, CREDENTIALS["ben"], CREDENTIALS["cust"], I(1000), I(40)),
-                           redeemer=C(0), signers=[CREDENTIALS["ben"]], outputs=[v3_txout("ben", 40)]),
-    "FC05-cancel": v3_context(datum=C(0, CREDENTIALS["ben"], CREDENTIALS["cust"], I(1000), I(40)),
-                            redeemer=C(1), signers=[CREDENTIALS["cust"]], outputs=[v3_txout("ben", 40)]),
-    "FC06-claim": v3_context(datum=C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX), I(1000)),
-                           redeemer=C(0, B(PREIMAGE)), signers=[CREDENTIALS["buyer"]]),
-    "FC06-refund": v3_context(datum=C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX), I(1000)),
-                            redeemer=C(1), signers=[CREDENTIALS["seller"]], lower=1001),
+    "FC05-claim": context(datum=C(0, CREDENTIALS["ben"], CREDENTIALS["cust"], I(1000), I(40)),
+                          redeemer=C(0), signers=[CREDENTIALS["ben"]], outputs=[txout("ben", 40)]),
+    "FC05-cancel": context(datum=C(0, CREDENTIALS["ben"], CREDENTIALS["cust"], I(1000), I(40)),
+                           redeemer=C(1), signers=[CREDENTIALS["cust"]], outputs=[txout("ben", 40)]),
+    "FC06-claim": context(datum=C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX), I(1000)),
+                          redeemer=C(0, B(PREIMAGE)), signers=[CREDENTIALS["buyer"]]),
+    "FC06-refund": context(datum=C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX), I(1000)),
+                           redeemer=C(1), signers=[CREDENTIALS["seller"]], lower=1001),
     "FC07": context(datum=C(0, CREDENTIALS["ben"]), redeemer=C(0), signers=[CREDENTIALS["ben"]]),
 }
 BASE_FOR_VARIANT = {"always-accept": "FC00", "vesting-claim": "FC01-claim", "vesting-refund": "FC01-refund",
@@ -778,18 +753,18 @@ def _cases():
     add("fc06-unknown-action", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(9), "context.redeemer"))
     add("fc06-wrong-preimage", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(0, text_bytes("wrong")), "claim.redeemer.preimage"))
     add("fc06-empty-preimage", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(0, B("")), "claim.redeemer.preimage"))
-    add("fc06-wrong-hash", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(v3_datum_path(2), B(HASHLOCK_HEX), B(hashlib.sha256(b"wrong-hash").digest()), "datum.hashlock"))
+    add("fc06-wrong-hash", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(datum_path(2), B(HASHLOCK_HEX), B(hashlib.sha256(b"wrong-hash").digest()), "datum.hashlock"))
     add("fc06-missing-buyer", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(SIGNERS_PATH, L(CREDENTIALS["buyer"]), L(), "tx.signatories"))
-    add("fc06-wrong-buyer", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(v3_datum_path(1), CREDENTIALS["buyer"], CREDENTIALS["other"], "datum.buyer"))
-    add("fc06-datum-wrong-arity", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(V3_DATUM_PATH, get(fc6_claim, V3_DATUM_PATH), C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX)), "datum.arity"))
+    add("fc06-wrong-buyer", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(datum_path(1), CREDENTIALS["buyer"], CREDENTIALS["other"], "datum.buyer"))
+    add("fc06-datum-wrong-arity", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(DATUM_PATH, get(fc6_claim, DATUM_PATH), C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX)), "datum.arity"))
     add("fc06-claim-redeemer-wrong-arity", "FC06", "htlc-hashlock", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(0), "claim.redeemer.arity"))
     add("fc06-refund-accept", "FC06", "htlc-hashlock", "success-unit", "FC06-refund", boundary="lower+1")
     add("fc06-refund-lower-equal", "FC06", "htlc-hashlock", "validator-failure", "FC06-refund", patch(LOWER_PATH, I(1001), I(1000), "tx.validity.lower"), "lower+1")
     add("fc06-refund-lower-minus-one", "FC06", "htlc-hashlock", "validator-failure", "FC06-refund", patch(LOWER_PATH, I(1001), I(999), "tx.validity.lower"), "lower+1")
     add("fc06-refund-missing-seller", "FC06", "htlc-hashlock", "validator-failure", "FC06-refund", patch(SIGNERS_PATH, L(CREDENTIALS["seller"]), L(), "tx.signatories"), "lower+1")
-    add("fc06-refund-wrong-seller", "FC06", "htlc-hashlock", "validator-failure", "FC06-refund", patch(v3_datum_path(0), CREDENTIALS["seller"], CREDENTIALS["other"], "datum.seller"), "lower+1")
-    add("fc06-refund-buyer-noninterference", "FC06", "htlc-hashlock", "success-unit", "FC06-refund", patch(v3_datum_path(1), CREDENTIALS["buyer"], CREDENTIALS["other"], "datum.buyer"), "lower+1")
-    add("fc06-refund-hashlock-noninterference", "FC06", "htlc-hashlock", "success-unit", "FC06-refund", patch(v3_datum_path(2), B(HASHLOCK_HEX), B(hashlib.sha256(b"unused").digest()), "datum.hashlock"), "lower+1")
+    add("fc06-refund-wrong-seller", "FC06", "htlc-hashlock", "validator-failure", "FC06-refund", patch(datum_path(0), CREDENTIALS["seller"], CREDENTIALS["other"], "datum.seller"), "lower+1")
+    add("fc06-refund-buyer-noninterference", "FC06", "htlc-hashlock", "success-unit", "FC06-refund", patch(datum_path(1), CREDENTIALS["buyer"], CREDENTIALS["other"], "datum.buyer"), "lower+1")
+    add("fc06-refund-hashlock-noninterference", "FC06", "htlc-hashlock", "success-unit", "FC06-refund", patch(datum_path(2), B(HASHLOCK_HEX), B(hashlib.sha256(b"unused").digest()), "datum.hashlock"), "lower+1")
     add("fc06-refund-redeemer-wrong-arity", "FC06", "htlc-hashlock", "validator-failure", "FC06-refund", patch(REDEEMER, C(1), C(1, I(1)), "refund.redeemer.arity"), "lower+1")
     add("fc07-accept", "FC07", "gift-simple", "success-unit", "FC07")
     add("fc07-wrong-beneficiary", "FC07", "gift-simple", "validator-failure", "FC07", patch(datum_path(0), CREDENTIALS["ben"], CREDENTIALS["other"], "datum.beneficiary"))
@@ -808,8 +783,7 @@ def parse_context(raw):
     fields = expect_constr(raw, 0, 3)
     tx_fields = expect_constr(fields[0], 0, 16)
     expect_list(tx_fields[0]); expect_list(tx_fields[1]); expect_list(tx_fields[2]); expect_int(tx_fields[3])
-    expect_map(tx_fields[4]); expect_list(tx_fields[5]); expect_map(tx_fields[6]); expect_constr(tx_fields[7], 0, 2)
-    for bound_value in expect_constr(tx_fields[7], 0, 2): expect_constr(bound_value, fields=None)
+    expect_map(tx_fields[4]); expect_list(tx_fields[5]); expect_map(tx_fields[6]); parse_interval(tx_fields[7])
     for signer in expect_list(tx_fields[8]): expect_bytes(signer, 28)
     expect_map(tx_fields[9]); expect_map(tx_fields[10]); expect_bytes(tx_fields[11], 32); expect_map(tx_fields[12]); expect_list(tx_fields[13])
     parse_treasury_field(tx_fields[14]); parse_treasury_field(tx_fields[15])
@@ -821,9 +795,7 @@ def parse_context(raw):
 
 
 def parse_treasury_field(raw):
-    """Accept legacy bare Integer or canonical Maybe Lovelace (Nothing=Constr 1 [])."""
-    if isinstance(raw, list) and raw and raw[0] == "i":
-        expect_int(raw); return
+    """Parse canonical Maybe Lovelace (Just=Constr 0; Nothing=Constr 1)."""
     fields = expect_constr(raw, fields=None)
     if raw[1] == 1:
         if fields: fail("SHAPE-TREASURY-NOTHING")
@@ -832,6 +804,25 @@ def parse_treasury_field(raw):
         expect_int(fields[0])
     else:
         fail("SHAPE-TREASURY")
+
+
+def parse_interval(raw):
+    lower, upper = expect_constr(raw, 0, 2)
+    parse_bound(lower, 1)  # canonical lower closure: True
+    parse_bound(upper, 0)  # canonical upper closure: False
+
+
+def parse_bound(raw, closure_tag):
+    extended, closure = expect_constr(raw, 0, 2)
+    fields = expect_constr(extended, fields=None)
+    if extended[1] == 1:
+        if len(fields) != 1: fail("SHAPE-EXTENDED-FINITE")
+        expect_int(fields[0])
+    elif extended[1] in (0, 2):
+        if fields: fail("SHAPE-EXTENDED-INFINITE")
+    else:
+        fail("SHAPE-EXTENDED")
+    expect_constr(closure, closure_tag, 0)
 
 
 def parse_txin(raw):
@@ -852,23 +843,13 @@ def parse_txout(raw):
     expect_bytes(expect_constr(address_fields[0], 0, 1)[0], 28)
     expect_constr(address_fields[1], 1, 0)  # staking Nothing
     parse_value(fields[1])
-    # Dual: legacy teaching option Constr 0 [Constr …] / Constr 1 [], or
-    # canonical OutputDatum NoOutputDatum=0[] / Hash=1[h] / Inline=2[d].
+    # Canonical OutputDatum: NoOutputDatum=0[], Hash=1[h], Inline=2[d].
     od = expect_constr(fields[2], fields=None)
     if fields[2][1] == 0:
-        if len(od) == 0:
-            pass  # NoOutputDatum
-        elif len(od) == 1:
-            expect_constr(od[0], fields=None)  # legacy Just-shaped wrapper
-        else:
-            fail("SHAPE-OUTPUT-DATUM")
+        if len(od) != 0: fail("SHAPE-OUTPUT-DATUM")
     elif fields[2][1] == 1:
-        if len(od) == 0:
-            pass  # legacy "absent" tag
-        elif len(od) == 1:
-            expect_bytes(od[0])  # OutputDatumHash
-        else:
-            fail("SHAPE-OUTPUT-DATUM")
+        if len(od) != 1: fail("SHAPE-OUTPUT-DATUM")
+        expect_bytes(od[0])  # OutputDatumHash
     elif fields[2][1] == 2:
         if len(od) != 1: fail("SHAPE-OUTPUT-DATUM")
     else:
@@ -882,15 +863,11 @@ def parse_script(raw, expected):
     if expected == "spending":
         fields = expect_constr(raw, 1, 2)
         expect_constr(fields[0], 0, 2)
-        second = fields[1]
-        # Canonical: Maybe Just Datum = Constr 0 [Datum]; Nothing = Constr 1 [].
-        # Legacy teaching: resolved TxOut = Constr 0 arity 4.
-        if second[0] != "c": fail("SHAPE-SCRIPTINFO-FIELD1")
-        if second[1] == 0 and len(second[2]) == 4:
-            parse_txout(second)
-        elif second[1] == 0 and len(second[2]) == 1:
-            pass  # Just Datum
-        elif second[1] == 1 and len(second[2]) == 0:
+        maybe = fields[1]
+        values = expect_constr(maybe, fields=None)
+        if maybe[1] == 0 and len(values) == 1:
+            pass  # Just Datum; validate_data already checked its payload.
+        elif maybe[1] == 1 and len(values) == 0:
             pass  # Nothing
         else:
             fail("SHAPE-SCRIPTINFO-DATUM")
@@ -905,11 +882,7 @@ def signer_set(raw): return set(expect_list(raw))
 
 
 def script_datum(script_fields):
-    second = script_fields[1]
-    if second[1] == 0 and len(second[2]) == 4:
-        option = expect_constr(second[2][2], 0, 1)
-        return option[0]
-    return expect_constr(second, 0, 1)[0]
+    return expect_constr(script_fields[1], 0, 1)[0]
 
 
 def lower_validity(tx):
@@ -1049,11 +1022,8 @@ def abi_transform(tree, category):
     transformed = clone(tree)
     if category == "wrong-known-purpose":
         old = get(transformed, SCRIPTINFO)
-        # Minting→spending mutant stays the legacy teaching TxOut shape so
-        # unchanged FC04 ABI digests are preserved; FC05/FC06 spending→minting
-        # still flips to Constr 0 [CurrencySymbol].
         new = (C(0, B(CURRENT_POLICY_HEX)) if old[1] == 1
-               else C(1, outref(), txout("other", 0, C(0))))
+               else C(1, outref(), maybe_just(C(0))))
         return [], old, new, SCRIPTINFO
     if category == "unknown-scriptinfo-tag":
         old = get(transformed, SCRIPTINFO); return [], old, C(99), SCRIPTINFO
@@ -1090,17 +1060,12 @@ def all_vector_rows(): return semantic_rows() + abi_rows()
 
 
 VECTOR_SCHEMA = {"constructors": ["B", "I", "Constr", "List", "Map"],
-                 # Generic fields describe the still-shipped legacy teaching layout
-                 # for FC00–FC04/FC07. Canonical Plutus V3 Spending is scoped below.
                  "script_context": {"outer": ["Constr", 0, ["TxInfo16", "Redeemer", "ScriptInfo"]],
-                                    "spending": ["Constr", 1, ["TxOutRef", "TxOut"]],
+                                    "spending": ["Constr", 1, ["TxOutRef", "Maybe Datum"]],
                                     "minting": ["Constr", 0, ["CurrencySymbol"]]},
-                 "canonical_fc05_fc06_script_context": {
-                     "spending": ["Constr", 1, ["TxOutRef", "Maybe Datum"]]},
                  "selectors": {"datum": DATUM_PATH, "redeemer": REDEEMER, "txinfo": TXINFO,
                                "signatories": SIGNERS_PATH, "lower": LOWER_PATH, "mint": MINT_PATH,
                                "paid_to": OUTPUT_ADA_AMOUNT_PATH},
-                 "canonical_fc05_fc06_selectors": {"datum": V3_DATUM_PATH},
                  "case_fields": ["id", "policy", "variant", "base", "expected", "observed", "boundary", "dimension", "patch", "input_sha256"],
                  "outcomes": ["success-unit", "validator-failure"], "resource_taxonomy": ["cpu", "memory", "none"],
                  "abi_categories": ABI_CATEGORIES}
