@@ -237,9 +237,15 @@ class CensusTests(unittest.TestCase):
                 self.assertEqual(
                     results[0]["input_sha256"], authority["input_sha256"])
 
-    def test_fc05_fc06_canonical_v3_scriptcontext_pins(self):
+    def test_every_active_base_uses_one_canonical_v3_schema(self):
         nothing = law.maybe_nothing()
-        for base_name in ("FC05-claim", "FC05-cancel", "FC06-claim", "FC06-refund"):
+        spending_bases = {
+            "FC00", "FC01-claim", "FC01-refund", "FC02", "FC03",
+            "FC05-claim", "FC05-cancel", "FC06-claim", "FC06-refund",
+            "FC07",
+        }
+        for spec in law.BASE_SPECS:
+            base_name = spec.base
             with self.subTest(base=base_name):
                 raw = law.BASES[base_name]
                 tx, _redeemer, script = law.parse_context(raw)
@@ -260,27 +266,46 @@ class CensusTests(unittest.TestCase):
                     self.assertEqual(addr[1], nothing)  # staking credential Maybe Nothing
                     self.assertEqual(fields[2], law.no_output_datum())
                     self.assertEqual(fields[3], nothing)  # reference script Maybe Nothing
-                fields = law.expect_constr(script, 1, 2)
-                law.expect_constr(fields[0], 0, 2)
-                maybe = fields[1]
-                self.assertEqual(maybe[0:2], ["c", 0])  # Maybe Just
-                self.assertEqual(len(maybe[2]), 1)
-                self.assertEqual(law.get(raw, law.V3_DATUM_PATH)[0], "c")
-        # Unrelated policies keep legacy teaching ScriptContext inputs.
-        legacy = law.BASES["FC00"]
-        _tx, _r, script = law.parse_context(legacy)
-        second = law.expect_constr(script, 1, 2)[1]
-        self.assertEqual(second[1], 0)
-        self.assertEqual(len(second[2]), 4)  # TxOut-shaped teaching field
+                if base_name in spending_bases:
+                    fields = law.expect_constr(script, 1, 2)
+                    law.expect_constr(fields[0], 0, 2)
+                    maybe = fields[1]
+                    self.assertEqual(maybe[0:2], ["c", 0])  # Maybe Just
+                    self.assertEqual(len(maybe[2]), 1)
+                    self.assertEqual(law.get(raw, law.V3_DATUM_PATH)[0], "c")
+                else:
+                    fields = law.expect_constr(script, 0, 1)
+                    law.expect_bytes(fields[0], 28)
         self.assertEqual(law.VECTOR_SCHEMA["script_context"]["spending"],
-                         ["Constr", 1, ["TxOutRef", "TxOut"]])
-        self.assertEqual(
-            law.VECTOR_SCHEMA["canonical_fc05_fc06_script_context"]["spending"],
-            ["Constr", 1, ["TxOutRef", "Maybe Datum"]])
-        self.assertEqual(law.VECTOR_SCHEMA["selectors"]["datum"], law.DATUM_PATH)
-        self.assertEqual(
-            law.VECTOR_SCHEMA["canonical_fc05_fc06_selectors"]["datum"],
-            law.V3_DATUM_PATH)
+                         ["Constr", 1, ["TxOutRef", "Maybe Datum"]])
+        self.assertNotIn("canonical_fc05_fc06_script_context", law.VECTOR_SCHEMA)
+        self.assertNotIn("canonical_fc05_fc06_selectors", law.VECTOR_SCHEMA)
+        self.assertEqual(law.VECTOR_SCHEMA["selectors"]["datum"],
+                         law.V3_DATUM_PATH)
+
+    def test_active_evaluator_rejects_retired_v3_encodings(self):
+        canonical = law.BASES["FC05-claim"]
+        datum = law.get(canonical, law.V3_DATUM_PATH)
+        cases = (
+            ("legacy ScriptInfo resolved TxOut", law.SCRIPTINFO,
+             law.C(1, law.outref(),
+                   law.C(0, law.address("other"), law.value(0),
+                         law.C(0, datum), law.C(1)))),
+            ("inverted interval closure", law.txfield(7),
+             law.C(0, law.C(0, law.C(1, law.I(1000)), law.C(0)),
+                   law.C(0, law.C(1, law.I(2000)), law.C(0)))),
+            ("legacy OutputDatum wrapper",
+             law.txfield(0) + (1, 0, 2, 1, 2, 2),
+             law.C(0, law.C(0))),
+            ("legacy treasury integer", law.txfield(14), law.I(0)),
+        )
+        for label, path, replacement in cases:
+            with self.subTest(encoding=label):
+                raw = law.clone(law.BASES["FC05-claim"])
+                law.put(raw, path, replacement)
+                self.assertEqual(
+                    law.evaluate("FC05", "vault-claim-cancel", raw),
+                    "validator-failure")
 
     def test_fc07_unused_fields_do_not_change_result(self):
         for case_id in ("fc07-accept", "fc07-wrong-redeemer",
