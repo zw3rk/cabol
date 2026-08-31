@@ -831,7 +831,7 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   both. Do not use the separate raising saturation helper as evidence for
   this claim, and do not describe host-only bounded closure as generic UPLC
   recursion support.
-- [ ] **OX-H08 — L-C3D property closure.** Start from the two rejected
+- [x] **OX-H08 — L-C3D property closure.** Start from the two rejected
   attempts' evidence, use a materially different bounded property design,
   and pass independent review. The corrected design must pattern-match exact
   outcomes, require reference = expected = retained for every witness, and
@@ -846,7 +846,16 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   positive, while more than eight eligible rows rejects with `CLOG-E2615`.
   It also requires separate reference and retained mutant sensitivity with
   explicit mutant expectations; `reference_changed || retained_changed` is
-  forbidden.
+  forbidden. Integrated TDD commits `eb46aa784`/`6f053ef3c` and review-repair
+  commits `ce04d4185`/`6750bacf8` close that exact boundary. The two defects
+  fail independently at RED. The final oracle requires exact retained Failure,
+  explicit reference outcomes, the stable E2615 message and structural
+  rule-head span, and the validated plan-owned runtime bound. Focused 15/15,
+  CardaLog 570/570, examples 5/5, native identity 4/4, portfolio 27/27,
+  `@install`, and installed-client compile pass. Independent GPT-5.6-sol xhigh
+  rereview returned APPROVE with no blocking findings. Both review rounds are
+  preserved in
+  `four-language-post-l4-audit-2026-08-28/CARDALOG-LC3D-CLEARED-REVIEW-2026-08-31.md`.
 - [ ] **OX-H09 — CardaLog LSP.** Complete CLOG-6 beyond CLI-only behavior, or
   obtain explicit acceptance of the deferment under OX-D05. The current audit
   confirms there is no CardaLog LSP integration and that readiness already
