@@ -1912,7 +1912,7 @@ let compile_with_map ~prefix source f =
 let test_shipped_fc05_cancel_map_coherent_with_uplc _ =
   compile_with_map ~prefix:"ox_h11_fc05map_" shipped_fc05_cancel_source
     (fun ~path ~uplc_text ~map_text ->
-      (* Rule head [fc05_cancel] at 1-based 7:4-14 in the temp source. *)
+      (* Rule head [fc05_cancel] at 1-based 7:1-11 in the temp source. *)
       assert_meaningful_semantic_sites ~label:"fc05_cancel" ~path ~uplc_text
         ~map_text
         ~exact_sites:
@@ -1921,8 +1921,8 @@ let test_shipped_fc05_cancel_map_coherent_with_uplc _ =
               name = "fc05_cancel";
               source_lexeme = "fc05_cancel";
               line_1based = 7;
-              column_start_1based = 4;
-              column_end_1based = 14;
+              column_start_1based = 1;
+              column_end_1based = 11;
             };
           ]
         ~min_distinct_original_sites:2)
@@ -1930,7 +1930,7 @@ let test_shipped_fc05_cancel_map_coherent_with_uplc _ =
 let test_two_rule_signer_count_map_coherent_with_uplc _ =
   compile_with_map ~prefix:"ox_h11_scmap_" two_rule_signer_count_source
     (fun ~path ~uplc_text ~map_text ->
-      (* [present] 9:4-10 and [threshold_met] 10:4-16 in the temp source. *)
+      (* [present] 9:1-7 and [threshold_met] 10:1-13 in the temp source. *)
       assert_meaningful_semantic_sites ~label:"signer_count" ~path ~uplc_text
         ~map_text
         ~exact_sites:
@@ -1939,15 +1939,15 @@ let test_two_rule_signer_count_map_coherent_with_uplc _ =
               name = "present";
               source_lexeme = "present";
               line_1based = 9;
-              column_start_1based = 4;
-              column_end_1based = 10;
+              column_start_1based = 1;
+              column_end_1based = 7;
             };
             {
               name = "threshold_met";
               source_lexeme = "threshold_met";
               line_1based = 10;
-              column_start_1based = 4;
-              column_end_1based = 16;
+              column_start_1based = 1;
+              column_end_1based = 13;
             };
           ]
         ~min_distinct_original_sites:2)
