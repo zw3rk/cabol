@@ -122,7 +122,7 @@ let parse_summary (program : Syntax_ast.program) =
     program.validators;
   Buffer.contents buffer
 
-let check_error_outcome error =
+let static_check_error_outcome ~origin error =
   {
     Compile.artifacts = None;
     diagnostics =
@@ -130,9 +130,15 @@ let check_error_outcome error =
         Cabol_backend.Diagnostic.error ~code:"ABAS-CHECK"
           ~message:(Syntax.error_to_string error)
           ~primary:(Runtime.builder_span error.span)
-          ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic" ();
+          ~origin ~language_id:"adabasic" ();
       ];
   }
+
+let check_error_outcome error =
+  static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
+
+let typing_error_outcome error =
+  static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
 
 let backend_error_outcome message =
   {
@@ -460,16 +466,25 @@ let compile_checked_contract ~output_file ~filename source
       in
       e2401_outcome ~span:primary
   | [ validator ] -> (
-      match validator.context with
-      | Some _ -> (
-          match
-            Ctx.compile_source_for_output ~output_file ~filename ~source contract
-          with
-          | Ok outcome -> outcome
-          | Error error -> context_lowering_outcome error)
-      | None ->
-          compile_structural_validator ~output_file ~filename source contract
-            validator)
+      (* Purpose owns the route before CONTEXT-versus-structural selection.
+         A valid non-Spending CONTEXT must not reach a more specific lowerer
+         and replace frozen ABAS-E2402 with a structural error or artifact. *)
+      match validator.purpose with
+      | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+      | Core.Proposing ->
+          e2402_outcome ~span:validator.span
+      | Core.Spending -> (
+          match validator.context with
+          | Some _ -> (
+              match
+                Ctx.compile_source_for_output ~output_file ~filename ~source
+                  contract
+              with
+              | Ok outcome -> outcome
+              | Error error -> context_lowering_outcome error)
+          | None ->
+              compile_structural_validator ~output_file ~filename source
+                contract validator))
 
 let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
@@ -495,7 +510,7 @@ let compile_source_for_output ~output_file ~filename source =
       | Error error -> check_error_outcome error
       | Ok program -> (
           match Basic_check.check program with
-          | Error error -> check_error_outcome error
+          | Error error -> typing_error_outcome error
           | Ok contract ->
               compile_checked_contract ~output_file ~filename source contract))
 

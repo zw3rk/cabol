@@ -22,6 +22,11 @@ val check_source :
     check without demanding a compiled artifact. *)
 val check_error_outcome : Syntax.error -> Compile.compile_outcome
 
+(** The source-compatible semantic-check counterpart to
+    {!check_error_outcome}. It preserves the same [ABAS-CHECK] envelope and
+    located inner error, but records [Diagnostic.Typing] origin. *)
+val typing_error_outcome : Syntax.error -> Compile.compile_outcome
+
 val format_source :
   filename:string -> string -> (string, Syntax.error) result
 

@@ -18,6 +18,12 @@ let malformed_core = "ABAS-CTX-CORE"
 let error_to_string = Syntax.error_to_string
 let ( let* ) = Result.bind
 
+(** Approved finite signer-list budget for the canonical CONTEXT route.
+    CONTEXT has no source list declaration from which to derive this value;
+    the source-truth P0 boundary therefore uses the same MAX-8 budget as the
+    enrolled AdaBasic signer surfaces. *)
+let max_context_signatories = 8
+
 let error_at span code message = Error { Syntax.code; message; span }
 
 let fragment_site name span : Fragment.site =
@@ -116,7 +122,13 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
             "TRANSACTION_SIGNED_BY must name a visible binding"
       | Some pkh_var ->
           fragment_result span
-            (Fragment.signer_present_bound ~scope ~context_var:"ctx"
+            (Fragment.signer_present_bound_with_max
+               ~max_signatories:max_context_signatories
+               ~overflow_site:
+                 (fragment_site (leg_prefix ^ "-signer-overflow") span)
+               ~overflow_reject:
+                 "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
+               ~scope ~context_var:"ctx"
                ~pkh_var:(resolve_var binders pkh_var)
                ~site:(fragment_site (leg_prefix ^ "-signer") span)
                ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success))

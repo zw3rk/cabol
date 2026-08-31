@@ -429,12 +429,21 @@ let cmd_check path ~family_diagnostic =
   | Ok src -> (
       match Adabasic_canonical_cli.route_source ~filename:path src with
       | Adabasic_canonical_cli.Canonical -> (
-          match Adabasic_canonical_cli.check_source ~filename:path src with
+          let checked =
+            match Syntax_parser.parse ~filename:path src with
+            | Error error ->
+                Error (Adabasic_canonical_cli.check_error_outcome error)
+            | Ok program -> (
+                match Basic_check.check program with
+                | Ok contract -> Ok contract
+                | Error error ->
+                    Error (Adabasic_canonical_cli.typing_error_outcome error))
+          in
+          match checked with
           | Ok _ ->
               print_endline (Printf.sprintf "ok: %s" path);
               0
-          | Error error ->
-              let out = Adabasic_canonical_cli.check_error_outcome error in
+          | Error out ->
               if family_diagnostic then (
                 emit_machine_diagnostic out.diagnostics;
                 1)
