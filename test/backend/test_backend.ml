@@ -1515,6 +1515,25 @@ let expect_failure ?msg term =
         (Printf.sprintf "%s: expected Failure; got %s" label
            (Eval_reference.string_of_outcome other))
 
+let expect_failure_reason ?msg term expected =
+  let label = match msg with Some m -> m | None -> "eval" in
+  match run_term term with
+  | Eval_reference.Failure reason -> assert_equal ~msg:label expected reason
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected Failure(%S); got %s" label expected
+           (Eval_reference.string_of_outcome other))
+
+let expect_bytes_length ?msg term expected =
+  let label = match msg with Some m -> m | None -> "eval" in
+  match run_term term with
+  | Eval_reference.Success (Eval_reference.VConst (U.ByteString bytes)) ->
+      assert_equal ~msg:label expected (Bytes.length bytes)
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected %d bytes; got %s" label expected
+           (Eval_reference.string_of_outcome other))
+
 let expect_unsupported_naming ?msg term needle =
   let label = match msg with Some m -> m | None -> "eval" in
   match run_term term with
@@ -1561,7 +1580,14 @@ let test_eval_division_family _ =
 let test_eval_bytestring_family _ =
   let huge = Z.shift_left Z.one 256 in
   expect_bytes_hex ~msg:"append" (app2 U.AppendByteString (bytes "\x01\x02") (bytes "\x03")) "010203";
-  expect_bytes_hex ~msg:"cons mod-256" (app2 U.ConsByteString (int 0x1ff) (bytes "\x02")) "ff02";
+  expect_bytes_hex ~msg:"cons byte upper boundary"
+    (app2 U.ConsByteString (int 0xff) (bytes "\x02")) "ff02";
+  expect_failure_reason ~msg:"cons rejects values above Word8"
+    (app2 U.ConsByteString (int 0x1ff) (bytes "\x02"))
+    "consByteString: byte must be in range 0..255";
+  expect_failure_reason ~msg:"cons rejects negative values"
+    (app2 U.ConsByteString (int (-1)) (bytes "\x02"))
+    "consByteString: byte must be in range 0..255";
   expect_int ~msg:"length" (U.Apply (U.Builtin U.LengthOfByteString, bytes "\x01\x02\x03")) 3;
   expect_int ~msg:"index" (app2 U.IndexByteString (bytes "\x0a\x0b") (int 1)) 0x0b;
   expect_failure ~msg:"index out of bounds fails"
@@ -1571,11 +1597,22 @@ let test_eval_bytestring_family _ =
   expect_bytes_hex ~msg:"slice" (app3 U.SliceByteString (int 1) (int 2) (bytes "\x00\x11\x22\x33")) "1122";
   expect_bytes_hex ~msg:"slice clamps at end"
     (app3 U.SliceByteString (int 2) (int 9) (bytes "\x00\x11\x22\x33")) "2233";
-  expect_bytes_hex ~msg:"huge slice length clamps without host overflow"
+  expect_failure_reason ~msg:"huge slice length fails signed Int64 unlift"
     (app3 U.SliceByteString (int 1) (zint huge) (bytes "\x00\x11\x22"))
+    "sliceByteString: length outside signed 64-bit range";
+  expect_failure_reason ~msg:"huge slice start fails signed Int64 unlift"
+    (app3 U.SliceByteString (zint huge) (int 1) (bytes "\x00\x11"))
+    "sliceByteString: start outside signed 64-bit range";
+  expect_bytes_hex ~msg:"signed Int64 maximum slice length clamps"
+    (app3 U.SliceByteString (int 1) (zint (Z.pred (Z.shift_left Z.one 63)))
+       (bytes "\x00\x11\x22"))
     "1122";
-  expect_failure ~msg:"huge slice start fails without host overflow"
-    (app3 U.SliceByteString (zint huge) (int 1) (bytes "\x00\x11"));
+  expect_bytes_hex ~msg:"negative slice start follows drop"
+    (app3 U.SliceByteString (int (-1)) (int 2) (bytes "\x00\x11\x22"))
+    "0011";
+  expect_bytes_hex ~msg:"negative slice length follows take"
+    (app3 U.SliceByteString (int 1) (int (-1)) (bytes "\x00\x11\x22"))
+    "";
   (match run_term (app2 U.LessThanByteString (bytes "\x0a") (bytes "\x0b")) with
    | Eval_reference.Success (Eval_reference.VConst (U.Bool true)) -> ()
    | other ->
@@ -1641,10 +1678,23 @@ let test_eval_bitwise_family _ =
     (app3 U.WriteBitByteString (bytes "\x00\x02") (zint huge) (bool true));
   expect_bytes_hex ~msg:"replicate 3 × 0xaa"
     (app2 U.ReplicateByte (int 3) (int 0xaa)) "aaaaaa";
-  expect_bytes_hex ~msg:"replicate negative is empty"
-    (app2 U.ReplicateByte (int (-1)) (int 0xaa)) "";
-  expect_failure ~msg:"replicate huge count fails without host overflow"
-    (app2 U.ReplicateByte (zint huge) (int 0xaa));
+  expect_failure_reason ~msg:"replicate negative count fails"
+    (app2 U.ReplicateByte (int (-1)) (int 0xaa))
+    "replicateByte: negative count";
+  expect_failure_reason ~msg:"replicate byte rejects values above Word8"
+    (app2 U.ReplicateByte (int 3) (int 256))
+    "replicateByte: byte must be in range 0..255";
+  expect_failure_reason ~msg:"replicate byte rejects negative values"
+    (app2 U.ReplicateByte (int 3) (int (-1)))
+    "replicateByte: byte must be in range 0..255";
+  expect_bytes_length ~msg:"replicate protocol cap is accepted"
+    (app2 U.ReplicateByte (int 8192) (int 0xaa)) 8192;
+  expect_failure_reason ~msg:"replicate rejects above protocol cap"
+    (app2 U.ReplicateByte (int 8193) (int 0xaa))
+    "replicateByte: count exceeds 8192-byte limit";
+  expect_failure_reason ~msg:"replicate huge count fails before host conversion"
+    (app2 U.ReplicateByte (zint huge) (int 0xaa))
+    "replicateByte: count exceeds 8192-byte limit";
   expect_bytes_hex ~msg:"i2bs minimal 256"
     (app3 U.IntegerToByteString (bool true) (int 0) (int 256)) "0100";
   expect_bytes_hex ~msg:"i2bs width 4 padded big-endian"
@@ -1671,6 +1721,15 @@ let test_eval_bitwise_family _ =
     (app3 U.IntegerToByteString (bool true) (int 0) (int (-1)));
   expect_failure ~msg:"i2bs huge width fails without host overflow"
     (app3 U.IntegerToByteString (bool true) (zint huge) (int 1));
+  expect_bytes_length ~msg:"i2bs protocol width cap is accepted"
+    (app3 U.IntegerToByteString (bool true) (int 8192) (int 1)) 8192;
+  expect_failure_reason ~msg:"i2bs rejects width above protocol cap"
+    (app3 U.IntegerToByteString (bool true) (int 8193) (int 1))
+    "integerToByteString: output exceeds 8192-byte limit";
+  expect_failure_reason ~msg:"i2bs minimal output respects protocol cap"
+    (app3 U.IntegerToByteString (bool true) (int 0)
+       (zint (Z.shift_left Z.one (8192 * 8))))
+    "integerToByteString: output exceeds 8192-byte limit";
   expect_int ~msg:"bs2i big-endian" (app2 U.ByteStringToInteger (bool true) (bytes "\x01\x00")) 256;
   expect_int ~msg:"bs2i little-endian" (app2 U.ByteStringToInteger (bool false) (bytes "\x01\x00")) 1
 
