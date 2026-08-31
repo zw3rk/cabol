@@ -402,8 +402,14 @@ type eval_class =
   | Bool_success
   | Other_success
 
+type reference_policy = Reference_authorized | Reference_denied
+
+type reference_observation =
+  | Reference_policy of reference_policy
+  | Reference_boundary_error of { code : string; span : S.span; message : string }
+
 type observation = {
-  reference : bool;
+  reference : reference_observation;
   retained : bool;
   retained_class : eval_class;
 }
@@ -474,33 +480,7 @@ let render_auth_source ?(layout = Declarations_first) ?(variable = "Key")
   in
   String.concat "\n" statements ^ "\n"
 
-let reference_authorized (candidate : B.candidate) signers =
-  let signatories =
-    List.map Cabol_kernel.Types.Pub_key_hash.of_string signers
-  in
-  let analysis : CR.t =
-    match
-      CR.analyze_source ~filename:candidate.filename
-        ~bounds:(planner_bounds candidate) ~signatories candidate.source
-    with
-    | Ok value -> value
-    | Error error -> assert_failure (CR.format_error error)
-  in
-  let reference : R.t =
-    match R.execute analysis with
-    | Ok value -> value
-    | Error error -> assert_failure (R.format_error error)
-  in
-  match
-    List.find_opt
-      (fun (relation : R.relation) ->
-        relation.declaration.name = candidate.derived_declaration.name)
-      reference.relations
-  with
-  | Some relation -> relation.rows <> []
-  | None -> assert_failure "reference executor omitted derived authorization relation"
-
-let reference_authorization (candidate : B.candidate) signers : bool =
+let reference_observation (candidate : B.candidate) signers : reference_observation =
   let signatories =
     List.map Cabol_kernel.Types.Pub_key_hash.of_string signers
   in
@@ -508,10 +488,14 @@ let reference_authorization (candidate : B.candidate) signers : bool =
     CR.analyze_source ~filename:candidate.filename
       ~bounds:(planner_bounds candidate) ~signatories candidate.source
   with
-  | Error _ -> false
+  | Error error ->
+      Reference_boundary_error
+        { code = error.code; span = error.span; message = error.message }
   | Ok analysis -> (
       match R.execute analysis with
-      | Error _ -> false
+      | Error error ->
+          Reference_boundary_error
+            { code = error.code; span = error.span; message = error.message }
       | Ok reference -> (
           match
             List.find_opt
@@ -519,13 +503,34 @@ let reference_authorization (candidate : B.candidate) signers : bool =
                 relation.declaration.name = candidate.derived_declaration.name)
               reference.relations
           with
-          | Some relation -> relation.rows <> []
-          | None -> false))
+          | None ->
+              assert_failure
+                "reference executor omitted derived authorization relation"
+          | Some relation ->
+              if relation.rows <> [] then Reference_policy Reference_authorized
+              else Reference_policy Reference_denied))
+
+let reference_policy_bool observation =
+  match observation with
+  | Reference_policy Reference_authorized -> true
+  | Reference_policy Reference_denied -> false
+  | Reference_boundary_error error ->
+      assert_failure
+        (Printf.sprintf "unexpected reference boundary %s: %s"
+           error.code error.message)
+
+let assert_reference_boundary label observation expected_code message_needle =
+  match observation with
+  | Reference_boundary_error { code; message; _ } ->
+      assert_equal ~msg:(label ^ " code") expected_code code;
+      assert_bool (label ^ " message") (contains message message_needle)
+  | Reference_policy _ ->
+      assert_failure (label ^ " expected reference boundary error")
 
 let observe (candidate : B.candidate) (compiled : C.compiled) signers :
     observation =
   let eval_result = C.evaluate compiled (expected_context signers) in
-  { reference = reference_authorized candidate signers;
+  { reference = reference_observation candidate signers;
     retained = authorized_from_eval eval_result;
     retained_class = classify_eval eval_result }
 
@@ -543,30 +548,28 @@ let assert_observation_matrix label (candidate : B.candidate)
   List.iter
     (fun (witness, signers, expected) ->
       let actual = observe candidate compiled signers in
-      assert_equal ~msg:(label ^ " reference " ^ witness) expected actual.reference;
+      let reference_ok = reference_policy_bool actual.reference in
+      assert_equal ~msg:(label ^ " reference " ^ witness) expected reference_ok;
       assert_equal ~msg:(label ^ " retained UPLC " ^ witness) expected
         actual.retained;
-      assert_equal ~msg:(label ^ " independent paths " ^ witness) actual.reference
+      assert_equal ~msg:(label ^ " independent paths " ^ witness) reference_ok
         actual.retained;
       if expected then
         assert_equal ~msg:(label ^ " retained class " ^ witness) Unit_success
           actual.retained_class
       else
-        assert_bool (label ^ " retained reject class " ^ witness)
-          (match actual.retained_class with
-           | Unit_success -> false
-           | Eval_failure | Unsupported_outcome | Integer_success | Bool_success
-           | Other_success ->
-               true))
+        assert_equal ~msg:(label ^ " retained reject class " ^ witness)
+          Eval_failure actual.retained_class)
     witnesses;
   assert_bool (label ^ " includes an accepting witness")
     (List.exists
-       (fun (_, signers, _) -> (observe candidate compiled signers).reference)
+       (fun (_, signers, _) ->
+         reference_policy_bool (observe candidate compiled signers).reference)
        witnesses);
   assert_bool (label ^ " includes a rejecting witness")
     (List.exists
        (fun (_, signers, _) ->
-         not (observe candidate compiled signers).reference)
+         not (reference_policy_bool (observe candidate compiled signers).reference))
        witnesses)
 
 let assert_same_source_determinism label _source first second =
@@ -642,8 +645,9 @@ let assert_mutant_sensitivity candidate compiled mutant_candidate mutant_compile
   let reference_changed =
     List.exists
       (fun (_witness, signers, _expected) ->
-        (observe candidate compiled signers).reference
-        <> (observe mutant_candidate mutant_compiled signers).reference)
+        reference_policy_bool (observe candidate compiled signers).reference
+        <> reference_policy_bool
+             (observe mutant_candidate mutant_compiled signers).reference)
       witnesses
   in
   let retained_changed =
@@ -658,7 +662,8 @@ let assert_mutant_sensitivity candidate compiled mutant_candidate mutant_compile
   List.iter
     (fun (witness, signers, expected) ->
       let actual = observe mutant_candidate mutant_compiled signers in
-      assert_equal ~msg:("mutant reference " ^ witness) expected actual.reference;
+      assert_equal ~msg:("mutant reference " ^ witness) expected
+        (reference_policy_bool actual.reference);
       assert_equal ~msg:("mutant retained " ^ witness) expected actual.retained)
     witnesses
 
@@ -672,7 +677,24 @@ let test_eval_classifier_mutation_control _ =
   assert_bool "Integer success is not authorization"
     (not (authorized_from_eval (E.Success (E.VConst (U.Integer Z.one)))));
   assert_equal Eval_failure (classify_eval (E.Failure "x"));
-  assert_equal Unit_success (classify_eval (E.Success (E.VConst U.Unit)))
+  assert_equal Unit_success (classify_eval (E.Success (E.VConst U.Unit)));
+  let unsupported = E.Unsupported "builtin" in
+  assert_bool "unsupported is not authorization"
+    (not (authorized_from_eval unsupported));
+  assert_bool "policy reject requires Eval_failure not unsupported class"
+    (match classify_eval unsupported with
+     | Eval_failure -> false
+     | Unsupported_outcome | Unit_success | Integer_success | Bool_success
+     | Other_success ->
+         true);
+  assert_bool "is_unit_success mutation hides unsupported reject class"
+    (not (E.is_unit_success unsupported));
+  let failure = E.Failure "policy reject" in
+  assert_bool "authorized_from_eval rejects failure"
+    (not (authorized_from_eval failure));
+  assert_bool "is_unit_success is not classify_eval for failure"
+    ((E.is_unit_success failure)
+    <> (match classify_eval failure with Eval_failure -> true | _ -> false))
 
 let test_semantic_alpha_and_order_matrix _ =
   let original = render_auth_source ~variable:"Key" () in
@@ -699,8 +721,9 @@ let test_semantic_alpha_and_order_matrix _ =
       let right =
         observe (fst renamed_compiled) (snd renamed_compiled) signers
       in
-      assert_equal ~msg:(witness ^ " alpha reference") left.reference
-        right.reference;
+      assert_equal ~msg:(witness ^ " alpha reference")
+        (reference_policy_bool left.reference)
+        (reference_policy_bool right.reference);
       assert_equal ~msg:(witness ^ " alpha retained UPLC") left.retained
         right.retained)
     witness_matrix;
@@ -794,13 +817,6 @@ let test_duplicate_bound_and_runtime_policy _ =
     (snd nine_overlap_compiled)
     [ ("eligible derived signer", [ "allow0" ], true);
       ("blocked overlap signer", [ "alice" ], false) ];
-  let nine_eligible =
-    render_auth_source
-      ~allow:(List.init 9 (fun index -> "allow" ^ string_of_int index)) ~deny:[] ()
-  in
-  (match B.build ~filename:fixture nine_eligible with
-   | Ok _ -> assert_failure "nine eligible derived rows must not build"
-   | Error error -> assert_equal "CLOG-E2615" error.code);
   let nine_deny_one_allow =
     render_auth_source
       ~allow:[ "alice" ]
@@ -812,31 +828,48 @@ let test_duplicate_bound_and_runtime_policy _ =
   assert_observation_matrix "nine deny rows" (fst nine_deny_compiled)
     (snd nine_deny_compiled)
     [ ("remaining eligible authority", [ "alice" ], true);
-      ("unlisted signer", [ "outsider" ], false) ];
-  let eight_runtime =
-    render_auth_source ~allow:eight_allow ~deny:[] ()
+      ("unlisted signer", [ "outsider" ], false) ]
+
+let test_more_than_eight_eligible_derived_rows_reject _ =
+  let nine_eligible =
+    render_auth_source
+      ~allow:(List.init 9 (fun index -> "allow" ^ string_of_int index)) ~deny:[] ()
   in
+  let _checked, rule = checked_rule nine_eligible in
+  let derived_name = rule.head.predicate in
+  let expected_span = rule.head.span in
+  (match B.build ~filename:fixture nine_eligible with
+   | Ok _ -> assert_failure "nine eligible derived rows must not build"
+   | Error error ->
+       assert_equal "CLOG-E2615" error.code;
+       assert_equal expected_span error.span;
+       assert_equal
+         (Printf.sprintf
+            "finite bound for derived predicate `%s` exceeded at row 9 (bound 8)"
+            derived_name)
+         error.message)
+
+let test_ninth_runtime_signatory_rejects _ =
+  let eight_allow = List.init 8 (fun index -> "allow" ^ string_of_int index) in
+  let eight_runtime = render_auth_source ~allow:eight_allow ~deny:[] () in
   let eight_runtime_compiled = get_compilation "eight runtime signers" eight_runtime in
+  let candidate = fst eight_runtime_compiled in
+  let compiled = snd eight_runtime_compiled in
   let eight_signers = eight_allow in
-  let accepted =
-    observe (fst eight_runtime_compiled) (snd eight_runtime_compiled) eight_signers
-  in
-  assert_bool "eight runtime signers reference policy" accepted.reference;
-  assert_bool "eight runtime signers retained UPLC policy" accepted.retained;
-  let ninth_eval =
-    C.evaluate (snd eight_runtime_compiled)
-      (expected_context (eight_signers @ [ "ninth" ]))
-  in
-  assert_bool "ninth runtime signer fails closed in retained UPLC"
-    (match classify_eval ninth_eval with
-     | Eval_failure -> true
-     | _ -> false);
-  let ninth_reference =
-    reference_authorization (fst eight_runtime_compiled)
-      (eight_signers @ [ "ninth" ])
-  in
-  assert_bool "ninth runtime signer fails closed in reference executor"
-    (not ninth_reference)
+  let accepted = observe candidate compiled eight_signers in
+  assert_equal ~msg:"eight runtime signers reference"
+    (Reference_policy Reference_authorized)
+    accepted.reference;
+  assert_bool "eight runtime signers retained UPLC" accepted.retained;
+  assert_equal Unit_success accepted.retained_class;
+  let ninth_signers = eight_signers @ [ "ninth" ] in
+  let ninth_eval = C.evaluate compiled (expected_context ninth_signers) in
+  assert_equal Eval_failure (classify_eval ninth_eval);
+  assert_bool "ninth runtime retained is not authorized"
+    (not (authorized_from_eval ninth_eval));
+  let ninth_reference = reference_observation candidate ninth_signers in
+  assert_reference_boundary "ninth runtime reference signatory bound"
+    ninth_reference "CLOG-E2511" "exceeds finite bound"
 
 let test_parallel_reentrant_variants _ =
   let source_a = render_auth_source ~allow:[ "alice"; "bob"; "carol" ] () in
@@ -872,6 +905,8 @@ let suite =
     "eval-classifier-mutation-control" >:: test_eval_classifier_mutation_control;
     "semantic-alpha-and-order-matrix" >:: test_semantic_alpha_and_order_matrix;
     "duplicate-bound-and-runtime-policy" >:: test_duplicate_bound_and_runtime_policy;
+    "more-than-eight-eligible-derived-rows-reject" >:: test_more_than_eight_eligible_derived_rows_reject;
+    "ninth-runtime-signatory-rejects" >:: test_ninth_runtime_signatory_rejects;
     "serial-determinism" >:: test_serial_determinism;
     "wrong-shape-fails-closed" >:: test_negative_wrong_shape;
     "negative-matrix" >:: test_negative_matrix;
