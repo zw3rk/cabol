@@ -62,6 +62,36 @@
   (setenv OUNIT_RUNNER sequential
    (run ./test_ox_e05_real_value_walk.exe))))
 
+; OX-E10 nominal subranges (public Menhir script-record / WO-OX-PASCARD-SUBRANGES).
+(test
+ (name test_ox_e10_subranges)
+ (modules test_ox_e10_subranges)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_OX_E10_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(rule
+ (alias ox-e10-subranges)
+ (deps test_ox_e10_subranges.exe ../../src/pascard/pascard_main.exe)
+ (action
+  (setenv PASCARD_OX_E10_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_e10_subranges.exe)))))
+
+; OX-E10 installed findlib client (Ast.Subrange + public check/compile).
+(test
+ (name test_ox_e10_installed_client)
+ (modules test_ox_e10_installed_client)
+ (libraries ounit2 unix)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; OX-E11 non-goal negatives: dedicated stanza so the CLI dep is injected.
 (test
  (name test_ox_e11_nongoal_negatives)
