@@ -35,13 +35,20 @@ let pp_cardano_predicate = function
       Printf.sprintf "require Context.Tx.SignedBy(Datum.%s)" field
   | Cardano_validity_datum (field, _) ->
       Printf.sprintf "require Context.Validity.StartsAtOrAfter(Datum.%s)" field
+  | Cardano_signed_by_datum_record { field; record; _ } ->
+      Printf.sprintf "require Context.Tx.SignedBy(%s.%s)" record field
+  | Cardano_validity_datum_record { field; record; _ } ->
+      Printf.sprintf "require Context.Validity.StartsAtOrAfter(%s.%s)" record
+        field
   | Cardano_signed_by_redeemer ->
       "require Context.Tx.SignedBy(<redeemer>)"
   | Cardano_validity_redeemer ->
       "require Context.Validity.StartsAtOrAfter(<redeemer>)"
-  | Cardano_signed_by_name (name, _) ->
+  | Cardano_signed_by_name (name, _)
+  | Cardano_signed_by_name_located { name; _ } ->
       Printf.sprintf "require ctx.tx.SignedBy(%s)" name
-  | Cardano_validity_name (name, _) ->
+  | Cardano_validity_name (name, _)
+  | Cardano_validity_name_located { name; _ } ->
       Printf.sprintf "require ctx.tx.Validity.StartsAtOrAfter(%s)" name
 
 let pp_cardano_expr (p : cardano_predicate) : string =
@@ -153,8 +160,10 @@ let rec pp_stmt (s : stmt) : string =
   | Narrow { nw_subject; nw_claim; nw_body } ->
       let subject =
         match nw_subject with
-        | Narrow_path { root; selector; _ } -> root ^ "." ^ selector
-        | Narrow_name { name; _ } -> name
+        | Narrow_path { root; selector; _ }
+        | Narrow_path_located { root; selector; _ } -> root ^ "." ^ selector
+        | Narrow_name { name; _ }
+        | Narrow_name_located { name; _ } -> name
       in
       let claim =
         match nw_claim with
@@ -209,7 +218,10 @@ let pp_types (ts : type_decl list) : string =
                String.concat " "
                  (List.map (fun (n, t) -> n ^ ":" ^ t) fields)
              in
-             Printf.sprintf "type %s record %s\n" name fs)
+             Printf.sprintf "type %s record %s\n" name fs
+         | Subrange { name; lower; upper; _ } ->
+             Printf.sprintf "type %s = %s..%s;\n" name (Z.to_string lower)
+               (Z.to_string upper))
        ts)
 
 let pp_functions (fs : fun_decl list) : string =
@@ -343,7 +355,9 @@ module Wirth = struct
         | Error e, _ | _, Error e -> Error e)
     | Cardano_mints_one -> Ok "require-mints-one"
     | Cardano_signed_by_datum (field, _)
-    | Cardano_validity_datum (field, _) ->
+    | Cardano_validity_datum (field, _)
+    | Cardano_signed_by_datum_record { field; _ }
+    | Cardano_validity_datum_record { field; _ } ->
         Error
           (Printf.sprintf
              "datum-bound predicate on field %S needs the typed datum \
@@ -355,7 +369,9 @@ module Wirth = struct
            surface ('redeemer <name>: bytes|int'), which the host AST does \
            not carry; re-format from source"
     | Cardano_signed_by_name (name, _)
-    | Cardano_validity_name (name, _) ->
+    | Cardano_signed_by_name_located { name; _ }
+    | Cardano_validity_name (name, _)
+    | Cardano_validity_name_located { name; _ } ->
         Error
           (Printf.sprintf
              "name operand %S is resolved by the narrowing pass before the \
@@ -539,7 +555,7 @@ module Wirth = struct
                 List.mapi (fun index tag -> (index, tag)) tags
                 |> List.find_opt (fun (_, tag) -> String.equal label tag)
                 |> Option.map (fun (index, _) -> (`Variant, name, index))
-            | Record _ -> None)
+            | Record _ | Subrange _ -> None)
           types
       in
       match matches with
@@ -609,14 +625,16 @@ module Wirth = struct
            it desugared from. *)
         let subject_line =
           match nw_subject with
-          | Narrow_path { root; selector; _ } -> (
+          | Narrow_path { root; selector; _ }
+          | Narrow_path_located { root; selector; _ } -> (
               match
                 ( identifier "narrowing root" root,
                   identifier "narrowing selector" selector )
               with
               | Ok root, Ok selector -> Ok (root ^ "." ^ selector)
               | Error e, _ | _, Error e -> Error e)
-          | Narrow_name { name; _ } -> (
+          | Narrow_name { name; _ }
+          | Narrow_name_located { name; _ } -> (
               match identifier "narrowing name" name with
               | Ok name -> Ok name
               | Error e -> Error e)
@@ -792,6 +810,8 @@ module Wirth = struct
       | [] -> Ok (List.rev acc)
       | Record { name; _ } :: _ ->
           error "Record metadata %S is not canonical" name
+      | Subrange { name; _ } :: _ ->
+          error "Subrange metadata %S is not canonical" name
       | (Enum { name; tags } | Variant { name; tags }) as declaration :: rest -> (
           match
             ( identifier "type name" name,
@@ -799,7 +819,7 @@ module Wirth = struct
                 (match declaration with
                 | Enum _ -> "enum tag"
                 | Variant _ -> "variant tag"
-                | Record _ -> "type tag")
+                | Record _ | Subrange _ -> "type tag")
                 tags )
           with
           | Ok name, Ok () ->
@@ -807,7 +827,7 @@ module Wirth = struct
                 match declaration with
                 | Enum _ -> "enum tag"
                 | Variant _ -> "variant tag"
-                | Record _ -> "type tag"
+                | Record _ | Subrange _ -> "type tag"
               in
               let tags_result = List.map (identifier tag_kind) tags in
               let rec collect acc = function
@@ -825,7 +845,7 @@ module Wirth = struct
                       match declaration with
                       | Enum _ -> ""
                       | Variant _ -> "variant "
-                      | Record _ -> ""
+                      | Record _ | Subrange _ -> ""
                     in
                     render (name :: seen)
                       (Printf.sprintf "type %s = %s(%s);" name keyword

@@ -301,10 +301,66 @@ let wrap_leg ~scope ~context_var (item : located_leg) (success : F.fragment) :
   | Signer_datum _ | Validity_datum _ ->
       Error { F.code = unsupported_code; message = unsupported_message }
 
-let compile_fragment_legs ?config ~filename ~output_file ~source
-    ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
-    ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
-    Compile.compile_outcome =
+let admit_teaching_locs ~filename ~output_file ~(program_span : S.span)
+    (fragment : F.fragment) : Diag.t list =
+  match F.to_source_map_locs ~output_file fragment with
+  | Error err ->
+      [
+        Diag.error ~code:(F.error_code err) ~message:(F.error_message err)
+          ~origin:Diag.Lowering ~language_id ();
+      ]
+  | Ok source_map_locs ->
+      let _ = with_program_loc ~filename ~program_span source_map_locs in
+      []
+
+let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
+    ~(program_span : S.span) (fragment : F.fragment) : Compile.compile_outcome =
+  match F.to_source_map_locs ~output_file fragment with
+  | Error err ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            Diag.error ~code:(F.error_code err) ~message:(F.error_message err)
+              ~origin:Diag.Lowering ~language_id ();
+          ];
+      }
+  | Ok source_map_locs ->
+      let source_map_locs =
+        with_program_loc ~filename ~program_span source_map_locs
+      in
+      let program =
+        Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
+          ~body:(F.term fragment) ()
+      in
+      let base = Option.value config ~default:(Backend_config.default ()) in
+      let config =
+        {
+          base with
+          language_id;
+          language_version;
+          pretty = true;
+          emit_source_map = true;
+          residual_mode = Some Backend_artifacts.Residual;
+        }
+      in
+      let input : Backend_input.t =
+        {
+          program;
+          source_files = [ { path = filename; content = Some source } ];
+          field_strategy = No_fields;
+          language_id;
+          language_version;
+          purpose = Some purpose;
+          source_map_locs = Some source_map_locs;
+        }
+      in
+      Compile.compile_from_cps config input
+
+(** Fragment build only — no [compile_from_cps]. Shared by admit + compile. *)
+let build_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(accept_span : S.span) ~(purpose_span : S.span) (legs : located_leg list) :
+    (F.fragment, Diag.t list) result =
   let open struct
     type fold_error =
       | Unsupported_at of S.span
@@ -354,61 +410,35 @@ let compile_fragment_legs ?config ~filename ~output_file ~source
                 | Ok fragment -> Ok fragment)))
   in
   match built with
-  | Error (Unsupported_at span) -> unsupported_at span
+  | Error (Unsupported_at span) -> Error (unsupported_at span).diagnostics
   | Error (Frag err) when String.equal (F.error_code err) unsupported_code ->
-      unsupported_outcome ()
+      Error (unsupported_outcome ()).diagnostics
   | Error (Frag err) ->
-      {
-        artifacts = None;
-        diagnostics =
-          [
-            Diag.error ~code:(F.error_code err) ~message:(F.error_message err)
-              ~origin:Diag.Lowering ~language_id ();
-          ];
-      }
-  | Ok fragment -> (
-      match F.to_source_map_locs ~output_file fragment with
-      | Error err ->
-          {
-            artifacts = None;
-            diagnostics =
-              [
-                Diag.error ~code:(F.error_code err)
-                  ~message:(F.error_message err) ~origin:Diag.Lowering
-                  ~language_id ();
-              ];
-          }
-      | Ok source_map_locs ->
-          let source_map_locs =
-            with_program_loc ~filename ~program_span source_map_locs
-          in
-          let program =
-            Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
-              ~body:(F.term fragment) ()
-          in
-          let base = Option.value config ~default:(Backend_config.default ()) in
-          let config =
-            {
-              base with
-              language_id;
-              language_version;
-              pretty = true;
-              emit_source_map = true;
-              residual_mode = Some Backend_artifacts.Residual;
-            }
-          in
-          let input : Backend_input.t =
-            {
-              program;
-              source_files = [ { path = filename; content = Some source } ];
-              field_strategy = No_fields;
-              language_id;
-              language_version;
-              purpose = Some purpose;
-              source_map_locs = Some source_map_locs;
-            }
-          in
-          Compile.compile_from_cps config input)
+      Error
+        [
+          Diag.error ~code:(F.error_code err) ~message:(F.error_message err)
+            ~origin:Diag.Lowering ~language_id ();
+        ]
+  | Ok fragment -> Ok fragment
+
+let compile_fragment_legs ?config ~filename ~output_file ~source
+    ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
+    ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
+    Compile.compile_outcome =
+  match build_fragment_legs ~purpose ~accept_span ~purpose_span legs with
+  | Error diagnostics -> { artifacts = None; diagnostics }
+  | Ok fragment ->
+      finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
+        ~program_span fragment
+
+let check_fragment_legs ~filename ~output_file
+    ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
+    ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
+    Diag.t list =
+  match build_fragment_legs ~purpose ~accept_span ~purpose_span legs with
+  | Error diagnostics -> diagnostics
+  | Ok fragment ->
+      admit_teaching_locs ~filename ~output_file ~program_span fragment
 
 let is_datum_leg = function
   | Signer_datum _ | Validity_datum _ -> true
@@ -527,56 +557,11 @@ let fixed_signers_plus_deadline_datum (legs : located_leg list) =
       Some legs
   | _ -> None
 
-let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
-    ~(program_span : S.span) (fragment : F.fragment) : Compile.compile_outcome =
-  match F.to_source_map_locs ~output_file fragment with
-  | Error err ->
-      {
-        artifacts = None;
-        diagnostics =
-          [
-            Diag.error ~code:(F.error_code err) ~message:(F.error_message err)
-              ~origin:Diag.Lowering ~language_id ();
-          ];
-      }
-  | Ok source_map_locs ->
-      let source_map_locs =
-        with_program_loc ~filename ~program_span source_map_locs
-      in
-      let program =
-        Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
-          ~body:(F.term fragment) ()
-      in
-      let base = Option.value config ~default:(Backend_config.default ()) in
-      let config =
-        {
-          base with
-          language_id;
-          language_version;
-          pretty = true;
-          emit_source_map = true;
-          residual_mode = Some Backend_artifacts.Residual;
-        }
-      in
-      let input : Backend_input.t =
-        {
-          program;
-          source_files = [ { path = filename; content = Some source } ];
-          field_strategy = No_fields;
-          language_id;
-          language_version;
-          purpose = Some purpose;
-          source_map_locs = Some source_map_locs;
-        }
-      in
-      Compile.compile_from_cps config input
-
-(** Compose fixed Signer / Validity_datum deadline legs in source order.
-    [List.rev] + fold wraps the first source leg outermost. *)
-let compile_fixed_signers_deadline_datum ?config ~filename ~output_file ~source
+(** Build fixed-signer + datum-deadline fragment without emit. *)
+let build_fixed_signers_deadline_datum ~filename
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
-    ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
-    Compile.compile_outcome =
+    ~(purpose_span : S.span) (legs : located_leg list) :
+    (F.fragment, Diag.t list) result =
   let ( let* ) = Result.bind in
   let wrap_ordered ~scope ~context_var (item : located_leg) (success : F.fragment)
       : (F.fragment, F.error) result =
@@ -610,19 +595,41 @@ let compile_fixed_signers_deadline_datum ?config ~filename ~output_file ~source
   in
   match built with
   | Error err when String.equal (F.error_code err) unsupported_code ->
-      unsupported_outcome ()
+      Error (unsupported_outcome ()).diagnostics
   | Error err ->
-      {
-        artifacts = None;
-        diagnostics =
-          [
-            Diag.error ~code:(F.error_code err) ~message:(F.error_message err)
-              ~origin:Diag.Lowering ~language_id ();
-          ];
-      }
+      Error
+        [
+          Diag.error ~code:(F.error_code err) ~message:(F.error_message err)
+            ~origin:Diag.Lowering ~language_id ();
+        ]
+  | Ok fragment -> Ok fragment
+
+(** Compose fixed Signer / Validity_datum deadline legs in source order.
+    [List.rev] + fold wraps the first source leg outermost. *)
+let compile_fixed_signers_deadline_datum ?config ~filename ~output_file ~source
+    ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
+    ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
+    Compile.compile_outcome =
+  match
+    build_fixed_signers_deadline_datum ~filename ~purpose ~accept_span
+      ~purpose_span legs
+  with
+  | Error diagnostics -> { artifacts = None; diagnostics }
   | Ok fragment ->
       finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
         ~program_span fragment
+
+let check_fixed_signers_deadline_datum ~filename ~output_file
+    ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
+    ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
+    Diag.t list =
+  match
+    build_fixed_signers_deadline_datum ~filename ~purpose ~accept_span
+      ~purpose_span legs
+  with
+  | Error diagnostics -> diagnostics
+  | Ok fragment ->
+      admit_teaching_locs ~filename ~output_file ~program_span fragment
 
 let compile_legs ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
@@ -663,6 +670,32 @@ let compile_legs ?config ~filename ~output_file ~source
   else
     compile_fragment_legs ?config ~filename ~output_file ~source ~purpose
       ~accept_span ~purpose_span ~program_span legs
+
+(** Admit teaching legs without UPLC emit. Exact datum-bound shortcut is a
+    fixed residual construction that compile always completes when the shape
+    matches, so check admits it after shape gate without calling the datum
+    emit path. *)
+let check_legs ~filename ~output_file
+    ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
+    ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
+    Diag.t list =
+  let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
+  if has_datum then
+    match (purpose, exact_datum_shortcut_legs legs) with
+    | Cabol_kernel.Script_context.Spending, true -> (
+        match legs with
+        | [ _; _ ] -> []
+        | _ -> (unsupported_at (datum_refusal_span legs)).diagnostics)
+    | Cabol_kernel.Script_context.Spending, false -> (
+        match fixed_signers_plus_deadline_datum legs with
+        | Some ordered_legs ->
+            check_fixed_signers_deadline_datum ~filename ~output_file ~purpose
+              ~accept_span ~purpose_span ~program_span ordered_legs
+        | None -> (unsupported_at (datum_refusal_span legs)).diagnostics)
+    | _ -> (unsupported_at (datum_refusal_span legs)).diagnostics
+  else
+    check_fragment_legs ~filename ~output_file ~purpose ~accept_span
+      ~purpose_span ~program_span legs
 
 let accept_span_of_body body =
   match List.rev body with
@@ -709,6 +742,34 @@ let compile_typed ?config
   | Ok legs ->
       compile_legs ?config ~filename ~output_file ~source ~purpose ~accept_span
         ~purpose_span ~program_span legs
+
+(** Static teaching admission: same routing / fragment / loc validation as
+    [compile_typed], without [Compile.compile_from_cps] or artifact emit. *)
+let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source (program : P.v2_program) :
+    Diag.t list =
+  let purpose = effective_purpose ~api_purpose:purpose program in
+  let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
+  let accept_span = accept_span_of_body program.P.body in
+  let purpose_span =
+    purpose_span_of_source ~filename ~source ~accept_span
+  in
+  let program_span = program.P.span in
+  match extract_legs program.P.body with
+  | Error (Unsupported span) -> (unsupported_at span).diagnostics
+  | Error (Located_message (message, span)) ->
+      [
+        Diag.error ~code:"PASC-P5-E012" ~message
+          ~primary:(diag_loc_of_span span) ~origin:Diag.Lowering ~language_id ();
+      ]
+  | Error (Message message) ->
+      [
+        Diag.error ~code:"PASC-P5-E012" ~message ~origin:Diag.Lowering
+          ~language_id ();
+      ]
+  | Ok legs ->
+      check_legs ~filename ~output_file ~purpose ~accept_span ~purpose_span
+        ~program_span legs
 
 (** —— Installed public API compatibility bridge —— *)
 

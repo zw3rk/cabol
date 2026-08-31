@@ -80,6 +80,27 @@ and cardano_predicate =
   | Cardano_validity_datum of string * int
       (** The validity lower bound is field [snd] (0-based) of the spending
           datum, decoded as an integer, instead of a literal. *)
+  | Cardano_signed_by_datum_record of {
+      field : string;
+      index : int;
+      record : string;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+    }
+  (** Additive located twin of {!Cardano_signed_by_datum}; [record] is the
+      params/[as] selected type, never inferred from field+index. *)
+  | Cardano_validity_datum_record of {
+      field : string;
+      index : int;
+      record : string;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+    }
+  (** Additive located twin of {!Cardano_validity_datum}. *)
   | Cardano_signed_by_redeemer
       (** The required signer is the bound redeemer
           ([redeemer <name>: bytes]), decoded at run time, instead of a
@@ -91,12 +112,24 @@ and cardano_predicate =
           literal. *)
   | Cardano_signed_by_name of string * int
       (** [require <ctx>.tx.SignedBy(<name>)] on the narrowing surface,
-          before the narrowing pass resolves [name]; [snd] is the require's
+          before the narrowing pass resolves [name]; [snd] is the require
           line. Rewritten to a [_datum] / [_redeemer] form or a located
           error — an unresolved name is an error, never a literal. *)
+  | Cardano_signed_by_name_located of {
+      name : string;
+      start_p : Lexing.position;
+      end_p : Lexing.position;
+    }
+      (** Located twin of {!Cardano_signed_by_name} for Menhir spans. *)
   | Cardano_validity_name of string * int
       (** [require <ctx>.tx.Validity.StartsAtOrAfter(<name>)], the Validity
           twin of {!Cardano_signed_by_name}. *)
+  | Cardano_validity_name_located of {
+      name : string;
+      start_p : Lexing.position;
+      end_p : Lexing.position;
+    }
+      (** Located twin of {!Cardano_validity_name} for Menhir spans. *)
 (** Canonical Wirth-shaped predicates backed by the residual ScriptContext
     builders. Names retain their source spelling. *)
 
@@ -150,8 +183,21 @@ and narrow_subject =
   (** A projection of the script argument ([ctx.script] / [ctx.redeemer]);
       the selector is validated against
       [Cabol_common.Ledger_v3.script_context]. *)
+  | Narrow_path_located of {
+      root : string;
+      selector : string;
+      start_p : Lexing.position;
+      end_p : Lexing.position;
+    }
+  (** Located twin of {!Narrow_path} for Menhir spans. *)
   | Narrow_name of { name : string; line : int }
   (** A name an enclosing narrowing opened ([datum]). *)
+  | Narrow_name_located of {
+      name : string;
+      start_p : Lexing.position;
+      end_p : Lexing.position;
+    }
+  (** Located twin of {!Narrow_name} for Menhir spans. *)
 
 and narrow_claim =
   | Claim_variant of string
@@ -225,12 +271,30 @@ type schema_decl = {
 }
 
 (** Surface type declaration: [type Name enum Tag…],
-    [type Name variant Tag…], or [type Name record field:Type …].
+    [type Name variant Tag…], [type Name record field:Type …], or
+    [type Name = lo..hi] (nominal Integer-backed subrange, OX-E10).
     Host/schema identity only (no CPS field select / Constr match yet). *)
 type type_decl =
   | Enum of { name : string; tags : string list }
   | Variant of { name : string; tags : string list }
   | Record of { name : string; fields : (string * string) list }
+  | Subrange of {
+      name : string;
+      lower : Z.t;
+      upper : Z.t;
+          (** Inclusive bounds; never coerced through [Z.to_int]. *)
+      filename : string;
+      line : int;
+      col_start : int;
+          (** 1-based half-open primary span over the full [lo..hi] text. *)
+      col_end : int;
+      lower_col_start : int;
+      lower_col_end : int;
+          (** Distinct half-open span of the lower bound literal. *)
+      upper_col_start : int;
+      upper_col_end : int;
+          (** Distinct half-open span of the upper bound literal. *)
+    }
 
 type fun_body =
   | Pure of expr

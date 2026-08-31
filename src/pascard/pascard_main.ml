@@ -198,29 +198,21 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
                 print_diagnostics out.diagnostics;
                 0))
 
-(** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
+(** Parse + type-check only (no backend compile / no UPLC emit). *)
 let cmd_check path ~family_diagnostic =
-  let out = Pascard.compile_file path in
-  if Diagnostic.has_error out.diagnostics then (
+  let diags = Pascard.check_file path in
+  if Diagnostic.has_error diags then (
     if family_diagnostic then (
-      emit_machine_diagnostic out.diagnostics;
+      emit_machine_diagnostic diags;
       1)
     else (
       prerr_endline (Printf.sprintf "fail: %s" path);
-      print_diagnostics out.diagnostics;
+      print_diagnostics diags;
       1))
-  else
-    match out.artifacts with
-    | None ->
-        prerr_endline (Printf.sprintf "fail: %s" path);
-        prerr_endline
-          "pascard check: no artifacts without Error diagnostics (internal)";
-        print_diagnostics out.diagnostics;
-        1
-    | Some _ ->
-        print_endline (Printf.sprintf "ok: %s" path);
-        print_diagnostics out.diagnostics;
-        0
+  else (
+    print_endline (Printf.sprintf "ok: %s" path);
+    print_diagnostics diags;
+    0)
 
 
 let cmd_eval path ctx_args =
