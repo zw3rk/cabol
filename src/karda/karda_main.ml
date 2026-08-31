@@ -493,7 +493,7 @@ let blueprint_is_real blueprint =
   with Yojson.Json_error _ -> false
 
 (** Five-destination atomic publish for the installed public compile profile.
-    Delegates to {!Cabol_karda.Public_compile_publish} so the executable never
+    Delegates to {!Public_compile_publish} so the executable never
     carries a test injection control. *)
 let publish_public_artifacts (files : (string * string) list) :
     (unit, string) result =

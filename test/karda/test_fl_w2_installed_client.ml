@@ -452,46 +452,35 @@ let type_names mli =
   in
   loop 0 []
 
-(** Detect API drift against the integrated source-truth candidate.
+(** Detect API drift against checked-in installed_api_baseline/*.mli.
 
-    The accepted public-profile boundary permits exactly one additive installed
-    seam ([Surface.compile_located_for_output], plus the earlier
-    [compile_located]). Every other installed Karda [.mli] must stay
-    byte-identical to the baseline — including Array/Fc live and Constr. *)
+    No git. The accepted public-profile boundary permits exactly the additive
+    Surface vals [compile_located] and [compile_located_for_output] vs baseline.
+    Every other installed Karda [.mli] must stay byte-identical to baseline.
+    [public_compile_publish] lives only in the private public_publish library. *)
 let test_public_api_delta _ =
   skip_if (not (install_ready ())) "dune build @install missing cabol.karda";
-  let baseline path =
-    let cmd =
-      Printf.sprintf "git -C %s show e213f5a39:%s"
-        (Filename.quote project_root) (Filename.quote path)
-    in
-    let status, out, err = run_capture cmd in
-    if status <> 0 then
-      failwith (Printf.sprintf "baseline missing %s: %s" path err)
-    else out
+  let baseline_dir =
+    Filename.concat project_root "test/karda/installed_api_baseline"
   in
-  let current_rel path = read_file (Filename.concat project_root path) in
   let source_mli_dir = Filename.concat project_root "src/karda" in
-  let source_mlis =
-    list_dir source_mli_dir
+  let mli_names dir =
+    list_dir dir
     |> List.filter (fun name -> ends_with ".mli" name)
     |> List.sort String.compare
   in
-  let installed_mlis =
-    list_dir install_karda_lib
-    |> List.filter (fun name -> ends_with ".mli" name)
-    |> List.sort String.compare
-  in
+  let source_mlis = mli_names source_mli_dir in
+  let installed_mlis = mli_names install_karda_lib in
+  let baseline_mlis = mli_names baseline_dir in
   assert_equal ~msg:"installed Karda .mli set matches src/karda"
     ~printer:(fun xs -> String.concat ", " xs)
     source_mlis installed_mlis;
-  (* Additive installed modules permitted beyond the source-truth baseline.
-     Public-compile publication mirrors Ada's contract-install seam: production
-     [publish] plus [For_test], never an env switch in the executable. *)
-  let allowed_additive_mlis = [ "public_compile_publish.mli" ] in
-  let compare ~label ~base_path ~cur_path ~allow_val_extra =
-    let base = baseline base_path in
-    let cur = current_rel cur_path in
+  assert_equal ~msg:"src/karda .mli set matches installed_api_baseline"
+    ~printer:(fun xs -> String.concat ", " xs)
+    source_mlis baseline_mlis;
+  assert_bool "public_compile_publish.mli must not be installed"
+    (not (List.mem "public_compile_publish.mli" installed_mlis));
+  let compare_surface ~base ~cur =
     let base_vals = val_names base in
     let cur_vals = val_names cur in
     let base_types = type_names base in
@@ -508,61 +497,52 @@ let test_public_api_delta _ =
     let removed_types =
       List.filter (fun v -> not (List.mem v cur_types)) base_types
     in
+    let allow_val_extra = [ "compile_located"; "compile_located_for_output" ] in
     let unexpected_vals =
       List.filter (fun v -> not (List.mem v allow_val_extra)) added_vals
     in
-    assert_equal ~msg:(label ^ " unexpected added vals")
+    assert_equal ~msg:"Surface unexpected added vals"
       ~printer:(fun xs -> String.concat ", " xs)
       [] unexpected_vals;
-    assert_equal ~msg:(label ^ " removed vals")
+    assert_equal ~msg:"Surface removed vals"
       ~printer:(fun xs -> String.concat ", " xs)
       [] removed_vals;
-    assert_equal ~msg:(label ^ " added types")
+    assert_equal ~msg:"Surface added types"
       ~printer:(fun xs -> String.concat ", " xs)
       [] added_types;
-    assert_equal ~msg:(label ^ " removed types")
+    assert_equal ~msg:"Surface removed types"
       ~printer:(fun xs -> String.concat ", " xs)
       [] removed_types
   in
-  (* Whole installed Karda surface: every .mli is byte-identical to baseline
-     except Surface, which may add only the accepted diagnostic/public-profile
-     compile entries. *)
   List.iter
     (fun name ->
-      let rel = "src/karda/" ^ name in
-      let installed = Filename.concat install_karda_lib name in
-      let source_text = current_rel rel in
-      let installed_text = read_file installed in
+      let source_path = Filename.concat source_mli_dir name in
+      let installed_path = Filename.concat install_karda_lib name in
+      let baseline_path = Filename.concat baseline_dir name in
+      let source_text = read_file source_path in
+      let installed_text = read_file installed_path in
+      let baseline_text = read_file baseline_path in
       assert_equal ~msg:(name ^ " installed .mli matches source")
         ~printer:(fun s -> s) source_text installed_text;
       if String.equal name "surface.mli" then
-        compare ~label:"Surface" ~base_path:rel ~cur_path:rel
-          ~allow_val_extra:[ "compile_located"; "compile_located_for_output" ]
-      else if List.mem name allowed_additive_mlis then (
-        let baseline_status, _out, _err =
-          run_capture
-            (Printf.sprintf "git -C %s cat-file -e e213f5a39:%s"
-               (Filename.quote project_root) (Filename.quote rel))
-        in
-        assert_bool (name ^ " is additive (absent from baseline)")
-          (baseline_status <> 0);
-        assert_bool (name ^ " exposes production publish")
-          (List.mem "publish" (val_names source_text)))
+        compare_surface ~base:baseline_text ~cur:source_text
       else
-        assert_equal ~msg:(rel ^ " byte-identical to baseline")
-          ~printer:(fun s -> s) (baseline rel) source_text;
+        assert_equal ~msg:(name ^ " byte-identical to installed_api_baseline")
+          ~printer:(fun s -> s) baseline_text source_text;
       let vals = val_names source_text in
       assert_bool (name ^ " must not export compile_for_output")
         (not (List.mem "compile_for_output" vals));
       assert_bool (name ^ " must not export compile_plan_for_output")
         (not (List.mem "compile_plan_for_output" vals)))
     source_mlis;
+  let surface_vals =
+    val_names (read_file (Filename.concat source_mli_dir "surface.mli"))
+  in
   assert_bool "compile_located present"
-    (List.mem "compile_located"
-       (val_names (current_rel "src/karda/surface.mli")));
+    (List.mem "compile_located" surface_vals);
   assert_bool "compile_located_for_output present"
-    (List.mem "compile_located_for_output"
-       (val_names (current_rel "src/karda/surface.mli")))
+    (List.mem "compile_located_for_output" surface_vals)
+
 
 let suite =
   "fl-w2-installed-client"

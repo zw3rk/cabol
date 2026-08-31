@@ -1,0 +1,7 @@
+; Non-public Karda public-profile publication transaction. Not installed with
+; cabol.karda: linked only by karda_main and focused For_test unit tests.
+(library
+ (name cabol_karda_public_publish)
+ (wrapped false)
+ (libraries unix)
+ (modules public_compile_publish))

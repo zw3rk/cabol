@@ -22,7 +22,7 @@
    fc03_residual_core fc05 fc05_cps fc05_live fc05_live_core fc05_residual
    flagship_envelope hex_literal karda karda_cli_honesty karda_tooling narrowing
    narrowing_impl constr_dispatch constr_dispatch_impl constr_case constr_case_impl
-   output_mask output_mask_residual public_compile_publish
+   output_mask output_mask_residual
    reference reference_scalar single_route_internal_test smoke residual_sc
    script_argument script_argument_impl semantic_specialization surface syntax typed
    typed_refusal_boundary typed_schema))
@@ -30,5 +30,5 @@
 (executable
  (public_name karda)
  (name karda_main)
- (libraries cabol.karda cabol.backend cabol.common unix yojson)
+ (libraries cabol.karda cabol_karda_public_publish cabol.backend cabol.common unix yojson)
  (modules karda_main))

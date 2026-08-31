@@ -6,7 +6,7 @@
 
 open OUnit2
 
-module P = Cabol_karda.Public_compile_publish
+module P = Public_compile_publish
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 
