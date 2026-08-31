@@ -896,7 +896,7 @@ type scan_state = {
   mutable bad : Typed.error option;
   mutable bad_native : S.span option;
       (* Same-scan sidecar: first public [C_program] line that still looks like
-         a malformed record attempt. Public [split] ignores this; 
+         a malformed record attempt. Public [split] ignores this;
          [split_structured] may prefer Parser E2602 from it. *)
   mutable malformed_record :
     (string * string * int * int * int * int) option;
