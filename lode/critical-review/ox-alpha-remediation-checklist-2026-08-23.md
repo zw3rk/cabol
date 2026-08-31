@@ -46,14 +46,16 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   `with_datum_field` branches on the `Maybe` tag and rejects `Nothing` without
   evaluating `headList []`. Evidence: `0adf0fb08`; native-family no-datum
   regression; `make test-family-native-identity`.
-- [ ] **OX-A02 — stale Karda FC05 native fixture.** The earlier repair at
+- [x] **OX-A02 — stale Karda FC05 native fixture.** The earlier repair at
   `0adf0fb08` gave Claim a `Just` datum but kept Cancel at `Nothing`. The
   source-truth repair now validates one four-field FC05 datum envelope before
   branch dispatch, so both Claim and Cancel need that envelope. The Claim
   negative must also separate datum minimum `5` from paid output `4`; the old
   helper used one amount for both and therefore expected the correct `4 >= 4`
-  acceptance to reject. This existing-test correction remains approval-gated.
-  Re-run `make test-family-native-identity` after approval.
+  acceptance to reject. KD-01 approved both corrections. `4f8954af8` keeps
+  datum minimum `5` independent from paid output `4`; `d300124f8` gives
+  Cancel the same four-field datum envelope as Claim. The bounded
+  `make test-family-native-identity` gate passes 4/4.
 - [ ] **OX-A03 — stale family census.** Eleven source pins and five Aiken
   inventory rows were repaired at `f228ae2a5`, but later frontend integration
   reopened the current-tree requirement. `1e504cab` adds the omitted AdaBasic
@@ -63,16 +65,21 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   semantic-execution root under OX-A07. Keep this row open until exact-route
   evidence is rebuilt and all audit/completeness/generated modes pass; do not
   regenerate evidence with the retired synthetic emitter.
-- [x] **OX-A04 — stale sample-parity record.** The manifest now derives the
-  live 48/19/16/9 primary-source, 12/13/15/13 supplemental-source, and
-  7/4/5/5 public-top-level counts for PasCard/AdaBasic/CardaLog/Karda. It
-  records every archived source under the recursive omitted inventory without
-  reclassifying it as public, binds inventory probes to current canonical
-  product sources, refreshes changed source/artifact facts, and regenerates
-  `SAMPLE-CONTRACT-PARITY.md`. The full public-probe `--audit`, structural
-  mutation self-test, and generated-byte-identity gate pass. Completeness
-  remains intentionally RED until all sixteen portfolio cells become public
-  examples; that honest product gap is not stale-record failure.
+- [ ] **OX-A04 — stale sample-parity record (reopened 2026-08-31).** The
+  AdaBasic example retirement/rename after the earlier repair reopened live
+  discovery. All three sample-parity modes currently fail because the
+  recorded AdaBasic `human_sources` differs from discovery; all three coverage
+  modes fail `SOURCE-DIGEST`. The exact protected update must replace the two
+  retired top-level paths with `always_accept.abas` and
+  `legacy/shared_signer_count.abas`, record public-top-level `4 -> 3`, refresh
+  the changed four-language shared-source digests, and regenerate
+  `SAMPLE-CONTRACT-PARITY.md`. An honest classification also changes AdaBasic
+  frontend/showcase counts `15/17 -> 14/18`, so the equal-count policy needs an
+  explicit protected-data decision before regeneration. The earlier
+  48/19/16/9 primary-source, 12/13/15/13 supplemental-source, and 7/4/5/5
+  public-top-level snapshot is historical, not current closure evidence. Keep
+  this row open until the approved exact update makes audit, completeness,
+  mutation, and generated-byte-identity gates pass.
 - [x] **OX-A05 — stale AdaBasic FC05 Source Map v3 name pin.** Evidence:
   `c28c032f4` and `make test-adabasic`.
 - [x] **OX-A06 — independent source review records.** All 40 consulted stems
@@ -532,17 +539,17 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   archive migrated examples. Review installed API removal separately where it
   affects external OCaml consumers.
 
-- [ ] **OX-E10 — required PasCard subranges.** Correct the source review's
-  claim that subranges are a declared non-goal. The governing PasCard plan
+- [x] **OX-E10 — required PasCard subranges.** The source review incorrectly
+  claimed that subranges were a declared non-goal. The governing PasCard plan
   requires `type Threshold = 1..16`, a decoder that rejects values outside
-  the range, and PASC-1 schema integration. Current PasCard source and tests
-  have no subrange implementation. Add located parsing, nominal/type checks,
-  public-decode bounds, lowering and source-map coverage, with in-range
-  positives and below/above-bound fail-closed negatives. This is canonical-v2
-  PasCard-lane work; descoping it would require explicit approval. Rewrite the
-  v1-oriented `m8/WO-OX-PASCARD-SUBRANGES.md` around v2 typed declarations,
-  public decoder guards, exact diagnostics/maps, and one retained artifact
-  proving 1/16 accept while 0/17 reject.
+  the range, and PASC-1 schema integration. Closure required located parsing,
+  nominal/type checks, public-decode bounds, lowering, source-map coverage,
+  and one retained artifact proving 1/16 accept while 0/17 reject. The
+  arbitrary-precision backend and
+  PasCard RED/GREEN sequence landed in `71c204fbf`, `ce225f408`, and
+  `bffb8eb5a`; compatibility/protected follow-ups landed in `751ddd589`,
+  `b58df1d55`, and `33fd8ae21`. The cleared OX-E10 review approved the
+  implementation with no follow-up, and the full PasCard gate passes.
 - [x] **OX-E11 — Pascal general-purpose exclusions.** Pointers, file types,
   objects, exceptions, unrestricted recursion, and generic ISO Pascal
   completeness remain explicit non-goals of the pragmatic contract language.
