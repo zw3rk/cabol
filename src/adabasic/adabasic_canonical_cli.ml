@@ -137,8 +137,17 @@ let static_check_error_outcome ~origin error =
 let check_error_outcome error =
   static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
 
-let typing_error_outcome error =
-  static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
+let typing_error_outcome (error : Syntax.error) =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:error.code
+          ~message:(Syntax.error_to_string error)
+          ~primary:(Runtime.builder_span error.span)
+          ~origin:Cabol_backend.Diagnostic.Typing ~language_id:"adabasic" ();
+      ];
+  }
 
 let backend_error_outcome message =
   {
@@ -147,6 +156,48 @@ let backend_error_outcome message =
       [
         Cabol_backend.Diagnostic.error ~code:"ABAS-CANONICAL-COMPILE"
           ~message ~origin:Cabol_backend.Diagnostic.Backend ~language_id:"adabasic" ();
+      ];
+  }
+
+let legacy_program_span ~filename source =
+  source |> String.split_on_char '\n'
+  |> List.mapi (fun index line -> (index + 1, line))
+  |> List.find_map (fun (line_number, line) ->
+         let length = String.length line in
+         let rec first_nonspace column =
+           if column >= length then None
+           else
+             match line.[column] with
+             | ' ' | '\t' | '\r' -> first_nonspace (column + 1)
+             | _ -> Some column
+         in
+         match first_nonspace 0 with
+         | None -> None
+         | Some column ->
+             let remaining = String.sub line column (length - column) in
+             if
+               String.length remaining >= 7
+               && String.equal
+                    (String.uppercase_ascii (String.sub remaining 0 7))
+                    "PROGRAM"
+             then
+               let start = { Syntax.filename; line = line_number; column = column + 1 } in
+               let stop = { start with Syntax.column = column + 8 } in
+               Some { Syntax.start; stop }
+             else None)
+
+let legacy_program_outcome ~filename source =
+  let primary =
+    legacy_program_span ~filename source |> Option.map Runtime.builder_span
+  in
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-CLI-LEGACY-RETIRE"
+          ~message:(String.trim (legacy_retire_message ~command:"compile"))
+          ?primary ~origin:Cabol_backend.Diagnostic.Parser
+          ~language_id:"adabasic" ();
       ];
   }
 
@@ -492,12 +543,9 @@ let missing_validator_parse_error (error : Syntax.error) =
 
 let compile_source_for_output ~output_file ~filename source =
   match route_source ~filename source with
-  | Legacy_program -> backend_error_outcome (legacy_retire_message ~command:"compile")
+  | Legacy_program -> legacy_program_outcome ~filename source
   | Narrowing -> (
-      (* Narrowing residual surface does not yet accept an output path; keep
-         historical try_compile behavior. Canonical CLI publication uses this
-         entry point only for CONTRACT routes. *)
-      match RSS.try_compile source with
+      match RSS.try_compile ~output_file ~filename source with
       | Some out -> out
       | None ->
           backend_error_outcome

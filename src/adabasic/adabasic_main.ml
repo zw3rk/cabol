@@ -475,7 +475,8 @@ let reject_public_profile_aliases (profile : public_compile_profile) =
   in
   pairs paths
 
-let validate_public_blueprint blueprint =
+let validate_public_blueprint ~expected_title ~expected_fingerprint
+    ~expected_compiled_code ~expected_uplc_chars blueprint =
   try
     match Yojson.Safe.from_string blueprint with
     | `Assoc fields ->
@@ -485,10 +486,28 @@ let validate_public_blueprint blueprint =
           | _ -> None
         in
         (match List.assoc_opt "adabasicStub" fields, validator with
-        | Some (`Bool false), Some validator -> (
-            match List.assoc_opt "compiledCode" validator with
-            | Some (`String compiled) when compiled <> "" -> Ok ()
-            | _ -> Error "adabasic: public blueprint has no compiled code")
+        | Some (`Bool false), Some validator ->
+            let field name = List.assoc_opt name fields
+            and validator_field name = List.assoc_opt name validator in
+            if field "buildFingerprint" <> Some (`String expected_fingerprint)
+            then Error "adabasic: public blueprint fingerprint mismatch"
+            else if validator_field "title" <> Some (`String expected_title) then
+              Error "adabasic: public blueprint title mismatch"
+            else if validator_field "sourceMapPresent" <> Some (`Bool true) then
+              Error "adabasic: public blueprint source-map marker mismatch"
+            else if
+              validator_field "uplcTextChars" <> Some (`Int expected_uplc_chars)
+            then Error "adabasic: public blueprint UPLC length mismatch"
+            else (
+              match validator_field "compiledCode" with
+              | Some (`String "") ->
+                  Error "adabasic: public blueprint has no compiled code"
+              | Some (`String compiled)
+                when String.equal compiled expected_compiled_code ->
+                  Ok ()
+              | Some (`String _) ->
+                  Error "adabasic: public blueprint compiled code mismatch"
+              | _ -> Error "adabasic: public blueprint has no compiled code")
         | _, Some validator -> (
             match List.assoc_opt "compiledCodeNote" validator with
             | Some (`String cause) ->
@@ -497,7 +516,9 @@ let validate_public_blueprint blueprint =
         | _ -> Error "adabasic: public compile produced a malformed blueprint")
     | _ -> Error "adabasic: public compile produced a malformed blueprint"
   with Yojson.Json_error message ->
-    Error ("adabasic: public compile produced invalid blueprint JSON: " ^ message)
+    Error
+      ("adabasic: public compile produced a malformed blueprint: invalid JSON: "
+      ^ message)
 
 let without_compiler_chatter action =
   flush stderr;
@@ -515,37 +536,8 @@ let without_compiler_chatter action =
 
 let compile_public_source (profile : public_compile_profile) source =
   without_compiler_chatter (fun () ->
-      match
-        Adabasic_canonical_cli.route_source ~filename:profile.source source
-      with
-      | Adabasic_canonical_cli.Canonical ->
-          Adabasic_canonical_cli.compile_source_for_output
-            ~output_file:profile.pretty ~filename:profile.source source
-      | Adabasic_canonical_cli.Narrowing
-      | Adabasic_canonical_cli.Legacy_program ->
-          Surface.parse_and_compile source)
-
-let source_anchor ~filename source : Cabol_common.Ast.loc =
-  let rec scan index line column =
-    if index = String.length source then (line, column)
-    else
-      match source.[index] with
-      | '\n' -> scan (index + 1) (line + 1) 0
-      | (' ' | '\t' | '\r') -> scan (index + 1) line (column + 1)
-      | _ -> (line, column)
-  in
-  let line, column = scan 0 1 0 in
-  { filename; line_start = line; line_end = line;
-    col_start = column; col_end = column + 1 }
-
-let public_source_map profile source =
-  let mapping : Cabol_uplc.Position_tracker.mapping =
-    { generated_pos = { line = 1; column = 0 };
-      source_loc = source_anchor ~filename:profile.source source;
-      name = Some "adabasic-public-entry" }
-  in
-  Cabol_uplc.Source_map_v3_writer.generate ~input_file:profile.source
-    ~output_file:profile.pretty ~mappings:[ mapping ]
+      Adabasic_canonical_cli.compile_source_for_output
+        ~output_file:profile.pretty ~filename:profile.source source)
 
 let map_names_exact_paths profile map =
   try
@@ -568,22 +560,90 @@ let map_is_coherent profile uplc_text map =
   | Ok _ -> true
   | Error _ -> false
 
-let ensure_public_source_map profile source
-    (outcome : Compile.compile_outcome) =
-  match outcome.artifacts with
-  | None -> Ok outcome
-  | Some artifacts ->
-      let source_map =
-        match artifacts.source_map_v3 with
-        | Some map when map_is_coherent profile artifacts.uplc_text map -> map
-        | Some _ | None ->
-            public_source_map profile source
-      in
-      if map_is_coherent profile artifacts.uplc_text source_map then
-        Ok
-          { outcome with
-            artifacts = Some { artifacts with source_map_v3 = Some source_map } }
-      else Error "adabasic: public compile could not produce a coherent source map"
+let map_is_fabricated map =
+  try
+    match Yojson.Safe.from_string map with
+    | `Assoc fields ->
+        List.assoc_opt "names" fields
+        = Some (`List [ `String "adabasic-public-entry" ])
+    | _ -> false
+  with Yojson.Json_error _ -> false
+
+let validate_public_source_map profile artifacts =
+  match artifacts.Backend_artifacts.source_map_v3 with
+  | None -> Error "adabasic: public compile produced no source map"
+  | Some map when map_is_fabricated map ->
+      Error "adabasic: public compile rejected a fabricated source map"
+  | Some map when map_is_coherent profile artifacts.uplc_text map -> Ok map
+  | Some _ ->
+      Error "adabasic: public compile produced an incoherent source map"
+
+let replace_json_field name value fields =
+  (name, value) :: List.remove_assoc name fields
+
+let fabricate_source_map_for_test map =
+  try
+    match Yojson.Safe.from_string map with
+    | `Assoc fields ->
+        `Assoc
+          (replace_json_field "names"
+             (`List [ `String "adabasic-public-entry" ]) fields)
+        |> Yojson.Safe.to_string
+    | _ -> map
+  with Yojson.Json_error _ -> map
+
+let public_profile_test_fault () =
+  Sys.getenv_opt "ADABASIC_PUBLIC_PROFILE_TEST_FAULT"
+
+let inject_map_fault artifacts =
+  match public_profile_test_fault (), artifacts.Backend_artifacts.source_map_v3 with
+  | Some "missing-map", _ -> { artifacts with source_map_v3 = None }
+  | Some "fabricated-map", Some map ->
+      { artifacts with source_map_v3 = Some (fabricate_source_map_for_test map) }
+  | _ -> artifacts
+
+let public_blueprint ~title artifacts compiled_code =
+  Printf.sprintf
+    {|{"preamble":{"title":"%s","description":"AdaBasic CIP-57 blueprint (double-CBOR hex via pluc flat encode)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"%s","compiledCodeNote":"double-CBOR hex via pluc flat encode","sourceMapPresent":true,"uplcTextChars":%d}],"definitions":{},"adabasicStub":false,"buildFingerprint":"%s"}|}
+    (Adabasic.json_escape title) Adabasic.language_version Adabasic.language_id
+    (Adabasic.json_escape title) (Adabasic.json_escape compiled_code)
+    (String.length artifacts.Backend_artifacts.uplc_text)
+    (Adabasic.json_escape artifacts.build_fingerprint)
+
+let inject_blueprint_fault blueprint =
+  match public_profile_test_fault () with
+  | Some "malformed-blueprint" -> "{"
+  | Some ("empty-compiled-code" | "mismatched-compiled-code" as fault) -> (
+      try
+        match Yojson.Safe.from_string blueprint with
+        | `Assoc fields ->
+            let replacement =
+              if String.equal fault "empty-compiled-code" then "" else "00"
+            in
+            let validators =
+              match List.assoc_opt "validators" fields with
+              | Some (`List [ `Assoc validator ]) ->
+                  `List
+                    [ `Assoc
+                        (replace_json_field "compiledCode"
+                           (`String replacement) validator) ]
+              | value -> Option.value value ~default:(`List [])
+            in
+            `Assoc (replace_json_field "validators" validators fields)
+            |> Yojson.Safe.to_string
+        | _ -> blueprint
+      with Yojson.Json_error _ -> blueprint)
+  | Some "mismatched-fingerprint" -> (
+      try
+        match Yojson.Safe.from_string blueprint with
+        | `Assoc fields ->
+            `Assoc
+              (replace_json_field "buildFingerprint" (`String "mismatch")
+                 fields)
+            |> Yojson.Safe.to_string
+        | _ -> blueprint
+      with Yojson.Json_error _ -> blueprint)
+  | _ -> blueprint
 
 let bracketed_diagnostic_code message =
   match String.index_opt message '[' with
@@ -595,11 +655,9 @@ let bracketed_diagnostic_code message =
           let code = String.sub message (left + 1) (right - left - 1) in
           if String.starts_with ~prefix:"ABAS-" code then Some code else None)
 
-(** The canonical compile outcome deliberately wraps parser/checker failures
-    in the installed [ABAS-CHECK] library envelope. The family wire protocol
-    keeps the parser's stable inner code, while Typing-origin diagnostics keep
-    [ABAS-CHECK]. This uses the already-produced outcome and never parses or
-    checks the source a second time. *)
+(** The parser compatibility outcome wraps failures in [ABAS-CHECK]. The
+    family wire protocol keeps its native inner parser code. Typing outcomes
+    already carry their native checker code. *)
 let public_machine_diagnostics diagnostics =
   List.map
     (fun (diagnostic : Diagnostic.t) ->
@@ -629,34 +687,47 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
         emit_machine_diagnostic (public_machine_diagnostics outcome.diagnostics);
         2)
       else
-        match ensure_public_source_map profile source outcome with
-        | Error message ->
-            prerr_endline message;
-            2
-        | Ok outcome -> (match outcome.artifacts with
+        match outcome.artifacts with
         | None ->
             prerr_endline
               "adabasic: public compile produced no artifacts without Error diagnostics";
             2
-        | Some artifacts -> (
+        | Some raw_artifacts ->
+            let artifacts = inject_map_fault raw_artifacts in
+            (match validate_public_source_map profile artifacts with
+            | Error message ->
+                prerr_endline message;
+                2
+            | Ok source_map -> (
             match
               ( artifacts.uplc_compact_text,
-                artifacts.source_map_v3,
-                Adabasic.blueprint_json
-                  ~title:(Filename.basename profile.source) outcome )
+                Adabasic.pluc_flat_encode artifacts.uplc_text )
             with
-            | None, _, _ ->
+            | None, _ ->
                 prerr_endline
                   "adabasic: public compile produced no compact UPLC";
                 2
-            | _, None, _ ->
-                prerr_endline "adabasic: public compile produced no source map";
+            | _, Error cause ->
+                prerr_endline
+                  ("adabasic: blueprint tool phase: compiledCode unavailable: "
+                  ^ cause);
                 2
-            | _, _, None ->
-                prerr_endline "adabasic: public compile produced no blueprint";
-                2
-            | Some compact, Some source_map, Some blueprint ->
-                (match validate_public_blueprint blueprint with
+            | Some compact, Ok flat ->
+                let expected_compiled_code =
+                  Cabol_common.Cip57.double_cbor_wrap_hex flat
+                in
+                let title = Filename.basename profile.source in
+                let blueprint =
+                  public_blueprint ~title artifacts expected_compiled_code
+                  |> inject_blueprint_fault
+                in
+                (match
+                   validate_public_blueprint ~expected_title:title
+                     ~expected_fingerprint:artifacts.build_fingerprint
+                     ~expected_compiled_code
+                     ~expected_uplc_chars:(String.length artifacts.uplc_text)
+                     blueprint
+                 with
                 | Error message ->
                     prerr_endline message;
                     2
