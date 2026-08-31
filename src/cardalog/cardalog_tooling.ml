@@ -1813,9 +1813,9 @@ let public_narrowing_compile ~input_file ~source ~output_file =
       let outcome =
         try
           Ok
-            (Residual_sc_narrowing.compile ~source_file:input_file ~source
+            (Cardalog_public_private.with_output ~source_file:input_file ~source
                ~output_file ~optimization:Cabol_common.Optimization_level.O0
-               program)
+               (fun () -> Residual_sc_narrowing.compile program))
         with Invalid_argument message -> Error message
       in
       (match outcome with
@@ -1838,9 +1838,35 @@ let public_line_compile ~input_file ~source ~output_file =
         (public_failure ~phase:Phase_parse ~span ~input_file
            "CLOG-RESIDUAL-SC" (Surface.parse_error_message error))
   | Ok program -> (
+      let private_program =
+        List.fold_right
+          (fun statement rest ->
+            match statement, rest with
+            | Surface.Cardano { predicate; line }, Some predicates ->
+                let predicate =
+                  match predicate with
+                  | Surface.Clog_always_accept ->
+                      Some Cardalog_public_private.Always_accept
+                  | Surface.Clog_redeemer_message message ->
+                      Some (Cardalog_public_private.Redeemer_message message)
+                  | Surface.Clog_signed_by signer ->
+                      Some (Cardalog_public_private.Signed_by signer)
+                  | Surface.Clog_authority (tx_id, index) ->
+                      Some (Cardalog_public_private.Authority (tx_id, index))
+                  | Surface.Clog_mints_one ->
+                      Some Cardalog_public_private.Mints_one
+                  | _ -> None
+                in
+                Option.map
+                  (fun predicate -> (predicate, line) :: predicates)
+                  predicate
+            | _ -> None)
+          program (Some [])
+      in
       match
-        Surface.compile_cardano_program_public ~filename:input_file ~source
-          ~output_file program
+        Option.bind private_program (fun program ->
+            Cardalog_public_private.compile_cardano_program_public
+              ~filename:input_file ~source ~output_file program)
       with
       | None ->
           Error

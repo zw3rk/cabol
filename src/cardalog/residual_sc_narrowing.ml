@@ -1504,14 +1504,16 @@ let kernel_purpose_of_variant (v : L.variant_def) :
     used, so the outermost guard is the only one that could ever apply. One
     artifact serves every agreement: every compared value is read on chain
     from the bound variables, not folded in from the source. *)
-let compile ?(residual_mode = Arts.Residual) ?source_file ?source ?output_file
-    ?(optimization = Cabol_common.Optimization_level.O1) (p : program) :
+let compile ?(residual_mode = Arts.Residual) (p : program) :
     Cabol_backend.Compile.compile_outcome =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail m = invalid_arg ("cardalog residual SC narrowing: " ^ m) in
+  let output_context = Cardalog_public_private.current_output () in
   let loc line =
     { Cabol_common.Ast.filename =
-        Option.value source_file ~default:"cardalog-residual-sc.clog";
+        (match output_context with
+        | Some context -> context.source_file
+        | None -> "cardalog-residual-sc.clog");
       line_start = line; line_end = line; col_start = 0; col_end = 0 }
   in
   let site name line : Fragment.site =
@@ -1678,20 +1680,20 @@ let compile ?(residual_mode = Arts.Residual) ?source_file ?source ?output_file
       ~params:[ ctx ] ~body:(Fragment.term fragment) ()
   in
   let source_map_locs =
-    match output_file with
+    match output_context with
     | None -> None
-    | Some output_file ->
+    | Some context ->
         Some
-          (match Fragment.to_source_map_locs ~output_file fragment with
+          (match Fragment.to_source_map_locs ~output_file:context.output_file fragment with
           | Ok locs -> locs
           | Error error -> fail (Fragment.error_message error))
   in
   let source_files =
-    match source_file, source with
-    | Some path, Some content ->
-        [ { Cabol_backend.Backend_input.path = path; content = Some content } ]
-    | None, None -> []
-    | _ -> fail "source_file and source must be supplied together"
+    match output_context with
+    | None -> []
+    | Some context ->
+        [ { Cabol_backend.Backend_input.path = context.source_file;
+            content = Some context.source } ]
   in
   let config =
     let c = Cabol_backend.Backend_config.default () in
@@ -1699,7 +1701,10 @@ let compile ?(residual_mode = Arts.Residual) ?source_file ?source ?output_file
       target = p.p_target;
       language_id = "cardalog";
       language_version = "0.0.0";
-      optimization;
+      optimization =
+        (match output_context with
+        | Some context -> context.optimization
+        | None -> Cabol_common.Optimization_level.O1);
       pretty = true;
       emit_source_map = Option.is_some source_map_locs;
       residual_mode = Some residual_mode }

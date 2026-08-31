@@ -18,3 +18,169 @@ let with_compile ~checked ~output_file ~optimization f =
   let previous = current () in
   Domain.DLS.set key (Some { checked; output_file; optimization });
   Fun.protect ~finally:(fun () -> Domain.DLS.set key previous) f
+
+type output_context = {
+  source_file : string;
+  source : string;
+  output_file : string;
+  optimization : Cabol_common.Optimization_level.t;
+}
+
+let output_key : output_context option Domain.DLS.key =
+  Domain.DLS.new_key (fun () -> None)
+
+let current_output () = Domain.DLS.get output_key
+
+let with_output ~source_file ~source ~output_file ~optimization f =
+  let previous = current_output () in
+  Domain.DLS.set output_key
+    (Some { source_file; source; output_file; optimization });
+  Fun.protect ~finally:(fun () -> Domain.DLS.set output_key previous) f
+
+(** Exact installed-profile lowering for the line-oriented production cells.
+    This remains private so the compatibility Surface interface does not grow.
+    The map is generated from the same fragment and exact pretty output; no
+    provenance or generated-file field is rewritten after compilation. *)
+type line_predicate =
+  | Always_accept
+  | Redeemer_message of string
+  | Signed_by of string
+  | Authority of string * int
+  | Mints_one
+
+let compile_cardano_program_public ~filename ~source ~output_file
+    (program : (line_predicate * int) list) :
+    Cabol_backend.Compile.compile_outcome option =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let cardano = program in
+  if List.length cardano <> List.length program then None
+  else
+    let loc line : Cabol_common.Ast.loc =
+      { filename; line_start = line; line_end = line; col_start = 0; col_end = 0 }
+    in
+    let site name line : Fragment.site =
+      { Fragment.stable_name = name; loc = loc line }
+    in
+    let failure ~line message =
+      let primary =
+        { Cabol_backend.Diagnostic.filename;
+          line_start = line; line_end = line; col_start = 0; col_end = 0 }
+      in
+      { Cabol_backend.Compile.artifacts = None;
+        diagnostics =
+          [ Cabol_backend.Diagnostic.error ~code:"CLOG-SURFACE" ~message
+              ~primary ~origin:Cabol_backend.Diagnostic.Lowering
+              ~language_id:"cardalog" () ] }
+    in
+    let build =
+      match cardano with
+      | [ (Always_accept, line) ] ->
+          Some
+            (
+          let ( let* ) = Result.bind in
+          let* scope = Fragment.scope "cardalog-public-fc00" in
+          let* success =
+            Fragment.unit_success ~scope ~site:(site "fc00-accept" line)
+          in
+          let* fragment =
+            Fragment.declare_purpose ~purpose:Fragment.Guard_spending ~scope
+              ~context_var:"ctx" ~site:(site "fc00-purpose" line)
+              ~reject:"FC00 requires the Spending purpose" ~success
+          in
+          Ok
+            ("CardaLog-public-FC00", Cabol_kernel.Script_context.Spending,
+             fragment, line))
+      | [ (Redeemer_message message, message_line);
+          (Signed_by signer, signer_line) ] ->
+          Some
+            (
+          let ( let* ) = Result.bind in
+          let* scope = Fragment.scope "cardalog-public-fc02" in
+          let* success =
+            Fragment.unit_success ~scope ~site:(site "fc02-accept" message_line)
+          in
+          let* signed =
+            Fragment.signer_present ~scope ~context_var:"ctx"
+              ~pkh:(Bytes.of_string signer)
+              ~site:(site "fc02-signer" signer_line)
+              ~reject:"FC02 requires the owner signer" ~success
+          in
+          let* fragment =
+            Fragment.redeemer_message_is ~scope ~context_var:"ctx"
+              ~message:(Bytes.of_string message)
+              ~site:(site "fc02-redeemer" message_line)
+              ~reject:"FC02 redeemer message does not match" ~success:signed
+          in
+          Ok
+            ("CardaLog-public-FC02", Cabol_kernel.Script_context.Spending,
+             fragment, message_line))
+      | [ (Authority (tx_id, index), authority_line);
+          (Mints_one, mint_line) ] ->
+          Some
+            (
+          let ( let* ) = Result.bind in
+          let* scope = Fragment.scope "cardalog-public-fc04" in
+          let* success =
+            Fragment.unit_success ~scope ~site:(site "fc04-accept" mint_line)
+          in
+          let* minted =
+            Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+              ?max_policies:None
+              ~site:(site "fc04-mint-one" mint_line)
+              ~reject:"FC04 must mint exactly one token" ~success
+          in
+          let* fragment =
+            Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+              ~tx_id:(Bytes.of_string tx_id) ~index
+              ?max_inputs:None
+              ~site:(site "fc04-authority" authority_line)
+              ~reject:"FC04 authority reference is not spent exactly once"
+              ~success:minted
+          in
+          Ok
+            ("CardaLog-public-FC04", Cabol_kernel.Script_context.Minting,
+             fragment, authority_line))
+      | _ -> None
+    in
+    match build with
+    | None -> None
+    | Some (Error error) ->
+        Some
+          (failure ~line:1
+             ("public CardaLog fragment failed: "
+             ^ Fragment.error_code error ^ ": " ^ Fragment.error_message error))
+    | Some (Ok (name, purpose, fragment, error_line)) -> (
+        match Fragment.to_source_map_locs ~output_file fragment with
+        | Error error ->
+            Some
+              (failure ~line:error_line
+                 ("public CardaLog map failed: " ^ Fragment.error_code error
+                ^ ": " ^ Fragment.error_message error))
+        | Ok source_map_locs ->
+            let cps =
+              Cabol_backend.Cps_builder.program ~name ~params:[ "ctx" ]
+                ~body:(Fragment.term fragment) ()
+            in
+            let base = Cabol_backend.Backend_config.default () in
+            let config =
+              { base with
+                language_id = "cardalog";
+                language_version = "0.0.0";
+                compiler_version = "cardalog-public-profile";
+                deterministic_seed = "cardalog-public-profile-v1";
+                optimization = Cabol_common.Optimization_level.O0;
+                emit_source_map = true;
+                pretty = true;
+                validate_semantics = false;
+                residual_mode = Some Cabol_backend.Backend_artifacts.Residual }
+            in
+            let input : Cabol_backend.Backend_input.t =
+              { program = cps;
+                source_files = [ { path = filename; content = Some source } ];
+                field_strategy = Cabol_backend.Backend_input.No_fields;
+                language_id = "cardalog";
+                language_version = "0.0.0";
+                purpose = Some purpose;
+                source_map_locs = Some source_map_locs }
+            in
+            Some (Cabol_backend.Compile.compile_from_cps config input))

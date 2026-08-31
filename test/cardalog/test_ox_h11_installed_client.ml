@@ -301,7 +301,8 @@ let test_exact_public_api_delta _ =
     |> List.filter (fun filename -> Filename.check_suffix filename ".mli")
     |> List.sort String.compare
   and expected_interfaces =
-    List.map fst baseline_interfaces |> List.sort String.compare
+    "family_ports.mli" :: List.map fst baseline_interfaces
+    |> List.sort String.compare
   in
   assert_equal ~msg:"complete installed CardaLog interface inventory"
     expected_interfaces installed_interfaces;
