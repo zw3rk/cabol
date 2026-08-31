@@ -46,13 +46,10 @@ let ensure_replaceable_file ~label path =
            "karda compile: %s path is not a replaceable file: %s" label path)
 
 let write_text ~path text =
-  let oc = open_out path in
+  let oc = open_out_bin path in
   Fun.protect
     ~finally:(fun () -> close_out_noerr oc)
-    (fun () ->
-      output_string oc text;
-      if text = "" || text.[String.length text - 1] <> '\n' then
-        output_char oc '\n')
+    (fun () -> output_string oc text)
 
 let publish_with_rename rename (files : (string * string) list) :
     (unit, string) result =

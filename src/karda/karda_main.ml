@@ -323,10 +323,6 @@ type public_compile_profile = {
   blueprint : string;
 }
 
-let ensure_trailing_newline text =
-  if text = "" || text.[String.length text - 1] <> '\n' then text ^ "\n"
-  else text
-
 let json_escape s =
   let buf = Buffer.create (String.length s + 8) in
   String.iter
@@ -655,13 +651,11 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                 | Ok blueprint -> (
                     match
                       publish_public_artifacts
-                        [ (profile.pretty, ensure_trailing_newline artifacts.uplc_text);
-                          (profile.compact, ensure_trailing_newline compact);
-                          (profile.source_map, ensure_trailing_newline source_map);
-                          ( profile.fingerprint,
-                            ensure_trailing_newline artifacts.build_fingerprint
-                          );
-                          (profile.blueprint, ensure_trailing_newline blueprint)
+                        [ (profile.pretty, artifacts.uplc_text);
+                          (profile.compact, compact);
+                          (profile.source_map, source_map);
+                          (profile.fingerprint, artifacts.build_fingerprint);
+                          (profile.blueprint, blueprint)
                         ]
                     with
                     | Ok () -> 0

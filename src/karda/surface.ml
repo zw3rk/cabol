@@ -1254,6 +1254,7 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
 let compile_family_always_accept_impl
     ?(residual_mode = Backend_artifacts.Residual) ~path ~output_file
     ~(accept_span : Syntax.span) () : Compile.compile_outcome =
+  Compile_stage_probe.emit Lower_family;
   let fail message =
     let legacy = "karda family always accept: " ^ message in
     raise_legacy ~code:"KARD-E2400" ~span:(sr_span accept_span) ~message:legacy
@@ -1908,7 +1909,7 @@ type route_control = Auto | Expected of expected_route
 let compile_without_header_impl ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto)
-    ?(located_diagnostics = false) ?output_file (src : string) :
+    ?(located_diagnostics = false) ?output_file ?program (src : string) :
     Compile.compile_outcome =
   let output_file = Option.value output_file ~default:(path ^ ".uplc") in
   let core_spec_fc01 (specialization : Fc01_live.specialization) :
@@ -2119,20 +2120,21 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
               | None -> None
               | Some _ -> Some (finish_owned_fc03 ~program checked)))
   in
-  match Syntax.parse src with
+  let parse_result =
+    match program with
+    | Some prepared -> Ok prepared
+    | None -> Syntax.parse src
+  in
+  match parse_result with
   | Ok ((_ :: _) as program) ->
       let first_statement = List.hd program in
       let compile_fallback () =
-        if
-          Semantic_specialization.classify program = None
-          && family_policy_of program <> None
-        then
-        (* The shared family policy shape, which none of the FC01/FC03/FC05
-           recognisers matches: they want richer contracts (FC01 additionally
-           requires paid_enough >= datum.amount, which no family port states).
-           Tried only when those routes decline, so FC00/FC03/FC07 keep the
-           canonical lowering they already have. *)
-        (match family_policy_recognition_of program with
+        (* Coarse gate only (no Check): full classify would burn three schema
+           checks before family. Recognise family once and match on that. *)
+        match
+          if Semantic_specialization.classify_coarse program <> None then None
+          else family_policy_recognition_of program
+        with
          | Some ({ legs; _ } as family) when legs.Family_policy.dispatch <> None -> (
              (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
                 this shape alone (every other leg field is empty when the
@@ -2348,8 +2350,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                       ~threshold:legs.Family_policy.threshold;
                     Cabol_backend.Residual_sc_pred.compile_signer_count_ge
                       ~authorized:signers ~threshold:legs.Family_policy.threshold ())
-         | None -> assert false)
-        else
+         | None ->
         (* Canonical FC01/FC03/FC05 / Array_live / unsupported path. *)
         (* The enrolled always-accept policy reached this arm, so the family
            recogniser declined the program: something sits beside the policy
@@ -2683,18 +2684,18 @@ let located_typed_outcome ~path ?(origin = Diagnostic.Typing)
 let compile_without_header_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode ?output_file (src : string) : Compile.compile_outcome =
-  let canonical () =
+  let canonical program =
     try
       compile_without_header_impl ~name ~path ?fc01_specialization
         ?fc05_specialization ?residual_mode ?output_file ~route_control:Auto
-        ~located_diagnostics:true src
+        ~located_diagnostics:true ~program src
     with
     | Typed.Refuse error -> located_typed_outcome ~path error
     | Structured_refuse.Controlled error ->
         Structured_refuse.outcome ~path error
   in
   match Syntax.parse src with
-  | Ok (_ :: _) -> canonical ()
+  | Ok ((_ :: _) as program) -> canonical program
   | parse_result -> (
       match parse_vector_sc_legs_unguarded src with
       | Vector_legs (legs, builder_span) ->
