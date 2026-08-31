@@ -20,28 +20,88 @@ let project_root =
 let installed_cli =
   Filename.concat project_root "_build/install/default/bin/karda"
 
-let source =
-  Filename.concat project_root
-    "examples/family/contracts/FC00-always-accept/karda/port.karda"
+let coverage_path =
+  Filename.concat project_root "test/family/family_contract_coverage.json"
 
+(** Compile sources for the installed public profile, derived from the
+    production census authority (same filter shape as [l4_public_route_runner]
+    / AdaBasic public-profile). Read-only; no hardcoded path matrix. *)
 let enrolled_sources =
-  [
-    ("FC00-always-accept", "port.karda");
-    ("FC01-vesting", "claim.karda");
-    ("FC01-vesting", "port.karda");
-    ("FC01-vesting", "refund.karda");
-    ("FC02-hello-owner", "port.karda");
-    ("FC03-multisig-threshold", "port.karda");
-    ("FC04-nft-mint-one-shot", "port.karda");
-    ("FC05-vault-claim-cancel", "port.karda");
-    ("FC06-htlc-hashlock", "port.karda");
-    ("FC07-gift-simple", "port.karda");
-  ]
-  |> List.map (fun (cell, leaf) ->
-         ( cell,
-           Filename.concat project_root
-             (Filename.concat "examples/family/contracts"
-                (Filename.concat cell (Filename.concat "karda" leaf))) ))
+  let fail location =
+    assert_failure ("invalid production census at " ^ location)
+  in
+  let list location = function `List values -> values | _ -> fail location in
+  let string location = function `String value -> value | _ -> fail location in
+  let fields =
+    match Yojson.Safe.from_file coverage_path with
+    | `Assoc fields -> fields
+    | _ -> fail "$"
+  in
+  let field name =
+    match List.assoc_opt name fields with
+    | Some value -> value
+    | None -> fail name
+  in
+  let paths = Hashtbl.create 64 in
+  field "source_rows" |> list "$.source_rows"
+  |> List.iteri (fun index row ->
+         match list (Printf.sprintf "$.source_rows[%d]" index) row with
+         | id :: path :: _ ->
+             Hashtbl.replace paths (string "source id" id)
+               (string "source path" path)
+         | _ -> fail (Printf.sprintf "$.source_rows[%d]" index));
+  let select_entrypoint location bindings =
+    match bindings with
+    | [ binding ] -> binding
+    | _ -> (
+        match
+          List.filter
+            (fun (_id, role) -> String.equal role "action-dispatch")
+            bindings
+        with
+        | [ binding ] -> binding
+        | _ -> fail (location ^ ".source_bindings"))
+  in
+  let routes =
+    field "implementation_rows" |> list "$.implementation_rows"
+    |> List.filter_map (fun row ->
+           match list "$.implementation_rows[]" row with
+           | policy :: language :: variant :: bindings :: _
+             when String.equal (string "implementation language" language)
+                    "Karda" ->
+               let policy = string "implementation policy" policy
+               and variant = string "implementation variant" variant in
+               let bindings =
+                 list "implementation source bindings" bindings
+                 |> List.map (function
+                      | `List [ id; role ] ->
+                          (string "binding id" id, string "binding role" role)
+                      | _ -> fail "implementation source binding")
+               in
+               let source_id, _role =
+                 select_entrypoint (policy ^ "/" ^ variant) bindings
+               in
+               let relative =
+                 match Hashtbl.find_opt paths source_id with
+                 | Some path -> path
+                 | None -> fail ("unknown source " ^ source_id)
+               in
+               Some
+                 ( policy ^ "/" ^ variant,
+                   Filename.concat project_root relative )
+           | _ -> None)
+  in
+  assert_equal ~msg:"authoritative Karda route count" 10 (List.length routes);
+  routes
+
+let source =
+  match
+    List.find_opt
+      (fun (route, _path) -> String.equal route "FC00/always-accept")
+      enrolled_sources
+  with
+  | Some (_route, path) -> path
+  | None -> assert_failure "production census has no Karda FC00 route"
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 

@@ -198,6 +198,7 @@
  (libraries unix ounit2 yojson cabol.backend)
  (deps
   (package cabol)
+  ../../test/family/family_contract_coverage.json
   (glob_files ../../examples/family/contracts/*/karda/*.karda))
  (package cabol)
  (action
