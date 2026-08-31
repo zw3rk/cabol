@@ -182,11 +182,11 @@
 (test
  (name test_fl_w2_installed_client)
  (modules test_fl_w2_installed_client)
- (libraries ounit2 unix str)
+ (libraries ounit2 unix str yojson)
  (deps
   clients/ox_fl_w2_compile_located_client.ml
   clients/ox_fl_w2_api_compat_client.ml
-  (glob_files installed_api_baseline/*.mli))
+  installed_api_baseline.json)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

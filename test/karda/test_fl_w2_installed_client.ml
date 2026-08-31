@@ -452,16 +452,56 @@ let type_names mli =
   in
   loop 0 []
 
-(** Detect API drift against checked-in installed_api_baseline/*.mli.
+(** Detect API drift against checked-in installed_api_baseline.json.
 
-    No git. The accepted public-profile boundary permits exactly the additive
-    Surface vals [compile_located] and [compile_located_for_output] vs baseline.
-    Every other installed Karda [.mli] must stay byte-identical to baseline.
-    [public_compile_publish] lives only in the private public_publish library. *)
+    No git. Manifest digests are OCaml Digest.to_hex of .mli bytes at baseline
+    commit; Surface is compared structurally with only allowed additive vals. *)
+let string_list_field obj key =
+  match List.assoc key obj with
+  | `List items ->
+      List.map
+        (function
+          | `String s -> s
+          | _ -> failwith ("expected string in " ^ key))
+        items
+  | _ -> failwith ("expected list field " ^ key)
+
+let string_assoc_field obj key =
+  match List.assoc key obj with
+  | `Assoc pairs ->
+      List.map
+        (function
+          | name, `String value -> (name, value)
+          | name, _ -> failwith ("expected string digest for " ^ name))
+        pairs
+  | _ -> failwith ("expected object field " ^ key)
+
 let test_public_api_delta _ =
   skip_if (not (install_ready ())) "dune build @install missing cabol.karda";
-  let baseline_dir =
-    Filename.concat project_root "test/karda/installed_api_baseline"
+  let manifest_path =
+    Filename.concat project_root "test/karda/installed_api_baseline.json"
+  in
+  let manifest =
+    match Yojson.Safe.from_file manifest_path with
+    | `Assoc fields -> fields
+    | _ -> failwith "installed_api_baseline.json must be an object"
+  in
+  let expected_filenames = string_list_field manifest "installed_filenames" in
+  let digests = string_assoc_field manifest "digests" in
+  let digest_of name =
+    match List.assoc_opt name digests with
+    | Some d -> d
+    | None -> failwith ("missing digest for " ^ name)
+  in
+  let surface_obj =
+    match List.assoc "surface" manifest with
+    | `Assoc fields -> fields
+    | _ -> failwith "surface must be an object"
+  in
+  let baseline_vals = string_list_field surface_obj "baseline_vals" in
+  let baseline_types = string_list_field surface_obj "baseline_types" in
+  let allow_val_extra =
+    string_list_field surface_obj "allowed_additive_vals"
   in
   let source_mli_dir = Filename.concat project_root "src/karda" in
   let mli_names dir =
@@ -471,33 +511,34 @@ let test_public_api_delta _ =
   in
   let source_mlis = mli_names source_mli_dir in
   let installed_mlis = mli_names install_karda_lib in
-  let baseline_mlis = mli_names baseline_dir in
   assert_equal ~msg:"installed Karda .mli set matches src/karda"
     ~printer:(fun xs -> String.concat ", " xs)
     source_mlis installed_mlis;
-  assert_equal ~msg:"src/karda .mli set matches installed_api_baseline"
+  assert_equal ~msg:"src/karda .mli set matches manifest installed_filenames"
     ~printer:(fun xs -> String.concat ", " xs)
-    source_mlis baseline_mlis;
+    expected_filenames source_mlis;
+  assert_equal ~msg:"installed .mli set matches manifest installed_filenames"
+    ~printer:(fun xs -> String.concat ", " xs)
+    expected_filenames installed_mlis;
   assert_bool "public_compile_publish.mli must not be installed"
     (not (List.mem "public_compile_publish.mli" installed_mlis));
-  let compare_surface ~base ~cur =
-    let base_vals = val_names base in
+  assert_bool "public_compile_publish.mli must not be in src/karda"
+    (not (List.mem "public_compile_publish.mli" source_mlis));
+  let compare_surface ~cur =
     let cur_vals = val_names cur in
-    let base_types = type_names base in
     let cur_types = type_names cur in
     let added_vals =
-      List.filter (fun v -> not (List.mem v base_vals)) cur_vals
+      List.filter (fun v -> not (List.mem v baseline_vals)) cur_vals
     in
     let removed_vals =
-      List.filter (fun v -> not (List.mem v cur_vals)) base_vals
+      List.filter (fun v -> not (List.mem v cur_vals)) baseline_vals
     in
     let added_types =
-      List.filter (fun v -> not (List.mem v base_types)) cur_types
+      List.filter (fun v -> not (List.mem v baseline_types)) cur_types
     in
     let removed_types =
-      List.filter (fun v -> not (List.mem v cur_types)) base_types
+      List.filter (fun v -> not (List.mem v cur_types)) baseline_types
     in
-    let allow_val_extra = [ "compile_located"; "compile_located_for_output" ] in
     let unexpected_vals =
       List.filter (fun v -> not (List.mem v allow_val_extra)) added_vals
     in
@@ -518,17 +559,15 @@ let test_public_api_delta _ =
     (fun name ->
       let source_path = Filename.concat source_mli_dir name in
       let installed_path = Filename.concat install_karda_lib name in
-      let baseline_path = Filename.concat baseline_dir name in
       let source_text = read_file source_path in
       let installed_text = read_file installed_path in
-      let baseline_text = read_file baseline_path in
       assert_equal ~msg:(name ^ " installed .mli matches source")
         ~printer:(fun s -> s) source_text installed_text;
-      if String.equal name "surface.mli" then
-        compare_surface ~base:baseline_text ~cur:source_text
-      else
-        assert_equal ~msg:(name ^ " byte-identical to installed_api_baseline")
-          ~printer:(fun s -> s) baseline_text source_text;
+      if String.equal name "surface.mli" then compare_surface ~cur:source_text
+      else (
+        let got = Digest.to_hex (Digest.string source_text) in
+        assert_equal ~msg:(name ^ " digest matches manifest")
+          ~printer:(fun s -> s) (digest_of name) got);
       let vals = val_names source_text in
       assert_bool (name ^ " must not export compile_for_output")
         (not (List.mem "compile_for_output" vals));
