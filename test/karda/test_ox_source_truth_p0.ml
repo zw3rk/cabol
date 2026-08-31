@@ -463,8 +463,25 @@ let test_shared_signer_named_binding _ =
         | _ -> assert_failure "authorized must contain the ben name")
    | Ok _ -> assert_failure "shared signer must start with ben and authorized"
    | Error error -> assert_failure (Syntax.string_of_parse_error error));
-  ignore (artifact_of "shared signer named binding"
-            (Surface.compile_auto ~path source))
+  let artifact =
+    artifact_of "shared signer named binding"
+      (Surface.compile_auto ~path source)
+  in
+  let context signer =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ signer ]
+      (Cabol_kernel.Sc_fixture.Spending
+         { tx_id = "shared-signer";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 0;
+           lovelace_need = 0;
+           datum_beneficiary = "" })
+  in
+  assert_bool "exact shared signer key accepts"
+    (accepts artifact (context shared_key));
+  assert_bool "old placeholder signer rejects"
+    (rejects artifact (context "ben"))
 
 let compile_auto_result ?fc05 src =
   try
