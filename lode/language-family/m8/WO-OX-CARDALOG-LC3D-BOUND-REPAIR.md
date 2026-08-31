@@ -1,10 +1,10 @@
 # WORK ORDER — OX-H08 CardaLog L-C3D bound repair
 
-**Lane:** CardaLog  
-**Worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-lc3d-r2`  
-**Branch:** `family/cardalog-lc3d-r2`  
-**Base:** `19ad430c7401cc8e687d1e3e3aa0a75d6f2ca409`  
-**Owner:** the existing single Cursor writer  
+**Lane:** CardaLog
+**Worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-lc3d-r2`
+**Branch:** `family/cardalog-lc3d-r2`
+**Base:** `19ad430c7401cc8e687d1e3e3aa0a75d6f2ca409`
+**Owner:** the existing single Cursor writer
 **Expanded ACL (write only):**
 
 - `src/cardalog/bounded_auth_plan.ml`;
