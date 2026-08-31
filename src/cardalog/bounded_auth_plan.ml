@@ -177,13 +177,33 @@ let one_arg_pkh_mode (mode : Checked.mode) (declaration : Checked.declaration) =
   | _ -> false
 
 let source_key (atom : Checked.atom) span =
+  let hex_literal_key (term : Checked.term) hex =
+    if String.length hex <> 56 then
+      error "CLOG-LC2-E-FACT" term.span
+        "allow/deny quoted literal must be exactly 56 hexadecimal characters \
+         (28 bytes)"
+    else
+      match
+        Cabol_backend.Residual_line_dsl.normalize_source_keyhash
+          ~line:term.span.start_pos.line hex
+      with
+      | Ok key when String.length key = 28 -> Ok (Bytes.of_string key)
+      | Ok _ ->
+          error "CLOG-LC2-E-FACT" term.span
+            "allow/deny quoted literal must be exactly 56 hexadecimal \
+             characters (28 bytes)"
+      | Error (msg, _) -> error "CLOG-LC2-E-FACT" term.span msg
+  in
   match atom.arguments with
   | [ term ] when term.typ = Checked.Named "payment_key_hash" ->
       (match term.source with
        | Syntax.Atom name when String.trim name <> "" -> Ok (Bytes.of_string name)
        | Syntax.Atom _ -> error "CLOG-LC2-E-FACT" term.span "payment key atom must not be empty"
-       | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Compound _ ->
-           error "CLOG-LC2-E-FACT" term.span "allow/deny facts must be ground payment-key atoms")
+       | Syntax.String_literal hex -> hex_literal_key term hex
+       | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.Compound _ ->
+           error "CLOG-LC2-E-FACT" term.span
+             "allow/deny facts must be ground payment-key atoms or quoted \
+              56-hex literals")
   | _ -> error "CLOG-LC2-E-FACT" span "allow/deny fact has the wrong arity or type"
 
 let unique_keys label facts span =

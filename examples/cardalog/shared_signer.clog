@@ -1,13 +1,15 @@
 % shared_signer.clog — cross-language shared example (typed bounded-auth).
 %
-% Policy: the transaction must be signed by "ben". Same story as the other
-% family shared_signer examples; expressed in the native bounded-auth surface.
+% Policy: the transaction must be signed by beneficiary ben (shared family
+% PaymentKeyHash). Expressed in the native bounded-auth surface with an exact
+% 56-hex literal — no raw atom ben in allow_member.
 
 pred tx_signatory(payment_key_hash::out) is nondet.
 pred allow_member(payment_key_hash::in) is semidet.
 pred blocked_member(payment_key_hash::in) is semidet.
 pred authorized_now(payment_key_hash::out) is semidet.
 
-allow_member(ben).
+% ben → 070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3
+allow_member("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3").
 
 authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).

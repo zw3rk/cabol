@@ -429,6 +429,32 @@ let get_compilation label source =
   | Ok value -> value
   | Error error -> assert_failure (label ^ ": " ^ error)
 
+let ben_pkh_hex =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let render_single_allow_hex hex =
+  String.concat "\n"
+    [ "pred tx_signatory(payment_key_hash::out) is nondet.";
+      "pred allow_member(payment_key_hash::in) is semidet.";
+      "pred blocked_member(payment_key_hash::in) is semidet.";
+      "pred authorized_now(payment_key_hash::out) is semidet.";
+      Printf.sprintf "allow_member(\"%s\")." hex;
+      "authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).";
+      "" ]
+
+let test_allow_member_hex_literal_builds _ =
+  let source = render_single_allow_hex ben_pkh_hex in
+  match B.build ~filename:fixture source with
+  | Ok candidate ->
+      assert_bool "hex allow fact produces one eligible key"
+        (List.length candidate.eligible_keys = 1);
+      (match Cabol_backend.Residual_line_dsl.decode_hex ben_pkh_hex with
+       | Some bytes ->
+           assert_bool "eligible key matches decoded ben PaymentKeyHash"
+             (Bytes.equal (List.hd candidate.eligible_keys) bytes)
+       | None -> assert_failure "ben PaymentKeyHash hex is invalid")
+  | Error error -> assert_failure (B.format_error error)
+
 let test_parallel_reentrant_variants _ =
   let source_a = read fixture in
   let source_b = Str.global_replace (Str.regexp "alice") "dave" source_a in
@@ -459,6 +485,7 @@ let suite =
     "generic-single-rule-scheduler" >:: test_generic_single_rule_scheduler;
     "same-stratum-negation" >:: test_same_stratum_negation_is_rejected;
     "candidate-revalidation" >:: test_candidate_revalidation;
+    "allow-member-hex-literal" >:: test_allow_member_hex_literal_builds;
     "parallel-reentrant-variants" >:: test_parallel_reentrant_variants;
   ]
 
