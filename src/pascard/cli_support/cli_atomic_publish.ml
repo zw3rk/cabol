@@ -206,3 +206,118 @@ let publish_uplc_map_pair ?(ops = default_ops) ~uplc_path ~uplc_text ~map_json
                               | Ok () ->
                                   cleanup_backups ();
                                   Ok ())))))))
+
+type transaction_entry = {
+  destination : string;
+  contents : string;
+  stage : string;
+  backup : string;
+  mutable backup_taken : bool;
+  mutable had_original : bool;
+}
+
+let publish_text_files_atomically (files : (string * string) list) :
+    (unit, string) result =
+  let destinations = List.map fst files in
+  let unique_destinations = List.sort_uniq String.compare destinations in
+  if List.length destinations <> List.length unique_destinations then
+    Error "pascard publish: duplicate artifact destination"
+  else
+    let remove path = try Sys.remove path with Sys_error _ -> () in
+    let cleanup entries =
+      List.iter
+        (fun entry ->
+          remove entry.stage;
+          remove entry.backup)
+        entries
+    in
+    let rollback entries =
+      List.iter
+        (fun entry ->
+          if entry.backup_taken then (
+            remove entry.destination;
+            if entry.had_original then
+              Sys.rename entry.backup entry.destination))
+        entries;
+      cleanup entries
+    in
+    let protect entries action =
+      try action () with
+      | Sys_error message ->
+          rollback entries;
+          raise (Sys_error message)
+      | Unix.Unix_error (error, operation, path) ->
+          rollback entries;
+          raise
+            (Sys_error
+               (Printf.sprintf "%s: %s: %s" operation path
+                  (Unix.error_message error)))
+    in
+    let rec acquire acquired = function
+      | [] -> Ok (List.rev acquired)
+      | (destination, contents) :: rest ->
+          if Sys.file_exists destination && Sys.is_directory destination then (
+            cleanup acquired;
+            Error
+              (destination
+              ^ ": is a directory (cannot publish artifact here)"))
+          else
+            let directory =
+              let value = Filename.dirname destination in
+              if value = "" || value = "." then Filename.current_dir_name
+              else value
+            in
+            (try
+               let stage =
+                 Filename.temp_file ~temp_dir:directory "pascard-stage-" ""
+               in
+               (try
+                  let backup =
+                    Filename.temp_file ~temp_dir:directory "pascard-backup-" ""
+                  in
+                  acquire
+                    ({ destination;
+                       contents;
+                       stage;
+                       backup;
+                       backup_taken = false;
+                       had_original = false }
+                    :: acquired)
+                    rest
+                with exn ->
+                  remove stage;
+                  raise exn)
+             with
+            | Sys_error message ->
+                cleanup acquired;
+                Error message
+            | Unix.Unix_error (error, operation, path) ->
+                cleanup acquired;
+                Error
+                  (Printf.sprintf "%s: %s: %s" operation path
+                     (Unix.error_message error)))
+    in
+    match acquire [] files with
+    | Error _ as error -> error
+    | Ok entries -> (
+        try
+          List.iter
+            (fun entry -> write_text ~path:entry.stage entry.contents)
+            entries;
+          protect entries (fun () ->
+              List.iter
+                (fun entry ->
+                  entry.had_original <- Sys.file_exists entry.destination;
+                  if entry.had_original then (
+                    remove entry.backup;
+                    Sys.rename entry.destination entry.backup);
+                  entry.backup_taken <- true)
+                entries;
+              List.iter
+                (fun entry -> Sys.rename entry.stage entry.destination)
+                entries);
+          cleanup entries;
+          Ok ()
+        with Sys_error message ->
+          cleanup entries;
+          Error message)

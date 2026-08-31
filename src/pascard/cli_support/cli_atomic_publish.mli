@@ -38,3 +38,10 @@ val publish_uplc_map_pair :
   map_json:string ->
   unit ->
   (unit, string) result
+
+(** Publish every [(path, contents)] entry as one filesystem transaction.
+    All destinations must be distinct regular-file paths. The function stages
+    every value before it mutates a destination. A later backup or publish
+    failure restores every prior destination and removes all temporary files. *)
+val publish_text_files_atomically :
+  (string * string) list -> (unit, string) result
