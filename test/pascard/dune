@@ -117,7 +117,8 @@
 (test
  (name test_approved_public_routes)
  (modules test_approved_public_routes)
- (libraries cabol.pascard cabol.backend cabol.kernel ounit2 unix yojson)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel ounit2
+   unix yojson)
  (deps
   ../../src/pascard/pascard_main.exe
   ../../examples/pascard/shared_signer.pascard

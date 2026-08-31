@@ -7,6 +7,7 @@ open OUnit2
 module Arts = Cabol_backend.Backend_artifacts
 module Eval = Cabol_backend.Eval_reference
 module Fx = Cabol_kernel.Sc_fixture
+module Atomic = Pascard_cli_support.Cli_atomic_publish
 
 let project_root =
   let rec loop directory =
@@ -235,6 +236,44 @@ let test_public_compile_preflight_preserves_existing_artifacts _ =
       in
       assert_equal ~msg:"no transaction temp residue" [] residue)
 
+let test_publication_rolls_back_mid_transaction_failure _ =
+  with_temp_dir "public_rollback" (fun root ->
+      let output = paths root in
+      let destinations = artifact_paths output in
+      let old = "old-artifact\n" in
+      List.iter (fun path -> write_text path old) destinations;
+      let rename_calls = ref 0 in
+      let ops =
+        { Atomic.default_ops with
+          rename =
+            (fun source destination ->
+              incr rename_calls;
+              (* Five old destinations are backed up first. The seventh
+                 rename is the second staged artifact publication. *)
+              if !rename_calls = 7 then
+                raise (Sys_error "injected second-artifact publish failure")
+              else Sys.rename source destination) }
+      in
+      let result =
+        Atomic.publish_text_files_atomically ~ops
+          (List.map (fun path -> path, "new-artifact\n") destinations)
+      in
+      (match result with
+      | Error message ->
+          assert_bool "injected failure is reported"
+            (contains ~needle:"injected second-artifact" message)
+      | Ok () -> assert_failure "injected publication failure returned Ok");
+      List.iter
+        (fun path -> assert_equal ~msg:("rolled back " ^ path) old (read_text path))
+        destinations;
+      let residue =
+        Sys.readdir root |> Array.to_list
+        |> List.filter (fun name ->
+               contains ~needle:"pascard-stage-" name
+               || contains ~needle:"pascard-backup-" name)
+      in
+      assert_equal ~msg:"rollback removes all transaction residue" [] residue)
+
 let suite =
   "approved-pascard-public-routes"
   >::: [
@@ -245,6 +284,8 @@ let suite =
          >:: test_invalid_public_compile_is_closed_and_leaves_no_artifacts;
          "publication preflight preserves existing artifacts"
          >:: test_public_compile_preflight_preserves_existing_artifacts;
+         "mid-publication failure rolls back every artifact"
+         >:: test_publication_rolls_back_mid_transaction_failure;
        ]
 
 let () = run_test_tt_main suite
