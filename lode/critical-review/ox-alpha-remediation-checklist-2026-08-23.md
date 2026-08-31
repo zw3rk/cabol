@@ -646,12 +646,22 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   retirement, add the complete
   `contract {compile,check,eval,cost,format,explain,parse}` namespace, and
   remove name-based/legacy dispatch rather than adding program aliases.
-- [ ] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility
+- [x] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility
   packet and execute the approved D-A rule. Multi-line omission already
   rejects, but the canonical parser still accepts an inline conditional
   without `END IF`, and the README still teaches optional `[END IF]`. Add the
   failing inline case, require the terminator everywhere, update examples and
-  formatter behavior, and preserve exact located diagnostics.
+  formatter behavior, and preserve exact located diagnostics. Integrated TDD
+  commits `fcbcd4288`/`84a7612f2` and review-repair commits
+  `8d705a891`/`902ee81c7` require a real `END IF` for concise and structured
+  forms. Exact `ENDIF` and `END-IF` attempts reject with located `ABAS-E2101`
+  naming `END IF`; lookalike identifiers remain valid. The formatter emits one
+  terminator per `If` and is byte-idempotent. Focused 13/13, BasicEval 13/13,
+  membership 18/18, examples 4, portfolio 27/27, native identity 4/4,
+  installed API 4/4, and `@install` pass. Full AdaBasic has only the exact A4h
+  baseline failure. Independent GPT-5.6-sol xhigh rereview returned APPROVE;
+  both rounds are preserved in
+  `four-language-post-l4-audit-2026-08-28/ADABASIC-OX-F05-CLEARED-REVIEW-2026-08-31.md`.
 - [x] **OX-F06 — VB-style query surface.** The reviewed bounded array/query
   subset remains an explicitly accepted deferred design, not an AdaBasic v1
   product claim. The governing note records the user's 2026-08-08 direction
