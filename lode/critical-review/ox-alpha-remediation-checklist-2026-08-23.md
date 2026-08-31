@@ -95,7 +95,13 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   retained bytes/outcomes, two
   independent generations, complete frozen semantics/ABI, D3 validation,
   serial/parallel/clean-checkout identity, and cleared review before checking
-  this row.
+  this row. The 40-route enrollment also exposed three stale public test
+  seams that still assert an empty registry: Receipt R1 fails 4/16, focused
+  R1A1 fails 1/3, and focused D1 stops at the same count assertion. Production
+  authority behavior is already coherent: exact enrolled identities
+  authorize; provisional or synthetic routes remain unknown. Protected
+  decision `R1-01` in the consolidated post-L4 approval packet changes only
+  those expectations and adds the missed positive/mutation matrix.
   Evidence and work order:
   `lode/critical-review/four-language-post-l4-audit-2026-08-28/` Wave -1.
 

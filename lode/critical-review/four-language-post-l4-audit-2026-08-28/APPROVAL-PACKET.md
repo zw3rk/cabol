@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-08-31
 
-**Controller baseline:** `e488d7534`
+**Controller baseline at latest reconciliation:** `467626709`
 
 **Scope:** only the exact test expectations, generated map candidates,
 fixtures/examples, public diagnostic preflights, evaluator boundaries, D1
@@ -19,6 +19,10 @@ to match source-owned semantics, exact compiler output, the Plutus V3 ledger
 schema, or a platform-independent test boundary. `CV3-01` approves creation of
 the full active FC00--FC07 canonical migration candidate, not the still-unknown
 final generated hashes.
+
+`R1-01` repairs public receipt tests that still assert the retired empty route
+registry after the reviewed 40-route production enrollment. It does not add,
+remove, or change an authority.
 
 `CV3-02` remains pending the complete generated candidate. It is not approved
 by implication.
@@ -222,6 +226,31 @@ probe is the red evidence. Token lengths determine the exact half-open spans.
 |---|---|---|
 | Create a directory whose name contains an invalid UTF-8 byte, then stage it. | Exercise the pure D1 canonical-path/UTF-8 predicate with the invalid byte sequence; do not call `Unix.mkdir`. | macOS rejects the setup itself with `Unix.EUNKNOWNERR 92`, so the old test never reaches D1. Production behavior is unchanged. |
 
+## Receipt R1 production authority
+
+### R1-01 — Replace retired empty-registry expectations
+
+**Recommendation:** Approve.
+
+The production registry intentionally contains exactly 40 immutable routes:
+four languages times ten route variants. The internal R1A1 seam, R3 authority
+binding, route census, and L4 runner already use that registry. The older
+public R1/R1A1/D1 tests still describe the pre-enrollment empty-registry phase.
+
+| Protected area | Old expectation | New expectation | Reason and executable evidence |
+|---|---|---|---|
+| `test/family/test_receipt_r1.ml`: `direct empty authority`, `whitespace, copies, and padding`, `defensive copies and 16 KiB boundary`, and `token and zero-authority matrix` | `Route_authority.count () = 0`; no receipt can authorize. | Require count `40`. Preserve `pascard.provisional.syntax-only` as absent and rejected. Add one exact enrolled-route positive for both `authorize` and `parse_accepted`. | Current `make test-receipt-r1` runs 16 cases and fails exactly these four at the first stale count assertion. Production lookup of every enrolled ID succeeds; provisional lookup remains `None`. |
+| Same suite, enrolled identity mutations | No positive production authority exists, so the suite does not test a known-route identity mismatch. | Mutate each of `language_id`, `language_version`, `route_profile_id`, `cell_id`, `purpose`, `operation`, `specialization_id`, and `route_profile_sha256`. A known-route mismatch must return `Accepted_profile_mismatch` at `$`; an unknown route must return `Unknown_accepted_profile` at `$.route_profile_id`. | The original R1 architecture required the first real enrollment to add this matrix. `a01dfb013` requires 40 distinct routes; `a43ba5f27` binds R3 to exact lookup and full identity equality. |
+| `test/family/test_receipt_r1a1.ml`, `public empty authority` | Count `0`. | Count `40`; provisional lookup remains `None`. | Focused suite has three cases and fails exactly this one stale count assertion. |
+| `test/family_driver/test_driver_d1.ml`, `public empty registry` | Count `0`. | Count `40`; synthetic `test.compile` remains unknown, returns `unknown-accepted-profile`, creates no plan, and does not mutate the artifact directory. | This focused D1 case stops at the stale count before reaching its still-correct unknown-route assertions. |
+| Test labels and `test/family/dune` comment | “empty authority”, “empty registry”, and “zero-authority”. | “production registry” and “unknown profile”. | Names must describe the boundary that the assertions now exercise. |
+
+Use an exact public authority such as
+`pascard.fc00.always-accept.compile`, including its actual profile digest. Do
+not hardcode a second registry or add a public registry setter. An optional
+historical empty-registry characterization may exist only behind a private
+test seam; it must not replace the public integration test.
+
 ## Canonical Plutus V3 corpus
 
 ### CV3-01 — Full active FC00--FC07 canonical schema migration
@@ -414,7 +443,9 @@ timeout 1200 nix develop -c bash -lc \
 # Controller evaluator, D1, corpus, and generated maps
 cd /Users/angerman/Projects/zw3rk/cabol
 timeout 1800 nix develop -c bash -lc \
-  'make test-backend && make test-family-l4-route-runner && \
+  'make test-receipt-r1 && make test-receipt-r1a1 && \
+   make test-driver-d1 && make test-receipt-r1-api-boundary && \
+   make test-backend && make test-family-l4-route-runner && \
    make test-family-l4-public-compile && make test-family-frozen-data && \
    make test-kernel && \
    dune exec test/test_ledger_v3.exe --force -- -runner sequential && \
@@ -434,6 +465,7 @@ CL-01, CL-02, CL-03,
 KD-01, KD-02, KD-03, KD-04, KD-05,
 EV-01,
 D1-01, D1-02, D1-03,
+R1-01,
 CV3-01,
 SM-01.
 CV3-02 remains pending the complete generated candidate.
