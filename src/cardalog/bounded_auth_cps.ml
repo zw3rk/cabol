@@ -60,11 +60,10 @@ let build_lowered plan =
               match Fragment.unit_success ~scope ~site:(site "lc2_terminal_success" plan.spans.finish) with
               | Error error -> Error error
               | Ok finish ->
-                  (* Source does not declare a walk bound: omit [?max_signatories]. *)
                   Fragment.bounded_authorized_signer_count_at_least_in_context
                     ~context
                     ~authorized:plan.eligible_keys ~threshold:1
-                    ?max_signatories:None
+                    ~max_signatories:(Z.to_int Plan.max_signatories)
                     ~loop_site:(site "lc2_signatory_walk" plan.spans.signatory)
                     ~membership_site:(site "lc2_allow_minus_deny" plan.spans.allow)
                     ~sum_site:(site "lc2_deny_naf" plan.spans.naf)
