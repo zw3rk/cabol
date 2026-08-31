@@ -57,6 +57,25 @@ let refuse_parse (parse_error : Syntax.parse_error) =
       span = parse_error.Syntax.span;
       message = parse_error.message }
 
+(** Exact 56-hex PaymentKeyHash literals → 28 bytes on family-policy
+    authorized lists (shared_signer, FC02/FC06 signer legs, N-of-M). Teaching
+    labels stay unchanged; near-width hex refuses via {!Hex_literal}. *)
+let decode_family_authorized_keys ?authorized_spans authorized =
+  List.mapi
+    (fun index raw ->
+      let span =
+        match Option.bind authorized_spans (fun spans -> List.nth_opt spans index)
+        with
+        | Some span -> span
+        | None ->
+            { Syntax.start_pos = { line = 1; column = 1 };
+              end_pos = { line = 1; column = max 1 (String.length raw) } }
+      in
+      match Hex_literal.decode_payment_key_hash ~span raw with
+      | Ok decoded -> decoded
+      | Error error -> refuse error)
+    authorized
+
 (** {1 Lexing helpers} *)
 
 let is_digit c = c >= '0' && c <= '9'
@@ -925,12 +944,24 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
   let _ = name in
   match v with
   | Vec_signer pkh ->
+      let pkh =
+        match
+          Hex_literal.decode_payment_key_hash
+            ~span:
+              { Syntax.start_pos = { line = 1; column = 1 };
+                end_pos = { line = 1; column = max 1 (String.length pkh) } }
+            pkh
+        with
+        | Ok decoded -> decoded
+        | Error error -> refuse error
+      in
       Residual_sc_pred.compile_signer_member ~residual_mode ~pkh ()
   | Vec_paid (addr, need) ->
       Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr ~need ()
   | Vec_valid deadline ->
       Residual_sc_pred.compile_validity_lower_ok ~residual_mode ~deadline ()
   | Vec_signer_count { threshold; authorized } ->
+      let authorized = decode_family_authorized_keys authorized in
       Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
         ~threshold ()
 
@@ -1396,7 +1427,8 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
                       ~success:claim_finish)
            in
            let after_signers =
-             signer_legs context "fc05-claim" validity claim.Family_policy.authorized
+             signer_legs context "fc05-claim" validity
+               (decode_family_authorized_keys claim.Family_policy.authorized)
            in
            let claim_branch =
              match claim.Family_policy.paid with
@@ -1421,7 +1453,7 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
            in
            let cancel_branch =
              signer_legs context "fc05-cancel" cancel_finish
-               cancel.Family_policy.authorized
+               (decode_family_authorized_keys cancel.Family_policy.authorized)
            in
            Fragment.dispatch_redeemer_int_in_context ~context ~first_tag:1
              ~first_branch_site:claim_action_site ~first_branch:claim_branch
@@ -2048,7 +2080,8 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
                ~mint_one:legs.Family_policy.mints_one
                ?authority ()
-         | Some { legs; signer_threshold_span; validity_span; sha256_span; _ }
+         | Some { legs; signer_threshold_span; authorized_spans; validity_span;
+                  sha256_span; _ }
            when legs.Family_policy.message <> None
                           || legs.Family_policy.sha256 <> None ->
              (* Redeemer policy (FC02 / FC06). Composes with signer membership
@@ -2103,13 +2136,19 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  ~scope_name:"karda-fc02-redeemer" ~accept_site:"fc02-accept"
                  ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
                  ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
-                 ?digest ~signers:legs.Family_policy.authorized ()
-         | Some { legs; _ } when legs.Family_policy.deadline_datum ->
+                 ?digest
+                 ~signers:
+                   (decode_family_authorized_keys ?authorized_spans
+                      legs.Family_policy.authorized)
+                 ()
+         | Some { legs; authorized_spans; _ } when legs.Family_policy.deadline_datum ->
              compile_datum_deadline_legs ~path
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
                {
-                 signers = legs.Family_policy.authorized;
+                 signers =
+                   decode_family_authorized_keys ?authorized_spans
+                     legs.Family_policy.authorized;
                  valid = None;
                  paid = None;
                  signer_count = None;
@@ -2122,7 +2161,10 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  mode = None;
                }
          | Some { legs; signer_threshold_span; authorized_spans; validity_span; _ } ->
-             let signers = legs.Family_policy.authorized in
+             let signers =
+               decode_family_authorized_keys ?authorized_spans
+                 legs.Family_policy.authorized
+             in
              let deadline = legs.Family_policy.deadline in
              let paid = legs.Family_policy.paid in
              let residual_mode =

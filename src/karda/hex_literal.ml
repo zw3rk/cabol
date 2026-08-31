@@ -2,6 +2,7 @@
     canonical paths:
 
     - FC03 authorized array members in {!Fc03_residual} extraction
+    - Family-policy / vector authorized signer lists (shared_signer, FC02, N-of-M)
     - FC04 Family_policy authority TxId literal
     - Input-axis authority TxId literal fused by {!Array_live}
 
