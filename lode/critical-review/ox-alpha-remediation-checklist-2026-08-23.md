@@ -281,7 +281,7 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   PluC facts, apply the reviewed non-arbitrary cap policy, and pin boundary and
   over-cap behavior. Rewrite the stale
   `m8/WO-OX-PASCARD-FC01-CEILINGS.md` before dispatch.
-- [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Re-home live
+- [x] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Re-home live
   semantic coverage, then remove the dead installed teaching library in the
   same AdaBasic-lane change. Approval is no longer missing: D-A in
   `SURFACE-RETIREMENT-POLICY.md` was approved on 2026-08-27 and explicitly
@@ -290,6 +290,15 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   `Basic_signer_envelope`; they remain in `src/adabasic/dune` and are
   re-exported by `adabasic.ml`/`.mli`. Preserve live checker, membership,
   FC01/FC03/FC05, map, determinism, and cost-parser coverage before deletion.
+  The TDD lane at original `4137c767a`/`e9127621a`, integrated as
+  `e9797eb1d`/`330d13639`, proves the three approved modules are absent from
+  installed clients while the live private `Basic_signer_runtime` retains six
+  consumers. The review traced every removed suite to live replacement
+  coverage. Focused gates, four examples, native identity 4/4, portfolio
+  27/27, and `@install` pass. Full AdaBasic has only the exact protected A4h
+  baseline failure. Independent GPT-5.6-sol xhigh review returned APPROVE with
+  no findings; its fixed packet is
+  `four-language-post-l4-audit-2026-08-28/ADABASIC-DEAD-WEDGES-CLEARED-REVIEW-2026-08-31.md`.
 - [x] **OX-B08 — NFT minting equivalence.** Fix both pre-existing
   `test/equivalence` failures. Pin an accept and each reject gate against the
   same current Aiken and CABOL policy; do not weaken or bless the drift.
@@ -605,11 +614,13 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   longer a blanket exclusion: the language plan and FL-W6-07 require static,
   acyclic, target-neutral modules/imports. Keep dynamic loading and ambient
   state out; implement the bounded static subset with cycle/export tests.
-- [ ] **OX-F03 — dead teaching wedges.** Same decision and implementation as
+- [x] **OX-F03 — dead teaching wedges.** Same decision and implementation as
   OX-B07, owned by the AdaBasic lane. The compatibility packet accounts for
   all code callers and preserves the live `Basic_signer_runtime` and
   `Basic_fc01/03/05_residual` surfaces. D-A already approves removal; re-home
   coverage, remove the dead exports/modules, and run installed-consumer tests.
+  Closed with OX-B07 by integrated commits `e9797eb1d` and `330d13639`; see
+  the cleared review packet cited there.
 - [ ] **OX-F04 — canonical default.** Prepare the exact affected-source,
   command, diagnostic, and artifact compatibility packet, then execute the
   approved D-A decision. Generic commands now select canonical contracts, but
