@@ -369,6 +369,13 @@ let is_structural tokens =
   is_else tokens || is_end_if tokens || is_end_select tokens || is_case tokens
   || is_next tokens || is_end_with tokens || is_end_match tokens || is_when tokens
 
+let starts_with_end tokens =
+  match tokens with
+  | token :: _ -> is_keyword Syntax.End token
+  | [] -> false
+
+let is_if_boundary tokens = is_structural tokens || starts_with_end tokens
+
 let line_tokens line = Syntax.logical_tokens line
 
 let span_of_item = function
@@ -489,8 +496,7 @@ let rec parse_block lines index stop =
       let tokens = line_tokens line in
       if
         (match stop with
-         | Stop_else -> is_else tokens || is_end_if tokens
-         | Stop_if_or_else -> is_else tokens || is_end_if tokens
+         | Stop_else | Stop_if_or_else -> is_if_boundary tokens
          | Stop_case_or_select_end ->
              is_case tokens || is_end_select tokens
          | Stop_next -> is_next tokens
@@ -571,19 +577,34 @@ and parse_if lines index : (statement * int, error) result =
       (match parse_if_then_statement trailing with
        | Error error -> Error error
        | Ok then_statement ->
-           let then_block =
-             { items = [ Statement then_statement ];
-               span = then_statement.span }
-           in
-           let else_block =
-             { items = []; span = then_statement.span }
-           in
-           Ok
-             (({ node = If (condition, then_block, else_block);
-                 span =
-                   { start = if_token.span.start;
-                     stop = then_statement.span.stop } } : statement),
-              index + 1))
+           let end_index = index + 1 in
+           if end_index >= Array.length lines then
+             error_at
+               (eof_span (filename_of_lines (Array.to_list lines))
+                  (Array.to_list lines))
+               malformed "IF requires END IF"
+           else
+             let end_tokens = line_tokens lines.(end_index) in
+             if not (is_end_if end_tokens) then
+               error_at (first_token_span end_tokens) malformed
+                 "IF requires END IF"
+             else
+               let then_block =
+                 { items = [ Statement then_statement ];
+                   span = then_statement.span }
+               in
+               let else_block =
+                 { items = []; span = then_statement.span }
+               in
+               let end_token =
+                 match last_token end_tokens with
+                 | Some token -> token
+                 | None -> if_token
+               in
+               Ok
+                 (({ node = If (condition, then_block, else_block);
+                     span = span_of_tokens if_token end_token } : statement),
+                  end_index + 1))
   | Ok (if_token, condition, _, _) ->
       (match parse_block lines (index + 1) Stop_else with
        | Error error -> Error error
@@ -595,7 +616,7 @@ and parse_if lines index : (statement * int, error) result =
            else if not (is_else (line_tokens lines.(else_index))) then
              error_at
                (first_token_span (line_tokens lines.(else_index)))
-               malformed "IF requires ELSE"
+               malformed "IF requires ELSE before END IF"
            else
              (match parse_block lines (else_index + 1) Stop_if_or_else with
               | Error error -> Error error

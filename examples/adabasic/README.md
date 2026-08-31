@@ -135,12 +135,13 @@ NEXT o                                  '   …lowers to the same residual SC wa
 FOR EACH o IN SC.OUTPUTS                ' W6-021: deferred-threshold residual form
 NEXT o
 REQUIRE Total >= N                      '   (Total = the loop's running sum)
-IF x > n THEN ACCEPT ELSE REJECT msg    ' single-line IF (host-folded)
-IF x > n THEN                           ' multi-line IF (W6-020: END IF optional)
+IF x > n THEN ACCEPT                    ' concise body; END IF is mandatory
+END IF
+IF x > n THEN                           ' structured IF; END IF is mandatory
   ACCEPT | REJECT [msg]
 ELSE
   ACCEPT | REJECT [msg]
-[END IF]
+END IF
 SELECT CASE s                           ' W6-023: EVALUATE sugar (Ada/COBOL CASE)
   CASE "tag" | n | true                 '   maps to EVALUATE / WHEN / WHEN OTHER
   ACCEPT | REJECT [msg] | IF …

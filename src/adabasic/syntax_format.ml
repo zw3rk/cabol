@@ -175,7 +175,8 @@ and statement_lines level (statement : statement) =
                     ("IF " ^ expression condition ^ " THEN "
                      ^ String.concat " "
                          (statement_lines 0 then_statement
-                          |> List.map String.trim)) ]
+                          |> List.map String.trim));
+                  indent level "END IF" ]
             | _ ->
                 indent level ("IF " ^ expression condition ^ " THEN")
                 :: block_lines (level + 1) then_block

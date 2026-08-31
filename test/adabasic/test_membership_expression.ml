@@ -135,6 +135,7 @@ let structured_let_if =
    PARAMETER RequiredSigner AS PaymentKeyHash\n\
    LET ok = RequiredSigner IN TxSigners\n\
    IF NOT ok THEN REJECT \"missing signer\"\n\
+   END IF\n\
    ACCEPT\n\
    END VALIDATOR\n\
    END CONTRACT\n"
@@ -146,6 +147,7 @@ let structured_has_signer =
    PARAMETER Beneficiary AS PaymentKeyHash\n\
    LET ok = HAS_SIGNER(Beneficiary)\n\
    IF NOT ok THEN REJECT\n\
+   END IF\n\
    ACCEPT\n\
    END VALIDATOR\n\
    END CONTRACT\n"
