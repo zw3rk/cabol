@@ -481,16 +481,8 @@
  (libraries unix ounit2 yojson)
  (deps
   (package cabol)
-  ../../examples/family/contracts/FC00-always-accept/adabasic/port.abas
-  ../../examples/family/contracts/FC01-vesting/adabasic/claim.abas
-  ../../examples/family/contracts/FC01-vesting/adabasic/port.abas
-  ../../examples/family/contracts/FC01-vesting/adabasic/refund.abas
-  ../../examples/family/contracts/FC02-hello-owner/adabasic/port.abas
-  ../../examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas
-  ../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas
-  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
-  ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas
-  ../../examples/family/contracts/FC07-gift-simple/adabasic/port.abas)
+  ../../test/family/family_contract_coverage.json
+  (glob_files ../../examples/family/contracts/*/adabasic/*.abas))
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

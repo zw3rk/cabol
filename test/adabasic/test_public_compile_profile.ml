@@ -19,28 +19,78 @@ let project_root =
 let installed_cli =
   Filename.concat project_root "_build/install/default/bin/adabasic"
 
-let source =
-  Filename.concat project_root
-    "examples/family/contracts/FC00-always-accept/adabasic/port.abas"
+let coverage_path =
+  Filename.concat project_root "test/family/family_contract_coverage.json"
 
 let enrolled_sources =
-  [
-    ("FC00-always-accept", "port.abas");
-    ("FC01-vesting", "claim.abas");
-    ("FC01-vesting", "port.abas");
-    ("FC01-vesting", "refund.abas");
-    ("FC02-hello-owner", "port.abas");
-    ("FC03-multisig-threshold", "port.abas");
-    ("FC04-nft-mint-one-shot", "port.abas");
-    ("FC05-vault-claim-cancel", "port.abas");
-    ("FC06-htlc-hashlock", "port.abas");
-    ("FC07-gift-simple", "port.abas");
-  ]
-  |> List.map (fun (cell, leaf) ->
-         ( cell,
-           Filename.concat project_root
-             (Filename.concat "examples/family/contracts"
-                (Filename.concat cell (Filename.concat "adabasic" leaf))) ))
+  let fail location = assert_failure ("invalid production census at " ^ location) in
+  let list location = function `List values -> values | _ -> fail location in
+  let string location = function `String value -> value | _ -> fail location in
+  let fields =
+    match Yojson.Safe.from_file coverage_path with
+    | `Assoc fields -> fields
+    | _ -> fail "$"
+  in
+  let field name =
+    match List.assoc_opt name fields with Some value -> value | None -> fail name
+  in
+  let paths = Hashtbl.create 64 in
+  field "source_rows" |> list "$.source_rows"
+  |> List.iteri (fun index row ->
+         match list (Printf.sprintf "$.source_rows[%d]" index) row with
+         | id :: path :: _ ->
+             Hashtbl.replace paths (string "source id" id) (string "source path" path)
+         | _ -> fail (Printf.sprintf "$.source_rows[%d]" index));
+  let select_entrypoint location bindings =
+    match bindings with
+    | [ binding ] -> binding
+    | _ -> (
+        match
+          List.filter
+            (fun (_id, role) -> String.equal role "action-dispatch")
+            bindings
+        with
+        | [ binding ] -> binding
+        | _ -> fail (location ^ ".source_bindings"))
+  in
+  let routes =
+    field "implementation_rows" |> list "$.implementation_rows"
+    |> List.filter_map (fun row ->
+           match list "$.implementation_rows[]" row with
+           | policy :: language :: variant :: bindings :: _
+             when String.equal (string "implementation language" language)
+                    "AdaBasic" ->
+               let policy = string "implementation policy" policy
+               and variant = string "implementation variant" variant in
+               let bindings =
+                 list "implementation source bindings" bindings
+                 |> List.map (function
+                      | `List [ id; role ] ->
+                          (string "binding id" id, string "binding role" role)
+                      | _ -> fail "implementation source binding")
+               in
+               let source_id, _role =
+                 select_entrypoint (policy ^ "/" ^ variant) bindings
+               in
+               let relative =
+                 match Hashtbl.find_opt paths source_id with
+                 | Some path -> path
+                 | None -> fail ("unknown source " ^ source_id)
+               in
+               Some (policy ^ "/" ^ variant, Filename.concat project_root relative)
+           | _ -> None)
+  in
+  assert_equal ~msg:"authoritative AdaBasic route count" 10 (List.length routes);
+  routes
+
+let source =
+  match
+    List.find_opt
+      (fun (route, _path) -> String.equal route "FC00/always-accept")
+      enrolled_sources
+  with
+  | Some (_route, path) -> path
+  | None -> assert_failure "production census has no AdaBasic FC00 route"
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 
