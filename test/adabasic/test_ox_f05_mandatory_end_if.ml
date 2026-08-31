@@ -42,6 +42,30 @@ let expect_end_if_error ~label ~line ~column source =
       assert_equal ~msg:(label ^ ": line") line error.span.start.line;
       assert_equal ~msg:(label ^ ": column") column error.span.start.column
 
+let expect_exact_public_end_if_error ~label ~line ~stop_column source =
+  let assert_error route (error : A.Syntax.error) =
+    assert_equal ~msg:(label ^ ": " ^ route ^ " code")
+      A.Syntax_parser.malformed error.code;
+    assert_equal ~msg:(label ^ ": " ^ route ^ " message")
+      "IF requires END IF" error.message;
+    assert_equal ~msg:(label ^ ": " ^ route ^ " filename") filename
+      error.span.start.filename;
+    assert_equal ~msg:(label ^ ": " ^ route ^ " start line") line
+      error.span.start.line;
+    assert_equal ~msg:(label ^ ": " ^ route ^ " start column") 1
+      error.span.start.column;
+    assert_equal ~msg:(label ^ ": " ^ route ^ " stop line") line
+      error.span.stop.line;
+    assert_equal ~msg:(label ^ ": " ^ route ^ " stop column") stop_column
+      error.span.stop.column
+  in
+  (match A.Syntax_parser.parse ~filename source with
+   | Ok _ -> assert_failure (label ^ ": public parser accepted terminator")
+   | Error error -> assert_error "Syntax_parser" error);
+  match A.Basic_check.check_source ~filename source with
+  | Ok _ -> assert_failure (label ^ ": public checker accepted terminator")
+  | Error error -> assert_error "Basic_check" error
+
 let test_inline_at_eof_requires_end_if _ =
   expect_end_if_error ~label:"inline at EOF" ~line:2 ~column:1
     "PROGRAM MissingAtEof\nIF TRUE THEN ACCEPT"
@@ -63,6 +87,27 @@ let test_misspelled_and_misplaced_terminators _ =
     "PROGRAM Misspelled\nIF TRUE THEN REQUIRE TRUE\nEND IFF\nACCEPT";
   expect_end_if_error ~label:"misplaced terminator" ~line:3 ~column:1
     "PROGRAM Misplaced\nIF TRUE THEN REQUIRE TRUE\nEND IF ACCEPT\nACCEPT"
+
+let test_exact_retired_terminator_spellings _ =
+  let source terminator =
+    String.concat "\n"
+      [ "PROGRAM RetiredSpelling"; "IF TRUE THEN"; "REQUIRE TRUE"; "ELSE";
+        "REQUIRE TRUE"; terminator; "ACCEPT" ]
+  in
+  expect_exact_public_end_if_error ~label:"ENDIF" ~line:6 ~stop_column:6
+    (source "ENDIF");
+  expect_exact_public_end_if_error ~label:"END-IF" ~line:6 ~stop_column:4
+    (source "END-IF")
+
+let test_end_if_substrings_remain_identifiers _ =
+  ignore
+    (parse
+       {|PROGRAM IdentifierSubstrings
+DIM ENDIFValue AS Integer
+ENDIFValue = 1
+DIM FRIEND_IF AS Integer
+FRIEND_IF = ENDIFValue
+ACCEPT|})
 
 let test_nested_missing_inner_terminator _ =
   expect_end_if_error ~label:"missing nested inner END IF" ~line:4 ~column:1
@@ -233,6 +278,10 @@ let suite =
       >:: test_comments_and_strings_do_not_terminate_if;
     "misspelled and misplaced END IF"
       >:: test_misspelled_and_misplaced_terminators;
+    "exact ENDIF and END-IF public negatives"
+      >:: test_exact_retired_terminator_spellings;
+    "END IF substrings remain identifiers"
+      >:: test_end_if_substrings_remain_identifiers;
     "nested inner IF requires END IF" >:: test_nested_missing_inner_terminator;
     "nested outer IF requires END IF" >:: test_nested_missing_outer_terminator;
     "IF inside SELECT requires END IF"
