@@ -18,6 +18,7 @@ let (_ :
       ?fc01_specialization:Cabol_karda.Fc01_live.specialization ->
       ?fc05_specialization:Cabol_karda.Fc05_live.specialization ->
       ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+      ?output_file:string ->
       string ->
       Compile.compile_outcome) =
   Surface.compile_auto
@@ -28,6 +29,7 @@ let (_ :
       ?fc01_specialization:Cabol_karda.Fc01_live.specialization ->
       ?fc05_specialization:Cabol_karda.Fc05_live.specialization ->
       ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+      ?output_file:string ->
       string ->
       Compile.compile_outcome) =
   Surface.compile_located

@@ -48,6 +48,7 @@ let (_ :
       ?fc01_specialization:Fc01_live.specialization ->
       ?fc05_specialization:Fc05_live.specialization ->
       ?residual_mode:Arts.residual_mode ->
+      ?output_file:string ->
       string ->
       Compile.compile_outcome) =
   Surface.compile_auto
@@ -58,6 +59,7 @@ let (_ :
       ?fc01_specialization:Fc01_live.specialization ->
       ?fc05_specialization:Fc05_live.specialization ->
       ?residual_mode:Arts.residual_mode ->
+      ?output_file:string ->
       string ->
       Compile.compile_outcome) =
   Surface.compile_located

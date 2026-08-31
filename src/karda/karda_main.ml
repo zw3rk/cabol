@@ -596,7 +596,10 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
       prerr_endline (Printf.sprintf "karda: cannot read %s: %s" profile.source message);
       2
   | Ok source ->
-      let outcome = Surface.compile_located ~path:profile.source source in
+      let outcome =
+        Surface.compile_located ~path:profile.source
+          ~output_file:profile.pretty source
+      in
       if Diagnostic.has_error outcome.diagnostics then (
         emit_machine_diagnostic outcome.diagnostics;
         2)

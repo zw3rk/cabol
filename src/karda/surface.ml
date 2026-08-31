@@ -1197,7 +1197,7 @@ let compile_datum_deadline_legs_impl ~path ~residual_mode ?(builder_span = None)
     accepts; [emit_source_map=true] plus fragment locs own the map for the
     public compile profile (FL-W-1-04: no fabricated map facts). *)
 let compile_family_always_accept_impl
-    ?(residual_mode = Backend_artifacts.Residual) ~path
+    ?(residual_mode = Backend_artifacts.Residual) ~path ~output_file
     ~(accept_span : Syntax.span) () : Compile.compile_outcome =
   let fail message =
     let legacy = "karda family always accept: " ^ message in
@@ -1232,7 +1232,7 @@ let compile_family_always_accept_impl
          ~body:(fun _ -> Ok success))
   in
   let locs =
-    get (Fragment.to_source_map_locs ~output_file:(path ^ ".uplc") fragment)
+    get (Fragment.to_source_map_locs ~output_file fragment)
   in
   let program =
     Cps_builder.program ~name:"karda-fc00-accept" ~params:[ "ctx" ]
@@ -1256,10 +1256,12 @@ let compile_family_always_accept_impl
   in
   Compile.compile_from_cps config input
 
-let compile_family_always_accept ?residual_mode ~path ~accept_span () =
-  try compile_family_always_accept_impl ?residual_mode ~path ~accept_span () with
-  | Structured_refuse.Controlled error ->
-      Structured_refuse.raise_invalid_argument error
+let compile_family_always_accept ?residual_mode ~path ~output_file ~accept_span () =
+  try
+    compile_family_always_accept_impl ?residual_mode ~path ~output_file
+      ~accept_span ()
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.raise_invalid_argument error
 
 (** Compile the datum-bound vesting shape: the beneficiary (and, when stated,
     the deadline) are read from the Spending datum at run time, so one
@@ -1865,8 +1867,9 @@ type route_control = Auto | Expected of expected_route
 let compile_without_header_impl ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto)
-    ?(located_diagnostics = false) (src : string) :
+    ?(located_diagnostics = false) ?output_file (src : string) :
     Compile.compile_outcome =
+  let output_file = Option.value output_file ~default:(path ^ ".uplc") in
   let core_spec_fc01 (specialization : Fc01_live.specialization) :
       Fc01_live_core.specialization =
     { beneficiary = specialization.Fc01_live.beneficiary;
@@ -2120,7 +2123,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                    { Syntax.start_pos = { line = 1; column = 1 };
                      end_pos = { line = 1; column = 1 } }
              in
-             compile_family_always_accept ~path
+             compile_family_always_accept ~path ~output_file
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
                ~accept_span ()
@@ -2499,8 +2502,8 @@ let compile_without_header ?(name = "Karda-surface-residual")
     while installed clients still see [Invalid_argument]. *)
 let compile_body ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode ?(route_control = Auto) (src : string) :
-    Compile.compile_outcome =
+    ?fc05_specialization ?residual_mode ?(route_control = Auto) ?output_file
+    (src : string) : Compile.compile_outcome =
   let expected = match route_control with Expected _ -> true | Auto -> false in
   match Narrowing.split src with
   | Error error -> refuse error
@@ -2531,18 +2534,18 @@ let compile_body ?(name = "Karda-surface-residual")
               Script_argument.compile ~path split)
       | Ok None ->
           compile_without_header_impl ~name ~path ?fc01_specialization
-            ?fc05_specialization ?residual_mode ~route_control src)
+            ?fc05_specialization ?residual_mode ?output_file ~route_control src)
 
 let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode (src : string) :
+    ?fc05_specialization ?residual_mode ?output_file (src : string) :
     Compile.compile_outcome =
   match Migration.detect src with
   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
   | None -> (
       try
         compile_body ~name ~path ?fc01_specialization ?fc05_specialization
-          ?residual_mode ~route_control:Auto src
+          ?residual_mode ?output_file ~route_control:Auto src
       with
       | Typed.Refuse error ->
           let legacy =
@@ -2609,11 +2612,11 @@ let located_typed_outcome ~path ?(origin = Diagnostic.Typing)
     stay native; canonical refusals retain their structural Typed error. *)
 let compile_without_header_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
-    ?residual_mode (src : string) : Compile.compile_outcome =
+    ?residual_mode ?output_file (src : string) : Compile.compile_outcome =
   let canonical () =
     try
       compile_without_header_impl ~name ~path ?fc01_specialization
-        ?fc05_specialization ?residual_mode ~route_control:Auto
+        ?fc05_specialization ?residual_mode ?output_file ~route_control:Auto
         ~located_diagnostics:true src
     with
     | Typed.Refuse error -> located_typed_outcome ~path error
@@ -2702,7 +2705,7 @@ let empty_assert_hit (src : string) (hit : Migration.hit) : bool =
     error is projected through the legacy Invalid_argument API. *)
 let compile_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
-    ?residual_mode (src : string) : Compile.compile_outcome =
+    ?residual_mode ?output_file (src : string) : Compile.compile_outcome =
   try
     (match Migration.detect src with
      | Some hit when empty_assert_hit src hit -> ()
@@ -2728,7 +2731,7 @@ let compile_located ?(name = "Karda-surface-residual")
             Script_argument_impl.compile_from_structured ~path structured
         | None ->
             compile_without_header_located ~name ~path ?fc01_specialization
-              ?fc05_specialization ?residual_mode src)
+              ?fc05_specialization ?residual_mode ?output_file src)
   with Structured_refuse.Controlled error ->
     Structured_refuse.outcome ~path error
 

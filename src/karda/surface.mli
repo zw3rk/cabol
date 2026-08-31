@@ -54,10 +54,13 @@ val compile_auto :
   ?fc01_specialization:Fc01_live.specialization ->
   ?fc05_specialization:Fc05_live.specialization ->
   ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?output_file:string ->
   string ->
   Cabol_backend.Compile.compile_outcome
 (** Established installed entry: controlled refusals raise [Invalid_argument].
-    Deprecated for new diagnostic consumers — use {!compile_located}. *)
+    Deprecated for new diagnostic consumers — use {!compile_located}.
+    Optional [output_file] stamps Source Map v3 [file] for residual routes that
+    emit maps (FC00 public profile); default is [path ^ ".uplc"]. *)
 
 val compile_located :
   ?name:string ->
@@ -65,11 +68,14 @@ val compile_located :
   ?fc01_specialization:Fc01_live.specialization ->
   ?fc05_specialization:Fc05_live.specialization ->
   ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?output_file:string ->
   string ->
   Cabol_backend.Compile.compile_outcome
 (** Additive structured compile: native codes, filename, half-open spans, and
     honest Parser/Typing/Lowering origins. Does not call {!compile_auto} for
-    controlled rejection and does not parse exception text. *)
+    controlled rejection and does not parse exception text.
+    Optional [output_file] is threaded into owning residual Source Map v3
+    emission (exact pretty UPLC destination for the public compile profile). *)
 
 type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
 
