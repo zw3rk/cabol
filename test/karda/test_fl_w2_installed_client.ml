@@ -485,6 +485,19 @@ let test_public_api_delta _ =
     ~printer:(fun s -> s)
     (baseline "src/karda/family_policy.mli")
     (current_rel "src/karda/family_policy.mli");
+  (* Byte-identical public live/constr mlis (only Surface may add
+     compile_located_for_output). *)
+  List.iter
+    (fun rel ->
+      assert_equal ~msg:(rel ^ " byte-identical to base") ~printer:(fun s -> s)
+        (baseline rel) (current_rel rel))
+    [
+      "src/karda/fc01_live.mli";
+      "src/karda/fc03_live.mli";
+      "src/karda/fc05_live.mli";
+      "src/karda/constr_case.mli";
+      "src/karda/constr_dispatch.mli";
+    ];
   assert_bool "compile_located present"
     (List.mem "compile_located"
        (val_names (current_rel "src/karda/surface.mli")));

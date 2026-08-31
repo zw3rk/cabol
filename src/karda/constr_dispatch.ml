@@ -216,13 +216,13 @@ let outcome_of_fragment_error ~(site : site) (error : F.error) :
           ~primary ~language_id:"karda"
           ~origin:Cabol_backend.Diagnostic.Lowering () ] }
 
-let compile_plan_for_output ~path ~output_file ~name (plan : plan) :
+let compile_plan ~path ~name (plan : plan) :
     Cabol_backend.Compile.compile_outcome =
   match build_fragment plan with
   | Error error ->
       outcome_of_fragment_error ~site:plan.dispatch_site error
   | Ok fragment -> (
-      match F.to_source_map_locs ~output_file fragment with
+      match F.to_source_map_locs ~output_file:(path ^ ".uplc") fragment with
       | Error error ->
           outcome_of_fragment_error ~site:plan.dispatch_site error
       | Ok locs ->
@@ -249,6 +249,3 @@ let compile_plan_for_output ~path ~output_file ~name (plan : plan) :
               source_map_locs = Some locs }
           in
           Cabol_backend.Compile.compile_from_cps config input)
-
-let compile_plan ~path ~name (plan : plan) =
-  compile_plan_for_output ~path ~output_file:(path ^ ".uplc") ~name plan

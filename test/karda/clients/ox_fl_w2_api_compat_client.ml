@@ -62,17 +62,6 @@ let (_ :
       Compile.compile_outcome) =
   Surface.compile_located
 
-let (_ :
-      ?name:string ->
-      ?path:string ->
-      ?fc01_specialization:Fc01_live.specialization ->
-      ?fc05_specialization:Fc05_live.specialization ->
-      ?residual_mode:Arts.residual_mode ->
-      output_file:string ->
-      string ->
-      Compile.compile_outcome) =
-  Surface.compile_located_for_output
-
 let (_ : Syntax.program -> Surface.canonical_route) = Surface.canonical_route
 
 let (_ : string -> bytes option) = Surface.decode_hex

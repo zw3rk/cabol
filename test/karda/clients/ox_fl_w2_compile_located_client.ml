@@ -32,17 +32,6 @@ let (_ :
       Compile.compile_outcome) =
   Surface.compile_located
 
-let (_ :
-      ?name:string ->
-      ?path:string ->
-      ?fc01_specialization:Cabol_karda.Fc01_live.specialization ->
-      ?fc05_specialization:Cabol_karda.Fc05_live.specialization ->
-      ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-      output_file:string ->
-      string ->
-      Compile.compile_outcome) =
-  Surface.compile_located_for_output
-
 let legacy_empty = "karda vector: empty"
 
 let legacy_narrow =

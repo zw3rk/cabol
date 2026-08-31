@@ -2584,7 +2584,7 @@ let compile_body ?(name = "Karda-surface-residual")
   | Ok (Some split) when Constr_case.owns split -> (
       match output_file with
       | Some output_file ->
-          Constr_case.compile_for_output ~path ~output_file split
+          Constr_case_impl.compile_for_output ~path ~output_file split
       | None -> Constr_case.compile ~path split)
   | Ok (Some split) ->
       Typed_refusal_boundary.with_structured (fun () ->
@@ -2824,7 +2824,7 @@ let compile_located_for_output ?(name = "Karda-surface-residual")
         let public_split = narrowing_split_of_impl located_split.split in
         let outcome =
           if Constr_case.owns public_split then
-            Constr_case.compile_for_output ~path ~output_file public_split
+            Constr_case_impl.compile_for_output ~path ~output_file public_split
           else Narrowing_impl.compile_from_located ~path located_split
         in
         Narrowing_impl.enrich_be_e011 ~path

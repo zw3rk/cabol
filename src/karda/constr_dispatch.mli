@@ -65,12 +65,3 @@ val compile_plan :
   name:string ->
   plan ->
   Cabol_backend.Compile.compile_outcome
-
-(** Additive: stamp Source Map v3 [file] to [output_file] instead of
-    [path ^ ".uplc"]. *)
-val compile_plan_for_output :
-  path:string ->
-  output_file:string ->
-  name:string ->
-  plan ->
-  Cabol_backend.Compile.compile_outcome
