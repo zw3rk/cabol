@@ -1886,16 +1886,8 @@ let payment_key_hash_literal_error_outcome (error : Checked.error) =
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   first_some
     [
-      Fc05_dispatch_family.For_tooling.try_compile
-        ~output_file:(Option.value output_file ~default:(filename ^ ".uplc"))
-        ~optimization:(Option.value optimization
-          ~default:Cabol_common.Optimization_level.O1)
-        ~filename ~source checked;
-      Fc06_dispatch_family.For_tooling.try_compile
-        ~output_file:(Option.value output_file ~default:(filename ^ ".uplc"))
-        ~optimization:(Option.value optimization
-          ~default:Cabol_common.Optimization_level.O1)
-        ~filename ~source checked;
+      Fc05_dispatch_family.try_compile ~filename ~source checked;
+      Fc06_dispatch_family.try_compile ~filename ~source checked;
       try_fc05_claim ?output_file ?optimization ~filename ~source checked;
       try_fc05_cancel ?output_file ?optimization ~filename ~source checked;
       try_custodian_cancel ?output_file ?optimization ~filename ~source checked;
@@ -1909,9 +1901,14 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
     ]
 
 let try_typed_residual ~filename src =
-  match Syntax.parse ~filename src with
-  | Error _ -> None
-  | Ok syntax -> (
+  match Cardalog_public_private.current () with
+  | Some context ->
+      try_compile_checked ~output_file:context.output_file
+        ~optimization:context.optimization ~filename ~source:src context.checked
+  | None -> (
+      match Syntax.parse ~filename src with
+      | Error _ -> None
+      | Ok syntax ->
       match Checked.check_declarative_program syntax with
       | Error error when String.equal error.code "CLOG-E2013" ->
           Some (payment_key_hash_literal_error_outcome error)

@@ -13,12 +13,3 @@ val try_compile :
 
     [None] when [is_dispatch_port] is false. [Some outcome] otherwise: either
     artifacts, or a located error diagnostic. *)
-
-module For_tooling : sig
-  val try_compile :
-    output_file:string ->
-    optimization:Cabol_common.Optimization_level.t ->
-    filename:string ->
-    source:string ->
-    Checked.program -> Cabol_backend.Compile.compile_outcome option
-end

@@ -688,9 +688,15 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
 
 let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
     ?validity_lower ?outputs ?redeemer_int source =
-  match Syntax.parse ~filename source with
-  | Error parse_error -> error "CLOG-E2100" parse_error.span parse_error.message
-  | Ok syntax_program -> (
+  match Cardalog_public_private.current () with
+  | Some context ->
+      analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
+        ?redeemer_int context.checked
+  | None -> (
+      match Syntax.parse ~filename source with
+      | Error parse_error ->
+          error "CLOG-E2100" parse_error.span parse_error.message
+      | Ok syntax_program ->
       match source_syntax_defines_reserved syntax_program with
       | Some (span, source_kind, name) ->
           error "CLOG-E2508" span
@@ -705,10 +711,6 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
           in
           analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
             ?redeemer_int checked_program)
-
-module For_tooling = struct
-  let analyze_checked = analyze_checked_impl
-end
 
 let ordered_raw ~span ~name ~source_occurrence_count entries =
   let entries = List.sort (fun (left, _) (right, _) -> Z.compare left right) entries in

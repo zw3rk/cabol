@@ -417,6 +417,48 @@ let public_blueprint ~title ~source_map ~artifact compiled_code =
           `String artifact.Cardalog_tooling.build_fingerprint );
       ])
 
+let public_profile_validation_candidate artifact =
+  match
+    Sys.getenv_opt "CABOL_CARDALOG_PUBLIC_PROFILE_TESTING",
+    Sys.getenv_opt "CABOL_CARDALOG_TEST_FAIL_VALIDATION"
+  with
+  | Some "1", Some "source-map" ->
+      { artifact with Cardalog_tooling.source_map = "{}" }
+  | Some "1", Some "artifact" ->
+      { artifact with Cardalog_tooling.compact_uplc = "" }
+  | _ -> artifact
+
+let validate_public_profile_artifact artifact =
+  let nonempty label text =
+    if String.trim text = "" then Error (label ^ " is empty") else Ok ()
+  in
+  match nonempty "pretty UPLC" artifact.Cardalog_tooling.uplc_text with
+  | Error _ as error -> error
+  | Ok () -> (
+      match nonempty "compact UPLC" artifact.compact_uplc with
+      | Error _ as error -> error
+      | Ok () -> (
+          match nonempty "build fingerprint" artifact.build_fingerprint with
+          | Error _ as error -> error
+          | Ok () ->
+              if
+                not
+                  (String.equal artifact.build_fingerprint
+                     (Digest.to_hex (Digest.string artifact.uplc_text)))
+              then Error "build fingerprint does not match pretty UPLC"
+              else
+                match
+                  Cabol_backend.Source_map_v3_reader.validate_generated_text
+                    ~empty_policy:
+                      Cabol_backend.Source_map_v3_reader.Require_nonempty
+                    ~generated_text:artifact.uplc_text artifact.source_map
+                with
+                | Ok _ -> Ok ()
+                | Error error ->
+                    Error
+                      (Cabol_backend.Source_map_v3_reader.error_to_string
+                         error)))
+
 let cmd_compile_public_profile (profile : public_compile_profile) =
   match public_profile_preflight profile with
   | Error message ->
@@ -431,7 +473,17 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
           emit_structured_failure ~command:"compile" failure
             ~family_diagnostic:true;
           2
-      | Ok artifact -> (
+      | Ok compiled_artifact ->
+          let artifact =
+            public_profile_validation_candidate compiled_artifact
+          in
+          (match validate_public_profile_artifact artifact with
+          | Error message ->
+              prerr_endline
+                ("cardalog compile: public artifact validation failed: "
+               ^ message);
+              2
+          | Ok () -> (
           match pluc_flat_encode artifact.uplc_text with
           | Error message ->
               prerr_endline
@@ -462,7 +514,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                   prerr_endline
                     ("cardalog compile: cannot publish public artifacts atomically: "
                    ^ message);
-                  2))
+                  2)))
 
 let emit_compile_artifact ~uplc_path_opt ~source_map artifact =
   let published =

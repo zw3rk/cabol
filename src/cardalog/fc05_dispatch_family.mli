@@ -21,12 +21,3 @@ val try_compile :
     [Some outcome] otherwise: either artifacts, or a located error diagnostic
     — the dispatch shape is recognisable, so a malformed port is refused here
     with a precise message instead of the generic typed-port boundary error. *)
-
-module For_tooling : sig
-  val try_compile :
-    output_file:string ->
-    optimization:Cabol_common.Optimization_level.t ->
-    filename:string ->
-    source:string ->
-    Checked.program -> Cabol_backend.Compile.compile_outcome option
-end

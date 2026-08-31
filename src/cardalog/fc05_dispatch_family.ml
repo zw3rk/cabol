@@ -800,12 +800,11 @@ let compile ?output_file
   | Error e -> program_error e
 
 let try_compile ~filename ~source (program : Checked.program) =
-  if is_dispatch_port program then Some (compile ~filename ~source program)
-  else None
-
-module For_tooling = struct
-  let try_compile ~output_file ~optimization ~filename ~source program =
-    if is_dispatch_port program then
-      Some (compile ~output_file ~optimization ~filename ~source program)
-    else None
-end
+  if not (is_dispatch_port program) then None
+  else
+    match Cardalog_public_private.current () with
+    | Some context ->
+        Some
+          (compile ~output_file:context.output_file
+             ~optimization:context.optimization ~filename ~source program)
+    | None -> Some (compile ~filename ~source program)

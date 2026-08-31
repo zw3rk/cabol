@@ -79,13 +79,6 @@ val build : ?filename:string -> string -> (candidate, error) result
 val build_structured :
   ?filename:string -> string -> (candidate, structured_error) result
 
-module For_tooling : sig
-  (** Build from one already parsed and checked authority. *)
-  val build_checked_structured :
-    filename:string -> source:string -> Checked.program ->
-    (candidate, structured_error) result
-end
-
 val validate_candidate : candidate -> (unit, error) result
 val validate : candidate -> (unit, error) result
 val explain : candidate -> string

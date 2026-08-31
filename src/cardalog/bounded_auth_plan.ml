@@ -606,9 +606,9 @@ let build_checked_authoritative ~legacy_planner_checks ~filename ~source checked
       { predicate = "tx_signatory"; maximum = bounds.signatories } ]
   in
   let* analysis =
-    match Cardano_relations.For_tooling.analyze_checked ~bounds:planner_bounds
+    match Cardano_relations.analyze_source ~filename ~bounds:planner_bounds
             ~signatories:(List.map Cabol_kernel.Types.Pub_key_hash.of_string
-                            (List.map Bytes.to_string eligible_keys)) checked with
+                            (List.map Bytes.to_string eligible_keys)) source with
     | Ok value -> Ok value
     | Error e -> Error (convert_cardano e)
   in
@@ -656,24 +656,23 @@ let build_checked_authoritative ~legacy_planner_checks ~filename ~source checked
         scheduled_goals = rule_plan.goals; naf_goal; naf_proof } : candidate)
 
 let build_authoritative ~filename source : (candidate, structured_error) result =
-  let* syntax =
-    match Syntax.parse ~filename source with
-    | Ok program -> Ok program
-    | Error parse_error -> parse_error_result parse_error
-  in
-  let* checked =
-    match Checked.check_declarative_program syntax with
-    | Ok program -> Ok program
-    | Error check_error -> Error (convert_checked check_error)
-  in
-  build_checked_authoritative ~legacy_planner_checks:true ~filename ~source
-    checked
-
-module For_tooling = struct
-  let build_checked_structured ~filename ~source checked =
-    build_checked_authoritative ~legacy_planner_checks:false ~filename ~source
-      checked
-end
+  match Cardalog_public_private.current () with
+  | Some context ->
+      build_checked_authoritative ~legacy_planner_checks:false ~filename ~source
+        context.checked
+  | None ->
+      let* syntax =
+        match Syntax.parse ~filename source with
+        | Ok program -> Ok program
+        | Error parse_error -> parse_error_result parse_error
+      in
+      let* checked =
+        match Checked.check_declarative_program syntax with
+        | Ok program -> Ok program
+        | Error check_error -> Error (convert_checked check_error)
+      in
+      build_checked_authoritative ~legacy_planner_checks:true ~filename ~source
+        checked
 
 let build_structured ?(filename = "<string>") source =
   build_authoritative ~filename source

@@ -165,13 +165,13 @@ let compile_internal ?output_file ~optimization ~validate plan =
                : Plan.error))
 
 let compile plan =
-  compile_internal ~optimization:Cabol_common.Optimization_level.O1
-    ~validate:true plan
-
-module For_tooling = struct
-  let compile_owned ~output_file ~optimization plan =
-    compile_internal ~output_file ~optimization ~validate:false plan
-end
+  match Cardalog_public_private.current () with
+  | Some context ->
+      compile_internal ~output_file:context.output_file
+        ~optimization:context.optimization ~validate:false plan
+  | None ->
+      compile_internal ~optimization:Cabol_common.Optimization_level.O1
+        ~validate:true plan
 
 let compile_plan = compile
 let evaluate compiled data =
