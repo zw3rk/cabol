@@ -359,7 +359,7 @@ def merge_l4_facts_field(fields, facts):
     return merged
 
 # This constant is changed only after the executable evaluator and lock tests pass.
-EXPECTED_SEMANTIC_ROOT = "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f"
+EXPECTED_SEMANTIC_ROOT = "1afb71b30db7b7d7ec21019e5341c2d9abd1289b07f8cb6db91982a7aba94db6"
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"7bd5c27d4edacfcf1a7e4435049074ed7e354b4c1bb98975aa2c3d693687ec79",

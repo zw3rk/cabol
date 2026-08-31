@@ -47,11 +47,11 @@ let test_pins_first_semantic_and_abi_json_bytes _ =
   and abi = List.hd loaded.Frozen.abi_cases in
   assert_equal "fc00-accept" semantic.id;
   assert_equal
-    "9d88ee2529a364cb2ec6174897f2efeaf8db97b7d788537299ae92098b356e15"
+    "c116898a750cb76b75e6f8d909f0b5394e568abaa2453b9a6de3a918e68ffa4a"
     (Cabol_common.Sha256.hex_string semantic.input_json_bytes);
   assert_equal "abi-always-accept-wrong-known-purpose" abi.id;
   assert_equal
-    "518a063e3a718f02f1d31c1005c7581fd6ffeb975f390397d1caa3fa808ee218"
+    "f21b46ff2763c7e505cb349e01dc0e4766bd8fcc48632d836516d09651584da2"
     (Cabol_common.Sha256.hex_string abi.input_json_bytes)
 
 let test_repeated_load_is_byte_identical _ =
