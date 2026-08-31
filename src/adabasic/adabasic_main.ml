@@ -475,19 +475,29 @@ let reject_public_profile_aliases (profile : public_compile_profile) =
   in
   pairs paths
 
-let blueprint_is_real blueprint =
+let validate_public_blueprint blueprint =
   try
     match Yojson.Safe.from_string blueprint with
     | `Assoc fields ->
-        List.assoc_opt "adabasicStub" fields = Some (`Bool false)
-        && (match List.assoc_opt "validators" fields with
-           | Some (`List [ `Assoc validator ]) -> (
-               match List.assoc_opt "compiledCode" validator with
-               | Some (`String compiled) -> compiled <> ""
-               | _ -> false)
-           | _ -> false)
-    | _ -> false
-  with Yojson.Json_error _ -> false
+        let validator =
+          match List.assoc_opt "validators" fields with
+          | Some (`List [ `Assoc validator ]) -> Some validator
+          | _ -> None
+        in
+        (match List.assoc_opt "adabasicStub" fields, validator with
+        | Some (`Bool false), Some validator -> (
+            match List.assoc_opt "compiledCode" validator with
+            | Some (`String compiled) when compiled <> "" -> Ok ()
+            | _ -> Error "adabasic: public blueprint has no compiled code")
+        | _, Some validator -> (
+            match List.assoc_opt "compiledCodeNote" validator with
+            | Some (`String cause) ->
+                Error ("adabasic: blueprint tool phase: " ^ cause)
+            | _ -> Error "adabasic: public compile requires a non-stub CIP-57 blueprint")
+        | _ -> Error "adabasic: public compile produced a malformed blueprint")
+    | _ -> Error "adabasic: public compile produced a malformed blueprint"
+  with Yojson.Json_error message ->
+    Error ("adabasic: public compile produced invalid blueprint JSON: " ^ message)
 
 let without_compiler_chatter action =
   flush stderr;
@@ -646,11 +656,11 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                 prerr_endline "adabasic: public compile produced no blueprint";
                 2
             | Some compact, Some source_map, Some blueprint ->
-                if not (blueprint_is_real blueprint) then (
-                  prerr_endline
-                    "adabasic: public compile requires a non-stub CIP-57 blueprint";
-                  2)
-                else
+                (match validate_public_blueprint blueprint with
+                | Error message ->
+                    prerr_endline message;
+                    2
+                | Ok () ->
                   match
                     Adabasic_contract_install.install
                       [ pending_text ~path:profile.pretty artifacts.uplc_text;
@@ -663,7 +673,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                   | Ok () -> 0
                   | Error message ->
                       prerr_endline message;
-                      2)))
+                      2))))
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit).
 
