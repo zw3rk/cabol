@@ -82,10 +82,12 @@
  (modules test_ox_source_truth_p0 ox_cli_path_source_truth)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
    unix ounit2)
+ (deps ../../examples/karda/shared_signer.karda)
  (package cabol)
  (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
+  (setenv KARDA_SHARED_SIGNER %{dep:../../examples/karda/shared_signer.karda}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
 
 ; OX source-truth P0 retained test 5: host-domain integer conversions.
 (test
