@@ -487,9 +487,52 @@ let check_source_checked_provenance () =
                         (String.concat "; " normalized_names)
                         (String.concat "; " lost)))))
 
+
+(** R3: exact {!Surface.compile_located_for_output} on FC00 always-accept must
+    prepare once — one Canonical_parse, one family Check, one Lower_family. *)
+let fc00_always_accept_source = "require_always_accept[\"always accept\"]\n"
+
+let check_fc00_located_for_output () =
+  let expected_names = [ "Canonical_parse"; "Check"; "Lower_family" ] in
+  let events, outcome =
+    Compile_stage_probe.with_capture (fun () ->
+        Surface.compile_located_for_output ~path:"single-route-fc00.karda"
+          ~output_file:"single-route-fc00.uplc" fc00_always_accept_source)
+  in
+  require_artifacts_no_errors ~label:"FC00-located-for-output" outcome;
+  let actual_names = List.map Compile_stage_probe.string_of_event events in
+  if actual_names <> expected_names then
+    failwith
+      (Printf.sprintf
+         "single-route FC00-located-for-output: expected events [%s] but got [%s]"
+         (String.concat " " expected_names) (String.concat " " actual_names))
+
+(** Optional R3 coverage: located FC01 specialization path when enrolled. *)
+let check_fc01_located_for_output () =
+  let specialization =
+    { Fc01_live.beneficiary = pkh "single-route-fc01-located-ben";
+      minimum = Z.of_int 5;
+      deadline = Z.of_int 10 }
+  in
+  let expected =
+    [ Compile_stage_probe.Canonical_parse;
+      Compile_stage_probe.Check;
+      Compile_stage_probe.Lower_fc01 ]
+  in
+  let events, outcome =
+    Compile_stage_probe.with_capture (fun () ->
+        Surface.compile_located_for_output ~path:"single-route-fc01-located.karda"
+          ~output_file:"single-route-fc01-located.uplc"
+          ~fc01_specialization:specialization fc01_source)
+  in
+  require_artifacts_no_errors ~label:"FC01-located-for-output" outcome;
+  require_exact_sequence ~label:"FC01-located-for-output" ~expected events
+
 let () =
   match Sys.getenv_opt env_key with
   | Some "pending" ->
+      check_fc00_located_for_output ();
+      check_fc01_located_for_output ();
       check_fc01 ();
       check_fc03 ();
       check_fc05 ();

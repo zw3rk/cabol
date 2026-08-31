@@ -781,6 +781,201 @@ let test_preflight_preserves_existing_artifacts _ =
         (Sys.is_directory output.blueprint);
       assert_no_publication_residue root)
 
+
+(** Contained pluc flat encode — mirrors [karda_main.pluc_flat_encode] for
+    blueprint compiledCode identity against published pretty bytes. *)
+let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
+  let module Pluc = Cabol_backend.Pluc_process in
+  if String.length uplc_text > Pluc.max_input_bytes then
+    Error
+      (Printf.sprintf "pluc flat encode input exceeds %d-byte cap"
+         Pluc.max_input_bytes)
+  else
+    Pluc.with_temp_files ~prefix:"karda_suite_bp_" (fun input _output ->
+        match Pluc.try_write_text input uplc_text with
+        | Error _ as error -> error
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--echo"; "--output-format"; "flat"; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:20.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited 0 when Bytes.length result.stdout > 0 ->
+                    Ok result.stdout
+                | Pluc.Exited 0 ->
+                    Error "pluc flat encode produced empty output"
+                | Pluc.Exited code ->
+                    Error (Printf.sprintf "pluc flat encode exited %d" code)
+                | Pluc.Signaled signal ->
+                    Error
+                      (Printf.sprintf
+                         "pluc flat encode was killed by signal %d" signal))))
+
+let api_compile_located ~path ~output_file source =
+  Cabol_karda.Surface.compile_located_for_output ~path ~output_file source
+
+let first_error_diagnostic diagnostics =
+  List.find_opt
+    (fun d ->
+      match d.Cabol_backend.Diagnostic.severity with
+      | Cabol_backend.Diagnostic.Error -> true
+      | _ -> false)
+    diagnostics
+
+let span_tuple_of_loc (loc : Cabol_backend.Diagnostic.loc) =
+  ( loc.line_start,
+    loc.col_start,
+    loc.line_end,
+    loc.col_end )
+
+let span_tuple_of_cli_json fields =
+  match List.assoc_opt "span" fields with
+  | Some (`Assoc span) ->
+      let integer name =
+        match List.assoc_opt name span with
+        | Some (`Int value) -> value
+        | _ -> assert_failure ("CLI span needs " ^ name)
+      in
+      ( integer "line_start",
+        integer "column_start",
+        integer "line_end",
+        integer "column_end" )
+  | _ -> assert_failure "CLI diagnostic span must be an object"
+
+(** R3 HIGH2: published five-file bytes must equal API artifacts exactly
+    (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
+let test_published_bytes_match_api_artifacts_exactly _ =
+  with_temp_dir "exact-bytes" (fun root ->
+      let output = outputs root in
+      let source_text = read source in
+      let api =
+        api_compile_located ~path:source ~output_file:output.pretty source_text
+      in
+      assert_bool "API compile must succeed without errors"
+        (not (Cabol_backend.Diagnostic.has_error api.diagnostics));
+      let artifacts =
+        match api.artifacts with
+        | Some arts -> arts
+        | None -> assert_failure "API compile produced no artifacts"
+      in
+      let compact =
+        match artifacts.uplc_compact_text with
+        | Some text -> text
+        | None -> assert_failure "API missing compact UPLC"
+      in
+      let source_map =
+        match artifacts.source_map_v3 with
+        | Some text -> text
+        | None -> assert_failure "API missing source map"
+      in
+      let result = run_compile ~source output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
+      assert_equal ~msg:"published pretty equals API uplc_text"
+        artifacts.uplc_text (read output.pretty);
+      assert_equal ~msg:"published compact equals API compact"
+        compact (read output.compact);
+      assert_equal ~msg:"published map equals API source_map_v3"
+        source_map (read output.source_map);
+      assert_equal ~msg:"published fingerprint equals API build_fingerprint"
+        artifacts.build_fingerprint (read output.fingerprint))
+
+(** R3 MEDIUM: blueprint compiledCode == wrap(flat(published_pretty)) and
+    published_pretty == API uplc_text (Ada re-encode identity pattern). *)
+let test_blueprint_compiled_code_matches_wrap_flat_of_api_pretty _ =
+  with_temp_dir "blueprint-identity" (fun root ->
+      let output = outputs root in
+      let source_text = read source in
+      let api =
+        api_compile_located ~path:source ~output_file:output.pretty source_text
+      in
+      assert_bool "API compile must succeed"
+        (not (Cabol_backend.Diagnostic.has_error api.diagnostics));
+      let artifacts =
+        match api.artifacts with
+        | Some arts -> arts
+        | None -> assert_failure "API compile produced no artifacts"
+      in
+      let result = run_compile ~source output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
+      let published_pretty = read output.pretty in
+      assert_equal ~msg:"published_pretty == API uplc_text"
+        artifacts.uplc_text published_pretty;
+      let compiled =
+        match Yojson.Safe.from_file output.blueprint with
+        | `Assoc fields -> (
+            match List.assoc_opt "validators" fields with
+            | Some (`List [ `Assoc validator ]) -> (
+                match List.assoc_opt "compiledCode" validator with
+                | Some (`String hex) -> hex
+                | _ -> assert_failure "blueprint compiledCode absent")
+            | _ -> assert_failure "blueprint validators shape")
+        | _ -> assert_failure "blueprint root"
+      in
+      match pluc_flat_encode published_pretty with
+      | Error cause -> assert_failure ("pluc flat of published pretty: " ^ cause)
+      | Ok flat ->
+          let expected =
+            Cabol_common.Cip57.double_cbor_wrap_hex flat
+          in
+          assert_equal ~msg:"compiledCode == wrap(flat(published_pretty))"
+            expected compiled)
+
+let compare_structured_with_cli ~label ~source_text ~expected_code
+    ~expected_span () =
+  with_temp_dir label (fun root ->
+      let invalid = Filename.concat root (label ^ ".karda") in
+      write invalid source_text;
+      let output = outputs root in
+      let api =
+        api_compile_located ~path:invalid ~output_file:output.pretty source_text
+      in
+      assert_bool (label ^ " API must error")
+        (Cabol_backend.Diagnostic.has_error api.diagnostics);
+      let diagnostic =
+        match first_error_diagnostic api.diagnostics with
+        | Some d -> d
+        | None -> assert_failure (label ^ ": missing structured Error")
+      in
+      assert_equal ~msg:(label ^ " structured code") expected_code
+        diagnostic.code;
+      let structured_span =
+        match diagnostic.primary with
+        | Some loc -> span_tuple_of_loc loc
+        | None -> assert_failure (label ^ ": structured diagnostic missing span")
+      in
+      assert_equal ~msg:(label ^ " structured span") expected_span
+        structured_span;
+      let result = run_compile ~source:invalid output in
+      assert_closed_diagnostic ~expected_code ~expected_span:(Some expected_span)
+        result;
+      match Yojson.Safe.from_string result.stderr with
+      | `Assoc fields ->
+          assert_equal ~msg:(label ^ " CLI code") (Some (`String expected_code))
+            (List.assoc_opt "code" fields);
+          assert_equal ~msg:(label ^ " CLI span vs structured") structured_span
+            (span_tuple_of_cli_json fields)
+      | _ -> assert_failure (label ^ ": CLI diagnostic not JSON object"))
+
+(** R3 MEDIUM: structured compile_located_for_output diagnostics match CLI
+    stderr JSON code/span for the three enrolled invalid cases. *)
+let test_structured_diagnostics_match_cli_json _ =
+  compare_structured_with_cli ~label:"diag-syntax"
+    ~source_text:(read source ^ "\n@@@\n") ~expected_code:"KARD-E2001"
+    ~expected_span:(17, 1, 17, 1) ();
+  compare_structured_with_cli ~label:"diag-check"
+    ~source_text:"ok: tx`signatories = 1\nrequire[\"typed\"] ok\n"
+    ~expected_code:"KARD-E2304" ~expected_span:(1, 5, 1, 23) ();
+  compare_structured_with_cli ~label:"diag-lowering"
+    ~source_text:
+      "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n"
+    ~expected_code:"KARD-E2216" ~expected_span:(1, 1, 1, 25) ()
+
 let suite =
   "karda-public-compile-profile"
   >::: [
@@ -823,4 +1018,10 @@ let suite =
          >:: test_unwritable_parent_preserves_every_destination;
          "publication preflight preserves existing artifacts"
          >:: test_preflight_preserves_existing_artifacts;
+         "published bytes match API artifacts exactly"
+         >:: test_published_bytes_match_api_artifacts_exactly;
+         "blueprint compiledCode matches wrap flat of API pretty"
+         >:: test_blueprint_compiled_code_matches_wrap_flat_of_api_pretty;
+         "structured diagnostics match CLI JSON code and span"
+         >:: test_structured_diagnostics_match_cli_json;
        ]
