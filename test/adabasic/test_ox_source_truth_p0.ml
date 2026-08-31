@@ -611,6 +611,11 @@ let test_shared_product_layout _ =
     [ ("always_accept", always_accept_path ());
       ("shared_signer", shared_signer_path ());
       ("shared_valid_from", shared_valid_from_path ()) ];
+  let always_source = read_file (always_accept_path ()) in
+  assert_bool "always_accept uses its approved contract identity"
+    (includes always_source "CONTRACT AlwaysAccept\n");
+  assert_bool "always_accept does not claim shared-corpus membership"
+    (not (includes always_source "CONTRACT SharedAlwaysAccept\n"));
   let product_dir = examples_adabasic_dir () in
   List.iter
     (fun name ->
