@@ -142,6 +142,16 @@ let test_exact_installed_profile _ =
           assert_failure
             ("public profile source map must describe exact emitted UPLC: "
             ^ Cabol_backend.Source_map_v3.error_to_string error));
+      (match Yojson.Safe.from_string source_map with
+      | `Assoc fields ->
+          assert_equal ~msg:"map file names the emitted pretty destination"
+            (Some (`String output.pretty)) (List.assoc_opt "file" fields);
+          (match List.assoc_opt "sources" fields with
+          | Some (`List sources) ->
+              assert_bool "map sources include the compiled source path"
+                (List.mem (`String source) sources)
+          | _ -> assert_failure "map sources must be a JSON array")
+      | _ -> assert_failure "source map root must be an object");
       let fingerprint = String.trim (read output.fingerprint) in
       match Yojson.Safe.from_file output.blueprint with
       | `Assoc fields ->
