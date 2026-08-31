@@ -1597,6 +1597,8 @@ let test_eval_bytestring_family _ =
   expect_bytes_hex ~msg:"slice" (app3 U.SliceByteString (int 1) (int 2) (bytes "\x00\x11\x22\x33")) "1122";
   expect_bytes_hex ~msg:"slice clamps at end"
     (app3 U.SliceByteString (int 2) (int 9) (bytes "\x00\x11\x22\x33")) "2233";
+  expect_bytes_hex ~msg:"slice start beyond end is empty"
+    (app3 U.SliceByteString (int 9) (int 2) (bytes "\x00\x11\x22\x33")) "";
   expect_failure_reason ~msg:"huge slice length fails signed Int64 unlift"
     (app3 U.SliceByteString (int 1) (zint huge) (bytes "\x00\x11\x22"))
     "sliceByteString: length outside signed 64-bit range";
@@ -1719,8 +1721,9 @@ let test_eval_bitwise_family _ =
     258;
   expect_failure ~msg:"i2bs negative fails"
     (app3 U.IntegerToByteString (bool true) (int 0) (int (-1)));
-  expect_failure ~msg:"i2bs huge width fails without host overflow"
-    (app3 U.IntegerToByteString (bool true) (zint huge) (int 1));
+  expect_failure_reason ~msg:"i2bs huge width fails before host conversion"
+    (app3 U.IntegerToByteString (bool true) (zint huge) (int 1))
+    "integerToByteString: output exceeds 8192-byte limit";
   expect_bytes_length ~msg:"i2bs protocol width cap is accepted"
     (app3 U.IntegerToByteString (bool true) (int 8192) (int 1)) 8192;
   expect_failure_reason ~msg:"i2bs rejects width above protocol cap"
