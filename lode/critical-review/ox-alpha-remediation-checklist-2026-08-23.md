@@ -603,6 +603,15 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   separately approval-gated OX-I05 FC05 map-size pin `40357` to `40202`.
   Verbatim review:
   `four-language-post-l4-audit-2026-08-28/GPT56-SOL-XHIGH-PASCARD-PURPOSE-ATOMIC-FINAL-REVIEW-2026-08-30.md`.
+  A later census found that the public `Family_diagnostic_emit` addition had
+  reopened this row. `533dca155`/`278023d30` add the missing meaningful
+  interface and installed-client census. Cleared review then found and drove
+  a real selection-contract repair: `d3df1b7f3`/`beaaf13c8` require the first
+  protocol-encodable located Error after any non-error, unlocated Error, or
+  invalid protocol value. Installed bytecode/native clients, all 209 backend
+  tests, and `@install` pass. The final independent xhigh verdict is APPROVE;
+  all rounds are preserved in
+  `four-language-post-l4-audit-2026-08-28/BACKEND-DIAGNOSTIC-INTERFACE-CLEARED-REVIEW-2026-08-31.md`.
 
 ## F. AdaBasic findings
 
