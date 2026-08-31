@@ -63,7 +63,8 @@ let generated_name ~scope ~site ~role =
   ^ encode_name role ^ "_0"
 
 let host_reference signers validity_lower =
-  validity_lower >= 100
+  List.length signers <= 8
+  && validity_lower >= 100
   && List.exists (String.equal "beneficiary") signers
 
 let replace_nth index value values =
@@ -122,9 +123,13 @@ let assert_live_matrix compiled =
   assert_bool "eight-signatory bound accepts a matching beneficiary"
     (accepted compiled
        (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"] ()));
-  assert_bool "ninth well-formed signatory still finds the beneficiary"
-    (accepted compiled
-       (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"; "x"] ()));
+  assert_bool "ninth signatory rejects before beneficiary membership"
+    (not
+       (accepted compiled
+          (context
+             ~signers:
+               [ "x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"; "x" ]
+             ())));
   assert_bool "MAX 8 overflows before a ninth matching signer"
     (not
        (accepted compiled
