@@ -2,8 +2,8 @@
 
     The family driver invokes the installed executable with one exact argument
     profile.  This test keeps that public boundary owned by Karda and pins
-    five-output atomic publication, alias rejection, contained pluc, and the
-    ten enrolled positive sources. *)
+    five-output atomic publication, alias rejection, contained pluc, diagnostics,
+    invariance, rollback-stage inject, and the ten enrolled positive sources. *)
 
 open OUnit2
 
@@ -103,10 +103,37 @@ let source =
   | Some (_route, path) -> path
   | None -> assert_failure "production census has no Karda FC00 route"
 
+let route_source route =
+  match List.assoc_opt route enrolled_sources with
+  | Some path -> path
+  | None -> assert_failure ("production census has no route " ^ route)
+
 let read path = In_channel.with_open_bin path In_channel.input_all
 
 let write path contents =
   Out_channel.with_open_bin path (fun channel -> output_string channel contents)
+
+let contains ~needle text =
+  let needle_length = String.length needle in
+  let rec loop index =
+    index + needle_length <= String.length text
+    &&
+    (String.sub text index needle_length = needle || loop (index + 1))
+  in
+  needle_length = 0 || loop 0
+
+let replace_once ~needle ~replacement text =
+  let needle_length = String.length needle in
+  let rec find index =
+    if index + needle_length > String.length text then
+      assert_failure ("missing mutation target " ^ needle)
+    else if String.sub text index needle_length = needle then index
+    else find (index + 1)
+  in
+  let index = find 0 in
+  String.sub text 0 index ^ replacement
+  ^ String.sub text (index + needle_length)
+      (String.length text - index - needle_length)
 
 let remove_noerr path = try Sys.remove path with Sys_error _ -> ()
 
@@ -255,6 +282,57 @@ let assert_coherent_map ~source ~pretty map_path =
       | _ -> assert_failure "map sources must be a JSON array")
   | _ -> assert_failure "source map root must be an object"
 
+let assert_coherent_outputs ~source output =
+  List.iter2 assert_nonempty
+    [ "pretty"; "compact"; "map"; "fingerprint"; "blueprint" ]
+    (artifact_paths output);
+  assert_coherent_map ~source ~pretty:output.pretty output.source_map;
+  let fingerprint = String.trim (read output.fingerprint) in
+  assert_bool "fingerprint is nonempty" (fingerprint <> "");
+  match Yojson.Safe.from_file output.blueprint with
+  | `Assoc fields ->
+      assert_equal ~msg:"blueprint fingerprint"
+        (Some (`String fingerprint)) (List.assoc_opt "buildFingerprint" fields);
+      assert_equal ~msg:"blueprint is native and non-stub"
+        (Some (`Bool false)) (List.assoc_opt "kardaStub" fields);
+      (match List.assoc_opt "validators" fields with
+      | Some (`List [ `Assoc validator ]) -> (
+          match List.assoc_opt "compiledCode" validator with
+          | Some (`String compiled) ->
+              assert_bool "compiledCode is nonempty" (compiled <> "")
+          | _ -> assert_failure "blueprint compiledCode is absent")
+      | _ -> assert_failure "blueprint must contain one validator")
+  | _ -> assert_failure "blueprint root must be an object"
+
+let assert_closed_diagnostic ~expected_code ~expected_span result =
+  assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+  assert_equal ~msg:"diagnostic stdout" "" result.stdout;
+  assert_bool "diagnostic is one LF-terminated line"
+    (String.ends_with ~suffix:"\n" result.stderr
+    && List.length (String.split_on_char '\n' result.stderr) = 2);
+  match Yojson.Safe.from_string result.stderr with
+  | `Assoc fields ->
+      assert_equal ~msg:"closed diagnostic keys"
+        [ "code"; "schema"; "span" ]
+        (List.map fst fields |> List.sort String.compare);
+      assert_equal (Some (`String "cabol.family.diagnostic/v1"))
+        (List.assoc_opt "schema" fields);
+      assert_equal ~msg:"diagnostic code" (Some (`String expected_code))
+        (List.assoc_opt "code" fields);
+      (match List.assoc_opt "span" fields, expected_span with
+      | Some (`Assoc span), Some (ls, cs, le, ce) ->
+          let integer name =
+            match List.assoc_opt name span with
+            | Some (`Int value) -> value
+            | _ -> assert_failure ("span needs " ^ name)
+          in
+          assert_equal ~msg:"exact diagnostic span" (ls, cs, le, ce)
+            ( integer "line_start", integer "column_start", integer "line_end",
+              integer "column_end" )
+      | Some (`Assoc _), None -> ()
+      | _ -> assert_failure "family diagnostic span must be an object")
+  | _ -> assert_failure "family diagnostic root must be an object"
+
 let test_exact_installed_profile _ =
   with_temp_dir "positive" (fun root ->
       let output = outputs root in
@@ -262,26 +340,7 @@ let test_exact_installed_profile _ =
       assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
       assert_equal ~msg:"positive stdout" "" result.stdout;
       assert_equal ~msg:"positive stderr" "" result.stderr;
-      List.iter2 assert_nonempty
-        [ "pretty"; "compact"; "map"; "fingerprint"; "blueprint" ]
-        (artifact_paths output);
-      assert_coherent_map ~source ~pretty:output.pretty output.source_map;
-      let fingerprint = String.trim (read output.fingerprint) in
-      match Yojson.Safe.from_file output.blueprint with
-      | `Assoc fields ->
-          assert_equal ~msg:"blueprint fingerprint"
-            (Some (`String fingerprint))
-            (List.assoc_opt "buildFingerprint" fields);
-          assert_equal ~msg:"blueprint is native and non-stub"
-            (Some (`Bool false)) (List.assoc_opt "kardaStub" fields);
-          (match List.assoc_opt "validators" fields with
-          | Some (`List [ `Assoc validator ]) -> (
-              match List.assoc_opt "compiledCode" validator with
-              | Some (`String compiled) ->
-                  assert_bool "compiledCode is nonempty" (compiled <> "")
-              | _ -> assert_failure "blueprint compiledCode is absent")
-          | _ -> assert_failure "blueprint must contain one validator")
-      | _ -> assert_failure "blueprint root must be an object")
+      assert_coherent_outputs ~source output)
 
 let test_all_enrolled_routes_are_silent_successes _ =
   with_temp_dir "routes" (fun root ->
@@ -295,12 +354,7 @@ let test_all_enrolled_routes_are_silent_successes _ =
           assert_equal ~printer:string_of_int ~msg:message 0 result.status;
           assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
           assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
-          List.iter2 assert_nonempty
-            [ cell ^ " pretty"; cell ^ " compact"; cell ^ " map";
-              cell ^ " fingerprint"; cell ^ " blueprint" ]
-            (artifact_paths output);
-          assert_coherent_map ~source:route_source ~pretty:output.pretty
-            output.source_map)
+          assert_coherent_outputs ~source:route_source output)
         enrolled_sources)
 
 let test_invalid_source_is_closed_and_artifact_free _ =
@@ -309,34 +363,33 @@ let test_invalid_source_is_closed_and_artifact_free _ =
       let invalid = Filename.concat root "invalid.karda" in
       write invalid (read source ^ "\n@@@\n");
       let result = run_compile ~source:invalid output in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
-      assert_equal ~msg:"invalid stdout" "" result.stdout;
-      List.iter
-        (fun path ->
-          assert_bool ("invalid route did not publish " ^ path)
-            (not (Sys.file_exists path)))
-        (artifact_paths output);
-      match Yojson.Safe.from_string result.stderr with
-      | `Assoc fields ->
-          assert_equal ~msg:"closed diagnostic keys"
-            [ "code"; "schema"; "span" ]
-            (List.map fst fields |> List.sort String.compare);
-          assert_equal (Some (`String "cabol.family.diagnostic/v1"))
-            (List.assoc_opt "schema" fields);
-          assert_equal (Some (`String "KARD-E2001"))
-            (List.assoc_opt "code" fields);
-          (match List.assoc_opt "span" fields with
-          | Some (`Assoc span_fields) ->
-              assert_equal ~msg:"invalid span line_start" (Some (`Int 17))
-                (List.assoc_opt "line_start" span_fields);
-              assert_equal ~msg:"invalid span column_start" (Some (`Int 1))
-                (List.assoc_opt "column_start" span_fields);
-              assert_equal ~msg:"invalid span line_end" (Some (`Int 17))
-                (List.assoc_opt "line_end" span_fields);
-              assert_equal ~msg:"invalid span column_end" (Some (`Int 1))
-                (List.assoc_opt "column_end" span_fields)
-          | _ -> assert_failure "family diagnostic span must be an object")
-      | _ -> assert_failure "family diagnostic root must be an object")
+      assert_no_artifacts output;
+      assert_no_publication_residue root;
+      assert_closed_diagnostic ~expected_code:"KARD-E2001"
+        ~expected_span:(Some (17, 1, 17, 1)) result)
+
+let test_semantic_diagnostic_comes_from_check_phase _ =
+  with_temp_dir "semantic" (fun root ->
+      let invalid = Filename.concat root "semantic.karda" in
+      write invalid "ok: tx`signatories = 1\nrequire[\"typed\"] ok\n";
+      let output = outputs root in
+      let result = run_compile ~source:invalid output in
+      assert_no_artifacts output;
+      assert_no_publication_residue root;
+      assert_closed_diagnostic ~expected_code:"KARD-E2304"
+        ~expected_span:(Some (1, 5, 1, 23)) result)
+
+let test_lowering_diagnostic_comes_from_lowering_phase _ =
+  with_temp_dir "lowering" (fun root ->
+      let invalid = Filename.concat root "lowering.karda" in
+      write invalid
+        "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n";
+      let output = outputs root in
+      let result = run_compile ~source:invalid output in
+      assert_no_artifacts output;
+      assert_no_publication_residue root;
+      assert_closed_diagnostic ~expected_code:"KARD-E2216"
+        ~expected_span:(Some (1, 1, 1, 25)) result)
 
 let test_source_output_aliases_preserve_source _ =
   with_temp_dir "source-aliases" (fun root ->
@@ -358,6 +411,58 @@ let test_source_output_aliases_preserve_source _ =
              |> List.filter (fun path -> not (String.equal path local_source))
              |> List.iter (fun path ->
                     assert_bool (name ^ " alias did not publish " ^ path)
+                      (not (Sys.file_exists path)));
+             assert_no_publication_residue case_root))
+
+let test_normalized_source_output_aliases_preserve_source _ =
+  with_temp_dir "normalized-source-aliases" (fun root ->
+      named_artifact_paths (outputs root)
+      |> List.iteri (fun index (name, _path) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let local_source = Filename.concat case_root "input.karda" in
+             let original = read source in
+             write local_source original;
+             let normalized_alias = Filename.concat case_root "./input.karda" in
+             let output =
+               with_artifact_path (outputs case_root) name normalized_alias
+             in
+             let result = run_compile ~source:local_source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(name ^ " normalized source alias: " ^ result.stderr) 2
+               result.status;
+             assert_equal original (read local_source);
+             named_artifact_paths output
+             |> List.filter (fun (label, _path) -> not (String.equal label name))
+             |> List.iter (fun (_label, path) ->
+                    assert_bool ("normalized alias did not publish " ^ path)
+                      (not (Sys.file_exists path)));
+             assert_no_publication_residue case_root))
+
+let test_inode_source_output_aliases_preserve_source _ =
+  with_temp_dir "inode-source-aliases" (fun root ->
+      named_artifact_paths (outputs root)
+      |> List.iteri (fun index (name, _path) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let local_source = Filename.concat case_root "input.karda" in
+             let inode_alias = Filename.concat case_root "source-hardlink" in
+             let original = read source in
+             write local_source original;
+             Unix.link local_source inode_alias;
+             let output =
+               with_artifact_path (outputs case_root) name inode_alias
+             in
+             let result = run_compile ~source:local_source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(name ^ " inode source alias: " ^ result.stderr) 2
+               result.status;
+             assert_equal original (read local_source);
+             assert_equal original (read inode_alias);
+             named_artifact_paths output
+             |> List.filter (fun (label, _path) -> not (String.equal label name))
+             |> List.iter (fun (_label, path) ->
+                    assert_bool ("inode alias did not publish " ^ path)
                       (not (Sys.file_exists path)));
              assert_no_publication_residue case_root))
 
@@ -387,10 +492,77 @@ let test_pairwise_output_aliases_publish_nothing _ =
              assert_no_artifacts output;
              assert_no_publication_residue case_root))
 
-let environment_with_path path =
+let test_normalized_pairwise_output_aliases_publish_nothing _ =
+  with_temp_dir "normalized-output-aliases" (fun root ->
+      let names = named_artifact_paths (outputs root) |> List.map fst in
+      unordered_pairs names
+      |> List.iteri (fun index (first, second) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let shared = Filename.concat case_root "shared-output" in
+             let normalized = Filename.concat case_root "./shared-output" in
+             let output =
+               outputs case_root |> fun value ->
+               with_artifact_path value first shared |> fun value ->
+               with_artifact_path value second normalized
+             in
+             let result = run_compile ~source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(first ^ "/" ^ second ^ ": " ^ result.stderr) 2
+               result.status;
+             assert_no_artifacts output;
+             assert_no_publication_residue case_root))
+
+let test_inode_pairwise_output_aliases_preserve_sentinel _ =
+  with_temp_dir "inode-output-aliases" (fun root ->
+      let names = named_artifact_paths (outputs root) |> List.map fst in
+      unordered_pairs names
+      |> List.iteri (fun index (first, second) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let first_path = Filename.concat case_root "first-hardlink" in
+             let second_path = Filename.concat case_root "second-hardlink" in
+             let sentinel = "existing-output\n" in
+             write first_path sentinel;
+             Unix.link first_path second_path;
+             let output =
+               outputs case_root |> fun value ->
+               with_artifact_path value first first_path |> fun value ->
+               with_artifact_path value second second_path
+             in
+             let result = run_compile ~source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(first ^ "/" ^ second ^ ": " ^ result.stderr) 2
+               result.status;
+             assert_equal sentinel (read first_path);
+             assert_equal sentinel (read second_path);
+             named_artifact_paths output
+             |> List.filter (fun (label, _path) ->
+                    not (String.equal label first || String.equal label second))
+             |> List.iter (fun (_label, path) ->
+                    assert_bool ("inode pair did not publish " ^ path)
+                      (not (Sys.file_exists path)));
+             assert_no_publication_residue case_root))
+
+let environment_with_entries entries =
+  let keys =
+    List.map
+      (fun entry ->
+        match String.index_opt entry '=' with
+        | Some index -> String.sub entry 0 index
+        | None -> entry)
+      entries
+  in
   Unix.environment () |> Array.to_list
-  |> List.filter (fun entry -> not (String.starts_with ~prefix:"PATH=" entry))
-  |> List.cons ("PATH=" ^ path) |> Array.of_list
+  |> List.filter (fun entry ->
+         not
+           (List.exists
+              (fun key -> String.starts_with ~prefix:(key ^ "=") entry)
+              keys))
+  |> List.rev_append entries |> Array.of_list
+
+let environment_with_path path =
+  environment_with_entries [ "PATH=" ^ path ]
 
 let test_blueprint_pluc_output_is_contained _ =
   with_temp_dir "contained-pluc" (fun root ->
@@ -412,9 +584,179 @@ let test_blueprint_pluc_output_is_contained _ =
       assert_equal ~msg:"contained pluc stdout" "" result.stdout;
       assert_bool "contained pluc diagnostic stays bounded"
         (String.length result.stderr < 4096);
+      assert_bool "contained pluc failure names the tool phase"
+        (contains ~needle:"blueprint tool phase" result.stderr);
+      assert_bool "contained pluc failure retains the output-limit cause"
+        (contains ~needle:"output limit" result.stderr);
       assert_equal ~msg:"contained pluc preserves source" original
         (read local_source);
       assert_no_artifacts output;
+      assert_no_publication_residue root)
+
+let test_blueprint_pluc_exit_retains_tool_cause _ =
+  with_temp_dir "failed-pluc" (fun root ->
+      let bin = Filename.concat root "bin" in
+      Unix.mkdir bin 0o700;
+      let fake_pluc = Filename.concat bin "pluc" in
+      write fake_pluc "#!/bin/sh\nexit 7\n";
+      Unix.chmod fake_pluc 0o700;
+      let local_source = Filename.concat root "input.karda" in
+      write local_source (read source);
+      let output = outputs root in
+      let result =
+        run_compile ~environment:(environment_with_path bin)
+          ~source:local_source output
+      in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal ~msg:"failed pluc stdout" "" result.stdout;
+      assert_bool "failed pluc names the tool phase"
+        (contains ~needle:"blueprint tool phase" result.stderr);
+      assert_bool "failed pluc retains its exit status"
+        (contains ~needle:"exited 7" result.stderr);
+      assert_no_artifacts output;
+      assert_no_publication_residue root)
+
+let compile_text root leaf text =
+  let case_root = Filename.concat root leaf in
+  Unix.mkdir case_root 0o700;
+  let source_path = Filename.concat case_root (leaf ^ ".karda") in
+  write source_path text;
+  let output = outputs case_root in
+  let result = run_compile ~source:source_path output in
+  assert_equal ~printer:string_of_int ~msg:(leaf ^ ": " ^ result.stderr) 0
+    result.status;
+  assert_equal ~msg:(leaf ^ " stdout") "" result.stdout;
+  assert_equal ~msg:(leaf ^ " stderr") "" result.stderr;
+  assert_coherent_outputs ~source:source_path output;
+  output
+
+let test_source_mutation_changes_public_artifact _ =
+  with_temp_dir "mutation" (fun root ->
+      let original = read (route_source "FC01/claim") in
+      let mutated =
+        replace_once ~needle:"[\"ben\"]" ~replacement:"[\"cust\"]" original
+      in
+      let baseline = compile_text root "baseline" original
+      and changed = compile_text root "changed" mutated in
+      assert_bool "semantic source mutation changes pretty UPLC"
+        (read baseline.pretty <> read changed.pretty);
+      assert_bool "semantic source mutation changes fingerprint"
+        (read baseline.fingerprint <> read changed.fingerprint))
+
+let test_filename_and_comment_invariance _ =
+  with_temp_dir "invariance" (fun root ->
+      let original = read source in
+      let first = compile_text root "first-name" original
+      and second = compile_text root "second-name" original
+      and commented =
+        compile_text root "commented" ("% harmless public comment\n" ^ original)
+      in
+      List.iter
+        (fun candidate ->
+          assert_equal ~msg:"invariant pretty UPLC" (read first.pretty)
+            (read candidate.pretty);
+          assert_equal ~msg:"invariant compact UPLC" (read first.compact)
+            (read candidate.compact);
+          assert_equal ~msg:"invariant fingerprint" (read first.fingerprint)
+            (read candidate.fingerprint))
+        [ second; commented ])
+
+let test_output_path_invariance _ =
+  with_temp_dir "output-invariance" (fun root ->
+      let local_source = Filename.concat root "input.karda" in
+      write local_source (read source);
+      let compile leaf =
+        let output_root = Filename.concat root leaf in
+        Unix.mkdir output_root 0o700;
+        let output = outputs output_root in
+        let result = run_compile ~source:local_source output in
+        assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
+        assert_equal "" result.stdout;
+        assert_equal "" result.stderr;
+        assert_coherent_outputs ~source:local_source output;
+        output
+      in
+      let first = compile "first-output" and second = compile "second-output" in
+      assert_equal ~msg:"output path preserves pretty UPLC" (read first.pretty)
+        (read second.pretty);
+      assert_equal ~msg:"output path preserves compact UPLC" (read first.compact)
+        (read second.compact);
+      assert_equal ~msg:"output path preserves fingerprint"
+        (read first.fingerprint) (read second.fingerprint))
+
+let test_unused_binding_invariance _ =
+  with_temp_dir "unused-binding" (fun root ->
+      let original = read (route_source "FC01/claim") in
+      let with_unused = "unused: 1\n" ^ original in
+      let baseline = compile_text root "baseline" original
+      and unused = compile_text root "unused" with_unused in
+      assert_equal ~msg:"unused binding preserves pretty UPLC"
+        (read baseline.pretty) (read unused.pretty);
+      assert_equal ~msg:"unused binding preserves compact UPLC"
+        (read baseline.compact) (read unused.compact);
+      assert_equal ~msg:"unused binding preserves fingerprint"
+        (read baseline.fingerprint) (read unused.fingerprint))
+
+let test_every_directory_destination_preserves_other_files _ =
+  with_temp_dir "directory-destinations" (fun root ->
+      named_artifact_paths (outputs root)
+      |> List.iteri (fun index (directory_label, _path) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let output = outputs case_root in
+             let sentinels =
+               named_artifact_paths output
+               |> List.filter_map (fun (label, path) ->
+                      if String.equal label directory_label then (
+                        Unix.mkdir path 0o700;
+                        None)
+                      else
+                        let sentinel = "old-" ^ label ^ "\n" in
+                        write path sentinel;
+                        Some (path, sentinel))
+             in
+             let result = run_compile ~source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(directory_label ^ ": " ^ result.stderr) 2 result.status;
+             assert_equal ~msg:(directory_label ^ " stdout") "" result.stdout;
+             List.iter
+               (fun (path, sentinel) -> assert_equal sentinel (read path))
+               sentinels;
+             let directory_path =
+               named_artifact_paths output |> List.assoc directory_label
+             in
+             assert_equal Unix.S_DIR (Unix.lstat directory_path).Unix.st_kind;
+             assert_equal [] (Sys.readdir directory_path |> Array.to_list);
+             assert_no_publication_residue case_root))
+
+let test_unwritable_parent_preserves_every_destination _ =
+  with_temp_dir "unwritable-parent" (fun root ->
+      let locked = Filename.concat root "locked" in
+      Unix.mkdir locked 0o700;
+      let output =
+        { (outputs root) with blueprint = Filename.concat locked "blueprint" }
+      in
+      let sentinels =
+        [ output.pretty; output.compact; output.source_map; output.fingerprint ]
+        |> List.mapi (fun index path ->
+               let sentinel = Printf.sprintf "old-%d\n" index in
+               write path sentinel;
+               (path, sentinel))
+      in
+      Unix.chmod locked 0o500;
+      if Unix.geteuid () = 0 then
+        assert_failure "unwritable-parent test must not run as root";
+      let result =
+        Fun.protect ~finally:(fun () -> Unix.chmod locked 0o700) (fun () ->
+            run_compile ~source output)
+      in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal ~msg:"unwritable parent stdout" "" result.stdout;
+      List.iter
+        (fun (path, sentinel) -> assert_equal sentinel (read path))
+        sentinels;
+      assert_bool "unwritable destination remains absent"
+        (not (Sys.file_exists output.blueprint));
       assert_no_publication_residue root)
 
 let test_preflight_preserves_existing_artifacts _ =
@@ -434,6 +776,41 @@ let test_preflight_preserves_existing_artifacts _ =
         (Sys.is_directory output.blueprint);
       assert_no_publication_residue root)
 
+let test_forced_publication_failures_restore_sentinels _ =
+  List.iter
+    (fun fail_at ->
+      with_temp_dir (Printf.sprintf "force-fail-%d" fail_at) (fun root ->
+          let output = outputs root in
+          let sentinels =
+            artifact_paths output
+            |> List.mapi (fun index path ->
+                   let sentinel = Printf.sprintf "old-%d\n" (index + 1) in
+                   write path sentinel;
+                   (path, sentinel))
+          in
+          let environment =
+            environment_with_entries
+              [ Printf.sprintf "KARDA_PUBLIC_FAIL_RENAME_AT=%d" fail_at ]
+          in
+          let result = run_compile ~environment ~source output in
+          assert_equal ~printer:string_of_int
+            ~msg:(Printf.sprintf "stage %d: %s" fail_at result.stderr) 2
+            result.status;
+          assert_equal ~msg:(Printf.sprintf "stage %d stdout" fail_at) ""
+            result.stdout;
+          assert_bool "failure retains injected stage"
+            (contains ~needle:
+               (Printf.sprintf "injected publish stage %d failure" fail_at)
+               result.stderr);
+          List.iter
+            (fun (path, sentinel) ->
+              assert_equal
+                ~msg:(Printf.sprintf "stage %d restored %s" fail_at path)
+                sentinel (read path))
+            sentinels;
+          assert_no_publication_residue root))
+    [ 2; 3; 4; 5 ]
+
 let suite =
   "karda-public-compile-profile"
   >::: [
@@ -442,14 +819,42 @@ let suite =
          >:: test_all_enrolled_routes_are_silent_successes;
          "invalid source is closed and artifact-free"
          >:: test_invalid_source_is_closed_and_artifact_free;
+         "semantic diagnostic comes from check phase"
+         >:: test_semantic_diagnostic_comes_from_check_phase;
+         "lowering diagnostic comes from lowering phase"
+         >:: test_lowering_diagnostic_comes_from_lowering_phase;
          "all source-output aliases preserve source"
          >:: test_source_output_aliases_preserve_source;
+         "normalized source-output aliases preserve source"
+         >:: test_normalized_source_output_aliases_preserve_source;
+         "inode source-output aliases preserve source"
+         >:: test_inode_source_output_aliases_preserve_source;
          "all pairwise output aliases publish nothing"
          >:: test_pairwise_output_aliases_publish_nothing;
+         "normalized pairwise output aliases publish nothing"
+         >:: test_normalized_pairwise_output_aliases_publish_nothing;
+         "inode pairwise output aliases preserve sentinels"
+         >:: test_inode_pairwise_output_aliases_preserve_sentinel;
          "blueprint pluc output is contained"
          >:: test_blueprint_pluc_output_is_contained;
+         "blueprint pluc exit retains tool cause"
+         >:: test_blueprint_pluc_exit_retains_tool_cause;
+         "source mutation changes the public artifact"
+         >:: test_source_mutation_changes_public_artifact;
+         "filename and comment changes preserve the public artifact"
+         >:: test_filename_and_comment_invariance;
+         "output path changes preserve the public artifact"
+         >:: test_output_path_invariance;
+         "unused binding preserves the public artifact"
+         >:: test_unused_binding_invariance;
+         "every directory destination preserves the other files"
+         >:: test_every_directory_destination_preserves_other_files;
+         "unwritable parent preserves every destination"
+         >:: test_unwritable_parent_preserves_every_destination;
          "publication preflight preserves existing artifacts"
          >:: test_preflight_preserves_existing_artifacts;
+         "forced publication failures 2-5 restore sentinels"
+         >:: test_forced_publication_failures_restore_sentinels;
        ]
 
 let () = run_test_tt_main suite
