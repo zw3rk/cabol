@@ -451,7 +451,7 @@ let test_semantic_diagnostic_comes_from_compile_phase _ =
       in
       write invalid source_text;
       let public_outcome =
-        Cabol_adabasic.Adabasic_canonical_cli.compile_source_for_output_exact
+        Cabol_adabasic.Adabasic_canonical_cli.compile_source_for_output
           ~output_file:(Filename.concat root "api.uplc") ~filename:invalid
           source_text
       in
@@ -734,7 +734,7 @@ let test_missing_and_fabricated_maps_are_rejected _ =
              let output = outputs case_root in
              let outcome =
                Cabol_adabasic.Adabasic_canonical_cli
-               .compile_source_for_output_exact ~output_file:output.pretty
+               .compile_source_for_output ~output_file:output.pretty
                  ~filename:source (read source)
              in
              let artifacts =
@@ -769,7 +769,7 @@ let test_malformed_and_incoherent_blueprints_are_rejected _ =
              let output = outputs case_root in
              let outcome =
                Cabol_adabasic.Adabasic_canonical_cli
-               .compile_source_for_output_exact ~output_file:output.pretty
+               .compile_source_for_output ~output_file:output.pretty
                  ~filename:source (read source)
              in
              let artifacts =

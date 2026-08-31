@@ -45,15 +45,6 @@ val compile_source_for_output :
   string ->
   Compile.compile_outcome
 
-(** Exact evidence route. Parser and checker failures retain the originating
-    [Syntax.error.code], diagnostic origin, and span. The compatibility entry
-    point above keeps its installed [ABAS-CHECK] envelope. *)
-val compile_source_for_output_exact :
-  output_file:string ->
-  filename:string ->
-  string ->
-  Compile.compile_outcome
-
 type eval_context = {
   eval_signatories : string list;
   eval_validity_lower : int;

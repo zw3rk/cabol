@@ -544,7 +544,7 @@ let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
   && String.equal error.message "CONTRACT requires at least one VALIDATOR"
 
-let compile_source_for_output_exact ~output_file ~filename source =
+let compile_source_for_output ~output_file ~filename source =
   match route_source ~filename source with
   | Legacy_program -> legacy_program_outcome ~filename source
   | Narrowing -> (
@@ -580,16 +580,14 @@ let compatibility_check_envelope (outcome : Compile.compile_outcome) =
   in
   { outcome with diagnostics }
 
-let compile_source_for_output ~output_file ~filename source =
+let compile_source ~filename source =
   let outcome =
-    compile_source_for_output_exact ~output_file ~filename source
+    compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename
+      source
   in
   match route_source ~filename source with
   | Canonical -> compatibility_check_envelope outcome
   | Narrowing | Legacy_program -> outcome
-
-let compile_source ~filename source =
-  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename source
 
 type eval_context = {
   eval_signatories : string list;
