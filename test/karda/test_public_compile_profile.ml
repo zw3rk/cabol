@@ -126,6 +126,22 @@ let test_exact_installed_profile _ =
       List.iter2 assert_nonempty
         [ "pretty"; "compact"; "map"; "fingerprint"; "blueprint" ]
         (artifact_paths output);
+      let pretty = read output.pretty in
+      let source_map = read output.source_map in
+      (match
+         Cabol_backend.Source_map_v3.validate_generated_text
+           ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+           ~generated_text:pretty source_map
+       with
+      | Ok decoded ->
+          assert_bool "source map owns located segments into source"
+            (decoded.stats.located_segment_count > 0);
+          assert_bool "source map is not a generated-column-only stub"
+            (decoded.named_mappings <> [])
+      | Error error ->
+          assert_failure
+            ("public profile source map must describe exact emitted UPLC: "
+            ^ Cabol_backend.Source_map_v3.error_to_string error));
       let fingerprint = String.trim (read output.fingerprint) in
       match Yojson.Safe.from_file output.blueprint with
       | `Assoc fields ->

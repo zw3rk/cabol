@@ -195,7 +195,7 @@
 (test
  (name test_public_compile_profile)
  (modules test_public_compile_profile)
- (libraries unix ounit2 yojson)
+ (libraries unix ounit2 yojson cabol.backend)
  (deps
   (package cabol)
   ../../examples/family/contracts/FC00-always-accept/karda/port.karda)
