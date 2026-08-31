@@ -5,9 +5,16 @@
 **Decision recorded:** 2026-08-31. The user approved every concrete ID in
 the recommended decision set: `AB-01`--`AB-04`, `PC-01`--`PC-02`,
 `CL-01`--`CL-03`, `KD-01`--`KD-05`, `EV-01`, `D1-01`--`D1-03`, `R1-01`,
-`CV3-01`, and `SM-01`. `CV3-02` was not part of that decision because its
-complete generated old/new delta does not exist yet. It still requires the
-specified candidate and a decision on that exact delta.
+`CV3-01`, and `SM-01`.
+
+**Second decision recorded:** 2026-08-31. In response to the remaining
+protected-change boundary, the user explicitly said **“Approve all!”** This
+approves `AB-05` and `CV3-02`, and removes every remaining approval blocker in
+this packet. `CV3-02` is narrowly conditional: it covers only the exact
+generated fixture/hash delta that follows mechanically from `CV3-01`, after
+that delta is appended here and passes the recorded canonical-only rejection,
+identity, and generated-file checks. It does not permit a new semantic choice
+or unrelated golden churn.
 
 **Controller baseline at latest reconciliation:** `467626709`
 
@@ -15,9 +22,8 @@ specified candidate and a decision on that exact delta.
 fixtures/examples, public diagnostic preflights, evaluator boundaries, D1
 expectations, and canonical Plutus V3 corpus changes listed below.
 
-This is not a request for blanket approval. Each decision has a stable ID.
-Approval of one ID does not approve another ID. Wave 6 language expansion
-remains frozen.
+Each protected change has a stable ID. Both recorded decisions now cover all
+IDs in this packet. Wave 6 language expansion remains frozen.
 
 ## Recommended decision set
 
@@ -31,8 +37,9 @@ final generated hashes.
 registry after the reviewed 40-route production enrollment. It does not add,
 remove, or change an authority.
 
-`CV3-02` remains pending the complete generated candidate. It is not approved
-by implication.
+`CV3-02` is approved under the strict mechanical-delta condition recorded
+above. The candidate must still be completed, recorded, and verified before
+the protected generated files are committed.
 
 ## AdaBasic
 
@@ -77,6 +84,22 @@ by implication.
 | `examples/adabasic/shared_valid_from.abas` | ACCEPT-only. | Bind `TxValidityLower AS PosixTime`; require `VALIDITY_STARTS_AT_OR_AFTER(..., 1000)`. | The filename now matches body semantics. Source-truth focused gates pass. |
 | `examples/adabasic/shared_signer_count.abas` | Top-level ACCEPT-only file that claims signer-count semantics. | Move to `legacy/shared_signer_count.abas` as check-only history. | No structural signer-count lowerer exists on this route. |
 | Example README and `test_adabasic` sample set | Advertise/test `shared_paid_to`, `shared_signer`, `shared_signer_count`, or the interim `shared_always_accept`. | Advertise/test `always_accept`, `shared_signer`, and `shared_valid_from`; explain the two archived fixtures. | Makes `make examples-adabasic` truthful and avoids the vacuous/missing-peer portfolio failure. |
+
+### AB-05 — Honest AdaBasic sample-parity census after AB-03
+
+**Recommendation:** Approve. **Decision:** Approved by the second recorded
+decision.
+
+| Protected area | Old expectation | New expectation | Reason and executable evidence |
+|---|---|---|---|
+| AdaBasic `human_sources` | Includes top-level `shared_paid_to.abas` and `shared_signer_count.abas`; omits `always_accept.abas` and the archived copies. | Add `always_accept.abas` and `legacy/shared_signer_count.abas`; replace `shared_paid_to.abas` with `legacy/shared_paid_to.abas`. | AB-03 deliberately renamed the honest public sample and archived two misleading sources. The live sample-parity audit otherwise fails in all three modes with `human_sources does not equal live discovery`. |
+| AdaBasic discovery classes | `recursive_count=19`, `supplemental_count=13`, `total_count=32`, `public_top_level_count=4`. | Preserve recursive 19, supplemental 13, and total 32; change public top-level 4→3; list the archived signer-count source in `expected_omitted`. | The number of retained files is unchanged, but one additional file is historical rather than public. |
+| Coverage source ownership | AdaBasic frontend sources 15; showcase sources 17; every language has 15 frontend sources. | AdaBasic frontend sources 14; showcase sources 18; portfolio frontend total 60→59. Remove the false equal-per-language assertion. | File roles must describe live ownership. Restoring or misclassifying a source only to keep equal counts would make the census false. |
+| Generated source facts | Pre-AB-03 paths, byte lengths, digests, source indices, and generated Markdown. | Regenerate the exact 153-row inventory. Pin AdaBasic `shared_signer.abas` at 274 bytes/SHA-256 `0ce1beaf81724fa416e7f9ebd3e3076026726ce34cb5eaebc32a11e7ea1f7835`; archived signer-count at 375 bytes/`9eba9d3262959ef8a13f610b7540a19f09f599edc0135dfb585ecf48e59c6a31`; `always_accept.abas` at 104 bytes/`e832f4efa48a69c17c6f2bb3bbce3dc898f582576d9498a2a9ec76d565ad196e`; and reindex the affected rows deterministically. | `check-family-sample-parity` and the coverage generated-file gate currently fail only because the protected records still describe the old paths and bytes. Mutation and byte-identity checks must pass after regeneration. |
+
+This approval chooses honest unequal per-language source counts. It does not
+change the 40 enrolled route authorities, the 32 family cells, or the Wave 6
+freeze.
 
 ### AB-04 — Deterministic source-map size pins
 
@@ -344,14 +367,15 @@ and 10 ABI retained-input hashes because the Data bytes change:
 
 ### CV3-02 — Final generated full-migration delta
 
-**Status:** Pending candidate; no approval requested yet.
+**Status:** Approved conditionally by the second recorded decision.
 
 After `CV3-01` approval, create the complete FC00/01/02/03/05/06/07 candidate
 without committing protected generated fixtures. Append every final semantic
 and ABI input hash, final counts and roots, canonical-only rejection evidence
 for legacy ScriptInfo and inverted interval closure encodings, and explicit
-historical labels for the retired bytes here. A later approval of this same ID
-is required before those generated files are committed.
+historical labels for the retired bytes here. Verify that the delta is only a
+mechanical consequence of `CV3-01`; then the recorded approval permits the
+protected generated-file commit without another user decision.
 
 ## Controller-generated source-map candidates
 
@@ -463,19 +487,19 @@ timeout 1800 nix develop -c bash -lc \
 
 ## Approval response format
 
-Approve or reject IDs explicitly. A concise complete response can be:
+The user supplied the complete response in two decisions. The combined
+approved set is:
 
 ```text
-Approve AB-01, AB-02, AB-03, AB-04,
+Approve AB-01, AB-02, AB-03, AB-04, AB-05,
 PC-01, PC-02,
 CL-01, CL-02, CL-03,
 KD-01, KD-02, KD-03, KD-04, KD-05,
 EV-01,
 D1-01, D1-02, D1-03,
 R1-01,
-CV3-01,
+CV3-01, CV3-02,
 SM-01.
-CV3-02 remains pending the complete generated candidate.
 ```
 
 After approval, each owner applies only its approved rows in an isolated

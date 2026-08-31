@@ -80,6 +80,9 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   public-top-level snapshot is historical, not current closure evidence. Keep
   this row open until the approved exact update makes audit, completeness,
   mutation, and generated-byte-identity gates pass.
+  **Decision (2026-08-31):** approved as `AB-05` in the consolidated packet.
+  Use the honest 14-source AdaBasic frontend count and 59-source portfolio
+  total. Do not restore or misclassify a source only to retain equal counts.
 - [x] **OX-A05 — stale AdaBasic FC05 Source Map v3 name pin.** Evidence:
   `c28c032f4` and `make test-adabasic`.
 - [x] **OX-A06 — independent source review records.** All 40 consulted stems
