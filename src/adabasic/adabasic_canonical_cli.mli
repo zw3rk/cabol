@@ -22,8 +22,9 @@ val check_source :
     Basic-check failures must use {!typing_error_outcome}. *)
 val check_error_outcome : Syntax.error -> Compile.compile_outcome
 
-(** The semantic-check counterpart to {!check_error_outcome}. It preserves the
-    native [Syntax.error.code], located span, and [Diagnostic.Typing] origin. *)
+(** The source-compatible semantic-check counterpart to
+    {!check_error_outcome}. It preserves the same [ABAS-CHECK] envelope and
+    located inner error, but records [Diagnostic.Typing] origin. *)
 val typing_error_outcome : Syntax.error -> Compile.compile_outcome
 
 val format_source :

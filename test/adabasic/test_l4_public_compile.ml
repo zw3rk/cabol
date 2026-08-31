@@ -457,8 +457,8 @@ let test_semantic_diagnostic_comes_from_compile_phase _ =
       in
       (match public_outcome.Cabol_backend.Compile.diagnostics with
       | [ diagnostic ] ->
-          assert_equal ~msg:"public API keeps the native checker code"
-            "ABAS-E2208" diagnostic.Cabol_backend.Diagnostic.code;
+          assert_equal ~msg:"compatibility API keeps its installed envelope"
+            "ABAS-CHECK" diagnostic.Cabol_backend.Diagnostic.code;
           assert_equal ~msg:"public API keeps Typing ownership"
             Cabol_backend.Diagnostic.Typing diagnostic.origin
       | _ -> assert_failure "public API should return one typing diagnostic");

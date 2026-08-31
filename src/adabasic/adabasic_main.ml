@@ -655,14 +655,14 @@ let bracketed_diagnostic_code message =
           let code = String.sub message (left + 1) (right - left - 1) in
           if String.starts_with ~prefix:"ABAS-" code then Some code else None)
 
-(** The parser compatibility outcome wraps failures in [ABAS-CHECK]. The
-    family wire protocol keeps its native inner parser code. Typing outcomes
-    already carry their native checker code. *)
+(** Compatibility outcomes wrap parser and checker failures in [ABAS-CHECK].
+    The evidence protocol restores their native inner code without rerunning
+    either phase. *)
 let public_machine_diagnostics diagnostics =
   List.map
     (fun (diagnostic : Diagnostic.t) ->
       match diagnostic.origin, diagnostic.code with
-      | Diagnostic.Parser, "ABAS-CHECK" -> (
+      | (Diagnostic.Parser | Diagnostic.Typing), "ABAS-CHECK" -> (
           match bracketed_diagnostic_code diagnostic.message with
           | Some code -> { diagnostic with code }
           | None -> diagnostic)

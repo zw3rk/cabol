@@ -137,17 +137,8 @@ let static_check_error_outcome ~origin error =
 let check_error_outcome error =
   static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
 
-let typing_error_outcome (error : Syntax.error) =
-  {
-    Compile.artifacts = None;
-    diagnostics =
-      [
-        Cabol_backend.Diagnostic.error ~code:error.code
-          ~message:(Syntax.error_to_string error)
-          ~primary:(Runtime.builder_span error.span)
-          ~origin:Cabol_backend.Diagnostic.Typing ~language_id:"adabasic" ();
-      ];
-  }
+let typing_error_outcome error =
+  static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
 
 let backend_error_outcome message =
   {
