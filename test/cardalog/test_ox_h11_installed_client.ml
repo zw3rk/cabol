@@ -106,12 +106,79 @@ let contains_text ~needle text =
   in
   needle_length = 0 || loop 0
 
+let remove_once ~needle text =
+  let needle_length = String.length needle in
+  let rec find index =
+    if index + needle_length > String.length text then
+      assert_failure "installed tooling interface lost the approved addition"
+    else if String.sub text index needle_length = needle then index
+    else find (index + 1)
+  in
+  let index = find 0 in
+  String.sub text 0 index
+  ^ String.sub text (index + needle_length)
+      (String.length text - index - needle_length)
+
+let baseline_interfaces =
+  [ ("bounded_auth_cps.mli", "64c5f2fc9a10c6d243e292539c4d6454");
+    ("bounded_auth_plan.mli", "d9863f224156881010c892b8f16c81ee");
+    ("cardalog.mli", "a3eebb526f920e3e4620d066b0c6e6f1");
+    ("cardalog_tooling.mli", "8ffa23ca317c9008feab9d235c5f203b");
+    ("cardano_relations.mli", "35c5b91ecbd84373e85780a610bc69f5");
+    ("checked.mli", "f1cd809dc174f38f7b40fca6ad84aa33");
+    ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
+    ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");
+    ("fc01_live_plan.mli", "724adfc0aeedf0cf0380a7b7c9a71c73");
+    ("fc03_fixture_cps.mli", "b9c9a9749358f60f86ffe53b651a7375");
+    ("fc03_fixture_plan.mli", "72fa22c1900606832546ad322f85c8a7");
+    ("fc03_live_cps.mli", "0f4fa4790be701d125aa9b8d23830d90");
+    ("fc03_live_plan.mli", "2dd890b3fa8a747309e813f0d94b8c73");
+    ("fc05_cancel_cps.mli", "3ef6e9f28e67194f0f38b0c6351bdc8a");
+    ("fc05_cancel_plan.mli", "76a8ce374b52a4d98abb7613d9bb5d99");
+    ("fc05_claim_cps.mli", "c0e326ef9907c98090f5713209d855db");
+    ("fc05_claim_plan.mli", "01a7adb9aae8d49dbbb76d6a948b75dc");
+    ("fc05_dispatch_cps.mli", "cfbf84cbb89da787f9a4ab81c0bf1928");
+    ("fc05_dispatch_family.mli", "611c5df6d86be968af72d2acbc1a5fb1");
+    ("fc05_dispatch_plan.mli", "f1d5ecf7ac8c3591121fdfd2c68062fe");
+    ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
+    ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
+    ("planner.mli", "ca06e9a6180c11819e63187f17e427ef");
+    ("reference_executor.mli", "722c0ad7e9239f550cb55b37a40d8bb1");
+    ("syntax.mli", "5adf4cf77a83182861f9b38c7769250b") ]
+
+let approved_tooling_addition =
+  "(** Exact public compile route.  [output_file] is the generated-file identity\n\
+   \    retained by the Source Map v3 artifact. *)\n\
+   val compile_public_structured :\n\
+   \  input_file:string -> output_file:string ->\n\
+   \  (compile_artifact, compile_failure) result\n\n"
+
 let test_exact_public_api_delta _ =
   let tooling =
     read_file (Filename.concat install_cardalog_lib "cardalog_tooling.mli")
   in
   assert_bool "structured public compile API is installed"
     (contains_text ~needle:"val compile_public_structured" tooling);
+  let installed_interfaces =
+    Sys.readdir install_cardalog_lib |> Array.to_list
+    |> List.filter (fun filename -> Filename.check_suffix filename ".mli")
+    |> List.sort String.compare
+  and expected_interfaces =
+    List.map fst baseline_interfaces |> List.sort String.compare
+  in
+  assert_equal ~msg:"complete installed CardaLog interface inventory"
+    expected_interfaces installed_interfaces;
+  List.iter
+    (fun (filename, expected_digest) ->
+      let text = read_file (Filename.concat install_cardalog_lib filename) in
+      let baseline_text =
+        if String.equal filename "cardalog_tooling.mli" then
+          remove_once ~needle:approved_tooling_addition text
+        else text
+      in
+      assert_equal ~msg:(filename ^ " baseline interface digest")
+        expected_digest (Digest.to_hex (Digest.string baseline_text)))
+    baseline_interfaces;
   [ "bounded_auth_cps.mli"; "bounded_auth_plan.mli";
     "cardano_relations.mli"; "fc05_dispatch_family.mli";
     "fc06_dispatch_family.mli" ]
