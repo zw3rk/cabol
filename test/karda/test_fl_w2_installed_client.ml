@@ -472,7 +472,8 @@ let test_public_api_delta _ =
       [] removed_types
   in
   compare ~label:"Surface" ~base_path:"src/karda/surface.mli"
-    ~cur_path:"src/karda/surface.mli" ~allow_val_extra:[ "compile_located" ];
+    ~cur_path:"src/karda/surface.mli"
+    ~allow_val_extra:[ "compile_located"; "compile_located_for_output" ];
   compare ~label:"Narrowing" ~base_path:"src/karda/narrowing.mli"
     ~cur_path:"src/karda/narrowing.mli" ~allow_val_extra:[];
   compare ~label:"Script_argument" ~base_path:"src/karda/script_argument.mli"
@@ -486,6 +487,9 @@ let test_public_api_delta _ =
     (current_rel "src/karda/family_policy.mli");
   assert_bool "compile_located present"
     (List.mem "compile_located"
+       (val_names (current_rel "src/karda/surface.mli")));
+  assert_bool "compile_located_for_output present"
+    (List.mem "compile_located_for_output"
        (val_names (current_rel "src/karda/surface.mli")))
 
 let suite =

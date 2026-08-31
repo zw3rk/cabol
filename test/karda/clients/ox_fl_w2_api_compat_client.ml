@@ -48,7 +48,6 @@ let (_ :
       ?fc01_specialization:Fc01_live.specialization ->
       ?fc05_specialization:Fc05_live.specialization ->
       ?residual_mode:Arts.residual_mode ->
-      ?output_file:string ->
       string ->
       Compile.compile_outcome) =
   Surface.compile_auto
@@ -59,10 +58,20 @@ let (_ :
       ?fc01_specialization:Fc01_live.specialization ->
       ?fc05_specialization:Fc05_live.specialization ->
       ?residual_mode:Arts.residual_mode ->
-      ?output_file:string ->
       string ->
       Compile.compile_outcome) =
   Surface.compile_located
+
+let (_ :
+      ?name:string ->
+      ?path:string ->
+      ?fc01_specialization:Fc01_live.specialization ->
+      ?fc05_specialization:Fc05_live.specialization ->
+      ?residual_mode:Arts.residual_mode ->
+      output_file:string ->
+      string ->
+      Compile.compile_outcome) =
+  Surface.compile_located_for_output
 
 let (_ : Syntax.program -> Surface.canonical_route) = Surface.canonical_route
 
@@ -225,10 +234,7 @@ let (_ :
       (Array_live.plan, Typed.error) result) =
   Array_live.lower_source
 
-let (_ :
-      ?output_file:string ->
-      Array_live.plan ->
-      (Array_live.compiled, Typed.error) result) =
+let (_ : Array_live.plan -> (Array_live.compiled, Typed.error) result) =
   Array_live.compile
 
 let (_ : Array_live.plan -> Cabol_karda.Array_ir.plan) = Array_live.array_plan
