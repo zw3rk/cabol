@@ -377,6 +377,195 @@ historical labels for the retired bytes here. Verify that the delta is only a
 mechanical consequence of `CV3-01`; then the recorded approval permits the
 protected generated-file commit without another user decision.
 
+#### CV3-02 measured final delta (2026-08-31)
+
+The complete implementation-only candidate was measured against merge
+`a46ea85c4` (the partial FC05/FC06 candidate plus controller master). The
+protected fixtures were still unchanged during this measurement.
+
+- Counts stay at 77 semantic cases, 54 ABI cases, and 131 total cases.
+- Case IDs, expected/observed outcomes, policy constants, policy roots, and
+  policy-table root are unchanged. All 131 normalized outcomes still match.
+- 47 semantic inputs change: every FC00/01/02/03/04/07 row. The 30
+  already-canonical FC05/FC06 semantic inputs are byte-identical.
+- 34 ABI inputs change and 20 stay byte-identical. The changes are exactly
+  the canonical TxInfo/ScriptInfo consequences for the newly migrated bases;
+  malformed whole-context bytes and the partial FC05/FC06 inputs do not churn.
+- The datum selector is now only `+(2,1,2,0)`. The active schema no longer
+  contains a teaching-layout or FC05/FC06-only canonical exception.
+
+| Root/count field | Partial candidate | Final canonical candidate |
+|---|---|---|
+| `semantic_root` | `d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f` | `1afb71b30db7b7d7ec21019e5341c2d9abd1289b07f8cb6db91982a7aba94db6` |
+| `bases_root` | `e92438a1983f5bbe7cdbcd682b35aed518c041d1553180a6324964190e21cfaa` | `97e303b9f6268cfc696f47f324b2b8e27397c09d3fed13a47a114d844a163a7f` |
+| `vector_schema_root` | `b82833f34554cfe54c14e752b496b96871575739da7ae7def47c6b9ca57c3f8a` | `368a9e3acef28f87d93d8fd4a5a7cce1b915beae8fb2a4678e26915423524a1b` |
+| `vector_root` | `02ed0a979e2e3f68afbfc455533424f7926a7edfddcaaf6506080e92b4e60a67` | `115ff37353c52bddf55463494984485036ca2a9b59c19f0226b04c58f10faae2` |
+| `abi_root` | `5557cdb658e78c3b3838a879933fe47be772336576165ef531d6192ca57f2f43` | `5544cee3704a2cd7b9be625cd0ee0d882073eac40f594e612a4db46e4c9fcd2e` |
+| `semantic_case_ids_sha256` | `6cf9bededeb2042c2580a94b472f515bbf902a0f9fc306bcc6b320e499317e7f` | `6cf9bededeb2042c2580a94b472f515bbf902a0f9fc306bcc6b320e499317e7f` |
+| `abi_case_ids_sha256` | `51568d207d34021478092508b61e81bfc48367a694c2125734d9a9af71b767ab` | `51568d207d34021478092508b61e81bfc48367a694c2125734d9a9af71b767ab` |
+| `policy_table_root` | `8286adaaeef7c481c60bd8066c62b0eb9b2fbb7c3dbba7e2e638e0fcefb6babb` | `8286adaaeef7c481c60bd8066c62b0eb9b2fbb7c3dbba7e2e638e0fcefb6babb` |
+| semantic cases | `77` | `77` |
+| ABI cases | `54` | `54` |
+| total cases | `131` | `131` |
+
+Canonical-only rejection is executable in
+`CensusTests.test_active_evaluator_rejects_retired_v3_encodings`. In the
+final evaluator, the historical FC05 accept input mutated to the retired
+resolved-`TxOut` ScriptInfo has input SHA-256
+`668a62aa52ddea1e066072928ab18e67ba2b3085642cccfb518adea00709b6fc`
+and returns `validator-failure`. The same input with retired lower/upper
+`False` closure bytes has SHA-256
+`25565487b16dd377fb4ba208b46215719da715b8e0f8fa8f24b88600b0ef7372`
+and returns `validator-failure`. The test also rejects the retired teaching
+OutputDatum wrapper and bare treasury integer.
+
+The retired bytes have these explicit historical labels only:
+
+- `retired-partial-v3-root-d3ce34bb`
+- `retired-teaching-spending-scriptinfo-resolved-txout`
+- `retired-teaching-output-datum-wrapper`
+- `retired-inverted-validity-closure`
+- `retired-bare-treasury-zero`
+
+The table below is the complete retained-input inventory. Thus it records
+every final semantic and ABI input hash, including unchanged partial rows,
+and makes the exact mechanical old/new delta independently checkable.
+
+| Kind / case | Partial-candidate SHA-256 | Final canonical SHA-256 | Delta |
+|---|---|---|---|
+| semantic `fc00-accept` | `2fd5e8a15b1d943fe920b7eb201cd7d37d28ac8e38e0f55b389f6b4e6b8a2b84` | `e37a661de0b6bae15d96feff99d39667ce7aa60373b8a8b24f3884ff6d28bba0` | changed |
+| semantic `fc00-datum-arbitrary` | `857cab6f3f1d50166a6f45eb08cae157af2852c50d55abeaf9d95c6f9c13f5d8` | `08dba8f25d65160dfaa5d5a06a652265b685b6ae8761b9110e7a87032ec6225b` | changed |
+| semantic `fc00-redeemer-arbitrary` | `e9d0402de843b6020dd0abe58b3248aed14e8e46b1c68295269a398b0455f9a6` | `a3d6bd10d8becc1c4878904b1bf3208a3fa898adf3b96ef883c4f08c817b06a1` | changed |
+| semantic `fc01-claim-accept` | `d7ec2c1c3f5539394f37ddd29f8d5a8797d0183076f654567d3b5b02d12d513f` | `a9223061e7ee9464b7b8ae439c4b60165be6cacc028fdf02d3254b85c5ca168b` | changed |
+| semantic `fc01-claim-early` | `494c23fea455aa07ce4952c5f96d4c09866c308adb6f9573ec4aba1dd451c450` | `8b8daeca27a1a0d9aa0e029d2ab994562477131a6d6b6a7d9419295ffb8e0497` | changed |
+| semantic `fc01-claim-missing-beneficiary` | `1384b3932690d3217c0f95e00746304038b1bd232a425e0346fe6b4d879d4f47` | `03a62fee881d278a34afca645d1e3f4bde854283dbc6fa94d6a391d3029996dc` | changed |
+| semantic `fc01-claim-wrong-signer` | `db8e72a90966cd683ad6c2379f0f63397469537b15ff4ed5ee448bb50e75fa0f` | `39ae82cca842913231e90e9fea6352454f7868aef0a2d1bf00d2c8f2f5e8057b` | changed |
+| semantic `fc01-claim-payment-noninterference` | `32a0e0fc12a0c5e70f8c8304e334af72a61b519484d1e0642230d548d04807c2` | `2df7b036e969500ae32dac6b10603edfd03e0b51f31d444c6326b25c2847d1c1` | changed |
+| semantic `fc01-refund-accept` | `98499de7c25ec777efde8bd3621fd0b74acd1749ff5ffa0fcbdcd30714a48ba5` | `d1ef434e5aa139b9f68c9e8aec06c63fddb97e82978c141627d90c583520dee6` | changed |
+| semantic `fc01-refund-wrong-custodian` | `627823e899f2634e380f8370e25fc3f52f07865d399f180bf4b91dcd2ae558a2` | `61d5f219d556267b2fec07c80b4e3b645cbca163cbe12682ae9fc5afad261c1a` | changed |
+| semantic `fc01-refund-missing-custodian` | `e12cc8dc26414c48d00d2d4df624b255fd3cc2d1c70cb57c8bbbe3ff943e0d39` | `ead3b680a293bc71c148a5f30a52df73285fc9109b0939626320d66ee5663128` | changed |
+| semantic `fc01-refund-time-noninterference` | `e0f94d0841181e928bb24341886b41461801c949f5306af066313ff5c4dc4043` | `a13b50fba8f9fe1bd4a7febaf6a44b2db9bc4242592d6eaf46801a987efd7465` | changed |
+| semantic `fc01-refund-payment-noninterference` | `b2e930479a50a857211cf30bd5ff98434c45dacf39dea3677e8ee3d3269e4c8a` | `ce1980610285e4b19948414bc3d31578443fe7a662eaaa5856b5a515727fb2b2` | changed |
+| semantic `fc02-accept` | `e39f98dad2b46e36c33757f01efc00ff90708fa26b5797fc4ec0bf6e58819807` | `a0de613c206fbc911ad0b4909103f6d27242791f0c2d7be5f5acac089b90d7f5` | changed |
+| semantic `fc02-message-missing-bang` | `9f0faeb3f1e1a60e1adcb47da20ac186112507b1ff6acd4d16aa39884c66b28a` | `83eef24593d93dea2e1dc0c5947b126df2d3852cb88352a5925035eb33376339` | changed |
+| semantic `fc02-message-extra-nul` | `0b887e13c0eba8961b7b6a2cdcee29a6efc3dc6e2d40048c142988ccd936850c` | `b276b267cd48da09235cdac5a80a0e689ab12d7109632a15817533547b5f9bef` | changed |
+| semantic `fc02-message-wrong` | `04f2195d95aa9688e23ccf1c7819e20ef8b81eca0a010dfe040ca6c9b4ad287f` | `64401ed20b854d6c43a29ef246b707e99b7961f754cc45172d0c27950bb6e5f0` | changed |
+| semantic `fc02-redeemer-wrong-data-shape` | `ec7e3ff0b32e91bc87c4d0f7bad210bb43faeb102df4d3758b23a8b26a6f72a9` | `9a03fd1878ad6ba0955d0bfedd836b5b14892821d6596abff33beaacf60cff9b` | changed |
+| semantic `fc02-owner-signer` | `aba0ec6a858c9260e413a7298162d4dd4b9748eb048015808227a14cde7dfc8b` | `be46480159f91cde0a2307d590c3fbf8e4f424c9d6055a8bed7ee700120f25c6` | changed |
+| semantic `fc02-output-noninterference` | `918f46850f0685bbb5497f70c010f6c0d1f5073231726b8811e12ec996087c36` | `5f7632be79de0b62b1fe6f12940b05c4c7f86529cd50cc0a917fc47595e702b0` | changed |
+| semantic `fc02-unused-context-noninterference` | `e5e62e91434ef8da6db5be0ee7112efb64c836a35681cb4893fa98b9335d4eed` | `20bebb3fb56552a83a84368683fc1fba69f199b1a17e05f1a626594262249312` | changed |
+| semantic `fc03-accept` | `2fd5e8a15b1d943fe920b7eb201cd7d37d28ac8e38e0f55b389f6b4e6b8a2b84` | `e37a661de0b6bae15d96feff99d39667ce7aa60373b8a8b24f3884ff6d28bba0` | changed |
+| semantic `fc03-a1-a1-a2-accept` | `9aa0b823f2ab6ecc60285b4c8e69cbe9f8119ac53ec727238f55d4bed5831ee9` | `d175e66cd0d10c6af6c98f6bd3199126cb62bceceabd51f2a0bca9b36b8fec90` | changed |
+| semantic `fc03-a1-a2-other-accept` | `739ea9783186338270ba24b44b8aaa6f40fbabc7de9aaf36ce6bae3c22ebd982` | `9f14deac93be5cc13bb00b150d9fa2a195ff4cab1b4b9f1a95418cdff5630765` | changed |
+| semantic `fc03-a1-a1-reject` | `374d80608b09059eb266cc545fdee40829a25fc3f996c8de7f5bc9a38ce3bf4b` | `dfbe21e144e84c120b7a458c55a2853de05bb6d8c679589fcb403d6427cd7232` | changed |
+| semantic `fc03-a1-other-reject` | `53653206fd5e74caa43f812367c03aa346c265e94b67023e93dd7e33842eab15` | `915882a643b99a3c64ffe8581d2eab54cb08542d756ff3e61dbad247c20ab5be` | changed |
+| semantic `fc03-one-reject` | `27cfc5acca6a876ee832ff988f29152cd6c56c47ef59501929ee005b093dfe80` | `0f3da71519a8a0aac07fc1d75419ba3f6cf49ff5b8f02bd831851040556502ee` | changed |
+| semantic `fc03-none-reject` | `ef141a86999e283d82f1cb50980a019e912224fab48f4659298c5114a20c7a4f` | `5f2c0513f4ca2cb6faaa7aadc8e4f18cb21cd928b86a14062fb54d1bf7959289` | changed |
+| semantic `fc03-more-than-eight-reject` | `cdb672cccce649d2ec9f6a222b2dec8acc2fe0808edfce1d4e9a3796a350e2d1` | `61030d41c2fe3f6693e69ddc4a273fdde09861f83a17f37c154fb330c6656f77` | changed |
+| semantic `fc04-accept` | `bc5b5f5c829ba672c2527dd0e5cd50ffa02132614885ea19300dcd2587b1eab3` | `f7e4956f19ea7f0bd4134af5052449f52854a72bb64c7163a8d43a396b0d97be` | changed |
+| semantic `fc04-missing-authority` | `81486d457bceedb176c663ecc4ba2c1e68fa28d7698decd67115cfa6cc3e46f8` | `6283f6977999d7df2366bf3a520804c178ff22bee675943397cae88d41e6896d` | changed |
+| semantic `fc04-duplicate-authority` | `f4286873733e46720348e436727a374f9498867987806eb847dc5dfde4746511` | `a9647c1a66bef8c06463b89c59d0ea5908dfd300df1319e332125a35ea76e072` | changed |
+| semantic `fc04-wrong-authority` | `fec17f0155113376637881f78e03cad8bf61884c0b9275ae0075abd727338e9f` | `a75445754e59b0555113f5300d114d01d0e9104ce127d3a9438725124b772593` | changed |
+| semantic `fc04-mint-missing` | `a5000e217131e3ff8d2053876c2f16132468f5ed34d25ef144d562938efe5069` | `5c9296d565a2a6593e2dadeb055e8db10d6bb73c2b4926c72aea7f9181cff107` | changed |
+| semantic `fc04-mint-current-zero` | `ce6b0b6335d9fb25be38adc92a82cc6adf5e33b49d1bc25030df200887a970c8` | `5eeff358e23773a84c5a05fd7708c9c27c04f22a54b8067e0be591796a3433e2` | changed |
+| semantic `fc04-mint-current-extra-zero` | `f9efb82fd1537a9ac90d34e027f57675322c60697e5286e6a89811b26af98949` | `bdf255ddbb32ececc6c8355aa1b6ff2eafdf221fe463d66ea900d0f5da876f36` | changed |
+| semantic `fc04-mint-alternate-token-accept` | `9f1d843483220d692bd471205dd79be9bb4a76bbab65bba4813096f33920861a` | `7327605c6a5c8a4fa8485f3818d866af0697779d8ffdce88f8f3537bde61fa05` | changed |
+| semantic `fc04-mint-unrelated-policy-accept` | `67af4d4aebf3d796f6fa679995543c6da142554158e8234a2c32ee89baac825d` | `ed86da88d1917e46d4c6b304824657ffba587e49a2b1dd16034d09d91f0f7ff7` | changed |
+| semantic `fc04-mint-wrong-policy` | `96ab0b192a928d0dd5d5683916cff91c76aceb517f76fed93161ed2e862728ea` | `7283a6451f4b37f463dd4ea5c5c3e73581c3e38b8e926efcaee1fb78c84bca2f` | changed |
+| semantic `fc04-mint-negative` | `c3bee2a9652b6819cc5a4a199eea2d8967e95d547bea4647e1bd02347c84227d` | `5dc47c577749fd4830d05fbe1001fd98c2eec29e0a2a75cc38eebe55d49a3f8e` | changed |
+| semantic `fc04-input-noninterference` | `854dfd46ecb7477572f4e4f547edca2c5d560595dd6639c59946bb61caec1c90` | `76eb8bb7a3c5280528e51f105aecdc74a07fadbd41dab8e7b353a3cdf791d8c4` | changed |
+| semantic `fc05-claim-accept` | `22d0777f3e35d8f4803964d7f980cfc4857665049c14b110c9c28030f24d6bbc` | `22d0777f3e35d8f4803964d7f980cfc4857665049c14b110c9c28030f24d6bbc` | unchanged |
+| semantic `fc05-claim-wrong-signer` | `0f6cc1b293235a068d15bb69debfd2d9abcc93ad85b7055690e11af1f1f113a6` | `0f6cc1b293235a068d15bb69debfd2d9abcc93ad85b7055690e11af1f1f113a6` | unchanged |
+| semantic `fc05-claim-early` | `5081113b9878f550894f7ba6732d0e3ce6ec92d9b472aafb8d11a790b39e0b14` | `5081113b9878f550894f7ba6732d0e3ce6ec92d9b472aafb8d11a790b39e0b14` | unchanged |
+| semantic `fc05-claim-underpayment` | `ca723e14c60a4607f51f50b0de30d2cca7f4c3b65b73b23b538811dfeededb79` | `ca723e14c60a4607f51f50b0de30d2cca7f4c3b65b73b23b538811dfeededb79` | unchanged |
+| semantic `fc05-cancel-accept` | `f048ba827e723cfe18c6174e0519fbfac8f0c5abf66ce1f250844f403f597a4c` | `f048ba827e723cfe18c6174e0519fbfac8f0c5abf66ce1f250844f403f597a4c` | unchanged |
+| semantic `fc05-cancel-wrong-custodian` | `48393f52cb35085d25848404747db2ec5717c917fd77f082e593237971f0b8c2` | `48393f52cb35085d25848404747db2ec5717c917fd77f082e593237971f0b8c2` | unchanged |
+| semantic `fc05-unknown` | `300d41101a34f99aba97f0677ef319c426a4f7167015e98c6fdf7f850cc939bb` | `300d41101a34f99aba97f0677ef319c426a4f7167015e98c6fdf7f850cc939bb` | unchanged |
+| semantic `fc05-claim-wrong-arity` | `b6296bfe5fc3ed343a837597bece267d011a32e284ae4606b9f926b63af4d7f4` | `b6296bfe5fc3ed343a837597bece267d011a32e284ae4606b9f926b63af4d7f4` | unchanged |
+| semantic `fc05-cancel-wrong-arity` | `e3b1924c34b1fde950fec88e994d1ba9c43a731e888a016eab5144289207d1f1` | `e3b1924c34b1fde950fec88e994d1ba9c43a731e888a016eab5144289207d1f1` | unchanged |
+| semantic `fc05-claim-fee-noninterference` | `0914da6b815d84d3a04268aca39f2f8c516cf543ecd4192a8f6839cbfa14c338` | `0914da6b815d84d3a04268aca39f2f8c516cf543ecd4192a8f6839cbfa14c338` | unchanged |
+| semantic `fc05-cancel-fee-noninterference` | `b4924e0cc4f872b4a46e2819871c0635e1519b1c1f6d97f891c7dfa47907f687` | `b4924e0cc4f872b4a46e2819871c0635e1519b1c1f6d97f891c7dfa47907f687` | unchanged |
+| semantic `fc05-cancel-payment-noninterference` | `f546a1375686ae2dd8100cafc686d054bb3fbdca74b13494fa2e03daf6e19e01` | `f546a1375686ae2dd8100cafc686d054bb3fbdca74b13494fa2e03daf6e19e01` | unchanged |
+| semantic `fc05-cancel-time-noninterference` | `7674a3e9e6d87162175e0b806769881c857192eb27adbc01fb2f4680a3865596` | `7674a3e9e6d87162175e0b806769881c857192eb27adbc01fb2f4680a3865596` | unchanged |
+| semantic `fc06-claim-accept` | `596885f35d434eea78b70616beab6635fd63eaef18b8a41dd85cf83aa160e6ff` | `596885f35d434eea78b70616beab6635fd63eaef18b8a41dd85cf83aa160e6ff` | unchanged |
+| semantic `fc06-unknown-action` | `8c5017761ba86fe5e849a6caa31f6ce87d8274f6cf094f6e4f205f449f332ebe` | `8c5017761ba86fe5e849a6caa31f6ce87d8274f6cf094f6e4f205f449f332ebe` | unchanged |
+| semantic `fc06-wrong-preimage` | `6e143ec5455b8f273f1a9f116e47e3d174ad593f460095707844eb83fc5f51a9` | `6e143ec5455b8f273f1a9f116e47e3d174ad593f460095707844eb83fc5f51a9` | unchanged |
+| semantic `fc06-empty-preimage` | `8aeebb6847a51cc8aed4d04e72d8b51a792602631def59fcdf5a59171cba9085` | `8aeebb6847a51cc8aed4d04e72d8b51a792602631def59fcdf5a59171cba9085` | unchanged |
+| semantic `fc06-wrong-hash` | `898fa314472c6b7abe01c2156301a6aa7cc545b114a64858239d47fd7bf47833` | `898fa314472c6b7abe01c2156301a6aa7cc545b114a64858239d47fd7bf47833` | unchanged |
+| semantic `fc06-missing-buyer` | `2e0de9ad17224ec9c19df2089668c90aa685b319a4fd8ec100ffd6f4bb572e3c` | `2e0de9ad17224ec9c19df2089668c90aa685b319a4fd8ec100ffd6f4bb572e3c` | unchanged |
+| semantic `fc06-wrong-buyer` | `d68f2dfb6d5e0192751ea384ba3d8b23e5fbd3742ea2152a335ab51ecdb0572e` | `d68f2dfb6d5e0192751ea384ba3d8b23e5fbd3742ea2152a335ab51ecdb0572e` | unchanged |
+| semantic `fc06-datum-wrong-arity` | `26996e9cccfe7b4392115af4c2f67e9f82d4ee7cdbcd1105d8c7a7081df3a012` | `26996e9cccfe7b4392115af4c2f67e9f82d4ee7cdbcd1105d8c7a7081df3a012` | unchanged |
+| semantic `fc06-claim-redeemer-wrong-arity` | `3532bec5dd43c3c23acfb7cb0c11f3c99c388229c244f1201f44c682eb8eaa92` | `3532bec5dd43c3c23acfb7cb0c11f3c99c388229c244f1201f44c682eb8eaa92` | unchanged |
+| semantic `fc06-refund-accept` | `7a46f5bcf119bdf922e3aad4e12d8115b15e95d6ca596d430f8898ab026f1341` | `7a46f5bcf119bdf922e3aad4e12d8115b15e95d6ca596d430f8898ab026f1341` | unchanged |
+| semantic `fc06-refund-lower-equal` | `39b6dadebaedab6b3910d55e392a555c1dbf1b0c0814da93920df4e28573f85a` | `39b6dadebaedab6b3910d55e392a555c1dbf1b0c0814da93920df4e28573f85a` | unchanged |
+| semantic `fc06-refund-lower-minus-one` | `88a3f553d75455f34652ebefc9ad3da25f6454160cc33a05250a24b58d0424b5` | `88a3f553d75455f34652ebefc9ad3da25f6454160cc33a05250a24b58d0424b5` | unchanged |
+| semantic `fc06-refund-missing-seller` | `2f514cf045d96c3cc717ead8dc29ac974e3e72dbc64659ca19d549fc538b291a` | `2f514cf045d96c3cc717ead8dc29ac974e3e72dbc64659ca19d549fc538b291a` | unchanged |
+| semantic `fc06-refund-wrong-seller` | `e219f21fe07c17a1d0fb039d558903b8fb61f231aeb118dde570bea69374d29c` | `e219f21fe07c17a1d0fb039d558903b8fb61f231aeb118dde570bea69374d29c` | unchanged |
+| semantic `fc06-refund-buyer-noninterference` | `d6109f8d9aaa4a5d13bc00a5664a67e300a708d691f570cedfbd2c255eb836f7` | `d6109f8d9aaa4a5d13bc00a5664a67e300a708d691f570cedfbd2c255eb836f7` | unchanged |
+| semantic `fc06-refund-hashlock-noninterference` | `1a0ca63c2d7177bbd3cfb9f2a5c677ee82d2e442cd6a3ce7d104f3fc0d4fc114` | `1a0ca63c2d7177bbd3cfb9f2a5c677ee82d2e442cd6a3ce7d104f3fc0d4fc114` | unchanged |
+| semantic `fc06-refund-redeemer-wrong-arity` | `52966530cd893dc9aeb55198910aeccb3302efe6cffb4801951136097bb7759a` | `52966530cd893dc9aeb55198910aeccb3302efe6cffb4801951136097bb7759a` | unchanged |
+| semantic `fc07-accept` | `edfdc7a12da0bd7ca660a0c0b34ba521be35f2b1c044775def40440947d17402` | `dcd9c3c576cf611e3fd5778c8f3f9dc67cb397b2c3d6193409529ac2c12d8313` | changed |
+| semantic `fc07-wrong-beneficiary` | `e60ac14a58b5d9f63746e7a0ba9a3ec237776ed9152fe86090c3506e9ea82993` | `df7f9db1339bb2c783860a52e824449cd7fa8da92c4d60610b6c0b2014bc9284` | changed |
+| semantic `fc07-wrong-signer` | `2ae37b76d453fdbc72566feed1a8f6e0744cf9a0cbce00c82ed25cfd17d566fa` | `689a91e408c433b38462766f05aa282cf4e85814046620a55a615c25a86ad080` | changed |
+| semantic `fc07-missing-signer` | `c08c1296435176b1278655a50ce2743f398020e20eaf1809a97eb710c8760b39` | `7c8ce04dec075e3fa8e66d608d93d2e349f4bdbb38d1fe093cba98f3520958fa` | changed |
+| semantic `fc07-wrong-redeemer` | `0fbfa3cb788ce1bca4df548be37d2c2fb3254d8121bdffad56ba180aeeb5bb87` | `fc29ad630afcfc7034b6148312b0105f43a7c665b69fd5048b0acba939f3c42f` | changed |
+| semantic `fc07-unrelated-txid-noninterference` | `b62a754240fc7d9149337f9d381ae3b02606fd9712780e0be259a29f281b3207` | `6fab73c9988e09edd16f74c710dc58f474d109f5535410a2eafa574041494ec1` | changed |
+| ABI `abi-always-accept-wrong-known-purpose` | `4dd1c983c7bf80156d4c3a0659ba14e275528fd831f25d6bc7b1bdca9fd07dba` | `733b099b07cfc261369acdb8734e43ef3d994e8b7bec2893bbab5712cbd38662` | changed |
+| ABI `abi-always-accept-unknown-scriptinfo-tag` | `26441b4e1ec181b15efcb7fa9414cb1d5a4bfc0d6d749c680768159a9c52945e` | `df5a7061457c4d701447dd89d955d09d7336dfe2fbc156834f6e17dc3edc907f` | changed |
+| ABI `abi-always-accept-short-scriptinfo-fields` | `4df80eaf7da90163d36dd281c2eb05857d45647f136428a219b5c3eff79e1119` | `0b0c3fafccbd3edfae4363dd0d05413be7a5fcfd1bdddc3170292ebd36a02c93` | changed |
+| ABI `abi-always-accept-long-scriptinfo-fields` | `a3e1e3912cdfca8fffcb3bc89bdb4789a9924aea7dcd82506355782710edeb04` | `19c0a7f80487345d6c0424182a190b8f5ab8f1e14296b26b81f183193483f2ce` | changed |
+| ABI `abi-always-accept-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-always-accept-malformed-consumed-txinfo-or-scriptinfo-field` | `d0f7c759627ecbe7a8fd11f78808e6d0000976ee124bfbf0a2db779bc3c55214` | `b61fd221cd7f7287e2ef6b0d7e2cae8469dea081e37140ce189d6319cd3767e3` | changed |
+| ABI `abi-vesting-claim-wrong-known-purpose` | `6a0f49d23aa4270cb1987a24fa963d559f9659299bf4464d587ea120e4d69c97` | `fd686ba818c9380d95627769e71367049b4f0d2ff0305a6801b0a2a7133ddd8e` | changed |
+| ABI `abi-vesting-claim-unknown-scriptinfo-tag` | `fcf95dd3dc4bb2f96e5ddc260d92fbd29da711b43b055b94f4795731a09bbf92` | `5b100a1def93b0c17bcbcb0d86ec827e907b8eb49b0b708c976519ab6fc21986` | changed |
+| ABI `abi-vesting-claim-short-scriptinfo-fields` | `ced68c8b55f42a4f54428264aa63c9e0a8caec636bc8de55a7e641030f0c6054` | `48c4bde3d7e50469ae7623a6e481f0fad32df0ce2a8d0cb0aea2def617148b71` | changed |
+| ABI `abi-vesting-claim-long-scriptinfo-fields` | `1b92b70698b52ed08b227eac27faa7b0f78e59a4bfd12aed38baf9cffc5022b3` | `11da23bd5f79a0ed0c51db49b8a4e48fc36aa369f579b91b7b41eb3ba0e3023c` | changed |
+| ABI `abi-vesting-claim-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-vesting-claim-malformed-consumed-txinfo-or-scriptinfo-field` | `93c682f924478a32d5eebf0284b69a7eea0b3d4bbfde9700e2b3ebaff4b4ea25` | `c0f750f203f33c911308ff1712fffd3e71aac6c59200428e09d8449a21015e52` | changed |
+| ABI `abi-vesting-refund-wrong-known-purpose` | `a8b5fb1efd6cc363afb475a586743a802d9a8b9f5dee9a0ff9da09e72e3e9500` | `636fa072daceb8894293d14ab99795bb65cc4de59835f2c39b7c77a758f8afe3` | changed |
+| ABI `abi-vesting-refund-unknown-scriptinfo-tag` | `b961be54034065c352d9461c32a3a0e5ad8d983ea5bb26e9e21c568def609f45` | `60b4620cea18adbdbf2c3a3a5fdd2f90a9b46150d9b16ae69ed60726bbcb78fc` | changed |
+| ABI `abi-vesting-refund-short-scriptinfo-fields` | `548be398b6459c2b391a936f5487622f296423a269ce28bbfa7d3f6d646aff7d` | `0a7944dac49c33762e76cf749d7bbb58d9b31eb4b610c8c767bcf816985f7187` | changed |
+| ABI `abi-vesting-refund-long-scriptinfo-fields` | `fea5cf9afd872aacb690ae8047937747030508461e6fef47972418b49c6ef6b1` | `68e23d1178ff098ccee8aca1e6a22d13e70a2cffefc55f3faf3f07f81af262c7` | changed |
+| ABI `abi-vesting-refund-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-vesting-refund-malformed-consumed-txinfo-or-scriptinfo-field` | `4e49f4fd727c82a840349ec9b1f7001fd158761bf7e232e2cb2dbd29f4eb484f` | `00c82dbe07dc6b979baac7cdca73947d57a6c145dad753a0ec67c7e30ed5c132` | changed |
+| ABI `abi-hello-owner-wrong-known-purpose` | `71fefab6b9bf3998c517ce2ee5fdbacb487785a51dd2f371a3125b246974c930` | `4e5230b6ca1965f8b59d66fb488d69d0b6c5fbc8f8a1421ca422afaa2fc321d0` | changed |
+| ABI `abi-hello-owner-unknown-scriptinfo-tag` | `d0a7138bae5fb156134e22bb09c75e441055a63db4ed2f33503e44170a26b258` | `d0a8d4c042a3b0f5b641e72621ca7541aea41cd9ba6a95015b7ecdd99c2188d5` | changed |
+| ABI `abi-hello-owner-short-scriptinfo-fields` | `456d8e3d5bba1799ee8510f517e901bb229aed118a02eef940ace3b3e2abbc9c` | `7b7d6a8288a60df9b908eeabbca48bcaad2c35b49bf707b803dea838c1aa0cfa` | changed |
+| ABI `abi-hello-owner-long-scriptinfo-fields` | `66cc9cccedf080a99d0c4741ee86041efb05cbc1b438dafe5b6c0e3c2edda982` | `f23a88be5966a30b3b26167db68c6d1313b128a98f3615d6a77939077080fa39` | changed |
+| ABI `abi-hello-owner-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-hello-owner-malformed-consumed-txinfo-or-scriptinfo-field` | `dedb07c3e769835ea775d870a9d41ff00551f19066abbe32e67e2b5d1acb7e15` | `f5d416b0ec8c12987f1cfc8d1ab78fbc0d0f38012d7c77e5cc1d6e2471b17b59` | changed |
+| ABI `abi-multisig-threshold-wrong-known-purpose` | `4dd1c983c7bf80156d4c3a0659ba14e275528fd831f25d6bc7b1bdca9fd07dba` | `733b099b07cfc261369acdb8734e43ef3d994e8b7bec2893bbab5712cbd38662` | changed |
+| ABI `abi-multisig-threshold-unknown-scriptinfo-tag` | `26441b4e1ec181b15efcb7fa9414cb1d5a4bfc0d6d749c680768159a9c52945e` | `df5a7061457c4d701447dd89d955d09d7336dfe2fbc156834f6e17dc3edc907f` | changed |
+| ABI `abi-multisig-threshold-short-scriptinfo-fields` | `4df80eaf7da90163d36dd281c2eb05857d45647f136428a219b5c3eff79e1119` | `0b0c3fafccbd3edfae4363dd0d05413be7a5fcfd1bdddc3170292ebd36a02c93` | changed |
+| ABI `abi-multisig-threshold-long-scriptinfo-fields` | `a3e1e3912cdfca8fffcb3bc89bdb4789a9924aea7dcd82506355782710edeb04` | `19c0a7f80487345d6c0424182a190b8f5ab8f1e14296b26b81f183193483f2ce` | changed |
+| ABI `abi-multisig-threshold-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-multisig-threshold-malformed-consumed-txinfo-or-scriptinfo-field` | `d0f7c759627ecbe7a8fd11f78808e6d0000976ee124bfbf0a2db779bc3c55214` | `b61fd221cd7f7287e2ef6b0d7e2cae8469dea081e37140ce189d6319cd3767e3` | changed |
+| ABI `abi-nft-mint-one-shot-wrong-known-purpose` | `4faeeadfa6a43bbadeeed80978fe0a3895b36521638c5871307ef7bd435d4c11` | `c347fa2c516658bd20a2497f657b5e0f0798f7696cba139ee7e925a8cafac385` | changed |
+| ABI `abi-nft-mint-one-shot-unknown-scriptinfo-tag` | `a681a53b353c14248e3db30e51b3c9ebc762b0646a455128f57ebb3cbfeb80b0` | `f3ff1a59e9089882b41aa2752b935ba8255df84fd689f6b36abb3892cd08d2ad` | changed |
+| ABI `abi-nft-mint-one-shot-short-scriptinfo-fields` | `2f326caebda44998697da30525f993051a043ee2ee96f89ef0989f65f1dcd51a` | `ffca44ea19332a0c66458269d2d72ac58cff4ae5153b4b296ae8b15748d4c730` | changed |
+| ABI `abi-nft-mint-one-shot-long-scriptinfo-fields` | `193ebc8ec779312de249451fe1c40aab728d2170367c89ef718bb4c84ad49355` | `0aca7a97dae8072d1b416daa909c9f3aefa383d37294452b23412f314da82722` | changed |
+| ABI `abi-nft-mint-one-shot-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-nft-mint-one-shot-malformed-consumed-txinfo-or-scriptinfo-field` | `94f4deac1df5f8fc2bc6bae016e7d4e24c2bf7809c5869d78a8a71c5d8fcc643` | `94f4deac1df5f8fc2bc6bae016e7d4e24c2bf7809c5869d78a8a71c5d8fcc643` | unchanged |
+| ABI `abi-vault-claim-cancel-wrong-known-purpose` | `fd686ba818c9380d95627769e71367049b4f0d2ff0305a6801b0a2a7133ddd8e` | `fd686ba818c9380d95627769e71367049b4f0d2ff0305a6801b0a2a7133ddd8e` | unchanged |
+| ABI `abi-vault-claim-cancel-unknown-scriptinfo-tag` | `5b100a1def93b0c17bcbcb0d86ec827e907b8eb49b0b708c976519ab6fc21986` | `5b100a1def93b0c17bcbcb0d86ec827e907b8eb49b0b708c976519ab6fc21986` | unchanged |
+| ABI `abi-vault-claim-cancel-short-scriptinfo-fields` | `48c4bde3d7e50469ae7623a6e481f0fad32df0ce2a8d0cb0aea2def617148b71` | `48c4bde3d7e50469ae7623a6e481f0fad32df0ce2a8d0cb0aea2def617148b71` | unchanged |
+| ABI `abi-vault-claim-cancel-long-scriptinfo-fields` | `cdba7f341b99e0baecfddd7f1023f0890edfe3e1c5b2da0a6b3c713704d68a18` | `cdba7f341b99e0baecfddd7f1023f0890edfe3e1c5b2da0a6b3c713704d68a18` | unchanged |
+| ABI `abi-vault-claim-cancel-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-vault-claim-cancel-malformed-consumed-txinfo-or-scriptinfo-field` | `da8b6efce03962382fbd76d2a94f0fa5af63da77f5871095075a2d707e80f88d` | `da8b6efce03962382fbd76d2a94f0fa5af63da77f5871095075a2d707e80f88d` | unchanged |
+| ABI `abi-htlc-hashlock-wrong-known-purpose` | `6a650be31431fa4e14b44b8536d745d6221a5294f5cfe9d000536f00de00c577` | `6a650be31431fa4e14b44b8536d745d6221a5294f5cfe9d000536f00de00c577` | unchanged |
+| ABI `abi-htlc-hashlock-unknown-scriptinfo-tag` | `da9d4c0227403de741b13080a81e506f6b8e44c14924681b95a94afdf95fa4af` | `da9d4c0227403de741b13080a81e506f6b8e44c14924681b95a94afdf95fa4af` | unchanged |
+| ABI `abi-htlc-hashlock-short-scriptinfo-fields` | `56aaffe13b72cff5fd1f7a2b71a8fd61f130b4641c9e28c42173d63b31a8c7f7` | `56aaffe13b72cff5fd1f7a2b71a8fd61f130b4641c9e28c42173d63b31a8c7f7` | unchanged |
+| ABI `abi-htlc-hashlock-long-scriptinfo-fields` | `f192431a2c88cf552509fd88d3280c1e3436d9ccc0dd404cf122f799ad38fc0f` | `f192431a2c88cf552509fd88d3280c1e3436d9ccc0dd404cf122f799ad38fc0f` | unchanged |
+| ABI `abi-htlc-hashlock-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-htlc-hashlock-malformed-consumed-txinfo-or-scriptinfo-field` | `9fff1af045114d860dfbbfe7b95efa144a8a0103b72eaaa7c84a3f2e7606747b` | `9fff1af045114d860dfbbfe7b95efa144a8a0103b72eaaa7c84a3f2e7606747b` | unchanged |
+| ABI `abi-gift-simple-wrong-known-purpose` | `6a0f49d23aa4270cb1987a24fa963d559f9659299bf4464d587ea120e4d69c97` | `fd686ba818c9380d95627769e71367049b4f0d2ff0305a6801b0a2a7133ddd8e` | changed |
+| ABI `abi-gift-simple-unknown-scriptinfo-tag` | `fcf95dd3dc4bb2f96e5ddc260d92fbd29da711b43b055b94f4795731a09bbf92` | `5b100a1def93b0c17bcbcb0d86ec827e907b8eb49b0b708c976519ab6fc21986` | changed |
+| ABI `abi-gift-simple-short-scriptinfo-fields` | `ced68c8b55f42a4f54428264aa63c9e0a8caec636bc8de55a7e641030f0c6054` | `48c4bde3d7e50469ae7623a6e481f0fad32df0ce2a8d0cb0aea2def617148b71` | changed |
+| ABI `abi-gift-simple-long-scriptinfo-fields` | `fbe2c8bf3ee9cef29feffc4bef0156698298069d1d908b9e2a2fc09aee710b54` | `a6b19f1396e7089275d500a056d1bc3bbd1373efa138233d7c8cd4535d54899d` | changed |
+| ABI `abi-gift-simple-malformed-outer-scriptcontext` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | `524e6a822a3908ca2aa8c1f277458ff5613fc32c4b0c44db95e934e2f8d8b66d` | unchanged |
+| ABI `abi-gift-simple-malformed-consumed-txinfo-or-scriptinfo-field` | `886b21d3095a9989462f1bf94143c868160f8082b0f9690d2973f5d1ffc7641c` | `1735fa066c781511d5863ca5a717a3e649d8f8c09aa2c9e0298e7f84b70a40b6` | changed |
+
+
 ## Controller-generated source-map candidates
 
 ### SM-01 — Accept the exact 43 classified map candidates
