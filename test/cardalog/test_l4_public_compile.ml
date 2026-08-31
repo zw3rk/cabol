@@ -31,7 +31,15 @@ let int_field route name fields =
   | Some (`Int value) -> value
   | _ -> assert_failure (route ^ " diagnostic span needs " ^ name)
 
-let assert_closed_failure ~route ~expected_code result output =
+let span_of_fields route = function
+  | `Assoc span ->
+      ( int_field route "line_start" span,
+        int_field route "column_start" span,
+        int_field route "line_end" span,
+        int_field route "column_end" span )
+  | _ -> assert_failure (route ^ " diagnostic span must be an object")
+
+let assert_closed_failure ~route ~expected_code ~expected_span result output =
   assert_equal ~printer:string_of_int ~msg:(route ^ ": " ^ result.stderr) 2
     result.status;
   assert_equal ~msg:(route ^ " stdout") "" result.stdout;
@@ -49,16 +57,12 @@ let assert_closed_failure ~route ~expected_code result output =
         (List.assoc_opt "schema" fields);
       assert_equal ~msg:(route ^ " code") (Some (`String expected_code))
         (List.assoc_opt "code" fields);
-      (match List.assoc_opt "span" fields with
-      | Some (`Assoc span) ->
-          let start_line = int_field route "line_start" span
-          and start_column = int_field route "column_start" span
-          and end_line = int_field route "line_end" span
-          and end_column = int_field route "column_end" span in
-          assert_bool (route ^ " positive 1-based span")
-            (start_line > 0 && start_column > 0 && end_line >= start_line
-            && end_column > 0)
-      | _ -> assert_failure (route ^ " diagnostic span must be an object"))
+      let actual_span =
+        match List.assoc_opt "span" fields with
+        | Some span -> span_of_fields route span
+        | None -> assert_failure (route ^ " diagnostic needs span")
+      in
+      assert_equal ~msg:(route ^ " exact native span") expected_span actual_span
   | _ -> assert_failure (route ^ " family diagnostic root must be an object")
 
 let checked_source =
@@ -84,25 +88,109 @@ let unsupported_source =
    pred weird(payment_key_hash::out) is semidet.\n\
    weird(X) :- tx_signatory(X).\n"
 
-let invalid_cases =
-  [ ("checked", checked_source, "CLOG-E2812");
-    ("planner", planner_source, "CLOG-E2201");
-    ("recursion", recursion_source, "CLOG-E2815");
-    ("unsupported", unsupported_source, "CLOG-LC2-E-SHAPE") ]
+let typed_syntax_source =
+  "pred broken(payment_key_hash::out is semidet.\n"
 
-let test_native_phase_failures_are_exact_and_artifact_free _ =
+let invalid_cases =
+  [ ( "typed-syntax", typed_syntax_source, "CLOG-LC2-E-PARSE",
+      Cabol_cardalog.Cardalog_tooling.Phase_parse,
+      Cabol_backend.Diagnostic.Parser, (1, 35, 1, 37) );
+    ( "checked", checked_source, "CLOG-E2812",
+      Cabol_cardalog.Cardalog_tooling.Phase_checked,
+      Cabol_backend.Diagnostic.Typing, (3, 33, 3, 39) );
+    ( "planner", planner_source, "CLOG-E2201",
+      Cabol_cardalog.Cardalog_tooling.Phase_planner,
+      Cabol_backend.Diagnostic.Domain, (3, 33, 3, 46) );
+    ( "recursion", recursion_source, "CLOG-E2815",
+      Cabol_cardalog.Cardalog_tooling.Phase_recursion,
+      Cabol_backend.Diagnostic.Domain, (4, 1, 4, 45) );
+    ( "unsupported", unsupported_source, "CLOG-LC2-E-SHAPE",
+      Cabol_cardalog.Cardalog_tooling.Phase_specialization,
+      Cabol_backend.Diagnostic.Lowering, (3, 1, 3, 29) ) ]
+
+let syntax_span (span : Cabol_cardalog.Syntax.span) =
+  ( span.start_pos.line,
+    span.start_pos.column,
+    span.end_pos.line,
+    span.end_pos.column )
+
+let test_library_and_cli_failures_have_one_exact_owner _ =
   with_temp_dir "native-failures" (fun root ->
       List.iteri
-        (fun index (label, source_text, code) ->
+        (fun index (label, source_text, code, phase, origin, span) ->
           let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
           Unix.mkdir case_root 0o700;
           let input = Filename.concat case_root (label ^ ".clog") in
           write input source_text;
           let output = outputs case_root in
+          (match
+             Cabol_cardalog.Cardalog_tooling.compile_public_structured
+               ~input_file:input ~output_file:output.pretty
+           with
+          | Ok _ -> assert_failure (label ^ " direct route unexpectedly compiled")
+          | Error failure ->
+              assert_equal ~msg:(label ^ " direct phase") phase failure.phase;
+              assert_equal ~msg:(label ^ " direct code") code failure.code;
+              assert_equal ~msg:(label ^ " direct source origin") input
+                failure.span.start_pos.filename;
+              assert_equal ~msg:(label ^ " direct exact span") span
+                (syntax_span failure.span);
+              (match
+                 Cabol_cardalog.Cardalog_tooling.compile_failure_diagnostics
+                   failure
+               with
+              | [ diagnostic ] ->
+                  assert_equal ~msg:(label ^ " diagnostic code") code
+                    diagnostic.Cabol_backend.Diagnostic.code;
+                  assert_equal ~msg:(label ^ " diagnostic origin") origin
+                    diagnostic.origin;
+                  (match diagnostic.primary with
+                  | Some loc ->
+                      assert_equal ~msg:(label ^ " diagnostic source") input
+                        loc.filename;
+                      let line_start, column_start, line_end, column_end = span in
+                      assert_equal
+                        (line_start, column_start - 1, line_end, column_end - 1)
+                        (loc.line_start, loc.col_start, loc.line_end, loc.col_end)
+                  | None -> assert_failure (label ^ " diagnostic needs origin"))
+              | _ -> assert_failure (label ^ " direct route needs one diagnostic")));
           let result = run_compile ~source:input output in
-          assert_closed_failure ~route:label ~expected_code:code result output;
+          assert_closed_failure ~route:label ~expected_code:code
+            ~expected_span:span result output;
           assert_no_publication_residue case_root)
         invalid_cases)
+
+let test_residual_whitespace_probe_has_exact_native_span _ =
+  with_temp_dir "residual-whitespace" (fun root ->
+      let input = Filename.concat root "invalid.clog" in
+      write input (read source ^ "\n@@@\n");
+      let output = outputs root in
+      let result = run_compile ~source:input output in
+      assert_closed_failure ~route:"FC00 residual whitespace"
+        ~expected_code:"CLOG-RESIDUAL-SC" ~expected_span:(4, 1, 4, 1) result
+        output;
+      match
+        Cabol_cardalog.Cardalog_tooling.compile_public_structured
+          ~input_file:input ~output_file:output.pretty
+      with
+      | Ok _ -> assert_failure "invalid FC00 direct route compiled"
+      | Error failure ->
+          assert_equal Cabol_cardalog.Cardalog_tooling.Phase_parse failure.phase;
+          assert_equal "CLOG-RESIDUAL-SC" failure.code;
+          assert_equal input failure.span.start_pos.filename;
+          assert_equal (4, 1, 4, 1) (syntax_span failure.span))
+
+let invalid_route_expectations =
+  [ ("FC00/always-accept", ("CLOG-RESIDUAL-SC", (4, 1, 4, 1)));
+    ("FC01/claim", ("CLOG-LC2-E-PARSE", (8, 1, 8, 1)));
+    ("FC01/port", ("CLOG-SC-NARROW", (11, 1, 11, 1)));
+    ("FC01/refund", ("CLOG-LC2-E-PARSE", (7, 1, 7, 1)));
+    ("FC02/hello-owner", ("CLOG-RESIDUAL-SC", (5, 1, 5, 1)));
+    ("FC03/multisig-threshold", ("CLOG-LC2-E-PARSE", (15, 1, 15, 1)));
+    ("FC04/nft-mint-one-shot", ("CLOG-RESIDUAL-SC", (6, 1, 6, 1)));
+    ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
+    ("FC06/htlc-hashlock", ("CLOG-LC2-E-PARSE", (26, 1, 26, 1)));
+    ("FC07/gift-simple", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1))) ]
 
 let test_all_enrolled_invalid_routes_are_owned _ =
   with_temp_dir "invalid-routes" (fun root ->
@@ -114,23 +202,13 @@ let test_all_enrolled_invalid_routes_are_owned _ =
           write input (read enrolled_source ^ "\n@@@\n");
           let output = outputs case_root in
           let result = run_compile ~source:input output in
-          assert_equal ~printer:string_of_int
-            ~msg:(route ^ ": " ^ result.stderr) 2 result.status;
-          assert_equal ~msg:(route ^ " stdout") "" result.stdout;
-          assert_no_artifacts output;
-          assert_bool (route ^ " has one closed diagnostic")
-            (String.ends_with ~suffix:"\n" result.stderr
-            && List.length (String.split_on_char '\n' result.stderr) = 2);
-          (match Yojson.Safe.from_string result.stderr with
-          | `Assoc fields ->
-              assert_equal ~msg:(route ^ " schema")
-                (Some (`String "cabol.family.diagnostic/v1"))
-                (List.assoc_opt "schema" fields);
-              assert_bool (route ^ " code is CardaLog-owned")
-                (match List.assoc_opt "code" fields with
-                | Some (`String code) -> String.starts_with ~prefix:"CLOG-" code
-                | _ -> false)
-          | _ -> assert_failure (route ^ " diagnostic must be JSON"));
+          let expected_code, expected_span =
+            match List.assoc_opt route invalid_route_expectations with
+            | Some expectation -> expectation
+            | None -> assert_failure (route ^ " has no retained invalid oracle")
+          in
+          assert_closed_failure ~route ~expected_code ~expected_span result
+            output;
           assert_no_publication_residue case_root)
         enrolled_sources)
 
@@ -220,14 +298,53 @@ let test_output_path_invariance _ =
       assert_equal ~msg:"output path preserves fingerprint"
         (read first.fingerprint) (read second.fingerprint))
 
+let assert_same_compiled_artifact label first second =
+  assert_equal ~msg:(label ^ " pretty UPLC") (read first.pretty)
+    (read second.pretty);
+  assert_equal ~msg:(label ^ " compact UPLC") (read first.compact)
+    (read second.compact);
+  assert_equal ~msg:(label ^ " fingerprint") (read first.fingerprint)
+    (read second.fingerprint)
+
+let test_predicate_name_and_irrelevant_fact_invariance _ =
+  with_temp_dir "semantic-invariance" (fun root ->
+      let original = read (Filename.concat project_root
+        "test/cardalog/fixtures/lc2_bounded_auth.clog") in
+      let renamed =
+        original
+        |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
+        |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
+        |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
+        |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
+        |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
+        |> replace_once ~needle:"blocked_member" ~replacement:"excluded_member"
+        |> replace_once ~needle:"blocked_member" ~replacement:"excluded_member"
+        |> replace_once ~needle:"blocked_member" ~replacement:"excluded_member"
+        |> replace_once ~needle:"authorized_now" ~replacement:"approved_now"
+        |> replace_once ~needle:"authorized_now" ~replacement:"approved_now"
+      in
+      let irrelevant =
+        replace_once ~needle:"blocked_member(bob)."
+          ~replacement:"blocked_member(bob).\nblocked_member(outsider)." original
+      in
+      let baseline = compile_text root "baseline" original
+      and renamed_output = compile_text root "renamed" renamed
+      and irrelevant_output = compile_text root "irrelevant" irrelevant in
+      assert_same_compiled_artifact "predicate-name invariant" baseline
+        renamed_output;
+      assert_same_compiled_artifact "irrelevant-fact invariant" baseline
+        irrelevant_output)
+
 let suite =
   "cardalog-public-compile-profile"
   >::: [
          "authoritative route count" >:: test_authoritative_route_count;
          "all ten enrolled routes are silent successes"
          >:: test_all_enrolled_routes_are_silent_successes;
-         "native phase failures are exact and artifact-free"
-         >:: test_native_phase_failures_are_exact_and_artifact_free;
+         "library and CLI failures retain one exact owner"
+         >:: test_library_and_cli_failures_have_one_exact_owner;
+         "residual whitespace probe has exact native span"
+         >:: test_residual_whitespace_probe_has_exact_native_span;
          "all enrolled invalid routes are owned"
          >:: test_all_enrolled_invalid_routes_are_owned;
          "direct route matches installed route"
@@ -238,6 +355,8 @@ let suite =
          >:: test_filename_and_comment_invariance;
          "output path changes preserve public artifacts"
          >:: test_output_path_invariance;
+         "predicate names and irrelevant facts preserve artifacts"
+         >:: test_predicate_name_and_irrelevant_fact_invariance;
        ]
 
 let () = run_test_tt_main suite

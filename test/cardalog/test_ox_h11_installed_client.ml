@@ -91,6 +91,36 @@ let findlib_path () =
   ignore (Unix.close_process_in ic);
   String.concat ":" lines
 
+let read_file path =
+  let channel = open_in_bin path in
+  let data = really_input_string channel (in_channel_length channel) in
+  close_in channel;
+  data
+
+let contains_text ~needle text =
+  let needle_length = String.length needle in
+  let rec loop index =
+    index + needle_length <= String.length text
+    &&
+    (String.sub text index needle_length = needle || loop (index + 1))
+  in
+  needle_length = 0 || loop 0
+
+let test_exact_public_api_delta _ =
+  let tooling =
+    read_file (Filename.concat install_cardalog_lib "cardalog_tooling.mli")
+  in
+  assert_bool "structured public compile API is installed"
+    (contains_text ~needle:"val compile_public_structured" tooling);
+  [ "bounded_auth_cps.mli"; "bounded_auth_plan.mli";
+    "cardano_relations.mli"; "fc05_dispatch_family.mli";
+    "fc06_dispatch_family.mli" ]
+  |> List.iter (fun filename ->
+         let path = Filename.concat install_cardalog_lib filename in
+         assert_bool (filename ^ " is installed") (Sys.file_exists path);
+         assert_bool (filename ^ " exposes no implementation seam")
+           (not (contains_text ~needle:"For_tooling" (read_file path))))
+
 let test_ox_h11_install_client _ =
   skip_if
     (not
@@ -150,6 +180,7 @@ let test_ox_h11_install_client _ =
 
 let suite =
   "ox-h11-installed-client"
-  >::: [ "install client" >:: test_ox_h11_install_client ]
+  >::: [ "install client" >:: test_ox_h11_install_client;
+         "exact public API delta" >:: test_exact_public_api_delta ]
 
 let () = run_test_tt_main suite

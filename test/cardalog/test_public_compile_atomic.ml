@@ -188,40 +188,96 @@ let test_symlink_pairwise_output_aliases_preserve_target _ =
 
 let test_future_paths_through_symlinked_parent_are_aliases _ =
   with_temp_dir "future-symlink-parent" (fun root ->
-      let real_parent = Filename.concat root "real" in
-      let linked_parent = Filename.concat root "linked" in
-      Unix.mkdir real_parent 0o700;
-      Unix.symlink real_parent linked_parent;
-      let shared = Filename.concat real_parent "future-output" in
-      let linked_shared = Filename.concat linked_parent "future-output" in
-      let output =
-        outputs root |> fun value ->
-        with_artifact_path value "pretty" shared |> fun value ->
-        with_artifact_path value "compact" linked_shared
-      in
-      let result = run_compile ~source output in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
-      assert_equal "" result.stdout;
-      assert_no_artifacts output;
-      assert_equal Unix.S_LNK (Unix.lstat linked_parent).Unix.st_kind;
-      assert_no_publication_residue root)
+      let names = named_artifact_paths (outputs root) |> List.map fst in
+      unordered_pairs names
+      |> List.iteri (fun index (first, second) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let real_parent = Filename.concat case_root "real" in
+             let linked_parent = Filename.concat case_root "linked" in
+             Unix.mkdir real_parent 0o700;
+             Unix.symlink real_parent linked_parent;
+             let shared = Filename.concat real_parent "future-output" in
+             let linked_shared = Filename.concat linked_parent "future-output" in
+             let output =
+               outputs case_root |> fun value ->
+               with_artifact_path value first shared |> fun value ->
+               with_artifact_path value second linked_shared
+             in
+             let result = run_compile ~source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(first ^ "/" ^ second ^ ": " ^ result.stderr) 2
+               result.status;
+             assert_equal "" result.stdout;
+             assert_no_artifacts output;
+             assert_equal Unix.S_LNK (Unix.lstat linked_parent).Unix.st_kind;
+             assert_no_publication_residue case_root))
 
 let test_symlinked_source_alias_preserves_source _ =
   with_temp_dir "symlink-source" (fun root ->
-      let real_source = Filename.concat root "real-input.clog" in
-      let linked_source = Filename.concat root "linked-input.clog" in
-      let original = read source in
-      write real_source original;
-      Unix.symlink real_source linked_source;
-      let output = { (outputs root) with pretty = real_source } in
-      let result = run_compile ~source:linked_source output in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
-      assert_equal original (read real_source);
-      assert_equal Unix.S_LNK (Unix.lstat linked_source).Unix.st_kind;
-      artifact_paths output
-      |> List.filter (fun path -> not (String.equal path real_source))
-      |> List.iter (fun path -> assert_bool path (not (Sys.file_exists path)));
-      assert_no_publication_residue root)
+      named_artifact_paths (outputs root)
+      |> List.iteri (fun index (name, _path) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let real_source = Filename.concat case_root "real-input.clog" in
+             let linked_source = Filename.concat case_root "linked-input.clog" in
+             let original = read source in
+             write real_source original;
+             Unix.symlink real_source linked_source;
+             let output =
+               with_artifact_path (outputs case_root) name real_source
+             in
+             let result = run_compile ~source:linked_source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(name ^ ": " ^ result.stderr) 2 result.status;
+             assert_equal original (read real_source);
+             assert_equal Unix.S_LNK (Unix.lstat linked_source).Unix.st_kind;
+             named_artifact_paths output
+             |> List.filter (fun (label, _path) -> not (String.equal label name))
+             |> List.iter (fun (_label, path) ->
+                    assert_bool path (not (Sys.file_exists path)));
+             assert_no_publication_residue case_root))
+
+let test_unwritable_parent_publishes_nothing _ =
+  with_temp_dir "unwritable-parent" (fun root ->
+      let locked = Filename.concat root "locked" in
+      Unix.mkdir locked 0o700;
+      let output =
+        { (outputs root) with pretty = Filename.concat locked "out.uplc" }
+      in
+      Unix.chmod locked 0o500;
+      Fun.protect
+        ~finally:(fun () -> Unix.chmod locked 0o700)
+        (fun () ->
+          let result = run_compile ~source output in
+          assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+          assert_equal "" result.stdout;
+          assert_bool "unwritable parent is reported"
+            (contains ~needle:"Permission denied" result.stderr
+            || contains ~needle:"permission denied" result.stderr);
+          assert_no_artifacts output;
+          assert_no_publication_residue root))
+
+let test_forced_validation_failures_publish_nothing _ =
+  with_temp_dir "forced-validation" (fun root ->
+      List.iteri
+        (fun index failure_kind ->
+          let case_root = Filename.concat root (string_of_int index) in
+          Unix.mkdir case_root 0o700;
+          let output = outputs case_root in
+          let environment =
+            environment_with
+              [ ("CABOL_CARDALOG_PUBLIC_PROFILE_TESTING", "1");
+                ("CABOL_CARDALOG_TEST_FAIL_VALIDATION", failure_kind) ]
+          in
+          let result = run_compile ~environment ~source output in
+          assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+          assert_equal "" result.stdout;
+          assert_bool (failure_kind ^ " validation cause")
+            (contains ~needle:"validation" (String.lowercase_ascii result.stderr));
+          assert_no_artifacts output;
+          assert_no_publication_residue case_root)
+        [ "source-map"; "artifact" ])
 
 let test_alias_preflight_precedes_invalid_source _ =
   with_temp_dir "alias-before-parse" (fun root ->
@@ -349,6 +405,10 @@ let suite =
          >:: test_future_paths_through_symlinked_parent_are_aliases;
          "symlinked source aliases preserve source"
          >:: test_symlinked_source_alias_preserves_source;
+         "unwritable destination parent publishes nothing"
+         >:: test_unwritable_parent_publishes_nothing;
+         "forced source-map and artifact validation failures publish nothing"
+         >:: test_forced_validation_failures_publish_nothing;
          "alias preflight precedes invalid-source parsing"
          >:: test_alias_preflight_precedes_invalid_source;
          "forced install failures 2--5 roll back"

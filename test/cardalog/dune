@@ -258,8 +258,8 @@
 
 ; Installed executable contract for the exact family public compile profile.
 (test
- (name test_public_compile_profile)
- (modules test_public_compile_profile)
+ (name test_l4_public_compile)
+ (modules test_l4_public_compile)
  (libraries cardalog_public_compile_test_support cabol.cardalog unix ounit2 yojson)
  (deps
   (package cabol)
