@@ -127,6 +127,10 @@ let test_no_public_helper_cmi _ =
         || basename_has "family_policy_impl" path
         || basename_has "Array_live_impl" path
         || basename_has "array_live_impl" path
+        || basename_has "Constr_case_impl" path
+        || basename_has "constr_case_impl" path
+        || basename_has "Constr_dispatch_impl" path
+        || basename_has "constr_dispatch_impl" path
         || basename_has "Typed_schema" path)
         && (ends_with ".cmi" path || ends_with ".cmti" path)
         && not (is_under_private path))
@@ -175,6 +179,8 @@ let test_dune_package_helpers_private _ =
       "cabol_karda__Script_argument_impl";
       "cabol_karda__Family_policy_impl";
       "cabol_karda__Array_live_impl";
+      "cabol_karda__Constr_case_impl";
+      "cabol_karda__Constr_dispatch_impl";
     ]
 
 let test_meta_no_helper_package _ =
@@ -199,6 +205,8 @@ let test_meta_no_helper_package _ =
       "script_argument_impl";
       "family_policy_impl";
       "array_live_impl";
+      "constr_case_impl";
+      "constr_dispatch_impl";
       "karda.private";
       "karda-private";
     ]
@@ -323,6 +331,12 @@ let (_ : Cabol_karda.Array_live_impl.plan) = assert false
       {|
 let _ = Cabol_karda.Array_live_impl.lower_source_staged
 |};
+      {|
+let _ = Cabol_karda.Constr_case_impl.compile_for_output
+|};
+      {|
+let _ = Cabol_karda.Constr_dispatch_impl.compile_plan_for_output
+|};
       (* Wrapped raw unit names (dune private obj_name) — must not resolve. *)
       {|
 module M = Cabol_karda__Typed_schema
@@ -338,6 +352,12 @@ module M = Cabol_karda__Family_policy_impl
 |};
       {|
 module M = Cabol_karda__Array_live_impl
+|};
+      {|
+module M = Cabol_karda__Constr_case_impl
+|};
+      {|
+module M = Cabol_karda__Constr_dispatch_impl
 |};
       {|
 module Alias = Cabol_karda
@@ -358,6 +378,16 @@ let (_ : M.split) = assert false
 module Alias = Cabol_karda
 module M = Alias.Family_policy_impl
 let _ = M.recognise_located
+|};
+      {|
+module Alias = Cabol_karda
+module M = Alias.Constr_case_impl
+let _ = M.compile_for_output
+|};
+      {|
+module Alias = Cabol_karda
+module M = Alias.Constr_dispatch_impl
+let _ = M.compile_plan_for_output
 |};
       {|
 module Alias = Cabol_karda
@@ -422,7 +452,12 @@ let type_names mli =
   in
   loop 0 []
 
-(** Detect API drift against the integrated source-truth candidate. *)
+(** Detect API drift against the integrated source-truth candidate.
+
+    The accepted public-profile boundary permits exactly one additive installed
+    seam ([Surface.compile_located_for_output], plus the earlier
+    [compile_located]). Every other installed Karda [.mli] must stay
+    byte-identical to the baseline — including Array/Fc live and Constr. *)
 let test_public_api_delta _ =
   skip_if (not (install_ready ())) "dune build @install missing cabol.karda";
   let baseline path =
@@ -436,6 +471,20 @@ let test_public_api_delta _ =
     else out
   in
   let current_rel path = read_file (Filename.concat project_root path) in
+  let source_mli_dir = Filename.concat project_root "src/karda" in
+  let source_mlis =
+    list_dir source_mli_dir
+    |> List.filter (fun name -> ends_with ".mli" name)
+    |> List.sort String.compare
+  in
+  let installed_mlis =
+    list_dir install_karda_lib
+    |> List.filter (fun name -> ends_with ".mli" name)
+    |> List.sort String.compare
+  in
+  assert_equal ~msg:"installed Karda .mli set matches src/karda"
+    ~printer:(fun xs -> String.concat ", " xs)
+    source_mlis installed_mlis;
   let compare ~label ~base_path ~cur_path ~allow_val_extra =
     let base = baseline base_path in
     let cur = current_rel cur_path in
@@ -471,33 +520,29 @@ let test_public_api_delta _ =
       ~printer:(fun xs -> String.concat ", " xs)
       [] removed_types
   in
-  compare ~label:"Surface" ~base_path:"src/karda/surface.mli"
-    ~cur_path:"src/karda/surface.mli"
-    ~allow_val_extra:[ "compile_located"; "compile_located_for_output" ];
-  compare ~label:"Narrowing" ~base_path:"src/karda/narrowing.mli"
-    ~cur_path:"src/karda/narrowing.mli" ~allow_val_extra:[];
-  compare ~label:"Script_argument" ~base_path:"src/karda/script_argument.mli"
-    ~cur_path:"src/karda/script_argument.mli" ~allow_val_extra:[];
-  compare ~label:"Family_policy" ~base_path:"src/karda/family_policy.mli"
-    ~cur_path:"src/karda/family_policy.mli" ~allow_val_extra:[];
-  (* Byte-equivalence for Family_policy.mli vs base (no additive public surface). *)
-  assert_equal ~msg:"Family_policy.mli byte-identical to base"
-    ~printer:(fun s -> s)
-    (baseline "src/karda/family_policy.mli")
-    (current_rel "src/karda/family_policy.mli");
-  (* Byte-identical public live/constr mlis (only Surface may add
-     compile_located_for_output). *)
+  (* Whole installed Karda surface: every .mli is byte-identical to baseline
+     except Surface, which may add only the accepted diagnostic/public-profile
+     compile entries. *)
   List.iter
-    (fun rel ->
-      assert_equal ~msg:(rel ^ " byte-identical to base") ~printer:(fun s -> s)
-        (baseline rel) (current_rel rel))
-    [
-      "src/karda/fc01_live.mli";
-      "src/karda/fc03_live.mli";
-      "src/karda/fc05_live.mli";
-      "src/karda/constr_case.mli";
-      "src/karda/constr_dispatch.mli";
-    ];
+    (fun name ->
+      let rel = "src/karda/" ^ name in
+      let installed = Filename.concat install_karda_lib name in
+      let source_text = current_rel rel in
+      let installed_text = read_file installed in
+      assert_equal ~msg:(name ^ " installed .mli matches source")
+        ~printer:(fun s -> s) source_text installed_text;
+      if String.equal name "surface.mli" then
+        compare ~label:"Surface" ~base_path:rel ~cur_path:rel
+          ~allow_val_extra:[ "compile_located"; "compile_located_for_output" ]
+      else
+        assert_equal ~msg:(rel ^ " byte-identical to baseline")
+          ~printer:(fun s -> s) (baseline rel) source_text;
+      let vals = val_names source_text in
+      assert_bool (name ^ " must not export compile_for_output")
+        (not (List.mem "compile_for_output" vals));
+      assert_bool (name ^ " must not export compile_plan_for_output")
+        (not (List.mem "compile_plan_for_output" vals)))
+    source_mlis;
   assert_bool "compile_located present"
     (List.mem "compile_located"
        (val_names (current_rel "src/karda/surface.mli")));
