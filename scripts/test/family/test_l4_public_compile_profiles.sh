@@ -86,7 +86,12 @@ import json
 import pathlib
 import sys
 
-label, expected_code, stderr_path = sys.argv[1:]
+label, expected_code, stderr_path = sys.argv[1:4]
+expected_coordinates = tuple(map(int, sys.argv[4:]))
+if expected_coordinates and len(expected_coordinates) != 4:
+    raise SystemExit(
+        f"L4-PUBLIC-COMPILE: {label} expected span needs four coordinates"
+    )
 raw = pathlib.Path(stderr_path).read_bytes()
 if not raw.endswith(b"\n") or raw.count(b"\n") != 1:
     raise SystemExit(f"L4-PUBLIC-COMPILE: {label} diagnostic is not one LF line")
@@ -96,6 +101,8 @@ except Exception as exc:
     raise SystemExit(f"L4-PUBLIC-COMPILE: {label} invalid diagnostic JSON: {exc}")
 if value.get("schema") != "cabol.family.diagnostic/v1":
     raise SystemExit(f"L4-PUBLIC-COMPILE: {label} wrong diagnostic schema")
+if set(value) != {"schema", "code", "span"}:
+    raise SystemExit(f"L4-PUBLIC-COMPILE: {label} diagnostic schema is not closed")
 if value.get("code") != expected_code:
     raise SystemExit(
         f"L4-PUBLIC-COMPILE: {label} code {value.get('code')!r}, expected {expected_code!r}"
@@ -103,9 +110,19 @@ if value.get("code") != expected_code:
 span = value.get("span")
 if not isinstance(span, dict):
     raise SystemExit(f"L4-PUBLIC-COMPILE: {label} missing diagnostic span")
-for key in ("line_start", "column_start", "line_end", "column_end"):
+coordinate_keys = ("line_start", "column_start", "line_end", "column_end")
+if set(span) != set(coordinate_keys):
+    raise SystemExit(f"L4-PUBLIC-COMPILE: {label} diagnostic span schema is not closed")
+for key in coordinate_keys:
     if not isinstance(span.get(key), int) or span[key] < 1:
         raise SystemExit(f"L4-PUBLIC-COMPILE: {label} invalid span field {key}")
+if expected_coordinates:
+    actual_coordinates = tuple(span[key] for key in coordinate_keys)
+    if actual_coordinates != expected_coordinates:
+        raise SystemExit(
+            f"L4-PUBLIC-COMPILE: {label} span {actual_coordinates!r}, "
+            f"expected {expected_coordinates!r}"
+        )
 PY
 }
 
@@ -158,7 +175,7 @@ run_language() {
   set -e
   test "$status" -eq 2 || fail "$language invalid exit $status, expected 2"
   test ! -s "$invalid/stdout" || fail "$language invalid stdout is not empty"
-  validate_diagnostic "$language" "$expected_code" "$invalid/stderr"
+  validate_diagnostic "$language" "$expected_code" "$invalid/stderr" "${@:5}"
   assert_no_artifacts "$language" "$invalid"
 }
 
@@ -170,9 +187,9 @@ run_language adabasic .abas \
   ABAS-E-UNSUPPORTED-CHAR
 run_language cardalog .clog \
   "$repo_root/examples/family/contracts/FC00-always-accept/cardalog/port.clog" \
-  CLOG-CHECK
+  CLOG-RESIDUAL-SC 4 1 4 1
 run_language karda .karda \
   "$repo_root/examples/family/contracts/FC00-always-accept/karda/port.karda" \
-  KARD-E0000
+  KARD-E2001 17 1 17 1
 
 printf 'L4-PUBLIC-COMPILE: four installed profiles passed\n'
