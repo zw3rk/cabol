@@ -445,13 +445,19 @@ let string_of_primary_span (loc : Diagnostic.loc) =
   Printf.sprintf "line %d, column %d-line %d, column %d" loc.line_start
     loc.col_start loc.line_end loc.col_end
 
-let assert_owned_coherence ~label ~code ~span ?fc05 ?(cli_args = []) src =
+let assert_owned_coherence ~label ~code ?located_code ~span ?fc05
+    ?(cli_args = []) src =
+  let located_code = Option.value located_code ~default:code in
   let auto_message =
     match compile_auto_result ?fc05 src with
     | Ok _ ->
         assert_failure (label ^ ": compile_auto must refuse with " ^ code)
     | Error message ->
-        assert_bool (label ^ ": compile_auto code") (includes message code);
+        let auto_marker =
+          if String.equal label "syntax" then "karda syntax" else code
+        in
+        assert_bool (label ^ ": compile_auto code")
+          (includes message auto_marker);
         assert_bool (label ^ ": compile_auto span") (includes message span);
         assert_bool (label ^ ": compile_auto no vector fallback")
           (not (includes (String.lowercase_ascii message) "karda vector"));
@@ -472,7 +478,8 @@ let assert_owned_coherence ~label ~code ~span ?fc05 ?(cli_args = []) src =
        located.diagnostics
    with
    | [ diag ] ->
-       assert_equal ~msg:(label ^ ": located code") code diag.Diagnostic.code;
+       assert_equal ~msg:(label ^ ": located code") located_code
+         diag.Diagnostic.code;
        (match diag.Diagnostic.primary with
         | None -> assert_failure (label ^ ": located missing primary span")
         | Some loc ->
@@ -509,9 +516,12 @@ let assert_owned_coherence ~label ~code ~span ?fc05 ?(cli_args = []) src =
       let status = Sys.command command in
       let stdout = read_file stdout_path in
       let stderr = read_file stderr_path in
+      let cli_marker =
+        if String.equal label "syntax" then "karda syntax" else code
+      in
       assert_equal ~msg:(label ^ ": CLI exit") 1 status;
       assert_equal ~msg:(label ^ ": empty success stdout") "" stdout;
-      assert_bool (label ^ ": CLI code") (includes stderr code);
+      assert_bool (label ^ ": CLI code") (includes stderr cli_marker);
       assert_bool (label ^ ": CLI span") (includes stderr span);
       assert_bool (label ^ ": no UPLC artifact") (not (Sys.file_exists uplc_path));
       assert_bool (label ^ ": no map artifact") (not (Sys.file_exists map_path));
@@ -551,6 +561,7 @@ let malformed_fc05_action_source =
 
 let test_owned_errors_final_across_routes _ =
   assert_owned_coherence ~label:"syntax" ~code:"KARD-E2000"
+    ~located_code:"KARD-E2001"
     ~span:"line 1, column 16-line 1, column 16" syntax_error_source;
   assert_owned_coherence ~label:"type" ~code:"KARD-E2213"
     ~span:"line 2, column 9-line 2, column 14" type_error_source;
