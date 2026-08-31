@@ -132,6 +132,14 @@ printf '%s\n' \
   '  ignore Cabol_backend.Source_map_v3.decode;' \
   '  ignore Cabol_backend.Source_map_v3_reader.decode;' \
   '  ignore (Cabol_backend.Family_diagnostic_emit.stderr_line []);' \
+  '  let located : Cabol_backend.Diagnostic.loc =' \
+  '    { filename = "installed-client"; line_start = 2; line_end = 2;' \
+  '      col_start = 3; col_end = 4 } in' \
+  '  let unlocated = Cabol_backend.Diagnostic.error ~code:"BE-E000" ~message:"unlocated" () in' \
+  '  let invalid = Cabol_backend.Diagnostic.error ~code:"not a code" ~message:"invalid" ~primary:located () in' \
+  '  let valid = Cabol_backend.Diagnostic.error ~code:"KARD-E2001" ~message:"valid" ~primary:located () in' \
+  '  let expected_diagnostic = "{\"schema\":\"cabol.family.diagnostic/v1\",\"code\":\"KARD-E2001\",\"span\":{\"line_start\":2,\"column_start\":3,\"line_end\":2,\"column_end\":4}}\n" in' \
+  '  assert (Cabol_backend.Family_diagnostic_emit.stderr_line [ unlocated; invalid; valid ] = Some expected_diagnostic);' \
   '  ignore Cabol_backend.Pluc_process.contained_failure_message;' \
   '  ignore Cabol_backend.Publication_fs.error_message;' \
   '  ignore Cabol_midnight.Cli_summary.to_string;' \
