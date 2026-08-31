@@ -457,9 +457,9 @@ let test_semantic_diagnostic_comes_from_compile_phase _ =
       in
       (match public_outcome.Cabol_backend.Compile.diagnostics with
       | [ diagnostic ] ->
-          assert_equal ~msg:"compatibility API keeps its installed envelope"
-            "ABAS-CHECK" diagnostic.Cabol_backend.Diagnostic.code;
-          assert_equal ~msg:"public API keeps Typing ownership"
+          assert_equal ~msg:"exact public outcome owns native checker code"
+            "ABAS-E2208" diagnostic.Cabol_backend.Diagnostic.code;
+          assert_equal ~msg:"exact public outcome keeps Typing ownership"
             Cabol_backend.Diagnostic.Typing diagnostic.origin
       | _ -> assert_failure "public API should return one typing diagnostic");
       let output = outputs root in
@@ -713,6 +713,19 @@ let test_blueprint_pluc_exit_retains_tool_cause _ =
 
 let test_missing_and_fabricated_maps_are_rejected _ =
   with_temp_dir "map-faults" (fun root ->
+      let ambient_root = Filename.concat root "ambient" in
+      Unix.mkdir ambient_root 0o700;
+      let ambient_output = outputs ambient_root in
+      let ambient =
+        run_compile ~environment:(environment_with_fault "missing-map")
+          ~source ambient_output
+      in
+      assert_equal ~printer:string_of_int
+        ~msg:("installed compiler accepted ambient fault control: " ^ ambient.stderr)
+        0 ambient.status;
+      assert_equal "" ambient.stdout;
+      assert_equal "" ambient.stderr;
+      assert_coherent_outputs ~source ambient_output;
       [ ("missing-map", "no source map");
         ("fabricated-map", "fabricated source map") ]
       |> List.iteri (fun index (fault, cause) ->
