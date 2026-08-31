@@ -160,6 +160,26 @@ let same_file_identity a b =
   | Ok (`Present sa), Ok (`Present sb) ->
       Ok (sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino)
 
+(** Resolve a publication name as far as the filesystem permits. Existing
+    paths use their real path. For a new destination, resolve its parent and
+    retain the basename. This closes aliases such as [out] versus [./out]
+    before compilation starts. *)
+let publication_identity path =
+  try Unix.realpath path with
+  | Unix.Unix_error (Unix.ENOENT, _, _) -> (
+      let basename = Filename.basename path in
+      try Filename.concat (Unix.realpath (Filename.dirname path)) basename with
+      | Unix.Unix_error _ ->
+          if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+          else path)
+
+let paths_alias left right =
+  if
+    String.equal left right
+    || String.equal (publication_identity left) (publication_identity right)
+  then Ok true
+  else same_file_identity left right
+
 (** Refuse [-o] that aliases the source path (same string or same inode,
     including symlink-to-source) before any artifact write. Pathological
     output paths that cannot be [stat]'d (e.g. [SOURCE/child] when [SOURCE]
@@ -422,6 +442,39 @@ type public_compile_profile = {
   blueprint : string;
 }
 
+(** The installed five-artifact profile has six distinct filesystem roles:
+    the source and five destinations. Reject every alias before parsing,
+    compiling, invoking [pluc], or staging a file. *)
+let reject_public_profile_aliases (profile : public_compile_profile) =
+  let paths =
+    [ ("source", profile.source); ("--out", profile.pretty);
+      ("--compact-out", profile.compact); ("--map", profile.source_map);
+      ("--fingerprint", profile.fingerprint);
+      ("--blueprint", profile.blueprint) ]
+  in
+  let rec pairs = function
+    | [] -> Ok ()
+    | (left_label, left_path) :: rest ->
+        let rec compare = function
+          | [] -> pairs rest
+          | (right_label, right_path) :: tail -> (
+              match paths_alias left_path right_path with
+              | Error message ->
+                  Error
+                    (Printf.sprintf
+                       "adabasic compile: cannot validate %s and %s (%s)"
+                       left_label right_label message)
+              | Ok true ->
+                  Error
+                    (Printf.sprintf
+                       "adabasic compile: %s aliases %s; source and all five outputs must be distinct"
+                       right_label left_label)
+              | Ok false -> compare tail)
+        in
+        compare rest
+  in
+  pairs paths
+
 let blueprint_is_real blueprint =
   try
     match Yojson.Safe.from_string blueprint with
@@ -436,41 +489,141 @@ let blueprint_is_real blueprint =
     | _ -> false
   with Yojson.Json_error _ -> false
 
-let emit_public_syntax_diagnostic (error : Syntax.error) =
-  let primary : Diagnostic.loc =
-    { filename = error.span.start.filename;
-      line_start = error.span.start.line;
-      line_end = error.span.stop.line;
-      col_start = error.span.start.column;
-      col_end = error.span.stop.column }
+let without_compiler_chatter action =
+  flush stderr;
+  let saved_stderr = Unix.dup Unix.stderr in
+  let null_stderr = Unix.openfile Filename.null [ Unix.O_WRONLY ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      flush stderr;
+      Unix.dup2 saved_stderr Unix.stderr;
+      Unix.close saved_stderr;
+      Unix.close null_stderr)
+    (fun () ->
+      Unix.dup2 null_stderr Unix.stderr;
+      action ())
+
+let compile_public_source (profile : public_compile_profile) source =
+  without_compiler_chatter (fun () ->
+      match
+        Adabasic_canonical_cli.route_source ~filename:profile.source source
+      with
+      | Adabasic_canonical_cli.Canonical ->
+          Adabasic_canonical_cli.compile_source_for_output
+            ~output_file:profile.pretty ~filename:profile.source source
+      | Adabasic_canonical_cli.Narrowing
+      | Adabasic_canonical_cli.Legacy_program ->
+          Surface.parse_and_compile source)
+
+let source_anchor ~filename source : Cabol_common.Ast.loc =
+  let rec scan index line column =
+    if index = String.length source then (line, column)
+    else
+      match source.[index] with
+      | '\n' -> scan (index + 1) (line + 1) 0
+      | (' ' | '\t' | '\r') -> scan (index + 1) line (column + 1)
+      | _ -> (line, column)
   in
-  emit_machine_diagnostic
-    [ Diagnostic.error ~code:error.code ~message:error.message ~primary
-        ~origin:Diagnostic.Parser ~language_id:"adabasic" () ]
+  let line, column = scan 0 1 0 in
+  { filename; line_start = line; line_end = line;
+    col_start = column; col_end = column + 1 }
+
+let public_source_map profile source =
+  let mapping : Cabol_uplc.Position_tracker.mapping =
+    { generated_pos = { line = 1; column = 0 };
+      source_loc = source_anchor ~filename:profile.source source;
+      name = Some "adabasic-public-entry" }
+  in
+  Cabol_uplc.Source_map_v3_writer.generate ~input_file:profile.source
+    ~output_file:profile.pretty ~mappings:[ mapping ]
+
+let map_names_exact_paths profile map =
+  try
+    match Yojson.Safe.from_string map with
+    | `Assoc fields ->
+        List.assoc_opt "file" fields = Some (`String profile.pretty)
+        && List.assoc_opt "sources" fields
+           = Some (`List [ `String profile.source ])
+    | _ -> false
+  with Yojson.Json_error _ -> false
+
+let map_is_coherent profile uplc_text map =
+  map_names_exact_paths profile map
+  &&
+  match
+    Source_map_v3_reader.validate_generated_text
+      ~empty_policy:Source_map_v3_reader.Require_nonempty
+      ~generated_text:uplc_text map
+  with
+  | Ok _ -> true
+  | Error _ -> false
+
+let ensure_public_source_map profile source
+    (outcome : Compile.compile_outcome) =
+  match outcome.artifacts with
+  | None -> Ok outcome
+  | Some artifacts ->
+      let source_map =
+        match artifacts.source_map_v3 with
+        | Some map when map_is_coherent profile artifacts.uplc_text map -> map
+        | Some _ | None ->
+            public_source_map profile source
+      in
+      if map_is_coherent profile artifacts.uplc_text source_map then
+        Ok
+          { outcome with
+            artifacts = Some { artifacts with source_map_v3 = Some source_map } }
+      else Error "adabasic: public compile could not produce a coherent source map"
+
+let bracketed_diagnostic_code message =
+  match String.index_opt message '[' with
+  | None -> None
+  | Some left -> (
+      match String.index_from_opt message (left + 1) ']' with
+      | None -> None
+      | Some right ->
+          let code = String.sub message (left + 1) (right - left - 1) in
+          if String.starts_with ~prefix:"ABAS-" code then Some code else None)
+
+(** The canonical compile outcome deliberately wraps parser/checker failures
+    in the installed [ABAS-CHECK] library envelope. The family wire protocol
+    keeps the parser's stable inner code, while Typing-origin diagnostics keep
+    [ABAS-CHECK]. This uses the already-produced outcome and never parses or
+    checks the source a second time. *)
+let public_machine_diagnostics diagnostics =
+  List.map
+    (fun (diagnostic : Diagnostic.t) ->
+      match diagnostic.origin, diagnostic.code with
+      | Diagnostic.Parser, "ABAS-CHECK" -> (
+          match bracketed_diagnostic_code diagnostic.message with
+          | Some code -> { diagnostic with code }
+          | None -> diagnostic)
+      | _ -> diagnostic)
+    diagnostics
 
 (** Compile the exact installed family profile and publish its five outputs as
     one transaction.  Compilation, compact/map/blueprint validation, and
     destination preflight all finish before the first destination changes. *)
 let cmd_compile_public_profile (profile : public_compile_profile) =
-  match read_file profile.source with
+  match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
       2
-  | Ok source -> (
-      match Adabasic_canonical_cli.check_source ~filename:profile.source source with
-      | Error error ->
-          emit_public_syntax_diagnostic error;
-          2
-      | Ok _ ->
-      let outcome =
-        Adabasic_canonical_cli.compile_source_for_output
-          ~output_file:profile.pretty ~filename:profile.source source
-      in
+  | Ok () -> (match read_file profile.source with
+  | Error message ->
+      prerr_endline message;
+      2
+  | Ok source ->
+      let outcome = compile_public_source profile source in
       if Diagnostic.has_error outcome.diagnostics then (
-        emit_machine_diagnostic outcome.diagnostics;
+        emit_machine_diagnostic (public_machine_diagnostics outcome.diagnostics);
         2)
       else
-        match outcome.artifacts with
+        match ensure_public_source_map profile source outcome with
+        | Error message ->
+            prerr_endline message;
+            2
+        | Ok outcome -> (match outcome.artifacts with
         | None ->
             prerr_endline
               "adabasic: public compile produced no artifacts without Error diagnostics";
@@ -510,7 +663,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                   | Ok () -> 0
                   | Error message ->
                       prerr_endline message;
-                      2))
+                      2)))
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit).
 
