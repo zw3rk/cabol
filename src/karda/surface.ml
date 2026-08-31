@@ -980,14 +980,34 @@ let span_from_legs ?(builder_span = None) (legs : vector_sc_legs) :
           | Some s -> s
           | None -> Structured_refuse.eof_span))
 
+(** Compile a fragment with an owning Source Map v3 stamped to [output_file]. *)
+let compile_owned_fragment ~path ~output_file ~program_name ~purpose
+    ~residual_mode ~get fragment =
+  let locs = get (Fragment.to_source_map_locs ~output_file fragment) in
+  let program =
+    Cps_builder.program ~name:program_name ~params:[ "ctx" ]
+      ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Backend_config.default () in
+    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
+      emit_source_map = true; residual_mode = Some residual_mode }
+  in
+  let input : Backend_input.t =
+    { program; source_files = [ { path; content = None } ];
+      field_strategy = No_fields; language_id = "karda";
+      language_version = "0.0.0"; purpose; source_map_locs = Some locs }
+  in
+  Compile.compile_from_cps config input
+
 (** Compile the FC04 minting legs into one residual.
 
     The legs compose through the fragment success continuation, so
     [AUTHORITY] wraps [MINT-ONE] and a program with both proves both. The
     purpose gate comes from the fragment API, so a Spending context cannot
     satisfy either leg. *)
-let compile_minting_legs_impl ~path ~residual_mode ?(builder_span = None)
-    (legs : vector_sc_legs) : Compile.compile_outcome =
+let compile_minting_legs_impl ~path ~output_file ~residual_mode
+    ?(builder_span = None) (legs : vector_sc_legs) : Compile.compile_outcome =
   let fail message =
     let legacy = "karda vector minting: " ^ message in
     raise_legacy ~code:"KARD-E2400" ~span:(span_from_legs ~builder_span legs)
@@ -1030,28 +1050,14 @@ let compile_minting_legs_impl ~path ~residual_mode ?(builder_span = None)
              ~success:inner)
   in
   let fragment = with_authority (with_mint success) in
-  let program =
-    Cps_builder.program ~name:"karda-fc04-mint" ~params:[ "ctx" ]
-      ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Backend_config.default () in
-    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
-      emit_source_map = false; residual_mode = Some residual_mode }
-  in
-  let input : Backend_input.t =
-    { program; source_files = [ { path; content = None } ];
-      field_strategy = No_fields; language_id = "karda";
-      language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Minting;
-      source_map_locs = None }
-  in
-  Compile.compile_from_cps config input
+  compile_owned_fragment ~path ~output_file ~program_name:"karda-fc04-mint"
+    ~purpose:(Some Cabol_kernel.Script_context.Minting) ~residual_mode ~get
+    fragment
 
 (** Compile the FC02 legs: exact redeemer message, conjoined with the signer
     legs. Spending purpose, so the ScriptInfo gate proves Constr 1. *)
-let compile_redeemer_legs_impl ~path ~residual_mode ?(builder_span = None)
-    (legs : vector_sc_legs) : Compile.compile_outcome =
+let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
+    ?(builder_span = None) (legs : vector_sc_legs) : Compile.compile_outcome =
   let fail message =
     let legacy = "karda vector redeemer: " ^ message in
     raise_legacy ~code:"KARD-E2400" ~span:(span_from_legs ~builder_span legs)
@@ -1111,28 +1117,15 @@ let compile_redeemer_legs_impl ~path ~residual_mode ?(builder_span = None)
              ~reject:"karda: preimage does not open the hashlock" ~success:inner)
     | None, None -> inner
   in
-  let program =
-    Cps_builder.program ~name:"karda-fc02-redeemer" ~params:[ "ctx" ]
-      ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Backend_config.default () in
-    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
-      emit_source_map = false; residual_mode = Some residual_mode }
-  in
-  let input : Backend_input.t =
-    { program; source_files = [ { path; content = None } ];
-      field_strategy = No_fields; language_id = "karda";
-      language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Compile.compile_from_cps config input
+  compile_owned_fragment ~path ~output_file
+    ~program_name:"karda-fc02-redeemer"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
 
 (** Compile the FC01 datum-projected deadline leg, conjoined with the signer
     legs. The deadline comes from the Spending datum, not from this source. *)
-let compile_datum_deadline_legs_impl ~path ~residual_mode ?(builder_span = None)
-    (legs : vector_sc_legs) : Compile.compile_outcome =
+let compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
+    ?(builder_span = None) (legs : vector_sc_legs) : Compile.compile_outcome =
   let fail message =
     let legacy = "karda vector datum deadline: " ^ message in
     raise_legacy ~code:"KARD-E2400" ~span:(span_from_legs ~builder_span legs)
@@ -1174,23 +1167,70 @@ let compile_datum_deadline_legs_impl ~path ~residual_mode ?(builder_span = None)
          ~reject:"karda: validity lower bound is before the datum deadline"
          ~success:(with_signers success))
   in
-  let program =
-    Cps_builder.program ~name:"karda-fc01-datum-deadline" ~params:[ "ctx" ]
-      ~body:(Fragment.term fragment) ()
+  compile_owned_fragment ~path ~output_file
+    ~program_name:"karda-fc01-datum-deadline"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
+
+(** Compile signer ∧ optional validity ∧ optional paid with an owning map. *)
+let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
+    ?deadline ?paid () : Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda family sc legs: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
   in
-  let config =
-    let c = Backend_config.default () in
-    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
-      emit_source_map = false; residual_mode = Some residual_mode }
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
   in
-  let input : Backend_input.t =
-    { program; source_files = [ { path; content = None } ];
-      field_strategy = No_fields; language_id = "karda";
-      language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
   in
-  Compile.compile_from_cps config input
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  if signers = [] && deadline = None && paid = None then
+    fail "empty legs (need signer(s)|validity|paid)";
+  let scope = get (Fragment.scope "karda-family-sc-legs") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "family-sc-accept" 1))
+  in
+  let with_paid inner =
+    match paid with
+    | None -> inner
+    | Some _ ->
+        fail
+          "paid legs are not yet lowered with an owning source map on this route"
+  in
+  let with_valid inner =
+    match deadline with
+    | None -> inner
+    | Some deadline ->
+        get
+          (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+             ~deadline ~site:(site "family-sc-validity" 1)
+             ~reject:"karda: validity lower bound is before the deadline"
+             ~success:inner)
+  in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, index) pkh ->
+        ( get
+            (Fragment.signer_present ~scope ~context_var:"ctx"
+               ~pkh:(Bytes.of_string pkh)
+               ~site:(site (Printf.sprintf "family-sc-signer-%d" index) (index + 1))
+               ~reject:"karda: required signer is absent" ~success:acc),
+          index + 1 ))
+      (inner, 0) signers
+    |> fst
+  in
+  let fragment = with_signers (with_valid (with_paid success)) in
+  compile_owned_fragment ~path ~output_file
+    ~program_name:"karda-family-sc-legs"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
 
 (** Compile the enrolled FC00 always-accept policy with a genuine Source Map
     v3. The residual still purpose-gates Spending (S-02) and otherwise
@@ -1273,7 +1313,7 @@ let compile_family_always_accept ?residual_mode ~path ~output_file ~accept_span 
     spending purpose gate, so a Minting context fails closed. *)
 let compile_family_datum_bound_impl
     ?(residual_mode = Backend_artifacts.Residual)
-    ~path (legs : Family_policy.legs) :
+    ~path ~output_file (legs : Family_policy.legs) :
     Compile.compile_outcome =
   let fail message =
     let legacy = "karda family datum bound: " ^ message in
@@ -1330,43 +1370,38 @@ let compile_family_datum_bound_impl
              ~pkh_var:beneficiary ~site:(site "datum-vesting-signer" 1)
              ~reject:"karda: the datum beneficiary did not sign" ~success:valid))
   in
-  let program =
-    Cps_builder.program ~name:"karda-datum-vesting" ~params:[ "ctx" ]
-      ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Backend_config.default () in
-    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
-      emit_source_map = false; residual_mode = Some residual_mode }
-  in
-  let input : Backend_input.t =
-    { program; source_files = [ { path; content = None } ];
-      field_strategy = No_fields; language_id = "karda";
-      language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Compile.compile_from_cps config input
+  compile_owned_fragment ~path ~output_file
+    ~program_name:"karda-datum-vesting"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
 
 let compile_minting_legs ~path ~residual_mode legs =
-  try compile_minting_legs_impl ~path ~residual_mode legs with
-  | Structured_refuse.Controlled error ->
-      Structured_refuse.raise_invalid_argument error
+  try
+    compile_minting_legs_impl ~path ~output_file:(path ^ ".uplc") ~residual_mode
+      legs
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.raise_invalid_argument error
 
 let compile_redeemer_legs ~path ~residual_mode legs =
-  try compile_redeemer_legs_impl ~path ~residual_mode legs with
-  | Structured_refuse.Controlled error ->
-      Structured_refuse.raise_invalid_argument error
+  try
+    compile_redeemer_legs_impl ~path ~output_file:(path ^ ".uplc") ~residual_mode
+      legs
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.raise_invalid_argument error
 
 let compile_datum_deadline_legs ~path ~residual_mode legs =
-  try compile_datum_deadline_legs_impl ~path ~residual_mode legs with
-  | Structured_refuse.Controlled error ->
-      Structured_refuse.raise_invalid_argument error
+  try
+    compile_datum_deadline_legs_impl ~path ~output_file:(path ^ ".uplc")
+      ~residual_mode legs
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.raise_invalid_argument error
 
 let compile_family_datum_bound ?residual_mode ~path legs =
-  try compile_family_datum_bound_impl ?residual_mode ~path legs with
-  | Structured_refuse.Controlled error ->
-      Structured_refuse.raise_invalid_argument error
+  try
+    compile_family_datum_bound_impl ?residual_mode ~path
+      ~output_file:(path ^ ".uplc") legs
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.raise_invalid_argument error
 
 (** Compile the FC05 two-arm redeemer-action dispatch.
 
@@ -1384,7 +1419,7 @@ let compile_family_datum_bound ?residual_mode ~path legs =
     branches hand off to [dispatch_redeemer_int_in_context] under the shared
     S-02 Spending gate. *)
 let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
-    ~path ~message ?claim_tag_literal_span ?cancel_tag_literal_span
+    ~path ~output_file ~message ?claim_tag_literal_span ?cancel_tag_literal_span
     (claim : Family_policy.action_branch) (cancel : Family_policy.action_branch)
     : Compile.compile_outcome =
   let fail what =
@@ -1532,23 +1567,10 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
              ~second_branch:cancel_branch ~dispatch_site:dispatch_site
              ~reject:message))
   in
-  let program =
-    Cps_builder.program ~name:"karda-fc05-dispatch" ~params:[ "ctx" ]
-      ~body:(Fragment.term fragment) ()
-  in
-  let config =
-    let c = Backend_config.default () in
-    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
-      emit_source_map = false; residual_mode = Some residual_mode }
-  in
-  let input : Backend_input.t =
-    { program; source_files = [ { path; content = None } ];
-      field_strategy = No_fields; language_id = "karda";
-      language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None }
-  in
-  Compile.compile_from_cps config input
+  compile_owned_fragment ~path ~output_file
+    ~program_name:"karda-fc05-dispatch"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
 
 (** The [require] message of a family program, for reject strings that name
     the policy the source stated. *)
@@ -1567,12 +1589,16 @@ let compile_vector_sc_legs_impl ?(name = "Karda-vector-sc")
     ?(path = "karda-surface.karda") ?(builder_span = None)
     (legs : vector_sc_legs) : Compile.compile_outcome =
   let _ = name in
+  let output_file = path ^ ".uplc" in
   if legs.mint_one <> None || legs.authority <> None then
-    compile_minting_legs_impl ~path ~residual_mode ~builder_span legs
+    compile_minting_legs_impl ~path ~output_file ~residual_mode ~builder_span
+      legs
   else if legs.redeemer_message <> None || legs.redeemer_sha256 <> None then
-    compile_redeemer_legs_impl ~path ~residual_mode ~builder_span legs
+    compile_redeemer_legs_impl ~path ~output_file ~residual_mode ~builder_span
+      legs
   else if legs.valid_from_datum then
-    compile_datum_deadline_legs_impl ~path ~residual_mode ~builder_span legs
+    compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
+      ~builder_span legs
   else
   if legs.vacuous then
     if legs.signers <> [] || legs.valid <> None || legs.paid <> None
@@ -1916,7 +1942,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
     with
     | Error error -> refuse error
     | Ok plan ->
-        (match Fc01_live_core.compile plan with
+        (match Fc01_live_core.compile ~output_file plan with
          | Error error -> refuse error
          | Ok compiled ->
              ({ artifacts = Some (Fc01_live_core.artifact compiled);
@@ -1932,7 +1958,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
     with
     | Error error -> refuse error
     | Ok plan ->
-        (match Fc05_live_core.compile plan with
+        (match Fc05_live_core.compile ~output_file plan with
          | Error error -> refuse error
          | Ok compiled ->
              ({ artifacts = Some (Fc05_live_core.artifact compiled);
@@ -1945,7 +1971,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
     with
     | Error error -> refuse error
     | Ok plan ->
-        (match Fc03_live_core.compile plan with
+        (match Fc03_live_core.compile ~output_file plan with
          | Error error -> refuse error
          | Ok compiled ->
              ({ artifacts = Some (Fc03_live_core.artifact compiled);
@@ -2101,7 +2127,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                 at the selector's span. *)
              match legs.Family_policy.dispatch with
              | Some (claim, cancel) ->
-                 compile_family_fc05_dispatch ~path
+                 compile_family_fc05_dispatch ~path ~output_file
                    ~residual_mode:
                      (Option.value ~default:Backend_artifacts.Residual residual_mode)
                    ~message:(family_require_message program)
@@ -2132,7 +2158,10 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                 are read from the datum, not baked into the artifact. The
                 recogniser refuses every other combination, so this case owns
                 the shape alone. *)
-             compile_family_datum_bound ~path legs
+             compile_family_datum_bound_impl
+               ~residual_mode:
+                 (Option.value ~default:Backend_artifacts.Residual residual_mode)
+               ~path ~output_file legs
          | Some { legs; _ } when legs.Family_policy.authority <> None
                           || legs.Family_policy.mints_one ->
              (* FC04: a MINTING validator, so it carries the Minting purpose
@@ -2153,11 +2182,31 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                        refuse error
                    | Ok decoded -> Some (decoded, index))
              in
-             Cabol_backend.Residual_sc_pred.compile_minting_legs
-               ~scope_name:"karda-fc04-mint" ~accept_site:"fc04-accept"
-               ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
-               ~mint_one:legs.Family_policy.mints_one
-               ?authority ()
+             let residual_mode =
+               Option.value ~default:Backend_artifacts.Residual residual_mode
+             in
+             let authority_leg =
+               match authority with
+               | None -> None
+               | Some (tx_id, index) ->
+                   Some (1, "authority", tx_id, index)
+             in
+             compile_minting_legs_impl ~path ~output_file ~residual_mode
+               {
+                 signers = [];
+                 valid = None;
+                 paid = None;
+                 signer_count = None;
+                 redeemer_message = None;
+                 redeemer_sha256 = None;
+                 valid_from_datum = false;
+                 mint_one =
+                   (if legs.Family_policy.mints_one then Some (1, "mint-one")
+                    else None);
+                 authority = authority_leg;
+                 vacuous = false;
+                 mode = None;
+               }
          | Some { legs; signer_threshold_span; authorized_spans; validity_span;
                   sha256_span; _ }
            when legs.Family_policy.message <> None
@@ -2181,7 +2230,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  ~span:(selected_leg_span signer_threshold_span) ~message:legacy
                  ~origin:Diagnostic.Lowering ~legacy
              else
-               let digest =
+               let digest_hex =
                  Option.map
                    (fun (hex, public_span) ->
                      (* A sha256 digest is exactly 32 bytes, so anything that is
@@ -2191,7 +2240,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                         conjunct that stated it, instead of crashing out of
                         [int_of_string] (or compiling a dead check). *)
                      match decode_hex hex with
-                     | Some bytes when Bytes.length bytes = 32 -> bytes
+                     | Some bytes when Bytes.length bytes = 32 -> hex
                      | Some _ | None ->
                          let error : Typed.error =
                            { code = "KARD-E2215";
@@ -2210,17 +2259,27 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                            ~legacy_span:public_span error)
                    legs.Family_policy.sha256
                in
-               Cabol_backend.Residual_sc_pred.compile_redeemer_legs
-                 ~scope_name:"karda-fc02-redeemer" ~accept_site:"fc02-accept"
-                 ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
-                 ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
-                 ?digest
-                 ~signers:
-                   (decode_family_authorized_keys ?authorized_spans
-                      legs.Family_policy.authorized)
-                 ()
+               let residual_mode =
+                 Option.value ~default:Backend_artifacts.Residual residual_mode
+               in
+               compile_redeemer_legs_impl ~path ~output_file ~residual_mode
+                 {
+                   signers =
+                     decode_family_authorized_keys ?authorized_spans
+                       legs.Family_policy.authorized;
+                   valid = None;
+                   paid = None;
+                   signer_count = None;
+                   redeemer_message = legs.Family_policy.message;
+                   redeemer_sha256 = digest_hex;
+                   valid_from_datum = false;
+                   mint_one = None;
+                   authority = None;
+                   vacuous = false;
+                   mode = None;
+                 }
          | Some { legs; authorized_spans; _ } when legs.Family_policy.deadline_datum ->
-             compile_datum_deadline_legs ~path
+             compile_datum_deadline_legs_impl ~path ~output_file
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
                {
@@ -2261,8 +2320,15 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                       ~need ()
                 | None -> assert false)
              else if legs.Family_policy.threshold = List.length signers then
-               Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
-                 ?deadline ?paid ()
+               (match paid with
+                | Some _ ->
+                    (* Paid composition still uses the shared residual legs
+                       builder until an owning Fragment map route exists. *)
+                    Cabol_backend.Residual_sc_pred.compile_residual_sc_legs
+                      ~signers ?deadline ?paid ()
+                | None ->
+                    compile_family_sc_legs_impl ~path ~output_file ~residual_mode
+                      ~signers ?deadline ?paid ())
              else
                (* A genuine N-of-M threshold cannot be conjoined with a validity
                   bound by the shared builders, so decline rather than drop the
@@ -2334,7 +2400,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
           if located_diagnostics then
             (match !canonical_array_staged with
              | Some (Ok plan) -> (
-                 match Array_live_impl.compile plan with
+                 match Array_live_impl.compile ~output_file plan with
                  | Error error -> raise_typed ~origin:Diagnostic.Lowering error
                  | Ok compiled ->
                      { artifacts = Some (Array_live_impl.artifact compiled);
@@ -2350,7 +2416,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                Array_live.lower_source ~path ~guard_id:"karda-array-live" src
              with
              | Ok plan -> (
-                 match Array_live.compile plan with
+                 match Array_live.compile ~output_file plan with
                  | Error error -> refuse error
                  | Ok compiled ->
                      { artifacts = Some (Array_live.artifact compiled);
@@ -2515,7 +2581,7 @@ let compile_body ?(name = "Karda-surface-residual")
               end_pos = { line = 1; column = 1 } };
           message = "checked program is not the canonical flagship plan" }
   | Ok (Some split) when Constr_case.owns split ->
-      Constr_case.compile ~path split
+      Constr_case.compile ~path ?output_file split
   | Ok (Some split) ->
       Typed_refusal_boundary.with_structured (fun () ->
           Narrowing.compile ~path split)
@@ -2720,7 +2786,7 @@ let compile_located ?(name = "Karda-surface-residual")
         let public_split = narrowing_split_of_impl located_split.split in
         let outcome =
           if Constr_case.owns public_split then
-            Constr_case.compile ~path public_split
+            Constr_case.compile ~path ?output_file public_split
           else Narrowing_impl.compile_from_located ~path located_split
         in
         Narrowing_impl.enrich_be_e011 ~path

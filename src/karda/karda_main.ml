@@ -342,36 +342,122 @@ let json_escape s =
     s;
   Buffer.contents buf
 
-let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
-  let tmp_in = Filename.temp_file "karda_bp_" ".uplc" in
-  let tmp_out = Filename.temp_file "karda_bp_" ".flat" in
-  let oc = open_out tmp_in in
-  output_string oc uplc_text;
-  close_out oc;
-  let cmd =
-    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
-      (Filename.quote tmp_in) (Filename.quote tmp_out)
-  in
-  let rc = Sys.command cmd in
-  let bytes_opt =
-    if rc = 0 && Sys.file_exists tmp_out then (
-      let ic = open_in_bin tmp_out in
-      let n = in_channel_length ic in
-      let b = Bytes.create n in
-      really_input ic b 0 n;
-      close_in ic;
-      Some b)
-    else None
-  in
-  (try Sys.remove tmp_in with _ -> ());
-  (try Sys.remove tmp_out with _ -> ());
-  match (rc, bytes_opt) with
-  | 0, Some b when Bytes.length b > 0 -> Ok b
-  | 0, _ -> Error "pluc flat encode produced empty output"
-  | rc, _ ->
+(** Follow symlinks ([Unix.stat]) so a destination that resolves to the source
+    inode is still detected as an alias. [ENOENT] means absent, therefore not
+    the same file. Other [stat] failures are controlled errors. *)
+let stat_for_identity path =
+  try Ok (`Present (Unix.stat path)) with
+  | Unix.Unix_error (Unix.ENOENT, _, _) -> Ok `Absent
+  | Unix.Unix_error (error, _function_name, accessed_path) ->
       Error
-        (Printf.sprintf
-           "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)
+        (Printf.sprintf "stat(%s): %s" accessed_path
+           (Unix.error_message error))
+
+let same_file_identity a b =
+  match stat_for_identity a, stat_for_identity b with
+  | Error message, _ | _, Error message -> Error message
+  | Ok `Absent, _ | _, Ok `Absent -> Ok false
+  | Ok (`Present sa), Ok (`Present sb) ->
+      Ok (sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino)
+
+(** Resolve a publication name as far as the filesystem permits. Existing paths
+    use their real path; new destinations resolve the parent and keep the
+    basename so [out] versus [./out] aliases are closed before compile. *)
+let publication_identity path =
+  try Unix.realpath path with
+  | Unix.Unix_error (Unix.ENOENT, _, _) -> (
+      let basename = Filename.basename path in
+      try Filename.concat (Unix.realpath (Filename.dirname path)) basename with
+      | Unix.Unix_error _ ->
+          if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+          else path)
+
+let paths_alias left right =
+  if
+    String.equal left right
+    || String.equal (publication_identity left) (publication_identity right)
+  then Ok true
+  else same_file_identity left right
+
+(** The installed five-artifact profile has six distinct filesystem roles:
+    the source and five destinations. Reject every alias before parsing,
+    compiling, invoking [pluc], or staging a file. *)
+let reject_public_profile_aliases (profile : public_compile_profile) =
+  let paths =
+    [ ("source", profile.source); ("--out", profile.pretty);
+      ("--compact-out", profile.compact); ("--map", profile.source_map);
+      ("--fingerprint", profile.fingerprint);
+      ("--blueprint", profile.blueprint) ]
+  in
+  let rec pairs = function
+    | [] -> Ok ()
+    | (left_label, left_path) :: rest ->
+        let rec compare = function
+          | [] -> pairs rest
+          | (right_label, right_path) :: tail -> (
+              match paths_alias left_path right_path with
+              | Error message ->
+                  Error
+                    (Printf.sprintf
+                       "karda compile: cannot validate %s and %s (%s)"
+                       left_label right_label message)
+              | Ok true ->
+                  Error
+                    (Printf.sprintf
+                       "karda compile: %s aliases %s; source and all five outputs must be distinct"
+                       right_label left_label)
+              | Ok false -> compare tail)
+        in
+        compare rest
+  in
+  pairs paths
+
+let without_compiler_chatter action =
+  flush stderr;
+  let saved_stderr = Unix.dup Unix.stderr in
+  let null_stderr = Unix.openfile Filename.null [ Unix.O_WRONLY ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      flush stderr;
+      Unix.dup2 saved_stderr Unix.stderr;
+      Unix.close saved_stderr;
+      Unix.close null_stderr)
+    (fun () ->
+      Unix.dup2 null_stderr Unix.stderr;
+      action ())
+
+let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
+  let module Pluc = Cabol_backend.Pluc_process in
+  if String.length uplc_text > Pluc.max_input_bytes then
+    Error
+      (Printf.sprintf "pluc flat encode input exceeds %d-byte cap"
+         Pluc.max_input_bytes)
+  else
+    Pluc.with_temp_files ~prefix:"karda_bp_" (fun input _output ->
+        match Pluc.try_write_text input uplc_text with
+        | Error _ as error -> error
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--echo"; "--output-format"; "flat"; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:20.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited 0 when Bytes.length result.stdout > 0 ->
+                    Ok result.stdout
+                | Pluc.Exited 0 ->
+                    Error "pluc flat encode produced empty output"
+                | Pluc.Exited code ->
+                    Error (Printf.sprintf "pluc flat encode exited %d" code)
+                | Pluc.Signaled signal ->
+                    Error
+                      (Printf.sprintf
+                         "pluc flat encode was killed by signal %d" signal))))
 
 let blueprint_json ~title ~source_map_present
     (arts : Backend_artifacts.t) : string option =
@@ -591,14 +677,20 @@ let parse_public_compile_args (args : string list) :
 (** Exact installed family profile: compile, validate five artifacts, then
     publish them as one transaction. Failures exit 2 with empty stdout. *)
 let cmd_compile_public_profile (profile : public_compile_profile) =
+  match reject_public_profile_aliases profile with
+  | Error message ->
+      prerr_endline message;
+      2
+  | Ok () -> (
   match read_file profile.source with
   | Error message ->
       prerr_endline (Printf.sprintf "karda: cannot read %s: %s" profile.source message);
       2
   | Ok source ->
       let outcome =
-        Surface.compile_located ~path:profile.source
-          ~output_file:profile.pretty source
+        without_compiler_chatter (fun () ->
+            Surface.compile_located ~path:profile.source
+              ~output_file:profile.pretty source)
       in
       if Diagnostic.has_error outcome.diagnostics then (
         emit_machine_diagnostic outcome.diagnostics;
@@ -665,7 +757,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                     | Ok () -> 0
                     | Error message ->
                         prerr_endline message;
-                        2))))
+                        2)))))
 
 let cmd_version () =
   print_endline version_string;

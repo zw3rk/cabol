@@ -32,7 +32,7 @@ val path : plan -> string
 val guard_id : plan -> string
 val maximum : plan -> Z.t option
 
-val compile : plan -> (compiled, Typed.error) result
+val compile : ?output_file:string -> plan -> (compiled, Typed.error) result
 val plan : compiled -> plan
 val cps_program : compiled -> Cabol_cps.Cps_ast.program
 val input : compiled -> Cabol_backend.Backend_input.t

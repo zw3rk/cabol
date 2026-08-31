@@ -216,13 +216,14 @@ let outcome_of_fragment_error ~(site : site) (error : F.error) :
           ~primary ~language_id:"karda"
           ~origin:Cabol_backend.Diagnostic.Lowering () ] }
 
-let compile_plan ~path ~name (plan : plan) :
+let compile_plan ~path ?output_file ~name (plan : plan) :
     Cabol_backend.Compile.compile_outcome =
+  let output_file = Option.value output_file ~default:(path ^ ".uplc") in
   match build_fragment plan with
   | Error error ->
       outcome_of_fragment_error ~site:plan.dispatch_site error
   | Ok fragment -> (
-      match F.to_source_map_locs ~output_file:(path ^ ".uplc") fragment with
+      match F.to_source_map_locs ~output_file fragment with
       | Error error ->
           outcome_of_fragment_error ~site:plan.dispatch_site error
       | Ok locs ->

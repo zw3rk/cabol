@@ -198,7 +198,7 @@
  (libraries unix ounit2 yojson cabol.backend)
  (deps
   (package cabol)
-  ../../examples/family/contracts/FC00-always-accept/karda/port.karda)
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

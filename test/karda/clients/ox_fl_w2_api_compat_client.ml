@@ -225,7 +225,10 @@ let (_ :
       (Array_live.plan, Typed.error) result) =
   Array_live.lower_source
 
-let (_ : Array_live.plan -> (Array_live.compiled, Typed.error) result) =
+let (_ :
+      ?output_file:string ->
+      Array_live.plan ->
+      (Array_live.compiled, Typed.error) result) =
   Array_live.compile
 
 let (_ : Array_live.plan -> Cabol_karda.Array_ir.plan) = Array_live.array_plan

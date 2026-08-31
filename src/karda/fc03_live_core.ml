@@ -247,7 +247,10 @@ let build_fragment plan extracted =
                 | Error error -> fragment_error plan error
                 | Ok fragment -> Ok fragment)))
 
-let compile plan =
+let compile ?(output_file : string option) plan =
+  let output_file =
+    Option.value output_file ~default:(plan.path ^ ".uplc")
+  in
   (* Use the retained extraction from {!lower_checked}; never re-extract or
      re-lower. Public adversarial rebuild remains {!Fc03_residual.extract}. *)
   let extracted = plan.extracted in
@@ -262,7 +265,7 @@ let compile plan =
               ~params:[ "ctx" ] ~body:(F.term fragment) ()
           in
           (match
-             F.to_source_map_locs ~output_file:(plan.path ^ ".uplc") fragment
+             F.to_source_map_locs ~output_file fragment
            with
            | Error error -> fragment_error plan error
            | Ok source_map_locs ->

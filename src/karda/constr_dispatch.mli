@@ -62,6 +62,7 @@ val build_fragment : plan -> (F.fragment, F.error) result
 
 val compile_plan :
   path:string ->
+  ?output_file:string ->
   name:string ->
   plan ->
   Cabol_backend.Compile.compile_outcome
