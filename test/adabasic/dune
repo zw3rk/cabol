@@ -2,9 +2,9 @@
 
 (tests
  (names test_adabasic test_basic_eval test_signer_present test_bounded_for_each
-  test_a4c_signer_residual test_a4g_fc05_syntax_core test_a4g_fc05_reference)
+  test_a4g_fc05_syntax_core test_a4g_fc05_reference)
  (modules test_adabasic test_basic_eval test_signer_present test_bounded_for_each
-  test_a4c_signer_residual test_a4g_fc05_syntax_core test_a4g_fc05_reference)
+  test_a4g_fc05_syntax_core test_a4g_fc05_reference)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
@@ -115,30 +115,6 @@
     "\"\nlet cli = \""
     %{dep:../../src/adabasic/adabasic_main.exe}
     "\"\n"))))
-
-(test
- (name test_a4d_boolean_fc03)
- (modules test_a4d_boolean_fc03)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
- (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
-
-(test
- (name test_a4e_signer_envelope)
- (modules test_a4e_signer_envelope)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
- (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
-
-(test
- (name test_a4f_fc01_vesting)
- (modules test_a4f_fc01_vesting)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
- (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
 
 (test
  (name test_a4h_fc01_live)

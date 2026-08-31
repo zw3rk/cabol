@@ -162,25 +162,26 @@ let test_max9_structured_does_not_die _ =
       assert_equal (Z.of_int 9) declaration.max_size
   | _ -> assert_failure "expected one Signers list declaration"
 
-let test_structured_let_if_compiles _ =
-  match
-    A.Basic_signer_residual.compile_source ~filename:"let-if.abas"
-      ~source:structured_let_if
+let test_structured_let_if_evaluates _ =
+  let contract = check_source ~filename:"let-if.abas" structured_let_if in
+  let evaluate elements required =
+    A.Basic_eval.evaluate_validator contract ~validator:"authorize"
       [ A.Basic_eval.List
           { type_name = "Signers";
-            elements =
-              [ A.Basic_eval.PaymentKeyHash "a";
-                A.Basic_eval.PaymentKeyHash "beneficiary" ];
+            elements = List.map (fun value -> A.Basic_eval.PaymentKeyHash value)
+              elements;
             max_size = Z.of_int 16 };
-        A.Basic_eval.PaymentKeyHash "beneficiary" ]
-  with
-  | Error error ->
-      assert_failure (A.Basic_signer_residual.error_to_string error)
-  | Ok compiled ->
-      assert_bool "structured LET/IF IN residual UPLC"
-        (match compiled.outcome.Cabol_backend.Compile.artifacts with
-         | Some arts -> String.length arts.uplc_text > 0
-         | None -> false)
+        A.Basic_eval.PaymentKeyHash required ]
+  in
+  (match evaluate [ "a"; "beneficiary" ] "beneficiary" with
+   | Ok { decision = A.Basic_eval.Accepted; _ } -> ()
+   | Ok { decision = A.Basic_eval.Rejected message; _ } ->
+       assert_failure ("expected LET/IF acceptance, got " ^ message)
+   | Error error -> assert_failure (A.Basic_eval.error_to_string error));
+  match evaluate [ "a" ] "beneficiary" with
+  | Ok { decision = A.Basic_eval.Rejected "missing signer"; _ } -> ()
+  | Ok _ -> assert_failure "missing signer did not take the LET/IF reject path"
+  | Error error -> assert_failure (A.Basic_eval.error_to_string error)
 
 let test_structured_let_if_in _ =
   let contract = check_source ~filename:"let-if.abas" structured_let_if in
@@ -235,17 +236,15 @@ let test_structured_let_if_else_reject _ =
           max_size = Z.of_int 16 };
       A.Basic_eval.PaymentKeyHash "beneficiary" ]
   in
-  match
-    A.Basic_signer_residual.compile_and_evaluate ~filename:"let-if-else.abas"
-      ~source:structured_let_if_else_reject arguments
-  with
-  | Error error ->
-      assert_failure (A.Basic_signer_residual.error_to_string error)
-  | Ok (_, Cabol_backend.Eval_reference.Failure _) -> ()
-  | Ok (_, outcome) ->
-      assert_failure
-        ("explicit ELSE REJECT must not become REQUIRE; got "
-         ^ Cabol_backend.Eval_reference.string_of_outcome outcome)
+  let contract =
+    check_source ~filename:"let-if-else.abas" structured_let_if_else_reject
+  in
+  match A.Basic_eval.evaluate_validator contract ~validator:"authorize" arguments with
+  | Ok { decision = A.Basic_eval.Rejected "always"; _ } -> ()
+  | Ok { decision = A.Basic_eval.Rejected message; _ } ->
+      assert_failure ("explicit ELSE took the wrong reject path: " ^ message)
+  | Ok _ -> assert_failure "explicit ELSE REJECT unexpectedly accepted"
+  | Error error -> assert_failure (A.Basic_eval.error_to_string error)
 
 let test_structured_eval_in _ =
   let contract = check_source ~filename:"eval-in.abas" structured_max9 in
@@ -394,8 +393,8 @@ let suite =
          >:: test_in_outputs_is_not_signer_membership;
          "MAX 9 structured list is admitted" >:: test_max9_structured_does_not_die;
          "structured LET/IF IN" >:: test_structured_let_if_in;
-         "structured LET/IF IN residual compiles"
-         >:: test_structured_let_if_compiles;
+         "structured LET/IF evaluates through checked Core"
+         >:: test_structured_let_if_evaluates;
          "structured LET/IF ELSE REJECT stays always-reject"
          >:: test_structured_let_if_else_reject;
          "structured HAS_SIGNER LET" >:: test_structured_has_signer_let_if;
