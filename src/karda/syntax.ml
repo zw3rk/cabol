@@ -61,6 +61,26 @@ type statement =
   | Require_always_accept of string located
 type program = statement located list
 
+(** Array literals may contain scalar literals and names for scalar bindings.
+    The parser can still reject two visibly different literal kinds, but a
+    name's type is known only after dependency resolution. [Typed] performs
+    the final homogeneous-scalar check. *)
+let array_elements_have_valid_surface_shape values =
+  let rec loop literal_kind = function
+    | [] -> true
+    | { node = Name _; _ } :: rest -> loop literal_kind rest
+    | { node = String_literal _; _ } :: rest -> (
+        match literal_kind with
+        | None | Some `String -> loop (Some `String) rest
+        | Some `Integer -> false)
+    | { node = Integer_literal _; _ } :: rest -> (
+        match literal_kind with
+        | None | Some `Integer -> loop (Some `Integer) rest
+        | Some `String -> false)
+    | _ -> false
+  in
+  loop None values
+
 type parse_error = { span : span; message : string }
 
 let position ~line ~column = { line; column }
@@ -555,20 +575,15 @@ and parse_primary p =
              | None -> parse_fail p "expected `]`"
              | Some close ->
                  let values = List.rev acc in
-                 let tag = function
-                   | { node = String_literal _; _ } -> Some `String
-                   | { node = Integer_literal _; _ } -> Some `Integer
-                   | _ -> None
-                 in
                  (match values with
                   | first_value :: rest ->
-                      (match tag first_value with
-                      | Some first_tag
-                        when List.for_all (fun value -> tag value = Some first_tag) rest ->
+                      (match first_value :: rest with
+                      | values
+                        when array_elements_have_valid_surface_shape values ->
                           Ok (located p (Array_literal values) first close.last)
                       | _ ->
                           parse_fail p
-                            "array literal elements must be homogeneous strings or integers")
+                            "array literal elements must be homogeneous strings, integers, or names bound to those scalar types")
                   | [] -> parse_fail p "array literals must be nonempty"))
         else
           match parse_expr p with
@@ -782,16 +797,9 @@ let rec validate_expr expression =
   | Integer_literal _ -> ()
   | Array_literal [] -> invalid_shape "array literals must be nonempty"
   | Array_literal (first :: rest) ->
-      let tag = function
-        | { node = String_literal _; _ } -> Some `String
-        | { node = Integer_literal _; _ } -> Some `Integer
-        | _ -> None
-      in
-      (match tag first with
-       | Some first_tag
-         when List.for_all (fun value -> tag value = Some first_tag) rest -> ()
-       | _ -> invalid_shape
-                "array literal elements must be homogeneous strings or integers");
+      if not (array_elements_have_valid_surface_shape (first :: rest)) then
+        invalid_shape
+          "array literal elements must be homogeneous strings, integers, or names bound to those scalar types";
       List.iter validate_expr (first :: rest)
   | Name "credential" ->
       invalid_shape "bare `credential` is not representable in ordinary expression context"

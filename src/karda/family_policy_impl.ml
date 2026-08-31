@@ -142,14 +142,19 @@ let string_literals (values : S.expr S.located list) : string list option =
   in
   loop [] values
 
-(** Same-scan: authorized PKH strings with their absolute source spans. *)
-let string_literals_located (values : S.expr S.located list) :
+(** Same-scan: authorized PKH strings with their absolute source spans.
+    An array element may name a scalar binding. Resolve it through the same
+    bounded environment as the surrounding policy, and retain the literal's
+    binding span so diagnostics point at the value that supplied the key. *)
+let string_literals_located env fuel (values : S.expr S.located list) :
     (string * S.span) list option =
   let rec loop acc = function
     | [] -> Some (List.rev acc)
-    | { S.node = S.String_literal value; span } :: rest ->
-        loop ((value, span) :: acc) rest
-    | _ -> None
+    | expression :: rest -> (
+        match resolve_located env fuel expression with
+        | Some (S.String_literal value, span) ->
+            loop ((value, span) :: acc) rest
+        | _ -> None)
   in
   loop [] values
 
@@ -173,7 +178,7 @@ let signer_threshold env fuel left right =
               match (step names, step haystack) with
               | ( Some (S.Array_literal values),
                   Some (S.Projection [ "tx"; "signatories" ]) ) -> (
-                  match string_literals_located values with
+                  match string_literals_located env fuel values with
                   | Some located ->
                       let authorized = List.map fst located in
                       let spans = List.map snd located in
