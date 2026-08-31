@@ -216,14 +216,15 @@ type transaction_entry = {
   mutable had_original : bool;
 }
 
-let publish_text_files_atomically (files : (string * string) list) :
+let publish_text_files_atomically ?(ops = default_ops)
+    (files : (string * string) list) :
     (unit, string) result =
   let destinations = List.map fst files in
   let unique_destinations = List.sort_uniq String.compare destinations in
   if List.length destinations <> List.length unique_destinations then
     Error "pascard publish: duplicate artifact destination"
   else
-    let remove path = try Sys.remove path with Sys_error _ -> () in
+    let remove = ops.remove in
     let cleanup entries =
       List.iter
         (fun entry ->
@@ -237,7 +238,7 @@ let publish_text_files_atomically (files : (string * string) list) :
           if entry.backup_taken then (
             remove entry.destination;
             if entry.had_original then
-              Sys.rename entry.backup entry.destination))
+              ops.rename entry.backup entry.destination))
         entries;
       cleanup entries
     in
@@ -256,7 +257,7 @@ let publish_text_files_atomically (files : (string * string) list) :
     let rec acquire acquired = function
       | [] -> Ok (List.rev acquired)
       | (destination, contents) :: rest ->
-          if Sys.file_exists destination && Sys.is_directory destination then (
+          if ops.file_exists destination && ops.is_directory destination then (
             cleanup acquired;
             Error
               (destination
@@ -268,12 +269,10 @@ let publish_text_files_atomically (files : (string * string) list) :
               else value
             in
             (try
-               let stage =
-                 Filename.temp_file ~temp_dir:directory "pascard-stage-" ""
-               in
+               let stage = ops.unique_path ~dir:directory ~prefix:"pascard-stage" in
                (try
                   let backup =
-                    Filename.temp_file ~temp_dir:directory "pascard-backup-" ""
+                    ops.unique_path ~dir:directory ~prefix:"pascard-backup"
                   in
                   acquire
                     ({ destination;
@@ -302,19 +301,19 @@ let publish_text_files_atomically (files : (string * string) list) :
     | Ok entries -> (
         try
           List.iter
-            (fun entry -> write_text ~path:entry.stage entry.contents)
+            (fun entry -> ops.write_text ~path:entry.stage entry.contents)
             entries;
           protect entries (fun () ->
               List.iter
                 (fun entry ->
-                  entry.had_original <- Sys.file_exists entry.destination;
+                  entry.had_original <- ops.file_exists entry.destination;
                   if entry.had_original then (
                     remove entry.backup;
-                    Sys.rename entry.destination entry.backup);
+                    ops.rename entry.destination entry.backup);
                   entry.backup_taken <- true)
                 entries;
               List.iter
-                (fun entry -> Sys.rename entry.stage entry.destination)
+                (fun entry -> ops.rename entry.stage entry.destination)
                 entries);
           cleanup entries;
           Ok ()
