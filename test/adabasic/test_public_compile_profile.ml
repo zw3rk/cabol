@@ -216,6 +216,39 @@ let assert_no_artifacts output =
   |> List.iter (fun path ->
          assert_bool ("did not publish " ^ path) (not (Sys.file_exists path)))
 
+let string_field label name fields =
+  match List.assoc_opt name fields with
+  | Some (`String value) -> value
+  | _ -> assert_failure (label ^ " needs string field " ^ name)
+
+let assert_coherent_outputs ~source output =
+  List.iter2 assert_nonempty
+    [ "pretty"; "compact"; "map"; "fingerprint"; "blueprint" ]
+    (artifact_paths output);
+  (match Yojson.Safe.from_file output.source_map with
+  | `Assoc fields ->
+      assert_equal ~msg:"source-map output identity" output.pretty
+        (string_field "source map" "file" fields);
+      assert_equal ~msg:"source-map provenance"
+        (Some (`List [ `String source ])) (List.assoc_opt "sources" fields);
+      assert_bool "source-map mappings are nonempty"
+        (string_field "source map" "mappings" fields <> "")
+  | _ -> assert_failure "source-map root must be an object");
+  let fingerprint = String.trim (read output.fingerprint) in
+  assert_bool "fingerprint is nonempty" (fingerprint <> "");
+  match Yojson.Safe.from_file output.blueprint with
+  | `Assoc fields ->
+      assert_equal ~msg:"blueprint fingerprint"
+        (Some (`String fingerprint)) (List.assoc_opt "buildFingerprint" fields);
+      assert_equal ~msg:"blueprint is native and non-stub"
+        (Some (`Bool false)) (List.assoc_opt "adabasicStub" fields);
+      (match List.assoc_opt "validators" fields with
+      | Some (`List [ `Assoc validator ]) ->
+          assert_bool "compiledCode is nonempty"
+            (string_field "validator" "compiledCode" validator <> "")
+      | _ -> assert_failure "blueprint must contain one validator")
+  | _ -> assert_failure "blueprint root must be an object"
+
 let test_exact_installed_profile _ =
   with_temp_dir "positive" (fun root ->
       let output = outputs root in
@@ -223,25 +256,7 @@ let test_exact_installed_profile _ =
       assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
       assert_equal ~msg:"positive stdout" "" result.stdout;
       assert_equal ~msg:"positive stderr" "" result.stderr;
-      List.iter2 assert_nonempty
-        [ "pretty"; "compact"; "map"; "fingerprint"; "blueprint" ]
-        (artifact_paths output);
-      let fingerprint = String.trim (read output.fingerprint) in
-      match Yojson.Safe.from_file output.blueprint with
-      | `Assoc fields ->
-          assert_equal ~msg:"blueprint fingerprint"
-            (Some (`String fingerprint))
-            (List.assoc_opt "buildFingerprint" fields);
-          assert_equal ~msg:"blueprint is native and non-stub"
-            (Some (`Bool false)) (List.assoc_opt "adabasicStub" fields);
-          (match List.assoc_opt "validators" fields with
-          | Some (`List [ `Assoc validator ]) -> (
-              match List.assoc_opt "compiledCode" validator with
-              | Some (`String compiled) ->
-                  assert_bool "compiledCode is nonempty" (compiled <> "")
-              | _ -> assert_failure "blueprint compiledCode is absent")
-          | _ -> assert_failure "blueprint must contain one validator")
-      | _ -> assert_failure "blueprint root must be an object")
+      assert_coherent_outputs ~source output)
 
 let test_all_enrolled_routes_are_silent_successes _ =
   with_temp_dir "routes" (fun root ->
@@ -255,10 +270,7 @@ let test_all_enrolled_routes_are_silent_successes _ =
           assert_equal ~printer:string_of_int ~msg:message 0 result.status;
           assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
           assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
-          List.iter2 assert_nonempty
-            [ cell ^ " pretty"; cell ^ " compact"; cell ^ " map";
-              cell ^ " fingerprint"; cell ^ " blueprint" ]
-            (artifact_paths output))
+          assert_coherent_outputs ~source:route_source output)
         enrolled_sources)
 
 let test_invalid_source_is_closed_and_artifact_free _ =
