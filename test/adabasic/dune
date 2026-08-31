@@ -377,6 +377,15 @@
    (bash
     "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
 
+(rule
+ (target adabasic_critical_fix_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf 'let cli = \"%s\"\\nlet fc05_port = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\" \"$(realpath %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas})\""))))
+
 (test
  (name test_ox_source_truth_p0)
  (modules test_ox_source_truth_p0 ox_source_truth_paths ox_cli_path_source_truth)
@@ -427,6 +436,17 @@
   (setenv ADABASIC_GENERIC_ATOMIC_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+(test
+ (name test_critical_source_truth_fix)
+ (modules test_critical_source_truth_fix adabasic_critical_fix_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
 (test
  (name test_fc0304_exact_bindings)
