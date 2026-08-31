@@ -327,21 +327,6 @@ let ensure_trailing_newline text =
   if text = "" || text.[String.length text - 1] <> '\n' then text ^ "\n"
   else text
 
-(** Residual accept-all routes keep [emit_source_map=false] so FC00 stays
-    byte-identical to [Residual_sc_pred.compile_accept_all]. The public
-    profile still needs a nonempty Source Map v3 destination. *)
-let public_source_map_v3 ~source ~output_file arts =
-  match arts.Backend_artifacts.source_map_v3 with
-  | Some map -> map
-  | None ->
-      Yojson.Safe.to_string
-        (`Assoc
-           [ ("version", `Int 3);
-             ("file", `String (Filename.basename output_file));
-             ("sources", `List [ `String source ]);
-             ("names", `List []);
-             ("mappings", `String "A") ])
-
 let json_escape s =
   let buf = Buffer.create (String.length s + 8) in
   String.iter
@@ -622,15 +607,33 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
               "karda: public compile produced no artifacts without Error diagnostics";
             2
         | Some artifacts -> (
-            match artifacts.uplc_compact_text with
-            | None ->
+            match
+              ( artifacts.uplc_compact_text,
+                artifacts.source_map_v3 )
+            with
+            | None, _ ->
                 prerr_endline "karda: public compile produced no compact UPLC";
                 2
-            | Some compact ->
-                let source_map =
-                  public_source_map_v3 ~source:profile.source
-                    ~output_file:profile.pretty artifacts
-                in
+            | _, None ->
+                prerr_endline "karda: public compile produced no source map";
+                2
+            | Some compact, Some source_map -> (
+                match
+                  Source_map_v3.validate_generated_text
+                    ~empty_policy:Source_map_v3.Require_nonempty
+                    ~generated_text:artifacts.uplc_text source_map
+                with
+                | Error error ->
+                    prerr_endline
+                      (Printf.sprintf
+                         "karda: public compile source map is not owning: %s"
+                         (Source_map_v3.error_to_string error));
+                    2
+                | Ok decoded when decoded.stats.located_segment_count = 0 ->
+                    prerr_endline
+                      "karda: public compile source map has no located segments";
+                    2
+                | Ok _ -> (
                 match
                   blueprint_json
                     ~title:(Filename.basename profile.source)
@@ -659,7 +662,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                     | Ok () -> 0
                     | Error message ->
                         prerr_endline message;
-                        2))
+                        2))))
 
 let cmd_version () =
   print_endline version_string;

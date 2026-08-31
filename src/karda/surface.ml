@@ -1192,6 +1192,75 @@ let compile_datum_deadline_legs_impl ~path ~residual_mode ?(builder_span = None)
   in
   Compile.compile_from_cps config input
 
+(** Compile the enrolled FC00 always-accept policy with a genuine Source Map
+    v3. The residual still purpose-gates Spending (S-02) and otherwise
+    accepts; [emit_source_map=true] plus fragment locs own the map for the
+    public compile profile (FL-W-1-04: no fabricated map facts). *)
+let compile_family_always_accept_impl
+    ?(residual_mode = Backend_artifacts.Residual) ~path
+    ~(accept_span : Syntax.span) () : Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda family always accept: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:(sr_span accept_span) ~message:legacy
+      ~origin:Diagnostic.Lowering ~legacy
+  in
+  let ast_loc (span : Syntax.span) : Cabol_common.Ast.loc =
+    { filename = path;
+      line_start = span.Syntax.start_pos.line;
+      line_end = span.Syntax.end_pos.line;
+      col_start = max 0 (span.Syntax.start_pos.column - 1);
+      col_end = max 0 (span.Syntax.end_pos.column - 1) }
+  in
+  let site name span : Fragment.site =
+    { Fragment.stable_name = name; loc = ast_loc span }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "karda-fc00-accept") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "fc00-accept" accept_span))
+  in
+  let fragment =
+    get
+      (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+         ~context_var:"ctx"
+         ~decoder_use_site:(site "fc00-purpose" accept_span)
+         ~stable_projection_site:None
+         ~reject:"S-02: script purpose is not Spending"
+         ~body:(fun _ -> Ok success))
+  in
+  let locs =
+    get (Fragment.to_source_map_locs ~output_file:(path ^ ".uplc") fragment)
+  in
+  let program =
+    Cps_builder.program ~name:"karda-fc00-accept" ~params:[ "ctx" ]
+      ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Backend_config.default () in
+    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
+      emit_source_map = true;
+      optimization = Cabol_common.Optimization_level.O3;
+      residual_mode = Some residual_mode }
+  in
+  let input : Backend_input.t =
+    { program;
+      source_files = [ { path; content = None } ];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = Some locs }
+  in
+  Compile.compile_from_cps config input
+
+let compile_family_always_accept ?residual_mode ~path ~accept_span () =
+  try compile_family_always_accept_impl ?residual_mode ~path ~accept_span () with
+  | Structured_refuse.Controlled error ->
+      Structured_refuse.raise_invalid_argument error
+
 (** Compile the datum-bound vesting shape: the beneficiary (and, when stated,
     the deadline) are read from the Spending datum at run time, so one
     artifact serves every agreement.
@@ -2040,15 +2109,21 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
          | Some { legs; _ } when legs.Family_policy.always ->
              (* FC00: the enrolled unconditional policy. The recogniser accepts
                 [require_always_accept["..."]] only as the whole program, so
-                this case owns the shape alone. It lowers to the same shared,
-                purpose-gated accept-all residual the other three family
-                languages use: the program reads the ScriptContext, refuses a
-                non-Spending purpose through the S-02 gate at the shared
-                boundary, and imposes no condition of its own. *)
-             Residual_sc_pred.compile_accept_all
+                this case owns the shape alone. Purpose-gated accept-all
+                residual with a genuine Source Map v3 (public profile). *)
+             let accept_span =
+               match program with
+               | { Syntax.node = Syntax.Require_always_accept message; _ } :: []
+                 -> message.span
+               | { Syntax.span; _ } :: _ -> span
+               | [] ->
+                   { Syntax.start_pos = { line = 1; column = 1 };
+                     end_pos = { line = 1; column = 1 } }
+             in
+             compile_family_always_accept ~path
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
-               ()
+               ~accept_span ()
          | Some { legs; _ } when legs.Family_policy.beneficiary ->
              (* Datum-bound vesting: the beneficiary (and deadline, when stated)
                 are read from the datum, not baked into the artifact. The
