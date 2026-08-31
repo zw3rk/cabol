@@ -149,10 +149,16 @@ let public_fc01_stable_sites plan =
       List.map
         (fun (name, span) ->
           (name, public_fc01_span_loc ~path:public_fc01_path span))
-        [ ("projection-fused", projection_span);
-          ("matches", I.span matches); ("selected", I.span selected);
+        [ ("context-decode", projection_span);
+          ("datum",
+           { KS.start_pos = (I.span matches).start_pos;
+             end_pos = (I.span unlocked).end_pos });
+          ("projection-fused", projection_span);
+          ("matches", I.span matches); ("matches-datum", I.span matches);
+          ("selected", I.span selected);
           ("paid-paid_lovelace", sum_span);
           ("paid_enough", I.span paid_enough);
+          ("paid_enough-datum", I.span paid_enough);
           ("outputs-overflow", projection_span);
           ("unlocked", I.span unlocked);
           (* The datum deadline bind: same source span as the leg that reads
@@ -266,6 +272,8 @@ let public_fc05_stable_sites plan =
   List.map
     (fun (name, source_span) -> (name, public_fc05_span_loc source_span))
     ([ ("redeemer-projection-fused", public_fc05_fused_span plan "claim_action" "cancel_action");
+       ("datum",
+        public_fc05_fused_span plan "beneficiary_signed" "unlocked");
        ("claim-finish", span "require");
        ("unlocked", span "unlocked");
        (* The datum deadline bind: same source span as the leg that reads
@@ -276,10 +284,13 @@ let public_fc05_stable_sites plan =
        ("matches", span "matches");
        ("paid-sum-fused", public_fc05_fused_span plan "paid" "paid_lovelace");
        ("paid_enough", span "paid_enough");
+       ("paid_enough-datum", span "paid_enough");
        ("claim-output-overflow", public_fc05_fused_span plan "credentials" "paid_lovelace");
        ("beneficiary_signed", span "beneficiary_signed");
+       ("beneficiary_signed-datum", span "beneficiary_signed");
        ("cancel-finish", span "cancel_selected");
        ("custodian_signed", span "custodian_signed");
+       ("custodian_signed-datum", span "custodian_signed");
        ("claim-action-branch", span "claim_action");
        ("cancel-action-branch", span "cancel_action");
        ("dispatch-fused", public_fc05_fused_span plan "claim_selected" "authorized") ])

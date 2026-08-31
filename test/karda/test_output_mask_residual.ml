@@ -76,6 +76,41 @@ let contains ~needle haystack =
   in
   loop 0
 
+let assert_structural_source_map ~generated_text ~path map =
+  match
+    Cabol_backend.Source_map_v3.validate_generated_text
+      ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+      ~generated_text map
+  with
+  | Error error ->
+      assert_failure
+        ("invalid Source Map v3: "
+         ^ Cabol_backend.Source_map_v3.error_to_string error)
+  | Ok decoded ->
+      assert_bool "source map has decoded segments"
+        (decoded.stats.segment_count > 0);
+      assert_bool "source map has named coordinates"
+        (decoded.named_mappings <> []);
+      assert_bool "every decoded source is the exact Karda input"
+        (List.for_all
+           (fun mapping ->
+             String.equal mapping.Cabol_backend.Source_map_v3.source path)
+           decoded.named_mappings);
+      (match decoded.named_mappings with
+       | first :: _ ->
+           assert_equal ~msg:"first original line is zero-based 1:1" 0
+             first.Cabol_backend.Source_map_v3.original_line;
+           assert_equal ~msg:"first original column is zero-based 1:1" 0
+             first.Cabol_backend.Source_map_v3.original_column
+       | [] -> assert_failure "source map has no named mapping");
+      List.iter
+        (fun mapping ->
+          assert_bool "decoded original line is nonnegative"
+            (mapping.Cabol_backend.Source_map_v3.original_line >= 0);
+          assert_bool "decoded original column is nonnegative"
+            (mapping.Cabol_backend.Source_map_v3.original_column >= 0))
+        decoded.named_mappings
+
 let assert_error code = function
   | Ok _ -> assert_failure ("expected " ^ code)
   | Error error -> assert_equal code error.M.code
@@ -482,12 +517,12 @@ let test_source_map_and_source_content _ =
   match artifacts.source_map_v3 with
   | None -> assert_failure "expected source-map JSON"
   | Some map ->
+      assert_structural_source_map ~generated_text:artifacts.uplc_text ~path map;
       List.iter
         (fun evidence -> assert_bool evidence (contains ~needle:evidence map))
         [ "\"file\": \"examples/karda/k3c-output-mask.karda.uplc\"";
           "\"sources\": [\"examples/karda/k3c-output-mask.karda\"]";
-          "\"names\": [\"PROGRAM\"";
-          "\"mappings\": \"yB,LAAAC" ];
+          "\"names\": [\"PROGRAM\"" ];
       List.iter
         (fun name ->
           assert_bool ("source map leaked binding " ^ name)
