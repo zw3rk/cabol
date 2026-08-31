@@ -97,6 +97,28 @@ let read path = In_channel.with_open_bin path In_channel.input_all
 let write path contents =
   Out_channel.with_open_bin path (fun channel -> output_string channel contents)
 
+let contains ~needle text =
+  let needle_length = String.length needle in
+  let rec loop index =
+    index + needle_length <= String.length text
+    &&
+    (String.sub text index needle_length = needle || loop (index + 1))
+  in
+  needle_length = 0 || loop 0
+
+let replace_once ~needle ~replacement text =
+  let needle_length = String.length needle in
+  let rec find index =
+    if index + needle_length > String.length text then
+      assert_failure ("missing mutation target " ^ needle)
+    else if String.sub text index needle_length = needle then index
+    else find (index + 1)
+  in
+  let index = find 0 in
+  String.sub text 0 index ^ replacement
+  ^ String.sub text (index + needle_length)
+      (String.length text - index - needle_length)
+
 let remove_noerr path = try Sys.remove path with Sys_error _ -> ()
 
 let rec remove_tree path =
@@ -232,7 +254,17 @@ let assert_coherent_outputs ~source output =
       assert_equal ~msg:"source-map provenance"
         (Some (`List [ `String source ])) (List.assoc_opt "sources" fields);
       assert_bool "source-map mappings are nonempty"
-        (string_field "source map" "mappings" fields <> "")
+        (string_field "source map" "mappings" fields <> "");
+      (match
+         Cabol_backend.Source_map_v3_reader.validate_generated_text
+           ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty
+           ~generated_text:(read output.pretty) (read output.source_map)
+       with
+       | Ok _ -> ()
+       | Error error ->
+           assert_failure
+             ("source map does not match exact published UPLC: "
+             ^ Cabol_backend.Source_map_v3_reader.error_to_string error))
   | _ -> assert_failure "source-map root must be an object");
   let fingerprint = String.trim (read output.fingerprint) in
   assert_bool "fingerprint is nonempty" (fingerprint <> "");
@@ -329,6 +361,25 @@ let test_semantic_diagnostic_comes_from_compile_phase _ =
             (Some (`String "ABAS-CHECK")) (List.assoc_opt "code" fields)
       | _ -> assert_failure "semantic diagnostic root must be an object")
 
+let test_lowering_diagnostic_comes_from_lowering_phase _ =
+  with_temp_dir "lowering" (fun root ->
+      let invalid = Filename.concat root "lowering.abas" in
+      write invalid
+        (String.concat "\n"
+           [ "CONTRACT LoweringFailure"; "TARGET Cardano.PlutusV3";
+             "VALIDATOR Port SPENDING"; "REJECT \"closed\"";
+             "END VALIDATOR"; "END CONTRACT"; "" ]);
+      let output = outputs root in
+      let result = run_compile ~source:invalid output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal ~msg:"lowering stdout" "" result.stdout;
+      assert_no_artifacts output;
+      match Yojson.Safe.from_string result.stderr with
+      | `Assoc fields ->
+          assert_equal ~msg:"lowering-owned diagnostic"
+            (Some (`String "ABAS-LOWER")) (List.assoc_opt "code" fields)
+      | _ -> assert_failure "lowering diagnostic root must be an object")
+
 let test_source_output_aliases_preserve_source _ =
   with_temp_dir "source-aliases" (fun root ->
       named_artifact_paths (outputs root)
@@ -349,6 +400,56 @@ let test_source_output_aliases_preserve_source _ =
              |> List.filter (fun path -> not (String.equal path local_source))
              |> List.iter (fun path ->
                     assert_bool (name ^ " alias did not publish " ^ path)
+                      (not (Sys.file_exists path)));
+             assert_no_publication_residue case_root))
+
+let test_normalized_source_output_aliases_preserve_source _ =
+  with_temp_dir "normalized-source-aliases" (fun root ->
+      named_artifact_paths (outputs root)
+      |> List.iteri (fun index (name, _path) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let local_source = Filename.concat case_root "input.abas" in
+             let original = read source in
+             write local_source original;
+             let normalized_alias = Filename.concat case_root "./input.abas" in
+             let output =
+               with_artifact_path (outputs case_root) name normalized_alias
+             in
+             let result = run_compile ~source:local_source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(name ^ " normalized source alias: " ^ result.stderr) 2
+               result.status;
+             assert_equal original (read local_source);
+             named_artifact_paths output
+             |> List.filter (fun (label, _path) -> not (String.equal label name))
+             |> List.iter (fun (_label, path) ->
+                    assert_bool ("normalized alias did not publish " ^ path)
+                      (not (Sys.file_exists path)));
+             assert_no_publication_residue case_root))
+
+let test_inode_source_output_aliases_preserve_source _ =
+  with_temp_dir "inode-source-aliases" (fun root ->
+      named_artifact_paths (outputs root)
+      |> List.iteri (fun index (name, _path) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let local_source = Filename.concat case_root "input.abas" in
+             let inode_alias = Filename.concat case_root "source-hardlink" in
+             let original = read source in
+             write local_source original;
+             Unix.link local_source inode_alias;
+             let output = with_artifact_path (outputs case_root) name inode_alias in
+             let result = run_compile ~source:local_source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(name ^ " inode source alias: " ^ result.stderr) 2
+               result.status;
+             assert_equal original (read local_source);
+             assert_equal original (read inode_alias);
+             named_artifact_paths output
+             |> List.filter (fun (label, _path) -> not (String.equal label name))
+             |> List.iter (fun (_label, path) ->
+                    assert_bool ("inode alias did not publish " ^ path)
                       (not (Sys.file_exists path)));
              assert_no_publication_residue case_root))
 
@@ -378,6 +479,58 @@ let test_pairwise_output_aliases_publish_nothing _ =
              assert_no_artifacts output;
              assert_no_publication_residue case_root))
 
+let test_normalized_pairwise_output_aliases_publish_nothing _ =
+  with_temp_dir "normalized-output-aliases" (fun root ->
+      let names = named_artifact_paths (outputs root) |> List.map fst in
+      unordered_pairs names
+      |> List.iteri (fun index (first, second) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let shared = Filename.concat case_root "shared-output" in
+             let normalized = Filename.concat case_root "./shared-output" in
+             let output =
+               outputs case_root |> fun value ->
+               with_artifact_path value first shared |> fun value ->
+               with_artifact_path value second normalized
+             in
+             let result = run_compile ~source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(first ^ "/" ^ second ^ ": " ^ result.stderr) 2
+               result.status;
+             assert_no_artifacts output;
+             assert_no_publication_residue case_root))
+
+let test_inode_pairwise_output_aliases_preserve_sentinel _ =
+  with_temp_dir "inode-output-aliases" (fun root ->
+      let names = named_artifact_paths (outputs root) |> List.map fst in
+      unordered_pairs names
+      |> List.iteri (fun index (first, second) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let first_path = Filename.concat case_root "first-hardlink" in
+             let second_path = Filename.concat case_root "second-hardlink" in
+             let sentinel = "existing-output\n" in
+             write first_path sentinel;
+             Unix.link first_path second_path;
+             let output =
+               outputs case_root |> fun value ->
+               with_artifact_path value first first_path |> fun value ->
+               with_artifact_path value second second_path
+             in
+             let result = run_compile ~source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(first ^ "/" ^ second ^ ": " ^ result.stderr) 2
+               result.status;
+             assert_equal sentinel (read first_path);
+             assert_equal sentinel (read second_path);
+             named_artifact_paths output
+             |> List.filter (fun (label, _path) ->
+                    not (String.equal label first || String.equal label second))
+             |> List.iter (fun (_label, path) ->
+                    assert_bool ("inode pair did not publish " ^ path)
+                      (not (Sys.file_exists path)));
+             assert_no_publication_residue case_root))
+
 let environment_with_path path =
   Unix.environment () |> Array.to_list
   |> List.filter (fun entry -> not (String.starts_with ~prefix:"PATH=" entry))
@@ -403,10 +556,88 @@ let test_blueprint_pluc_output_is_contained _ =
       assert_equal ~msg:"contained pluc stdout" "" result.stdout;
       assert_bool "contained pluc diagnostic stays bounded"
         (String.length result.stderr < 4096);
+      assert_bool "contained pluc failure names the tool phase"
+        (contains ~needle:"blueprint tool phase" result.stderr);
+      assert_bool "contained pluc failure retains the output-limit cause"
+        (contains ~needle:"output limit" result.stderr);
       assert_equal ~msg:"contained pluc preserves source" original
         (read local_source);
       assert_no_artifacts output;
       assert_no_publication_residue root)
+
+let test_blueprint_pluc_exit_retains_tool_cause _ =
+  with_temp_dir "failed-pluc" (fun root ->
+      let bin = Filename.concat root "bin" in
+      Unix.mkdir bin 0o700;
+      let fake_pluc = Filename.concat bin "pluc" in
+      write fake_pluc "#!/bin/sh\nexit 7\n";
+      Unix.chmod fake_pluc 0o700;
+      let local_source = Filename.concat root "input.abas" in
+      write local_source (read source);
+      let output = outputs root in
+      let result =
+        run_compile ~environment:(environment_with_path bin)
+          ~source:local_source output
+      in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal ~msg:"failed pluc stdout" "" result.stdout;
+      assert_bool "failed pluc names the tool phase"
+        (contains ~needle:"blueprint tool phase" result.stderr);
+      assert_bool "failed pluc retains its exit status"
+        (contains ~needle:"exited 7" result.stderr);
+      assert_no_artifacts output;
+      assert_no_publication_residue root)
+
+let route_source route =
+  match List.assoc_opt route enrolled_sources with
+  | Some path -> path
+  | None -> assert_failure ("production census has no route " ^ route)
+
+let compile_text root leaf text =
+  let case_root = Filename.concat root leaf in
+  Unix.mkdir case_root 0o700;
+  let source_path = Filename.concat case_root (leaf ^ ".abas") in
+  write source_path text;
+  let output = outputs case_root in
+  let result = run_compile ~source:source_path output in
+  assert_equal ~printer:string_of_int ~msg:(leaf ^ ": " ^ result.stderr) 0
+    result.status;
+  assert_equal ~msg:(leaf ^ " stdout") "" result.stdout;
+  assert_equal ~msg:(leaf ^ " stderr") "" result.stderr;
+  assert_coherent_outputs ~source:source_path output;
+  output
+
+let test_source_mutation_changes_public_artifact _ =
+  with_temp_dir "mutation" (fun root ->
+      let original = read (route_source "FC01/claim") in
+      let mutated =
+        replace_once ~needle:"HAS_SIGNER ben" ~replacement:"HAS_SIGNER cust"
+          original
+      in
+      let baseline = compile_text root "baseline" original
+      and changed = compile_text root "changed" mutated in
+      assert_bool "semantic source mutation changes pretty UPLC"
+        (read baseline.pretty <> read changed.pretty);
+      assert_bool "semantic source mutation changes fingerprint"
+        (read baseline.fingerprint <> read changed.fingerprint))
+
+let test_filename_and_comment_invariance _ =
+  with_temp_dir "invariance" (fun root ->
+      let original = read source in
+      let first = compile_text root "first-name" original
+      and second = compile_text root "second-name" original
+      and commented =
+        compile_text root "commented" ("REM harmless public comment\n" ^ original)
+      in
+      List.iter
+        (fun candidate ->
+          assert_equal ~msg:"invariant pretty UPLC" (read first.pretty)
+            (read candidate.pretty);
+          assert_equal ~msg:"invariant compact UPLC" (read first.compact)
+            (read candidate.compact);
+          assert_equal ~msg:"invariant fingerprint" (read first.fingerprint)
+            (read candidate.fingerprint))
+        [ second; commented ])
 
 let test_preflight_preserves_existing_artifacts _ =
   with_temp_dir "atomic" (fun root ->
@@ -439,12 +670,28 @@ let suite =
          >:: test_invalid_source_is_closed_and_artifact_free;
          "semantic diagnostic comes from compile phase"
          >:: test_semantic_diagnostic_comes_from_compile_phase;
+         "lowering diagnostic comes from lowering phase"
+         >:: test_lowering_diagnostic_comes_from_lowering_phase;
          "all source-output aliases preserve source"
          >:: test_source_output_aliases_preserve_source;
+         "normalized source-output aliases preserve source"
+         >:: test_normalized_source_output_aliases_preserve_source;
+         "inode source-output aliases preserve source"
+         >:: test_inode_source_output_aliases_preserve_source;
          "all pairwise output aliases publish nothing"
          >:: test_pairwise_output_aliases_publish_nothing;
+         "normalized pairwise output aliases publish nothing"
+         >:: test_normalized_pairwise_output_aliases_publish_nothing;
+         "inode pairwise output aliases preserve sentinels"
+         >:: test_inode_pairwise_output_aliases_preserve_sentinel;
          "blueprint pluc output is contained"
          >:: test_blueprint_pluc_output_is_contained;
+         "blueprint pluc exit retains tool cause"
+         >:: test_blueprint_pluc_exit_retains_tool_cause;
+         "source mutation changes the public artifact"
+         >:: test_source_mutation_changes_public_artifact;
+         "filename and comment changes preserve the public artifact"
+         >:: test_filename_and_comment_invariance;
          "publication preflight preserves existing artifacts"
          >:: test_preflight_preserves_existing_artifacts;
        ]
