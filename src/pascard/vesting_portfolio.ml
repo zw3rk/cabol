@@ -188,7 +188,8 @@ let plan_label = function
       let operand = function
         | Lower.Op_none -> "None"
         | Lower.Op_redeemer -> "redeemer"
-        | Lower.Op_datum (field, index) ->
+        | Lower.Op_datum (field, index)
+        | Lower.Op_datum_subrange (field, index, _) ->
             Printf.sprintf "datum(%s,%d)" field index
       in
       Printf.sprintf

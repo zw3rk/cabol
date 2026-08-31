@@ -128,7 +128,7 @@ let hand_contract ?(types = []) ?(functions = []) parameters body =
     type_declarations = types;
     functions;
     validators =
-      [ { name = "V"; purpose = Basic_core.Spending; parameters; body; span } ];
+      [ { name = "V"; purpose = Basic_core.Spending; parameters; context = None; body; span } ];
     span }
 
 let test_dim_assignment_and_immutable_fail_closed _ =
@@ -186,6 +186,28 @@ let test_dim_assignment_and_immutable_fail_closed _ =
   in
   assert_error_code Basic_eval.malformed_core
     (Basic_eval.evaluate_validator immutable ~validator:"v" [])
+
+let test_boolean_short_circuit_skips_unassigned_dim _ =
+  let rhs = binding "rhs" Basic_core.Boolean Basic_core.Dim in
+  let rhs_name = expr Basic_core.Boolean (Basic_core.Name rhs) in
+  let evaluate operator left =
+    let condition =
+      expr Basic_core.Boolean
+        (Basic_core.Binary
+           (operator, expr Basic_core.Boolean (Basic_core.Bool left), rhs_name))
+    in
+    Basic_eval.evaluate_validator
+      (hand_contract []
+         [ statement 0 (Basic_core.Declare rhs);
+           statement 1 (Basic_core.Require condition);
+           statement 2 Basic_core.Accept ])
+      ~validator:"v" []
+  in
+  assert_rejected Basic_eval.require_failed_message
+    (evaluate Basic_core.And false);
+  assert_error_code Basic_eval.unassigned_dim (evaluate Basic_core.And true);
+  assert_accepted (evaluate Basic_core.Or true);
+  assert_error_code Basic_eval.unassigned_dim (evaluate Basic_core.Or false)
 
 let test_if_select_nominal_and_branch_scope _ =
   let enum =
@@ -693,6 +715,8 @@ let suite =
          "arithmetic and division" >:: test_arithmetic_and_division_error;
          "DIM assignment and immutable bindings"
          >:: test_dim_assignment_and_immutable_fail_closed;
+         "Boolean short-circuit skips unassigned DIM"
+         >:: test_boolean_short_circuit_skips_unassigned_dim;
          "IF SELECT and nominal enums" >:: test_if_select_nominal_and_branch_scope;
          "record and bounded list injection"
          >:: test_record_and_bounded_list_injection;

@@ -18,9 +18,9 @@ validity lower >= deadline, and summed lovelace paid to beneficiary >= minimum.
 Cancel requires only custodian signed.
 
 FC06 redeemer ABI: `Constr 0 [preimage bytes]` Claim, `Constr 1 []` Refund.
-Datum: `Constr 0 [buyer bytes, seller bytes, hashlock bytes, deadline int]`.
+Datum: `Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int]`.
 Claim requires `sha2_256(preimage) = hashlock` and buyer signed. Refund requires
-validity lower >= deadline and seller signed. Unknown tags, wrong arities,
+validity lower > deadline and seller signed. Unknown tags, wrong arities,
 malformed datum, wrong purpose, and malformed ScriptContext reject. Each branch
 must ignore fields that belong only to the other branch.
 

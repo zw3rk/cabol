@@ -1,6 +1,7 @@
 # shared_signer.pascard — cross-language shared example.
 program SharedSigner;
 params Context
+const ben: PaymentKeyHash = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3";
 begin
   require Context.Tx.SignedBy(ben);
   accept

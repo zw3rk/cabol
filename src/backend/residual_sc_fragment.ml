@@ -64,6 +64,10 @@ type spending_guard = {
   guard_site : site;
   guard_reject : string;
   guard_purpose : guard_purpose;
+  (** [true] only for an explicit [declare_purpose]. Other entry points have
+      their own generated business-leg names and keep their frozen mapping
+      inventory unchanged. *)
+  map_generated_names : bool;
 }
 
 type fragment = {
@@ -90,13 +94,27 @@ type constr_branch = {
 
 type decoded_context = {
   owner : unit ref;
+  purpose : guard_purpose;
   scope : scope;
   context_var : string;
   projection_site : site option;
+  raw_context_fields : string;
   raw_redeemer : string;
   raw_outputs : string;
   raw_valid_range : string;
   raw_signatories : string;
+}
+
+(** A Spending datum whose Maybe envelope, constructor tag, and complete field
+    list have been validated inside one [decoded_context].  The raw field list
+    is private so a caller can only consume it through the checked projection
+    API below. *)
+type decoded_datum = {
+  owner : unit ref;
+  scope : scope;
+  context_var : string;
+  raw_fields : string;
+  constr_arity : int;
 }
 
 let ( let* ) = Result.bind
@@ -754,6 +772,114 @@ type signer_present_core_names = {
   signer_list : string;
 }
 
+let signer_present_names b site =
+  let* signer_null_k = fresh b ~role:"signer_null_k" ~index:0 site in
+  let* signer_is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
+  let* signer_head_k = fresh b ~role:"signer_head_k" ~index:0 site in
+  let* signer_head = fresh b ~role:"signer_head" ~index:0 site in
+  let* signer_bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
+  let* signer_head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
+  let* signer_eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
+  let* signer_equal = fresh b ~role:"signer_equal" ~index:0 site in
+  let* signer_tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
+  let* signer_tail = fresh b ~role:"signer_tail" ~index:0 site in
+  let* signer_self = fresh b ~role:"signer_self" ~index:0 site in
+  let* signer_xs = fresh b ~role:"signer_xs" ~index:0 site in
+  let* signer_loop = fresh b ~role:"signer_loop" ~index:0 site in
+  let* signer_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
+  let* signer_list = fresh b ~role:"signer_list" ~index:0 site in
+  Ok
+    { signer_null_k; signer_is_nil; signer_head_k; signer_head;
+      signer_bytes_k; signer_head_bytes; signer_eq_k; signer_equal;
+      signer_tail_k; signer_tail; signer_self; signer_xs; signer_loop;
+      signer_list_k; signer_list }
+
+type signer_cardinality_names = {
+  signer_bound_null_k : string;
+  signer_bound_is_nil : string;
+  signer_bound_tail_k : string;
+  signer_bound_tail : string;
+  signer_bound_self : string;
+  signer_bound_xs : string;
+  signer_bound_loop : string;
+  signer_bound_list_k : string;
+  signer_bound_list : string;
+  signer_bound_counter : remaining_counter_names;
+}
+
+let signer_cardinality_names b membership_site overflow_site =
+  let* signer_bound_null_k =
+    fresh b ~role:"signer_bound_null_k" ~index:0 membership_site
+  in
+  let* signer_bound_is_nil =
+    fresh b ~role:"signer_bound_is_nil" ~index:0 membership_site
+  in
+  let* signer_bound_tail_k =
+    fresh b ~role:"signer_bound_tail_k" ~index:0 membership_site
+  in
+  let* signer_bound_tail =
+    fresh b ~role:"signer_bound_tail" ~index:0 membership_site
+  in
+  let* signer_bound_self =
+    fresh b ~role:"signer_bound_self" ~index:0 membership_site
+  in
+  let* signer_bound_xs =
+    fresh b ~role:"signer_bound_xs" ~index:0 membership_site
+  in
+  let* signer_bound_loop =
+    fresh b ~role:"signer_bound_loop" ~index:0 membership_site
+  in
+  let* signer_bound_list_k =
+    fresh b ~role:"signer_bound_list_k" ~index:0 membership_site
+  in
+  let* signer_bound_list =
+    fresh b ~role:"signer_bound_list" ~index:0 membership_site
+  in
+  let* remaining = fresh b ~role:"signer_remaining" ~index:0 membership_site in
+  let* remaining2 =
+    fresh b ~role:"signer_remaining2" ~index:0 membership_site
+  in
+  let* decrement_k =
+    fresh b ~role:"signer_decrement_k" ~index:0 membership_site
+  in
+  let* bound_k =
+    fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
+  in
+  let* over_bound =
+    fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+  in
+  Ok
+    { signer_bound_null_k; signer_bound_is_nil; signer_bound_tail_k;
+      signer_bound_tail; signer_bound_self; signer_bound_xs;
+      signer_bound_loop; signer_bound_list_k; signer_bound_list;
+      signer_bound_counter =
+        { remaining; remaining2; decrement_k; bound_k; over_bound } }
+
+let signer_cardinality_guard ~sp ~overflow_sp ~overflow_reject
+    ~signatories_data ~on_valid ~bound (names : signer_cardinality_names) =
+  let counter = Some names.signer_bound_counter in
+  let advance =
+    list_walk_advance ~sp ~self:names.signer_bound_self
+      ~xs:names.signer_bound_xs ~tail_k:names.signer_bound_tail_k
+      ~tail:names.signer_bound_tail ~next_args:[] counter
+  in
+  let walk =
+    list_walk_null ~sp ~xs:names.signer_bound_xs
+      ~null_k:names.signer_bound_null_k ~is_nil:names.signer_bound_is_nil
+      ~on_null:on_valid ~on_element:advance
+      ~reject_term:(Cps_builder.error overflow_sp overflow_reject) counter
+  in
+  Cps_builder.letcont sp names.signer_bound_list_k
+    [ names.signer_bound_list ]
+    (Cps_builder.let_ sp names.signer_bound_loop
+       (fix_list_walk ~self:names.signer_bound_self
+          ~xs:names.signer_bound_xs
+          ~remaining:names.signer_bound_counter.remaining walk)
+       (start_list_walk ~sp ~loop:names.signer_bound_loop
+          ~xs_term:(v sp names.signer_bound_list) [] bound))
+    (Cps_builder.prim sp C.PUnListData [ v sp signatories_data ]
+       names.signer_bound_list_k)
+
 (* First-match membership: null → reject; head equals pkh → success; else
    self (tail). Same shape as [Residual_sc_pred.signer_member_core]. *)
 let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
@@ -801,41 +927,35 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
-  let* null_k = fresh b ~role:"signer_null_k" ~index:0 site in
-  let* is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
-  let* head_k = fresh b ~role:"signer_head_k" ~index:0 site in
-  let* head = fresh b ~role:"signer_head" ~index:0 site in
-  let* bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
-  let* head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
-  let* eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
-  let* equal = fresh b ~role:"signer_equal" ~index:0 site in
-  let* tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
-  let* tail = fresh b ~role:"signer_tail" ~index:0 site in
-  let* self = fresh b ~role:"signer_self" ~index:0 site in
-  let* xs = fresh b ~role:"signer_xs" ~index:0 site in
-  let* loop = fresh b ~role:"signer_loop" ~index:0 site in
+  (* Preserve the original public evidence order: walk binders, retained
+     TxInfo field, then decoded-list binders.  [to_source_map_locs] exposes
+     this order, so moving the field allocation ahead of the walk would be an
+     installed metadata change even though the generated binder strings and
+     CPS behavior stayed equal. *)
+  let* signer_null_k = fresh b ~role:"signer_null_k" ~index:0 site in
+  let* signer_is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
+  let* signer_head_k = fresh b ~role:"signer_head_k" ~index:0 site in
+  let* signer_head = fresh b ~role:"signer_head" ~index:0 site in
+  let* signer_bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
+  let* signer_head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
+  let* signer_eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
+  let* signer_equal = fresh b ~role:"signer_equal" ~index:0 site in
+  let* signer_tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
+  let* signer_tail = fresh b ~role:"signer_tail" ~index:0 site in
+  let* signer_self = fresh b ~role:"signer_self" ~index:0 site in
+  let* signer_xs = fresh b ~role:"signer_xs" ~index:0 site in
+  let* signer_loop = fresh b ~role:"signer_loop" ~index:0 site in
   let* sig_data_k = fresh b ~role:"signer_data_k" ~index:0 site in
   let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
-  let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
-  let* sig_list = fresh b ~role:"signer_list" ~index:0 site in
-  let* cn = context_names b site in
+  let* signer_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
+  let* signer_list = fresh b ~role:"signer_list" ~index:0 site in
   let names =
-    { signer_null_k = null_k;
-      signer_is_nil = is_nil;
-      signer_head_k = head_k;
-      signer_head = head;
-      signer_bytes_k = bytes_k;
-      signer_head_bytes = head_bytes;
-      signer_eq_k = eq_k;
-      signer_equal = equal;
-      signer_tail_k = tail_k;
-      signer_tail = tail;
-      signer_self = self;
-      signer_xs = xs;
-      signer_loop = loop;
-      signer_list_k = sig_list_k;
-      signer_list = sig_list }
+    { signer_null_k; signer_is_nil; signer_head_k; signer_head;
+      signer_bytes_k; signer_head_bytes; signer_eq_k; signer_equal;
+      signer_tail_k; signer_tail; signer_self; signer_xs; signer_loop;
+      signer_list_k; signer_list }
   in
+  let* cn = context_names b site in
   let core =
     signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
       ~signatories_data:sig_data names
@@ -854,7 +974,56 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
+
+let signer_present_bound_with_max_gen ~max_signatories
+    ~(overflow_site : site) ~overflow_reject ~scope ~context_var ~pkh_term
+    ~(site : site) ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_message "overflow" overflow_reject in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
+      ~label:"max_signatories" ~minimum:0 (Some max_signatories)
+  in
+  let* () = validate_site overflow_site in
+  let builder_sites : site list =
+    if String.equal overflow_site.stable_name site.stable_name then [ site ]
+    else [ site; overflow_site ]
+  in
+  let* b = builder ~scope ~context_var ~success builder_sites in
+  let sp = span site in
+  let overflow_sp = span overflow_site in
+  let* sig_data_k = fresh b ~role:"signer_data_k" ~index:0 site in
+  let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
+  let* membership_names = signer_present_names b site in
+  let* cardinality_names = signer_cardinality_names b site overflow_site in
+  let membership =
+    signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
+      ~signatories_data:sig_data membership_names
+  in
+  let cardinality =
+    signer_cardinality_guard ~sp ~overflow_sp ~overflow_reject
+      ~signatories_data:sig_data ~on_valid:membership ~bound
+      cardinality_names
+  in
+  let* cn = context_names b site in
+  let txinfo_validation ~from_var ~body =
+    validate_exact_list_with_field b site ~from_var
+      ~expected:(P.TxInfo.treasury_donation + 1)
+      ~field_index:P.TxInfo.signatories ~field_k:sig_data_k
+      ~field_var:sig_data ~reject ~body
+  in
+  let* body =
+    wrap_context b site cn ~reject
+      ~txinfo_validation:(Some txinfo_validation) ~body:cardinality
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 type dispatch_redeemer_int_core_names = {
   redeemer_int_k : string;
@@ -930,8 +1099,15 @@ let signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject ~success =
   signer_present_gen ~scope ~context_var
     ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~success
 
-let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
-    ~context ~pkh ~site ~reject ~success () =
+let signer_present_bound_with_max ~max_signatories ~overflow_site
+    ~overflow_reject ~scope ~context_var ~pkh_var ~site ~reject ~success =
+  let* () = validate_context pkh_var in
+  signer_present_bound_with_max_gen ~max_signatories ~overflow_site
+    ~overflow_reject ~scope ~context_var
+    ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~success
+
+let signer_present_in_context_gen ?max_signatories ?overflow_site
+    ?overflow_reject ~context ~pkh_term ~site ~reject ~success () =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
@@ -946,7 +1122,9 @@ let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
   let* () =
     match bound with
     | Walk_unbounded -> Ok ()
-    | Walk_at_most _ -> validate_message "overflow" overflow_reject
+    | Walk_at_most _ ->
+        let* () = validate_site overflow_site in
+        validate_message "overflow" overflow_reject
   in
   let builder_sites =
     match bound with
@@ -958,76 +1136,40 @@ let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
   in
   let* b = in_context_builder context ~success builder_sites in
   let sp = span membership_site in
-  let* null_k = fresh b ~role:"signer_null_k" ~index:0 membership_site in
-  let* is_nil = fresh b ~role:"signer_is_nil" ~index:0 membership_site in
-  let* head_k = fresh b ~role:"signer_head_k" ~index:0 membership_site in
-  let* head = fresh b ~role:"signer_head" ~index:0 membership_site in
-  let* bytes_k = fresh b ~role:"signer_unb_k" ~index:0 membership_site in
-  let* head_bytes = fresh b ~role:"signer_bytes" ~index:0 membership_site in
-  let* eq_k = fresh b ~role:"signer_equals_k" ~index:0 membership_site in
-  let* equal = fresh b ~role:"signer_equal" ~index:0 membership_site in
-  let* tail_k = fresh b ~role:"signer_tail_k" ~index:0 membership_site in
-  let* tail = fresh b ~role:"signer_tail" ~index:0 membership_site in
-  let* self = fresh b ~role:"signer_self" ~index:0 membership_site in
-  let* xs = fresh b ~role:"signer_xs" ~index:0 membership_site in
-  let* loop = fresh b ~role:"signer_loop" ~index:0 membership_site in
-  let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 membership_site in
-  let* sig_list = fresh b ~role:"signer_list" ~index:0 membership_site in
-  let* counter =
+  let* membership_names = signer_present_names b membership_site in
+  let* cardinality_names =
     match bound with
     | Walk_unbounded -> Ok None
     | Walk_at_most _ ->
-        let* remaining =
-          fresh b ~role:"signer_remaining" ~index:0 membership_site
-        in
-        let* remaining2 =
-          fresh b ~role:"signer_remaining2" ~index:0 membership_site
-        in
-        let* decrement_k =
-          fresh b ~role:"signer_decrement_k" ~index:0 membership_site
-        in
-        let* bound_k =
-          fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
-        in
-        let* over_bound =
-          fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
-        in
-        Ok
-          (Some
-             { remaining; remaining2; decrement_k; bound_k; over_bound })
+        let* names = signer_cardinality_names b membership_site overflow_site in
+        Ok (Some names)
   in
-  let pkh_term = bytes sp pkh in
-  let reject_term = Cps_builder.error sp reject in
-  let overflow_term = Cps_builder.error (span overflow_site) overflow_reject in
-  let miss =
-    list_walk_advance ~sp ~self ~xs ~tail_k ~tail ~next_args:[] counter
-  in
-  let inspect =
-    Cps_builder.letcont sp head_k [ head ]
-      (Cps_builder.letcont sp bytes_k [ head_bytes ]
-         (Cps_builder.letcont sp eq_k [ equal ]
-            (Cps_builder.if_ sp (v sp equal) success.body miss)
-            (Cps_builder.prim sp C.PEqualsByteString
-               [ pkh_term; v sp head_bytes ] eq_k))
-         (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
-      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
-  in
-  let walk =
-    list_walk_null ~sp ~xs ~null_k ~is_nil ~on_null:reject_term
-      ~on_element:inspect ~reject_term:overflow_term counter
-  in
-  let remaining_name =
-    match counter with None -> None | Some r -> Some r.remaining
+  let membership =
+    signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
+      ~signatories_data:context.raw_signatories membership_names
   in
   let body =
-    Cps_builder.letcont sp sig_list_k [ sig_list ]
-      (Cps_builder.let_ sp loop
-         (fix_list_walk ~self ~xs ?remaining:remaining_name walk)
-         (start_list_walk ~sp ~loop ~xs_term:(v sp sig_list) [] bound))
-      (Cps_builder.prim sp C.PUnListData
-         [ v sp context.raw_signatories ] sig_list_k)
+    match cardinality_names with
+    | None -> membership
+    | Some names ->
+        signer_cardinality_guard ~sp ~overflow_sp:(span overflow_site)
+          ~overflow_reject ~signatories_data:context.raw_signatories
+          ~on_valid:membership ~bound names
   in
   Ok (finish ~owner:(Some context.owner) b body)
+
+let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
+    ~context ~pkh ~site ~reject ~success () =
+  signer_present_in_context_gen ?max_signatories ?overflow_site
+    ?overflow_reject ~context ~pkh_term:(fun sp -> bytes sp pkh) ~site
+    ~reject ~success ()
+
+let signer_present_bound_in_context ?max_signatories ?overflow_site
+    ?overflow_reject ~context ~pkh_var ~site ~reject ~success () =
+  let* () = validate_context pkh_var in
+  signer_present_in_context_gen ?max_signatories ?overflow_site
+    ?overflow_reject ~context ~pkh_term:(fun sp -> v sp pkh_var) ~site
+    ~reject ~success ()
 
 let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
     ~(first_branch : fragment) ~second_tag ~second_branch_site
@@ -1178,7 +1320,9 @@ let with_decoded_context ~purpose ~scope ~context_var
   let* signatories = fresh b ~role:"signatories" ~index:0 site in
   let owner = ref () in
   let context =
-    { owner; scope; context_var; projection_site = stable_projection_site;
+    { owner; purpose; scope; context_var;
+      projection_site = stable_projection_site;
+      raw_context_fields = sc_fields;
       raw_redeemer = redeemer; raw_outputs = outputs;
       raw_valid_range = valid_range; raw_signatories = signatories }
   in
@@ -1287,7 +1431,8 @@ let with_decoded_context ~purpose ~scope ~context_var
               Some { guard_context_var = context_var;
                      guard_site = decoder_use_site;
                      guard_reject = reject;
-                     guard_purpose = purpose };
+                     guard_purpose = purpose;
+                     map_generated_names = false };
             decoded_context = Some context_var }
 
 (** Dispatch a constructor-valued redeemer after the shared outer decoder has
@@ -1517,7 +1662,8 @@ let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_minting })
+           guard_reject = reject; guard_purpose = Guard_minting;
+           map_generated_names = false })
 
 (** W10-D003 / FC04 mint leg: accept iff, under this script's own
     CurrencySymbol, the transaction mints exactly one TokenName at quantity
@@ -1741,7 +1887,8 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_minting })
+           guard_reject = reject; guard_purpose = Guard_minting;
+           map_generated_names = false })
 
 (** W10-D003 / FC04 authority leg: accept iff the frozen authority reference is
     among [TxInfo.inputs] exactly once.
@@ -1930,7 +2077,8 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_minting })
+           guard_reject = reject; guard_purpose = Guard_minting;
+           map_generated_names = false })
 
 (** W10-D001 / FC02: accept iff the ScriptContext redeemer is exactly
     [message].
@@ -1985,7 +2133,8 @@ let redeemer_message_is ~scope ~context_var ~message ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 (** W10-D004 / FC06: accept iff [sha256(redeemer)] equals [digest].
 
@@ -2047,7 +2196,8 @@ let redeemer_hash_is ~scope ~context_var ~digest ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 (* Emit [count] PTailList steps from [from_var], binding the final list to
    [var] via [k], then continue with [body]. *)
 let tails_to sp ~from_var ~count ~k ~var body =
@@ -2232,7 +2382,8 @@ let guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
       (finish b body
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
-             guard_reject = reject; guard_purpose = Guard_spending })
+             guard_reject = reject; guard_purpose = Guard_spending;
+             map_generated_names = false })
 
 (** The binder [with_datum_field] will introduce, computable in advance.
 
@@ -2388,7 +2539,223 @@ let with_datum_field ~scope ~context_var ~index ~element ~site ~reject ~body =
       (finish b body_term
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
-             guard_reject = reject; guard_purpose = Guard_spending })
+             guard_reject = reject; guard_purpose = Guard_spending;
+             map_generated_names = false })
+
+let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
+    ~constr_arity ~site ~reject ~body =
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if context.purpose <> Guard_spending then
+    error ~code:"A4G-E-DATUM-PURPOSE"
+      "a Spending datum scope requires a Spending decoded context"
+  else if constr_tag < 0 then
+    error ~code:"A4G-E-DATUM-TAG"
+      (Printf.sprintf "datum constructor tag must not be negative, got %d"
+         constr_tag)
+  else if constr_arity < 0 then
+    error ~code:"A4G-E-DATUM-ARITY"
+      (Printf.sprintf "datum constructor arity must not be negative, got %d"
+         constr_arity)
+  else
+    let dummy =
+      { scope = context.scope;
+        body = Cps_builder.halt (span site) (Cps_builder.unit (span site));
+        evidence = []; generated_names = []; owner = Some context.owner;
+        spending_guard = None; decoded_context = None }
+    in
+    (* Allocate every envelope binder before invoking [body].  The callback
+       can then build projections that refer to [datum_fields], while the
+       outer builder still detects any generated-name collision. *)
+    let* b =
+      builder ~expected_owner:(Some context.owner) ~scope:context.scope
+        ~context_var:context.context_var ~success:dummy [ site ]
+    in
+    let sp = span site in
+    let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
+    let* sc_tail1_k = n "script_info_tail1_k" in
+    let* sc_tail1 = n "script_info_tail1" in
+    let* sc_tail2_k = n "script_info_tail2_k" in
+    let* sc_tail2 = n "script_info_tail2" in
+    let* script_info_k = n "script_info_k" in
+    let* script_info = n "script_info" in
+    let* script_info_uc_k = n "script_info_unconstr_k" in
+    let* script_info_pair = n "script_info_pair" in
+    let* script_info_fields_k = n "script_info_fields_k" in
+    let* script_info_fields = n "script_info_fields" in
+    let* maybe_tail_k = n "maybe_tail_k" in
+    let* maybe_tail = n "maybe_tail" in
+    let* maybe_k = n "maybe_k" in
+    let* maybe_datum = n "maybe" in
+    let* maybe_uc_k = n "maybe_unconstr_k" in
+    let* maybe_pair = n "maybe_pair" in
+    let* maybe_tag_k = n "maybe_tag_k" in
+    let* maybe_tag = n "maybe_tag" in
+    let* maybe_tag_equal_k = n "maybe_tag_equals_k" in
+    let* maybe_tag_equal = n "maybe_tag_equals" in
+    let* maybe_fields_k = n "maybe_fields_k" in
+    let* maybe_fields = n "maybe_fields" in
+    let* datum_k = n "datum_k" in
+    let* datum = n "datum" in
+    let* datum_uc_k = n "datum_unconstr_k" in
+    let* datum_pair = n "datum_pair" in
+    let* datum_tag_k = n "datum_tag_k" in
+    let* datum_tag = n "datum_tag" in
+    let* datum_tag_equal_k = n "datum_tag_equals_k" in
+    let* datum_tag_equal = n "datum_tag_equals" in
+    let* datum_fields_k = n "datum_fields_k" in
+    let* datum_fields = n "datum_fields" in
+    let* maybe_shape =
+      allocate_exact_shape_names b site ~label:"maybe_datum" ~expected:1
+    in
+    let* datum_shape =
+      allocate_exact_shape_names b site ~label:"datum"
+        ~expected:constr_arity
+    in
+    let decoded_datum =
+      { owner = context.owner; scope = context.scope;
+        context_var = context.context_var; raw_fields = datum_fields;
+        constr_arity }
+    in
+    let* callback = body decoded_datum in
+    let* () = accept_callback ~owner:context.owner callback in
+    let* () = validate_fragment_metadata callback in
+    let* () = validate_no_fields_term callback.body in
+    if callback.scope.stable_name <> context.scope.stable_name then
+      scope_mismatch context.scope callback.scope
+    else
+      let callback_collision =
+        List.find_opt
+          (fun evidence -> Hashtbl.mem b.used evidence.name)
+          callback.evidence
+      in
+      match callback_collision with
+      | Some evidence -> duplicate_name evidence.name
+      | None ->
+          let exact_datum =
+            validate_exact_list_with_named_fields site
+              ~from_var:datum_fields ~expected:constr_arity
+              ~shape:datum_shape ~fields:[] ~reject ~body:callback.body
+          in
+          let datum_shape_body =
+            Cps_builder.letcont sp datum_tag_k [ datum_tag ]
+              (Cps_builder.letcont sp datum_tag_equal_k [ datum_tag_equal ]
+                 (Cps_builder.if_ sp (v sp datum_tag_equal)
+                    (Cps_builder.letcont sp datum_fields_k [ datum_fields ]
+                       exact_datum
+                       (Cps_builder.prim sp C.PSndPair
+                          [ v sp datum_pair ] datum_fields_k))
+                    (Cps_builder.error sp reject))
+                 (Cps_builder.prim sp C.PEq
+                    [ v sp datum_tag; i sp constr_tag ] datum_tag_equal_k))
+              (Cps_builder.prim sp C.PFstPair [ v sp datum_pair ] datum_tag_k)
+          in
+          let decode_datum =
+            Cps_builder.letcont sp datum_uc_k [ datum_pair ] datum_shape_body
+              (Cps_builder.prim sp C.PUnConstrData [ v sp datum ] datum_uc_k)
+          in
+          let exact_just =
+            validate_exact_list_with_named_fields site
+              ~from_var:maybe_fields ~expected:1 ~shape:maybe_shape
+              ~fields:[ (0, datum_k, datum) ] ~reject ~body:decode_datum
+          in
+          let maybe_shape_body =
+            Cps_builder.letcont sp maybe_tag_k [ maybe_tag ]
+              (Cps_builder.letcont sp maybe_tag_equal_k [ maybe_tag_equal ]
+                 (Cps_builder.if_ sp (v sp maybe_tag_equal)
+                    (Cps_builder.letcont sp maybe_fields_k [ maybe_fields ]
+                       exact_just
+                       (Cps_builder.prim sp C.PSndPair
+                          [ v sp maybe_pair ] maybe_fields_k))
+                    (Cps_builder.error sp reject))
+                 (Cps_builder.prim sp C.PEq
+                    [ v sp maybe_tag; i sp P.Maybe.just_tag ]
+                    maybe_tag_equal_k))
+              (Cps_builder.prim sp C.PFstPair [ v sp maybe_pair ] maybe_tag_k)
+          in
+          let project =
+            Cps_builder.letcont sp sc_tail1_k [ sc_tail1 ]
+              (Cps_builder.letcont sp sc_tail2_k [ sc_tail2 ]
+                 (Cps_builder.letcont sp script_info_k [ script_info ]
+                    (Cps_builder.letcont sp script_info_uc_k
+                       [ script_info_pair ]
+                       (Cps_builder.letcont sp script_info_fields_k
+                          [ script_info_fields ]
+                          (Cps_builder.letcont sp maybe_tail_k [ maybe_tail ]
+                             (Cps_builder.letcont sp maybe_k [ maybe_datum ]
+                                (Cps_builder.letcont sp maybe_uc_k
+                                   [ maybe_pair ] maybe_shape_body
+                                   (Cps_builder.prim sp C.PUnConstrData
+                                      [ v sp maybe_datum ] maybe_uc_k))
+                                (Cps_builder.prim sp C.PHeadList
+                                   [ v sp maybe_tail ] maybe_k))
+                             (Cps_builder.prim sp C.PTailList
+                                [ v sp script_info_fields ] maybe_tail_k))
+                          (Cps_builder.prim sp C.PSndPair
+                             [ v sp script_info_pair ] script_info_fields_k))
+                       (Cps_builder.prim sp C.PUnConstrData
+                          [ v sp script_info ] script_info_uc_k))
+                    (Cps_builder.prim sp C.PHeadList [ v sp sc_tail2 ]
+                       script_info_k))
+                 (Cps_builder.prim sp C.PTailList [ v sp sc_tail1 ]
+                    sc_tail2_k))
+              (Cps_builder.prim sp C.PTailList
+                 [ v sp context.raw_context_fields ] sc_tail1_k)
+          in
+          Ok
+            { scope = context.scope; body = project;
+              evidence = b.local_evidence @ callback.evidence;
+              generated_names =
+                b.local_generated @ callback.generated_names;
+              owner = Some context.owner; spending_guard = None;
+              decoded_context = None }
+
+let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
+    ~site ~reject ~body =
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if index < 0 || index >= datum.constr_arity then
+    error ~code:"A4G-E-DATUM-INDEX"
+      (Printf.sprintf "datum field index %d is outside constructor arity %d"
+         index datum.constr_arity)
+  else
+    let bound = datum_field_binder ~scope:datum.scope ~site ~index in
+    let* success = body bound in
+    let* b =
+      builder ~expected_owner:(Some datum.owner) ~scope:datum.scope
+        ~context_var:datum.context_var ~success [ site ]
+    in
+    let sp = span site in
+    let n role = fresh b ~role:("datum_field_" ^ role) ~index site in
+    let* field_list_k = n "list_k" in
+    let* field_list = n "list" in
+    let* field_data_k = n "data_k" in
+    let* field_data = n "data" in
+    let* value_k = n "value_k" in
+    let* value_name =
+      bind_downstream_name b ~role:datum_field_role ~index site
+    in
+    let* () =
+      if String.equal value_name bound then Ok ()
+      else
+        error ~code:"A4G-E-DATUM-BINDER"
+          "datum field binder name disagreed with the reserved name"
+    in
+    let* to_field =
+      tails b site ~from_var:datum.raw_fields ~n:index ~k:field_list_k
+    in
+    let decode =
+      match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
+    in
+    let project =
+      Cps_builder.letcont sp field_list_k [ field_list ]
+        (Cps_builder.letcont sp field_data_k [ field_data ]
+           (Cps_builder.letcont sp value_k [ value_name ] success.body
+              (Cps_builder.prim sp decode [ v sp field_data ] value_k))
+           (Cps_builder.prim sp C.PHeadList [ v sp field_list ] field_data_k))
+        to_field
+    in
+    Ok (finish ~owner:(Some datum.owner) b project)
 
 (** Declare the script's purpose without reading anything else.
 
@@ -2415,7 +2782,8 @@ let declare_purpose ~purpose ~scope ~context_var ~site ~reject ~success =
     (finish b success.body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = purpose })
+           guard_reject = reject; guard_purpose = purpose;
+           map_generated_names = true })
 
 (** {1 Comparing bound values}
 
@@ -2472,6 +2840,53 @@ let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success 
     (finish b
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
           ~equal ~reject ~success C.PEq))
+
+(** Accept iff a bound integer lies inside an inclusive, arbitrary-precision
+    range. Keep both comparisons residual: the value is supplied by the
+    transaction, while the declared bounds remain exact [Z.t] constants in
+    the emitted program. *)
+let bound_int_inclusive_range ~scope ~context_var ~value_var ~lower ~upper
+    ~lower_site ~upper_site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context value_var in
+  let* () =
+    if Z.gt lower upper then
+      error ~code:"A4G-E-INT-RANGE"
+        (Printf.sprintf
+           "A4g integer range lower bound %s exceeds upper bound %s"
+           (Z.to_string lower) (Z.to_string upper))
+    else Ok ()
+  in
+  let* b = builder ~scope ~context_var ~success [ lower_site; upper_site ] in
+  let lower_sp = span lower_site in
+  let upper_sp = span upper_site in
+  let* lower_k =
+    fresh b ~role:"bound_int_range_lower_k" ~index:0 lower_site
+  in
+  let* lower_ok =
+    fresh b ~role:"bound_int_range_lower" ~index:0 lower_site
+  in
+  let* upper_k =
+    fresh b ~role:"bound_int_range_upper_k" ~index:0 upper_site
+  in
+  let* upper_ok =
+    fresh b ~role:"bound_int_range_upper" ~index:0 upper_site
+  in
+  let upper_check =
+    Cps_builder.letcont upper_sp upper_k [ upper_ok ]
+      (Cps_builder.if_ upper_sp (v upper_sp upper_ok) success.body
+         (Cps_builder.error upper_sp reject))
+      (Cps_builder.prim upper_sp C.PLte
+         [ v upper_sp value_var; Cps_builder.integer upper_sp upper ] upper_k)
+  in
+  let body =
+    Cps_builder.letcont lower_sp lower_k [ lower_ok ]
+      (Cps_builder.if_ lower_sp (v lower_sp lower_ok) upper_check
+         (Cps_builder.error lower_sp reject))
+      (Cps_builder.prim lower_sp C.PLte
+         [ Cps_builder.integer lower_sp lower; v lower_sp value_var ] lower_k)
+  in
+  Ok (finish b body)
 
 (** Hash one live byte-string binding and compare it with another. *)
 let sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var ~site
@@ -2624,7 +3039,8 @@ let with_spending_ref_field ~scope ~context_var ~index ~element ~site ~reject
       (finish b body_term
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
-             guard_reject = reject; guard_purpose = Guard_spending })
+             guard_reject = reject; guard_purpose = Guard_spending;
+             map_generated_names = false })
 
 let minting_policy_role = "minting_policy_value"
 
@@ -2672,7 +3088,8 @@ let with_minting_policy ~scope ~context_var ~site ~reject ~body =
     (finish b body_term
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_minting })
+           guard_reject = reject; guard_purpose = Guard_minting;
+           map_generated_names = false })
 
 (** {1 Binding the redeemer}
 
@@ -2760,7 +3177,8 @@ let with_redeemer_value ~purpose ~scope ~context_var ~element ~site ~reject
     (finish b body_term
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = purpose })
+           guard_reject = reject; guard_purpose = purpose;
+           map_generated_names = false })
 
 (** Bind field [index] of a record redeemer, decoded at [element]. *)
 let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
@@ -2819,7 +3237,8 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
       (finish b body_term
          ~spending_guard:
            { guard_context_var = context_var; guard_site = site;
-             guard_reject = reject; guard_purpose = purpose })
+             guard_reject = reject; guard_purpose = purpose;
+             map_generated_names = false })
 
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
@@ -3091,7 +3510,8 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
           Some { guard_context_var = context_var;
                  guard_site = projection_site;
                  guard_reject = reject;
-                 guard_purpose = Guard_spending };
+                 guard_purpose = Guard_spending;
+                 map_generated_names = false };
         decoded_context = Some context_var }
 
 let validate_authorized authorized =
@@ -3739,7 +4159,8 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = loop_site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
     ~authorized ~threshold ?max_signatories ~loop_site ~membership_site
@@ -4403,10 +4824,11 @@ let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
-let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
-    ~success =
+let validity_starts_at_or_after_in_context_gen ~context ~deadline_term ~site
+    ~reject ~success =
   let* () = validate_message "reject" reject in
   let* b = in_context_builder context ~success [ site ] in
   let sp = span site in
@@ -4448,11 +4870,22 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
       validity_private = private_names }
   in
   let body =
-    validity_starts_core ~strict:false ~sp ~deadline_term:(i sp deadline)
+    validity_starts_core ~strict:false ~sp ~deadline_term:(deadline_term sp)
       ~reject ~success
       ~valid_range_data:context.raw_valid_range names
   in
   Ok (finish ~owner:(Some context.owner) b body)
+
+let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
+    ~success =
+  validity_starts_at_or_after_in_context_gen ~context
+    ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~success
+
+let validity_starts_at_or_after_bound_in_context ~context ~deadline_var ~site
+    ~reject ~success =
+  let* () = validate_context deadline_var in
+  validity_starts_at_or_after_in_context_gen ~context
+    ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
 
 let validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
     ~success =
@@ -4511,7 +4944,8 @@ let validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 (** The original constant-deadline entry point, unchanged for callers. *)
 let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
@@ -5589,7 +6023,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = threshold_site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
     ~beneficiary_var ~minimum_var ?max_outputs ~loop_site ~projection_site
@@ -5648,7 +6083,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = threshold_site;
-           guard_reject = reject; guard_purpose = Guard_spending })
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
 
 (* ------------------------------------------------------------------ *)
 (* S-02: the ScriptInfo purpose gate.                                   *)
@@ -5703,14 +6139,29 @@ let to_source_map_locs ~output_file (fragment : fragment) =
       if String.trim output_file = "" then
         error ~code:"A4G-E-OUTPUT-FILE" "A4g output_file must not be empty"
       else
-        let loc_map = List.map (fun e -> (e.name, e.loc)) fragment.evidence in
+        (* [declare_purpose] records its guard before [term] inserts the shared
+           purpose-gate wrapper. Predict the exact collision-free wrapper
+           names from the same body so even a purpose-only validator has real
+           generated names mapped to the declared source site. *)
+        let purpose_gate_evidence =
+          match fragment.spending_guard with
+          | None -> []
+          | Some guard when guard.map_generated_names ->
+              List.map
+                (fun name ->
+                  { name; loc = guard.guard_site.loc; use_site = true })
+                (Purpose_gate_names.for_body ~body:fragment.body)
+          | Some _ -> []
+        in
+        let evidence = fragment.evidence @ purpose_gate_evidence in
+        let loc_map = List.map (fun e -> (e.name, e.loc)) evidence in
         let use_locs =
           List.filter_map
             (fun e -> if e.use_site then Some (e.name, e.loc) else None)
-            fragment.evidence
+            evidence
         in
         let use_site_names =
           List.filter_map (fun e -> if e.use_site then Some e.name else None)
-            fragment.evidence
+            evidence
         in
         Ok Backend_input.{ loc_map; use_locs; use_site_names; output_file }

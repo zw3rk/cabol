@@ -1,0 +1,24 @@
+% FC06 HTLC — one Constr claim/refund Horn program (marker: selected_claim/selected_refund).
+% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:
+% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].
+% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_redeemer_constr(integer::out) is semidet.
+pred claim_tag(integer::in) is semidet.
+pred refund_tag(integer::in) is semidet.
+pred claim_preimage(string::out) is semidet.
+pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.
+pred tx_validity_strict_after(integer::in) is semidet.
+pred sha256_eq(string::in, string::in) is semidet.
+pred selected_claim(integer::out) is semidet.
+pred selected_refund(integer::out) is semidet.
+pred fc06_claim(payment_key_hash::out) is semidet.
+pred fc06_refund(payment_key_hash::out) is semidet.
+
+claim_tag(0).
+refund_tag(1).
+
+selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).
+selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).
+fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).
+fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).

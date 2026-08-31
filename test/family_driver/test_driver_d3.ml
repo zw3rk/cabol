@@ -408,6 +408,31 @@ let test_exact_receipt_last_publication _ = with_temp @@ fun root ->
       let expected = if kind = "directory" then 0o700 else 0o600 in
       assert_equal ~msg:relative ~printer:string_of_int expected mode)
 
+let test_public_snapshot_then_same_run_publishes _ = with_temp @@ fun root ->
+  let fixture = fixture root () in
+  let run = execute fixture in
+  let snapshot =
+    match D2.Run.snapshot run with
+    | Ok value -> value
+    | Error error ->
+        assert_failure (D2.error_code error ^ ": " ^ D2.error_message error)
+  in
+  assert_equal 2 (List.length (D2.Snapshot.observations snapshot));
+  assert_bool "public snapshot keeps D2 artifacts live"
+    (Array.length (Sys.readdir fixture.artifact_parent) = 1);
+  let publication =
+    D3.publish ~destination_parent:fixture.destination_parent
+      ~destination_leaf:"bundle" ~evidence:(evidence ()) ~run
+    |> get_ok
+  in
+  assert_equal D3.Durable (D3.Publication.durability publication);
+  assert_bool "D3 consumed the same snapshotted run"
+    (Array.length (Sys.readdir fixture.artifact_parent) = 0);
+  ignore
+    (D3.validate_against ~evidence:(evidence ())
+       ~directory:(D3.Publication.directory publication)
+     |> get_ok)
+
 let test_serial_and_parallel_content_identity _ =
   let content jobs = with_temp @@ fun root ->
     let fixture = fixture root () in
@@ -883,6 +908,8 @@ let suite =
     "family diagnostic rejects malformed json"
     >:: test_family_diagnostic_rejects_malformed_json;
     "exact receipt-last publication" >:: test_exact_receipt_last_publication;
+    "public snapshot then same-run publication"
+    >:: test_public_snapshot_then_same_run_publishes;
     "serial parallel identity" >:: test_serial_and_parallel_content_identity;
     "validate exact publication" >:: test_validate_exact_publication;
     "validator rejects changed and unsafe files"

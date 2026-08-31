@@ -219,6 +219,93 @@ let parse_record_type_declaration lines index =
       error_at (eof_span (filename_of_lines [ header ]) [ header ]) malformed
         "malformed TYPE ... AS RECORD declaration"
 
+let parse_constr_field tokens : (constr_field, Syntax.error) result =
+  match tokens with
+  | name_token :: as_token :: type_token :: []
+    when is_keyword Syntax.As as_token ->
+      (match identifier_of_token name_token, type_name_of_token type_token with
+       | Error error, _ | _, Error error -> Error error
+       | Ok name, Ok type_name ->
+           Ok
+             { name; type_name;
+               span = span_of_tokens name_token type_token })
+  | token :: _ ->
+      error_at token.span malformed "malformed CONSTR field declaration"
+  | [] ->
+      error_at
+        { start = { filename = ""; line = 1; column = 1 };
+          stop = { filename = ""; line = 1; column = 1 } }
+        malformed "malformed CONSTR field declaration"
+
+let parse_constr_type_declaration tokens =
+  match tokens with
+  | type_token :: name_token :: as_token :: constr_token :: tag_token
+    :: open_token :: rest
+    when is_keyword Syntax.Type type_token
+        && is_keyword Syntax.As as_token
+        && is_keyword Syntax.Constr constr_token
+        && (match open_token.kind with
+            | Punctuation LParen -> true
+            | _ -> false) ->
+      (match tag_token.kind with
+       | Integer text ->
+           (match z_of_integer tag_token text with
+            | Error error -> Error error
+            | Ok tag when Z.sign tag < 0 ->
+                error_at tag_token.span malformed
+                  "CONSTR tag must be a nonnegative integer"
+            | Ok tag ->
+                (match List.rev rest with
+                 | close_token :: reversed_fields
+                   when (match close_token.kind with
+                         | Punctuation RParen -> true
+                         | _ -> false) ->
+                     let rec group_fields acc current
+                         (tokens : Syntax.token list) =
+                       match tokens with
+                       | [] -> (
+                           match current with
+                           | [] -> List.rev acc
+                           | _ -> List.rev (List.rev current :: acc))
+                       | field_token :: tail ->
+                           (match field_token.kind with
+                            | Punctuation Comma ->
+                                group_fields (List.rev current :: acc) [] tail
+                            | _ -> group_fields acc (field_token :: current) tail)
+                     in
+                     let rec parse_fields reversed = function
+                       | [] -> Ok (List.rev reversed)
+                       | field_tokens :: tail ->
+                           (match parse_constr_field field_tokens with
+                            | Error error -> Error error
+                            | Ok field -> parse_fields (field :: reversed) tail)
+                     in
+                     let field_groups =
+                       group_fields [] [] (List.rev reversed_fields)
+                     in
+                     (match identifier_of_token name_token, parse_fields [] field_groups with
+                      | Error error, _ | _, Error error -> Error error
+                      | Ok name, Ok constr_fields ->
+                          Ok
+                            ({ node = Constr (name, tag, constr_fields);
+                               span = span_of_tokens type_token close_token }
+                             : type_declaration))
+                 | token :: _ ->
+                     error_at token.span malformed "TYPE CONSTR requires ')'"
+                 | [] ->
+                     error_at type_token.span malformed "TYPE CONSTR requires ')'"))
+       | _ ->
+           error_at tag_token.span malformed
+             "TYPE CONSTR requires a nonnegative integer tag")
+  | token :: _ ->
+      error_at token.span malformed
+        "malformed TYPE ... AS CONSTR declaration"
+  | [] ->
+      error_at
+        { start = { filename = ""; line = 1; column = 1 };
+          stop = { filename = ""; line = 1; column = 1 } }
+        malformed "malformed TYPE ... AS CONSTR declaration"
+
 let parse_list_type_declaration tokens =
   match tokens with
   | type_token :: name_token :: as_token :: list_token :: of_token
@@ -263,6 +350,9 @@ let parse lines index =
         |> Result.map (fun declaration -> declaration, index + 1)
     | _ :: _ :: _ when List.exists (is_keyword Syntax.Record) tokens ->
         parse_record_type_declaration lines index
+    | _ :: _ :: _ when List.exists (is_keyword Syntax.Constr) tokens ->
+        parse_constr_type_declaration tokens
+        |> Result.map (fun declaration -> declaration, index + 1)
     | _ ->
         parse_list_type_declaration tokens
         |> Result.map (fun declaration -> declaration, index + 1)

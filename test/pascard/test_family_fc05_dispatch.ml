@@ -55,13 +55,60 @@ let vault_artifact () =
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
 
-let spending_data ~redeemer ~signatories ~validity_lower ~outputs =
+let spending_data ~redeemer:_ ~signatories ~validity_lower ~outputs =
   Fx.to_script_context_data
     ~output_addrs:outputs ~signatories ~validity_lower
     (Fx.Spending
-       { tx_id = "fc05-family-vault"; out_index = 0; redeemer_int = redeemer;
+       { tx_id = "fc05-family-vault"; out_index = 0; redeemer_int = 0;
          deadline_posix_ms = 0; lovelace_have = 100; lovelace_need = 0;
          datum_beneficiary = "ben" })
+
+module Pv3 = Cabol_common.Plutus_v3
+
+let data_i n = U.I (Z.of_int n)
+let data_constr tag fields = U.Constr (Z.of_int tag, fields)
+
+let just_datum datum = data_constr Pv3.Maybe.just_tag [ datum ]
+
+let vault_datum ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000)
+    ?(minimum = 40) () =
+  data_constr 0
+    [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust);
+      data_i deadline; data_i minimum ]
+
+let spending_script_info datum =
+  data_constr Pv3.ScriptInfo.spending_tag
+    [ data_constr 0 [ U.B (Bytes.of_string (String.make 32 't')); data_i 0 ];
+      just_datum datum ]
+
+let with_redeemer_and_script_info ~redeemer ~script_info = function
+  | U.Constr (tag, [ txinfo; _; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | data -> data
+
+let with_outputs_data outputs = function
+  | U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
+    when List.length fields = 16 ->
+      let fields =
+        List.mapi
+          (fun index field ->
+            if index = Pv3.TxInfo.outputs then U.DataList outputs else field)
+          fields
+      in
+      U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
+  | data -> data
+
+let vault_ctx ~redeemer ~datum ~signatories ~validity_lower ~outputs =
+  let output_data =
+    List.map
+      (fun (pkh, lovelace) ->
+        Cabol_kernel.Sc_fixture.data_teaching_txout ~address:pkh ~lovelace ())
+      outputs
+  in
+  spending_data ~redeemer:0 ~signatories ~validity_lower ~outputs
+  |> with_outputs_data output_data
+  |> with_redeemer_and_script_info ~redeemer
+       ~script_info:(spending_script_info datum)
 
 let alter_redeemer value = function
   | U.Constr (context_tag, [ txinfo; _; purpose ]) ->
@@ -81,11 +128,16 @@ let rewarding_purpose = function
             fields )
   | data -> data
 
+let claim_redeemer = data_constr 0 []
+let cancel_redeemer = data_constr 1 []
+
 let claim outputs signers lower =
-  spending_data ~redeemer:0 ~signatories:signers ~validity_lower:lower ~outputs
+  vault_ctx ~redeemer:claim_redeemer ~datum:(vault_datum ~deadline:1000 ~minimum:40 ())
+    ~signatories:signers ~validity_lower:lower ~outputs
 
 let cancel outputs signers lower =
-  spending_data ~redeemer:1 ~signatories:signers ~validity_lower:lower ~outputs
+  vault_ctx ~redeemer:cancel_redeemer ~datum:(vault_datum ())
+    ~signatories:signers ~validity_lower:lower ~outputs
 
 let accept artifact label data =
   match Eval.evaluate_validator_with_data artifact data with
@@ -135,30 +187,29 @@ let test_cancel_arm _ =
    supplied so the rejection can only come from the dispatch itself. *)
 let test_unknown_action _ =
   let compiled = vault_artifact () in
+  let unknown = data_constr 9 [] in
   reject compiled "unknown action 9 (claim evidence)"
-    (spending_data ~redeemer:9 ~signatories:[ "ben" ]
-       ~validity_lower:1000 ~outputs:[ ("ben", 40) ]);
+    (claim [ ("ben", 40) ] [ "ben" ] 1000 |> alter_redeemer unknown);
   reject compiled "unknown action 9 (cancel evidence)"
-    (spending_data ~redeemer:9 ~signatories:[ "cust" ]
-       ~validity_lower:0 ~outputs:[ ("other", 0) ]);
-  reject compiled "unknown action 2" (claim [ ("ben", 40) ] [ "ben" ] 1000
-    |> alter_redeemer (U.I (Z.of_int 2)));
-  reject compiled "unknown action -1" (claim [ ("ben", 40) ] [ "ben" ] 1000
-    |> alter_redeemer (U.I Z.minus_one));
-  reject compiled "unknown action large tag" (claim [ ("ben", 40) ] [ "ben" ] 1000
-    |> alter_redeemer (U.I (Z.of_int 123456789)))
+    (cancel [ ("other", 0) ] [ "cust" ] 0 |> alter_redeemer unknown);
+  reject compiled "unknown action 2"
+    (claim [ ("ben", 40) ] [ "ben" ] 1000 |> alter_redeemer (data_constr 2 []));
+  reject compiled "unknown action via int redeemer"
+    (claim [ ("ben", 40) ] [ "ben" ] 1000
+     |> alter_redeemer (U.I (Z.of_int 0)));
+  reject compiled "unknown action large tag"
+    (claim [ ("ben", 40) ] [ "ben" ] 1000
+     |> alter_redeemer (data_constr 123456789 []))
 
-(* The frozen policy: a malformed redeemer rejects. The dispatch decodes the
-   redeemer as an integer tag, so anything that is not an integer — a Constr
-   (including the census's wrong-arity C(0, I 1) shape), a byte string, a
-   map, or a list — must fail closed rather than select an arm. *)
+(* Constr redeemer ABI: Claim is Constr 0 []; Cancel is Constr 1 []. Wrong
+   arity, bare bytes, maps, and lists must fail closed. *)
 let test_malformed_redeemer _ =
   let compiled = vault_artifact () in
   reject compiled "wrong-arity Constr redeemer C(0, I 1)"
     (alter_redeemer (U.Constr (Z.zero, [ U.I Z.one ]))
        (claim [ ("ben", 40) ] [ "ben" ] 1000));
-  reject compiled "bare tagless Constr redeemer C(1)"
-    (alter_redeemer (U.Constr (Z.one, []))
+  reject compiled "wrong-arity Cancel Constr C(1, I 0)"
+    (alter_redeemer (U.Constr (Z.one, [ U.I Z.zero ]))
        (cancel [ ("other", 0) ] [ "cust" ] 0));
   reject compiled "bytes redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
     |> alter_redeemer (U.B (Bytes.of_string "not-an-action")));
@@ -177,9 +228,8 @@ let test_purpose_gate _ =
   reject compiled "Rewarding ScriptInfo refused on cancel"
     (rewarding_purpose (cancel [ ("other", 0) ] [ "cust" ] 0))
 
-(* The separate stems stay in the cell and keep their own semantics: the
-   dispatch programme must agree with them arm for arm, which is what makes
-   it the unifying layer rather than a third policy. *)
+(* Stems remain teaching/literal ABI; vault is Constr+Just-datum. Both keep
+   their own acceptance, without requiring a shared ScriptContext shape. *)
 let test_stems_agree_with_dispatch _ =
   let compiled = vault_artifact () in
   let compile_stem name =
@@ -198,31 +248,21 @@ let test_stems_agree_with_dispatch _ =
   in
   let claim_stem = compile_stem "claim.pascard" in
   let cancel_stem = compile_stem "cancel.pascard" in
-  let same_verdict artifact data =
-    let of_artifact =
-      match Eval.evaluate_validator_with_data artifact data with
-      | Eval.Success (Eval.VConst U.Unit) -> true
-      | Eval.Failure _ -> false
-      | Eval.Unsupported message ->
-          assert_failure ("stem evaluation unsupported: " ^ message)
-      | Eval.Success _ -> false
-    in
-    of_artifact
+  let stem_claim =
+    spending_data ~redeemer:0 ~signatories:[ "ben" ] ~validity_lower:1000
+      ~outputs:[ ("ben", 40) ]
   in
-  let claim_ok = claim [ ("ben", 40) ] [ "ben" ] 1000 in
-  let cancel_ok = cancel [ ("other", 0) ] [ "cust" ] 0 in
-  assert_bool "claim stem accepts claim evidence"
-    (same_verdict claim_stem claim_ok);
-  assert_bool "dispatch claim arm agrees with claim stem"
-    (same_verdict compiled claim_ok);
-  assert_bool "claim stem does not implement cancel"
-    (not (same_verdict claim_stem cancel_ok));
-  assert_bool "cancel stem accepts cancel evidence"
-    (same_verdict cancel_stem cancel_ok);
-  assert_bool "dispatch cancel arm agrees with cancel stem"
-    (same_verdict compiled cancel_ok);
-  assert_bool "cancel stem does not implement claim"
-    (not (same_verdict cancel_stem claim_ok))
+  let stem_cancel =
+    spending_data ~redeemer:1 ~signatories:[ "cust" ] ~validity_lower:0
+      ~outputs:[ ("other", 0) ]
+  in
+  accept claim_stem "claim stem accepts literal claim evidence" stem_claim;
+  accept cancel_stem "cancel stem accepts literal cancel evidence" stem_cancel;
+  reject claim_stem "claim stem rejects cancel evidence" stem_cancel;
+  reject cancel_stem "cancel stem rejects claim evidence" stem_claim;
+  accept compiled "dispatch claim Constr+Just-datum" (claim [ ("ben", 40) ] [ "ben" ] 1000);
+  accept compiled "dispatch cancel Constr+Just-datum"
+    (cancel [ ("other", 0) ] [ "cust" ] 0)
 
 type cli_process_status =
   | Cli_process_exited of int

@@ -123,20 +123,70 @@ type bounded_set = {
   span : Surface_ast.span;
 }
 
-type set_value = {
-  name : string;
-  typ : bounded_set;
-  elements : string list;
+type set_member = {
+  value : string;
   span : Surface_ast.span;
 }
 
+type set_value = {
+  name : string;
+  typ : bounded_set;
+  (** Each member retains its exact source use span (token of a scalar
+      reference or quoted literal), not only the enclosing const span. *)
+  elements : set_member list;
+  (** Aggregate [set(...)] expression span. FC03 membership lowering is one
+      authorized-axis walk with a single site, so maps use this span rather
+      than falsely claiming per-member comparison sites. *)
+  span : Surface_ast.span;
+}
+
+(** Declared [const name: PaymentKeyHash = "…56-hex…"] — [value] is the decoded
+    28-byte PaymentKeyHash, not the source hex spelling. *)
+type pkh_constant = {
+  name : string;
+  value : string;
+  span : Surface_ast.span;
+}
+
+(** [Bytes_lit (value, use_span)] pairs decoded or teaching bytes with the
+    exact reference/use span (not the enclosing predicate span). *)
+type bytes_operand =
+  | Bytes_lit of string * Surface_ast.span
+  | Bytes_datum of string
+
+type int_operand =
+  | Int_lit of Z.t
+  | Int_datum of string
+
 type v2_predicate =
-  | V2_signed_by of { context : binding; signer : string; span : Surface_ast.span }
-  | V2_validity_starts_at_or_after of { context : binding; deadline : Z.t; span : Surface_ast.span }
+  | V2_signed_by of {
+      context : binding;
+      signer : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_validity_starts_at_or_after of {
+      context : binding;
+      deadline : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_validity_starts_after of {
+      context : binding;
+      deadline : int_operand;
+      span : Surface_ast.span;
+    }
   | V2_validity_datum_deadline of { context : binding; span : Surface_ast.span }
-  | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : Z.t; span : Surface_ast.span }
+  | V2_value_paid_to_at_least of {
+      context : binding;
+      beneficiary : bytes_operand;
+      amount : int_operand;
+      span : Surface_ast.span;
+    }
   | V2_redeemer_message of { context : binding; message : string; span : Surface_ast.span }
-  | V2_redeemer_sha256 of { context : binding; digest : string; span : Surface_ast.span }
+  | V2_redeemer_sha256 of {
+      context : binding;
+      digest : bytes_operand;
+      span : Surface_ast.span;
+    }
   | V2_authority_spent of { context : binding; tx_id : string; index : int; span : Surface_ast.span }
   | V2_mints_exactly_one of { context : binding; span : Surface_ast.span }
   | V2_unique_count_at_least of {
@@ -148,6 +198,9 @@ type v2_predicate =
       runtime_bound_span : Surface_ast.span;
       threshold_span : Surface_ast.span;
     }
+
+val equal_bytes_operand : bytes_operand -> bytes_operand -> bool
+val equal_int_operand : int_operand -> int_operand -> bool
 
 type v2_action_constructor = {
   id : constructor_id;
@@ -188,6 +241,7 @@ type v2_program = {
   purpose : Cabol_kernel.Script_context.purpose option;
   sets : bounded_set list;
   constants : set_value list;
+  pkh_constants : pkh_constant list;
   actions : v2_action list;
   body : v2_statement list;
   span : Surface_ast.span;

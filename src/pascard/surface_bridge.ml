@@ -133,10 +133,16 @@ let v2_scalar_type name =
   | _ -> None
 
 let v2_type_ref ~filename cursor =
-  let* ident, rest = v2_take_ident ~filename ~what:"a type name" cursor in
-  Ok ((match v2_scalar_type ident.S.spelling with
-       | Some scalar -> S.Scalar scalar
-       | None -> S.Named ident), rest)
+  match cursor with
+  | { token = Parser.INTEGER_KW; _ } :: rest -> Ok (S.Scalar S.Integer, rest)
+  | { token = Parser.BOOLEAN_KW; _ } :: rest -> Ok (S.Scalar S.Boolean, rest)
+  | _ ->
+      let* ident, rest = v2_take_ident ~filename ~what:"a type name" cursor in
+      Ok
+        ( (match v2_scalar_type ident.S.spelling with
+           | Some scalar -> S.Scalar scalar
+           | None -> S.Named ident),
+          rest )
 
 let v2_signed_integer ~filename cursor =
   match cursor with
@@ -224,6 +230,14 @@ let v2_context_requirement ~filename context cursor start_token =
       let* deadline, cursor = v2_atom ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       deadline_requirement context second start_token close cursor deadline
+  | "validity", "startsafter" ->
+      let* deadline, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        ( S.V2_validity_starts_after
+            { context; validity = second; deadline;
+              span = v2_span start_token close },
+          cursor )
   | "tx", "valuepaidtoatleast" ->
       let* beneficiary, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
@@ -345,29 +359,131 @@ let v2_type_decl ~filename cursor type_token =
       let* set, cursor = v2_parse_set ~filename cursor type_token in
       Ok (`Set set, cursor)
 
+let type_ref_display = function
+  | S.Scalar s -> (
+      match s with
+      | S.Integer -> "Integer"
+      | S.Boolean -> "Boolean"
+      | S.PaymentKeyHash -> "PaymentKeyHash"
+      | S.Lovelace -> "Lovelace"
+      | S.PosixTime -> "PosixTime"
+      | S.ScriptContext -> "ScriptContext")
+  | S.Named n -> n.S.spelling
+
+let is_declared_set_type ~(declared_sets : S.v2_set_decl list) = function
+  | S.Named name ->
+      let key = String.lowercase_ascii name.S.spelling in
+      List.exists
+        (fun (decl : S.v2_set_decl) ->
+          String.equal (String.lowercase_ascii decl.S.name.S.spelling) key)
+        declared_sets
+  | _ -> false
+
+(** After all headers are collected, Named set constants must name a member of
+    the complete [program.sets] table (forward declarations allowed). Action /
+    unknown Named types refuse here so [of_v2_string] never returns Ok. *)
+let validate_named_consts_against_final_sets ~sets
+    (constants : S.v2_const_decl list) =
+  let rec loop = function
+    | [] -> Ok ()
+    | (constant : S.v2_const_decl) :: rest -> (
+        match constant.S.typ with
+        | S.Named name when not (is_declared_set_type ~declared_sets:sets constant.S.typ)
+          ->
+            Error
+              (v2_error ~code:"PASC-P5-E004" name.S.span
+                 (Printf.sprintf
+                    "constant type %s is not PaymentKeyHash or a declared \
+                     bounded set"
+                    name.S.spelling))
+        | S.Named _ | S.Scalar S.PaymentKeyHash -> loop rest
+        | S.Scalar _ ->
+            Error
+              (v2_error ~code:"PASC-P5-E004" constant.S.span
+                 (Printf.sprintf
+                    "constant type %s is not PaymentKeyHash or a declared \
+                     bounded set"
+                    (type_ref_display constant.S.typ))))
+  in
+  loop constants
+
 let v2_parse_const ~filename cursor const_token =
   let* name, cursor = v2_take_ident ~filename ~what:"a constant name" cursor in
   let* _, cursor = v2_take ~filename ~what:"':'" (fun t -> t.token = Parser.COLON) cursor in
   let* typ, cursor = v2_type_ref ~filename cursor in
   let* _, cursor = v2_take ~filename ~what:"'='" (fun t -> t.token = Parser.EQ) cursor in
-  let* set_word, cursor = v2_take_ident ~filename ~what:"set" cursor in
-  if not (String.equal (String.lowercase_ascii set_word.S.spelling) "set") then
-    Error (v2_error ~code:"PASC-P5-E010" set_word.S.span "expected set initializer")
-  else
-    let* _, cursor = v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
-    let rec elements acc cursor =
-      match cursor with
-      | { token = Parser.RPAREN; _ } :: _ -> Ok (List.rev acc, cursor)
+  match typ with
+  | S.Scalar S.PaymentKeyHash -> (
+      let* value, cursor = v2_atom ~filename cursor in
+      match value with
+      | S.String_literal _ ->
+          let* semi, cursor =
+            v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI)
+              cursor
+          in
+          Ok
+            ( { S.name; typ; elements = [ value ];
+                span = v2_span const_token semi },
+              None,
+              cursor )
       | _ ->
-          let* element, cursor = v2_atom ~filename cursor in
-          (match cursor with
-           | { token = Parser.COMMA; _ } :: rest -> elements (element :: acc) rest
-           | _ -> Ok (List.rev (element :: acc), cursor))
-    in
-    let* elements, cursor = elements [] cursor in
-    let* _, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
-    let* semi, cursor = v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor in
-    Ok ({ S.name; typ; elements; span = v2_span const_token semi }, cursor)
+          Error
+            (v2_error ~code:"PASC-P5-E005" (S.span_of_expr value)
+               "PaymentKeyHash constant requires a quoted 56-hex literal"))
+  | S.Named _ ->
+        (* Provisional set(...) parse; membership is checked against the
+           complete final [program.sets] after headers finish. *)
+        let* set_token, cursor =
+          v2_take ~filename ~what:"set"
+            (fun t ->
+              match t.token with
+              | Parser.IDENT _ -> true
+              | _ -> false)
+            cursor
+        in
+        let* set_word = v2_ident_from_token set_token in
+      if not (String.equal (String.lowercase_ascii set_word.S.spelling) "set")
+      then
+        Error (v2_error ~code:"PASC-P5-E010" set_word.S.span "expected set initializer")
+      else
+        let* _, cursor =
+          v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+        in
+        let rec elements acc cursor =
+          match cursor with
+          | { token = Parser.RPAREN; _ } :: _ -> Ok (List.rev acc, cursor)
+          | _ ->
+              let* element, cursor = v2_atom ~filename cursor in
+              match cursor with
+              | { token = Parser.COMMA; _ } :: rest ->
+                  elements (element :: acc) rest
+              | _ -> Ok (List.rev (element :: acc), cursor)
+        in
+        let* elements, cursor = elements [] cursor in
+        let* rparen, cursor =
+          v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+        in
+        let* semi, cursor =
+          v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor
+        in
+        let set_expr_span = v2_span set_token rparen in
+        Ok
+          ( { S.name; typ; elements;
+              span = v2_span const_token semi },
+            Some set_expr_span,
+            cursor )
+  | S.Scalar _ -> (
+      match cursor with
+      | token :: _ ->
+          Error
+            (v2_error ~code:"PASC-P5-E004" token.span
+               (Printf.sprintf
+                  "constant type %s is not PaymentKeyHash or a declared bounded set"
+                  (type_ref_display typ)))
+      | [] ->
+          Error
+            (v2_error ~code:"PASC-P5-E004" (v2_eof_span ~filename)
+               "constant type is not PaymentKeyHash or a declared bounded set"))
 
 let v2_case_projection ~filename cursor =
   match cursor with
@@ -446,7 +562,13 @@ let rec v2_statement ~filename ~action_type cursor =
   | token :: _ -> Error (v2_error ~code:"PASC-P5-E012" token.span "wrong canonical v2 statement shape")
   | [] -> Error (v2_error ~code:"PASC-P5-E012" (v2_eof_span ~filename) "expected a statement before end of input")
 
-let of_v2_string ?(filename = "<input>") source =
+type v2_bridged = {
+  program : S.v2_program;
+  (** Exact [set(...)] expression spans keyed by constant declaration name. *)
+  set_expr_spans : (string * S.span) list;
+}
+
+let of_v2_bridged ?(filename = "<input>") source =
   match Nongoal.detect ~filename source with
   | Some hit ->
       Error
@@ -493,22 +615,37 @@ let of_v2_string ?(filename = "<input>") source =
       | { token = Parser.SEMI; _ } :: rest -> rest
       | _ -> cursor
     in
-    let rec headers sets constants actions cursor =
+    let rec headers sets constants set_expr_spans actions cursor =
       match cursor with
       | { token = Parser.TYPE; span } :: rest ->
           let* declaration, cursor = v2_type_decl ~filename rest { token = Parser.TYPE; span } in
           (match declaration with
-           | `Set set -> headers (set :: sets) constants actions cursor
-           | `Action action -> headers sets constants (action :: actions) cursor)
+           | `Set set -> headers (set :: sets) constants set_expr_spans actions cursor
+           | `Action action -> headers sets constants set_expr_spans (action :: actions) cursor)
       | { token = Parser.CONST; span } :: rest ->
-          let* constant, cursor = v2_parse_const ~filename rest { token = Parser.CONST; span } in
-          headers sets (constant :: constants) actions cursor
+          let* constant, set_expr_span, cursor =
+            v2_parse_const ~filename rest { token = Parser.CONST; span }
+          in
+          let set_expr_spans =
+            match set_expr_span with
+            | Some span -> (constant.S.name.S.spelling, span) :: set_expr_spans
+            | None -> set_expr_spans
+          in
+          headers sets (constant :: constants) set_expr_spans actions cursor
       | { token = Parser.BEGIN_KW; _ } :: rest ->
-          Ok (List.rev sets, List.rev constants, List.rev actions, rest)
+          Ok
+            ( List.rev sets,
+              List.rev constants,
+              List.rev set_expr_spans,
+              List.rev actions,
+              rest )
       | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected type/const declarations or begin")
       | [] -> Error (v2_error ~code:"PASC-P5-E010" name.span "expected begin before end of input")
     in
-    let* sets, constants, actions, cursor = headers [] [] [] cursor in
+    let* sets, constants, set_expr_spans, actions, cursor =
+      headers [] [] [] [] cursor
+    in
+    let* () = validate_named_consts_against_final_sets ~sets constants in
     let action_type =
       match actions with
       | [ action ] -> action.S.name
@@ -527,8 +664,21 @@ let of_v2_string ?(filename = "<input>") source =
     let* _, cursor = v2_take ~filename ~what:"end of input" (fun t -> t.token = Parser.EOF) cursor in
     match cursor with
     | [] ->
-        Ok { S.name; parameters = [ parameter ]; purpose; sets; constants; actions; body;
-             span = v2_span program_token dot }
+        Ok
+          {
+            program =
+              {
+                S.name;
+                parameters = [ parameter ];
+                purpose;
+                sets;
+                constants;
+                actions;
+                body;
+                span = v2_span program_token dot;
+              };
+            set_expr_spans;
+          }
     | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "trailing or unreachable syntax")
   with
   | Lexer.Error (message, lex_position) ->
@@ -537,6 +687,11 @@ let of_v2_string ?(filename = "<input>") source =
                { S.filename = filename; start_pos = pos; end_pos = pos } message)
   | Failure message | Invalid_argument message ->
       Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ~filename) message)
+
+let of_v2_string ?(filename = "<input>") source =
+  match of_v2_bridged ~filename source with
+  | Ok { program; _ } -> Ok program
+  | Error error -> Error error
 
 let position (p : Lexing.position) : S.position =
   {

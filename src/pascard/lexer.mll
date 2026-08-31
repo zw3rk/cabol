@@ -174,11 +174,7 @@ rule token_mode v2 = parse
             else
               match int_of_string_opt h with
               | Some n -> INT n
-              | None ->
-                  raise
-                    (Error
-                       ( "PASC-E1002: integer literal is out of range",
-                         lexbuf.lex_curr_p ))
+              | None -> Z_INT h
           else IDENT h
     }
   | alpha alnum* as id { ident_or_kw id }
@@ -205,7 +201,7 @@ rule token_mode v2 = parse
     {
       raise
         (Error
-           ( Printf.sprintf "PASC-E1001: unexpected character %C" c,
+           ( Printf.sprintf "unexpected character %C" c,
              lexbuf.lex_curr_p ))
     }
 

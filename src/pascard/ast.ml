@@ -64,6 +64,30 @@ and cardano_predicate =
   | Cardano_validity_datum of string * int
   (** The validity lower bound is field [snd] (0-based) of the spending
       datum, decoded as an integer, instead of a literal. *)
+  | Cardano_signed_by_datum_record of {
+      field : string;
+      index : int;
+      record : string;
+          (** Record selected by [params …: ScriptContext of record] (or
+              narrowing [as record]) — never inferred from field+index. *)
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+          (** Half-open 1-based span of the typed field-use site. *)
+    }
+  (** Additive located twin of {!Cardano_signed_by_datum} for the
+      script-argument / narrowing surfaces. *)
+  | Cardano_validity_datum_record of {
+      field : string;
+      index : int;
+      record : string;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+    }
+  (** Additive located twin of {!Cardano_validity_datum}. *)
   | Cardano_signed_by_redeemer
   (** The required signer is the bound redeemer ([redeemer <name>: bytes]),
       decoded at run time, instead of a literal baked into the artifact.
@@ -73,13 +97,25 @@ and cardano_predicate =
       ([redeemer <name>: int]), decoded at run time, instead of a literal. *)
   | Cardano_signed_by_name of string * int
   (** [require <ctx>.tx.SignedBy(<name>)] on the narrowing surface, before
-      the resolver decides what [name] is. [snd] is the require's line.
+      the resolver decides what [name] is; [snd] is the require's line.
       Rewritten to a [_datum] / [_redeemer] form (or a located error) by
       the narrowing pass — an unresolved name is an error, never a
       literal, so this never reaches lowering. *)
+  | Cardano_signed_by_name_located of {
+      name : string;
+      start_p : Lexing.position;
+      end_p : Lexing.position;
+    }
+  (** Located twin of {!Cardano_signed_by_name} for Menhir spans. *)
   | Cardano_validity_name of string * int
   (** [require <ctx>.tx.Validity.StartsAtOrAfter(<name>)], the Validity twin
       of {!Cardano_signed_by_name}. *)
+  | Cardano_validity_name_located of {
+      name : string;
+      start_p : Lexing.position;
+      end_p : Lexing.position;
+    }
+  (** Located twin of {!Cardano_validity_name} for Menhir spans. *)
 
 type stmt =
   | Accept
@@ -123,8 +159,21 @@ and narrow_subject =
       [<root>.redeemer]. The selector is checked against
       [Cabol_common.Ledger_v3.script_context]'s fields, never a local
       copy of the ledger shape. *)
+  | Narrow_path_located of {
+      root : string;
+      selector : string;
+      start_p : Lexing.position;
+      end_p : Lexing.position;
+    }
+  (** Located twin of {!Narrow_path} for Menhir spans. *)
   | Narrow_name of { name : string; line : int }
   (** A name an enclosing narrowing opened ([datum]). *)
+  | Narrow_name_located of {
+      name : string;
+      start_p : Lexing.position;
+      end_p : Lexing.position;
+    }
+  (** Located twin of {!Narrow_name} for Menhir spans. *)
 
 and narrow_claim =
   | Claim_variant of string
@@ -192,15 +241,29 @@ type schema_decl = {
   fields : (string * string) list;
 }
 
-(** Surface type declaration (PASC-1): enums, variants, records.
+(** Surface type declaration (PASC-1): enums, variants, records, subranges.
 
     Records declare ordered [field:Type] layouts. Variants declare named
-    constructors (tags). Host/schema identity only — no field select /
-    Constr match in CPS under [No_fields] yet. *)
+    constructors (tags). Subranges are nominal Integer-backed inclusive
+    ranges ([type Name = lo..hi]). Host/schema identity only — no field
+    select / Constr match in CPS under [No_fields] yet. *)
 type type_decl =
   | Enum of { name : string; tags : string list }
   | Variant of { name : string; tags : string list }
   | Record of { name : string; fields : (string * string) list }
+  | Subrange of {
+      name : string;
+      lower : Z.t;
+      upper : Z.t;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+      lower_col_start : int;
+      lower_col_end : int;
+      upper_col_start : int;
+      upper_col_end : int;
+    }
 
 (** Function body (PASC-2): pure expression or multi-stmt block. *)
 type fun_body =

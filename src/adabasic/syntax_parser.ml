@@ -331,9 +331,57 @@ let is_next tokens =
   | token :: _ -> is_keyword Syntax.Next token
   | _ -> false
 
+let is_end_with tokens =
+  match tokens with
+  | [ end_token; with_token ] ->
+      is_keyword Syntax.End end_token && is_keyword Syntax.With with_token
+  | _ -> false
+
+let is_end_match tokens =
+  match tokens with
+  | [ end_token; match_token ] ->
+      is_keyword Syntax.End end_token && is_keyword Syntax.Match match_token
+  | _ -> false
+
+let is_when tokens =
+  match tokens with
+  | when_token :: _ -> is_keyword Syntax.When when_token
+  | _ -> false
+
+let is_when_other tokens =
+  match tokens with
+  | when_token :: other_token :: [] when is_keyword Syntax.When when_token -> (
+      match other_token.kind with
+      | Identifier spelling
+        when String.equal (String.uppercase_ascii spelling) "OTHER" ->
+          true
+      | _ -> false)
+  | _ -> false
+
+let is_when_as tokens =
+  match tokens with
+  | when_token :: as_token :: _ :: []
+    when is_keyword Syntax.When when_token && is_keyword Syntax.As as_token ->
+      true
+  | _ -> false
+
 let is_structural tokens =
   is_else tokens || is_end_if tokens || is_end_select tokens || is_case tokens
-  || is_next tokens
+  || is_next tokens || is_end_with tokens || is_end_match tokens || is_when tokens
+
+let starts_with_end tokens =
+  match tokens with
+  | token :: _ -> is_keyword Syntax.End token
+  | [] -> false
+
+let is_compact_end_if (tokens : Syntax.token list) =
+  match tokens with
+  | [ { kind = Syntax.Identifier spelling; _ } ] ->
+      String.equal (String.uppercase_ascii spelling) "ENDIF"
+  | _ -> false
+
+let is_if_boundary tokens =
+  is_structural tokens || starts_with_end tokens || is_compact_end_if tokens
 
 let line_tokens line = Syntax.logical_tokens line
 
@@ -370,6 +418,10 @@ let rec statement_terminal = function
   | { node = For_each _; _ } -> false
   | { node = Sum_into _; _ } -> false
   | { node = Require _; _ } -> false
+  | { node = With_as (_, _, body); _ } -> block_terminal body
+  | { node = Match_as (_, arms, default_arm); _ } ->
+      List.for_all (fun (arm : match_arm) -> block_terminal arm.body) arms
+      && block_terminal default_arm.body
 
 and block_terminal block =
   match List.rev block.items with
@@ -437,6 +489,8 @@ type stop =
   | Stop_if_or_else
   | Stop_case_or_select_end
   | Stop_next
+  | Stop_end_with
+  | Stop_when_or_end_match
 
 let unexpected_structural (token : Syntax.token) =
   { code = malformed; message = "unexpected block terminator"; span = token.span }
@@ -449,11 +503,12 @@ let rec parse_block lines index stop =
       let tokens = line_tokens line in
       if
         (match stop with
-         | Stop_else -> is_else tokens || is_end_if tokens
-         | Stop_if_or_else -> is_else tokens || is_end_if tokens
+         | Stop_else | Stop_if_or_else -> is_if_boundary tokens
          | Stop_case_or_select_end ->
              is_case tokens || is_end_select tokens
          | Stop_next -> is_next tokens
+         | Stop_end_with -> is_end_with tokens
+         | Stop_when_or_end_match -> is_when tokens || is_end_match tokens
          | Stop_none -> false)
       then Ok (List.rev acc, index)
       else
@@ -479,6 +534,22 @@ let rec parse_block lines index stop =
                       else collect (Statement statement :: acc) next)
              | Some { kind = Keyword Syntax.For; _ } ->
                  (match parse_for lines index with
+                  | Error error -> Error error
+                  | Ok (statement, next) ->
+                      if List.exists item_terminal acc then
+                        error_at statement.span unreachable_statement
+                          "unreachable statement after terminal"
+                      else collect (Statement statement :: acc) next)
+             | Some { kind = Keyword Syntax.With; _ } ->
+                 (match parse_with lines index with
+                  | Error error -> Error error
+                  | Ok (statement, next) ->
+                      if List.exists item_terminal acc then
+                        error_at statement.span unreachable_statement
+                          "unreachable statement after terminal"
+                      else collect (Statement statement :: acc) next)
+             | Some { kind = Keyword Syntax.Match; _ } ->
+                 (match parse_match lines index with
                   | Error error -> Error error
                   | Ok (statement, next) ->
                       if List.exists item_terminal acc then
@@ -513,19 +584,34 @@ and parse_if lines index : (statement * int, error) result =
       (match parse_if_then_statement trailing with
        | Error error -> Error error
        | Ok then_statement ->
-           let then_block =
-             { items = [ Statement then_statement ];
-               span = then_statement.span }
-           in
-           let else_block =
-             { items = []; span = then_statement.span }
-           in
-           Ok
-             (({ node = If (condition, then_block, else_block);
-                 span =
-                   { start = if_token.span.start;
-                     stop = then_statement.span.stop } } : statement),
-              index + 1))
+           let end_index = index + 1 in
+           if end_index >= Array.length lines then
+             error_at
+               (eof_span (filename_of_lines (Array.to_list lines))
+                  (Array.to_list lines))
+               malformed "IF requires END IF"
+           else
+             let end_tokens = line_tokens lines.(end_index) in
+             if not (is_end_if end_tokens) then
+               error_at (first_token_span end_tokens) malformed
+                 "IF requires END IF"
+             else
+               let then_block =
+                 { items = [ Statement then_statement ];
+                   span = then_statement.span }
+               in
+               let else_block =
+                 { items = []; span = then_statement.span }
+               in
+               let end_token =
+                 match last_token end_tokens with
+                 | Some token -> token
+                 | None -> if_token
+               in
+               Ok
+                 (({ node = If (condition, then_block, else_block);
+                     span = span_of_tokens if_token end_token } : statement),
+                  end_index + 1))
   | Ok (if_token, condition, _, _) ->
       (match parse_block lines (index + 1) Stop_else with
        | Error error -> Error error
@@ -537,7 +623,7 @@ and parse_if lines index : (statement * int, error) result =
            else if not (is_else (line_tokens lines.(else_index))) then
              error_at
                (first_token_span (line_tokens lines.(else_index)))
-               malformed "IF requires ELSE"
+               malformed "IF requires ELSE before END IF"
            else
              (match parse_block lines (else_index + 1) Stop_if_or_else with
               | Error error -> Error error
@@ -714,6 +800,182 @@ and parse_case_arms lines index select_token scrutinee reversed_cases :
            error_at select_token.span malformed
              "SELECT CASE expects CASE literal, CASE ELSE, or END SELECT")
 
+and parse_with lines index : (statement * int, error) result =
+  let line = lines.(index) in
+  let tokens = line_tokens line in
+  match tokens with
+  | with_token :: rest when is_keyword Syntax.With with_token -> (
+      match split_at_keyword Syntax.As rest with
+      | None ->
+          error_at with_token.span malformed "WITH requires AS and a type name"
+      | Some (path_tokens, as_token, type_tokens) -> (
+          match
+            Expression_parser.parse_full_expression
+              ~fallback:(point_at_stop as_token.span)
+              path_tokens
+          with
+          | Error error -> Error error
+          | Ok path -> (
+              match type_tokens with
+              | [ type_token ] -> (
+                  match type_name_of_token type_token with
+                  | Error error -> Error error
+                  | Ok type_name -> (
+                      match parse_block lines (index + 1) Stop_end_with with
+                      | Error error -> Error error
+                      | Ok (items, end_index) ->
+                          if items = [] then
+                            error_at with_token.span malformed
+                              "WITH requires a non-empty block"
+                          else if end_index >= Array.length lines then
+                            error_at
+                              (eof_span
+                                 (filename_of_lines (Array.to_list lines))
+                                 (Array.to_list lines))
+                              malformed "WITH requires END WITH"
+                          else if
+                            not (is_end_with (line_tokens lines.(end_index)))
+                          then
+                            error_at
+                              (first_token_span
+                                 (line_tokens lines.(end_index)))
+                              malformed "WITH requires END WITH"
+                          else
+                            (match block_of_items ~fallback:with_token.span items with
+                             | Error error -> Error error
+                             | Ok body ->
+                                 let end_tokens = line_tokens lines.(end_index) in
+                                 let end_token =
+                                   match last_token end_tokens with
+                                   | Some token -> token
+                                   | None -> with_token
+                                 in
+                                 Ok
+                                   ( ({ node = With_as (path, type_name, body);
+                                        span =
+                                          span_of_tokens with_token end_token }
+                                     : statement),
+                                     end_index + 1 ))))
+              | _ ->
+                  error_at as_token.span malformed
+                    "WITH requires exactly one type name after AS")))
+  | token :: _ -> error_at token.span malformed "expected WITH"
+  | [] ->
+      error_at (eof_span (filename_of_lines [ line ]) [ line ]) malformed
+        "expected WITH"
+
+and parse_match lines index : (statement * int, error) result =
+  let line = lines.(index) in
+  let tokens = line_tokens line in
+  match tokens with
+  | match_token :: path_tokens when is_keyword Syntax.Match match_token ->
+      (match
+         Expression_parser.parse_full_expression
+           ~fallback:(point_at_stop match_token.span)
+           path_tokens with
+       | Error error -> Error error
+       | Ok path ->
+           parse_match_arms lines (index + 1) match_token path [] None)
+  | token :: _ -> error_at token.span malformed "expected MATCH"
+  | [] ->
+      error_at (eof_span (filename_of_lines [ line ]) [ line ]) malformed
+        "expected MATCH"
+
+and parse_match_arms lines index match_token path reversed_arms default_arm :
+    (statement * int, error) result =
+  if index >= Array.length lines then
+    error_at (eof_span (filename_of_lines (Array.to_list lines))
+                (Array.to_list lines)) malformed
+      "MATCH requires WHEN OTHER and END MATCH"
+  else
+    let line = lines.(index) in
+    let tokens = line_tokens line in
+    if is_end_match tokens then
+      if reversed_arms = [] then
+        error_at (first_token_span tokens) malformed
+          "MATCH requires at least one WHEN AS arm"
+      else
+        (match default_arm with
+         | None ->
+             error_at (first_token_span tokens) malformed
+               "MATCH requires WHEN OTHER"
+         | Some default_arm ->
+             let end_token =
+               match last_token tokens with
+               | Some token -> token
+               | None -> match_token
+             in
+             Ok
+               (({ node = Match_as (path, List.rev reversed_arms, default_arm);
+                   span = span_of_tokens match_token end_token }
+                 : statement),
+                index + 1))
+    else if is_when_other tokens then
+      if Option.is_some default_arm then
+        error_at (first_token_span tokens) malformed
+          "MATCH allows only one WHEN OTHER arm"
+      else
+        (match parse_block lines (index + 1) Stop_when_or_end_match with
+         | Error error -> Error error
+         | Ok (items, next_index) ->
+             if items = [] then
+               error_at (first_token_span tokens) malformed
+                 "WHEN OTHER requires a non-empty block"
+             else
+               (match block_of_items ~fallback:(first_token_span tokens) items with
+                | Error error -> Error error
+                | Ok body ->
+                    let when_start =
+                      match first_token tokens with
+                      | Some token -> token.span.start
+                      | None -> match_token.span.start
+                    in
+                    let default_arm =
+                      { body;
+                        span = { start = when_start; stop = body.span.stop } }
+                    in
+                    parse_match_arms lines next_index match_token path
+                      reversed_arms (Some default_arm)))
+    else if is_when_as tokens then
+      if Option.is_some default_arm then
+        error_at (first_token_span tokens) malformed
+          "WHEN AS is not allowed after WHEN OTHER"
+      else
+      (match tokens with
+       | when_token :: _as_token :: [ type_token ] ->
+           (match type_name_of_token type_token with
+            | Error error -> Error error
+            | Ok type_name ->
+                (match parse_block lines (index + 1) Stop_when_or_end_match with
+                 | Error error -> Error error
+                 | Ok (items, next_index) ->
+                     if items = [] then
+                       error_at when_token.span malformed
+                         "WHEN AS requires a non-empty block"
+                     else
+                       (match block_of_items ~fallback:when_token.span items with
+                        | Error error -> Error error
+                        | Ok body ->
+                            let arm =
+                              { type_name; body;
+                                span =
+                                  { start = when_token.span.start;
+                                    stop = body.span.stop } }
+                            in
+                            parse_match_arms lines next_index match_token path
+                              (arm :: reversed_arms) default_arm)))
+       | _ ->
+           error_at (first_token_span tokens) malformed
+             "WHEN AS requires exactly one type name")
+    else
+      (match first_token tokens with
+       | Some token ->
+           error_at token.span malformed
+             "MATCH expects WHEN AS, WHEN OTHER, or END MATCH"
+       | None ->
+           error_at match_token.span malformed
+             "MATCH expects WHEN AS, WHEN OTHER, or END MATCH")
+
 let is_end_validator tokens =
  match tokens with
  | [ end_token; validator_token ] ->
@@ -779,6 +1041,57 @@ let parse_parameter_line (line : Syntax.logical_line) :
      error_at (eof_span (filename_of_lines [ line ]) [ line ]) malformed
        "malformed PARAMETER declaration"
 
+let is_scriptcontext_token (token : Syntax.token) =
+  match token.kind with
+  | Identifier spelling ->
+      String.equal (String.uppercase_ascii spelling) "SCRIPTCONTEXT"
+  | _ -> false
+
+let parse_context_line (line : Syntax.logical_line) :
+    (identifier, error) result =
+  match line_tokens line with
+  | context_token :: name_token :: as_token :: script_token :: []
+    when is_keyword Syntax.Context context_token
+         && is_keyword Syntax.As as_token
+         && is_scriptcontext_token script_token ->
+      (match identifier_of_token name_token with
+       | Error error -> Error error
+       | Ok name -> Ok name)
+  | context_token :: _ when is_keyword Syntax.Context context_token ->
+      error_at context_token.span malformed
+        "malformed CONTEXT declaration; expected CONTEXT name AS SCRIPTCONTEXT"
+  | token :: _ ->
+      error_at token.span malformed
+        "malformed CONTEXT declaration; expected CONTEXT name AS SCRIPTCONTEXT"
+  | [] ->
+      error_at (eof_span (filename_of_lines [ line ]) [ line ]) malformed
+        "malformed CONTEXT declaration; expected CONTEXT name AS SCRIPTCONTEXT"
+
+let parse_context_prefix (body_lines : Syntax.logical_line array) index :
+    (int * identifier option, error) result =
+  if index >= Array.length body_lines then Ok (index, None)
+  else
+    match line_tokens body_lines.(index) with
+    | context_token :: _ when is_keyword Syntax.Context context_token ->
+        (match parse_context_line body_lines.(index) with
+         | Error error -> Error error
+         | Ok name -> Ok (index + 1, Some name))
+    | _ -> Ok (index, None)
+
+let reject_parameter_with_context _filename body_lines start context =
+  if Option.is_none context then Ok ()
+  else
+    let rec scan index =
+      if index >= Array.length body_lines then Ok ()
+      else
+        match line_tokens body_lines.(index) with
+        | parameter_token :: _ when is_keyword Syntax.Parameter parameter_token ->
+            error_at parameter_token.span malformed
+              "CONTEXT and PARAMETER are mutually exclusive in a validator"
+        | _ -> scan (index + 1)
+    in
+    scan start
+
 let parse_canonical_validator lines index =
   let filename = filename_of_lines (Array.to_list lines) in
  let header = lines.(index) in
@@ -824,30 +1137,49 @@ let parse_canonical_validator lines index =
                     let body_lines =
                       Array.sub lines body_start (end_index - body_start)
                     in
-                    (match parse_block body_lines 0 Stop_none with
+                    (match parse_context_prefix body_lines 0 with
                      | Error error -> Error error
-                     | Ok (items, body_index) ->
-                         if body_index <> Array.length body_lines then
-                           error_at
-                             (first_token_span
-                                (line_tokens body_lines.(body_index)))
-                             malformed "unexpected validator body source"
-                         else
-                           let end_tokens = line_tokens lines.(end_index) in
-                           let end_token =
-                             match last_token end_tokens with
-                             | Some token -> token
-                             | None -> validator_token
-                           in
-                           Ok
-                             ( {
-                                 Syntax_ast.name;
-                                 purpose;
-                                 parameters;
-                                 items;
-                                 span = span_of_tokens validator_token end_token;
-                               },
-                               end_index + 1 ))))))
+                     | Ok (items_start, context) ->
+                         (match context with
+                          | Some name when parameters <> [] ->
+                              error_at name.span malformed
+                                "CONTEXT and PARAMETER are mutually exclusive in a validator"
+                          | _ ->
+                              (match
+                                 reject_parameter_with_context filename body_lines
+                                   items_start context with
+                               | Error error -> Error error
+                               | Ok () ->
+                                   let items_lines =
+                                  Array.sub body_lines items_start
+                                    (Array.length body_lines - items_start)
+                                in
+                                (match parse_block items_lines 0 Stop_none with
+                                 | Error error -> Error error
+                                 | Ok (items, body_index) ->
+                                     if body_index <> Array.length items_lines then
+                                       error_at
+                                         (first_token_span
+                                            (line_tokens items_lines.(body_index)))
+                                         malformed "unexpected validator body source"
+                                     else
+                                       let end_tokens = line_tokens lines.(end_index) in
+                                       let end_token =
+                                         match last_token end_tokens with
+                                         | Some token -> token
+                                         | None -> validator_token
+                                       in
+                                       Ok
+                                         ( {
+                                             Syntax_ast.name;
+                                             purpose;
+                                             parameters;
+                                             context;
+                                             items;
+                                             span =
+                                               span_of_tokens validator_token end_token;
+                                           },
+                                           end_index + 1 )))))))))
  | token :: _ ->
      error_at token.span malformed
        "VALIDATOR requires a name and purpose"

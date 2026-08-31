@@ -1,0 +1,405 @@
+(** Structural CONTEXT Spending validator → residual_sc_fragment compiler. *)
+
+module Core = Basic_core
+module Fragment = Cabol_backend.Residual_sc_fragment
+module Builder = Cabol_backend.Cps_builder
+module Input = Cabol_backend.Backend_input
+module Config = Cabol_backend.Backend_config
+module Artifacts = Cabol_backend.Backend_artifacts
+module Compile = Cabol_backend.Compile
+
+module Runtime = Basic_signer_runtime
+module String_map = Map.Make (String)
+
+type error = Syntax.error
+
+let backend_failure = "ABAS-CTX-BACKEND"
+let malformed_core = "ABAS-CTX-CORE"
+let error_to_string = Syntax.error_to_string
+let ( let* ) = Result.bind
+
+(** Approved finite signer-list budget for the canonical CONTEXT route.
+    CONTEXT has no source list declaration from which to derive this value;
+    the source-truth P0 boundary therefore uses the same MAX-8 budget as the
+    enrolled AdaBasic signer surfaces. *)
+let max_context_signatories = 8
+
+let error_at span code message = Error { Syntax.code; message; span }
+
+let fragment_site name span : Fragment.site =
+  { stable_name = name; loc = Runtime.backend_loc span }
+
+let fragment_result span result =
+  Result.map_error
+    (fun error ->
+      { Syntax.code = backend_failure; span;
+        message =
+          Fragment.error_code error ^ ": " ^ Fragment.error_message error })
+    result
+
+let guard_purpose = function
+  | Core.Spending -> Fragment.Guard_spending
+  | Core.Minting -> Fragment.Guard_minting
+  | Core.Certifying -> Fragment.Guard_certifying
+  | Core.Rewarding -> Fragment.Guard_rewarding
+  | Core.Voting -> Fragment.Guard_voting
+  | Core.Proposing -> Fragment.Guard_proposing
+
+let datum_element typ =
+  match typ with
+  | Core.PaymentKeyHash | Core.ByteString -> Ok Fragment.Datum_bytes
+  | Core.PosixTime | Core.Lovelace | Core.Integer -> Ok Fragment.Datum_int
+  | _ -> Error `Unsupported
+
+type nest = {
+  record : Core.record_declaration;
+  match_path : Core.expr;
+  arms : Core.match_arm list;
+  default_body : Core.statement list;
+}
+
+let find_record_in_contract (contract : Core.contract) (ref : Core.type_ref) =
+  List.find_map
+    (function
+      | Core.Record_declaration record
+        when String.equal
+               (String.lowercase_ascii record.record_name)
+               (String.lowercase_ascii ref.name) ->
+          Some record
+      | _ -> None)
+    contract.type_declarations
+
+let name_binding (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Name binding -> Some binding.Core.declared_name
+  | _ -> None
+
+let parse_nest (contract : Core.contract) (body : Core.statement list) :
+    (nest, error) result =
+  match body with
+  | [ { Core.node =
+         Core.With_as
+           (_, _, [ { Core.node = Core.With_as (_, Core.Record ref, inner); _ } ]);
+       _ } ] -> (
+      match find_record_in_contract contract ref with
+      | None ->
+          error_at contract.span malformed_core
+            (Printf.sprintf "unknown datum record %S" ref.name)
+      | Some record -> (
+          match inner with
+          | [ { Core.node = Core.Match_as (path, arms, default_body); _ } ] ->
+              Ok { record; match_path = path; arms; default_body }
+          | _ ->
+              error_at contract.span malformed_core
+                "CONTEXT validator expects WITH DATUM then MATCH REDEEMER"))
+  | _ ->
+      error_at contract.span malformed_core
+        "CONTEXT validator body must be WITH … SCRIPT, WITH DATUM, MATCH REDEEMER"
+
+let arm_prefix (statements : Core.statement list) span =
+  match List.rev statements with
+  | { Core.node = Core.Accept; _ } :: prefix -> Ok (List.rev prefix)
+  | { Core.node = Core.Reject _; _ } :: _ ->
+      error_at span malformed_core
+        "CONTEXT MATCH arm must end with ACCEPT (rejections belong in WHEN OTHER)"
+  | _ ->
+      error_at span malformed_core
+        "CONTEXT MATCH arm must end with ACCEPT"
+
+let key name = String.lowercase_ascii name
+
+let resolve_var binders name =
+  match String_map.find_opt (key name) binders with
+  | Some binder -> binder
+  | None -> name
+
+let lower_require scope binders ~leg_prefix span success (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Transaction_signed_by { signer } -> (
+      match name_binding signer with
+      | None ->
+          error_at span malformed_core
+            "TRANSACTION_SIGNED_BY must name a visible binding"
+      | Some pkh_var ->
+          fragment_result span
+            (Fragment.signer_present_bound_with_max
+               ~max_signatories:max_context_signatories
+               ~overflow_site:
+                 (fragment_site (leg_prefix ^ "-signer-overflow") span)
+               ~overflow_reject:
+                 "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
+               ~scope ~context_var:"ctx"
+               ~pkh_var:(resolve_var binders pkh_var)
+               ~site:(fragment_site (leg_prefix ^ "-signer") span)
+               ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success))
+  | Core.Transaction_validity_starts_at_or_after { deadline } -> (
+      match name_binding deadline with
+      | None ->
+          error_at span malformed_core
+            "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER must name a visible binding"
+      | Some deadline_var ->
+          fragment_result span
+            (Fragment.validity_starts_at_or_after_bound ~scope
+               ~context_var:"ctx" ~deadline_var:(resolve_var binders deadline_var)
+               ~site:(fragment_site (leg_prefix ^ "-validity") span)
+               ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~success))
+  | Core.Transaction_validity_starts_after { deadline } -> (
+      match name_binding deadline with
+      | None ->
+          error_at span malformed_core
+            "TRANSACTION_VALIDITY_STARTS_AFTER must name a visible binding"
+      | Some deadline_var ->
+          fragment_result span
+            (Fragment.validity_starts_after_bound ~scope ~context_var:"ctx"
+               ~deadline_var:(resolve_var binders deadline_var)
+               ~site:(fragment_site (leg_prefix ^ "-validity-after") span)
+               ~reject:"AdaBasic CONTEXT strict validity REQUIRE failed"
+               ~success))
+  | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
+      match name_binding beneficiary, name_binding minimum with
+      | Some beneficiary_var, Some minimum_var ->
+          fragment_result span
+            (Fragment.bounded_value_paid_to_at_least_bound ~scope
+               ~context_var:"ctx"
+               ~beneficiary_var:(resolve_var binders beneficiary_var)
+               ~minimum_var:(resolve_var binders minimum_var)
+               ~max_outputs:8
+               ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
+               ~projection_site:(fragment_site (leg_prefix ^ "-paid-project") span)
+               ~filter_site:(fragment_site (leg_prefix ^ "-paid-filter") span)
+               ~sum_site:(fragment_site (leg_prefix ^ "-paid-sum") span)
+               ~threshold_site:(fragment_site (leg_prefix ^ "-paid-threshold") span)
+               ~overflow_site:(fragment_site (leg_prefix ^ "-paid-overflow") span)
+               ~reject:"AdaBasic CONTEXT paid REQUIRE failed"
+               ~overflow_reject:"AdaBasic CONTEXT output overflow" ~success)
+      | _ ->
+          error_at span malformed_core
+            "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and minimum bindings")
+  | Core.Sha2_256_equals { preimage; digest } -> (
+      match name_binding preimage, name_binding digest with
+      | Some preimage_var, Some digest_var ->
+          fragment_result span
+            (Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
+               ~preimage_var:(resolve_var binders preimage_var)
+               ~digest_var:(resolve_var binders digest_var)
+               ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
+               ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+      | _ ->
+          error_at span malformed_core
+            "SHA2_256_EQ must name visible preimage and digest bindings")
+  | _ ->
+      error_at span malformed_core
+        "unsupported REQUIRE in CONTEXT validator (expected signer, validity, \
+         paid, or hashlock leg)"
+
+(* Nest later REQUIREs inside earlier ones so evaluation/diagnostics hit the
+   first written REQUIRE first (source order), not the reverse wrap order. *)
+let rec lower_requires scope binders ~leg_prefix success = function
+  | [] -> Ok success
+  | { Core.node = Core.Require expr; _ } :: rest -> (
+      let* inner = lower_requires scope binders ~leg_prefix success rest in
+      lower_require scope binders ~leg_prefix expr.Core.span inner expr)
+  | _ :: _ ->
+      error_at
+        { Syntax.start = { filename = "<context>"; line = 1; column = 0 };
+          stop = { filename = "<context>"; line = 1; column = 0 } }
+        malformed_core
+        "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
+
+let lower_arm ~scope ~datum_binders (arm : Core.match_arm) =
+  let* prefix = arm_prefix arm.body arm.span in
+  let leg_prefix = arm.constr.constr_name in
+  let* success =
+    fragment_result arm.span
+      (Fragment.unit_success ~scope
+         ~site:(fragment_site (leg_prefix ^ "-accept") arm.span))
+  in
+  let finish binders =
+    lower_requires scope binders ~leg_prefix success prefix
+  in
+  if arm.constr.fields = [] then finish datum_binders
+  else
+    let rec bind_fields index binders = function
+      | [] -> finish binders
+      | (field : Core.constr_field) :: rest -> (
+          match datum_element field.typ with
+          | Error `Unsupported ->
+              error_at field.span malformed_core
+                "unsupported redeemer CONSTR field type for residual binding"
+          | Ok element ->
+              let site = fragment_site "redeemer-field" field.span in
+              let binder = Fragment.redeemer_field_binder ~scope ~site ~index in
+              let binders =
+                String_map.add (key field.field_name) binder binders
+              in
+              let* inner = bind_fields (index + 1) binders rest in
+              fragment_result arm.span
+                (Fragment.with_redeemer_field ~purpose:Fragment.Guard_spending
+                   ~scope ~context_var:"ctx" ~index ~element ~site
+                   ~reject:"AdaBasic CONTEXT redeemer field unreadable"
+                   ~body:(fun _ -> Ok inner)))
+    in
+    bind_fields 0 datum_binders arm.constr.fields
+
+let tag_int tag =
+  if Z.sign tag < 0 || not (Z.fits_int tag) then None else Some (Z.to_int tag)
+
+let lower_match ~scope ~purpose ~datum_binders (nest : nest) =
+  let* branches =
+    List.fold_left
+      (fun acc (arm : Core.match_arm) ->
+        let* reversed = acc in
+        let* branch_fragment = lower_arm ~scope ~datum_binders arm in
+        match tag_int arm.constr.tag with
+        | None ->
+            error_at arm.constr.span malformed_core
+              "CONSTR tag must be a bounded non-negative integer"
+        | Some constr_tag ->
+            Ok
+              ({ Fragment.constr_tag;
+                 constr_arity = List.length arm.constr.fields;
+                 constr_site = fragment_site arm.constr.constr_name arm.span;
+                 constr_branch = branch_fragment }
+              :: reversed))
+      (Ok []) nest.arms
+  in
+  let* () =
+    match nest.default_body with
+    | [ { Core.node = Core.Reject _; _ } ] -> Ok ()
+    | [ { Core.node = Core.Accept; span; _ } ] ->
+        error_at span malformed_core
+          "WHEN OTHER must REJECT; ACCEPT is not valid for CONTEXT MATCH defaults"
+    | [] ->
+        error_at nest.match_path.span malformed_core
+          "WHEN OTHER must be exactly one REJECT statement"
+    | { span; _ } :: _ ->
+        error_at span malformed_core
+          "WHEN OTHER must be exactly one REJECT statement"
+  in
+  let reject_message =
+    match nest.default_body with
+    | [ { Core.node = Core.Reject message; _ } ] -> message
+    | _ -> "AdaBasic CONTEXT unknown or malformed redeemer action"
+  in
+  fragment_result nest.match_path.span
+    (Fragment.dispatch_redeemer_constr ~purpose ~scope ~context_var:"ctx"
+       ~projection_site:(fragment_site "redeemer-project" nest.match_path.span)
+       ~branches:(List.rev branches)
+       ~dispatch_site:(fragment_site "redeemer-dispatch" nest.match_path.span)
+       ~reject:reject_message)
+
+let nest_datum_fields ~scope (record : Core.record_declaration) body =
+  let rec walk index (binders : string String_map.t) = function
+    | [] -> body binders
+    | (field : Core.record_field) :: rest -> (
+        match datum_element field.typ with
+        | Error `Unsupported ->
+            error_at field.span malformed_core
+              (Printf.sprintf "unsupported datum field type for %S"
+                 field.field_name)
+        | Ok element ->
+            let site =
+              fragment_site ("datum-" ^ field.field_name) field.span
+            in
+            let binder = Fragment.datum_field_binder ~scope ~site ~index in
+            let binders = String_map.add (key field.field_name) binder binders in
+            (* Evaluate the body first so Syntax errors (e.g. WHEN OTHER ACCEPT)
+               keep their original code/span instead of being re-wrapped as
+               ABAS-CTX-BACKEND at the outer datum-field site. *)
+            let* inner = walk (index + 1) binders rest in
+            fragment_result field.span
+              (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index
+                 ~element ~site
+                 ~reject:
+                   (Printf.sprintf "AdaBasic CONTEXT datum field %s unreadable"
+                      field.field_name)
+                 ~body:(fun _ -> Ok inner)))
+  in
+  walk 0 String_map.empty record.fields
+
+let lower_validator (contract : Core.contract) (validator : Core.validator) =
+  if validator.context = None then
+    error_at validator.span malformed_core
+      "Basic_context_residual requires a CONTEXT validator"
+  else if validator.purpose <> Core.Spending then
+    error_at validator.span malformed_core
+      "Basic_context_residual currently supports SPENDING CONTEXT validators"
+  else
+    let* nest = parse_nest contract validator.body in
+    let purpose = guard_purpose validator.purpose in
+    let* scope =
+      fragment_result validator.span
+        (Fragment.make_scope
+           (Printf.sprintf "adabasic-context-%s"
+              (String.lowercase_ascii validator.name)))
+    in
+    let* inner =
+      nest_datum_fields ~scope nest.record (fun datum_binders ->
+          lower_match ~scope ~purpose ~datum_binders nest)
+    in
+    let arity = List.length nest.record.fields in
+    fragment_result nest.record.span
+      (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
+         ~constr_tag:0 ~constr_arity:arity
+         ~site:(fragment_site "datum-constr" nest.record.span)
+         ~reject:"AdaBasic CONTEXT datum constructor shape mismatch"
+         ~success:inner)
+
+let backend_input ~filename ~source program locs =
+  { Input.program;
+    source_files = [ { path = filename; content = Some source } ];
+    field_strategy = Input.No_fields; language_id = "adabasic";
+    language_version = "context-narrowing";
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    source_map_locs = Some locs }
+
+let backend_config () =
+  let config = Config.default () in
+  { config with
+    language_id = "adabasic"; language_version = "context-narrowing";
+    compiler_version = "adabasic-context-narrowing";
+    deterministic_seed = "adabasic-context-narrowing";
+    emit_source_map = true; residual_mode = Some Artifacts.Residual }
+
+let compile_contract ~output_file ~filename ~source (contract : Core.contract) =
+  match contract.validators with
+  | [ validator ] when Option.is_some validator.context ->
+      let* fragment = lower_validator contract validator in
+      let program =
+        Builder.program ~name:(contract.name ^ "-context")
+          ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+      in
+      let* locs =
+        fragment_result validator.span
+          (Fragment.to_source_map_locs ~output_file fragment)
+      in
+      let outcome =
+        Compile.compile_from_cps (backend_config ())
+          (backend_input ~filename ~source program locs)
+      in
+      (match outcome.artifacts with
+       | Some _ -> Ok outcome
+       | None ->
+           let detail =
+             String.concat "\n"
+               (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics)
+           in
+           error_at validator.span backend_failure
+             (if detail = "" then "CONTEXT backend produced no artifact"
+              else "CONTEXT backend produced no artifact: " ^ detail))
+  | _ ->
+      error_at contract.span malformed_core
+        "CONTEXT compile expects exactly one CONTEXT validator"
+
+let compile_source_for_output ~output_file ~filename ~source contract =
+  try compile_contract ~output_file ~filename ~source contract with
+  | exn ->
+      error_at
+        { Syntax.start = { filename; line = 1; column = 0 };
+          stop = { filename; line = 1; column = 0 } }
+        backend_failure
+        (Printf.sprintf "CONTEXT backend exception: %s" (Printexc.to_string exn))
+
+let compile_source ~filename ~source contract =
+  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename ~source
+    contract

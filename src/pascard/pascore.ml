@@ -210,20 +210,65 @@ type bounded_set = {
   span : Surface_ast.span;
 }
 
-type set_value = {
-  name : string;
-  typ : bounded_set;
-  elements : string list;
+type set_member = {
+  value : string;
   span : Surface_ast.span;
 }
 
+type set_value = {
+  name : string;
+  typ : bounded_set;
+  elements : set_member list;
+  span : Surface_ast.span;
+}
+
+(** Declared [const name: PaymentKeyHash = "…56-hex…"] — [value] is the decoded
+    28-byte PaymentKeyHash, not the source hex spelling. *)
+type pkh_constant = {
+  name : string;
+  value : string;
+  span : Surface_ast.span;
+}
+
+(** Literal vs datum-field operand. Field spellings are provenance only;
+    family residuals bind ABI indices from predicate roles, not names. *)
+type bytes_operand =
+  | Bytes_lit of string * Surface_ast.span
+  | Bytes_datum of string
+
+type int_operand =
+  | Int_lit of Z.t
+  | Int_datum of string
+
 type v2_predicate =
-  | V2_signed_by of { context : binding; signer : string; span : Surface_ast.span }
-  | V2_validity_starts_at_or_after of { context : binding; deadline : Z.t; span : Surface_ast.span }
+  | V2_signed_by of {
+      context : binding;
+      signer : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_validity_starts_at_or_after of {
+      context : binding;
+      deadline : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_validity_starts_after of {
+      context : binding;
+      deadline : int_operand;
+      span : Surface_ast.span;
+    }
   | V2_validity_datum_deadline of { context : binding; span : Surface_ast.span }
-  | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : Z.t; span : Surface_ast.span }
+  | V2_value_paid_to_at_least of {
+      context : binding;
+      beneficiary : bytes_operand;
+      amount : int_operand;
+      span : Surface_ast.span;
+    }
   | V2_redeemer_message of { context : binding; message : string; span : Surface_ast.span }
-  | V2_redeemer_sha256 of { context : binding; digest : string; span : Surface_ast.span }
+  | V2_redeemer_sha256 of {
+      context : binding;
+      digest : bytes_operand;
+      span : Surface_ast.span;
+    }
   | V2_authority_spent of { context : binding; tx_id : string; index : int; span : Surface_ast.span }
   | V2_mints_exactly_one of { context : binding; span : Surface_ast.span }
   | V2_unique_count_at_least of {
@@ -235,6 +280,18 @@ type v2_predicate =
       runtime_bound_span : Surface_ast.span;
       threshold_span : Surface_ast.span;
     }
+
+let equal_bytes_operand a b =
+  match a, b with
+  | Bytes_lit (a, _), Bytes_lit (b, _) -> String.equal a b
+  | Bytes_datum a, Bytes_datum b -> String.equal a b
+  | _ -> false
+
+let equal_int_operand a b =
+  match a, b with
+  | Int_lit a, Int_lit b -> Z.equal a b
+  | Int_datum a, Int_datum b -> String.equal a b
+  | _ -> false
 
 type v2_action_constructor = {
   id : constructor_id;
@@ -275,10 +332,15 @@ type v2_program = {
   purpose : Cabol_kernel.Script_context.purpose option;
   sets : bounded_set list;
   constants : set_value list;
+  pkh_constants : pkh_constant list;
   actions : v2_action list;
   body : v2_statement list;
   span : Surface_ast.span;
 }
+
+let equal_set_member_values (a : set_member list) (b : set_member list) =
+  List.map (fun (m : set_member) -> m.value) a
+  = List.map (fun (m : set_member) -> m.value) b
 
 let rec equal_v2_semantic a b =
   String.equal a.name b.name
@@ -294,8 +356,13 @@ let rec equal_v2_semantic a b =
   && List.for_all2
        (fun (a : set_value) (b : set_value) ->
          String.equal a.name b.name && a.typ.spelling = b.typ.spelling
-         && a.elements = b.elements)
+         && equal_set_member_values a.elements b.elements)
        a.constants b.constants
+  && List.length a.pkh_constants = List.length b.pkh_constants
+  && List.for_all2
+       (fun (a : pkh_constant) (b : pkh_constant) ->
+         String.equal a.name b.name && String.equal a.value b.value)
+       a.pkh_constants b.pkh_constants
   && List.length a.actions = List.length b.actions
   && List.for_all2
        (fun (a : v2_action) (b : v2_action) ->
@@ -317,15 +384,22 @@ let rec equal_v2_semantic a b =
          | V2_require (a, _), V2_require (b, _) -> (
              match a, b with
              | V2_signed_by a, V2_signed_by b ->
-                 a.context.id = b.context.id && a.signer = b.signer
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.signer b.signer
              | V2_validity_starts_at_or_after a, V2_validity_starts_at_or_after b ->
-                 a.context.id = b.context.id && Z.equal a.deadline b.deadline
+                 a.context.id = b.context.id
+                 && equal_int_operand a.deadline b.deadline
+             | V2_validity_starts_after a, V2_validity_starts_after b ->
+                 a.context.id = b.context.id
+                 && equal_int_operand a.deadline b.deadline
              | V2_value_paid_to_at_least a, V2_value_paid_to_at_least b ->
-                 a.context.id = b.context.id && a.beneficiary = b.beneficiary
-                 && Z.equal a.amount b.amount
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.beneficiary b.beneficiary
+                 && equal_int_operand a.amount b.amount
              | V2_unique_count_at_least a, V2_unique_count_at_least b ->
                  a.context.id = b.context.id
-                 && a.set_value.elements = b.set_value.elements
+                 && equal_set_member_values a.set_value.elements
+                      b.set_value.elements
                  && Z.equal a.runtime_bound b.runtime_bound
                  && Z.equal a.threshold b.threshold
              | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->
@@ -333,7 +407,8 @@ let rec equal_v2_semantic a b =
              | V2_redeemer_message a, V2_redeemer_message b ->
                  a.context.id = b.context.id && a.message = b.message
              | V2_redeemer_sha256 a, V2_redeemer_sha256 b ->
-                 a.context.id = b.context.id && a.digest = b.digest
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.digest b.digest
              | V2_authority_spent a, V2_authority_spent b ->
                  a.context.id = b.context.id && a.tx_id = b.tx_id && a.index = b.index
              | V2_mints_exactly_one a, V2_mints_exactly_one b ->
@@ -360,14 +435,18 @@ and equal_v2_statement a b =
   | V2_require (a, _), V2_require (b, _) -> (
       match a, b with
       | V2_signed_by a, V2_signed_by b ->
-          a.context.id = b.context.id && a.signer = b.signer
+          a.context.id = b.context.id && equal_bytes_operand a.signer b.signer
       | V2_validity_starts_at_or_after a, V2_validity_starts_at_or_after b ->
-          a.context.id = b.context.id && Z.equal a.deadline b.deadline
+          a.context.id = b.context.id && equal_int_operand a.deadline b.deadline
+      | V2_validity_starts_after a, V2_validity_starts_after b ->
+          a.context.id = b.context.id && equal_int_operand a.deadline b.deadline
       | V2_value_paid_to_at_least a, V2_value_paid_to_at_least b ->
-          a.context.id = b.context.id && a.beneficiary = b.beneficiary
-          && Z.equal a.amount b.amount
+          a.context.id = b.context.id
+          && equal_bytes_operand a.beneficiary b.beneficiary
+          && equal_int_operand a.amount b.amount
       | V2_unique_count_at_least a, V2_unique_count_at_least b ->
-          a.context.id = b.context.id && a.set_value.elements = b.set_value.elements
+          a.context.id = b.context.id
+          && equal_set_member_values a.set_value.elements b.set_value.elements
           && Z.equal a.runtime_bound b.runtime_bound
           && Z.equal a.threshold b.threshold
       | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->
@@ -375,7 +454,7 @@ and equal_v2_statement a b =
       | V2_redeemer_message a, V2_redeemer_message b ->
           a.context.id = b.context.id && a.message = b.message
       | V2_redeemer_sha256 a, V2_redeemer_sha256 b ->
-          a.context.id = b.context.id && a.digest = b.digest
+          a.context.id = b.context.id && equal_bytes_operand a.digest b.digest
       | V2_authority_spent a, V2_authority_spent b ->
           a.context.id = b.context.id && a.tx_id = b.tx_id && a.index = b.index
       | V2_mints_exactly_one a, V2_mints_exactly_one b ->

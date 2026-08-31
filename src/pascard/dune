@@ -24,7 +24,13 @@
   lower
   lexer
   parser
+  parse_rd_core
   parse_rd
+  parse_rd_diag
+  parse_type_meta
+  parse_diag
+  subrange_typing
+  parse_checked
   parse
   smoke
   pretty
@@ -35,15 +41,38 @@
   residual_sc_surface
   datum_bound
   script_record
+  family_fc_residual
   recovery_vault
   measurement_tools
   vesting_portfolio
   flagship_envelope
   flagship_process)
-(private_modules flagship_process measurement_tools nongoal))
-
+ (private_modules
+  flagship_process
+  measurement_tools
+  nongoal
+  parse_rd_core
+  parse_type_meta
+  parse_diag
+  parse_rd_diag
+  subrange_typing
+  parse_checked)
+ ; Seal teaching/datum cores into public facades (backend pluc_process pattern).
+ ; Duplication across v2_teaching + canonical_v2 is intentional; cores must not
+ ; appear as installable compilation units under pascard/.private.
+ (preprocessor_deps datum_bound_core.ml v2_teaching_core.ml)
+ (preprocess
+  (per_module
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' '[@@@warning \"-32-37\"]'; printf '%s\\n' 'module Datum_bound_core = struct'; cat '%{dep:datum_bound_core.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' 'module V2_teaching_core = struct'; cat '%{dep:v2_teaching_core.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' '[@@@warning \"+32+37\"]'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    v2_teaching)
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' '[@@@warning \"-32-37\"]'; printf '%s\\n' 'module Datum_bound_core = struct'; cat '%{dep:datum_bound_core.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' 'module V2_teaching_core = struct'; cat '%{dep:v2_teaching_core.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' '[@@@warning \"+32+37\"]'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    canonical_v2))))
 (executable
  (public_name pascard)
  (name pascard_main)
- (libraries cabol.pascard cabol.backend cabol.kernel)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel)
  (modules pascard_main))

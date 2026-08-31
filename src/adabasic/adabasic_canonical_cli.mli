@@ -17,10 +17,15 @@ val parse_summary : Syntax_ast.program -> string
 val check_source :
   filename:string -> string -> (Basic_core.contract, Syntax.error) result
 
-(** Static-check diagnostics for a [check_source] error: one Parser-origin
-    [ABAS-CHECK] Error and no artifacts, so the CLI can report a failed
-    check without demanding a compiled artifact. *)
+(** Parser-phase diagnostic wrapper: one Parser-origin [ABAS-CHECK] Error and
+    no artifacts. The installed signature is retained for compatibility.
+    Basic-check failures must use {!typing_error_outcome}. *)
 val check_error_outcome : Syntax.error -> Compile.compile_outcome
+
+(** The source-compatible semantic-check counterpart to
+    {!check_error_outcome}. It preserves the same [ABAS-CHECK] envelope and
+    located inner error, but records [Diagnostic.Typing] origin. *)
+val typing_error_outcome : Syntax.error -> Compile.compile_outcome
 
 val format_source :
   filename:string -> string -> (string, Syntax.error) result
@@ -30,6 +35,15 @@ val explain_source :
 
 val compile_source :
   filename:string -> string -> Compile.compile_outcome
+
+(** Like [compile_source], but stamps Source Map v3 top-level [file] with the
+    exact UPLC publication path chosen by the CLI ([-o] or default
+    [--source-map] path) before backend compilation. *)
+val compile_source_for_output :
+  output_file:string ->
+  filename:string ->
+  string ->
+  Compile.compile_outcome
 
 type eval_context = {
   eval_signatories : string list;

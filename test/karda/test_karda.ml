@@ -149,10 +149,16 @@ let public_fc01_stable_sites plan =
       List.map
         (fun (name, span) ->
           (name, public_fc01_span_loc ~path:public_fc01_path span))
-        [ ("projection-fused", projection_span);
-          ("matches", I.span matches); ("selected", I.span selected);
+        [ ("context-decode", projection_span);
+          ("datum",
+           { KS.start_pos = (I.span matches).start_pos;
+             end_pos = (I.span unlocked).end_pos });
+          ("projection-fused", projection_span);
+          ("matches", I.span matches); ("matches-datum", I.span matches);
+          ("selected", I.span selected);
           ("paid-paid_lovelace", sum_span);
           ("paid_enough", I.span paid_enough);
+          ("paid_enough-datum", I.span paid_enough);
           ("outputs-overflow", projection_span);
           ("unlocked", I.span unlocked);
           (* The datum deadline bind: same source span as the leg that reads
@@ -266,6 +272,8 @@ let public_fc05_stable_sites plan =
   List.map
     (fun (name, source_span) -> (name, public_fc05_span_loc source_span))
     ([ ("redeemer-projection-fused", public_fc05_fused_span plan "claim_action" "cancel_action");
+       ("datum",
+        public_fc05_fused_span plan "beneficiary_signed" "unlocked");
        ("claim-finish", span "require");
        ("unlocked", span "unlocked");
        (* The datum deadline bind: same source span as the leg that reads
@@ -276,10 +284,13 @@ let public_fc05_stable_sites plan =
        ("matches", span "matches");
        ("paid-sum-fused", public_fc05_fused_span plan "paid" "paid_lovelace");
        ("paid_enough", span "paid_enough");
+       ("paid_enough-datum", span "paid_enough");
        ("claim-output-overflow", public_fc05_fused_span plan "credentials" "paid_lovelace");
        ("beneficiary_signed", span "beneficiary_signed");
+       ("beneficiary_signed-datum", span "beneficiary_signed");
        ("cancel-finish", span "cancel_selected");
        ("custodian_signed", span "custodian_signed");
+       ("custodian_signed-datum", span "custodian_signed");
        ("claim-action-branch", span "claim_action");
        ("cancel-action-branch", span "cancel_action");
        ("dispatch-fused", public_fc05_fused_span plan "claim_selected" "authorized") ])
@@ -372,6 +383,8 @@ type semantic_expr =
   | Semantic_integer of Z.t
   | Semantic_projection of string list
   | Semantic_membership of semantic_expr * semantic_expr
+  | Semantic_greater_equal of semantic_expr * semantic_expr
+  | Semantic_greater_than of semantic_expr * semantic_expr
   | Semantic_reduction of semantic_expr
   | Semantic_lookup of semantic_expr * semantic_expr * semantic_expr option
 
@@ -405,7 +418,9 @@ let rec semantic_expr (expression : KS.expr KS.located) =
   | KS.Mask_where (source, mask) ->
       Semantic_membership (semantic_expr source, semantic_expr mask)
   | KS.Greater_equal (left, right) ->
-      Semantic_membership (semantic_expr left, semantic_expr right)
+      Semantic_greater_equal (semantic_expr left, semantic_expr right)
+  | KS.Greater_than (left, right) ->
+      Semantic_greater_than (semantic_expr left, semantic_expr right)
   | KS.Boolean_and (left, right) ->
       Semantic_membership (semantic_expr left, semantic_expr right)
   | KS.Boolean_or (left, right) ->
@@ -450,6 +465,26 @@ let test_syntax_positive_ast _ =
       assert_equal 2 owner_span.start_pos.line;
       assert_equal 1 owner_span.start_pos.column
   | Ok _ -> assert_failure "expected the two canonical bindings"
+
+(** Strict `>` must stay distinct from `>=` in the legacy semantic AST. *)
+let test_syntax_greater_than_distinct_from_greater_equal _ =
+  let ge =
+    match KS.parse "ok: tx`validity`from >= 1" with
+    | Ok [ { node = KS.Binding b; _ } ] -> semantic_expr b.value
+    | _ -> assert_failure "expected greater-equal binding"
+  in
+  let gt =
+    match KS.parse "ok: tx`validity`from > 1" with
+    | Ok [ { node = KS.Binding b; _ } ] -> semantic_expr b.value
+    | _ -> assert_failure "expected greater-than binding"
+  in
+  (match ge with
+   | Semantic_greater_equal _ -> ()
+   | _ -> assert_failure ">= must map to Semantic_greater_equal");
+  (match gt with
+   | Semantic_greater_than _ -> ()
+   | _ -> assert_failure "> must map to Semantic_greater_than");
+  assert_bool "> and >= must not share a semantic constructor" (ge <> gt)
 
 let test_syntax_pretty_round_trip _ =
   let source =
@@ -6215,8 +6250,8 @@ let public_fc03_artifact ~label out =
   assert_equal ~msg:(label ^ ": no public diagnostics") [] out.diagnostics;
   artifact
 
-(* The live FC01/FC05 public routes carry a KARD-W baking warning (naming
-   what is baked where the source reads the datum) and must carry no Error.
+(* The live FC01/FC05 public routes are datum-bound: specialization must not
+   bake policy operands, so they carry no KARD-W baking warning and no Error.
    [public_fc03_artifact] stays exact-empty because the FC03 route bakes
    nothing. *)
 let public_live_artifact ~label out =
@@ -6225,12 +6260,15 @@ let public_live_artifact ~label out =
     (label ^ ": no Error diagnostics")
     (not (Diagnostic.has_error out.diagnostics));
   assert_bool
-    (label ^ ": carries the KARD-W baking warning")
-    (List.exists
-       (fun (d : Diagnostic.t) ->
-          String.length d.Diagnostic.code >= 8
-          && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
-       out.diagnostics);
+    (label ^ ": carries no KARD-W baking warning")
+    (not
+       (List.exists
+          (fun (d : Diagnostic.t) ->
+             String.length d.Diagnostic.code >= 8
+             && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
+          out.diagnostics));
+  assert_equal ~msg:(label ^ ": no diagnostics once baking is gone")
+    [] out.diagnostics;
   artifact
 
 let test_k1c_public_fc03_surface _ =
@@ -7590,6 +7628,8 @@ let suite =
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
          "K1 syntax positive AST" >:: test_syntax_positive_ast;
+         "K1 syntax greater-than distinct from greater-equal"
+         >:: test_syntax_greater_than_distinct_from_greater_equal;
          "K1 syntax pretty round-trip" >:: test_syntax_pretty_round_trip;
          "K2b syntax lookup/integer round-trip"
            >:: test_syntax_lookup_integer_round_trip;

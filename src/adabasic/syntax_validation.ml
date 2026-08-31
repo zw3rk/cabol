@@ -56,6 +56,16 @@ and collect_statement declared = function
              | Ok declared -> collect_cases declared rest)
       in
       collect_cases declared cases
+  | With_as (_, _, body) -> collect_items declared body.items
+  | Match_as (_, arms, default_arm) ->
+      let rec collect_arms declared = function
+        | [] -> collect_items declared default_arm.body.items
+        | (arm : match_arm) :: rest ->
+            (match collect_items declared arm.body.items with
+             | Error error -> Error error
+             | Ok declared -> collect_arms declared rest)
+      in
+      collect_arms declared arms
 
 let rec validate_items declared = function
   | [] -> Ok ()
@@ -105,6 +115,22 @@ and validate_statement declared = function
                   | Ok () -> validate_cases rest)
            in
            validate_cases cases)
+  | With_as (path, _, body) ->
+      (match validate_expr declared path with
+       | Error error -> Error error
+       | Ok () -> validate_items declared body.items)
+  | Match_as (path, arms, default_arm) ->
+      (match validate_expr declared path with
+       | Error error -> Error error
+       | Ok () ->
+           let rec validate_arms = function
+             | [] -> validate_items declared default_arm.body.items
+             | (arm : match_arm) :: rest ->
+                 (match validate_items declared arm.body.items with
+                  | Error error -> Error error
+                  | Ok () -> validate_arms rest)
+           in
+           validate_arms arms)
 
 and validate_expr declared expression =
   match expression.node with

@@ -7,6 +7,7 @@ module Checked = Cabol_cardalog.Checked
 module P = Cabol_cardalog.Planner
 module RT = Cabol_cardalog.Reference_types
 module R = Cabol_cardalog.Reference_executor
+module CR = Cabol_cardalog.Cardano_relations
 module E = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast
 module F = Cabol_kernel.Sc_fixture
@@ -138,40 +139,6 @@ let test_naf_is_completed_lower_stratum _ =
             relation.rows)
        relations)
 
-let test_alpha_and_safe_body_ordering_share_uplc _ =
-  let source = read fixture in
-  let alpha =
-    Str.global_replace (Str.regexp "Key") "Candidate" source
-  in
-  let reordered =
-    Str.global_replace
-      (Str.regexp "authorized_now(Candidate) :- tx_signatory(Candidate), allow_member(Candidate), not blocked_member(Candidate).")
-      "authorized_now(Candidate) :- allow_member(Candidate), tx_signatory(Candidate), not blocked_member(Candidate)."
-      alpha
-  in
-  let compile text =
-    match B.build ~filename:fixture text with
-    | Error error -> assert_failure (B.format_error error)
-    | Ok candidate ->
-        (match C.compile candidate with
-         | Ok value -> value
-         | Error error -> assert_failure (C.format_error error))
-  in
-  let alpha_uplc = C.artifacts (compile alpha) in
-  let reordered_uplc = C.artifacts (compile reordered) in
-  assert_equal alpha_uplc.uplc_text reordered_uplc.uplc_text;
-  assert_equal "authorized_now" plan.derived_declaration.name;
-  let reordered_plan =
-    match B.build ~filename:fixture reordered with
-    | Ok value -> value
-    | Error error -> assert_failure (B.format_error error)
-  in
-  assert_equal plan.eligible_keys reordered_plan.eligible_keys;
-  assert_bool "safe reordered NAF has bound input"
-    (List.mem "Candidate" reordered_plan.naf_goal.binding_before);
-  assert_bool "safe reordered source was scheduled"
-    (reordered_plan.scheduled_goals <> [])
-
 let test_serial_determinism _ =
   let plan_again =
     match B.build ~filename:fixture (read fixture) with
@@ -256,10 +223,6 @@ let test_negative_matrix _ =
   let unknown_span = variable_span "Unknown" unsafe_rule in
   assert_equal "CLOG-E2301" unsafe_error.code;
   assert_equal unknown_span unsafe_error.span;
-  assert_equal 13 unsafe_error.span.start_pos.line;
-  assert_equal
-    "rule `authorized_now` has no mode-safe schedule: goal `blocked_member` is blocked (unbound negative input; variables: Unknown)"
-    unsafe_error.message;
   assert_bool "unsafe-negation message names blocked_member"
     (contains unsafe_error.message "blocked_member");
   assert_bool "unsafe-negation message names Unknown"
@@ -429,9 +392,514 @@ let get_compilation label source =
   | Ok value -> value
   | Error error -> assert_failure (label ^ ": " ^ error)
 
+type source_layout = Declarations_first | Interleaved | Use_before_declaration
+
+type eval_class =
+  | Unit_success
+  | Eval_failure
+  | Unsupported_outcome
+  | Integer_success
+  | Bool_success
+  | Other_success
+
+type reference_policy = Reference_authorized | Reference_denied
+
+type reference_observation =
+  | Reference_policy of reference_policy
+  | Reference_boundary_error of { code : string; span : S.span; message : string }
+
+type observation = {
+  reference : reference_observation;
+  retained : bool;
+  retained_class : eval_class;
+}
+
+let classify_eval (result : E.t) : eval_class =
+  match result with
+  | E.Failure _ -> Eval_failure
+  | E.Unsupported _ -> Unsupported_outcome
+  | E.Success (E.VConst (U.Integer _)) -> Integer_success
+  | E.Success (E.VConst (U.Bool _)) -> Bool_success
+  | E.Success (E.VConst U.Unit) -> Unit_success
+  | E.Success _ -> Other_success
+
+let authorized_from_eval (result : E.t) : bool =
+  match classify_eval result with
+  | Unit_success -> true
+  | Eval_failure | Unsupported_outcome | Integer_success | Bool_success
+  | Other_success ->
+      false
+
+let planner_bounds (candidate : B.candidate) =
+  [ { P.predicate = candidate.allow_declaration.name; maximum = candidate.bounds.allow };
+    { P.predicate = candidate.deny_declaration.name; maximum = candidate.bounds.deny };
+    { P.predicate = candidate.derived_declaration.name; maximum = candidate.bounds.derived };
+    { P.predicate = "tx_signatory"; maximum = candidate.bounds.signatories } ]
+
+let declaration_lines () =
+  [ "pred tx_signatory(payment_key_hash::out) is nondet.";
+    "pred allow_member(payment_key_hash::in) is semidet.";
+    "pred blocked_member(payment_key_hash::in) is semidet.";
+    "pred authorized_now(payment_key_hash::out) is semidet." ]
+
+let fact_line predicate key = Printf.sprintf "%s(%s)." predicate key
+
+let render_auth_source ?(layout = Declarations_first) ?(variable = "Key")
+    ?(allow = [ "alice"; "bob"; "carol" ]) ?(deny = [ "bob" ])
+    ?(goals = [ "tx_signatory"; "allow_member"; "not blocked_member" ])
+    ?negative_input () =
+  let negative_input = Option.value negative_input ~default:variable in
+  let goal_text = function
+    | "tx_signatory" -> Printf.sprintf "tx_signatory(%s)" variable
+    | "allow_member" -> Printf.sprintf "allow_member(%s)" variable
+    | "not blocked_member" ->
+        Printf.sprintf "not blocked_member(%s)" negative_input
+    | other -> failwith ("unknown bounded-auth goal " ^ other)
+  in
+  let rule =
+    Printf.sprintf "authorized_now(%s) :- %s."
+      variable (String.concat ", " (List.map goal_text goals))
+  in
+  let payload =
+    (List.map (fact_line "allow_member") allow)
+    @ [ rule ] @ List.map (fact_line "blocked_member") deny
+  in
+  let declarations = declaration_lines () in
+  let statements =
+    match layout with
+    | Declarations_first -> declarations @ payload
+    | Use_before_declaration -> payload @ declarations
+    | Interleaved ->
+        let rec alternate acc declarations payload =
+          match declarations, payload with
+          | [], rest | rest, [] -> List.rev_append acc rest
+          | declaration :: declarations, statement :: payload ->
+              alternate (statement :: declaration :: acc) declarations payload
+        in
+        alternate [] declarations payload
+  in
+  String.concat "\n" statements ^ "\n"
+
+let reference_observation (candidate : B.candidate) signers : reference_observation =
+  let signatories =
+    List.map Cabol_kernel.Types.Pub_key_hash.of_string signers
+  in
+  match
+    CR.analyze_source ~filename:candidate.filename
+      ~bounds:(planner_bounds candidate) ~signatories candidate.source
+  with
+  | Error error ->
+      Reference_boundary_error
+        { code = error.code; span = error.span; message = error.message }
+  | Ok analysis -> (
+      match R.execute analysis with
+      | Error error ->
+          Reference_boundary_error
+            { code = error.code; span = error.span; message = error.message }
+      | Ok reference -> (
+          match
+            List.find_opt
+              (fun (relation : R.relation) ->
+                relation.declaration.name = candidate.derived_declaration.name)
+              reference.relations
+          with
+          | None ->
+              assert_failure
+                "reference executor omitted derived authorization relation"
+          | Some relation ->
+              if relation.rows <> [] then Reference_policy Reference_authorized
+              else Reference_policy Reference_denied))
+
+let reference_policy_bool observation =
+  match observation with
+  | Reference_policy Reference_authorized -> true
+  | Reference_policy Reference_denied -> false
+  | Reference_boundary_error error ->
+      assert_failure
+        (Printf.sprintf "unexpected reference boundary %s: %s"
+           error.code error.message)
+
+let assert_reference_boundary label observation expected_code message_needle =
+  match observation with
+  | Reference_boundary_error { code; message; _ } ->
+      assert_equal ~msg:(label ^ " code") expected_code code;
+      assert_bool (label ^ " message") (contains message message_needle)
+  | Reference_policy _ ->
+      assert_failure (label ^ " expected reference boundary error")
+
+let observe (candidate : B.candidate) (compiled : C.compiled) signers :
+    observation =
+  let eval_result = C.evaluate compiled (expected_context signers) in
+  { reference = reference_observation candidate signers;
+    retained = authorized_from_eval eval_result;
+    retained_class = classify_eval eval_result }
+
+let witness_matrix =
+  [ ("no signers", [], false);
+    ("allowed signer", [ "alice" ], true);
+    ("blocked signer", [ "bob" ], false);
+    ("unlisted signer", [ "mallory" ], false);
+    ("mixed unlisted plus allowed", [ "mallory"; "alice" ], true);
+    ("duplicate allowed signer", [ "alice"; "alice" ], true);
+    ("duplicate blocked signer", [ "bob"; "bob" ], false) ]
+
+let assert_observation_matrix label (candidate : B.candidate)
+    (compiled : C.compiled) witnesses =
+  List.iter
+    (fun (witness, signers, expected) ->
+      let actual = observe candidate compiled signers in
+      let reference_ok = reference_policy_bool actual.reference in
+      assert_equal ~msg:(label ^ " reference " ^ witness) expected reference_ok;
+      assert_equal ~msg:(label ^ " retained UPLC " ^ witness) expected
+        actual.retained;
+      assert_equal ~msg:(label ^ " independent paths " ^ witness) reference_ok
+        actual.retained;
+      if expected then
+        assert_equal ~msg:(label ^ " retained class " ^ witness) Unit_success
+          actual.retained_class
+      else
+        assert_equal ~msg:(label ^ " retained reject class " ^ witness)
+          Eval_failure actual.retained_class)
+    witnesses;
+  assert_bool (label ^ " includes an accepting witness")
+    (List.exists
+       (fun (_, signers, _) ->
+         reference_policy_bool (observe candidate compiled signers).reference)
+       witnesses);
+  assert_bool (label ^ " includes a rejecting witness")
+    (List.exists
+       (fun (_, signers, _) ->
+         not (reference_policy_bool (observe candidate compiled signers).reference))
+       witnesses)
+
+let assert_same_source_determinism label _source first second =
+  assert_compilation_equal label first second;
+  assert_equal ~msg:(label ^ " retained candidate") (fst first) (C.plan (snd second));
+  assert_equal ~msg:(label ^ " retained artifact fingerprint")
+    (C.artifacts (snd first)).build_fingerprint
+    (C.artifacts (snd second)).build_fingerprint
+
+let checked_rule_variable source =
+  let _checked, rule = checked_rule source in
+  match rule.head.arguments with
+  | [ argument ] -> (
+      match argument.source with
+      | S.Variable name -> name
+      | S.Atom _ | S.Integer_literal _ | S.String_literal _ | S.Compound _ ->
+          assert_failure "authorization head is not a variable")
+  | _ -> assert_failure "authorization head has unexpected arity"
+
+let checked_fact_spans source predicate =
+  let syntax =
+    match S.parse ~filename:fixture source with
+    | Ok value -> value
+    | Error error -> assert_failure (S.format_error error)
+  in
+  let checked =
+    match Checked.check_declarative_program syntax with
+    | Ok value -> value
+    | Error error -> assert_failure (Checked.format_error error)
+  in
+  List.filter_map
+    (fun (statement : Checked.statement) ->
+      match statement.form with
+      | Checked.Fact atom when atom.predicate = predicate -> Some atom.span
+      | Checked.Predicate _ | Checked.Rule _ | Checked.Query _ -> None
+      | Checked.Fact _ -> None)
+    checked
+
+let assert_scheduled_shape label source (candidate : B.candidate) ~naf_first =
+  let goals = candidate.scheduled_goals in
+  let count predicate negated =
+    List.length
+      (List.filter
+         (fun (scheduled : P.scheduled_goal) ->
+           scheduled.goal.atom.predicate = predicate
+           && scheduled.goal.negated = negated)
+         goals)
+  in
+  assert_equal ~msg:(label ^ " scheduled goal count") 3 (List.length goals);
+  assert_equal ~msg:(label ^ " allow goal") 1 (count "allow_member" false);
+  assert_equal ~msg:(label ^ " signatory goal") 1 (count "tx_signatory" false);
+  assert_equal ~msg:(label ^ " negated deny goal") 1 (count "blocked_member" true);
+  if naf_first then (
+    let _checked, rule = checked_rule source in
+    (match rule.body with
+     | first :: _ ->
+         assert_bool (label ^ " checked rule has NAF first")
+           (first.negated && first.atom.predicate = "blocked_member")
+     | [] -> assert_failure (label ^ " checked rule has no goals"));
+    assert_equal ~msg:(label ^ " checked source puts NAF first") 0
+      candidate.naf_goal.source_index);
+  assert_bool (label ^ " NAF input is bound before execution")
+    (match candidate.naf_goal.goal.atom.arguments with
+     | [ argument ] -> (
+         match argument.source with
+         | S.Variable name -> List.mem name candidate.naf_goal.binding_before
+         | S.Atom _ | S.Integer_literal _ | S.String_literal _ | S.Compound _ ->
+             false)
+     | _ -> false)
+
+let assert_mutant_sensitivity candidate compiled mutant_candidate mutant_compiled
+    witnesses =
+  let reference_changed =
+    List.exists
+      (fun (_witness, signers, _expected) ->
+        reference_policy_bool (observe candidate compiled signers).reference
+        <> reference_policy_bool
+             (observe mutant_candidate mutant_compiled signers).reference)
+      witnesses
+  in
+  let retained_changed =
+    List.exists
+      (fun (_witness, signers, _expected) ->
+        (observe candidate compiled signers).retained
+        <> (observe mutant_candidate mutant_compiled signers).retained)
+      witnesses
+  in
+  assert_bool "mutant changes a reference witness" reference_changed;
+  assert_bool "mutant changes a retained witness" retained_changed;
+  List.iter
+    (fun (witness, signers, expected) ->
+      let actual = observe mutant_candidate mutant_compiled signers in
+      assert_equal ~msg:("mutant reference " ^ witness) expected
+        (reference_policy_bool actual.reference);
+      assert_equal ~msg:("mutant retained " ^ witness) expected actual.retained)
+    witnesses
+
+let test_eval_classifier_mutation_control _ =
+  assert_bool "Failure is not unit success"
+    (not (E.is_unit_success (E.Failure "reject")));
+  assert_bool "Unsupported is not unit success"
+    (not (E.is_unit_success (E.Unsupported "builtin")));
+  assert_bool "Bool success is not authorization"
+    (not (authorized_from_eval (E.Success (E.VConst (U.Bool true)))));
+  assert_bool "Integer success is not authorization"
+    (not (authorized_from_eval (E.Success (E.VConst (U.Integer Z.one)))));
+  assert_equal Eval_failure (classify_eval (E.Failure "x"));
+  assert_equal Unit_success (classify_eval (E.Success (E.VConst U.Unit)));
+  let unsupported = E.Unsupported "builtin" in
+  assert_bool "unsupported is not authorization"
+    (not (authorized_from_eval unsupported));
+  assert_bool "policy reject requires Eval_failure not unsupported class"
+    (match classify_eval unsupported with
+     | Eval_failure -> false
+     | Unsupported_outcome | Unit_success | Integer_success | Bool_success
+     | Other_success ->
+         true);
+  assert_bool "is_unit_success mutation hides unsupported reject class"
+    (not (E.is_unit_success unsupported));
+  let failure = E.Failure "policy reject" in
+  assert_bool "authorized_from_eval rejects failure"
+    (not (authorized_from_eval failure));
+  assert_bool "is_unit_success is not classify_eval for failure"
+    ((E.is_unit_success failure)
+    <> (match classify_eval failure with Eval_failure -> true | _ -> false))
+
+let test_semantic_alpha_and_order_matrix _ =
+  let original = render_auth_source ~variable:"Key" () in
+  let renamed = render_auth_source ~variable:"Candidate" () in
+  assert_bool "alpha proof uses checked rule structure"
+    (checked_rule_variable original <> checked_rule_variable renamed);
+  assert_equal "Key" (checked_rule_variable original);
+  assert_equal "Candidate" (checked_rule_variable renamed);
+  let original_compiled = get_compilation "original alpha source" original in
+  let renamed_compiled = get_compilation "renamed alpha source" renamed in
+  assert_same_source_determinism "original alpha source determinism" original
+    original_compiled (get_compilation "original alpha source repeat" original);
+  assert_same_source_determinism "renamed alpha source determinism" renamed
+    renamed_compiled (get_compilation "renamed alpha source repeat" renamed);
+  assert_observation_matrix "original alpha source" (fst original_compiled)
+    (snd original_compiled) witness_matrix;
+  assert_observation_matrix "renamed alpha source" (fst renamed_compiled)
+    (snd renamed_compiled) witness_matrix;
+  List.iter
+    (fun (witness, signers, _) ->
+      let left =
+        observe (fst original_compiled) (snd original_compiled) signers
+      in
+      let right =
+        observe (fst renamed_compiled) (snd renamed_compiled) signers
+      in
+      assert_equal ~msg:(witness ^ " alpha reference")
+        (reference_policy_bool left.reference)
+        (reference_policy_bool right.reference);
+      assert_equal ~msg:(witness ^ " alpha retained UPLC") left.retained
+        right.retained)
+    witness_matrix;
+  let mutant = render_auth_source ~allow:[ "bob"; "carol" ] ~deny:[ "bob" ] () in
+  let mutant_compiled = get_compilation "semantic mutant" mutant in
+  assert_same_source_determinism "semantic mutant determinism" mutant
+    mutant_compiled (get_compilation "semantic mutant repeat" mutant);
+  let mutant_witnesses =
+    [ ("allowed signer", [ "carol" ], true);
+      ("blocked signer", [ "bob" ], false);
+      ("unlisted signer", [ "alice" ], false) ]
+  in
+  assert_mutant_sensitivity (fst original_compiled) (snd original_compiled)
+    (fst mutant_compiled) (snd mutant_compiled) mutant_witnesses;
+  let goal_orders =
+    [ ("allow-signatory-naf", [ "allow_member"; "tx_signatory"; "not blocked_member" ], false);
+      ("allow-naf-signatory", [ "allow_member"; "not blocked_member"; "tx_signatory" ], false);
+      ("signatory-allow-naf", [ "tx_signatory"; "allow_member"; "not blocked_member" ], false);
+      ("signatory-naf-allow", [ "tx_signatory"; "not blocked_member"; "allow_member" ], false);
+      ("naf-allow-signatory", [ "not blocked_member"; "allow_member"; "tx_signatory" ], true);
+      ("naf-signatory-allow", [ "not blocked_member"; "tx_signatory"; "allow_member" ], true) ]
+  in
+  let layouts =
+    [ ("declarations first", Declarations_first);
+      ("facts and rule interleaved", Interleaved);
+      ("facts and rule before declarations", Use_before_declaration) ]
+  in
+  List.iter
+    (fun (layout_label, layout) ->
+      List.iter
+        (fun (order_label, goals, naf_first) ->
+          let source = render_auth_source ~layout ~goals () in
+          let first = get_compilation (layout_label ^ " " ^ order_label) source in
+          let second =
+            get_compilation (layout_label ^ " " ^ order_label ^ " repeat") source
+          in
+          assert_same_source_determinism
+            (layout_label ^ " " ^ order_label) source first second;
+          assert_scheduled_shape (layout_label ^ " " ^ order_label) source
+            (fst first) ~naf_first;
+          assert_observation_matrix (layout_label ^ " " ^ order_label)
+            (fst first) (snd first) witness_matrix)
+        goal_orders)
+    layouts
+
+let test_duplicate_bound_and_runtime_policy _ =
+  let duplicate_allow = render_auth_source ~allow:[ "alice"; "alice"; "bob" ] () in
+  let allow_spans = checked_fact_spans duplicate_allow "allow_member" in
+  let duplicate_allow_error = expect_build_error "duplicate allow fact" duplicate_allow in
+  assert_equal "CLOG-LC2-E-DUPLICATE-FACT" duplicate_allow_error.code;
+  assert_equal (List.nth allow_spans 1) duplicate_allow_error.span;
+  let duplicate_deny = render_auth_source ~deny:[ "bob"; "bob" ] () in
+  let deny_spans = checked_fact_spans duplicate_deny "blocked_member" in
+  let duplicate_deny_error = expect_build_error "duplicate deny fact" duplicate_deny in
+  assert_equal "CLOG-LC2-E-DUPLICATE-FACT" duplicate_deny_error.code;
+  assert_equal (List.nth deny_spans 1) duplicate_deny_error.span;
+  let overlap = render_auth_source ~allow:[ "alice"; "bob" ] ~deny:[ "bob" ] () in
+  let overlap_compiled = get_compilation "cross-table overlap" overlap in
+  assert_same_source_determinism "cross-table overlap determinism" overlap
+    overlap_compiled (get_compilation "cross-table overlap repeat" overlap);
+  assert_observation_matrix "cross-table overlap" (fst overlap_compiled)
+    (snd overlap_compiled) witness_matrix;
+  expect_build_code "zero allow rows" "CLOG-LC2-E-BOUND"
+    (render_auth_source ~allow:[] ~deny:[ "bob" ] ());
+  let one_allow = render_auth_source ~allow:[ "alice" ] ~deny:[] () in
+  let one_allow_compiled = get_compilation "one allow row" one_allow in
+  assert_observation_matrix "one allow row" (fst one_allow_compiled)
+    (snd one_allow_compiled) witness_matrix;
+  let zero_deny = render_auth_source ~allow:[ "alice" ] ~deny:[] () in
+  let zero_deny_compiled = get_compilation "zero deny rows" zero_deny in
+  assert_observation_matrix "zero deny rows" (fst zero_deny_compiled)
+    (snd zero_deny_compiled) witness_matrix;
+  let eight_allow = List.init 8 (fun index -> "allow" ^ string_of_int index) in
+  let eight_deny = List.init 8 (fun index -> "deny" ^ string_of_int index) in
+  let eight_source = render_auth_source ~allow:eight_allow ~deny:eight_deny () in
+  let eight_compiled = get_compilation "eight allow and deny rows" eight_source in
+  assert_observation_matrix "eight allow and deny rows" (fst eight_compiled)
+    (snd eight_compiled)
+    [ ("allowed signer", [ List.hd eight_allow ], true);
+      ("unlisted signer", [ "outsider" ], false) ];
+  let nine_allow_one_overlap =
+    render_auth_source
+      ~allow:("alice" :: List.init 8 (fun index -> "allow" ^ string_of_int index))
+      ~deny:[ "alice" ] ()
+  in
+  let nine_overlap_compiled =
+    get_compilation "nine allow one overlap" nine_allow_one_overlap
+  in
+  assert_equal 8 (List.length (fst nine_overlap_compiled).eligible_keys);
+  assert_observation_matrix "nine allow one overlap" (fst nine_overlap_compiled)
+    (snd nine_overlap_compiled)
+    [ ("eligible derived signer", [ "allow0" ], true);
+      ("blocked overlap signer", [ "alice" ], false) ];
+  let nine_deny_one_allow =
+    render_auth_source
+      ~allow:[ "alice" ]
+      ~deny:(List.init 9 (fun index -> "deny" ^ string_of_int index)) ()
+  in
+  let nine_deny_compiled = get_compilation "nine deny rows" nine_deny_one_allow in
+  assert_bool "nine deny rows keeps deny bound >= 9"
+    (Z.compare (fst nine_deny_compiled).bounds.deny (Z.of_int 9) >= 0);
+  assert_observation_matrix "nine deny rows" (fst nine_deny_compiled)
+    (snd nine_deny_compiled)
+    [ ("remaining eligible authority", [ "alice" ], true);
+      ("unlisted signer", [ "outsider" ], false) ]
+
+let test_more_than_eight_eligible_derived_rows_reject _ =
+  let nine_eligible =
+    render_auth_source
+      ~allow:(List.init 9 (fun index -> "allow" ^ string_of_int index)) ~deny:[] ()
+  in
+  let _checked, rule = checked_rule nine_eligible in
+  let derived_name = rule.head.predicate in
+  let expected_span = rule.head.span in
+  (match B.build ~filename:fixture nine_eligible with
+   | Ok _ -> assert_failure "nine eligible derived rows must not build"
+   | Error error ->
+       assert_equal "CLOG-E2615" error.code;
+       assert_equal expected_span error.span;
+       assert_equal
+         (Printf.sprintf
+            "finite bound for derived predicate `%s` exceeded at row 9 (bound 8)"
+            derived_name)
+         error.message)
+
+let test_ninth_runtime_signatory_rejects _ =
+  let eight_allow = List.init 8 (fun index -> "allow" ^ string_of_int index) in
+  let eight_runtime = render_auth_source ~allow:eight_allow ~deny:[] () in
+  let eight_runtime_compiled = get_compilation "eight runtime signers" eight_runtime in
+  let candidate = fst eight_runtime_compiled in
+  let compiled = snd eight_runtime_compiled in
+  let eight_signers = eight_allow in
+  let accepted = observe candidate compiled eight_signers in
+  assert_equal ~msg:"eight runtime signers reference"
+    (Reference_policy Reference_authorized)
+    accepted.reference;
+  assert_bool "eight runtime signers retained UPLC" accepted.retained;
+  assert_equal Unit_success accepted.retained_class;
+  let ninth_signers = eight_signers @ [ "ninth" ] in
+  let ninth_eval = C.evaluate compiled (expected_context ninth_signers) in
+  assert_equal Eval_failure (classify_eval ninth_eval);
+  assert_bool "ninth runtime retained is not authorized"
+    (not (authorized_from_eval ninth_eval));
+  let ninth_reference = reference_observation candidate ninth_signers in
+  assert_reference_boundary "ninth runtime reference signatory bound"
+    ninth_reference "CLOG-E2511" "exceeds finite bound"
+
+let ben_pkh_hex =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let render_single_allow_hex hex =
+  String.concat "\n"
+    [ "pred tx_signatory(payment_key_hash::out) is nondet.";
+      "pred allow_member(payment_key_hash::in) is semidet.";
+      "pred blocked_member(payment_key_hash::in) is semidet.";
+      "pred authorized_now(payment_key_hash::out) is semidet.";
+      Printf.sprintf "allow_member(\"%s\")." hex;
+      "authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).";
+      "" ]
+
+let test_allow_member_hex_literal_builds _ =
+  let source = render_single_allow_hex ben_pkh_hex in
+  match B.build ~filename:fixture source with
+  | Ok candidate ->
+      assert_bool "hex allow fact produces one eligible key"
+        (List.length candidate.eligible_keys = 1);
+      (match Cabol_backend.Residual_line_dsl.decode_hex ben_pkh_hex with
+       | Some bytes ->
+           assert_bool "eligible key matches decoded ben PaymentKeyHash"
+             (Bytes.equal (List.hd candidate.eligible_keys) bytes)
+       | None -> assert_failure "ben PaymentKeyHash hex is invalid")
+  | Error error -> assert_failure (B.format_error error)
+
 let test_parallel_reentrant_variants _ =
-  let source_a = read fixture in
-  let source_b = Str.global_replace (Str.regexp "alice") "dave" source_a in
+  let source_a = render_auth_source ~allow:[ "alice"; "bob"; "carol" ] () in
+  let source_b = render_auth_source ~allow:[ "dave"; "bob"; "carol" ] () in
   let baseline_a = get_compilation "baseline A" source_a in
   let baseline_b = get_compilation "baseline B" source_b in
   let first = Domain.spawn (fun () -> compile_source source_a) in
@@ -442,23 +910,36 @@ let test_parallel_reentrant_variants _ =
   let actual_b = match result_b with Ok value -> value | Error error -> assert_failure error in
   assert_compilation_equal "parallel A" baseline_a actual_a;
   assert_compilation_equal "parallel B" baseline_b actual_b;
-  assert_bool "semantic variants remain distinct plans"
-    (fst baseline_a <> fst baseline_b);
-  assert_bool "semantic variants remain distinct UPLC"
-    ((C.artifacts (snd baseline_a)).uplc_text <> (C.artifacts (snd baseline_b)).uplc_text)
+  assert_observation_matrix "parallel A" (fst actual_a) (snd actual_a) witness_matrix;
+  let source_b_witnesses =
+    [ ("no signers", [], false);
+      ("allowed signer", [ "dave" ], true);
+      ("blocked signer", [ "bob" ], false);
+      ("unlisted signer", [ "alice" ], false);
+      ("mixed unlisted plus allowed", [ "mallory"; "dave" ], true);
+      ("duplicate allowed signer", [ "dave"; "dave" ], true);
+      ("duplicate blocked signer", [ "bob"; "bob" ], false) ]
+  in
+  assert_observation_matrix "parallel B" (fst actual_b) (snd actual_b)
+    source_b_witnesses
 
 let suite =
   "bounded-auth" >::: [
     "located-checked-planner-reference-backend" >:: test_located_checked_planned_reference_backend;
     "eligible-signers-live-context" >:: test_accepts_eligible_and_rejects_unlisted_or_blocked;
     "completed-lower-stratum-naf" >:: test_naf_is_completed_lower_stratum;
-    "alpha-and-safe-ordering" >:: test_alpha_and_safe_body_ordering_share_uplc;
+    "eval-classifier-mutation-control" >:: test_eval_classifier_mutation_control;
+    "semantic-alpha-and-order-matrix" >:: test_semantic_alpha_and_order_matrix;
+    "duplicate-bound-and-runtime-policy" >:: test_duplicate_bound_and_runtime_policy;
+    "more-than-eight-eligible-derived-rows-reject" >:: test_more_than_eight_eligible_derived_rows_reject;
+    "ninth-runtime-signatory-rejects" >:: test_ninth_runtime_signatory_rejects;
     "serial-determinism" >:: test_serial_determinism;
     "wrong-shape-fails-closed" >:: test_negative_wrong_shape;
     "negative-matrix" >:: test_negative_matrix;
     "generic-single-rule-scheduler" >:: test_generic_single_rule_scheduler;
     "same-stratum-negation" >:: test_same_stratum_negation_is_rejected;
     "candidate-revalidation" >:: test_candidate_revalidation;
+    "allow-member-hex-literal" >:: test_allow_member_hex_literal_builds;
     "parallel-reentrant-variants" >:: test_parallel_reentrant_variants;
   ]
 

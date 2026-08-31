@@ -7,6 +7,7 @@ module RelCore = Relcore
 module Residual_sc = Residual_sc
 module Surface = Surface
 module Syntax = Syntax
+module Nongoal = Nongoal
 module Checked = Checked
 module Fact_catalog = Fact_catalog
 module Planner = Planner

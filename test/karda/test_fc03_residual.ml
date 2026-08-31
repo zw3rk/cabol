@@ -17,6 +17,41 @@ let contains ~needle haystack =
   in
   loop 0
 
+let assert_structural_source_map ~generated_text ~path map =
+  match
+    Cabol_backend.Source_map_v3.validate_generated_text
+      ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+      ~generated_text map
+  with
+  | Error error ->
+      assert_failure
+        ("invalid Source Map v3: "
+         ^ Cabol_backend.Source_map_v3.error_to_string error)
+  | Ok decoded ->
+      assert_bool "source map has decoded segments"
+        (decoded.stats.segment_count > 0);
+      assert_bool "source map has named coordinates"
+        (decoded.named_mappings <> []);
+      assert_bool "every decoded source is the exact Karda input"
+        (List.for_all
+           (fun mapping ->
+             String.equal mapping.Cabol_backend.Source_map_v3.source path)
+           decoded.named_mappings);
+      (match decoded.named_mappings with
+       | first :: _ ->
+           assert_equal ~msg:"first original line is zero-based 1:1" 0
+             first.Cabol_backend.Source_map_v3.original_line;
+           assert_equal ~msg:"first original column is zero-based 1:1" 0
+             first.Cabol_backend.Source_map_v3.original_column
+       | [] -> assert_failure "source map has no named mapping");
+      List.iter
+        (fun mapping ->
+          assert_bool "decoded original line is nonnegative"
+            (mapping.Cabol_backend.Source_map_v3.original_line >= 0);
+          assert_bool "decoded original column is nonnegative"
+            (mapping.Cabol_backend.Source_map_v3.original_column >= 0))
+        decoded.named_mappings
+
 let source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
    signed: authorized in tx`signatories\n\
@@ -235,13 +270,15 @@ let test_residual_source_metadata _ =
            assert_bool "honest whole-program source map"
              (match artifacts.source_map_v3 with
               | Some map ->
+                  assert_structural_source_map
+                    ~generated_text:artifacts.uplc_text
+                    ~path:"examples/karda/fc03.karda" map;
                   contains ~needle:"\"file\": \"examples/karda/fc03.karda.uplc\"" map
                   && contains ~needle:"\"sources\": [\"examples/karda/fc03.karda\"]" map
                   (* Existing backend names its coarse root [PROGRAM] and also
-                     reports generated internals. [HAAAC] encodes source line
-                     zero / column zero for Karda's one-based 1:1 start. *)
+                     reports generated internals. Coordinate correctness is
+                     asserted through the decoded structural view above. *)
                   && contains ~needle:"\"names\": [\"PROGRAM\"" map
-                  && contains ~needle:"\"mappings\": \"yB,LAAAC" map
                   && not (contains ~needle:"authorized" map)
                   && not (contains ~needle:"signed" map)
               | None -> false);

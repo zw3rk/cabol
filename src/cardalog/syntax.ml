@@ -351,6 +351,8 @@ let lex ?(filename = "<string>") source =
               (Ident (String.sub source i (next - i)))
           in
           scan next line (column + (next - i)) (tok :: acc)
+      | '!' ->
+          lex_fail (point_span filename line column) Nongoal.cut_message
       | c ->
           lex_fail
             (point_span filename line column)

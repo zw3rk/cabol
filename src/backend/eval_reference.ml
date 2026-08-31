@@ -219,14 +219,26 @@ let uplc_div name op x y =
   if Z.sign y = 0 then Error (Step_fail (name ^ ": divide by zero"))
   else Ok (VConst (Uplc_ast.Integer (op x y)))
 
-(** Byte value of an integer argument, two's complement mod 256 (matches
-    Haskell [fromIntegral @Integer @Word8]). *)
+(** Low byte of a non-negative integer. Callers first enforce their own
+    protocol range; the integer-to-bytestring loop passes remainders only. *)
 let byte_of_zint z = Char.chr (Z.to_int (Z.logand z (Z.of_int 0xff)))
 
-(** Non-negative [Some n] integer, else [None] (caller names the builtin). *)
-let as_index = function
-  | VConst (Uplc_ast.Integer z) when Z.sign z >= 0 -> Some (Z.to_int z)
-  | _ -> None
+let signed_int64_min = Z.neg (Z.shift_left Z.one 63)
+let signed_int64_max = Z.pred (Z.shift_left Z.one 63)
+let max_bytestring_output_length = 8192
+let max_bytestring_output = Z.of_int max_bytestring_output_length
+
+let fits_signed_int64 value =
+  Z.geq value signed_int64_min && Z.leq value signed_int64_max
+
+let word8_of_zint value =
+  if Z.sign value < 0 || Z.gt value (Z.of_int 255) then None
+  else Some (Char.chr (Z.to_int value))
+
+let clamp_nonnegative_to_length value length =
+  if Z.sign value <= 0 then 0
+  else if Z.geq value (Z.of_int length) then length
+  else Z.to_int value
 
 (** Bit [i] of a ByteString seen as a big-endian unsigned integer: bit 0 is
     the LSB of the {e last} byte. INTERNAL helper for shift/rotate, whose
@@ -262,35 +274,47 @@ let bs_set_bit bs i set =
 let integer_to_bytestring ~big_endian ~width z =
   if Z.sign z < 0 then
     Error (Step_fail "integerToByteString: negative value (no two's complement)")
-  else if width < 0 then
+  else if Z.sign width < 0 then
     Error (Step_fail "integerToByteString: negative width")
+  else if Z.gt width max_bytestring_output then
+    Error (Step_fail "integerToByteString: output exceeds 8192-byte limit")
   else
-    let rec minimal acc z =
-      if Z.equal z Z.zero then acc
-      else
-        minimal (byte_of_zint (Z.rem z (Z.of_int 256)) :: acc)
-          (Z.div z (Z.of_int 256))
-    in
-    (* [minimal] accumulates MSB-first (big-endian order). *)
-    let min_be = Array.of_list (minimal [] z) in
-    let min_bytes =
-      if big_endian then min_be
-      else Array.init (Array.length min_be) (fun i -> min_be.(Array.length min_be - 1 - i))
-    in
-    if width > 0 && Array.length min_bytes > width then
-      Error (Step_fail "integerToByteString: value does not fit in width")
-    else if width = 0 then
-      Ok (VConst (Uplc_ast.ByteString (Bytes.init (Array.length min_bytes) (Array.get min_bytes))))
+    let minimum_length = if Z.equal z Z.zero then 0 else (Z.numbits z + 7) / 8 in
+    if minimum_length > max_bytestring_output_length then
+      Error (Step_fail "integerToByteString: output exceeds 8192-byte limit")
     else
-      let pad = width - Array.length min_bytes in
-      let out = Bytes.create width in
-      Bytes.fill out 0 width '\000';
-      Array.iteri
-        (fun i b ->
-          let pos = if big_endian then pad + i else i in
-          Bytes.set out pos b)
-        min_bytes;
-      Ok (VConst (Uplc_ast.ByteString out))
+      let width = Z.to_int width in
+      let rec minimal acc z =
+        if Z.equal z Z.zero then acc
+        else
+          minimal (byte_of_zint (Z.rem z (Z.of_int 256)) :: acc)
+            (Z.div z (Z.of_int 256))
+      in
+      (* [minimal] accumulates MSB-first (big-endian order). *)
+      let min_be = Array.of_list (minimal [] z) in
+      let min_bytes =
+        if big_endian then min_be
+        else
+          Array.init (Array.length min_be) (fun i ->
+              min_be.(Array.length min_be - 1 - i))
+      in
+      if width > 0 && Array.length min_bytes > width then
+        Error (Step_fail "integerToByteString: value does not fit in width")
+      else if width = 0 then
+        Ok
+          (VConst
+             (Uplc_ast.ByteString
+                (Bytes.init (Array.length min_bytes) (Array.get min_bytes))))
+      else
+        let pad = width - Array.length min_bytes in
+        let out = Bytes.create width in
+        Bytes.fill out 0 width '\000';
+        Array.iteri
+          (fun i b ->
+            let pos = if big_endian then pad + i else i in
+            Bytes.set out pos b)
+          min_bytes;
+        Ok (VConst (Uplc_ast.ByteString out))
 
 (** Value of a ByteString as an unsigned integer, big- or little-endian. *)
 let bytestring_to_integer ~big_endian bs =
@@ -325,33 +349,43 @@ let bs_bitwise ~fill_right ~pad op xs ys =
 (** Shift the bytestring's bits by [k] (positive toward the most
     significant bit), keeping the length; bits shifted past either end are
     lost. Implemented as a bit-loop over the big-endian bit numbering. *)
-let bs_shift bs k =
+let bs_shift bs amount =
   let len = Bytes.length bs in
   let total = 8 * len in
   let out = Bytes.make len '\000' in
-  if k >= 0 then
-    (* left: out bit (i + k) = in bit i *)
-    for i = 0 to total - 1 - k do
-      if bs_test_bit bs i then ignore (bs_set_bit out (i + k) true)
-    done
-  else
-    (* right by -k: out bit i = in bit (i - k) *)
-    for i = 0 to total - 1 do
-      if bs_test_bit bs (i - k) then ignore (bs_set_bit out i true)
-    done;
+  let total_z = Z.of_int total in
+  if Z.lt amount total_z && Z.gt amount (Z.neg total_z) then (
+    let k = Z.to_int amount in
+    if k >= 0 then
+      (* left: out bit (i + k) = in bit i *)
+      for i = 0 to total - 1 - k do
+        if bs_test_bit bs i then ignore (bs_set_bit out (i + k) true)
+      done
+    else
+      (* right by -k: out bit i = in bit (i - k) *)
+      for i = 0 to total - 1 do
+        if bs_test_bit bs (i - k) then ignore (bs_set_bit out i true)
+      done);
   VConst (Uplc_ast.ByteString out)
 
 (** Rotate the bytestring's bits by [k] (positive toward the most
     significant bit), wrapping within [8 × length] bits. *)
-let bs_rotate bs k =
+let bs_rotate bs amount =
   let len = Bytes.length bs in
   let total = 8 * len in
-  let r = ((k mod total) + total) mod total in
-  let out = Bytes.make len '\000' in
-  for i = 0 to total - 1 do
-    if bs_test_bit bs i then ignore (bs_set_bit out ((i + r) mod total) true)
-  done;
-  VConst (Uplc_ast.ByteString out)
+  if total = 0 then VConst (Uplc_ast.ByteString Bytes.empty)
+  else
+    let total_z = Z.of_int total in
+    let remainder = Z.rem amount total_z in
+    let normalized =
+      if Z.sign remainder < 0 then Z.add remainder total_z else remainder
+    in
+    let r = Z.to_int normalized in
+    let out = Bytes.make len '\000' in
+    for i = 0 to total - 1 do
+      if bs_test_bit bs i then ignore (bs_set_bit out ((i + r) mod total) true)
+    done;
+    VConst (Uplc_ast.ByteString out)
 
 (** UTF-8 structural validation (overlong forms and surrogates rejected).
     [EncodeUtf8]/[DecodeUtf8] keep OCaml-string representation — the AST
@@ -619,10 +653,14 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | _ -> Error (Step_fail "appendByteString: non-bytestring args"))
   | Uplc_ast.ConsByteString, [ a; c ] -> (
       match (as_integer a, as_bytestring c) with
-      | Some n, Some ys ->
-          Ok
-            (VConst
-               (Uplc_ast.ByteString (Bytes.cat (Bytes.make 1 (byte_of_zint n)) ys)))
+      | Some n, Some ys -> (
+          match word8_of_zint n with
+          | Some byte ->
+              Ok
+                (VConst
+                   (Uplc_ast.ByteString (Bytes.cat (Bytes.make 1 byte) ys)))
+          | None ->
+              Error (Step_fail "consByteString: byte must be in range 0..255"))
       | _ -> Error (Step_fail "consByteString: expected integer and bytestring"))
   | Uplc_ast.LengthOfByteString, [ a ] -> (
       match as_bytestring a with
@@ -630,24 +668,32 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           Ok (VConst (Uplc_ast.Integer (Z.of_int (Bytes.length xs))))
       | _ -> Error (Step_fail "lengthOfByteString: non-bytestring arg"))
   | Uplc_ast.IndexByteString, [ a; c ] -> (
-      match (as_bytestring a, as_index c) with
-      | Some xs, Some i when i < Bytes.length xs ->
-          Ok (VConst (Uplc_ast.Integer (Z.of_int (Char.code (Bytes.get xs i)))))
-      | Some _, Some _ ->
+      match (as_bytestring a, as_integer c) with
+      | Some xs, Some i
+        when Z.sign i >= 0 && Z.lt i (Z.of_int (Bytes.length xs)) ->
+          let index = Z.to_int i in
+          Ok
+            (VConst
+               (Uplc_ast.Integer (Z.of_int (Char.code (Bytes.get xs index)))))
+      | Some _, Some i when Z.sign i >= 0 ->
           Error (Step_fail "indexByteString: index out of bounds")
       | _ -> Error (Step_fail "indexByteString: expected bytestring and index"))
   | Uplc_ast.SliceByteString, [ a; c; d ] -> (
-      match (as_index a, as_index c, as_bytestring d) with
-      | Some from, Some len, Some xs when from <= Bytes.length xs ->
-          let available = Bytes.length xs - from in
-          let taken = min len available in
-          Ok
-            (VConst
-               (Uplc_ast.ByteString (Bytes.sub xs from taken)))
-      | Some _, Some _, Some _ ->
-          Error (Step_fail "sliceByteString: start beyond bytestring")
+      match (as_integer a, as_integer c, as_bytestring d) with
+      | Some from, Some len, Some xs ->
+          if not (fits_signed_int64 from) then
+            Error (Step_fail "sliceByteString: start outside signed 64-bit range")
+          else if not (fits_signed_int64 len) then
+            Error (Step_fail "sliceByteString: length outside signed 64-bit range")
+          else
+            let from = clamp_nonnegative_to_length from (Bytes.length xs) in
+            let available = Bytes.length xs - from in
+            let taken = clamp_nonnegative_to_length len available in
+            Ok
+              (VConst
+                 (Uplc_ast.ByteString (Bytes.sub xs from taken)))
       | _ ->
-          Error (Step_fail "sliceByteString: negative start/length or bad args"))
+          Error (Step_fail "sliceByteString: expected start, length and bytestring"))
   | Uplc_ast.LessThanByteString, [ a; c ] -> (
       match (as_bytestring a, as_bytestring c) with
       | Some xs, Some ys ->
@@ -686,18 +732,18 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | _ -> Error (Step_fail "complementByteString: non-bytestring arg"))
   | Uplc_ast.ShiftByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
-      | Some xs, Some k -> Ok (bs_shift xs (Z.to_int k))
+      | Some xs, Some k -> Ok (bs_shift xs k)
       | _ -> Error (Step_fail "shiftByteString: expected bytestring and integer"))
   | Uplc_ast.RotateByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
-      | Some xs, Some k -> Ok (bs_rotate xs (Z.to_int k))
+      | Some xs, Some k -> Ok (bs_rotate xs k)
       | _ -> Error (Step_fail "rotateByteString: expected bytestring and integer"))
   | Uplc_ast.TestBitByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
       | Some xs, Some i when Z.sign i >= 0 ->
           (* Plutus readBit FAILS on out-of-range indices (negative or
              beyond 8 × length) — it does not read absent bits as 0. *)
-          if Z.to_int i >= 8 * Bytes.length xs then
+          if Z.geq i (Z.of_int (8 * Bytes.length xs)) then
             Error (Step_fail "testBitByteString: index out of range")
           else Ok (VConst (Uplc_ast.Bool (bs_test_bit xs (Z.to_int i))))
       | Some _, Some _ ->
@@ -707,7 +753,9 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.WriteBitByteString, [ a; c; d ] -> (
       match (as_bytestring a, as_integer c, as_bool d) with
       | Some xs, Some i, Some set when Z.sign i >= 0 ->
-          bs_set_bit (Bytes.copy xs) (Z.to_int i) set
+          if Z.geq i (Z.of_int (8 * Bytes.length xs)) then
+            Error (Step_fail "writeBitByteString: index beyond bytestring")
+          else bs_set_bit (Bytes.copy xs) (Z.to_int i) set
       | Some _, Some _, Some _ ->
           Error (Step_fail "writeBitByteString: negative bit index")
       | _ ->
@@ -716,16 +764,23 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.ReplicateByte, [ a; c ] -> (
       match (as_integer a, as_integer c) with
       | Some n, Some b ->
-          (* Negative count gives the empty bytestring (BS.replicate
-             semantics); the byte is two's complement mod 256. *)
-          let count = max 0 (Z.to_int n) in
-          Ok
-            (VConst (Uplc_ast.ByteString (Bytes.make count (byte_of_zint b))))
+          if Z.sign n < 0 then Error (Step_fail "replicateByte: negative count")
+          else if Z.gt n max_bytestring_output then
+            Error (Step_fail "replicateByte: count exceeds 8192-byte limit")
+          else (
+            match word8_of_zint b with
+            | None ->
+                Error (Step_fail "replicateByte: byte must be in range 0..255")
+            | Some byte ->
+                let count = Z.to_int n in
+                Ok
+                  (VConst
+                     (Uplc_ast.ByteString (Bytes.make count byte))))
       | _ -> Error (Step_fail "replicateByte: expected two integers"))
   | Uplc_ast.IntegerToByteString, [ a; c; d ] -> (
       match (as_bool a, as_integer c, as_integer d) with
       | Some big_endian, Some width, Some v ->
-          integer_to_bytestring ~big_endian ~width:(Z.to_int width) v
+          integer_to_bytestring ~big_endian ~width v
       | _ ->
           Error
             (Step_fail

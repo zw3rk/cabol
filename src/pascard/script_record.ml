@@ -46,10 +46,11 @@
     declare_purpose (narrowed variant)  -- m8 only: the narrowing is the gate
     with_datum_field (field i, bytes)          -- datum bindings, ascending,
       with_datum_field (field j, integer)      --   outermost first
-        with_redeemer_value (declared purpose) -- bind-or-nothing
-          signer_present_bound                 -- signer outer of validity
-            validity_starts_at_or_after_bound
-              unit_success
+        bound_int_inclusive_range (lo..hi)     -- OX-E10, before policy
+          with_redeemer_value (declared purpose) -- bind-or-nothing
+            signer_present_bound                 -- signer outer of validity
+              validity_starts_at_or_after_bound
+                unit_success
     v}
 
     Purpose follows the backend's composition rule: the **outermost**
@@ -67,6 +68,8 @@ open Cabol_backend
 
 let language_id = "pascard"
 
+let ( let* ) = Result.bind
+
 (* W5 / PASC-6 freeze stamp (matches examples/pascard/AUDIT-FREEZE.md). *)
 let language_version = "0.1.0-rc1"
 
@@ -75,6 +78,43 @@ let backend_target_of (target : Ast.target_version) : Backend_config.target =
   | Ast.Cardano_uplc_v1 -> Backend_config.Cardano_uplc_v1
   | Ast.Cardano_uplc_v2 -> Backend_config.Cardano_uplc_v2
   | Ast.Cardano_uplc_v3 -> Backend_config.Cardano_uplc_v3
+
+(** Fallback when no parsed [plutus] span was supplied (legacy callers). *)
+let default_plutus_primary ~(filename : string) : Diagnostic.loc =
+  {
+    Diagnostic.filename;
+    line_start = 1;
+    line_end = 1;
+    col_start = 1;
+    col_end = 2;
+  }
+
+let admit_target ~(target : Ast.target_version) ~(plutus_primary : Diagnostic.loc)
+    : Diagnostic.t list =
+  match target with
+  | Ast.Cardano_uplc_v3 -> []
+  | other ->
+      [
+        Diagnostic.error ~code:"BE-E011"
+          ~message:
+            (Printf.sprintf
+               "%s is not supported; this backend compiles Plutus V3 only"
+               (Backend_config.string_of_target (backend_target_of other)))
+          ~notes:
+            [
+              "V3 passes a single ScriptContext argument, with the datum \
+               inside the Spending variant of ScriptInfo; V1 and V2 pass the \
+               datum and redeemer as separate arguments.";
+            ]
+          ~help:"declare Plutus V3 in the source, or target a V3 ledger"
+          ~origin:Diagnostic.Backend ~language_id ~primary:plutus_primary ();
+      ]
+
+(** Injective site namespaces: category + decimal payload length + payload.
+    Hyphenated user identifiers cannot collide across field / lower / upper /
+    fixed / guard categories ([datum-X] field vs [X-subrange-lower] bounds). *)
+let site_name ~(category : string) (payload : string) : string =
+  Printf.sprintf "%s%d.%s" category (String.length payload) payload
 
 (** Parse guarantees the m7 surface declares spending or minting when a
     redeemer is bound (PASC-E2312 refuses the other four purposes), and a
@@ -92,116 +132,158 @@ let guard_of_purpose (purpose : Cabol_kernel.Script_context.purpose) :
   | Voting -> Residual_sc_fragment.Guard_voting
   | Proposing -> Residual_sc_fragment.Guard_proposing
 
+let is_datum_op = function
+  | Lower.Op_datum _ | Lower.Op_datum_subrange _ -> true
+  | Lower.Op_none | Lower.Op_redeemer -> false
+
+let lowering_error (error : Residual_sc_fragment.error) : Diagnostic.t =
+  let module F = Residual_sc_fragment in
+  Diagnostic.error ~code:(F.error_code error)
+    ~message:(F.error_message error) ~origin:Diagnostic.Lowering ~language_id
+    ()
+
 (** Compile the script-argument plan. [signer] / [validity] are the plan's
     operands — [Op_datum] reads the spending datum, [Op_redeemer] the bound
     redeemer, [Op_none] contributes no leg; [redeemer] is the declared
     binding (m7 header or m8 [ctx.redeemer] narrowing) or the implicit
     unread; [gated] is the m8 narrowing surface, whose compile wraps the
     whole composition in [declare_purpose] of the narrowed variant. *)
-let compile ~(purpose : Cabol_kernel.Script_context.purpose)
-    ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
-    ~(gated : bool)
-    ~(signer : Lower.bound_operand) ~(validity : Lower.bound_operand) () :
-    Compile.compile_outcome =
+let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(redeemer : Ast.script_redeemer) ~(gated : bool)
+    ~(signer : Lower.bound_operand) ~(validity : Lower.bound_operand)
+    ~(filename : string) :
+    (Residual_sc_fragment.fragment, Residual_sc_fragment.error) result =
   let module F = Residual_sc_fragment in
-  let fail message = invalid_arg ("pascard script-record: " ^ message) in
-  let get = function
-    | Ok value -> value
-    | Error error -> fail (F.error_message error)
+  let site ?(filename = filename) ?(line = 1) ?(col_start = 0) ?(col_end = 0)
+      name : F.site =
+    {
+      F.stable_name = name;
+      loc =
+        {
+          filename;
+          line_start = line;
+          line_end = line;
+          col_start;
+          col_end;
+        };
+    }
   in
-  let loc line : Cabol_common.Ast.loc =
-    { filename = "pascard-script-record.pascard";
-      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  (* OX-E10 AST/Diagnostic columns are 1-based half-open; Source Map v3
+     writer emits [col_start] verbatim as the VLQ original column, so sites
+     must be converted to zero-based here ([17,18) → [16,17)). *)
+  let zero_based_cols ~col_start ~col_end =
+    let z0 = max 0 (col_start - 1) in
+    let z1 = max z0 (col_end - 1) in
+    (z0, z1)
   in
-  let site name line : F.site = { F.stable_name = name; loc = loc line } in
   let guard = guard_of_purpose purpose in
-  let scope = get (F.scope "pascard-script-record") in
-  let done_f = get (F.unit_success ~scope ~site:(site "accept" 5)) in
-  let is_datum op = match op with Lower.Op_datum _ -> true | _ -> false in
-  let validity_is_datum = is_datum validity in
-  let signer_is_datum = is_datum signer in
-  (* Legs: validity inner, signer outer — the fragment convention keeps the
-     signer gate outermost so the cheapest reject fires first. Each leg
-     reads the binder its plan operand names: the datum binder for
-     [Op_datum], the redeemer binder for [Op_redeemer]; [Op_none]
-     contributes no leg. *)
-  let legs ~(ben_var : string option) ~(ddl_var : string option)
-      ~(red_var : string option) : F.fragment =
-    let valid =
-      match (if validity = Lower.Op_redeemer then red_var else ddl_var) with
-      | Some var ->
-          get
-            (F.validity_starts_at_or_after_bound ~scope ~context_var:"ctx"
-               ~deadline_var:var
-               ~site:
-                 (site
-                    (if validity_is_datum then "validity-bound"
-                     else "validity-redeemer")
-                    3)
-               ~reject:
-                 (if validity_is_datum then
-                    "pascard: validity lower bound is before the datum deadline"
-                  else
-                    "pascard: validity lower bound is before the redeemer \
-                     deadline")
-               ~success:done_f)
-      | None -> done_f
-    in
-    match (if signer = Lower.Op_redeemer then red_var else ben_var) with
-    | Some var ->
-        get
-          (F.signer_present_bound ~scope ~context_var:"ctx" ~pkh_var:var
-             ~site:
-               (site
-                  (if signer_is_datum then "signer-bound"
-                   else "signer-redeemer")
-                  4)
-             ~reject:
-               (if signer_is_datum then
-                  "pascard: datum beneficiary did not sign"
-                else "pascard: the redeemer's key did not sign")
-             ~success:valid)
-    | None -> valid
+  let* scope = F.scope "pascard-script-record" in
+  let* done_f =
+    F.unit_success ~scope ~site:(site (site_name ~category:"fxd" "accept") ~line:5)
   in
-  (* Redeemer binding: wraps the legs so the binder is in scope for the leg
-     that reads it. Nothing is wrapped for the explicit ignore. *)
-  let with_redeemer (body : string option -> F.fragment) : F.fragment =
+  let validity_is_datum = is_datum_op validity in
+  let signer_is_datum = is_datum_op signer in
+  let legs ~(ben_var : string option) ~(ddl_var : string option)
+      ~(red_var : string option) : (F.fragment, F.error) result =
+    let deadline_var =
+      match validity with
+      | Lower.Op_redeemer -> red_var
+      | Lower.Op_datum _ | Lower.Op_datum_subrange _ -> ddl_var
+      | Lower.Op_none -> None
+    in
+    let* valid =
+      match deadline_var with
+      | Some var ->
+          F.validity_starts_at_or_after_bound ~scope ~context_var:"ctx"
+            ~deadline_var:var
+            ~site:
+              (site
+                 (site_name ~category:"fxd"
+                    (if validity_is_datum then "validity-bound"
+                     else "validity-redeemer"))
+                 ~line:3)
+            ~reject:
+              (if validity_is_datum then
+                 "pascard: validity lower bound is before the datum deadline"
+               else
+                 "pascard: validity lower bound is before the redeemer \
+                  deadline")
+            ~success:done_f
+      | None -> Ok done_f
+    in
+    let signer_var =
+      match signer with
+      | Lower.Op_redeemer -> red_var
+      | Lower.Op_datum _ | Lower.Op_datum_subrange _ -> ben_var
+      | Lower.Op_none -> None
+    in
+    match signer_var with
+    | Some var ->
+        F.signer_present_bound ~scope ~context_var:"ctx" ~pkh_var:var
+          ~site:
+            (site
+               (site_name ~category:"fxd"
+                  (if signer_is_datum then "signer-bound" else "signer-redeemer"))
+               ~line:4)
+          ~reject:
+            (if signer_is_datum then "pascard: datum beneficiary did not sign"
+             else "pascard: the redeemer's key did not sign")
+          ~success:valid
+    | None -> Ok valid
+  in
+  let with_redeemer (body : string option -> (F.fragment, F.error) result) :
+      (F.fragment, F.error) result =
     match redeemer with
     | Ast.Redeemer_ignored -> body None
-    | Ast.Redeemer_bound { element; _ } -> (
+    | Ast.Redeemer_bound { element; _ } ->
         let element =
           match element with
           | Ast.Redelem_bytes -> F.Datum_bytes
           | Ast.Redelem_int -> F.Datum_int
         in
-        (* If a datum leg supplies the same operand, the plan is
-           single-source (parse guarantees at most one operand per kind),
-           so the binding is simply available to the legs that name it. *)
-        F.with_redeemer_value ~purpose:guard ~scope ~context_var:"ctx"
-          ~element ~site:(site "redeemer" 2)
+        F.with_redeemer_value ~purpose:guard ~scope ~context_var:"ctx" ~element
+          ~site:(site (site_name ~category:"fxd" "redeemer") ~line:2)
           ~reject:"pascard: redeemer unreadable"
-          ~body:(fun binder -> Ok (body (Some binder)))
-        |> get)
+          ~body:(fun binder -> body (Some binder))
   in
-  (* Datum bindings outermost-first in ascending field index, matching the
-     fragment-composition convention the backend datum tests pin. *)
   let specs =
     (match signer with
-     | Lower.Op_datum (name, index) -> [ (name, index, F.Datum_bytes) ]
+     | Lower.Op_datum (name, index) ->
+         [ (name, index, F.Datum_bytes, None) ]
+     | Lower.Op_datum_subrange (name, index, _) ->
+         [ (name, index, F.Datum_bytes, None) ]
      | Lower.Op_none | Lower.Op_redeemer -> [])
     @ (match validity with
-       | Lower.Op_datum (name, index) -> [ (name, index, F.Datum_int) ]
+       | Lower.Op_datum (name, index) ->
+           [ (name, index, F.Datum_int, None) ]
+       | Lower.Op_datum_subrange (name, index, sr) ->
+           [ (name, index, F.Datum_int, Some sr) ]
        | Lower.Op_none | Lower.Op_redeemer -> [])
-    |> List.stable_sort (fun (_, i, _) (_, j, _) -> compare i j)
+    |> List.stable_sort (fun (_, i, _, _) (_, j, _, _) -> compare i j)
   in
-  let rec bind_fields (rest : (string * int * F.datum_element) list)
+  let rec bind_fields
+      (rest : (string * int * F.datum_element * Lower.datum_subrange option) list)
       ~(ben_var : string option) ~(ddl_var : string option) :
       (F.fragment, F.error) result =
     match rest with
-    | [] -> Ok (with_redeemer (fun red_var -> legs ~ben_var ~ddl_var ~red_var))
-    | (name, index, element) :: remaining ->
+    | [] -> with_redeemer (fun red_var -> legs ~ben_var ~ddl_var ~red_var)
+    | (name, index, element, sr) :: remaining ->
+        let field_site =
+          match sr with
+          | Some bounds ->
+              let col_start, col_end =
+                zero_based_cols ~col_start:bounds.use_col_start
+                  ~col_end:bounds.use_col_end
+              in
+              site
+                (site_name ~category:"fld" name)
+                ~filename:bounds.use_filename ~line:bounds.use_line ~col_start
+                ~col_end
+          | None ->
+              site (site_name ~category:"fld" name) ~line:(10 + index)
+        in
         F.with_datum_field ~scope ~context_var:"ctx" ~index ~element
-          ~site:(site ("datum-" ^ name) (10 + index))
+          ~site:field_site
           ~reject:("pascard: datum field " ^ name ^ " unreadable")
           ~body:(fun binder ->
             let ben_var' =
@@ -210,45 +292,171 @@ let compile ~(purpose : Cabol_kernel.Script_context.purpose)
             let ddl_var' =
               if element = F.Datum_int then Some binder else ddl_var
             in
-            bind_fields remaining ~ben_var:ben_var' ~ddl_var:ddl_var')
+            let* inner =
+              bind_fields remaining ~ben_var:ben_var' ~ddl_var:ddl_var'
+            in
+            match sr with
+            | None -> Ok inner
+            | Some (bounds : Lower.datum_subrange) ->
+                let lo_cs, lo_ce =
+                  zero_based_cols ~col_start:bounds.lower_col_start
+                    ~col_end:bounds.lower_col_end
+                in
+                let hi_cs, hi_ce =
+                  zero_based_cols ~col_start:bounds.upper_col_start
+                    ~col_end:bounds.upper_col_end
+                in
+                let lower_site =
+                  site
+                    (site_name ~category:"lo" bounds.type_name)
+                    ~filename:bounds.filename ~line:bounds.line ~col_start:lo_cs
+                    ~col_end:lo_ce
+                in
+                let upper_site =
+                  site
+                    (site_name ~category:"hi" bounds.type_name)
+                    ~filename:bounds.filename ~line:bounds.line ~col_start:hi_cs
+                    ~col_end:hi_ce
+                in
+                F.bound_int_inclusive_range ~scope ~context_var:"ctx"
+                  ~value_var:binder ~lower:bounds.lower ~upper:bounds.upper
+                  ~lower_site ~upper_site
+                  ~reject:
+                    (Printf.sprintf
+                       "pascard: datum field out of subrange %s (%s..%s)"
+                       bounds.type_name (Z.to_string bounds.lower)
+                       (Z.to_string bounds.upper))
+                  ~success:inner)
   in
-  let fragment = get (bind_fields specs ~ben_var:None ~ddl_var:None) in
-  (* m8: the narrowing of [ctx.script] is the purpose declaration, so it —
-     not whatever a leg records incidentally — gates the program. The
-     outermost declared purpose wins, which is exactly why this wrap is
-     applied to the finished composition. *)
-  let fragment =
-    if gated then
-      F.declare_purpose ~purpose:guard ~scope ~context_var:"ctx"
-        ~site:(site "narrow-gate" 1)
-        ~reject:"pascard: the script does not run for this purpose"
-        ~success:fragment
-      |> get
-    else fragment
+  let* fields_fragment = bind_fields specs ~ben_var:None ~ddl_var:None in
+  (* Declaration-derived Constr arity from params-selected record, carried
+     on [datum_subrange.record_field_count] — never max-used-index. *)
+  let declared_arity =
+    List.find_map
+      (function
+        | (_, _, _, Some (sr : Lower.datum_subrange)) ->
+            Some sr.record_field_count
+        | _ -> None)
+      specs
   in
-  let program =
-    Cabol_backend.Cps_builder.program ~name:"pascard-script-record"
-      ~params:[ "ctx" ] ~body:(F.term fragment) ()
+  let* fragment =
+    match declared_arity with
+    | Some constr_arity when constr_arity > 0 ->
+        F.guard_spending_datum_constr ~scope ~context_var:"ctx" ~constr_tag:0
+          ~constr_arity
+          ~site:
+            (site
+               (site_name ~category:"grd" "pascard.script-record.datum-constr")
+               ~line:1)
+          ~reject:"pascard: datum constructor shape mismatch"
+          ~success:fields_fragment
+    | _ -> Ok fields_fragment
   in
-  let config =
-    let c = Backend_config.default () in
-    { c with
-      language_id;
-      language_version;
-      pretty = true;
-      emit_source_map = false;
-      residual_mode = Some Backend_artifacts.Residual;
-      target = backend_target_of target
-    }
-  in
-  let input : Backend_input.t =
-    { program;
-      source_files = [];
-      field_strategy = No_fields;
-      language_id;
-      language_version;
-      purpose = Some purpose;
-      source_map_locs = None
-    }
-  in
-  Compile.compile_from_cps config input
+  if gated then
+    F.declare_purpose ~purpose:guard ~scope ~context_var:"ctx"
+      ~site:(site (site_name ~category:"fxd" "narrow-gate") ~line:1)
+      ~reject:"pascard: the script does not run for this purpose"
+      ~success:fragment
+  else Ok fragment
+
+let emit_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(target : Ast.target_version) ~(filename : string) ~(output_file : string)
+    ~(source : string) (fragment : Residual_sc_fragment.fragment) :
+    Compile.compile_outcome =
+  let module F = Residual_sc_fragment in
+  match F.to_source_map_locs ~output_file fragment with
+  | Error err -> { artifacts = None; diagnostics = [ lowering_error err ] }
+  | Ok source_map_locs ->
+      let program =
+        Cps_builder.program ~name:"pascard-script-record" ~params:[ "ctx" ]
+          ~body:(F.term fragment) ()
+      in
+      let config =
+        let c = Backend_config.default () in
+        {
+          c with
+          language_id;
+          language_version;
+          pretty = true;
+          emit_source_map = true;
+          residual_mode = Some Backend_artifacts.Residual;
+          target = backend_target_of target;
+        }
+      in
+      let input : Backend_input.t =
+        {
+          program;
+          source_files = [ { path = filename; content = Some source } ];
+          field_strategy = No_fields;
+          language_id;
+          language_version;
+          purpose = Some purpose;
+          source_map_locs = Some source_map_locs;
+        }
+      in
+      Compile.compile_from_cps config input
+
+let compile_with_source_located ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
+    ~(gated : bool) ~(signer : Lower.bound_operand)
+    ~(validity : Lower.bound_operand) ~(filename : string)
+    ~(output_file : string) ~(source : string)
+    ~(plutus_primary : Diagnostic.loc) () : Compile.compile_outcome =
+  match admit_target ~target ~plutus_primary with
+  | _ :: _ as diags -> { artifacts = None; diagnostics = diags }
+  | [] -> (
+      match
+        build_fragment ~purpose ~redeemer ~gated ~signer ~validity ~filename
+      with
+      | Error error ->
+          { artifacts = None; diagnostics = [ lowering_error error ] }
+      | Ok fragment ->
+          emit_fragment ~purpose ~target ~filename ~output_file ~source fragment)
+
+let compile_with_source ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
+    ~(gated : bool) ~(signer : Lower.bound_operand)
+    ~(validity : Lower.bound_operand) ~(filename : string)
+    ~(output_file : string) ~(source : string) () : Compile.compile_outcome =
+  compile_with_source_located ~purpose ~target ~redeemer ~gated ~signer
+    ~validity ~filename ~output_file ~source
+    ~plutus_primary:(default_plutus_primary ~filename)
+    ()
+
+let check_with_source_located ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
+    ~(gated : bool) ~(signer : Lower.bound_operand)
+    ~(validity : Lower.bound_operand) ~(filename : string)
+    ~(output_file : string) ~(source : string)
+    ~(plutus_primary : Diagnostic.loc) () : Diagnostic.t list =
+  let _ = source in
+  match admit_target ~target ~plutus_primary with
+  | _ :: _ as diags -> diags
+  | [] -> (
+      let module F = Residual_sc_fragment in
+      match
+        build_fragment ~purpose ~redeemer ~gated ~signer ~validity ~filename
+      with
+      | Error error -> [ lowering_error error ]
+      | Ok fragment -> (
+          match F.to_source_map_locs ~output_file fragment with
+          | Error err -> [ lowering_error err ]
+          | Ok _ -> []))
+
+let check_with_source ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
+    ~(gated : bool) ~(signer : Lower.bound_operand)
+    ~(validity : Lower.bound_operand) ~(filename : string)
+    ~(output_file : string) ~(source : string) () : Diagnostic.t list =
+  check_with_source_located ~purpose ~target ~redeemer ~gated ~signer ~validity
+    ~filename ~output_file ~source
+    ~plutus_primary:(default_plutus_primary ~filename)
+    ()
+
+let compile ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
+    ~(gated : bool) ~(signer : Lower.bound_operand)
+    ~(validity : Lower.bound_operand) () : Compile.compile_outcome =
+  compile_with_source ~purpose ~target ~redeemer ~gated ~signer ~validity
+    ~filename:"pascard-script-record.pascard" ~output_file:"out.uplc" ~source:""
+    ()

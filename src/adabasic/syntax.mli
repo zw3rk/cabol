@@ -55,9 +55,14 @@ type keyword =
   | Is
   | Enum
   | Record
+  | Constr
   | List
   | Of
   | Max
+  | Context
+  | With
+  | Match
+  | When
   | True
   | False
   | And

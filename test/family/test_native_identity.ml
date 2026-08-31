@@ -458,27 +458,29 @@ let test_karda _ =
   assert_equal [ ("CLAIM", 1); ("CANCEL", 2) ] (L05.action_tags (L05.plan fc05));
   assert_karda_identity "Karda FC05" karda_fc05_source "family_fc05.karda"
     (L05.input fc05) fc05_artifact;
-  let claim_context amount signers =
-    (* The live FC05 residual reads the deadline from the datum (2026-08-21
-       S3), so a claim context must carry the four-field teaching datum
-       [Constr 0 [B beneficiary; B custodian; I amount; I deadline]] the
-       module header documents. Deadline 10 matches the specialization, so
-       validity_from 10 unlocks. *)
-    let teaching_datum =
-      U.Constr
-        ( Z.zero,
-          [ U.B (Bytes.of_string "fc05-live-beneficiary");
-            U.B (Bytes.of_string "fc05-live-custodian");
-            U.I (Z.of_int amount); U.I (Z.of_int 10) ] )
-    in
+  (* The live FC05 residual validates one four-field datum envelope before
+     Claim/Cancel dispatch. Claim uses beneficiary, minimum, and deadline;
+     Cancel uses custodian after the common shape check. *)
+  let teaching_datum =
+    U.Constr
+      ( Z.zero,
+        [ U.B (Bytes.of_string "fc05-live-beneficiary");
+          U.B (Bytes.of_string "fc05-live-custodian");
+          U.I specialization.minimum; U.I (Z.of_int 10) ] )
+  in
+  let claim_context paid_amount signers =
+    (* The datum keeps the specialization minimum fixed at 5 while
+       [paid_amount] varies only the paid output. Deadline 10 matches the
+       specialization, so validity_from 10 unlocks. *)
     karda_context
       ~datum:(Some teaching_datum)
       ~action_tag:(U.I (Z.of_int 1))
-      ~outputs:[ karda_output beneficiary amount ]
+      ~outputs:[ karda_output beneficiary paid_amount ]
       ~signers:(List.map karda_signer signers) ~validity_from:10
   in
   let cancel_context signers =
-    karda_context ~datum:None ~action_tag:(U.I (Z.of_int 2)) ~outputs:[]
+    karda_context ~datum:(Some teaching_datum)
+      ~action_tag:(U.I (Z.of_int 2)) ~outputs:[]
       ~signers:(List.map karda_signer signers) ~validity_from:0
   in
   assert_outcome "Karda FC05 Claim accept" true

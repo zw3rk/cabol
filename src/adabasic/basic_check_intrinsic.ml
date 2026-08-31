@@ -14,6 +14,10 @@ let output_paid_to_name = "output_paid_to"
 let transaction_signed_by_name = "transaction_signed_by"
 let transaction_validity_starts_at_or_after_name =
   "transaction_validity_starts_at_or_after"
+let transaction_validity_starts_after_name =
+  "transaction_validity_starts_after"
+let value_paid_to_at_least_name = "value_paid_to_at_least"
+let sha2_256_eq_name = "sha2_256_eq"
 
 let signer_present_arity = "ABAS-E2231"
 let signer_present_list_type = "ABAS-E2232"
@@ -56,11 +60,22 @@ let is_transaction_signed_by (callee : identifier) =
 let is_transaction_validity_starts_at_or_after (callee : identifier) =
   String.equal (key callee.spelling) transaction_validity_starts_at_or_after_name
 
+let is_transaction_validity_starts_after (callee : identifier) =
+  String.equal (key callee.spelling) transaction_validity_starts_after_name
+
+let is_value_paid_to_at_least (callee : identifier) =
+  String.equal (key callee.spelling) value_paid_to_at_least_name
+
+let is_sha2_256_eq (callee : identifier) =
+  String.equal (key callee.spelling) sha2_256_eq_name
+
 let is_intrinsic callee =
   is_signer_present callee || is_has_signer callee
   || is_validity_starts_at_or_after callee
   || is_output_paid_to callee || is_transaction_signed_by callee
   || is_transaction_validity_starts_at_or_after callee
+  || is_transaction_validity_starts_after callee
+  || is_value_paid_to_at_least callee || is_sha2_256_eq callee
 
 let reserved_function_collision (name : identifier) =
   if is_signer_present name then
@@ -96,6 +111,22 @@ let reserved_function_collision (name : identifier) =
       (transaction_validity_function_collision,
        Printf.sprintf
          "FUNCTION name %S is reserved for TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER"
+         name.spelling)
+  else if is_transaction_validity_starts_after name then
+    Some
+      (transaction_validity_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for TRANSACTION_VALIDITY_STARTS_AFTER"
+         name.spelling)
+  else if is_value_paid_to_at_least name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for VALUE_PAID_TO_AT_LEAST"
+         name.spelling)
+  else if is_sha2_256_eq name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for SHA2_256_EQ"
          name.spelling)
   else None
 
@@ -260,7 +291,53 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     | _ ->
         error_at source.span transaction_signed_by_arity
           "TRANSACTION_SIGNED_BY expects exactly 1 argument"
-  else
+  else if is_value_paid_to_at_least callee then
+    (* CONTEXT residual paid leg: bounded_value_paid_to_at_least_bound reads
+       beneficiary and minimum from datum-bound variables — not OUTPUT_PAID_TO
+       loops or Paid >= Minimum binary compares. *)
+    match arguments with
+    | [ beneficiary_source; minimum_source ] ->
+        (match check beneficiary_source, check minimum_source with
+         | Error error, _ | _, Error error -> Error error
+         | Ok beneficiary, Ok minimum ->
+             if beneficiary.Core.typ <> Core.PaymentKeyHash then
+               error_at beneficiary_source.span output_paid_to_beneficiary_type
+                 "VALUE_PAID_TO_AT_LEAST beneficiary must be PaymentKeyHash"
+             else if
+               minimum.Core.typ <> Core.Lovelace
+               && minimum.Core.typ <> Core.Integer
+             then
+               error_at minimum_source.span output_paid_to_arity
+                 "VALUE_PAID_TO_AT_LEAST minimum must be Lovelace or Integer"
+             else
+               Ok
+                 ({ Core.node =
+                      Core.Value_paid_to_at_least
+                        { beneficiary; minimum };
+                    typ = Core.Boolean; span = source.span } : Core.expr))
+    | _ ->
+        error_at source.span output_paid_to_arity
+          "VALUE_PAID_TO_AT_LEAST expects exactly 2 arguments"
+  else if is_sha2_256_eq callee then
+    match arguments with
+    | [ preimage_source; digest_source ] ->
+        (match check preimage_source, check digest_source with
+         | Error error, _ | _, Error error -> Error error
+         | Ok preimage, Ok digest ->
+             if preimage.Core.typ <> Core.ByteString then
+               error_at preimage_source.span output_paid_to_arity
+                 "SHA2_256_EQ preimage must be ByteString"
+             else if digest.Core.typ <> Core.ByteString then
+               error_at digest_source.span output_paid_to_arity
+                 "SHA2_256_EQ digest must be ByteString"
+             else
+               Ok
+                 ({ Core.node = Core.Sha2_256_equals { preimage; digest };
+                    typ = Core.Boolean; span = source.span } : Core.expr))
+    | _ ->
+        error_at source.span output_paid_to_arity
+          "SHA2_256_EQ expects exactly 2 arguments"
+  else if is_transaction_validity_starts_at_or_after callee then
     match arguments with
     | [ deadline_source ] ->
         (match check deadline_source with
@@ -276,3 +353,22 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     | _ ->
         error_at source.span transaction_validity_arity
           "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER expects exactly 1 argument"
+  else if is_transaction_validity_starts_after callee then
+    match arguments with
+    | [ deadline_source ] ->
+        (match check deadline_source with
+         | Error error -> Error error
+         | Ok deadline when deadline.Core.typ <> Core.PosixTime ->
+             error_at deadline_source.span transaction_validity_deadline_type
+               "TRANSACTION_VALIDITY_STARTS_AFTER expects PosixTime"
+         | Ok deadline ->
+             Ok
+               ({ Core.node = Core.Transaction_validity_starts_after
+                             { deadline };
+                  typ = Core.Boolean; span = source.span } : Core.expr))
+    | _ ->
+        error_at source.span transaction_validity_arity
+          "TRANSACTION_VALIDITY_STARTS_AFTER expects exactly 1 argument"
+  else
+    error_at source.span output_paid_to_arity
+      (Printf.sprintf "unknown AdaBasic intrinsic %S" callee.spelling)

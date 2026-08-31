@@ -248,6 +248,87 @@ let test_cross_line_accumulators _ =
   assert_equal (mapped_name_projection value) value.mapped_names;
   assert_equal [ "n1" ] value.mapped_names
 
+let generated_mappings_field source_map =
+  match Yojson.Safe.from_string source_map with
+  | `Assoc fields -> (
+      match List.assoc_opt "mappings" fields with
+      | Some (`String mappings) -> mappings
+      | _ -> assert_failure "writer output has no string mappings field")
+  | _ -> assert_failure "writer output root is not an object"
+
+let writer_mapping ~line ~column : Cabol_uplc.Position_tracker.mapping =
+  {
+    generated_pos = { line; column };
+    source_loc =
+      {
+        Cabol_common.Ast.filename = "source.clog";
+        line_start = 1;
+        line_end = 1;
+        col_start = 0;
+        col_end = 1;
+      };
+    name = None;
+  }
+
+let test_writer_preserves_ascending_columns_on_completed_and_final_lines _ =
+  let mappings =
+    [ writer_mapping ~line:1 ~column:2;
+      writer_mapping ~line:1 ~column:8;
+      writer_mapping ~line:2 ~column:1;
+      writer_mapping ~line:2 ~column:7 ]
+  in
+  let actual =
+    Cabol_uplc.Source_map_v3_writer.generate ~input_file:"source.clog"
+      ~output_file:"out.uplc" ~mappings
+    |> generated_mappings_field
+  in
+  let expected =
+    Cabol_uplc.Vlq_encoder.encode_mappings
+      [ [ [ 2; 0; 0; 0 ]; [ 6; 0; 0; 0 ] ];
+        [ [ 1; 0; 0; 0 ]; [ 6; 0; 0; 0 ] ] ]
+  in
+  assert_equal ~msg:"writer must delta-encode each generated line left-to-right"
+    ~printer:(fun value -> value) expected actual
+
+let assert_generated_text_error ~code ~contains ~generated_text source_map =
+  match Source_map.validate_generated_text ~generated_text source_map with
+  | Ok _ -> assert_failure ("expected " ^ code ^ ", got Ok")
+  | Error error ->
+      assert_equal ~msg:"stable generated-text error code" code error.code;
+      assert_bool
+        (Printf.sprintf "error message should contain %S: %s" contains
+           error.message)
+        (let fragment_length = String.length contains in
+         let message_length = String.length error.message in
+         let rec search index =
+           if index + fragment_length > message_length then false
+           else if String.sub error.message index fragment_length = contains then
+             true
+           else search (index + 1)
+         in
+         fragment_length = 0 || search 0)
+
+let test_generated_line_must_exist_in_emitted_text _ =
+  assert_generated_text_error ~code:"SMAP-E020" ~contains:"generated line 2"
+    ~generated_text:"x" (json ";AAAA")
+
+let test_generated_column_must_fit_emitted_line _ =
+  assert_generated_text_error ~code:"SMAP-E021"
+    ~contains:"generated column 2 is outside line length 1"
+    ~generated_text:"x" (json "EAAA")
+
+let test_generated_end_column_and_trailing_line_are_valid _ =
+  let at_end =
+    Source_map.validate_generated_text ~generated_text:"x" (json "CAAA")
+  in
+  let trailing_line =
+    Source_map.validate_generated_text ~generated_text:"x\n" (json ";AAAA")
+  in
+  assert_bool "a mapping may land exactly at end of a generated line"
+    (Result.is_ok at_end);
+  assert_bool "a final newline creates a real empty generated line"
+    (Result.is_ok trailing_line)
+
 let suite =
   "source_map_v3"
   >::: [
@@ -290,6 +371,14 @@ let suite =
          "wrong required field types" >:: test_wrong_required_field_types;
          "all-or-nothing validation" >:: test_invalid_map_has_no_partial_result;
          "cross-line accumulators" >:: test_cross_line_accumulators;
+         "writer preserves ascending columns on every line"
+         >:: test_writer_preserves_ascending_columns_on_completed_and_final_lines;
+         "generated line exists in emitted text"
+         >:: test_generated_line_must_exist_in_emitted_text;
+         "generated column fits emitted line"
+         >:: test_generated_column_must_fit_emitted_line;
+         "generated end column and trailing line are valid"
+         >:: test_generated_end_column_and_trailing_line_are_valid;
        ]
 
 let () = run_test_tt_main suite

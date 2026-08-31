@@ -46,9 +46,14 @@ type keyword =
   | Is
   | Enum
   | Record
+  | Constr
   | List
   | Of
   | Max
+  | Context
+  | With
+  | Match
+  | When
   | True
   | False
   | And
@@ -140,9 +145,14 @@ let keyword_name = function
   | Is -> "IS"
   | Enum -> "ENUM"
   | Record -> "RECORD"
+  | Constr -> "CONSTR"
   | List -> "LIST"
   | Of -> "OF"
   | Max -> "MAX"
+  | Context -> "CONTEXT"
+  | With -> "WITH"
+  | Match -> "MATCH"
+  | When -> "WHEN"
   | True -> "TRUE"
   | False -> "FALSE"
   | And -> "AND"
@@ -186,9 +196,14 @@ let keyword_of_word word =
   | "IS" -> Some Is
   | "ENUM" -> Some Enum
   | "RECORD" -> Some Record
+  | "CONSTR" -> Some Constr
   | "LIST" -> Some List
   | "OF" -> Some Of
   | "MAX" -> Some Max
+  | "CONTEXT" -> Some Context
+  | "WITH" -> Some With
+  | "MATCH" -> Some Match
+  | "WHEN" -> Some When
   | "TRUE" -> Some True
   | "FALSE" -> Some False
   | "AND" -> Some And

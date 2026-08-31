@@ -1,32 +1,13 @@
 module R5 = Reproducibility_r5_internal
 
 let reproducible_pair cell_id =
+  let spec = default_spec cell_id in
   let generation_a = generation ("r5-run-a-" ^ cell_id) in
   let generation_b = generation ("r5-run-b-" ^ cell_id) in
-  let receipt_a = accepted_r2 ~cell_id generation_a in
-  let receipt_b = accepted_r2 ~cell_id generation_b in
-  let vectors_a =
-    expected_vectors cell_id
-    |> List.map (fun (id, expected) ->
-           let actual =
-             match expected with
-             | R3.Accept -> R3.Actual_accept
-             | R3.Reject -> R3.Actual_reject
-           in
-           ok_vector ~expected ~actual receipt_a id)
-    |> Array.of_list
-  in
-  let vectors_b =
-    expected_vectors cell_id
-    |> List.map (fun (id, expected) ->
-           let actual =
-             match expected with
-             | R3.Accept -> R3.Actual_accept
-             | R3.Reject -> R3.Actual_reject
-           in
-           ok_vector ~expected ~actual receipt_b id)
-    |> Array.of_list
-  in
+  let receipt_a = accepted_for_spec spec generation_a in
+  let receipt_b = accepted_for_spec spec generation_b in
+  let vectors_a = vectors_for_receipt spec receipt_a in
+  let vectors_b = vectors_for_receipt spec receipt_b in
   let complete_a =
     match R3.Complete_set.seal receipt_a vectors_a with
     | Ok value -> value
@@ -84,9 +65,10 @@ let test_r5_rejects_same_generation _ =
   expect_r5_error R5.Generation_not_distinct d3 d3
 
 let test_r5_rejects_artifact_mismatch _ =
+  let spec = default_spec "fc01" in
   let generation_a = generation "r5-artifact-a" in
   let generation_b = generation "r5-artifact-b" in
-  let receipt_a = accepted_r2 generation_a in
+  let receipt_a = accepted_for_spec spec generation_a in
   let receipt_b =
     match R2.accept_authority (R2.Accepted.authority receipt_a)
             (ok_candidate ~source_path:"examples/family/other.pascard"
@@ -95,28 +77,8 @@ let test_r5_rejects_artifact_mismatch _ =
     | Ok value -> value
     | Error _ -> assert_failure "changed R2"
   in
-  let vectors_a =
-    expected_vectors "fc01"
-    |> List.map (fun (id, expected) ->
-           let actual =
-             match expected with
-             | R3.Accept -> R3.Actual_accept
-             | R3.Reject -> R3.Actual_reject
-           in
-           ok_vector ~expected ~actual receipt_a id)
-    |> Array.of_list
-  in
-  let vectors_b =
-    expected_vectors "fc01"
-    |> List.map (fun (id, expected) ->
-           let actual =
-             match expected with
-             | R3.Accept -> R3.Actual_accept
-             | R3.Reject -> R3.Actual_reject
-           in
-           ok_vector ~expected ~actual receipt_b id)
-    |> Array.of_list
-  in
+  let vectors_a = vectors_for_receipt spec receipt_a in
+  let vectors_b = vectors_for_receipt spec receipt_b in
   let complete_a =
     match R3.Complete_set.seal receipt_a vectors_a with
     | Ok value -> value
@@ -151,7 +113,7 @@ let test_r5_v1_reproducibility_root_golden _ =
   let _, _, d3_a, d3_b = reproducible_pair "fc01" in
   let accepted = ok_r5 d3_a d3_b in
   assert_equal ~printer:Fun.id
-    "ea3af75fb07b300e7ae0e3abb2f92245a7810dfe85e2ff36329ec0d2b4abdbf1"
+    "74d7bdb7f77058cb12a3ac2178508af17826e92c3128a5412c1b25c3e8386a3b"
     (Sha256_hex.to_string (R5.Reproducible.sha256 accepted))
 
 let test_stable_r5_error_codes _ =

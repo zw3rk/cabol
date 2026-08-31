@@ -99,10 +99,29 @@ type cardano_plan =
 and bound_operand =
   | Op_none
   | Op_datum of string * int
-      (** (field name, 0-based index) in the record named by
-          [params <Name>: ScriptContext of <Record>]. *)
+      (** (field name, 0-based index). *)
+  | Op_datum_subrange of string * int * datum_subrange
+      (** Additive: datum int field with inclusive subrange decoder. *)
   | Op_redeemer
       (** The value bound by [redeemer <name>: bytes|int]. *)
+
+and datum_subrange = {
+  lower : Z.t;
+  upper : Z.t;
+  type_name : string;
+  filename : string;
+  line : int;
+  lower_col_start : int;
+  lower_col_end : int;
+  upper_col_start : int;
+  upper_col_end : int;
+  use_filename : string;
+  use_line : int;
+  use_col_start : int;
+  use_col_end : int;
+  (** Params-selected declared record field count (Constr 0 arity). *)
+  record_field_count : int;
+}
 
 type lowered_program =
   | Cps of Cabol_cps.Cps_ast.program

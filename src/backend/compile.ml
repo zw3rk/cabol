@@ -166,6 +166,14 @@ let semantic_diagnostics ~language_id errors =
         ~origin:Diagnostic.Backend ?language_id ())
     errors
 
+let source_map_diagnostic ~language_id
+    (source_map_error : Source_map_v3_reader.error) =
+  Diagnostic.error ~code:source_map_error.code
+    ~message:
+      ("source map does not describe the emitted UPLC: "
+      ^ source_map_error.message)
+    ~origin:Diagnostic.Backend ?language_id ()
+
 let primary_source_path (input : Backend_input.t) : string =
   match input.source_files with
   | { path; _ } :: _ when path <> "" -> path
@@ -407,33 +415,50 @@ let compile_from_cps_body (config : Backend_config.t)
                 let uplc_text, uplc_compact_text, source_map_v3 =
                   print_uplc ~config ~input uplc_prog
                 in
-                let structural_report : Backend_artifacts.structural_report
-                    =
-                  {
-                    pre_opt_ok = pre.errors = [];
-                    post_opt_ok = post.errors = [];
-                    messages =
-                      List.map Diagnostic.to_string
-                        (List.filter
-                           (fun d ->
-                             d.Diagnostic.code = "BE-UPLC-STRUCT"
-                             || d.Diagnostic.code = "BE-UPLC-STRUCT-W")
-                           !diags_acc);
-                  }
+                let source_map_error =
+                  match source_map_v3 with
+                  | None -> None
+                  | Some source_map -> (
+                      match
+                        Source_map_v3_reader.validate_generated_text
+                          ~generated_text:uplc_text source_map
+                      with
+                      | Ok _ -> None
+                      | Error error -> Some error)
                 in
-                let artifacts : Backend_artifacts.t =
-                  {
-                    uplc_program = uplc_prog;
-                    uplc_text;
-                    uplc_compact_text;
-                    source_map_v3;
-                    structural_report;
-                    build_fingerprint = fingerprint_of uplc_text;
-                    residual_mode = config.residual_mode;
-                    effective_optimization = optimization;
-                  }
-                in
-                outcome_ok ~artifacts !diags_acc
+                (match source_map_error with
+                | Some error ->
+                    outcome_error
+                      (!diags_acc
+                      @ [ source_map_diagnostic ~language_id error ])
+                | None ->
+                    let structural_report :
+                        Backend_artifacts.structural_report =
+                      {
+                        pre_opt_ok = pre.errors = [];
+                        post_opt_ok = post.errors = [];
+                        messages =
+                          List.map Diagnostic.to_string
+                            (List.filter
+                               (fun d ->
+                                 d.Diagnostic.code = "BE-UPLC-STRUCT"
+                                 || d.Diagnostic.code = "BE-UPLC-STRUCT-W")
+                               !diags_acc);
+                      }
+                    in
+                    let artifacts : Backend_artifacts.t =
+                      {
+                        uplc_program = uplc_prog;
+                        uplc_text;
+                        uplc_compact_text;
+                        source_map_v3;
+                        structural_report;
+                        build_fingerprint = fingerprint_of uplc_text;
+                        residual_mode = config.residual_mode;
+                        effective_optimization = optimization;
+                      }
+                    in
+                    outcome_ok ~artifacts !diags_acc)
 
 let compile_from_cps (config : Backend_config.t) (input : Backend_input.t)
     : compile_outcome =

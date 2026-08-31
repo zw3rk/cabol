@@ -1,0 +1,6 @@
+; Non-public PasCard CLI helpers. Not installed with cabol.pascard (OX-B03 /
+; FL-W6-12): linked only by pascard_main and focused CLI/unit tests.
+(library
+ (name pascard_cli_support)
+ (libraries unix)
+ (modules cli_atomic_publish))

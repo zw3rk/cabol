@@ -5214,6 +5214,86 @@ let test_example_bounded_auth _ =
 let test_example_shared_signer _ =
   assert_bounded_auth_example ~label:"example-shared-signer" "shared_signer"
 
+let shared_ben_pkh_hex =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let shared_ben_pkh =
+  match Cabol_backend.Residual_line_dsl.decode_hex shared_ben_pkh_hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure "shared ben PaymentKeyHash hex is invalid"
+
+let test_example_shared_signer_ben_exact_pkh_binding _ =
+  let path =
+    Filename.concat cardalog_project_root "examples/cardalog/shared_signer.clog"
+  in
+  let source =
+    let ic = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () -> really_input_string ic (in_channel_length ic))
+  in
+  assert_bool "shared_signer binds exact ben PaymentKeyHash hex"
+    (contains_substr source shared_ben_pkh_hex);
+  assert_bool "shared_signer must not use raw atom ben in allow_member"
+    (not (contains_substr source "allow_member(ben)"));
+  match Cardalog_tooling.compile_bounded_auth ~input_file:path with
+  | Error message -> assert_failure message
+  | Ok artifact ->
+      assert_bool "artifact retains decoded ben hex"
+        (contains_substr artifact.uplc_text shared_ben_pkh_hex);
+      (match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
+       | Error message -> assert_failure message
+       | Ok prepared ->
+           let accept_json =
+             Yojson.Safe.from_string
+               (Cardalog_tooling.eval_bounded_auth prepared [ shared_ben_pkh ])
+           in
+           (match accept_json with
+            | `Assoc fields -> (
+                match List.assoc_opt "runtime" fields with
+                | Some (`Assoc runtime) -> (
+                    match List.assoc_opt "status" runtime with
+                    | Some (`String "Accept") -> ()
+                    | _ ->
+                        assert_failure
+                          "shared_signer eval with ben PKH bytes should Accept")
+                | _ -> assert_failure "shared_signer accept JSON missing runtime")
+            | _ -> assert_failure "shared_signer accept JSON root must be object");
+           let reject_json =
+             Yojson.Safe.from_string
+               (Cardalog_tooling.eval_bounded_auth prepared [ "mallory" ])
+           in
+           (match reject_json with
+            | `Assoc fields -> (
+                match List.assoc_opt "runtime" fields with
+                | Some (`Assoc runtime) -> (
+                    match List.assoc_opt "status" runtime with
+                    | Some (`String "Reject") -> ()
+                    | _ ->
+                        assert_failure
+                          "shared_signer eval without ben PKH should Reject")
+                | _ -> assert_failure "shared_signer reject JSON missing runtime")
+            | _ -> assert_failure "shared_signer reject JSON root must be object");
+           let reject_teaching_ben_json =
+             Yojson.Safe.from_string
+               (Cardalog_tooling.eval_bounded_auth prepared [ "ben" ])
+           in
+           (match reject_teaching_ben_json with
+            | `Assoc fields -> (
+                match List.assoc_opt "runtime" fields with
+                | Some (`Assoc runtime) -> (
+                    match List.assoc_opt "status" runtime with
+                    | Some (`String "Reject") -> ()
+                    | _ ->
+                        assert_failure
+                          "shared_signer must reject legacy 3-byte teaching atom ben")
+                | _ ->
+                    assert_failure
+                      "shared_signer teaching-ben reject JSON missing runtime")
+            | _ ->
+                assert_failure
+                  "shared_signer teaching-ben reject JSON root must be object"))
+
 let test_example_shared_signer_eval_accepts_ben _ =
   let path =
     Filename.concat cardalog_project_root "examples/cardalog/shared_signer.clog"
@@ -5222,7 +5302,8 @@ let test_example_shared_signer_eval_accepts_ben _ =
   | Error message -> assert_failure message
   | Ok prepared ->
       let json =
-        Yojson.Safe.from_string (Cardalog_tooling.eval_bounded_auth prepared [ "ben" ])
+        Yojson.Safe.from_string
+          (Cardalog_tooling.eval_bounded_auth prepared [ shared_ben_pkh ])
       in
       match json with
       | `Assoc fields ->
@@ -5230,7 +5311,9 @@ let test_example_shared_signer_eval_accepts_ben _ =
            | Some (`Assoc runtime) ->
                (match List.assoc_opt "status" runtime with
                 | Some (`String "Accept") -> ()
-                | _ -> assert_failure "shared_signer eval with ben should Accept")
+                | _ ->
+                    assert_failure
+                      "shared_signer eval with ben PKH bytes should Accept")
            | _ -> assert_failure "shared_signer eval JSON missing runtime")
       | _ -> assert_failure "shared_signer eval JSON root must be object"
 
@@ -8150,6 +8233,8 @@ let suite =
          >:: test_example_bounded_auth;
          "DEF-021 example shared_signer.clog (bounded-auth compile)"
          >:: test_example_shared_signer;
+         "DEF-021 example shared_signer.clog ben exact PKH binding"
+         >:: test_example_shared_signer_ben_exact_pkh_binding;
          "DEF-021 example shared_signer.clog eval accepts ben"
          >:: test_example_shared_signer_eval_accepts_ben;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)

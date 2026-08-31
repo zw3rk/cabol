@@ -8,7 +8,29 @@
     recursive fixpoints, general stratified Datalog, dynamic on-chain relation
     evaluation, aggregates, bag semantics, or arbitrary relation schemas. *)
 
-type error = { code : string; span : Syntax.span; message : string }
+(** Pre-candidate public error shape (code / span / message only). *)
+type error = {
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
+(** Phase ownership for structured CLI / tooling routes. Additive to [error];
+    not part of the installed three-field public error record. *)
+type phase =
+  | Parse
+  | Checked
+  | Planner
+  | Recursion
+  | Specialization
+  | Bounded_auth
+
+type structured_error = {
+  phase : phase;
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
 
 type bounds = { allow : Z.t; deny : Z.t; derived : Z.t; signatories : Z.t }
 
@@ -48,9 +70,18 @@ type candidate = t
 val max_rows : Z.t
 val max_signatories : Z.t
 
+val error_of_structured : structured_error -> error
+
+(** Public three-field error API (pre-candidate shape). *)
 val build : ?filename:string -> string -> (candidate, error) result
+
+(** Additive structured result carrying [phase] for Cardalog_tooling. *)
+val build_structured :
+  ?filename:string -> string -> (candidate, structured_error) result
+
 val validate_candidate : candidate -> (unit, error) result
 val validate : candidate -> (unit, error) result
 val explain : candidate -> string
 val format_error : error -> string
 val string_of_error : error -> string
+val format_structured_error : structured_error -> string

@@ -280,49 +280,185 @@ let test_fc02_karda _ =
       ("FC02 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC02-hello-owner"; "pascard"; "port.pascard" ]) ]
 
-(** FC06 across the frontends: sha256(preimage) opens the frozen hashlock AND
-    the buyer signed. The digest is recomputed here, and supplying the digest
-    itself is a rejection vector, so a port that compares instead of hashing
-    fails. *)
+(** Constr+Just-datum ScriptContext helpers for FC05/FC06 combined dispatch. *)
+module U = Cabol_uplc.Uplc_ast
+module F = Cabol_kernel.Sc_fixture
+
+let spending_script_info_with_datum datum =
+  let open Cabol_common.Plutus_v3 in
+  U.Constr
+    ( Z.of_int ScriptInfo.spending_tag,
+      [ U.Constr
+          ( Z.zero,
+            [ U.B (Bytes.of_string (String.make 32 't')); U.I Z.zero ] );
+        U.Constr (Z.of_int Maybe.just_tag, [ datum ]) ] )
+
+let spending_script_info_nothing =
+  let open Cabol_common.Plutus_v3 in
+  U.Constr
+    ( Z.of_int ScriptInfo.spending_tag,
+      [ U.Constr
+          ( Z.zero,
+            [ U.B (Bytes.of_string (String.make 32 't')); U.I Z.zero ] );
+        U.Constr (Z.of_int Maybe.nothing_tag, []) ] )
+
+let with_redeemer_and_script_info ~redeemer ~script_info = function
+  | U.Constr (tag, [ txinfo; _; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a ScriptContext"
+
+let with_outputs outputs = function
+  | U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
+    when List.length fields = 16 ->
+      let open Cabol_common.Plutus_v3 in
+      let fields =
+        List.mapi
+          (fun index field ->
+            if index = TxInfo.outputs then U.DataList outputs else field)
+          fields
+      in
+      U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
+  | _ -> assert_failure "expected ScriptContext with 16-field TxInfo"
+
+let vault_datum ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000)
+    ?(minimum = 40) () =
+  U.Constr
+    ( Z.zero,
+      [ U.B (Bytes.of_string ben);
+        U.B (Bytes.of_string cust);
+        U.I (Z.of_int deadline);
+        U.I (Z.of_int minimum) ] )
+
+let htlc_datum ~seller ~buyer ~hashlock ~deadline =
+  U.Constr
+    ( Z.zero,
+      [ U.B (Bytes.of_string seller);
+        U.B (Bytes.of_string buyer);
+        U.B hashlock;
+        U.I (Z.of_int deadline) ] )
+
+let fc05_dispatch_ctx ~redeemer ~signatories ~outputs ~lower
+    ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000) ?(minimum = 40) () =
+  let base =
+    F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
+      (F.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = ben })
+  in
+  let outs =
+    List.map
+      (fun (pkh, lovelace) ->
+        F.data_teaching_txout ~address:pkh ~lovelace ())
+      outputs
+  in
+  base
+  |> with_outputs outs
+  |> with_redeemer_and_script_info ~redeemer
+       ~script_info:
+         (spending_script_info_with_datum
+            (vault_datum ~ben ~cust ~deadline ~minimum ()))
+
+let fc06_dispatch_ctx ~redeemer ~signatories ~lower ~datum =
+  let base =
+    F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
+      (F.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "" })
+  in
+  base
+  |> with_redeemer_and_script_info ~redeemer
+       ~script_info:(spending_script_info_with_datum datum)
+
+(** FC06 across four frontends: one combined Constr Claim/Refund artifact per
+    language against the canonical V3 HTLC ABI
+    (datum Constr 0 [seller; buyer; hashlock; deadline] as Just datum;
+     Claim Constr 0 [preimage]; Refund Constr 1 []). *)
 let test_fc06_all_fe _ =
+  let seller = "seller" and buyer = "buyer" in
   let preimage = Bytes.of_string "open-sesame" in
-  let digest =
-    let hex = Cabol_common.Sha256.hex_bytes preimage in
-    Bytes.init (String.length hex / 2) (fun i ->
-        Char.chr (int_of_string ("0x" ^ String.sub hex (i * 2) 2)))
+  let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
+  let deadline = 2000 in
+  let datum = htlc_datum ~seller ~buyer ~hashlock ~deadline in
+  let claim = U.Constr (Z.zero, [ U.B preimage ]) in
+  let refund = U.Constr (Z.one, []) in
+  let wrong_datum =
+    htlc_datum ~seller ~buyer
+      ~hashlock:(Bytes.of_string "not-the-hashlock-digest!!!!!!!!!!!!")
+      ~deadline
   in
-  let ctx ~redeemer ~signatories =
-    match sc ~signatories ~validity_lower:0 ~output_addrs:[] with
-    | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
-        Cabol_uplc.Uplc_ast.Constr
-          (tag, List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
-    | other -> other
+  let ctx ~redeemer ~signatories ~lower ?(datum = datum) () =
+    fc06_dispatch_ctx ~redeemer ~signatories ~lower ~datum
   in
-  let b v = Cabol_uplc.Uplc_ast.B v in
+  let missing_datum ~redeemer ~signatories ~lower =
+    let base =
+      F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
+        (F.Spending
+           { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+             deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+             datum_beneficiary = "" })
+    in
+    with_redeemer_and_script_info ~redeemer
+      ~script_info:spending_script_info_nothing base
+  in
   List.iter
     (fun (label, compile, parts) ->
       let a = assert_arts ~label (compile (read_file (fam_path parts))) in
-      assert_bool (label ^ " +")
+      assert_bool (label ^ " claim +")
         (Eval_reference.is_unit_success
-           (eval_arts a (ctx ~redeemer:(b preimage) ~signatories:[ "buyer" ])));
+           (eval_arts a (ctx ~redeemer:claim ~signatories:[ buyer ] ~lower:0 ())));
       List.iter
-        (fun (case, redeemer, signatories) ->
-          let outcome = eval_arts a (ctx ~redeemer ~signatories) in
+        (fun (case, data) ->
+          let outcome = eval_arts a data in
           assert_bool
             (label ^ " −" ^ case ^ ": got "
             ^ Eval_reference.string_of_outcome outcome)
             (Eval_reference.is_failure outcome))
-        [ ("buyer absent", b preimage, [ "other" ]);
-          ("wrong preimage", b (Bytes.of_string "guess"), [ "buyer" ]);
-          ("empty preimage", b Bytes.empty, [ "buyer" ]);
+        [ ( "buyer absent",
+            ctx ~redeemer:claim ~signatories:[ "other" ] ~lower:0 () );
+          ( "wrong preimage",
+            ctx
+              ~redeemer:
+                (U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
+              ~signatories:[ buyer ] ~lower:0 () );
+          ( "empty preimage",
+            ctx
+              ~redeemer:(U.Constr (Z.zero, [ U.B Bytes.empty ]))
+              ~signatories:[ buyer ] ~lower:0 () );
           (* Comparing rather than hashing would accept this. *)
-          ("digest as preimage", b digest, [ "buyer" ]) ])
+          ( "digest as preimage",
+            ctx
+              ~redeemer:(U.Constr (Z.zero, [ U.B hashlock ]))
+              ~signatories:[ buyer ] ~lower:0 () );
+          ( "missing datum",
+            missing_datum ~redeemer:claim ~signatories:[ buyer ] ~lower:0 );
+          ( "wrong datum hashlock",
+            ctx ~redeemer:claim ~signatories:[ buyer ] ~lower:0
+              ~datum:wrong_datum () );
+          ( "refund equal boundary",
+            ctx ~redeemer:refund ~signatories:[ seller ] ~lower:deadline () );
+          ( "refund wrong seller",
+            ctx ~redeemer:refund ~signatories:[ buyer ]
+              ~lower:(deadline + 1) () );
+          ( "malformed action",
+            ctx
+              ~redeemer:(U.B (Bytes.of_string "not-a-constr"))
+              ~signatories:[ buyer ] ~lower:0 () );
+          ( "unknown action",
+            ctx ~redeemer:(U.Constr (Z.of_int 7, [])) ~signatories:[ buyer ]
+              ~lower:0 () ) ];
+      assert_bool (label ^ " refund +")
+        (Eval_reference.is_unit_success
+           (eval_arts a
+              (ctx ~redeemer:refund ~signatories:[ seller ]
+                 ~lower:(deadline + 1) ()))))
     [ ("FC06 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
        [ "contracts"; "FC06-htlc-hashlock"; "karda"; "port.karda" ]);
       ("FC06 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC06-htlc-hashlock"; "adabasic"; "port.abas" ]);
       ("FC06 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
-       [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "port.clog" ]);
+       [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "dispatch.clog" ]);
       ("FC06 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC06-htlc-hashlock"; "pascard"; "port.pascard" ]) ]
 
@@ -690,36 +826,36 @@ let test_fc05_cancel_pascard _ =
     must compile in all four languages AND return the same verdict on the
     same vectors, which is the L3 property applied to the native corpus.
 
-    Adding a shared example to one language and forgetting the others fails
-    the completeness check below, so the corpus cannot drift back out of
-    parity silently. *)
+    The active shared inventory is explicit. Historical examples can keep a
+    [shared_] filename while one language archives them, but they no longer
+    claim four-language parity. New active shared examples must be added to
+    the inventory and supplied by every language. *)
 let shared_languages =
   [ ("pascard", ".pascard", fun s -> Cabol_pascard.Pascard.compile_source s);
     ("adabasic", ".abas", fun s -> Cabol_adabasic.Surface.parse_and_compile s);
     ("cardalog", ".clog", fun s -> Cabol_cardalog.Surface.compile s);
     ("karda", ".karda", fun s -> Cabol_karda.Surface.compile_auto s) ]
 
-let shared_stems () =
-  List.concat_map
-    (fun (lang, ext, _) ->
-      let dir = Filename.concat (Filename.concat root "examples") lang in
-      if not (Sys.file_exists dir) then []
-      else
-        Sys.readdir dir |> Array.to_list
-        |> List.filter_map (fun file ->
-               if
-                 String.length file > String.length ext
-                 && Filename.extension file = ext
-                 && String.length file >= 7
-                 && String.sub file 0 7 = "shared_"
-               then Some (Filename.remove_extension file)
-               else None))
-    shared_languages
-  |> List.sort_uniq compare
+let shared_stems = [ "shared_signer"; "shared_valid_from" ]
+
+let retired_shared_stems = [ "shared_paid_to"; "shared_signer_count" ]
+
+let shared_looking_stems lang ext =
+  let dir = Filename.concat (Filename.concat root "examples") lang in
+  if not (Sys.file_exists dir) then []
+  else
+    Sys.readdir dir |> Array.to_list
+    |> List.filter_map (fun file ->
+           if
+             String.length file > String.length ext
+             && Filename.extension file = ext
+             && String.length file >= 7
+             && String.sub file 0 7 = "shared_"
+           then Some (Filename.remove_extension file)
+           else None)
+    |> List.sort_uniq compare
 
 let test_shared_examples_exist_in_every_language _ =
-  let stems = shared_stems () in
-  skip_if (stems = []) "no shared examples yet";
   List.iter
     (fun stem ->
       List.iter
@@ -733,7 +869,19 @@ let test_shared_examples_exist_in_every_language _ =
             (Printf.sprintf "%s is missing its %s port (%s)" stem lang path)
             (Sys.file_exists path))
         shared_languages)
-    stems
+    shared_stems;
+  List.iter
+    (fun (lang, ext, _) ->
+      let unexpected =
+        shared_looking_stems lang ext
+        |> List.filter (fun stem ->
+               not
+                 (List.mem stem shared_stems
+                 || List.mem stem retired_shared_stems))
+      in
+      assert_equal ~printer:(String.concat ", ")
+        ~msg:(lang ^ ": undeclared shared-looking examples") [] unexpected)
+    shared_languages
 
 let mint_ctx ~entries ~input_refs =
   Cabol_kernel.Sc_fixture.to_script_context_data
@@ -750,21 +898,21 @@ let with_redeemer redeemer = function
   | other -> other
 
 let test_shared_examples_agree_on_vectors _ =
-  let stems = shared_stems () in
-  skip_if (stems = []) "no shared examples yet";
   (* Deliberately spans accept and reject for every leg the shared corpus
      uses: signer present/absent, lower bound above/below, payment
      sufficient/absent. A group that agrees on all of these is implementing
      one policy, not four that happen to accept the same fixture. *)
   let vectors =
     [ ("signed-late-paid",
-       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
+         ~output_addrs:[ ("ben", 50) ]);
       ("signed-early-paid",
-       sc ~signatories:[ "ben" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:0
+         ~output_addrs:[ ("ben", 50) ]);
       ("unsigned-late-paid",
        sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
       ("signed-late-unpaid",
-       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:2000 ~output_addrs:[]);
       ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
       ("two-of-three",
        sc ~signatories:[ "a1"; "a2" ] ~validity_lower:2000
@@ -778,12 +926,12 @@ let test_shared_examples_agree_on_vectors _ =
       ("redeemer-shared",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "shared-corpus"))
-         (sc ~signatories:[ "ben" ] ~validity_lower:2000
+         (sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
             ~output_addrs:[ ("ben", 50) ]));
       ("redeemer-other",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "other"))
-         (sc ~signatories:[ "ben" ] ~validity_lower:2000
+         (sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
             ~output_addrs:[ ("ben", 50) ])) ]
   in
   List.iter
@@ -841,7 +989,7 @@ let test_shared_examples_agree_on_vectors _ =
                     (a = b))
                 first outcomes)
             rest)
-    stems
+    shared_stems
 
 (** {1 L2/L3 substance for all 32 canonical cells}
 
@@ -860,29 +1008,75 @@ let test_shared_examples_agree_on_vectors _ =
     agree perfectly. So the set of contracts the vector suite actually
     discriminates is pinned. If a contract silently becomes vacuous, or a new
     vector starts exercising one that was not exercised before, this fails
-    and says which. *)
+    and says which.
+
+    Canonical sources are a closed explicit filename registry — never the
+    alphabetic first file of a matching extension. Combined FC05/FC06
+    action-dispatch programs are registered by name; absent files fail
+    clearly. *)
+let portfolio_contracts =
+  [ "FC00-always-accept"; "FC01-vesting"; "FC02-hello-owner";
+    "FC03-multisig-threshold"; "FC04-nft-mint-one-shot";
+    "FC05-vault-claim-cancel"; "FC06-htlc-hashlock"; "FC07-gift-simple" ]
+
+let canonical_source_filename contract lang =
+  match contract, lang with
+  | "FC00-always-accept", "adabasic" -> "port.abas"
+  | "FC00-always-accept", "cardalog" -> "port.clog"
+  | "FC00-always-accept", "karda" -> "port.karda"
+  | "FC00-always-accept", "pascard" -> "port.pascard"
+  | "FC01-vesting", "adabasic" -> "port.abas"
+  | "FC01-vesting", "cardalog" -> "port.clog"
+  | "FC01-vesting", "karda" -> "port.karda"
+  | "FC01-vesting", "pascard" -> "port.pascard"
+  | "FC02-hello-owner", "adabasic" -> "port.abas"
+  | "FC02-hello-owner", "cardalog" -> "port.clog"
+  | "FC02-hello-owner", "karda" -> "port.karda"
+  | "FC02-hello-owner", "pascard" -> "port.pascard"
+  | "FC03-multisig-threshold", "adabasic" -> "port.abas"
+  | "FC03-multisig-threshold", "cardalog" -> "port.clog"
+  | "FC03-multisig-threshold", "karda" -> "port.karda"
+  | "FC03-multisig-threshold", "pascard" -> "port.pascard"
+  | "FC04-nft-mint-one-shot", "adabasic" -> "port.abas"
+  | "FC04-nft-mint-one-shot", "cardalog" -> "port.clog"
+  | "FC04-nft-mint-one-shot", "karda" -> "port.karda"
+  | "FC04-nft-mint-one-shot", "pascard" -> "port.pascard"
+  | "FC05-vault-claim-cancel", "adabasic" -> "port.abas"
+  | "FC05-vault-claim-cancel", "cardalog" -> "dispatch.clog"
+  | "FC05-vault-claim-cancel", "karda" -> "port.karda"
+  | "FC05-vault-claim-cancel", "pascard" -> "vault.pascard"
+  | "FC06-htlc-hashlock", "adabasic" -> "port.abas"
+  | "FC06-htlc-hashlock", "cardalog" -> "dispatch.clog"
+  | "FC06-htlc-hashlock", "karda" -> "port.karda"
+  | "FC06-htlc-hashlock", "pascard" -> "port.pascard"
+  | "FC07-gift-simple", "adabasic" -> "port.abas"
+  | "FC07-gift-simple", "cardalog" -> "port.clog"
+  | "FC07-gift-simple", "karda" -> "port.karda"
+  | "FC07-gift-simple", "pascard" -> "port.pascard"
+  | _ ->
+      assert_failure
+        (Printf.sprintf "no canonical source registered for %s/%s" contract lang)
+
 let canonical_cells () =
-  let root_dir = fam_path [ "contracts" ] in
-  if not (Sys.file_exists root_dir) then []
-  else
-    Sys.readdir root_dir |> Array.to_list |> List.sort compare
-    |> List.filter_map (fun contract ->
-           let cdir = Filename.concat root_dir contract in
-           if not (Sys.is_directory cdir) then None
-           else
-             let ports =
-               List.filter_map
-                 (fun (lang, ext, compile) ->
-                   let ldir = Filename.concat cdir lang in
-                   if not (Sys.file_exists ldir) then None
-                   else
-                     Sys.readdir ldir |> Array.to_list |> List.sort compare
-                     |> List.find_opt (fun f -> Filename.extension f = ext)
-                     |> Option.map (fun f ->
-                            (lang, Filename.concat ldir f, compile)))
-                 shared_languages
-             in
-             if ports = [] then None else Some (contract, ports))
+  List.map
+    (fun contract ->
+      let ports =
+        List.map
+          (fun (lang, _ext, compile) ->
+            let filename = canonical_source_filename contract lang in
+            let path =
+              fam_path [ "contracts"; contract; lang; filename ]
+            in
+            if not (Sys.file_exists path) then
+              assert_failure
+                (Printf.sprintf
+                   "canonical portfolio source missing for %s/%s: expected %s"
+                   contract lang path);
+            (lang, path, compile))
+          shared_languages
+      in
+      (contract, ports))
+    portfolio_contracts
 
 let test_every_cell_compiles_through_its_own_route _ =
   let cells = canonical_cells () in
@@ -901,11 +1095,22 @@ let test_every_cell_compiles_through_its_own_route _ =
     cells;
   assert_bool
     (Printf.sprintf "expected the full 32-cell matrix, compiled %d" !checked)
-    (!checked >= 32)
+    (!checked = 32)
 
 let test_every_cell_agrees_across_languages _ =
   let cells = canonical_cells () in
   skip_if (cells = []) "family contracts absent";
+  let fc06_preimage = Bytes.of_string "open-sesame" in
+  let fc06_hashlock = Cabol_common.Sha256.sha256_bytes fc06_preimage in
+  let fc06_deadline = 2000 in
+  let fc06_datum =
+    htlc_datum ~seller:"seller" ~buyer:"buyer" ~hashlock:fc06_hashlock
+      ~deadline:fc06_deadline
+  in
+  let fc06_claim = U.Constr (Z.zero, [ U.B fc06_preimage ]) in
+  let fc06_refund = U.Constr (Z.one, []) in
+  let fc05_claim = U.Constr (Z.zero, []) in
+  let fc05_cancel = U.Constr (Z.one, []) in
   let vectors =
     [ ("signed-late-paid",
        sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
@@ -919,25 +1124,37 @@ let test_every_cell_agrees_across_languages _ =
        sc ~signatories:[ fc03_a1; fc03_a2 ] ~validity_lower:2000
          ~output_addrs:[ ("ben", 50) ]);
       ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
-      (* Redeemer-carrying vectors close the FC02 and FC06 gaps: without them
-         a redeemer-equality or preimage policy is never exercised and its
-         contract looks vacuous. "owner"/"buyer" are the signatories those two
-         contracts require. *)
+      (* Redeemer-carrying vector closes the FC02 gap. *)
       ("redeemer-hello-owner",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "Hello, World!"))
          (sc ~signatories:[ "owner" ] ~validity_lower:2000
             ~output_addrs:[ ("ben", 50) ]));
-      ("redeemer-preimage-buyer",
-       with_redeemer
-         (Cabol_uplc.Uplc_ast.B (Bytes.of_string "open-sesame"))
-         (sc ~signatories:[ "buyer" ] ~validity_lower:2000
-            ~output_addrs:[ ("ben", 50) ]));
-      ("redeemer-wrong-buyer",
-       with_redeemer
-         (Cabol_uplc.Uplc_ast.B (Bytes.of_string "not-the-preimage"))
-         (sc ~signatories:[ "buyer" ] ~validity_lower:2000
-            ~output_addrs:[ ("ben", 50) ]));
+      (* Combined FC05 Constr Claim/Cancel + Just vault-datum contexts. *)
+      ("fc05-claim-ben-paid",
+       fc05_dispatch_ctx ~redeemer:fc05_claim ~signatories:[ "ben" ]
+         ~outputs:[ ("ben", 20); ("ben", 25) ] ~lower:1000 ());
+      ("fc05-cancel-cust",
+       fc05_dispatch_ctx ~redeemer:fc05_cancel ~signatories:[ "cust" ]
+         ~outputs:[ ("other", 9) ] ~lower:0 ());
+      ("fc05-claim-wrong-signer",
+       fc05_dispatch_ctx ~redeemer:fc05_claim ~signatories:[ "cust" ]
+         ~outputs:[ ("ben", 20); ("ben", 25) ] ~lower:1000 ());
+      (* Combined FC06 Constr Claim/Refund + Just HTLC-datum contexts. *)
+      ("fc06-claim-preimage-buyer",
+       fc06_dispatch_ctx ~redeemer:fc06_claim ~signatories:[ "buyer" ] ~lower:0
+         ~datum:fc06_datum);
+      ("fc06-claim-wrong-preimage",
+       fc06_dispatch_ctx
+         ~redeemer:
+           (U.Constr (Z.zero, [ U.B (Bytes.of_string "not-the-preimage") ]))
+         ~signatories:[ "buyer" ] ~lower:0 ~datum:fc06_datum);
+      ("fc06-refund-seller-after",
+       fc06_dispatch_ctx ~redeemer:fc06_refund ~signatories:[ "seller" ]
+         ~lower:(fc06_deadline + 1) ~datum:fc06_datum);
+      ("fc06-refund-equal-boundary",
+       fc06_dispatch_ctx ~redeemer:fc06_refund ~signatories:[ "seller" ]
+         ~lower:fc06_deadline ~datum:fc06_datum);
       (* Minting vectors close the FC04 gap. Every other vector here is
          Spending, so a one-shot mint policy could never be exercised: it
          rejected everything and looked vacuous. *)
@@ -987,7 +1204,8 @@ let test_every_cell_agrees_across_languages _ =
   (* Pinned, so a contract going vacuous is a failure rather than a silent
      weakening of every claim built on this suite. Three of the eight are
      now all eight, once the vectors were extended to reach them: redeemer
-     substitution for FC02 and FC06, and Minting contexts for FC04.
+     substitution for FC02, Constr+Just-datum action contexts for FC05/FC06,
+     and Minting contexts for FC04.
 
      FC00 is the interesting one. "Always accept" ought to be the definition
      of vacuous, and it was until the S-02 purpose gate landed: it accepts the
@@ -1009,24 +1227,17 @@ let test_every_cell_agrees_across_languages _ =
 
 (** {1 What the cross-language claims are actually worth}
 
-    Independent review (2026-08-18) refuted two claims made here earlier, and
-    both refutations are pinned below rather than quietly corrected, because
-    each one bounds how much the surrounding suite proves.
+    Independent review (2026-08-18) found that the original family ports
+    often emitted one shared backend artifact. The current FC00--FC07 census
+    instead pins differing UPLC text across all four frontends after removing
+    the generated language-name binder difference.
 
-    First: the four languages emit the SAME ARTIFACT. All four residual
-    surfaces lower through the same [Residual_sc_pred] / [Residual_sc_fragment]
-    builders, so for a given contract the UPLC is byte-identical across
-    PasCard, AdaBasic, CardaLog and Karda. That means
-    [test_every_cell_agrees_across_languages] evaluates one program four times
-    and cannot fail. It is a useful check that the four surface keyword tables
-    map onto the same backend leg -- a parser-table test -- but it carries no
-    evidential weight about semantic equivalence, and must not be quoted as
-    "four languages agree". A real L3 claim needs a frontend with an
-    independent lowering path.
-
-    Pinning it here makes the situation visible instead of implied: if a
-    frontend ever gains its own lowering, this test fails and the equivalence
-    claim becomes worth something. *)
+    Different bytes are necessary evidence of distinct routes, but they do
+    not prove semantic equivalence or independent general-purpose lowerers.
+    The agreement suite must still evaluate each retained artifact against
+    the shared positive and negative vectors. Qualification additionally
+    requires owned parsing/checking, located rejection, source review, and
+    publication evidence. *)
 let test_family_cells_share_one_backend_artifact _ =
   let cells = canonical_cells () in
   skip_if (cells = []) "family contracts absent";
@@ -1070,18 +1281,16 @@ let test_family_cells_share_one_backend_artifact _ =
             differing := contract :: !differing
       | [] -> ())
     cells;
-  (* FC03 is here because its Karda port was rewritten in canonical array
-     syntax, which lowers through Syntax.parse -> typed check -> the FC03
-     typed plan rather than the shared residual leg builder. For that one
-     contract the four artifacts genuinely differ (Karda 61,848 bytes against
-     5,722 for the other three), so cross-language agreement on FC03 is a real
-     result rather than one program evaluated four times.
-
-     Every other contract is still four copies of one artifact. Growing this
-     list is what makes the L3 claim worth something. *)
+  (* Observed: after lang-hex binder normalisation, FC00-FC07 all differ across
+     the four FEs. FC00 joined this census when PasCard started lowering its
+     source-declared Spending purpose through its own collision-safe gate.
+     Differing bytes do not by themselves prove independent lowerings — only
+     that the emitted UPLC text is not identical across languages for those
+     cells. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC02-hello-owner"; "FC03-multisig-threshold";
+    [ "FC00-always-accept"; "FC01-vesting"; "FC02-hello-owner";
+      "FC03-multisig-threshold";
       "FC04-nft-mint-one-shot"; "FC05-vault-claim-cancel"; "FC06-htlc-hashlock";
       "FC07-gift-simple" ]
     (List.sort compare !differing)
@@ -1096,7 +1305,10 @@ let test_family_cells_share_one_backend_artifact _ =
 
     This measures the real number. It is pinned so that wiring a contract into
     a language's grammar shows up as a required update here, and so the gap
-    cannot be quoted away. *)
+    cannot be quoted away.
+
+    This is a grammar-acceptance census only — not evidence closure, not L2/L3
+    qualification, and not a claim that residual scanners are retired. *)
 let test_cells_accepted_by_the_language_grammar _ =
   let cells = canonical_cells () in
   skip_if (cells = []) "family contracts absent";
@@ -1105,7 +1317,12 @@ let test_cells_accepted_by_the_language_grammar _ =
     | "pascard" ->
         Result.is_ok (Cabol_pascard.Parse.of_string src)
         || Result.is_ok (Cabol_pascard.Canonical_v2.parse ~filename:"<input>" src)
-    | "karda" -> Result.is_ok (Cabol_karda.Syntax.parse src)
+    | "karda" ->
+        Result.is_ok (Cabol_karda.Syntax.parse src)
+        ||
+          (match Cabol_karda.Narrowing.split src with
+           | Ok (Some split) when Cabol_karda.Constr_case.owns split -> true
+           | _ -> false)
     | "adabasic" -> (
         match Cabol_adabasic.Adabasic_canonical_cli.route_source ~filename:"<input>" src with
         | Narrowing -> (
@@ -1117,10 +1334,17 @@ let test_cells_accepted_by_the_language_grammar _ =
             | Ok _ -> true
             | Error _ -> false)
         | Legacy_program -> Result.is_ok (Cabol_adabasic.Surface.parse_program src))
-    | "cardalog" -> (
-        match Cabol_cardalog.Surface.parse src with
-        | Error _ -> false
-        | Ok prog -> Result.is_ok (Cabol_cardalog.Surface.validate_program prog))
+    | "cardalog" ->
+        (* Grammar census only — not semantic qualification.
+           Surface.parse accepts the line-oriented teaching surface;
+           typed Syntax.parse accepts Horn. Do not use validate_program
+           (threshold-teaching semantic validator). Do not treat
+           Residual_sc_surface.try_compile as grammar acceptance: that is
+           the public scanner/compile route, not a grammar recogniser.
+           FC01 port.clog is scanner-only today (Surface.parse rejects
+           m8 markers); Step 4 must close that gap. *)
+        Result.is_ok (Cabol_cardalog.Surface.parse src)
+        || Result.is_ok (Cabol_cardalog.Syntax.parse src)
     | _ -> false
   in
   let accepted = ref [] in
@@ -1134,26 +1358,20 @@ let test_cells_accepted_by_the_language_grammar _ =
     cells;
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
-    (* PasCard is complete: all eight of its ports parse through Menhir.
-       ALL FOUR LANGUAGES ARE COMPLETE: 32 of 32. Every canonical family port
-       now reaches its policy through its own grammar, and not one of them
-       depends on a residual line scanner.
+    (* Grammar census pin (31/32): every registered canonical family port
+       except FC01-vesting/cardalog is accepted by its language's own
+       recogniser (PasCard Menhir / Canonical_v2; AdaBasic route; CardaLog
+       Surface.parse or typed Syntax.parse; Karda Syntax.parse OR
+       Narrowing.split yielding a Constr_case-owned split).
 
-       Historical note on how Karda got here:
-       FC00, FC01, FC03, FC05 and FC07 in canonical array syntax. FC00 needed
-       the threshold floor relaxed to zero; FC01 needed a family-policy schema
-       and recogniser plus an integer literal being allowed to take a
-       PosixTime's unit. FC02, FC04 and FC06 remain -- FC02/FC06 need a
-       redeemer projection, FC04 needs tx.mint and tx.inputs, which exist
-       nowhere.
-
-       For AdaBasic the canonical parser gets first refusal on a whole-program
-       Cardano policy, so grammar acceptance and compile route coincide rather
-       than the scanner silently winning -- which is the difference between
-       this list meaning L2 and merely meaning "the grammar would accept it". *)
+       FC01-vesting/cardalog (port.clog) is omitted on purpose: it is
+       scanner-only today (Surface.parse rejects m8 narrowing markers;
+       Syntax.parse does not own it). FL-W4-01 Option A keeps port as the
+       registered cell; Step 4 must close the grammar gap. Quoting this pin
+       as evidence closure or L4 readiness is incorrect. *)
     [ "FC00-always-accept/adabasic"; "FC00-always-accept/cardalog";
       "FC00-always-accept/karda"; "FC00-always-accept/pascard";
-      "FC01-vesting/adabasic"; "FC01-vesting/cardalog";
+      "FC01-vesting/adabasic";
       "FC01-vesting/karda"; "FC01-vesting/pascard";
       "FC02-hello-owner/adabasic"; "FC02-hello-owner/cardalog";
       "FC02-hello-owner/karda"; "FC02-hello-owner/pascard";

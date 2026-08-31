@@ -287,12 +287,18 @@ let test_v2_fc05_retained_artifact_evidence _ =
        sizes. Surface retirement (2026-08-27): v2-only public default;
        re-pinned fingerprint a1eeaf891eba4b7f5a488bfae46c07a9 on the same
        gated FC05 route. Re-pinned, not relaxed: this record is still an exact
-       identity, on the gated program. *)
+       identity, on the gated program. OX scalar use-span sites (2026-08-29):
+       claim/cancel signer map columns moved to the PKH reference tokens;
+       map_chars 40259 -> 40273 with unchanged fingerprint/pretty/compact.
+       Exact-span repair (2026-08-29): claim.paid.filter maps to the
+       beneficiary token (col 43); map_chars 40273 -> 40357. PC-02
+       (2026-08-31): re-pinned map_chars 40357 -> 40202 on the same gated
+       FC05 route; fingerprint/pretty/compact unchanged. *)
     { fingerprint = "a1eeaf891eba4b7f5a488bfae46c07a9";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
       pretty_chars = 221841;
       compact_chars = 100935;
-      map_chars = 40259 }
+      map_chars = 40202 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -383,16 +389,21 @@ let test_v2_fc05_retained_artifact_evidence _ =
       assert_equal ~msg:"v2 FC05 source-map input filename" filename input
   | _ -> assert_failure "v2 FC05 source-map sources are not exactly one filename");
   let pinned_sites =
+    (* Signer sites use the exact PKH reference/use span (beneficiary /
+       custodian tokens), not the enclosing require predicate start.
+       paid.filter must use the beneficiary token inside ValuePaidToAtLeast
+       (column 43), while paid.loop/projection/sum/threshold remain the
+       whole-predicate clause site. *)
     [ ("fc05.redeemer.projection", 4, 16);
       ("fc05.case.dispatch", 4, 3);
-      ("fc05.claim.signer", 6, 5);
+      ("fc05.claim.signer", 6, 33);
       ("fc05.claim.validity", 7, 5);
       ("fc05.claim.paid.loop", 8, 5);
       ("fc05.claim.paid.projection", 8, 5);
-      ("fc05.claim.paid.filter", 8, 5);
+      ("fc05.claim.paid.filter", 8, 43);
       ("fc05.claim.paid.sum", 8, 5);
       ("fc05.claim.paid.threshold", 8, 5);
-      ("fc05.cancel.signer", 12, 5) ]
+      ("fc05.cancel.signer", 12, 33) ]
   in
   List.iter
     (fun (stable_name, original_line, original_column) ->
@@ -639,8 +650,12 @@ let test_backend_artifact_map_and_public_parity _ =
                   else "cancel"
                 in
                 match arm.P.body with
-                | P.V2_require (P.V2_signed_by _, signer_span) :: rest ->
-                    assert_mapping_at ("fc05." ^ label ^ ".signer") signer_span;
+                | P.V2_require
+                    (P.V2_signed_by
+                       { signer = P.Bytes_lit (_, signer_use_span); _ }, _)
+                  :: rest ->
+                    assert_mapping_at ("fc05." ^ label ^ ".signer")
+                      signer_use_span;
                     (match label, rest with
                      | "claim",
                        P.V2_require
@@ -762,7 +777,10 @@ let test_literal_identity_is_byte_sensitive _ =
       | P.V2_require
           (P.V2_signed_by ({ signer = _; _ } as predicate), span) :: rest ->
           P.V2_require
-            (P.V2_signed_by { predicate with signer = "Beneficiary" }, span)
+            (P.V2_signed_by
+               { predicate with
+                 signer = P.Bytes_lit ("Beneficiary", predicate.span) },
+             span)
           :: rest
       | _ -> assert_failure "unexpected Claim shape")
   in
@@ -970,10 +988,18 @@ let test_diagnostics _ =
   check_code "duplicate arm" (Str.global_replace
     (Str.regexp "  Cancel: begin") "  Claim: begin" source) "PASC-P5-E021";
   check_code "extra constructor" (Str.global_replace
-    (Str.regexp "(Claim, Cancel)") "(Claim, Cancel, Other)" source) "PASC-P5-E020";
+    (Str.regexp "(Claim, Cancel)") "(Claim, Cancel, Other)" source) "PASC-P5-E016";
   check_code "extra arm" (Str.global_replace
     (Str.regexp "  Cancel: begin") "  Other: begin" source) "PASC-P5-E017"
-  ; check_code "negative deadline"
+  ; check_code "zero constructors"
+      (Str.global_replace (Str.regexp "(Claim, Cancel)") "()" source) "PASC-P5-E010";
+    check_code "one constructor"
+      (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Claim)" source)
+      "PASC-P5-E016";
+    check_code "invalid constructor set"
+      (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Foo, Bar)" source)
+      "PASC-P5-E016";
+    check_code "negative deadline"
       (Str.global_replace (Str.regexp "StartsAtOrAfter(1000)")
          "StartsAtOrAfter(-1)" source) "PASC-P5-E009";
     check_code "negative payout"
@@ -1018,6 +1044,14 @@ let test_declaration_order_is_typed _ =
   | _ -> assert_failure "swapped declaration did not produce one typed case"
 
 let test_action_declaration_identity _ =
+  (* Action type spelling is not a selector: any name with a valid
+     (Claim, Cancel) or (Claim, Refund) pair is admitted at resolve. *)
+  let renamed =
+    Str.global_replace (Str.regexp "type RecoveryAction") "type WrongAction" source
+  in
+  let value = parsed renamed in
+  assert_equal "WrongAction" (List.hd value.surface.S.actions).S.name.S.spelling;
+  assert_equal "WrongAction" (List.hd value.typed.P.actions).P.spelling;
   let check label changed expected_line expected_column =
     let ds = diagnostics changed in
     assert_bool (label ^ ": action diagnostic") (has_code "PASC-P5-E016" ds);
@@ -1027,9 +1061,6 @@ let test_action_declaration_identity _ =
     assert_equal ~msg:(label ^ ": declaration column") ~printer:string_of_int expected_column
       found.S.primary.S.start_pos.column
   in
-  check "wrong action name"
-    (Str.global_replace (Str.regexp "type RecoveryAction") "type WrongAction" source)
-    3 6;
   check "duplicate same-name declarations"
     (Str.global_replace (Str.regexp "type RecoveryAction = (Claim, Cancel);\n")
        "type RecoveryAction = (Claim, Cancel);\ntype recoveryaction = (Claim, Cancel);\n"
@@ -1043,7 +1074,14 @@ let test_action_declaration_identity _ =
   check "missing action declaration"
     (Str.global_replace
        (Str.regexp "type RecoveryAction = (Claim, Cancel);\n") "" source)
-    4 3
+    4 3;
+  check "three constructors rejected"
+    (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Claim, Cancel, Other)"
+       source)
+    3 6;
+  check "invalid constructor pair rejected"
+    (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Alpha, Beta)" source)
+    3 6
 
 let test_case_separators _ =
   let missing =

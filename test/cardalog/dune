@@ -120,6 +120,60 @@
        (deps ../../src/cardalog/cardalog_main.exe)
        (package cabol))
 
+; OX-H11 Prolog non-goals (cut / assert / call / unbounded recursion; = residual).
+(test
+ (name test_ox_h11_prolog_nongoals)
+ (modules test_ox_h11_prolog_nongoals)
+ (libraries cabol.cardalog cabol.backend ounit2 unix str zarith yojson)
+ (deps ../../src/cardalog/cardalog_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(rule
+ (alias ox-h11-prolog-nongoals)
+ (deps test_ox_h11_prolog_nongoals.exe
+       test_ox_h11_derived_precedence.exe
+       test_ox_h11_cli_atomic_publication.exe
+       ../../src/cardalog/cardalog_main.exe)
+ (action
+  (progn
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_h11_prolog_nongoals.exe))
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_h11_derived_precedence.exe))
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_h11_cli_atomic_publication.exe)))))
+
+; OX-H11 remediation: narrow LC2-E-DERIVED precedence (extra-positive mutant).
+(test
+ (name test_ox_h11_derived_precedence)
+ (modules test_ox_h11_derived_precedence)
+ (libraries cabol.cardalog cabol.backend ounit2 str)
+ (deps (glob_files fixtures/*.clog))
+ (package cabol))
+
+; OX-H11 remediation: installed three-field Bounded_auth_plan.error pin.
+(test
+ (name test_ox_h11_installed_client)
+ (modules test_ox_h11_installed_client)
+ (libraries ounit2 unix)
+ (deps fixtures/ox_h11_bounded_auth_api_client.ml)
+ (package cabol))
+
+; OX-H11 remediation: real CLI UPLC/map atomic publication transaction.
+(test
+ (name test_ox_h11_cli_atomic_publication)
+ (modules test_ox_h11_cli_atomic_publication)
+ (libraries ounit2 unix)
+ (deps ../../src/cardalog/cardalog_main.exe
+       fixtures/lc2_bounded_auth.clog)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (test
        (name test_bounded_auth)
        (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str zarith)
@@ -134,8 +188,50 @@
        (deps ../../src/cardalog/cardalog_main.exe
              ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
-             ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog)
+             ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog
+             ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
        (package cabol))
+
+(copy_files# ../family/family_frozen_data.ml)
+(copy_files# ../family/family_strict_json.ml)
+
+; WO-POSTL4 FC05/FC06 frozen vectors + anti-spec (red-first).
+(test
+ (name test_contract_context_fc0506)
+ (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+  ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+  ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv CARDALOG_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog}
+   (setenv CARDALOG_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog}
+    (setenv CARDALOG_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+; Review follow-up: exact tags, miswiring refuse, order-insensitive sets.
+(test
+ (name test_fc0506_dispatch_honesty)
+ (modules test_fc0506_dispatch_honesty)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2 str)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+  ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
+ (package cabol)
+ (action
+  (setenv CARDALOG_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog}
+   (setenv CARDALOG_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
 
 (test
  (name test_fc0304_exact_bindings)
@@ -151,3 +247,16 @@
      %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
      (setenv OUNIT_RUNNER sequential
       (run %{test}))))))
+
+; Installed executable contract for the exact family public compile profile.
+(test
+ (name test_public_compile_profile)
+ (modules test_public_compile_profile)
+ (libraries unix ounit2 yojson)
+ (deps
+  (package cabol)
+  ../../examples/family/contracts/FC00-always-accept/cardalog/port.clog)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

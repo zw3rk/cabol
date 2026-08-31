@@ -2,9 +2,11 @@
 
 (tests
  (names test_adabasic test_basic_eval test_signer_present test_bounded_for_each
-  test_a4c_signer_residual test_a4g_fc05_syntax_core test_a4g_fc05_reference)
+  test_a4g_fc05_syntax_core test_a4g_fc05_reference
+  test_ox_f05_mandatory_end_if)
  (modules test_adabasic test_basic_eval test_signer_present test_bounded_for_each
-  test_a4c_signer_residual test_a4g_fc05_syntax_core test_a4g_fc05_reference)
+  test_a4g_fc05_syntax_core test_a4g_fc05_reference
+  test_ox_f05_mandatory_end_if)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
@@ -34,8 +36,10 @@
   (setenv ADABASIC_A2_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv ADABASIC_A2_SAMPLE
     %{dep:../../examples/adabasic/fixtures/structured_property_gate.abas}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+    (setenv ADABASIC_A2_SHARED_SIGNER
+      %{dep:../../examples/adabasic/shared_signer.abas}
+      (setenv OUNIT_RUNNER sequential
+       (run %{test})))))))
 
 (test
  (name test_a4g_fc05_residual)
@@ -117,33 +121,17 @@
     "\"\n"))))
 
 (test
- (name test_a4d_boolean_fc03)
- (modules test_a4d_boolean_fc03)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
- (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
-
-(test
- (name test_a4e_signer_envelope)
- (modules test_a4e_signer_envelope)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
- (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
-
-(test
- (name test_a4f_fc01_vesting)
- (modules test_a4f_fc01_vesting)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
- (action
-  (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
-
-(test
  (name test_a4h_fc01_live)
  (modules test_a4h_fc01_live)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_adabasic_installed_api)
+ (modules test_adabasic_installed_api)
+ (libraries ounit2 unix)
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
@@ -287,10 +275,12 @@
 (test
  (name test_a4m_family_fc05_fc06)
  (modules test_a4m_family_fc05_fc06)
- (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common ounit2 unix)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas
        ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
        ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas
        ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas)
  (action
@@ -299,12 +289,36 @@
     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas}
     (setenv ADABASIC_A4M_FC05_CANCEL
      %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas}
-     (setenv ADABASIC_A4M_FC06_PORT
-      %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
-       (setenv ADABASIC_A4M_FC06_REFUND
-        %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
-        (setenv OUNIT_RUNNER sequential
-         (run %{test})))))))))
+     (setenv ADABASIC_A4M_FC05_PORT
+      %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+      (setenv ADABASIC_A4M_FC06_PORT
+       %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
+        (setenv ADABASIC_A4M_FC06_REFUND
+         %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
+         (setenv OUNIT_RUNNER sequential
+          (run %{test}))))))))))
+
+(copy_files# ../family/family_frozen_data.ml)
+(copy_files# ../family/family_strict_json.ml)
+
+(test
+ (name test_contract_context_fc0506)
+ (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+  ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas
+  ../../test/family/frozen_semantic_cases.json)
+ (action
+  (setenv ADABASIC_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+   (setenv ADABASIC_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
+    (setenv ADABASIC_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
 
 (test
  (name test_ox_f07_nongoal_negatives)
@@ -315,6 +329,124 @@
   (setenv ADABASIC_OX_F07_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+(rule
+ (target ox_source_truth_paths.ml)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+  ../../examples/adabasic/always_accept.abas
+  ../../examples/adabasic/shared_signer.abas
+  ../../examples/adabasic/shared_valid_from.abas
+  ../../examples/adabasic/legacy/shared_paid_to.abas
+  ../../examples/adabasic/legacy/shared_signer_count.abas)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '%s\\n' \
+'(* Generated by dune from exact dep paths; do not edit. *)' \
+'let fc05_port = \"%{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}\"' \
+'let always_accept = \"%{dep:../../examples/adabasic/always_accept.abas}\"' \
+'let shared_signer = \"%{dep:../../examples/adabasic/shared_signer.abas}\"' \
+'let shared_valid_from = \"%{dep:../../examples/adabasic/shared_valid_from.abas}\"' \
+'let legacy_shared_paid_to = \"%{dep:../../examples/adabasic/legacy/shared_paid_to.abas}\"' \
+'let legacy_shared_signer_count = \"%{dep:../../examples/adabasic/legacy/shared_signer_count.abas}\"'"))))
+
+; Build-graph deps for `dune exec` from a clean archive (action-only / setenv
+; deps are not enough — they apply to runtest, not to building the .exe).
+(rule
+ (target ox_cli_path_source_truth.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_overflow.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_generic_atomic.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
+(rule
+ (target adabasic_critical_fix_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf 'let cli = \"%s\"\\nlet fc05_port = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\" \"$(realpath %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas})\""))))
+
+(test
+ (name test_ox_source_truth_p0)
+ (modules test_ox_source_truth_p0 ox_source_truth_paths ox_cli_path_source_truth)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str unix ounit2)
+ (deps
+  ../../src/adabasic/adabasic_main.exe
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+  ../../examples/adabasic/always_accept.abas
+  ../../examples/adabasic/shared_signer.abas
+  ../../examples/adabasic/shared_valid_from.abas
+  ../../examples/adabasic/legacy/shared_paid_to.abas
+  ../../examples/adabasic/legacy/shared_signer_count.abas)
+ (action
+  (setenv ADABASIC_OX_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_FC05_PORT
+     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+    (setenv ADABASIC_ALWAYS_ACCEPT
+      %{dep:../../examples/adabasic/always_accept.abas}
+     (setenv ADABASIC_SHARED_SIGNER
+       %{dep:../../examples/adabasic/shared_signer.abas}
+      (setenv ADABASIC_SHARED_VALID_FROM
+        %{dep:../../examples/adabasic/shared_valid_from.abas}
+       (setenv ADABASIC_LEGACY_SHARED_PAID_TO
+         %{dep:../../examples/adabasic/legacy/shared_paid_to.abas}
+        (setenv ADABASIC_LEGACY_SHARED_SIGNER_COUNT
+          %{dep:../../examples/adabasic/legacy/shared_signer_count.abas}
+         (setenv OUNIT_RUNNER sequential
+          (run %{test})))))))))))
+
+(test
+ (name test_purpose_overflow_p0)
+ (modules test_purpose_overflow_p0 ox_cli_path_overflow)
+ (libraries cabol.adabasic cabol.backend cabol.kernel unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_PURPOSE_OVERFLOW_CLI
+    %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_generic_atomic_publish_p0)
+ (modules test_generic_atomic_publish_p0 ox_cli_path_generic_atomic)
+ (libraries cabol.backend unix ounit2 yojson)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_GENERIC_ATOMIC_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_critical_source_truth_fix)
+ (modules test_critical_source_truth_fix adabasic_critical_fix_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
 (test
  (name test_fc0304_exact_bindings)
@@ -330,3 +462,27 @@
      %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas}
      (setenv OUNIT_RUNNER sequential
       (run %{test}))))))
+
+; External client linked only against @install lib/cabol/adabasic.
+(test
+ (name test_installed_source_truth_client)
+ (modules test_installed_source_truth_client)
+ (libraries unix ounit2)
+ (deps (package cabol))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Installed executable contract for the exact family public compile profile.
+(test
+ (name test_public_compile_profile)
+ (modules test_public_compile_profile)
+ (libraries unix ounit2 yojson)
+ (deps
+  (package cabol)
+  ../../examples/family/contracts/FC00-always-accept/adabasic/port.abas)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

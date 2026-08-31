@@ -4,7 +4,8 @@
 (tests
 (names test_datum_bound test_family_policy test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_output_mask_residual test_fc01_scalar test_fc01_residual test_fc01_live test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing)
 (modules test_datum_bound test_family_policy test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_output_mask_residual test_fc01_scalar test_fc01_residual test_fc01_live test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing)
- (libraries cabol.karda cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
  (deps
   ../../src/karda/karda_main.exe
   ;; The FC05 dispatch and FC06 refund tests read the SHIPPED family port
@@ -23,3 +24,169 @@
   audit_fc05.json.golden
   audit_fc05.text.golden)
  (package cabol))
+
+(copy_files# ../family/family_frozen_data.ml)
+(copy_files# ../family/family_strict_json.ml)
+
+; WO-POSTL4 FC05/FC06 frozen vectors + anti-spec (red-first).
+(test
+ (name test_contract_context_fc0506)
+ (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda
+  ../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda
+  ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv KARDA_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda}
+   (setenv KARDA_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda}
+    (setenv KARDA_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+; Build-graph deps for `dune exec` from a clean archive (action-only deps
+; are not enough — they apply to runtest, not to building the .exe).
+(rule
+ (target ox_cli_path_source_truth.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_overflow.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(rule
+ (target ox_install_ready.ml)
+ (deps (package cabol))
+ (action
+  (with-stdout-to %{target}
+   (progn
+    (echo "(* Auto-generated: forces package cabol install into dune-exec. *)")
+    (echo "let ready = ()")))))
+
+; OX source-truth P0: specialization must not bake datum-read operands.
+(test
+ (name test_ox_source_truth_p0)
+ (modules test_ox_source_truth_p0 ox_cli_path_source_truth)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../examples/karda/shared_signer.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_SHARED_SIGNER %{dep:../../examples/karda/shared_signer.karda}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; OX source-truth P0 retained test 5: host-domain integer conversions.
+(test
+ (name test_ox_owned_overflow_p0)
+ (modules test_ox_owned_overflow_p0 ox_cli_path_overflow)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Atomic two-output publication: map-symlink→directory with UPLC below.
+(rule
+ (target ox_cli_path_review_blockers.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(test
+ (name test_ox_review_blockers_p0)
+ (modules test_ox_review_blockers_p0 ox_cli_path_review_blockers)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; OX source-truth P0 retained test 7: installed public signatures.
+(test
+ (name test_installed_source_truth_client)
+ (modules test_installed_source_truth_client ox_install_ready)
+ (libraries unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Final-review: refusal boundary + CLI honesty Z-safety.
+(test
+ (name test_karda_cli_honesty)
+ (modules test_karda_cli_honesty)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; One-pass route law: private self-test via -linkall + env handshake.
+(test
+ (name test_ox_single_route_linkall)
+ (modules test_ox_single_route_linkall)
+ (libraries cabol.karda)
+ (link_flags (:standard -linkall))
+ (package cabol)
+ (action
+  (setenv CABOL_KARDA_INTERNAL_SINGLE_ROUTE_TEST_STATE pending
+   (run %{test}))))
+
+; Review-blocker regressions for Constr-case (red then green).
+(test
+ (name test_constr_case_review)
+ (modules test_constr_case_review)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda
+  ../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda}
+   (setenv KARDA_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; FL-W2-01/02/05/07 native compile_located diagnostics.
+(test
+ (name test_fl_w2_compile_located)
+ (modules test_fl_w2_compile_located)
+ (libraries cabol.karda cabol.backend ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_fl_w2_installed_client)
+ (modules test_fl_w2_installed_client)
+ (libraries ounit2 unix str)
+ (deps
+  clients/ox_fl_w2_compile_located_client.ml
+  clients/ox_fl_w2_api_compat_client.ml)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

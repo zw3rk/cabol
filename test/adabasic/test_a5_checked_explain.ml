@@ -417,7 +417,7 @@ let test_manual_core_seam _ =
   in
   let validator =
     { A.Basic_core.name = "V"; purpose = A.Basic_core.Spending;
-      parameters = [];
+      parameters = []; context = None;
       body =
         [ { A.Basic_core.id = 0; span;
             node = A.Basic_core.Bind

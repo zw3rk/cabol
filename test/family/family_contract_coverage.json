@@ -8,194 +8,194 @@
     [
       "FC00",
       "PasCard",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC00",
-      "AdaBasic",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC00",
-      "Karda",
       "L0",
       "root mismatch"
     ],
     [
       "FC00",
-      "CardaLog",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC01",
-      "PasCard",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC01",
-      "AdaBasic",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC01",
-      "Karda",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC01",
-      "CardaLog",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC02",
-      "PasCard",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC02",
-      "AdaBasic",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC02",
-      "Karda",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC02",
-      "CardaLog",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC03",
-      "PasCard",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC03",
-      "AdaBasic",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC03",
-      "Karda",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC03",
-      "CardaLog",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC04",
-      "PasCard",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC04",
-      "AdaBasic",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC04",
-      "Karda",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC04",
-      "CardaLog",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC05",
-      "PasCard",
-      "L0",
-      "no accepted source review (vault)"
-    ],
-    [
-      "FC05",
-      "AdaBasic",
-      "L0",
-      "root mismatch (cancel)"
-    ],
-    [
-      "FC05",
-      "Karda",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC05",
-      "CardaLog",
-      "L0",
-      "no accepted source review (dispatch)"
-    ],
-    [
-      "FC06",
-      "PasCard",
-      "L2",
-      "frozen FC06 requires claim and refund paths with action dispatch"
-    ],
-    [
-      "FC06",
       "AdaBasic",
       "L0",
       "root mismatch"
     ],
     [
+      "FC00",
+      "Karda",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC00",
+      "CardaLog",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC01",
+      "PasCard",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "AdaBasic",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "Karda",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "CardaLog",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC02",
+      "PasCard",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC02",
+      "AdaBasic",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC02",
+      "Karda",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC02",
+      "CardaLog",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC03",
+      "PasCard",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC03",
+      "AdaBasic",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC03",
+      "Karda",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC03",
+      "CardaLog",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC04",
+      "PasCard",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC04",
+      "AdaBasic",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC04",
+      "Karda",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC04",
+      "CardaLog",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC05",
+      "PasCard",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC05",
+      "AdaBasic",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC05",
+      "Karda",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC05",
+      "CardaLog",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC06",
+      "PasCard",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC06",
+      "AdaBasic",
+      "L0",
+      "no accepted source review"
+    ],
+    [
       "FC06",
       "Karda",
       "L0",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "root mismatch"
     ],
     [
       "FC06",
       "CardaLog",
       "L0",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "no accepted source review"
     ],
     [
       "FC07",
       "PasCard",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
       "AdaBasic",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
       "Karda",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
       "CardaLog",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ]
   ],
   "columns": {
@@ -259,8 +259,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC00",
@@ -272,8 +272,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC00",
@@ -286,7 +286,7 @@
         ]
       ],
       "L0",
-      "root mismatch"
+      "no accepted source review"
     ],
     [
       "FC00",
@@ -298,8 +298,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -311,8 +311,8 @@
           "claim"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -337,8 +337,8 @@
           "refund"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -350,8 +350,8 @@
           "claim"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -376,8 +376,8 @@
           "refund"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -389,8 +389,8 @@
           "claim"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -415,8 +415,8 @@
           "refund"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -428,8 +428,8 @@
           "claim"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -454,8 +454,8 @@
           "refund"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC02",
@@ -467,8 +467,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC02",
@@ -480,8 +480,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC02",
@@ -493,8 +493,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC02",
@@ -506,8 +506,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC03",
@@ -519,8 +519,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC03",
@@ -532,8 +532,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC03",
@@ -545,8 +545,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC03",
@@ -558,8 +558,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC04",
@@ -571,8 +571,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC04",
@@ -584,8 +584,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC04",
@@ -597,8 +597,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC04",
@@ -610,8 +610,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC05",
@@ -619,20 +619,20 @@
       "vault-claim-cancel",
       [
         [
-          "source-077",
+          "source-078",
           "cancel-support"
         ],
         [
-          "source-078",
+          "source-079",
           "claim-support"
         ],
         [
-          "source-079",
+          "source-080",
           "action-dispatch"
         ]
       ],
       "L0",
-      "no accepted source review (vault)"
+      "no accepted source review"
     ],
     [
       "FC05",
@@ -646,10 +646,14 @@
         [
           "source-070",
           "claim-support"
+        ],
+        [
+          "source-071",
+          "action-dispatch"
         ]
       ],
       "L0",
-      "root mismatch (cancel)"
+      "no accepted source review"
     ],
     [
       "FC05",
@@ -657,15 +661,15 @@
       "vault-claim-cancel",
       [
         [
-          "source-074",
+          "source-075",
           "cancel-support"
         ],
         [
-          "source-075",
+          "source-076",
           "claim-support"
         ],
         [
-          "source-076",
+          "source-077",
           "action-dispatch"
         ]
       ],
@@ -678,20 +682,20 @@
       "vault-claim-cancel",
       [
         [
-          "source-071",
+          "source-072",
           "cancel-support"
         ],
         [
-          "source-072",
+          "source-073",
           "claim-support"
         ],
         [
-          "source-073",
+          "source-074",
           "action-dispatch"
         ]
       ],
       "L0",
-      "no accepted source review (dispatch)"
+      "no accepted source review"
     ],
     [
       "FC06",
@@ -699,25 +703,8 @@
       "htlc-hashlock",
       [
         [
-          "source-088",
-          "claim"
-        ]
-      ],
-      "L2",
-      "frozen FC06 requires claim and refund paths with action dispatch"
-    ],
-    [
-      "FC06",
-      "AdaBasic",
-      "htlc-hashlock",
-      [
-        [
-          "source-081",
-          "claim"
-        ],
-        [
-          "source-082",
-          "refund"
+          "source-090",
+          "action-dispatch"
         ]
       ],
       "L0",
@@ -725,20 +712,37 @@
     ],
     [
       "FC06",
+      "AdaBasic",
+      "htlc-hashlock",
+      [
+        [
+          "source-082",
+          "action-dispatch"
+        ],
+        [
+          "source-083",
+          "refund-support"
+        ]
+      ],
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC06",
       "Karda",
       "htlc-hashlock",
       [
         [
-          "source-086",
-          "claim"
+          "source-088",
+          "action-dispatch"
         ],
         [
-          "source-087",
-          "refund"
+          "source-089",
+          "refund-support"
         ]
       ],
       "L0",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "root mismatch"
     ],
     [
       "FC06",
@@ -746,16 +750,20 @@
       "htlc-hashlock",
       [
         [
-          "source-084",
-          "claim"
+          "source-086",
+          "claim-support"
+        ],
+        [
+          "source-087",
+          "refund-support"
         ],
         [
           "source-085",
-          "refund"
+          "action-dispatch"
         ]
       ],
       "L0",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "no accepted source review"
     ],
     [
       "FC07",
@@ -763,12 +771,12 @@
       "gift-simple",
       [
         [
-          "source-093",
+          "source-095",
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
@@ -776,12 +784,12 @@
       "gift-simple",
       [
         [
-          "source-090",
+          "source-092",
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
@@ -789,12 +797,12 @@
       "gift-simple",
       [
         [
-          "source-092",
+          "source-094",
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
@@ -802,12 +810,12 @@
       "gift-simple",
       [
         [
-          "source-091",
+          "source-093",
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ]
   ],
   "inventory_assertion": {
@@ -817,18 +825,18 @@
     "equality_group_total": 0,
     "frontend_by_language": {
       "PasCard": 15,
-      "AdaBasic": 15,
+      "AdaBasic": 14,
       "Karda": 15,
       "CardaLog": 15
     },
-    "frontend_total": 60,
+    "frontend_total": 59,
     "implementation_total": 40,
-    "source_total": 151,
+    "source_total": 153,
     "showcase_by_language": {
       "PasCard": 45,
-      "AdaBasic": 16,
+      "AdaBasic": 18,
       "Karda": 7,
-      "CardaLog": 15
+      "CardaLog": 16
     }
   },
   "karda_boundary": {
@@ -1023,9 +1031,9 @@
   "semantic_assertion": {
     "abi_case_ids_sha256": "51568d207d34021478092508b61e81bfc48367a694c2125734d9a9af71b767ab",
     "abi_cases": 54,
-    "abi_root": "110850844815aa7b859c2d1a1d34697e98591df0e04897bdbd0832cdff693bc2",
-    "bases_root": "34681f5223dcfc965397304473ab7d10fa329589ebe38db4e9ef4d8385380fe9",
-    "expected_semantic_root": "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8a8c744f81f",
+    "abi_root": "5557cdb658e78c3b3838a879933fe47be772336576165ef531d6192ca57f2f43",
+    "bases_root": "e92438a1983f5bbe7cdbcd682b35aed518c041d1553180a6324964190e21cfaa",
+    "expected_semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f",
     "policy_roots": [
       "6792b6dee5a2c58dec2d6bf9d3d0812533567bc3e153fa7e3b933f0773956872",
       "8c3259e7e2c1682620ec531c57aa953b67c4fb9406346ac78856fd9fe7928d14",
@@ -1037,16 +1045,32 @@
       "f64c91f05e202bc506d2d2680c17546f37cb10a84e2953c835c6428f39230c8d"
     ],
     "policy_table_root": "8286adaaeef7c481c60bd8066c62b0eb9b2fbb7c3dbba7e2e638e0fcefb6babb",
-    "semantic_case_ids_sha256": "7fb658e94061dc653e2a7768df0f2cbbc4eb22c8f3ba8817c77fc95fdc583bc0",
-    "semantic_cases": 76,
-    "semantic_root": "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8a8c744f81f",
-    "total_cases": 130,
-    "vector_root": "324f244c1d099e9501311e91e7b60a141865e5e144f8a8d0030745f71c7bfe23",
-    "vector_schema_root": "cbd2759c6dc3736f9b8ae16e3edb1ab583d7011d7ce528be2fbb362907ff3b92"
+    "semantic_case_ids_sha256": "6cf9bededeb2042c2580a94b472f515bbf902a0f9fc306bcc6b320e499317e7f",
+    "semantic_cases": 77,
+    "semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f",
+    "total_cases": 131,
+    "vector_root": "02ed0a979e2e3f68afbfc455533424f7926a7edfddcaaf6506080e92b4e60a67",
+    "vector_schema_root": "b82833f34554cfe54c14e752b496b96871575739da7ae7def47c6b9ca57c3f8a"
   },
   "source_rows": [
     [
       "source-000",
+      "examples/adabasic/always_accept.abas",
+      104,
+      "e832f4efa48a69c17c6f2bb3bbce3dc898f582576d9498a2a9ec76d565ad196e",
+      "frontend",
+      null,
+      [],
+      true,
+      null,
+      "unqualified",
+      null,
+      "none",
+      "L0",
+      "census-only"
+    ],
+    [
+      "source-001",
       "examples/adabasic/fixtures/structured_property_gate.abas",
       547,
       "adc68c92fb13029c710babdbab21624c70af333a91fe778689f3b401e051e52f",
@@ -1062,7 +1086,7 @@
       "census-only"
     ],
     [
-      "source-001",
+      "source-002",
       "examples/adabasic/identity/multisig_fc03.abas",
       440,
       "4c95d10eeaca6930c45be9097482102252c4fb44a53323f0ab31bbbe56101e36",
@@ -1078,7 +1102,7 @@
       "census-only"
     ],
     [
-      "source-002",
+      "source-003",
       "examples/adabasic/identity/recovery_vault_fc05.abas",
       660,
       "72346e5c940764397776146cc71e1f3378e38010d74e62a00267769f77f6d813",
@@ -1094,7 +1118,7 @@
       "census-only"
     ],
     [
-      "source-003",
+      "source-004",
       "examples/adabasic/identity/vesting_fc01.abas",
       401,
       "75475080c2fdfe15bba465320a69a052cdc43047bab160de261622c156e726db",
@@ -1110,7 +1134,7 @@
       "census-only"
     ],
     [
-      "source-004",
+      "source-005",
       "examples/adabasic/legacy/hello_gate.abas",
       544,
       "5170359d0648c816a374023797320fe6a098802f5457608d191b084be80758c4",
@@ -1126,7 +1150,7 @@
       "census-only"
     ],
     [
-      "source-005",
+      "source-006",
       "examples/adabasic/legacy/map_for_each.abas",
       604,
       "5702d23c3a0751afb29dfaa12df58c4790a084c1513f3106c0cf2ae2404d5b77",
@@ -1142,7 +1166,7 @@
       "census-only"
     ],
     [
-      "source-006",
+      "source-007",
       "examples/adabasic/legacy/map_sum.abas",
       653,
       "f338bf025fbb7c8d58d00c2f99394d6e602bf5baf9cd3e133b2a1393ffd268d3",
@@ -1158,7 +1182,7 @@
       "census-only"
     ],
     [
-      "source-007",
+      "source-008",
       "examples/adabasic/legacy/sc_outputs_sum.abas",
       891,
       "ca42a3b5cf6aacb77d393fd78b6a3432b2db8c56aa3a4e8737d8458be82e0cc6",
@@ -1174,10 +1198,10 @@
       "census-only"
     ],
     [
-      "source-008",
+      "source-009",
       "examples/adabasic/legacy/shared_paid_to.abas",
-      184,
-      "9ee262aed1c7e8b2d31125b92e43814e3cfe479a330c97e1120641af6e25dbca",
+      369,
+      "176aac0fb1281dd5ca14e012decd6690f9605940f76bc45615802a145996bc85",
       "showcase",
       null,
       [],
@@ -1190,7 +1214,23 @@
       "census-only"
     ],
     [
-      "source-009",
+      "source-010",
+      "examples/adabasic/legacy/shared_signer_count.abas",
+      375,
+      "9eba9d3262959ef8a13f610b7540a19f09f599edc0135dfb585ecf48e59c6a31",
+      "showcase",
+      null,
+      [],
+      true,
+      null,
+      "unqualified",
+      null,
+      "none",
+      "L0",
+      "census-only"
+    ],
+    [
+      "source-011",
       "examples/adabasic/legacy/structured_property_gate.abas",
       626,
       "9e538e26490d04c1a2a7eb293e8ffa6e924a277e84a71c66591d0c369800dc23",
@@ -1206,7 +1246,7 @@
       "census-only"
     ],
     [
-      "source-010",
+      "source-012",
       "examples/adabasic/legacy/tx_outputs_host.abas",
       965,
       "30e6ea4ddbd443c19393a0e4f9bc588e61f9110efdad5058fad1ba12e80cc0e5",
@@ -1222,7 +1262,7 @@
       "census-only"
     ],
     [
-      "source-011",
+      "source-013",
       "examples/adabasic/legacy/vault_fixture_residual.abas",
       1760,
       "0276127d14b0044f5043c92abcd342ce7f1f9ab853943ee931a1b103e77af46e",
@@ -1238,10 +1278,10 @@
       "census-only"
     ],
     [
-      "source-012",
+      "source-014",
       "examples/adabasic/legacy/vault_host_fold.abas",
-      1156,
-      "d114a3f84d8ad65cd91db0395f18ba0922cbd84ba958975178f0cd273647b468",
+      1118,
+      "ee4ec33636d7d6560b290ab2d26fc7ff1b4b5f223d2c8a01afdf5d97a6803583",
       "showcase",
       null,
       [],
@@ -1254,7 +1294,7 @@
       "census-only"
     ],
     [
-      "source-013",
+      "source-015",
       "examples/adabasic/legacy/vault_s3_cancel.abas",
       146,
       "b622a6ab7348e2b05eb38340470b14a26e931d273f126ca63ae9cfbe4f8d4f3c",
@@ -1270,7 +1310,7 @@
       "census-only"
     ],
     [
-      "source-014",
+      "source-016",
       "examples/adabasic/legacy/vault_s3_residual_sc.abas",
       299,
       "f8256fed8011b41f3a4922a8e64779b4bc1afeed473d76d821bcef1ec4571b3c",
@@ -1286,42 +1326,10 @@
       "census-only"
     ],
     [
-      "source-015",
-      "examples/adabasic/shared_paid_to.abas",
-      104,
-      "b59ee09eb9ac29ad6115874a1bbc26f6dcf90494b772f53db6e60041001a2b75",
-      "frontend",
-      null,
-      [],
-      true,
-      null,
-      "unqualified",
-      null,
-      "none",
-      "L0",
-      "census-only"
-    ],
-    [
-      "source-016",
-      "examples/adabasic/shared_signer.abas",
-      104,
-      "b4c0347402e45270a0cb771368550826d810043f1877f03f1d481ab58c9958be",
-      "frontend",
-      null,
-      [],
-      true,
-      null,
-      "unqualified",
-      null,
-      "none",
-      "L0",
-      "census-only"
-    ],
-    [
       "source-017",
-      "examples/adabasic/shared_signer_count.abas",
-      109,
-      "a347af6ed2c1b860f45a55febb8f40877f63358df5a02a2b91fdfd5bafa0a141",
+      "examples/adabasic/shared_signer.abas",
+      274,
+      "0ce1beaf81724fa416e7f9ebd3e3076026726ce34cb5eaebc32a11e7ea1f7835",
       "frontend",
       null,
       [],
@@ -1336,8 +1344,8 @@
     [
       "source-018",
       "examples/adabasic/shared_valid_from.abas",
-      107,
-      "9b0e557ebaedcbeaa91f7702bf68ec35809ea40a58a7202239cf43d7bf94a821",
+      205,
+      "c8e6552eed9f001ba77f1a716ed5b8da4361b85e042fcf1c7b9d75eaeabd4b01",
       "frontend",
       null,
       [],
@@ -1560,8 +1568,8 @@
     [
       "source-032",
       "examples/cardalog/shared_signer.clog",
-      554,
-      "ca2f53fbac41ce3bfea2594877547217c506a71486a4b2e5bcb590fa9137cf47",
+      729,
+      "c978f980bcfae8992fa8ee3f18639a5281c540d0b8d33795b5c000a96a9c48a0",
       "frontend",
       null,
       [],
@@ -2041,8 +2049,8 @@
     [
       "source-059",
       "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
-      74,
-      "0db7bed5fbd6d6139c3aa631cd4526d907672171519991e5e288e2c38c263f9c",
+      242,
+      "42fa2a6b1160b2dc13aaa7f583fb1597d2de0454baffdf914e324310370b3cbb",
       "frontend",
       "FC03",
       [
@@ -2059,8 +2067,8 @@
     [
       "source-060",
       "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
-      467,
-      "b8406e28e5be46b627e908520f59e5fe6ca99a070e478b54150e55b4407bfd82",
+      714,
+      "c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385",
       "frontend",
       "FC03",
       [
@@ -2077,8 +2085,8 @@
     [
       "source-061",
       "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
-      1485,
-      "347d78dced1c4225ad3701e528958f8f761f718a9b94bf89de11b05a84a13b84",
+      1832,
+      "6f90cb2f2949f1171dc85ef6273b2af9e2cd2ea3dc8bc5ef923ef5c4c67fcb9f",
       "frontend",
       "FC03",
       [
@@ -2095,8 +2103,8 @@
     [
       "source-062",
       "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
-      247,
-      "6a7c15c67f08cc3bf416bcf6fadccb515a0a75d032360cc4806438e4ed21ceb8",
+      415,
+      "80ff71031341a3f6dcf305b3c31c406efe47a7666b5e5727335b0fbd7443d780",
       "frontend",
       "FC03",
       [
@@ -2131,8 +2139,8 @@
     [
       "source-064",
       "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
-      79,
-      "e5e7469ae998921fc1b06e5399ec1b64256d1faaf3b7586c2d978bef4e78c9d9",
+      138,
+      "67930f69c69230e499a9049159f32881f7ae34acf61fe66b7db4e8e51d404d67",
       "frontend",
       "FC04",
       [
@@ -2149,8 +2157,8 @@
     [
       "source-065",
       "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
-      96,
-      "ec3499c463df2a8b60f4d3b035b44eafbe7882740b81cf04c8849ba31cbed01e",
+      235,
+      "d7b2c10e187d52f7b4d4821b99d4c17458dc089218e8fa67e76f514163231beb",
       "frontend",
       "FC04",
       [
@@ -2167,8 +2175,8 @@
     [
       "source-066",
       "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
-      1086,
-      "31de5ee5d5fd5033a1715d47af50e0bf13aedb8d0aadd96bc5fcf9d64ff0df45",
+      1144,
+      "74a4edc3224bdd81e3166eb0030676817d0eabe0bf754d3c3b766a4f04cb003d",
       "frontend",
       "FC04",
       [
@@ -2185,8 +2193,8 @@
     [
       "source-067",
       "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
-      167,
-      "7cf4eb227f916839c39678a0d80cb51fc6273eaa11e4a79ee8e4da898772f0b2",
+      226,
+      "2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208",
       "frontend",
       "FC04",
       [
@@ -2256,6 +2264,24 @@
     ],
     [
       "source-071",
+      "examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas",
+      791,
+      "ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc",
+      "showcase",
+      "FC05",
+      [
+        "vault-claim-cancel"
+      ],
+      true,
+      null,
+      "unqualified",
+      null,
+      "none",
+      "L0",
+      "dispatch-route showcase"
+    ],
+    [
+      "source-072",
       "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
       286,
       "0edd6956cabd01c692b0397df625bbc9bbd1ad5f1151ff193fa9e0697ee18cf5",
@@ -2273,7 +2299,7 @@
       "census-only"
     ],
     [
-      "source-072",
+      "source-073",
       "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
       520,
       "9e884bee8c3d9c3fc65b03b7ec6522b64b6bf98bcdd4189b5a6cefa3bd399d65",
@@ -2291,10 +2317,10 @@
       "census-only"
     ],
     [
-      "source-073",
+      "source-074",
       "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog",
-      1374,
-      "de59a0d9df9bf98deef09a623c04c17f34e087c5079a9f022bd6cca75ce43d5a",
+      1419,
+      "192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae",
       "showcase",
       "FC05",
       [
@@ -2309,7 +2335,7 @@
       "dispatch-route showcase"
     ],
     [
-      "source-074",
+      "source-075",
       "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
       655,
       "e59526ade57031fb04649a62defffdd89902dbc486e9a26cbdb5be250fb99ac2",
@@ -2327,7 +2353,7 @@
       "census-only"
     ],
     [
-      "source-075",
+      "source-076",
       "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
       750,
       "dd9c8653b8580c2e2777ca17c18fce9edcc9d824089ef25a7c6a8b275047816e",
@@ -2345,10 +2371,10 @@
       "census-only"
     ],
     [
-      "source-076",
+      "source-077",
       "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
-      1730,
-      "539f2920405ee5991f10cc2b0344ad5bcf756677c2c25b9028cc7c689fad9e51",
+      893,
+      "c219b180931cecec19992e347c9d5f8f086c73180ed92e48b479495e343e92bc",
       "showcase",
       "FC05",
       [
@@ -2363,7 +2389,7 @@
       "dispatch-route showcase"
     ],
     [
-      "source-077",
+      "source-078",
       "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
       95,
       "a132c4d6d7ec4cc437038360e4c9443bae5f94a8d9ab213a962edcb6a2459d0c",
@@ -2381,7 +2407,7 @@
       "census-only"
     ],
     [
-      "source-078",
+      "source-079",
       "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
       198,
       "68122c6bfa846ef8f8c0b8e139ecca24dc6f598fae24d3c495266cf19a8b1449",
@@ -2399,10 +2425,10 @@
       "census-only"
     ],
     [
-      "source-079",
+      "source-080",
       "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard",
-      373,
-      "e3369ab3182bdf9007608034e6db3d5caed9c107c07cee05e645b6fcecfc0fc7",
+      620,
+      "85e042f5e93caa5f3f4dd35061db01a57f01b41021abf388375ec2d1b549cfaf",
       "showcase",
       "FC05",
       [
@@ -2417,7 +2443,7 @@
       "dispatch-route showcase"
     ],
     [
-      "source-080",
+      "source-081",
       "examples/family/contracts/FC06-htlc-hashlock/CABOL.md",
       61,
       "619a40a4628e5ccfa81ab582f0505208485f2756c5ccd94b762bd7b093ba54c8",
@@ -2436,10 +2462,10 @@
       "census-only"
     ],
     [
-      "source-081",
+      "source-082",
       "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
-      178,
-      "37ce08edb4b6751b35c5007d618613c47ee54dd3243253f0fd5aa8004b427a61",
+      778,
+      "68744941fb4d6fb2e820a750f9e853eb89d59240ebac8e21a457858f235c2251",
       "frontend",
       "FC06",
       [
@@ -2451,10 +2477,10 @@
       null,
       "none",
       "L0",
-      "census-only"
+      "combined claim/refund action-dispatch source"
     ],
     [
-      "source-082",
+      "source-083",
       "examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas",
       277,
       "0a392d46bb8276c9d0ffe7f7bae25f903a4aed9bb4ebc53587bce8089eb11d5f",
@@ -2472,7 +2498,7 @@
       "dispatch-route showcase"
     ],
     [
-      "source-083",
+      "source-084",
       "examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog",
       631,
       "9850a16e50e39dedf6fb55b73801a3996ee36228e1c1f79c428628e109faab84",
@@ -2490,7 +2516,25 @@
       "dispatch-route showcase"
     ],
     [
-      "source-084",
+      "source-085",
+      "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+      1483,
+      "be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6",
+      "showcase",
+      "FC06",
+      [
+        "htlc-hashlock"
+      ],
+      true,
+      null,
+      "unqualified",
+      null,
+      "none",
+      "L0",
+      "dispatch-route showcase"
+    ],
+    [
+      "source-086",
       "examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog",
       177,
       "48ed729e7a73c014ad4a34fae548b674da0dd67f282c8c8072fb9d90b19eca1b",
@@ -2505,10 +2549,10 @@
       null,
       "none",
       "L0",
-      "census-only"
+      "claim-support source; combined dispatch is source-085"
     ],
     [
-      "source-085",
+      "source-087",
       "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog",
       582,
       "54eedf4793b282bcb216b0aaac8e24cb9e4efa42a3e4b15fbed53de85a4646c7",
@@ -2526,10 +2570,10 @@
       "dispatch-route showcase"
     ],
     [
-      "source-086",
+      "source-088",
       "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
-      694,
-      "b61ce4adc1394a97c84b11e5685e7025e311ec287c02ff57a15dd95b18897ce2",
+      752,
+      "e781a887ec439b8bbbd4308f087b4ecce8871141731a52a8148c87da26c5780c",
       "frontend",
       "FC06",
       [
@@ -2541,10 +2585,10 @@
       null,
       "none",
       "L0",
-      "census-only"
+      "combined claim/refund action-dispatch source"
     ],
     [
-      "source-087",
+      "source-089",
       "examples/family/contracts/FC06-htlc-hashlock/karda/refund.karda",
       1137,
       "806075b4fc7c117c503b928d737adcc26da0d387824701903c0e5216bb439a66",
@@ -2562,10 +2606,10 @@
       "dispatch-route showcase"
     ],
     [
-      "source-088",
+      "source-090",
       "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
-      198,
-      "b6e0f3f4c9da6ef5020d36bffb7a14f2056d603a199ba29114fc94e5143de1be",
+      645,
+      "36b9f4c598ff2204daa4e697e41f9419286c950788636373499c0e98a50faa75",
       "frontend",
       "FC06",
       [
@@ -2577,10 +2621,10 @@
       null,
       "none",
       "L0",
-      "census-only"
+      "combined claim/refund action-dispatch source"
     ],
     [
-      "source-089",
+      "source-091",
       "examples/family/contracts/FC07-gift-simple/CABOL.md",
       51,
       "e7bea77f94e692a678282b08969768ebd11f9f174f3a6deb30d8e27f3eee8e8b",
@@ -2598,7 +2642,7 @@
       "census-only"
     ],
     [
-      "source-090",
+      "source-092",
       "examples/family/contracts/FC07-gift-simple/adabasic/port.abas",
       55,
       "827930f6392ca8e3841fc5bbd0b899e0c4a2c904b719b59eb1c991f32d387ba4",
@@ -2616,7 +2660,7 @@
       "census-only"
     ],
     [
-      "source-091",
+      "source-093",
       "examples/family/contracts/FC07-gift-simple/cardalog/port.clog",
       375,
       "1b0a486b0bcff76a78ba1c46a7e3699868321339791bafaec50fbd726afae72a",
@@ -2634,7 +2678,7 @@
       "census-only"
     ],
     [
-      "source-092",
+      "source-094",
       "examples/family/contracts/FC07-gift-simple/karda/port.karda",
       187,
       "a228b688393dffbba8ccd472e24d4502e8a2adec6cb2ab0226079ee82620aa29",
@@ -2652,7 +2696,7 @@
       "census-only"
     ],
     [
-      "source-093",
+      "source-095",
       "examples/family/contracts/FC07-gift-simple/pascard/port.pascard",
       97,
       "bfd32cf2a95c359d36356dee244baf79f8f23c1b3437aab6663a055804c7186e",
@@ -2670,7 +2714,7 @@
       "census-only"
     ],
     [
-      "source-094",
+      "source-096",
       "examples/karda/legacy/array_showcase.karda",
       1255,
       "102a91a54df949a3e0182ffaceab368b582ea21ca287856d3220c4968b01650b",
@@ -2686,7 +2730,7 @@
       "census-only"
     ],
     [
-      "source-095",
+      "source-097",
       "examples/karda/legacy/vault_fixture_residual.karda",
       309,
       "4ce5247028d1f4b67dadfd55e1cdb6029352367ba677494fee4cdfa23c0168ff",
@@ -2702,7 +2746,7 @@
       "census-only"
     ],
     [
-      "source-096",
+      "source-098",
       "examples/karda/legacy/vault_s3_residual_sc.karda",
       301,
       "5764d9f71cb76c81a0f2ef4aaf9609cd9c73948d47911a27677a150663778705",
@@ -2718,7 +2762,7 @@
       "census-only"
     ],
     [
-      "source-097",
+      "source-099",
       "examples/karda/legacy/vector_paid_to.karda",
       88,
       "8e89f9b2b80659832f417a304606257a7b849ebc20751b649eedd65409f65413",
@@ -2734,7 +2778,7 @@
       "census-only"
     ],
     [
-      "source-098",
+      "source-100",
       "examples/karda/shared_paid_to.karda",
       470,
       "a11a975267c38cb88656d3bd1df78dd9fba2af7abfe302a0bed9290effd3af12",
@@ -2750,10 +2794,10 @@
       "census-only"
     ],
     [
-      "source-099",
+      "source-101",
       "examples/karda/shared_signer.karda",
-      192,
-      "9bbc3e8ea6f7cbef30a86b72ccbe754063d3cad37f5ab43afee161ca5efc3231",
+      254,
+      "0e5a2c599c5cc51a8c74baeba5a8269a36f66dc77d3cc684cd4f6b1cfa93bcb0",
       "frontend",
       null,
       [],
@@ -2766,7 +2810,7 @@
       "census-only"
     ],
     [
-      "source-100",
+      "source-102",
       "examples/karda/shared_signer_count.karda",
       223,
       "01621477a29f78a106b5592834432d025df60662b2a2e041374597d87f022312",
@@ -2782,7 +2826,7 @@
       "census-only"
     ],
     [
-      "source-101",
+      "source-103",
       "examples/karda/shared_valid_from.karda",
       359,
       "5b3bea072957fdca52eb77d86733ddeae398d0d651f3714018d795b2c9c384c7",
@@ -2798,7 +2842,7 @@
       "census-only"
     ],
     [
-      "source-102",
+      "source-104",
       "examples/karda/vault_s3_cancel.karda",
       264,
       "eac0ecced916d50f4aa4914280f8ddef4e62d2bdc0b2b5466dfc46e9ea5f9273",
@@ -2814,7 +2858,7 @@
       "census-only"
     ],
     [
-      "source-103",
+      "source-105",
       "examples/pascard/canonical_claim_v2.pascard",
       197,
       "fbd1fec90b252020c11217ee372156491b2af1ba57c219495a1fff9e3c1835d3",
@@ -2830,7 +2874,7 @@
       "census-only"
     ],
     [
-      "source-104",
+      "source-106",
       "examples/pascard/canonical_recovery_vault.pascard",
       400,
       "1879063439eb282ad6a5c9fe1614ed24184fb297f7d56c1142453eab9c969012",
@@ -2846,7 +2890,7 @@
       "census-only"
     ],
     [
-      "source-105",
+      "source-107",
       "examples/pascard/canonical_threshold_v2.pascard",
       244,
       "d261c0b50e6b6283826ec3e95c0111616c6e54fb65ed25ec1823ba46a9e30fe2",
@@ -2862,7 +2906,7 @@
       "census-only"
     ],
     [
-      "source-106",
+      "source-108",
       "examples/pascard/legacy/always_accept.pascard",
       113,
       "27ffedeaf4eabd38dfc2e87c9c7b3a1775b194db2ccce5c96f74907955965383",
@@ -2878,7 +2922,7 @@
       "census-only"
     ],
     [
-      "source-107",
+      "source-109",
       "examples/pascard/legacy/c01_block_function.pascard",
       311,
       "f19d1bf2fdd7ab14a20dbf9981ee64b711ebab7a6cd47f10ca74e39f475b1372",
@@ -2894,7 +2938,7 @@
       "census-only"
     ],
     [
-      "source-108",
+      "source-110",
       "examples/pascard/legacy/c01_case_redeemer.pascard",
       340,
       "86614f1ac887590bd7fa9fef68d7b8f9260ef28ee70cdfc9bf4ec2f72cc1f0a5",
@@ -2910,7 +2954,7 @@
       "census-only"
     ],
     [
-      "source-109",
+      "source-111",
       "examples/pascard/legacy/c01_deadline_alias.pascard",
       195,
       "e3a98c73058b326dd60ff52e2be6daeff0654c9d72ad662003fc6372e24d689e",
@@ -2926,7 +2970,7 @@
       "census-only"
     ],
     [
-      "source-110",
+      "source-112",
       "examples/pascard/legacy/c01_function_threshold.pascard",
       347,
       "24fdfa404e7a4424e8af40e97c6fc60baf68ce5032f28a11d56a4996bb9d76f1",
@@ -2942,7 +2986,7 @@
       "census-only"
     ],
     [
-      "source-111",
+      "source-113",
       "examples/pascard/legacy/c01_nested_block.pascard",
       244,
       "9a84b37f23132a68a06f8b925104561f3c06303cca7183bd9ce35b1c53e49394",
@@ -2958,7 +3002,7 @@
       "census-only"
     ],
     [
-      "source-112",
+      "source-114",
       "examples/pascard/legacy/c01_payload_when.pascard",
       657,
       "d830f357f99e2dddd3b6c13dbcd9c6a437f9c46868073fcc8094c6c155402a45",
@@ -2974,7 +3018,7 @@
       "census-only"
     ],
     [
-      "source-113",
+      "source-115",
       "examples/pascard/legacy/c01_record_schema.pascard",
       320,
       "5daabafa33ccfcbd51252296f04082066b9bee67f90f8b7bf47b336f5f532522",
@@ -2990,7 +3034,7 @@
       "census-only"
     ],
     [
-      "source-114",
+      "source-116",
       "examples/pascard/legacy/c01_require_and.pascard",
       389,
       "92a3d78ca21ce8fa88c2823e59fd58433b95b67a25dd98c3c737143db9229655",
@@ -3006,7 +3050,7 @@
       "census-only"
     ],
     [
-      "source-115",
+      "source-117",
       "examples/pascard/legacy/c01_require_between.pascard",
       325,
       "44f195d3d71027d3d6670e86d5fc6b203d489444cb1257b2509715cad5a57174",
@@ -3022,7 +3066,7 @@
       "census-only"
     ],
     [
-      "source-116",
+      "source-118",
       "examples/pascard/legacy/c01_require_gt.pascard",
       271,
       "a994ab8a7fe5e8b08ae6888586d69e34b16dafb9ef60ee037570015df6c46e96",
@@ -3038,7 +3082,7 @@
       "census-only"
     ],
     [
-      "source-117",
+      "source-119",
       "examples/pascard/legacy/c01_sc_vesting.pascard",
       334,
       "500bbcf7e0e49986f4a45d9b296e243e1989b1abb11cd5e71af66222571ba867",
@@ -3054,7 +3098,7 @@
       "census-only"
     ],
     [
-      "source-118",
+      "source-120",
       "examples/pascard/legacy/c01_variant_action.pascard",
       432,
       "55d842927690019a474ecbb5ea4dfc55aec3b47966791f75b00da4f215eae45f",
@@ -3070,7 +3114,7 @@
       "census-only"
     ],
     [
-      "source-119",
+      "source-121",
       "examples/pascard/legacy/c02_msig_threshold.pascard",
       764,
       "1be49876892db73c95f2a89198b96a8d6c2df431c90f4b870210e80b1fdf959f",
@@ -3086,7 +3130,7 @@
       "census-only"
     ],
     [
-      "source-120",
+      "source-122",
       "examples/pascard/legacy/c03_schema_lock.pascard",
       386,
       "69f35e1c888947f5bed20b9d52c0329485039db34bdb0f0226fa0a5234853021",
@@ -3102,7 +3146,7 @@
       "census-only"
     ],
     [
-      "source-121",
+      "source-123",
       "examples/pascard/legacy/c04_bound_threshold.pascard",
       325,
       "06ac04f241c5d606a048e9d182eccdd6b3c541e68b8c25420107590c27948777",
@@ -3118,7 +3162,7 @@
       "census-only"
     ],
     [
-      "source-122",
+      "source-124",
       "examples/pascard/legacy/c04_list_threshold.pascard",
       327,
       "9a93f5f1c4034bd3ff9ed590315eb9f1e4082d66817071752e11289b6cda55d3",
@@ -3134,7 +3178,7 @@
       "census-only"
     ],
     [
-      "source-123",
+      "source-125",
       "examples/pascard/legacy/c04_threshold_host.pascard",
       368,
       "e22cf24fb69b1b99c247e82c7c8fe3138c8c3c5b9bf5e01beb1a29e7d2b06104",
@@ -3150,7 +3194,7 @@
       "census-only"
     ],
     [
-      "source-124",
+      "source-126",
       "examples/pascard/legacy/c06_mint_sc.pascard",
       246,
       "394a746b66c3e409db36bc3e641571b881b9ce2090cc2e3a7b6e0694ca405c45",
@@ -3166,7 +3210,7 @@
       "census-only"
     ],
     [
-      "source-125",
+      "source-127",
       "examples/pascard/legacy/invalid/wirth_missing_then.pascard",
       290,
       "2ab624ea719aafbc498a8809d125e5895704bcf13323ebe174173680d5a73612",
@@ -3182,7 +3226,7 @@
       "census-only"
     ],
     [
-      "source-126",
+      "source-128",
       "examples/pascard/legacy/let_and_redeemer.pascard",
       153,
       "7db49e2a86d8cbb70f59faca527fe53769bf0d60b587268b30eb42a7dec4beaf",
@@ -3198,7 +3242,7 @@
       "census-only"
     ],
     [
-      "source-127",
+      "source-129",
       "examples/pascard/legacy/minting_policy_c06.pascard",
       418,
       "08b238b09bfef68bd3c1aeb11278072ced7f6e0db076e033057a20e7b2475cbf",
@@ -3214,7 +3258,7 @@
       "census-only"
     ],
     [
-      "source-128",
+      "source-130",
       "examples/pascard/legacy/reject.pascard",
       103,
       "514e5dc7fc1558b5543f7a11a7b564e0ca5fdb71c23ac53601cf34c3182840c6",
@@ -3230,7 +3274,7 @@
       "census-only"
     ],
     [
-      "source-129",
+      "source-131",
       "examples/pascard/legacy/require_chain.pascard",
       131,
       "ede85d434a5cd471975e6bd3498175d62d3e254dd933897e68c000f2ed7d7847",
@@ -3246,7 +3290,7 @@
       "census-only"
     ],
     [
-      "source-130",
+      "source-132",
       "examples/pascard/legacy/require_eq_var.pascard",
       133,
       "0e56cfa06f416bc4071787a0f00c51628218360bb08ddd44fdf7ac6f7835666c",
@@ -3262,7 +3306,7 @@
       "census-only"
     ],
     [
-      "source-131",
+      "source-133",
       "examples/pascard/legacy/shared_paid_to.pascard",
       734,
       "cd864860c82d3cf0a3e824eadaf1c5ae04498f14f23375432797f90959d8bdf3",
@@ -3278,7 +3322,7 @@
       "census-only"
     ],
     [
-      "source-132",
+      "source-134",
       "examples/pascard/legacy/shared_signer.pascard",
       736,
       "bdc91da63f2db7bfe61a7a91875e5bf6a471e0967ac2bf9f7ea485d29ca89978",
@@ -3294,7 +3338,7 @@
       "census-only"
     ],
     [
-      "source-133",
+      "source-135",
       "examples/pascard/legacy/shared_signer_count.pascard",
       862,
       "e258641b158de5b543cdce23a89871919421f439cd9b104accff1eae664180d9",
@@ -3310,7 +3354,7 @@
       "census-only"
     ],
     [
-      "source-134",
+      "source-136",
       "examples/pascard/legacy/shared_valid_from.pascard",
       752,
       "678622faf2d2e34d9895d0a02efd17037da18ae73ce7f56a405a3ce057d7b950",
@@ -3326,7 +3370,7 @@
       "census-only"
     ],
     [
-      "source-135",
+      "source-137",
       "examples/pascard/legacy/vault_fixture_residual.pascard",
       468,
       "65d601963625d684fd7a2c274be02d2d077b1ba00a949f9e1428b830b4f5e6fd",
@@ -3342,7 +3386,7 @@
       "census-only"
     ],
     [
-      "source-136",
+      "source-138",
       "examples/pascard/legacy/vault_host_fold.pascard",
       410,
       "fa52dc1b8a74d7d84446a936ef79411177dec802d86bbb4ae22302aa4df8f4c7",
@@ -3358,7 +3402,7 @@
       "census-only"
     ],
     [
-      "source-137",
+      "source-139",
       "examples/pascard/legacy/vault_s3_cancel.pascard",
       158,
       "4384fc1c80191e77bdbe6787e8fbf6e9affe621e4edf6681de63a7c3e6f52817",
@@ -3374,7 +3418,7 @@
       "census-only"
     ],
     [
-      "source-138",
+      "source-140",
       "examples/pascard/legacy/vault_s3_residual_sc.pascard",
       313,
       "0497f7d7220b5aacd22edbd5e9c6fe509dfa5b991171a6a8379055f1f670748d",
@@ -3390,7 +3434,7 @@
       "census-only"
     ],
     [
-      "source-139",
+      "source-141",
       "examples/pascard/legacy/vesting_refund.pascard",
       450,
       "23a1d441407215277b7c00b09963d8b3e3433c36516a6a90aab8c3569e67e9dc",
@@ -3406,7 +3450,7 @@
       "census-only"
     ],
     [
-      "source-140",
+      "source-142",
       "examples/pascard/legacy/wirth_accept.pascard",
       666,
       "1d93140c43fbc7b0cbf14459f9e92a198b0f9031d1ae8b5ed91303713936e750",
@@ -3422,7 +3466,7 @@
       "census-only"
     ],
     [
-      "source-141",
+      "source-143",
       "examples/pascard/legacy/wirth_arithmetic_gate.pascard",
       419,
       "82d443777ea1688da6224c963a9214e11abca75117ba3e71b5025ee27aa62783",
@@ -3438,7 +3482,7 @@
       "census-only"
     ],
     [
-      "source-142",
+      "source-144",
       "examples/pascard/legacy/wirth_arithmetic_reject.pascard",
       346,
       "73feebd6a8b9081106db1d585f89aa6cd6fb12215a0057339d0ef10ee30e56b9",
@@ -3454,7 +3498,7 @@
       "census-only"
     ],
     [
-      "source-143",
+      "source-145",
       "examples/pascard/legacy/wirth_begin_end.pascard",
       346,
       "f4816f90281f13728a9cdf5b99da1ea94b8a4345491e37c51144868eedc4b757",
@@ -3470,7 +3514,7 @@
       "census-only"
     ],
     [
-      "source-144",
+      "source-146",
       "examples/pascard/legacy/wirth_case_of.pascard",
       265,
       "252db21cce0711825d83bf94e4649dba533dcaa544997bdab7d3ebc2e36d54fe",
@@ -3486,7 +3530,7 @@
       "census-only"
     ],
     [
-      "source-145",
+      "source-147",
       "examples/pascard/legacy/wirth_minting_scalar.pascard",
       371,
       "71cd91505c2766a8e1c68e381860033c238e39f59cfda07caca8d78c58184cd4",
@@ -3502,7 +3546,7 @@
       "census-only"
     ],
     [
-      "source-146",
+      "source-148",
       "examples/pascard/legacy/wirth_variant_portfolio.pascard",
       223,
       "7b493df7241263643cc1166559e98723a2ae859d5848d62aa97cc39e18d450f6",
@@ -3518,7 +3562,7 @@
       "census-only"
     ],
     [
-      "source-147",
+      "source-149",
       "examples/pascard/shared_paid_to.pascard",
       167,
       "da4c456f2306a16cfb49de4fee03134f7e7784c49bf2dece1bd99de48794122e",
@@ -3534,10 +3578,10 @@
       "census-only"
     ],
     [
-      "source-148",
+      "source-150",
       "examples/pascard/shared_signer.pascard",
-      152,
-      "767e855923dd316435adcf5151269ab500d9c510db336766ea66a2fbf9b00b92",
+      240,
+      "795e446114db5998636bb066bbb79621b1f1891568a3c43f2b3d9f8271ab83d4",
       "frontend",
       null,
       [],
@@ -3550,7 +3594,7 @@
       "census-only"
     ],
     [
-      "source-149",
+      "source-151",
       "examples/pascard/shared_signer_count.pascard",
       306,
       "1c17ada55382fd34e567163d502af8b091b4da160ed0a8668586323de660a97e",
@@ -3566,7 +3610,7 @@
       "census-only"
     ],
     [
-      "source-150",
+      "source-152",
       "examples/pascard/shared_valid_from.pascard",
       173,
       "dbeba4c8e9b1b619d3d8c2f6d9e01a07e586f3af98f4d4893e040f9123f8a685",

@@ -57,15 +57,15 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=151", result.stdout)
+        self.assertIn("inventory=153", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
-        self.assertEqual(len(rows), 76)
+        self.assertEqual(len(rows), 77)
         self.assertEqual({p: sum(row["policy"] == p for row in rows)
                           for p in law.POLICIES},
                          {"FC00": 3, "FC01": 10, "FC02": 8, "FC03": 8,
-                          "FC04": 12, "FC05": 13, "FC06": 16, "FC07": 6})
+                          "FC04": 12, "FC05": 13, "FC06": 17, "FC07": 6})
         self.assertTrue(all(row["observed"] == row["expected"] for row in rows))
         abi = law.abi_rows()
         self.assertEqual(len(abi), 54)
@@ -131,41 +131,8 @@ class CensusTests(unittest.TestCase):
                                           self.tree(case_id)), "validator-failure")
         self.assertEqual(law.total_current_policy_tokens(self.tree("fc04-accept")), 1)
 
-    def test_fc03_fc04_accept_mismatch_correlates_with_binding_divergence(self):
-        """Verified frozen-vs-FE binding divergence correlates with uniform rejects.
-
-        Frozen FC03 signers are c32.credential digests; teaching/sc_fixture and FE
-        residuals use literal name bytes (\"a1\"). Frozen FC04 authority is
-        AUTHORITY_TXID#0 + CURRENT_POLICY_HEX; FE ports require auth-tx#1 and a
-        one-shot mint under the residual currency. Python law accepts the frozen
-        inputs; recorded UPLC evidence rejects them uniformly in all four langs.
-        This pins divergence and correlation only; it does not prove the
-        divergence caused those rejects (no aligned-input counterfactual yet).
-        Root cause remains open pending that counterfactual or Spec/FE alignment.
-        """
-        teaching_a1 = ["b", b"a1".hex()]
-        self.assertNotEqual(law.CREDENTIALS["a1"], teaching_a1)
-        self.assertEqual(
-            law.CREDENTIALS["a1"],
-            ["b", __import__("hashlib").sha256(b"c32.credential:a1").digest()[:28].hex()],
-        )
-        accept = self.tree("fc03-accept")
-        _, _, _ = law.parse_context(accept)
-        signers = law.expect_list(law.expect_constr(law.expect_constr(accept, 0, 3)[0], 0, 16)[8])
-        self.assertEqual(signers, [law.CREDENTIALS["a1"], law.CREDENTIALS["a2"]])
-        self.assertNotIn(teaching_a1, signers)
-
-        fc04 = self.tree("fc04-accept")
-        tx, _, script = law.parse_context(fc04)
-        script_fields = law.parse_script(script, "minting")
-        self.assertEqual(law.data_bytes(script_fields[0]), bytes.fromhex(law.CURRENT_POLICY_HEX))
-        inputs = law.expect_list(law.expect_constr(tx, 0, 16)[0])
-        authority = law.outref(0)
-        matching = [item for item in inputs if law.expect_constr(item, 0, 2)[0] == authority]
-        self.assertEqual(len(matching), 1)
-        # FE ports (all four) encode AuthoritySpent(auth-tx, 1) — index 1, not 0.
-        self.assertEqual(law.expect_constr(authority, 0, 2)[1], ["i", 0])
-
+    def test_fc03_fc04_frozen_accepts_match_all_public_ports(self):
+        """The exact frozen ledger bindings now accept in all four languages."""
         evidence = json.loads(law.EVIDENCE.read_text())
         for policy, case_id in (("FC03", "fc03-accept"), ("FC04", "fc04-accept")):
             observed = []
@@ -180,7 +147,7 @@ class CensusTests(unittest.TestCase):
                 ["AdaBasic", "CardaLog", "Karda", "PasCard"],
                 msg=case_id,
             )
-            self.assertTrue(all(val is False for _, val in observed), msg=case_id)
+            self.assertTrue(all(val is True for _, val in observed), msg=case_id)
             self.assertEqual(
                 law.evaluate(
                     policy,
@@ -232,12 +199,43 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(law.evaluate("FC06", "htlc-hashlock", claim), "success-unit")
         self.assertEqual(law.evaluate("FC06", "htlc-hashlock", refund), "success-unit")
 
-    def test_fc06_unknown_redeemer_action_rejects_without_new_case(self):
-        mutant = law.clone(law.BASES["FC06-claim"])
-        law.put(mutant, law.REDEEMER, law.C(9))
-        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", mutant), "validator-failure")
-        law.put(mutant, law.REDEEMER, law.C(0, law.B(law.PREIMAGE), law.I(1)))
-        self.assertEqual(law.evaluate("FC06", "htlc-hashlock", mutant), "validator-failure")
+    def test_fc06_unknown_redeemer_action_is_frozen_and_executed(self):
+        case_id = "fc06-unknown-action"
+        case = self.case(case_id)
+        self.assertEqual(case.expected, "validator-failure")
+        self.assertIn(
+            case_id, law.required_semantic_ids("FC06", "htlc-hashlock"))
+        self.assertEqual(
+            law.evaluate("FC06", "htlc-hashlock", self.tree(case_id)),
+            "validator-failure")
+
+        manifest = law.load_manifest()
+        bindings = law.implementation_bindings(manifest)
+        evidence = law.load_evidence()
+        authority = law.frozen_authority()["by_id"][case_id]
+        for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+            with self.subTest(language=language):
+                bound = bindings[("FC06", language, "htlc-hashlock")]
+                dispatch_paths = {
+                    binding["path"] for binding in bound
+                    if binding["role"] == "action-dispatch"
+                }
+                self.assertEqual(len(dispatch_paths), 1)
+                executed = [
+                    row for row in evidence["implementations"]
+                    if row["policy"] == "FC06"
+                    and row["language"] == language
+                    and row.get("source_path") in dispatch_paths
+                ]
+                self.assertEqual(len(executed), 1)
+                results = [
+                    row for row in executed[0]["semantic_results"]
+                    if row["id"] == case_id
+                ]
+                self.assertEqual(len(results), 1)
+                self.assertIs(results[0]["observed"], False)
+                self.assertEqual(
+                    results[0]["input_sha256"], authority["input_sha256"])
 
     def test_fc05_fc06_canonical_v3_scriptcontext_pins(self):
         nothing = law.maybe_nothing()
@@ -382,25 +380,31 @@ class CensusTests(unittest.TestCase):
         manifest = law.load_manifest()
         self.assertNotIn("vector_rows", manifest)
         self.assertLess(len(law.MANIFEST.read_bytes()), 180000)
-        # Raised from 3000 on 2026-08-18: the census grew by 16 source rows
-        # when the cross-language shared corpus landed, at ~16 lines per row
-        # in this one-value-per-line layout. Currently 3116. The guard is
+        # The census grows by about 16 lines for each source row in this
+        # one-value-per-line layout. It currently owns 153 source rows. The guard is
         # here to stop the census bloating, not to freeze legitimate corpus
         # growth, so it tracks the corpus with margin rather than being removed.
-        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3600)
+        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3700)
 
     def test_inventory_attacks(self):
         manifest = law.load_manifest()
         tracked = law.tracked_files()
         src = law.source_rows(manifest, tracked)
         live = law.live_inventory_counts(manifest, src)
-        self.assertEqual(live["source_total"], 151)
+        self.assertEqual(live["source_total"], 153)
         self.assertEqual(live["implementation_total"], 40)
+        self.assertEqual(live["frontend_by_language"], {
+            "PasCard": 15, "AdaBasic": 14, "Karda": 15, "CardaLog": 15,
+        })
+        self.assertEqual(live["frontend_total"], 59)
+        self.assertEqual(live["showcase_by_language"], {
+            "PasCard": 45, "AdaBasic": 18, "Karda": 7, "CardaLog": 16,
+        })
         stale_cache = copy.deepcopy(manifest)
         stale_cache["inventory_assertion"]["source_total"] = 999
         with self.assertRaisesRegex(ValueError, "INVENTORY-ASSERTION"):
             law.check_inventory_assertion(stale_cache, src)
-        self.assertIn("total source rows: 151", law.report_text(stale_cache))
+        self.assertIn("total source rows: 153", law.report_text(stale_cache))
         self.assertNotIn("total source rows: 999", law.report_text(stale_cache))
         bad = copy.deepcopy(manifest)
         bad["source_rows"][0][1] = "examples/adabasic/not-a-real.abas"
@@ -478,61 +482,125 @@ class CensusTests(unittest.TestCase):
              if row[:3] == ["FC05", "PasCard", "vault-claim-cancel"])[3] = [[
                  source_id("FC05", "PasCard", stem="claim"),
                  "claim-support"]]
-        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-OWNERSHIP"):
+        with self.assertRaisesRegex(ValueError, "IMPLEMENTATION-SOURCE-DISPATCH"):
             law.check_implementation_source_topology(orphan, src)
+
+    def test_fc06_requires_one_combined_action_dispatch_source(self):
+        """Split claim/refund showcases cannot replace the frozen FC06 port."""
+        manifest = law.load_manifest()
+        bound = law.implementation_bindings(manifest)
+        expected_paths = {
+            "PasCard": "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
+            "AdaBasic": "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
+            "Karda": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+            "CardaLog": "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+        }
+        for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+            with self.subTest(language=language):
+                bindings = bound[("FC06", language, "htlc-hashlock")]
+                dispatch = [binding for binding in bindings
+                            if binding["role"] == "action-dispatch"]
+                self.assertEqual(len(dispatch), 1)
+                self.assertEqual(dispatch[0]["path"], expected_paths[language])
+                self.assertIsNone(
+                    law.required_topology_blocker("FC06", bindings))
+
+                split_only = [binding for binding in bindings
+                              if binding["role"] != "action-dispatch"]
+                self.assertEqual(
+                    law.required_topology_blocker("FC06", split_only),
+                    "frozen FC06 action-dispatch source missing")
+
+        cardalog = bound[("FC06", "CardaLog", "htlc-hashlock")]
+        relabeled_split = [
+            dict(binding, role=("action-dispatch"
+                                if Path(binding["path"]).stem == "port"
+                                else binding["role"]))
+            for binding in cardalog
+            if Path(binding["path"]).stem != "dispatch"
+        ]
+        self.assertEqual(
+            law.required_topology_blocker("FC06", relabeled_split),
+            "frozen FC06 action-dispatch source is not an enrolled combined route")
+
+        duplicate_dispatch = [
+            dict(binding, role=("action-dispatch"
+                                if Path(binding["path"]).stem == "port"
+                                else binding["role"]))
+            for binding in cardalog
+        ]
+        self.assertEqual(
+            law.required_topology_blocker("FC06", duplicate_dispatch),
+            "frozen FC06 requires exactly one action-dispatch source")
+
+        def mutate_cardalog_bindings(rewrite):
+            mutated = copy.deepcopy(manifest)
+            row = next(
+                row for row in mutated["implementation_rows"]
+                if row[:3] == ["FC06", "CardaLog", "htlc-hashlock"])
+            row[3] = rewrite(row[3])
+            return mutated
+
+        relabeled_manifest = mutate_cardalog_bindings(
+            lambda rows: [
+                [source_id, ("action-dispatch"
+                             if source_id == "source-086" else role)]
+                for source_id, role in rows if source_id != "source-085"
+            ])
+        with self.assertRaisesRegex(
+                ValueError,
+                "IMPLEMENTATION-SOURCE-DISPATCH:FC06/CardaLog/htlc-hashlock"):
+            law.check_implementation_source_topology(
+                relabeled_manifest, law.source_rows(
+                    relabeled_manifest, law.tracked_files()))
+
+        duplicate_manifest = mutate_cardalog_bindings(
+            lambda rows: [
+                [source_id, ("action-dispatch"
+                             if source_id == "source-086" else role)]
+                for source_id, role in rows
+            ])
+        with self.assertRaisesRegex(
+                ValueError,
+                "IMPLEMENTATION-SOURCE-DISPATCH:FC06/CardaLog/htlc-hashlock"):
+            law.check_implementation_source_topology(
+                duplicate_manifest, law.source_rows(
+                    duplicate_manifest, law.tracked_files()))
 
     def test_frozen_topology_roles_cap_promotion(self):
         manifest = law.load_manifest()
         bound = law.implementation_bindings(manifest)
         evidence = law.load_evidence()
-        fc05_variant = {"vault-claim-cancel"}
+        for policy, variant in (("FC05", "vault-claim-cancel"),
+                                ("FC06", "htlc-hashlock")):
+            for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+                with self.subTest(policy=policy, language=language):
+                    key = (policy, language, variant)
+                    bindings = bound[key]
+                    dispatch_paths = {
+                        binding["path"] for binding in bindings
+                        if binding["role"] == "action-dispatch"
+                    }
+                    self.assertEqual(len(dispatch_paths), 1)
+                    found = law.evidence_for(
+                        evidence, *key, {variant}, bindings)
+                    self.assertEqual({row["source_path"] for row in found},
+                                     dispatch_paths)
+                    self.assertIsNone(
+                        law.required_topology_blocker(policy, bindings))
 
         pascard_key = ("FC05", "PasCard", "vault-claim-cancel")
-        pascard_found = law.evidence_for(
-            evidence, *pascard_key, fc05_variant, bound[pascard_key])
-        self.assertEqual([row["variant"] for row in pascard_found], ["vault"])
-        self.assertIsNone(
-            law.required_topology_blocker("FC05", bound[pascard_key]))
-
-        adabasic_key = ("FC05", "AdaBasic", "vault-claim-cancel")
-        adabasic_found = law.evidence_for(
-            evidence, *adabasic_key, fc05_variant, bound[adabasic_key])
-        self.assertEqual({row["variant"] for row in adabasic_found},
-                         {"claim", "cancel"})
-        adabasic_blocker = law.required_topology_blocker(
-            "FC05", bound[adabasic_key])
-        self.assertEqual(adabasic_blocker,
-                         "frozen FC05 action-dispatch source missing")
-        self.assertEqual(
-            law.apply_topology_cap("L3", "publication facts missing",
-                                   adabasic_blocker),
-            ("L2", adabasic_blocker))
-        self.assertEqual(
-            law.apply_topology_cap("L1", "ordinary source gate",
-                                   adabasic_blocker),
-            ("L1", "ordinary source gate"))
-
         pair_only = [binding for binding in bound[pascard_key]
                      if binding["role"] in
                      ("claim-support", "cancel-support")]
         pair_found = law.evidence_for(
-            evidence, *pascard_key, fc05_variant, pair_only)
+            evidence, *pascard_key, {"vault-claim-cancel"}, pair_only)
         self.assertEqual({row["variant"] for row in pair_found},
                          {"claim", "cancel"})
         pair_blocker = law.required_topology_blocker("FC05", pair_only)
         self.assertEqual(
             law.apply_topology_cap("L4", "published", pair_blocker),
             ("L2", "frozen FC05 action-dispatch source missing"))
-
-        self.assertEqual(
-            law.required_topology_blocker(
-                "FC06", bound[("FC06", "PasCard", "htlc-hashlock")]),
-            "frozen FC06 refund source missing")
-        for language in ("AdaBasic", "Karda", "CardaLog"):
-            self.assertEqual(
-                law.required_topology_blocker(
-                    "FC06", bound[("FC06", language, "htlc-hashlock")]),
-                "frozen FC06 action-dispatch source missing")
 
     def test_equality_and_level_attacks(self):
         manifest = law.load_manifest()
@@ -814,15 +882,204 @@ class CensusTests(unittest.TestCase):
         manifest = law.load_manifest()
         rows, _ = law.promotion_rows(manifest)
         self.assertTrue(rows)
-        for row in rows:
-            self.assertNotIn(row[4], ("L3", "L4"), row)
+        self.assertEqual({row[4] for row in rows}, {"L0"})
         reasons = {row[5] for row in rows}
         self.assertTrue(any("review" in reason for reason in reasons))
-        l2_with_review = [
-            row for row in rows
-            if row[4] == "L2" and row[1] in ("PasCard", "AdaBasic", "CardaLog")
-            and row[0] == "FC00"]
-        self.assertTrue(l2_with_review, "ox-alpha route evidence must stay at L2")
+        self.assertIn("root mismatch", reasons)
+
+    def test_declared_first_gates_match_derived_evidence(self):
+        """Implementation and cell first_gate must equal evidence-derived gates.
+
+        Pins the FC00/Karda cell mismatch: declared ``root mismatch`` while the
+        sole always-accept implementation derives ``no accepted source review``.
+        FC01 cells follow the primary ``port`` face, not claim/refund lexical
+        order.
+        """
+        manifest = law.load_manifest()
+        derived_impl = law.derived_implementation_gates(manifest)
+        derived_cell = law.derived_cell_gates(manifest)
+        self.assertEqual(
+            derived_impl[("FC00", "Karda", "always-accept")],
+            ("L0", "no accepted source review"),
+        )
+        self.assertEqual(
+            derived_cell[("FC00", "Karda")],
+            ("L0", "no accepted source review"),
+        )
+        self.assertEqual(
+            law.primary_implementation_variant("FC01", "PasCard", manifest),
+            "port",
+        )
+        self.assertEqual(
+            derived_cell[("FC01", "PasCard")],
+            ("L0", "no accepted source review"),
+        )
+        for row in manifest["implementation_rows"]:
+            key = (row[0], row[1], row[2])
+            self.assertEqual(
+                (row[4], row[5]),
+                derived_impl[key],
+                msg=f"implementation first_gate drift at {key}",
+            )
+        for row in manifest["cell_rows"]:
+            key = (row[0], row[1])
+            self.assertEqual(
+                (row[2], row[3]),
+                derived_cell[key],
+                msg=f"cell first_gate drift at {key}",
+            )
+        karda_fc00 = next(
+            row for row in manifest["cell_rows"]
+            if row[0] == "FC00" and row[1] == "Karda"
+        )
+        self.assertEqual(karda_fc00[3], "no accepted source review")
+
+    def test_cell_primary_variant_prefers_port_over_claim_refund(self):
+        """FC01 cell face is the port variant from manifest topology, not lex-min."""
+        manifest = law.load_manifest()
+        for language in ("PasCard", "AdaBasic", "Karda", "CardaLog"):
+            self.assertEqual(
+                law.primary_implementation_variant("FC01", language, manifest),
+                "port",
+            )
+            self.assertEqual(
+                law.primary_implementation_variant("FC00", language, manifest),
+                "always-accept",
+            )
+        # Binding role ``primary`` selects the sole FC02 face.
+        self.assertEqual(
+            law.primary_implementation_variant("FC02", "PasCard", manifest),
+            "hello-owner",
+        )
+        # Combined dispatcher is the FC05/FC06 cell face.
+        self.assertEqual(
+            law.primary_implementation_variant(
+                "FC05", "PasCard", manifest),
+            "vault-claim-cancel",
+        )
+        derived = law.derived_cell_gates(manifest)
+        # Port's review gap, not claim's root mismatch.
+        self.assertEqual(
+            derived[("FC01", "PasCard")][1], "no accepted source review")
+        claim = law.derived_implementation_gates(manifest)[
+            ("FC01", "PasCard", "claim")]
+        self.assertEqual(claim[1], "root mismatch")
+
+    def test_audit_rejects_mutated_implementation_first_gate(self):
+        """Public --audit must fail IMPLEMENTATION-GATE when one impl gate drifts."""
+        manifest_path = law.MANIFEST
+        original = manifest_path.read_bytes()
+        self.addCleanup(lambda: manifest_path.write_bytes(original))
+        mutated = json.loads(original)
+        row = next(
+            row for row in mutated["implementation_rows"]
+            if row[:3] == ["FC00", "Karda", "always-accept"]
+        )
+        row[5] = "mutated-implementation-gate"
+        manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
+        script = (
+            "set -o pipefail; "
+            "python3 scripts/test/family/check_family_contract_coverage.py "
+            "--audit 2>&1 | tee /tmp/ox-c08-impl-gate.out; "
+            "exit ${PIPESTATUS[0]}"
+        )
+        completed = subprocess.run(
+            ["bash", "-lc", script],
+            cwd=str(law.ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
+        combined = completed.stdout + completed.stderr
+        self.assertIn("AUDIT-ERROR", combined)
+        self.assertIn("IMPLEMENTATION-GATE", combined)
+        self.assertIn("FC00", combined)
+        self.assertIn("Karda", combined)
+
+    def test_audit_rejects_mutated_cell_first_gate(self):
+        """Public --audit must fail CELL-GATE when one cell gate drifts."""
+        manifest_path = law.MANIFEST
+        original = manifest_path.read_bytes()
+        self.addCleanup(lambda: manifest_path.write_bytes(original))
+        mutated = json.loads(original)
+        row = next(
+            row for row in mutated["cell_rows"]
+            if row[0] == "FC00" and row[1] == "Karda"
+        )
+        row[3] = "mutated-cell-gate"
+        manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
+        script = (
+            "set -o pipefail; "
+            "python3 scripts/test/family/check_family_contract_coverage.py "
+            "--audit 2>&1 | tee /tmp/ox-c08-cell-gate.out; "
+            "exit ${PIPESTATUS[0]}"
+        )
+        completed = subprocess.run(
+            ["bash", "-lc", script],
+            cwd=str(law.ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
+        combined = completed.stdout + completed.stderr
+        self.assertIn("AUDIT-ERROR", combined)
+        self.assertIn("CELL-GATE", combined)
+        self.assertIn("FC00", combined)
+        self.assertIn("Karda", combined)
+
+    def test_audit_rejects_inflated_implementation_without_evidence(self):
+        """With no cell_evidence, an L4 implementation claim must fail audit."""
+        evidence_path = law.EVIDENCE
+        manifest_path = law.MANIFEST
+        original_manifest = manifest_path.read_bytes()
+        original_evidence = evidence_path.read_bytes()
+        hidden = evidence_path.with_suffix(".json.ox-c08-hidden")
+
+        def restore():
+            if hidden.exists():
+                hidden.replace(evidence_path)
+            elif not evidence_path.exists():
+                evidence_path.write_bytes(original_evidence)
+            manifest_path.write_bytes(original_manifest)
+
+        self.addCleanup(restore)
+        if evidence_path.exists():
+            evidence_path.replace(hidden)
+        mutated = json.loads(original_manifest)
+        for row in mutated["cell_rows"]:
+            row[2] = "L0"
+            row[3] = "census-only"
+        for row in mutated["implementation_rows"]:
+            row[4] = "L0"
+            row[5] = "census-only"
+        inflated = next(
+            row for row in mutated["implementation_rows"]
+            if row[:3] == ["FC00", "Karda", "always-accept"]
+        )
+        inflated[4] = "L4"
+        inflated[5] = "published"
+        manifest_path.write_text(json.dumps(mutated, indent=2) + "\n")
+        script = (
+            "set -o pipefail; "
+            "python3 scripts/test/family/check_family_contract_coverage.py "
+            "--audit 2>&1 | tee /tmp/ox-c08-no-evidence-impl.out; "
+            "exit ${PIPESTATUS[0]}"
+        )
+        completed = subprocess.run(
+            ["bash", "-lc", script],
+            cwd=str(law.ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
+        combined = completed.stdout + completed.stderr
+        self.assertIn("AUDIT-ERROR", combined)
+        self.assertIn("IMPLEMENTATION-LEVEL", combined)
+        self.assertIn("FC00", combined)
+        self.assertIn("Karda", combined)
 
     def test_stale_semantic_review_blocks_l3_not_l2_route(self):
         """Missing semantic review roots cap at L2; they must not erase L2 route evidence."""

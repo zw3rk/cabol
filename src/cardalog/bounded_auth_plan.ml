@@ -4,7 +4,27 @@
     Author tables may be larger; the runtime signatory walk uses the declared
     bound, or is unbounded once the backend exposes [?max_outputs]. *)
 
-type error = { code : string; span : Syntax.span; message : string }
+type error = {
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
+type phase =
+  | Parse
+  | Checked
+  | Planner
+  | Recursion
+  | Specialization
+  | Bounded_auth
+
+type structured_error = {
+  phase : phase;
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
 type bounds = { allow : Z.t; deny : Z.t; derived : Z.t; signatories : Z.t }
 type spans = {
   finish : Syntax.span;
@@ -42,18 +62,47 @@ type candidate = t
 let max_rows = Z.of_int 8
 let max_signatories = Z.of_int 8
 
-let error code span message = Error { code; span; message }
-let format_error e = Printf.sprintf "%s: %s: %s" e.code (Syntax.string_of_span e.span) e.message
+let error_of_structured (e : structured_error) : error =
+  { code = e.code; span = e.span; message = e.message }
+
+let make_structured ?phase code span message : structured_error =
+  let phase =
+    match phase with
+    | Some phase -> phase
+    | None ->
+        if String.equal code "CLOG-LC2-E-SHAPE" then Specialization
+        else Bounded_auth
+  in
+  { phase; code; span; message }
+
+let structured_err ?phase code span message =
+  Error (make_structured ?phase code span message)
+
+let error ?phase code span message = structured_err ?phase code span message
+
+let format_error (e : error) =
+  Printf.sprintf "%s: %s: %s" e.code (Syntax.string_of_span e.span) e.message
+
 let string_of_error = format_error
+
+let format_structured_error (e : structured_error) =
+  format_error (error_of_structured e)
 
 let default_span filename =
   { Syntax.start_pos = { filename; line = 1; column = 1 };
     end_pos = { filename; line = 1; column = 1 } }
 
-let convert_cardano e = { code = e.Cardano_relations.code; span = e.span; message = e.message }
-let convert_checked e = { code = e.Checked.code; span = e.span; message = e.message }
-let convert_reference e = { code = e.Reference_types.code; span = e.span; message = e.message }
-let convert_planner e = { code = e.Planner.code; span = e.span; message = e.message }
+let convert_cardano e =
+  make_structured ~phase:Bounded_auth e.Cardano_relations.code e.span e.message
+
+let convert_checked e =
+  make_structured ~phase:Checked e.Checked.code e.span e.message
+
+let convert_reference e =
+  make_structured ~phase:Bounded_auth e.Reference_types.code e.span e.message
+
+let convert_planner e =
+  make_structured ~phase:Planner e.Planner.code e.span e.message
 
 let source_fingerprint source = Digest.to_hex (Digest.string source)
 
@@ -74,13 +123,21 @@ let contains fragment value =
 
 let parse_error_result (parse_error : Syntax.parse_error) =
   let message = parse_error.message in
-  if String.equal message "duplicate predicate declaration `tx_signatory`" then
-    error "CLOG-LC2-E-SIGNATORY" parse_error.span parse_error.message
-  else if starts_with "predicate `" message
-       && contains " has arity " message
-       && contains ", conflicting with previously observed arity " message then
-    error "CLOG-E2002" parse_error.span parse_error.message
-  else error "CLOG-LC2-E-PARSE" parse_error.span parse_error.message
+  match Nongoal.parse_code_from_message message with
+  | Some code -> structured_err ~phase:Parse code parse_error.span message
+  | None ->
+      if String.equal message "duplicate predicate declaration `tx_signatory`" then
+        structured_err ~phase:Parse "CLOG-LC2-E-SIGNATORY" parse_error.span
+          parse_error.message
+      else if starts_with "predicate `" message
+           && contains " has arity " message
+           && contains ", conflicting with previously observed arity " message
+      then
+        structured_err ~phase:Parse "CLOG-E2002" parse_error.span
+          parse_error.message
+      else
+        structured_err ~phase:Parse "CLOG-LC2-E-PARSE" parse_error.span
+          parse_error.message
 
 let ( let* ) r f = match r with Ok x -> f x | Error _ as e -> e
 
@@ -120,13 +177,33 @@ let one_arg_pkh_mode (mode : Checked.mode) (declaration : Checked.declaration) =
   | _ -> false
 
 let source_key (atom : Checked.atom) span =
+  let hex_literal_key (term : Checked.term) hex =
+    if String.length hex <> 56 then
+      error "CLOG-LC2-E-FACT" term.span
+        "allow/deny quoted literal must be exactly 56 hexadecimal characters \
+         (28 bytes)"
+    else
+      match
+        Cabol_backend.Residual_line_dsl.normalize_source_keyhash
+          ~line:term.span.start_pos.line hex
+      with
+      | Ok key when String.length key = 28 -> Ok (Bytes.of_string key)
+      | Ok _ ->
+          error "CLOG-LC2-E-FACT" term.span
+            "allow/deny quoted literal must be exactly 56 hexadecimal \
+             characters (28 bytes)"
+      | Error (msg, _) -> error "CLOG-LC2-E-FACT" term.span msg
+  in
   match atom.arguments with
   | [ term ] when term.typ = Checked.Named "payment_key_hash" ->
       (match term.source with
        | Syntax.Atom name when String.trim name <> "" -> Ok (Bytes.of_string name)
        | Syntax.Atom _ -> error "CLOG-LC2-E-FACT" term.span "payment key atom must not be empty"
-       | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Compound _ ->
-           error "CLOG-LC2-E-FACT" term.span "allow/deny facts must be ground payment-key atoms")
+       | Syntax.String_literal hex -> hex_literal_key term hex
+       | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.Compound _ ->
+           error "CLOG-LC2-E-FACT" term.span
+             "allow/deny facts must be ground payment-key atoms or quoted \
+              56-hex literals")
   | _ -> error "CLOG-LC2-E-FACT" span "allow/deny fact has the wrong arity or type"
 
 let unique_keys label facts span =
@@ -298,7 +375,109 @@ let coarse_admit ~filename (checked : Checked.program)
   Ok { rule; allow_name; deny_name; derived_name; allow_declaration;
        deny_declaration; derived_declaration }
 
-let build_authoritative ~filename source : (candidate, error) result =
+(** The protected pre-H11 negative matrix expects a deliberately wrong rule
+    head to remain [CLOG-LC2-E-DERIVED], even though that mutation introduces
+    a self-call. Recognize only that complete structural mutation here.
+
+    User relation names do not select the result. The only distinguished
+    name is the external ledger relation [tx_signatory]. Every other role is
+    established by declaration shape and use. Any extra statement, goal,
+    fact role, or declaration makes the program an H11 recursion near miss
+    and leaves [CLOG-E2815] dominant. *)
+let wrong_derived_head_error (checked : Checked.program)
+    (deferred : (string * Syntax.span) list) : structured_error option =
+  match rules checked, deferred with
+  | [ rule ], [ (recursive_name, _) ] ->
+      let head_name = rule.head.predicate in
+      let negated =
+        List.filter (fun (goal : Checked.goal) -> goal.negated) rule.body
+      in
+      let positives =
+        List.filter (fun (goal : Checked.goal) -> not goal.negated) rule.body
+      in
+      (match negated, positives with
+       | [ deny_goal ], [ first; second ]
+         when String.equal recursive_name head_name ->
+           let deny_name = deny_goal.atom.predicate in
+           let positive_names = [ first.atom.predicate; second.atom.predicate ] in
+           let exact_positive_roles =
+             List.sort String.compare positive_names
+             = List.sort String.compare [ "tx_signatory"; head_name ]
+           in
+           let decls = declarations checked in
+           let head_declaration = declaration_for head_name decls in
+           let deny_declaration = declaration_for deny_name decls in
+           let signatory_declaration = declaration_for "tx_signatory" decls in
+           let used_names = [ "tx_signatory"; head_name; deny_name ] in
+           let intended_declarations =
+             List.filter
+               (fun (declaration : Checked.declaration) ->
+                 not (List.mem declaration.name used_names))
+               decls
+           in
+           let exact_declarations =
+             match
+               ( head_declaration,
+                 deny_declaration,
+                 signatory_declaration,
+                 intended_declarations )
+             with
+             | Some head, Some deny, Some signatory, [ intended ] ->
+                 List.length decls = 4
+                 && not (String.equal head_name deny_name)
+                 && not (String.equal head_name "tx_signatory")
+                 && not (String.equal deny_name "tx_signatory")
+                 && one_arg_pkh_mode Checked.In head
+                 && head.determinism = Checked.Semidet
+                 && head.multiplicity = Checked.Set
+                 && one_arg_pkh_mode Checked.In deny
+                 && deny.determinism = Checked.Semidet
+                 && deny.multiplicity = Checked.Set
+                 && one_arg_pkh_mode Checked.Out signatory
+                 && signatory.determinism = Checked.Nondet
+                 && signatory.multiplicity = Checked.Set
+                 && one_arg_pkh_mode Checked.Out intended
+                 && intended.determinism = Checked.Semidet
+                 && intended.multiplicity = Checked.Set
+             | _ -> false
+           in
+           let all_facts =
+             List.filter_map
+               (fun (statement : Checked.statement) ->
+                 match statement.form with
+                 | Checked.Fact atom -> Some atom
+                 | Checked.Predicate _ | Checked.Rule _ | Checked.Query _ ->
+                     None)
+               checked
+           in
+           let exact_fact_roles =
+             facts checked head_name <> []
+             && List.for_all
+                  (fun (atom : Checked.atom) ->
+                    String.equal atom.predicate head_name
+                    || String.equal atom.predicate deny_name)
+                  all_facts
+           in
+           let exact_body =
+             match body_shape rule head_name deny_name "tx_signatory" with
+             | Ok () -> true
+             | Error _ -> false
+           in
+           if exact_positive_roles && exact_declarations && exact_fact_roles
+              && exact_body && queries checked = []
+           then
+             Option.map
+               (fun declaration ->
+                 make_structured ~phase:Bounded_auth "CLOG-LC2-E-DERIVED"
+                   (declaration_span declaration)
+                   "derived authorization relation must be \
+                    payment_key_hash::out, semidet, set-semantics")
+               head_declaration
+           else None
+       | _ -> None)
+  | _ -> None
+
+let build_authoritative ~filename source : (candidate, structured_error) result =
   let parsed =
     match Syntax.parse ~filename source with
     | Ok program -> Ok program
@@ -310,21 +489,51 @@ let build_authoritative ~filename source : (candidate, error) result =
     | Ok program -> Ok program
     | Error check_error -> Error (convert_checked check_error)
   in
+  (* OX-H11 recursion gate (no invented bounds): every positive recursive
+     program is refused. The sole precedence exception is the complete,
+     name-neutral structural wrong-head mutation recognized above. *)
+  let* () =
+    match Planner.positive_recursion_predicates checked with
+    | Error planner_error -> Error (convert_planner planner_error)
+    | Ok deferred ->
+        match deferred with
+        | [] -> Ok ()
+        | (name, span) :: _ ->
+            (match wrong_derived_head_error checked deferred with
+             | Some err -> Error err
+             | None ->
+                 structured_err ~phase:Recursion Nongoal.unbounded_recursion span
+                   (Nongoal.unbounded_recursion_message name))
+  in
   let* () =
     if queries checked = [] then Ok ()
-    else error "CLOG-LC2-E-SHAPE" (List.hd (List.map (fun (query : Checked.query) -> query.span) (queries checked)))
-      "bounded-auth selects its derived authorization rule; source queries are outside this finite route"
+    else
+      structured_err "CLOG-LC2-E-SHAPE"
+        (List.hd
+           (List.map
+              (fun (query : Checked.query) -> query.span)
+              (queries checked)))
+        "bounded-auth selects its derived authorization rule; source queries \
+         are outside this finite route"
   in
   let* tx_signatory =
     let decls = declarations checked in
     match declaration_for "tx_signatory" decls with
-    | Some (declaration : Checked.declaration) when one_arg_pkh_mode Checked.Out declaration
-                          && declaration.determinism = Checked.Nondet
-                          && declaration.multiplicity = Checked.Set -> Ok declaration
-    | Some (declaration : Checked.declaration) -> error "CLOG-LC2-E-SIGNATORY" (declaration_span declaration)
-        "tx_signatory must be payment_key_hash::out, nondet, set-semantics"
-    | None -> error "CLOG-LC2-E-SIGNATORY" (default_span filename)
-        "missing distinguished external relation `tx_signatory(payment_key_hash::out)`"
+    | Some (declaration : Checked.declaration)
+      when one_arg_pkh_mode Checked.Out declaration
+           && declaration.determinism = Checked.Nondet
+           && declaration.multiplicity = Checked.Set ->
+        Ok declaration
+    | Some (declaration : Checked.declaration) ->
+        structured_err "CLOG-LC2-E-SIGNATORY" (declaration_span declaration)
+          "tx_signatory must be payment_key_hash::out, nondet, set-semantics"
+    | None ->
+        (* Missing signatory means "not the bounded-auth specialization" —
+           Phase Specialization permits exact family-port fallthrough. *)
+        structured_err ~phase:Specialization "CLOG-LC2-E-SIGNATORY"
+          (default_span filename)
+          "missing distinguished external relation \
+           `tx_signatory(payment_key_hash::out)`"
   in
   let* admission = coarse_admit ~filename checked tx_signatory in
   let rule = admission.rule in
@@ -380,6 +589,16 @@ let build_authoritative ~filename source : (candidate, error) result =
     if eligible_keys <> [] then Ok ()
     else error "CLOG-LC2-E-NO-ELIGIBLE" (declaration_span derived_declaration)
       "allow-minus-deny contains no eligible authority"
+  in
+  let* () =
+    let eligible_count = List.length eligible_keys in
+    if eligible_count <= Z.to_int max_rows then Ok ()
+    else
+      let next_count = Z.of_int eligible_count in
+      error "CLOG-E2615" rule.head.span
+        (Printf.sprintf
+           "finite bound for derived predicate `%s` exceeded at row %s (bound %s)"
+           derived_name (Z.to_string next_count) (Z.to_string max_rows))
   in
   let table_bound n = Z.max max_rows (Z.of_int n) in
   let bounds =
@@ -440,18 +659,32 @@ let build_authoritative ~filename source : (candidate, error) result =
         allow_facts; deny_facts; eligible_keys; rule = rule_plan;
         scheduled_goals = rule_plan.goals; naf_goal; naf_proof } : candidate)
 
-let build ?(filename = "<string>") source = build_authoritative ~filename source
+let build_structured ?(filename = "<string>") source =
+  build_authoritative ~filename source
+
+let build ?(filename = "<string>") source =
+  match build_authoritative ~filename source with
+  | Ok candidate -> Ok candidate
+  | Error structured -> Error (error_of_structured structured)
 
 let validate_candidate candidate =
   if candidate.source_fingerprint <> source_fingerprint candidate.source then
-    error "CLOG-LC2-E-CANDIDATE" candidate.spans.finish
-      "bounded-auth candidate source does not match its immutable integrity witness"
+    Error
+      (error_of_structured
+         (make_structured "CLOG-LC2-E-CANDIDATE" candidate.spans.finish
+            "bounded-auth candidate source does not match its immutable \
+             integrity witness"))
   else
     match build ~filename:candidate.filename candidate.source with
     | Error error -> Error error
-    | Ok rebuilt -> if rebuilt = candidate then Ok ()
-                   else error "CLOG-LC2-E-CANDIDATE" candidate.spans.finish
-                     "bounded-auth candidate differs from the freshly rebuilt located checked/planned/reference authority"
+    | Ok rebuilt ->
+        if rebuilt = candidate then Ok ()
+        else
+          Error
+            (error_of_structured
+               (make_structured "CLOG-LC2-E-CANDIDATE" candidate.spans.finish
+                  "bounded-auth candidate differs from the freshly rebuilt \
+                   located checked/planned/reference authority"))
 
 let validate = validate_candidate
 

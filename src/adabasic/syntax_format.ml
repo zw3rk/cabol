@@ -110,6 +110,17 @@ let type_declaration_lines level (declaration : type_declaration) =
                (field.name.spelling ^ " AS " ^ field.type_name.spelling))
            fields
       @ [ indent level "END TYPE" ]
+  | Constr (name, tag, fields) ->
+      let field_text =
+        String.concat ", "
+          (List.map
+             (fun (field : constr_field) ->
+               field.name.spelling ^ " AS " ^ field.type_name.spelling)
+             fields)
+      in
+      [ indent level
+          ("TYPE " ^ name.spelling ^ " AS CONSTR " ^ Z.to_string tag ^ " ("
+           ^ field_text ^ ")") ]
   | List (name, element, bound, _) ->
       [ indent level
           ("TYPE " ^ name.spelling ^ " AS LIST OF " ^ element.spelling
@@ -164,7 +175,8 @@ and statement_lines level (statement : statement) =
                     ("IF " ^ expression condition ^ " THEN "
                      ^ String.concat " "
                          (statement_lines 0 then_statement
-                          |> List.map String.trim)) ]
+                          |> List.map String.trim));
+                  indent level "END IF" ]
             | _ ->
                 indent level ("IF " ^ expression condition ^ " THEN")
                 :: block_lines (level + 1) then_block
@@ -196,6 +208,19 @@ and statement_lines level (statement : statement) =
           ("FOR EACH " ^ name.spelling ^ " IN " ^ expression iterable) ]
       @ block_lines (level + 1) body
       @ [ indent level ("NEXT " ^ name.spelling) ]
+  | With_as (path, type_name, body) ->
+      indent level ("WITH " ^ expression path ^ " AS " ^ type_name.spelling)
+      :: block_lines (level + 1) body
+      @ [ indent level "END WITH" ]
+  | Match_as (path, arms, default_arm) ->
+      indent level ("MATCH " ^ expression path)
+      :: List.concat_map
+           (fun (arm : match_arm) ->
+             indent level ("WHEN AS " ^ arm.type_name.spelling)
+             :: block_lines (level + 1) arm.body)
+           arms
+      @ (indent level "WHEN OTHER" :: block_lines (level + 1) default_arm.body)
+      @ [ indent level "END MATCH" ]
 
 let format program =
   match program.validators with
@@ -238,8 +263,14 @@ let format program =
                  ^ parameter.type_name.spelling))
             validator.parameters
         in
+        let context =
+          match validator.context with
+          | None -> []
+          | Some name ->
+              [ indent 1 ("CONTEXT " ^ name.spelling ^ " AS SCRIPTCONTEXT") ]
+        in
         header
-        :: parameters
+        :: context @ parameters
         @ List.map (fun item -> String.concat "\n" (item_lines 1 item))
              validator.items
         @ [ "END VALIDATOR" ]

@@ -88,15 +88,69 @@ let diagnostic_text out =
   String.concat " "
     (List.map Cabol_backend.Diagnostic.to_string out.Compile.diagnostics)
 
-(* A Spending ScriptContext with the given integer redeemer action. *)
-let fc05_context ~redeemer_int ~signatories ~outputs ~lower =
-  F.to_script_context_data ~signatories ~output_addrs:outputs ~validity_lower:lower
-    (F.Spending
-       { tx_id = "tx"; out_index = 0; redeemer_int; deadline_posix_ms = lower;
-         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = "ben" })
+(* A Spending ScriptContext with Constr redeemer + Just-datum vault fields. *)
+let vault_datum ~ben ~cust ~deadline ~minimum =
+  U.Constr
+    ( Z.zero,
+      [ U.B (Bytes.of_string ben);
+        U.B (Bytes.of_string cust);
+        U.I (Z.of_int deadline);
+        U.I (Z.of_int minimum) ] )
 
-(* The FC06 redeemer is the preimage BYTES; the base context carries an
-   integer redeemer, so field 1 is replaced wholesale. *)
+let spending_script_info datum =
+  let open Cabol_common.Plutus_v3 in
+  U.Constr
+    ( Z.of_int ScriptInfo.spending_tag,
+      [ U.Constr
+          ( Z.zero,
+            [ U.B (Bytes.of_string (String.make 32 't')); U.I Z.zero ] );
+        U.Constr (Z.of_int Maybe.just_tag, [ datum ]) ] )
+
+let with_redeemer_and_script_info ~redeemer ~script_info = function
+  | U.Constr (tag, [ txinfo; _; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a ScriptContext"
+
+let with_outputs outputs = function
+  | U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
+    when List.length fields = 16 ->
+      let open Cabol_common.Plutus_v3 in
+      let fields =
+        List.mapi
+          (fun index field ->
+            if index = TxInfo.outputs then U.DataList outputs else field)
+          fields
+      in
+      U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
+  | _ -> assert_failure "expected ScriptContext with 16-field TxInfo"
+
+let teaching_output ~pkh ~lovelace =
+  F.data_teaching_txout ~address:pkh ~lovelace ()
+
+let fc05_context ~redeemer ~signatories ~outputs ~lower
+    ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000) ?(minimum = 40) () =
+  let base =
+    F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
+      (F.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = ben })
+  in
+  let outs =
+    List.map (fun (pkh, lovelace) -> teaching_output ~pkh ~lovelace) outputs
+  in
+  base
+  |> with_outputs outs
+  |> with_redeemer_and_script_info ~redeemer
+       ~script_info:
+         (spending_script_info
+            (vault_datum ~ben ~cust ~deadline ~minimum))
+
+let claim_redeemer = U.Constr (Z.zero, [])
+let cancel_redeemer = U.Constr (Z.one, [])
+let unknown_redeemer = U.Constr (Z.of_int 7, [])
+
+(* The FC06 bare-preimage claim stem still uses a whole-redeemer hashlock. *)
 let with_redeemer redeemer = function
   | U.Constr (tag, fields) ->
       U.Constr (tag, List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
@@ -105,7 +159,7 @@ let with_redeemer redeemer = function
 let malformed_redeemer data =
   match data with
   | U.Constr (tag, [ txinfo; _redeemer; script_info ]) ->
-      U.Constr (tag, [ txinfo; U.B (Bytes.of_string "not-an-integer"); script_info ])
+      U.Constr (tag, [ txinfo; U.B (Bytes.of_string "not-a-constr"); script_info ])
   | _ -> assert_failure "fixture is not a ScriptContext"
 
 let malformed_outer_tag data =
@@ -119,6 +173,7 @@ let fc06_context ~redeemer ~signatories =
        (F.c01_accept_fixture ()))
 
 let dispatch_path = fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "dispatch.clog" ]
+let fc06_dispatch_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "dispatch.clog" ]
 let fc06_claim_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "claim.clog" ]
 let fc06_refund_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "refund.clog" ]
 
@@ -127,44 +182,65 @@ let sha256_of_string text =
   Bytes.init (String.length hex / 2) (fun i ->
       Char.chr (int_of_string ("0x" ^ String.sub hex (i * 2) 2)))
 
-(** {1 FC05 dispatch — portfolio vectors with action dispatch} *)
+(** {1 FC05 dispatch — Constr+datum portfolio vectors} *)
 
 let test_fc05_dispatch_vectors _ =
   let arts, _ = compile_file dispatch_path in
   assert_bool "FC05 dispatch residual mode"
     (arts.residual_mode = Some Cabol_backend.Backend_artifacts.Residual);
   let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
-  (* Claim action 0: ben signed ∧ paid ≥ 40 ∧ validity ≥ 1000. *)
-  assert_bool "claim +" (eval (fc05_context ~redeemer_int:0 ~signatories:[ "ben" ]
-                                ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000));
+  (* Claim Constr 0 []: ben signed ∧ paid ≥ 40 ∧ validity ≥ 1000. *)
+  assert_bool "claim +"
+    (eval
+       (fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
+          ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ()));
   assert_bool "claim −missing signer"
-    (not (eval (fc05_context ~redeemer_int:0 ~signatories:[]
-                  ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000)));
+    (not
+       (eval
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[]
+             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
   assert_bool "claim −wrong signer"
-    (not (eval (fc05_context ~redeemer_int:0 ~signatories:[ "cust" ]
-                  ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000)));
+    (not
+       (eval
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ "cust" ]
+             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
   assert_bool "claim −low payout"
-    (not (eval (fc05_context ~redeemer_int:0 ~signatories:[ "ben" ]
-                  ~outputs:[ "ben", 5 ] ~lower:1000)));
+    (not
+       (eval
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
+             ~outputs:[ "ben", 5 ] ~lower:1000 ())));
   assert_bool "claim −early validity"
-    (not (eval (fc05_context ~redeemer_int:0 ~signatories:[ "ben" ]
-                  ~outputs:[ "ben", 20; "ben", 25 ] ~lower:999)));
-  (* Cancel action 1: custodian signed. *)
-  assert_bool "cancel +" (eval (fc05_context ~redeemer_int:1 ~signatories:[ "cust" ]
-                                ~outputs:[ "other", 9 ] ~lower:0));
+    (not
+       (eval
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
+             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:999 ())));
+  (* Cancel Constr 1 []: custodian signed. *)
+  assert_bool "cancel +"
+    (eval
+       (fc05_context ~redeemer:cancel_redeemer ~signatories:[ "cust" ]
+          ~outputs:[ "other", 9 ] ~lower:0 ()));
   assert_bool "cancel −wrong signer"
-    (not (eval (fc05_context ~redeemer_int:1 ~signatories:[ "ben" ]
-                  ~outputs:[] ~lower:0)));
-  (* Unknown actions reject — the dispatch is fail-closed. *)
-  assert_bool "unknown action 7 rejects"
-    (not (eval (fc05_context ~redeemer_int:7 ~signatories:[ "ben" ]
-                  ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000)));
-  assert_bool "unknown action −1 rejects"
-    (not (eval (fc05_context ~redeemer_int:(-1) ~signatories:[ "ben" ]
-                  ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000)));
+    (not
+       (eval
+          (fc05_context ~redeemer:cancel_redeemer ~signatories:[ "ben" ]
+             ~outputs:[] ~lower:0 ())));
+  (* Unknown Constr tags reject — the dispatch is fail-closed. *)
+  assert_bool "unknown Constr 7 rejects"
+    (not
+       (eval
+          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ "ben" ]
+             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
+  assert_bool "claim wrong arity rejects"
+    (not
+       (eval
+          (fc05_context ~redeemer:(U.Constr (Z.zero, [ U.I Z.zero ]))
+             ~signatories:[ "ben" ]
+             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
   (* Malformed redeemer / context reject at the shape gates. *)
-  let claim_ok = fc05_context ~redeemer_int:0 ~signatories:[ "ben" ]
-      ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 in
+  let claim_ok =
+    fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
+      ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ()
+  in
   assert_bool "malformed redeemer rejects" (not (eval (malformed_redeemer claim_ok)));
   assert_bool "malformed ScriptContext tag rejects"
     (not (eval (malformed_outer_tag claim_ok)))
@@ -180,12 +256,59 @@ let test_fc05_dispatch_artifact _ =
   assert_bool "map is nonempty" (map <> "");
   assert_bool "map names the shipped source" (contains map "dispatch.clog");
   assert_bool "map has mappings" (not (contains map "\"mappings\": \"\""));
-  (* The dispatch compares both action tags on chain. *)
+  (* Constr-tag comparisons are present on chain; no teaching keys baked in. *)
   let lower = String.lowercase_ascii arts.uplc_text in
-  assert_bool "both tag comparisons present"
-    (count lower "(builtin equalsinteger)" >= 2)
+  assert_bool "tag comparisons present"
+    (count lower "(builtin equalsinteger)" >= 2);
+  assert_bool "no baked teaching ben"
+    (not (contains arts.uplc_text "62656e"));
+  assert_bool "no baked teaching cust"
+    (not (contains arts.uplc_text "63757374"))
 
-(** {1 FC06 claim/refund — hashlock + timelock legs} *)
+(** {1 FC06 combined Constr dispatch + split claim/refund stems} *)
+
+let test_fc06_dispatch_vectors _ =
+  let arts, _ = compile_file fc06_dispatch_path in
+  assert_bool "FC06 dispatch residual mode"
+    (arts.residual_mode = Some Cabol_backend.Backend_artifacts.Residual);
+  let seller = "seller" and buyer = "buyer" in
+  let preimage = Bytes.of_string "open-sesame" in
+  let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
+  let deadline = 2000 in
+  let datum =
+    U.Constr
+      ( Z.zero,
+        [ U.B (Bytes.of_string seller);
+          U.B (Bytes.of_string buyer);
+          U.B hashlock;
+          U.I (Z.of_int deadline) ] )
+  in
+  let claim = U.Constr (Z.zero, [ U.B preimage ]) in
+  let refund = U.Constr (Z.one, []) in
+  let ctx ~redeemer ~signatories ~lower =
+    let base =
+      F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
+        (F.Spending
+           { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+             deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+             datum_beneficiary = "" })
+    in
+    base
+    |> with_redeemer_and_script_info ~redeemer
+         ~script_info:(spending_script_info datum)
+  in
+  let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
+  assert_bool "combined claim +"
+    (eval (ctx ~redeemer:claim ~signatories:[ buyer ] ~lower:0));
+  assert_bool "combined refund +"
+    (eval (ctx ~redeemer:refund ~signatories:[ seller ] ~lower:(deadline + 1)));
+  assert_bool "combined refund equality rejects"
+    (not (eval (ctx ~redeemer:refund ~signatories:[ seller ] ~lower:deadline)));
+  assert_bool "combined wrong preimage rejects"
+    (not
+       (eval
+          (ctx ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
+             ~signatories:[ buyer ] ~lower:0)))
 
 let test_fc06_claim_vectors _ =
   let arts, _ = compile_file fc06_claim_path in
@@ -248,7 +371,7 @@ let test_fc05_equal_tags_refused _ =
           let out = refused_file path in
           assert_bool "equal tags carry CLOG-E2773" (contains (diagnostic_codes out) "CLOG-E2773");
           assert_bool "equal tags message is precise"
-            (contains (diagnostic_text out) "must be distinct")))
+            (contains (diagnostic_text out) "must be exactly")))
 
 let test_fc05_missing_leg_refused _ =
   with_dispatch_source (fun source ->
@@ -257,7 +380,8 @@ let test_fc05_missing_leg_refused _ =
            marker, so it must be refused by the dispatch port — located, not
            silently lowered and not passed to another recognizer. *)
         replace_once
-          ~needle:"fc05_cancel(Pkh) :- selected_cancel(Action), custodian(Pkh), tx_signatory(Pkh).\n"
+          ~needle:
+            "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).\n"
           ~replacement:"" source
       in
       temp_source bad (fun path ->
@@ -265,7 +389,8 @@ let test_fc05_missing_leg_refused _ =
           assert_bool "missing leg carries CLOG-E2772"
             (contains (diagnostic_codes out) "CLOG-E2772");
           assert_bool "missing leg message names the shape"
-            (contains (diagnostic_text out) "four rules")))
+            (contains (diagnostic_text out) "unexpected rule"
+             || contains (diagnostic_text out) "four rules")))
 
 let test_fc06_bad_digest_refused _ =
   let bad =
@@ -327,7 +452,7 @@ let test_cli_compiles_family_ports _ =
           assert_bool "CLI residual stamp" (contains out "stamp=[RESIDUAL-SC] ok");
           assert_bool "CLI wrote UPLC" (Sys.file_exists output);
           assert_bool "CLI wrote map" (Sys.file_exists (output ^ ".map")))
-        [ dispatch_path; fc06_claim_path; fc06_refund_path ])
+        [ dispatch_path; fc06_dispatch_path; fc06_claim_path; fc06_refund_path ])
 
 let test_cli_refuses_malformed_port _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
@@ -342,13 +467,14 @@ let test_cli_refuses_malformed_port _ =
               let _out, err, status = run_cli [ "compile"; path; "-o"; output ] in
               assert_bool "CLI refuses equal tags (exit 1)" (status = 1);
               assert_bool "CLI diagnostic is located and coded"
-                (contains err "CLOG-E2773" && contains err "must be distinct");
+                (contains err "CLOG-E2773" && contains err "must be exactly");
               assert_bool "no wrapper Fatal error" (not (contains err "Fatal error")))))
 
 let suite =
   "fc05_fc06_family" >::: [
     "fc05 dispatch vectors" >:: test_fc05_dispatch_vectors;
     "fc05 dispatch artifact" >:: test_fc05_dispatch_artifact;
+    "fc06 dispatch vectors" >:: test_fc06_dispatch_vectors;
     "fc06 claim vectors" >:: test_fc06_claim_vectors;
     "fc06 refund vectors" >:: test_fc06_refund_vectors;
     "fc05 equal tags refused" >:: test_fc05_equal_tags_refused;

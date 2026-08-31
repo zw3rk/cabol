@@ -2,7 +2,6 @@ open OUnit2
 
 module A = Cabol_adabasic
 module F = A.Basic_fc01_residual
-module Legacy = A.Basic_vesting_residual
 module U = Cabol_uplc.Uplc_ast
 module E = Cabol_backend.Eval_reference
 
@@ -64,7 +63,8 @@ let generated_name ~scope ~site ~role =
   ^ encode_name role ^ "_0"
 
 let host_reference signers validity_lower =
-  validity_lower >= 100
+  List.length signers <= 8
+  && validity_lower >= 100
   && List.exists (String.equal "beneficiary") signers
 
 let replace_nth index value values =
@@ -123,9 +123,13 @@ let assert_live_matrix compiled =
   assert_bool "eight-signatory bound accepts a matching beneficiary"
     (accepted compiled
        (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"] ()));
-  assert_bool "ninth well-formed signatory still finds the beneficiary"
-    (accepted compiled
-       (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"; "x"] ()));
+  assert_bool "ninth signatory rejects before beneficiary membership"
+    (not
+       (accepted compiled
+          (context
+             ~signers:
+               [ "x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"; "x" ]
+             ())));
   assert_bool "MAX 8 overflows before a ninth matching signer"
     (not
        (accepted compiled
@@ -215,6 +219,66 @@ let test_checked_boundary _ =
          ("MAX 9 must not be a compiler law of 8: " ^ F.error_to_string error)
    | Ok compiled ->
        assert_equal 9 (F.artifact_evidence compiled).max_signatories)
+
+let test_checked_intrinsic_format_round_trip _ =
+  let parsed =
+    match A.Syntax_parser.parse ~filename source with
+    | Ok value -> value
+    | Error error -> assert_failure (A.Syntax.error_to_string error)
+  in
+  let formatted = A.Syntax_format.format parsed in
+  assert_bool "formatter retains signer intrinsic"
+    (contains formatted "SIGNER_PRESENT(TxSigners, Beneficiary)");
+  assert_bool "formatter retains validity intrinsic"
+    (contains formatted
+       "VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)");
+  let reparsed =
+    match A.Syntax_parser.parse ~filename:"formatted-fc01.abas" formatted with
+    | Ok value -> value
+    | Error error -> assert_failure (A.Syntax.error_to_string error)
+  in
+  assert_equal formatted (A.Syntax_format.format reparsed);
+  match A.Basic_check.check reparsed with
+  | Ok _ -> ()
+  | Error error -> assert_failure (A.Syntax.error_to_string error)
+
+let test_checked_intrinsic_diagnostics _ =
+  let replace needle replacement =
+    Str.global_replace (Str.regexp_string needle) replacement source
+  in
+  let expect ~code ~line ~column altered =
+    match A.Basic_check.check_source ~filename altered with
+    | Ok _ -> assert_failure ("expected checked error " ^ code)
+    | Error error ->
+        assert_equal ~printer:(fun value -> value) code error.A.Syntax.code;
+        assert_equal filename error.span.start.filename;
+        assert_equal ~printer:string_of_int line error.span.start.line;
+        assert_equal ~printer:string_of_int column error.span.start.column
+  in
+  let mixed_case =
+    replace "VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)"
+      "vAlIdItY_sTaRtS_aT_oR_aFtEr(TxValidityLower, Deadline)"
+  in
+  (match A.Basic_check.check_source ~filename mixed_case with
+   | Ok _ -> ()
+   | Error error -> assert_failure (A.Syntax.error_to_string error));
+  expect ~code:A.Basic_check.validity_starts_at_or_after_arity ~line:10
+    ~column:9
+    (replace "VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)"
+       "VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower)");
+  expect ~code:A.Basic_check.validity_starts_at_or_after_lower_type ~line:10
+    ~column:37
+    (replace "VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)"
+       "VALIDITY_STARTS_AT_OR_AFTER(Beneficiary, Deadline)");
+  expect ~code:A.Basic_check.validity_starts_at_or_after_deadline_type ~line:10
+    ~column:54
+    (replace "VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)"
+       "VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Beneficiary)");
+  expect ~code:A.Basic_check.validity_starts_at_or_after_function_collision
+    ~line:4 ~column:10
+    (replace "VALIDATOR Claim SPENDING"
+       "FUNCTION validity_starts_at_or_after() AS Boolean\n\
+        RETURN TRUE\nEND FUNCTION\nVALIDATOR Claim SPENDING")
 
 let span_tuple (span : A.Syntax.span) =
   (span.start.line, span.start.column, span.stop.line, span.stop.column)
@@ -339,8 +403,6 @@ let test_artifacts_and_evidence _ =
         (not (contains one.cps_text marker || contains one.uplc_text marker
               || contains map marker)))
     ["Fixture_residual"; "Residual_sc_surface"; "host-fold"; "a4c_"];
-  assert_equal (Some Cabol_backend.Backend_artifacts.Fixture_residual)
-    (Legacy.backend_config ()).Cabol_backend.Backend_config.residual_mode;
   match F.output_artifacts ~emit_flat:true first, F.output_artifacts ~emit_flat:true second with
   | Ok first_output, Ok second_output ->
       assert_equal first_output.flat second_output.flat;
@@ -579,6 +641,9 @@ let suite =
     "reordered-body-names-boundary" >:: test_reordered_body_names_boundary;
     "live-matrix" >:: test_live_matrix;
     "checked-boundary" >:: test_checked_boundary;
+    "checked-intrinsic-format-round-trip"
+    >:: test_checked_intrinsic_format_round_trip;
+    "checked-intrinsic-diagnostics" >:: test_checked_intrinsic_diagnostics;
     "artifacts-and-evidence" >:: test_artifacts_and_evidence;
     "policy-identity" >:: test_policy_identity;
     "measurement-same-artifact" >:: test_measurement_same_artifact;

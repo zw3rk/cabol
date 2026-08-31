@@ -193,10 +193,17 @@ let collect_declarations (source : Syntax.program) :
     (Ok StringMap.empty) source
 
 let signature_for (environment : signature StringMap.t)
-    (predicate : string Syntax.located) : (signature, error) result =
+    (predicate : string Syntax.located) ~arity : (signature, error) result =
   let* () = reserved_aggregate_error predicate.span predicate.node in
   match StringMap.find_opt predicate.node environment with
   | Some signature -> Ok signature
+  | None when Nongoal.is_dynamic_database_shape predicate.node arity ->
+      Error
+        (make_error Nongoal.dynamic_database predicate.span
+           (Nongoal.dynamic_database_message predicate.node))
+  | None when Nongoal.is_meta_call_shape predicate.node arity ->
+      Error
+        (make_error Nongoal.meta_call predicate.span Nongoal.meta_call_message)
   | None ->
       Error
         (make_error "CLOG-E2001" predicate.span
@@ -303,7 +310,10 @@ let rec check_terms variables expected sources span =
   | _ -> Error (make_error "CLOG-E2002" span "predicate argument arity does not match declaration")
 let check_atom (environment : signature StringMap.t) (variables : variables)
     (source : Syntax.atom Syntax.located) : (atom * variables * signature, error) result =
-  let* signature = signature_for environment source.node.predicate in
+  let* signature =
+    signature_for environment source.node.predicate
+      ~arity:(List.length source.node.arguments)
+  in
   let expected =
     List.map (fun (argument : declaration_argument) -> argument.typ)
       signature.arguments
@@ -348,7 +358,10 @@ let check_aggregate_relation ~ground_inputs ~value_name
     (environment : signature StringMap.t) (variables : variables) (bound : bound)
     (source : Syntax.atom Syntax.located) :
     (atom * variables * signature * term option, error) result =
-  let* signature = signature_for environment source.node.predicate in
+  let* signature =
+    signature_for environment source.node.predicate
+      ~arity:(List.length source.node.arguments)
+  in
   let expected = signature.arguments in
   if List.length expected <> List.length source.node.arguments then
     Error

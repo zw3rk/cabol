@@ -1,14 +1,12 @@
-% FC05 vault — claim/cancel action dispatch (marker: fc05_dispatch).
-% One spending program: the redeemer integer selects the branch
-% (0 = claim, 1 = cancel); any other integer or a malformed redeemer
-% rejects on chain. Claim: beneficiary signed, paid >= 40, validity
-% >= 1000. Cancel: custodian signed.
+% FC05 vault — one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).
+% Redeemer: Constr 0 [] Claim, Constr 1 [] Cancel. Spending Just-datum:
+% Constr 0 [beneficiary bytes, custodian bytes, deadline int, minimum int].
+% Claim reads beneficiary/deadline/minimum; Cancel reads custodian only.
 pred tx_signatory(payment_key_hash::out) is nondet.
-pred tx_redeemer_int(integer::out) is semidet.
+pred tx_redeemer_constr(integer::out) is semidet.
 pred claim_tag(integer::in) is semidet.
 pred cancel_tag(integer::in) is semidet.
-pred beneficiary(payment_key_hash::in) is semidet.
-pred custodian(payment_key_hash::in) is semidet.
+pred vault_datum(payment_key_hash::out, payment_key_hash::out, integer::out, integer::out) is semidet.
 pred tx_validity_lower(integer::out) is semidet.
 pred tx_output(payment_key_hash::out, integer::out) is nondet.
 pred selected_claim(integer::out) is semidet.
@@ -18,10 +16,8 @@ pred fc05_cancel(payment_key_hash::out) is semidet.
 
 claim_tag(0).
 cancel_tag(1).
-beneficiary(ben).
-custodian(cust).
 
-selected_claim(Action) :- tx_redeemer_int(Action), claim_tag(Action).
-selected_cancel(Action) :- tx_redeemer_int(Action), cancel_tag(Action).
-fc05_claim(Paid, Lower) :- selected_claim(Action), beneficiary(Ben), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, tx_validity_lower(Lower), Lower >= 1000.
-fc05_cancel(Pkh) :- selected_cancel(Action), custodian(Pkh), tx_signatory(Pkh).
+selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).
+selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).
+fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.
+fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).

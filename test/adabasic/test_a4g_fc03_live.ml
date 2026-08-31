@@ -747,6 +747,31 @@ let test_measurement_same_artifact _ =
     (F.Cost_unavailable "accepting cost only; runtime was Failure")
     rejecting_measurement.execution_cost
 
+let test_shared_cost_parser_boundaries _ =
+  let module Pluc = Cabol_backend.Pluc_process in
+  (match Pluc.parse_cost_line "({cpu: 16100 | mem: 200})" with
+   | Some { Pluc.cpu = 16100; mem = 200 } -> ()
+   | Some cost ->
+       assert_failure
+         (Printf.sprintf "unexpected cost cpu=%d memory=%d" cost.cpu cost.mem)
+   | None -> assert_failure "valid pluc cost line was rejected");
+  let overflow = string_of_int max_int ^ "0" in
+  List.iter
+    (fun line ->
+      assert_equal ~msg:("accepted invalid cost line: " ^ line) None
+        (Pluc.parse_cost_line line))
+    [ "({cpu: 12junk | mem: 3})";
+      "({cpu: 12 | mem: 3junk})";
+      "({cpu: 0 | mem: 3})";
+      "({cpu: 12 | mem: 0})";
+      "({cpu: -12 | mem: 3})";
+      "({cpu: 12 | mem: -3})";
+      "({cpu: " ^ overflow ^ " | mem: 3})";
+      "({cpu: 12 mem: 3})";
+      "({cpu: 12 |})";
+      "cpu: 12 and mem: 3";
+      "diagnostic ({cpu: 12 | mem: 3}) suffix" ]
+
 (* 2026-08-22 adversarial review item 5: near-miss refusals NAME the
    canonical DNF boundary (pinned order AB, AC, BC) instead of a generic
    "not canonical" complaint, so a semantically-equivalent reorder is
@@ -797,6 +822,7 @@ let suite =
     "source-map-exact-joins" >:: test_source_map_exact_join_regressions;
     "flat-bounded-fc05-measure" >:: test_flat_uses_bounded_fc05_measure;
     "measurement-same-artifact" >:: test_measurement_same_artifact;
+    "shared-cost-parser-boundaries" >:: test_shared_cost_parser_boundaries;
   ]
 
 let () = run_test_tt_main suite

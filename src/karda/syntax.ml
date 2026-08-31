@@ -37,6 +37,7 @@ and expr =
   | Scan of expr located
   | Alignment of alignment
   | Greater_equal of expr located * expr located
+  | Greater_than of expr located * expr located
   | Boolean_and of expr located * expr located
   | Boolean_or of expr located * expr located
   | Lookup of expr located * expr located * expr located option
@@ -60,6 +61,26 @@ type statement =
   | Require_always_accept of string located
 type program = statement located list
 
+(** Array literals may contain scalar literals and names for scalar bindings.
+    The parser can still reject two visibly different literal kinds, but a
+    name's type is known only after dependency resolution. [Typed] performs
+    the final homogeneous-scalar check. *)
+let array_elements_have_valid_surface_shape values =
+  let rec loop literal_kind = function
+    | [] -> true
+    | { node = Name _; _ } :: rest -> loop literal_kind rest
+    | { node = String_literal _; _ } :: rest -> (
+        match literal_kind with
+        | None | Some `String -> loop (Some `String) rest
+        | Some `Integer -> false)
+    | { node = Integer_literal _; _ } :: rest -> (
+        match literal_kind with
+        | None | Some `Integer -> loop (Some `Integer) rest
+        | Some `String -> false)
+    | _ -> false
+  in
+  loop None values
+
 type parse_error = { span : span; message : string }
 
 let position ~line ~column = { line; column }
@@ -80,7 +101,7 @@ type token_kind =
   | Lbracket | Rbracket | Lparen | Rparen | Semicolon | Colon | Dot
   | Backtick
   | In | Where | Apostrophe | Equal | Sum_op | And_reduce | Or_reduce
-  | Scan_op | Ge | Amp | Bar
+  | Scan_op | Ge | Gt | Amp | Bar
 type token = { kind : token_kind; first : int; last : int }
 
 let lex ~line_no line =
@@ -126,6 +147,7 @@ let lex ~line_no line =
           loop (i + 2) ({ kind = Scan_op; first = i; last = i + 2 } :: acc)
       | '>' when i + 1 < String.length line && line.[i + 1] = '=' ->
           loop (i + 2) ({ kind = Ge; first = i; last = i + 2 } :: acc)
+      | '>' -> one Gt
       | '"' ->
           let buffer = Buffer.create 16 in
           let rec string_loop j =
@@ -251,6 +273,15 @@ and parse_ge p =
              (match parse_equality p with
               | Error e -> Error e
               | Ok right -> Ok (located p (Greater_equal (left, right))
+                                  (left.span.start_pos.column - 1)
+                                  (right.span.end_pos.column - 1))))
+      else if at p Gt then
+        (match take p with
+         | None -> parse_fail p "expected `>`"
+         | Some _ ->
+             (match parse_equality p with
+              | Error e -> Error e
+              | Ok right -> Ok (located p (Greater_than (left, right))
                                   (left.span.start_pos.column - 1)
                                   (right.span.end_pos.column - 1))))
       else Ok left
@@ -544,20 +575,15 @@ and parse_primary p =
              | None -> parse_fail p "expected `]`"
              | Some close ->
                  let values = List.rev acc in
-                 let tag = function
-                   | { node = String_literal _; _ } -> Some `String
-                   | { node = Integer_literal _; _ } -> Some `Integer
-                   | _ -> None
-                 in
                  (match values with
                   | first_value :: rest ->
-                      (match tag first_value with
-                      | Some first_tag
-                        when List.for_all (fun value -> tag value = Some first_tag) rest ->
+                      (match first_value :: rest with
+                      | values
+                        when array_elements_have_valid_surface_shape values ->
                           Ok (located p (Array_literal values) first close.last)
                       | _ ->
                           parse_fail p
-                            "array literal elements must be homogeneous strings or integers")
+                            "array literal elements must be homogeneous strings, integers, or names bound to those scalar types")
                   | [] -> parse_fail p "array literals must be nonempty"))
         else
           match parse_expr p with
@@ -661,6 +687,7 @@ let parse_require_always_accept_line ~line_no line =
       | _ -> parse_fail p "expected `require_always_accept`"
 
 let parse source =
+  Compile_stage_probe.emit Canonical_parse;
   let lines = String.split_on_char '\n' source in
   let rec loop line_no acc names = function
     | [] -> Ok (List.rev acc)
@@ -770,16 +797,9 @@ let rec validate_expr expression =
   | Integer_literal _ -> ()
   | Array_literal [] -> invalid_shape "array literals must be nonempty"
   | Array_literal (first :: rest) ->
-      let tag = function
-        | { node = String_literal _; _ } -> Some `String
-        | { node = Integer_literal _; _ } -> Some `Integer
-        | _ -> None
-      in
-      (match tag first with
-       | Some first_tag
-         when List.for_all (fun value -> tag value = Some first_tag) rest -> ()
-       | _ -> invalid_shape
-                "array literal elements must be homogeneous strings or integers");
+      if not (array_elements_have_valid_surface_shape (first :: rest)) then
+        invalid_shape
+          "array literal elements must be homogeneous strings, integers, or names bound to those scalar types";
       List.iter validate_expr (first :: rest)
   | Name "credential" ->
       invalid_shape "bare `credential` is not representable in ordinary expression context"
@@ -812,6 +832,7 @@ let rec validate_expr expression =
       List.iter validate_expr values
   | Equality_each (left, right) | Mask_where (left, right)
   | Membership (left, right) | Greater_equal (left, right)
+  | Greater_than (left, right)
   | Boolean_and (left, right) | Boolean_or (left, right) ->
       validate_expr left;
       validate_expr right
@@ -838,7 +859,7 @@ let expression_precedence = function
   | Boolean_or _ -> 1
   | Boolean_and _ -> 2
   | Mask_where _ -> 3
-  | Greater_equal _ -> 4
+  | Greater_equal _ | Greater_than _ -> 4
   | Equality_each _ -> 5
   | Reduction _ | Scan _ -> 6
   | Membership _ -> 7
@@ -902,6 +923,10 @@ let rec serialize_expr ?(minimum_precedence = 0)
     | Greater_equal (left, right) ->
         child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true left
         ^ " >= "
+        ^ child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true right
+    | Greater_than (left, right) ->
+        child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true left
+        ^ " > "
         ^ child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true right
     | Boolean_and (left, right) ->
         child ~minimum_precedence:2 left

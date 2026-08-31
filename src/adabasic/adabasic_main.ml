@@ -45,6 +45,7 @@ let usage () =
   List.iter prerr_endline
     [ "Usage:";
       "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual]";
+      "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT";
       "  adabasic contract compile FILE.abas --validator Claim --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc [--emit-flat]";
       "  adabasic contract check FILE.abas --validator VALIDATOR [policy flags]";
       "  adabasic contract eval FILE.abas --validator VALIDATOR [policy flags] [live-context flags]";
@@ -127,6 +128,93 @@ let write_uplc ~path_opt text =
       print_string text;
       if text = "" || text.[String.length text - 1] <> '\n' then print_newline ()
   | Some path -> write_text ~path text
+
+(** Match [write_text]/[write_uplc] final-newline normalization for install
+    payloads (bytes are written verbatim by [Adabasic_contract_install]). *)
+let with_final_newline text =
+  if text = "" || text.[String.length text - 1] <> '\n' then text ^ "\n" else text
+
+let pending_text ~path text =
+  {
+    Adabasic_contract_install.path;
+    contents = Bytes.of_string (with_final_newline text);
+  }
+
+(** Follow symlinks ([Unix.stat]) so a symlink [-o] that resolves to the
+    source inode is still detected as an alias. [ENOENT] means "not present,
+    therefore not the same file". Any other [stat] failure (notably [ENOTDIR]
+    when [-o] nests under a regular file) is a path error — never silently
+    treated as non-identity. *)
+let stat_for_identity path =
+  try Ok (`Present (Unix.stat path)) with
+  | Unix.Unix_error (Unix.ENOENT, _, _) -> Ok `Absent
+  | Unix.Unix_error (error, _function_name, accessed_path) ->
+      Error
+        (Printf.sprintf "stat(%s): %s" accessed_path
+           (Unix.error_message error))
+
+let same_file_identity a b =
+  match stat_for_identity a, stat_for_identity b with
+  | Error message, _ | _, Error message -> Error message
+  | Ok `Absent, _ | _, Ok `Absent -> Ok false
+  | Ok (`Present sa), Ok (`Present sb) ->
+      Ok (sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino)
+
+(** Refuse [-o] that aliases the source path (same string or same inode,
+    including symlink-to-source) before any artifact write. Pathological
+    output paths that cannot be [stat]'d (e.g. [SOURCE/child] when [SOURCE]
+    is a regular file → [ENOTDIR]) become controlled [Error]s, not fatals. *)
+let reject_source_output_alias ~source ~output =
+  if String.equal source output then
+    Error
+      "adabasic compile: refusing to overwrite source (-o aliases the input \
+       file)"
+  else
+    match same_file_identity source output with
+    | Error message ->
+        Error
+          (Printf.sprintf
+             "adabasic compile: cannot publish to output path (%s)" message)
+    | Ok true ->
+        Error
+          "adabasic compile: refusing to overwrite source (-o aliases the \
+           input file)"
+    | Ok false -> Ok ()
+
+let reject_source_map_alias ~source ~map_path =
+  if String.equal source map_path then
+    Error
+      "adabasic compile: refusing to overwrite source (source-map path \
+       aliases the input file)"
+  else
+    match same_file_identity source map_path with
+    | Error message ->
+        Error
+          (Printf.sprintf
+             "adabasic compile: cannot publish to source-map path (%s)" message)
+    | Ok true ->
+        Error
+          "adabasic compile: refusing to overwrite source (source-map path \
+           aliases the input file)"
+    | Ok false -> Ok ()
+
+let publish_file_artifacts ~source ~uplc_path ~uplc_text ~map_opt =
+  match reject_source_output_alias ~source ~output:uplc_path with
+  | Error _ as err -> err
+  | Ok () -> (
+      match map_opt with
+      | None ->
+          Adabasic_contract_install.install
+            [ pending_text ~path:uplc_path uplc_text ]
+      | Some (map_path, map_json) -> (
+          match reject_source_map_alias ~source ~map_path with
+          | Error _ as err -> err
+          | Ok () ->
+              Adabasic_contract_install.install
+                [
+                  pending_text ~path:uplc_path uplc_text;
+                  pending_text ~path:map_path map_json;
+                ]))
 
 let read_stdin () = In_channel.input_all stdin
 
@@ -222,7 +310,22 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
       1
   | Ok src when reject_legacy_program ~command ~filename:path src -> 1
   | Ok src ->
-      let out = Adabasic_canonical_cli.compile_source ~filename:path src in
+      (* Select the published UPLC path once: explicit [-o], else
+         [default_uplc_path] when [--source-map], else stdout-only. Reuse for
+         source-map stamping and artifact publication. *)
+      let uplc_path =
+        match out_opt with
+        | Some p -> Some p
+        | None when source_map -> Some (default_uplc_path path)
+        | None -> None
+      in
+      let out =
+        match uplc_path with
+        | Some output ->
+            Adabasic_canonical_cli.compile_source_for_output ~output_file:output
+              ~filename:path src
+        | None -> Adabasic_canonical_cli.compile_source ~filename:path src
+      in
       let emit_blueprint () =
         if blueprint then
           match Adabasic.blueprint_stub_json ~title:(Filename.basename path) out
@@ -268,41 +371,146 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
               1
             end
             else begin
-              let uplc_path =
-                match out_opt with
-                | Some p -> Some p
-                | None when source_map -> Some (default_uplc_path path)
-                | None -> None
-              in
-              write_uplc ~path_opt:uplc_path arts.uplc_text;
-              let map_status =
-                if not source_map then Ok ()
-                else
-                  match (uplc_path, arts.source_map_v3) with
-                  | None, _ ->
-                      Error
-                        "adabasic compile: --source-map requires a file output \
-                         (-o or default .uplc path)"
-                  | Some uplc, Some map_json ->
-                      let map_file = uplc ^ ".map" in
-                      write_text ~path:map_file map_json;
-                      Ok ()
-                  | Some _, None ->
-                      Error
-                        "adabasic compile: --source-map requested but backend \
-                         returned no source_map_v3"
-              in
-              (match map_status with
-              | Error msg ->
-                  prerr_endline msg;
-                  1
-              | Ok () ->
+              match uplc_path with
+              | None ->
+                  (* Stdout-only compilation: unchanged UPLC emit path. *)
+                  write_uplc ~path_opt:None arts.uplc_text;
                   Printf.printf "uplc_text length: %d mode=%s stamp=%s ok\n"
                     (String.length arts.uplc_text) lbl (mode_stamp arts);
                   emit_blueprint ();
                   print_diagnostics out.diagnostics;
-                  0)
+                  0
+              | Some uplc -> (
+                  let map_prep =
+                    if not source_map then Ok None
+                    else
+                      match arts.source_map_v3 with
+                      | Some map_json -> Ok (Some (uplc ^ ".map", map_json))
+                      | None ->
+                          Error
+                            "adabasic compile: --source-map requested but \
+                             backend returned no source_map_v3"
+                  in
+                  match map_prep with
+                  | Error msg ->
+                      prerr_endline msg;
+                      1
+                  | Ok map_opt -> (
+                      match
+                        publish_file_artifacts ~source:path ~uplc_path:uplc
+                          ~uplc_text:arts.uplc_text ~map_opt
+                      with
+                      | Error msg ->
+                          prerr_endline msg;
+                          1
+                      | Ok () ->
+                          Printf.printf
+                            "uplc_text length: %d mode=%s stamp=%s ok\n"
+                            (String.length arts.uplc_text) lbl
+                            (mode_stamp arts);
+                          emit_blueprint ();
+                          print_diagnostics out.diagnostics;
+                          0))
             end
+
+type public_compile_profile = {
+  source : string;
+  pretty : string;
+  compact : string;
+  source_map : string;
+  fingerprint : string;
+  blueprint : string;
+}
+
+let blueprint_is_real blueprint =
+  try
+    match Yojson.Safe.from_string blueprint with
+    | `Assoc fields ->
+        List.assoc_opt "adabasicStub" fields = Some (`Bool false)
+        && (match List.assoc_opt "validators" fields with
+           | Some (`List [ `Assoc validator ]) -> (
+               match List.assoc_opt "compiledCode" validator with
+               | Some (`String compiled) -> compiled <> ""
+               | _ -> false)
+           | _ -> false)
+    | _ -> false
+  with Yojson.Json_error _ -> false
+
+let emit_public_syntax_diagnostic (error : Syntax.error) =
+  let primary : Diagnostic.loc =
+    { filename = error.span.start.filename;
+      line_start = error.span.start.line;
+      line_end = error.span.stop.line;
+      col_start = error.span.start.column;
+      col_end = error.span.stop.column }
+  in
+  emit_machine_diagnostic
+    [ Diagnostic.error ~code:error.code ~message:error.message ~primary
+        ~origin:Diagnostic.Parser ~language_id:"adabasic" () ]
+
+(** Compile the exact installed family profile and publish its five outputs as
+    one transaction.  Compilation, compact/map/blueprint validation, and
+    destination preflight all finish before the first destination changes. *)
+let cmd_compile_public_profile (profile : public_compile_profile) =
+  match read_file profile.source with
+  | Error message ->
+      prerr_endline message;
+      2
+  | Ok source -> (
+      match Adabasic_canonical_cli.check_source ~filename:profile.source source with
+      | Error error ->
+          emit_public_syntax_diagnostic error;
+          2
+      | Ok _ ->
+      let outcome =
+        Adabasic_canonical_cli.compile_source_for_output
+          ~output_file:profile.pretty ~filename:profile.source source
+      in
+      if Diagnostic.has_error outcome.diagnostics then (
+        emit_machine_diagnostic outcome.diagnostics;
+        2)
+      else
+        match outcome.artifacts with
+        | None ->
+            prerr_endline
+              "adabasic: public compile produced no artifacts without Error diagnostics";
+            2
+        | Some artifacts -> (
+            match
+              ( artifacts.uplc_compact_text,
+                artifacts.source_map_v3,
+                Adabasic.blueprint_json
+                  ~title:(Filename.basename profile.source) outcome )
+            with
+            | None, _, _ ->
+                prerr_endline
+                  "adabasic: public compile produced no compact UPLC";
+                2
+            | _, None, _ ->
+                prerr_endline "adabasic: public compile produced no source map";
+                2
+            | _, _, None ->
+                prerr_endline "adabasic: public compile produced no blueprint";
+                2
+            | Some compact, Some source_map, Some blueprint ->
+                if not (blueprint_is_real blueprint) then (
+                  prerr_endline
+                    "adabasic: public compile requires a non-stub CIP-57 blueprint";
+                  2)
+                else
+                  match
+                    Adabasic_contract_install.install
+                      [ pending_text ~path:profile.pretty artifacts.uplc_text;
+                        pending_text ~path:profile.compact compact;
+                        pending_text ~path:profile.source_map source_map;
+                        pending_text ~path:profile.fingerprint
+                          artifacts.build_fingerprint;
+                        pending_text ~path:profile.blueprint blueprint ]
+                  with
+                  | Ok () -> 0
+                  | Error message ->
+                      prerr_endline message;
+                      2))
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit).
 
@@ -321,12 +529,21 @@ let cmd_check path ~family_diagnostic =
   | Ok src -> (
       match Adabasic_canonical_cli.route_source ~filename:path src with
       | Adabasic_canonical_cli.Canonical -> (
-          match Adabasic_canonical_cli.check_source ~filename:path src with
+          let checked =
+            match Syntax_parser.parse ~filename:path src with
+            | Error error ->
+                Error (Adabasic_canonical_cli.check_error_outcome error)
+            | Ok program -> (
+                match Basic_check.check program with
+                | Ok contract -> Ok contract
+                | Error error ->
+                    Error (Adabasic_canonical_cli.typing_error_outcome error))
+          in
+          match checked with
           | Ok _ ->
               print_endline (Printf.sprintf "ok: %s" path);
               0
-          | Error error ->
-              let out = Adabasic_canonical_cli.check_error_outcome error in
+          | Error out ->
               if family_diagnostic then (
                 emit_machine_diagnostic out.diagnostics;
                 1)
@@ -527,6 +744,92 @@ let parse_compile_args (args : string list) :
   in
   loop None None false false Mode_any false args
 
+let parse_public_compile_args (args : string list) :
+    (public_compile_profile, string) result =
+  let duplicate flag = Error ("adabasic compile: duplicate " ^ flag) in
+  let missing flag =
+    Error ("adabasic compile: " ^ flag ^ " requires an argument")
+  in
+  let rec loop source pretty compact source_map fingerprint blueprint
+      family_diagnostic = function
+    | [] -> (
+        match
+          ( source,
+            pretty,
+            compact,
+            source_map,
+            fingerprint,
+            blueprint,
+            family_diagnostic )
+        with
+        | Some source, Some pretty, Some compact, Some source_map,
+          Some fingerprint, Some blueprint, true ->
+            Ok { source; pretty; compact; source_map; fingerprint; blueprint }
+        | _, _, _, _, _, _, false ->
+            Error
+              "adabasic compile: public profile requires --family-diagnostic"
+        | None, _, _, _, _, _, _ ->
+            Error "adabasic compile: missing --source"
+        | _, None, _, _, _, _, _ -> Error "adabasic compile: missing --out"
+        | _, _, None, _, _, _, _ ->
+            Error "adabasic compile: missing --compact-out"
+        | _, _, _, None, _, _, _ -> Error "adabasic compile: missing --map"
+        | _, _, _, _, None, _, _ ->
+            Error "adabasic compile: missing --fingerprint"
+        | _, _, _, _, _, None, _ ->
+            Error "adabasic compile: missing --blueprint")
+    | "--family-diagnostic" :: rest ->
+        if family_diagnostic then duplicate "--family-diagnostic"
+        else
+          loop source pretty compact source_map fingerprint blueprint true rest
+    | "--source" :: [] -> missing "--source"
+    | "--source" :: value :: rest ->
+        if source <> None then duplicate "--source"
+        else
+          loop (Some value) pretty compact source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--out" :: [] -> missing "--out"
+    | "--out" :: value :: rest ->
+        if pretty <> None then duplicate "--out"
+        else
+          loop source (Some value) compact source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--compact-out" :: [] -> missing "--compact-out"
+    | "--compact-out" :: value :: rest ->
+        if compact <> None then duplicate "--compact-out"
+        else
+          loop source pretty (Some value) source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--map" :: [] -> missing "--map"
+    | "--map" :: value :: rest ->
+        if source_map <> None then duplicate "--map"
+        else
+          loop source pretty compact (Some value) fingerprint blueprint
+            family_diagnostic rest
+    | "--fingerprint" :: [] -> missing "--fingerprint"
+    | "--fingerprint" :: value :: rest ->
+        if fingerprint <> None then duplicate "--fingerprint"
+        else
+          loop source pretty compact source_map (Some value) blueprint
+            family_diagnostic rest
+    | "--blueprint" :: [] -> missing "--blueprint"
+    | "--blueprint" :: value :: rest ->
+        if blueprint <> None then duplicate "--blueprint"
+        else
+          loop source pretty compact source_map fingerprint (Some value)
+            family_diagnostic rest
+    | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
+        Error
+          (Printf.sprintf
+             "adabasic compile: unknown public-profile flag %S" flag)
+    | argument :: _ ->
+        Error
+          (Printf.sprintf
+             "adabasic compile: unexpected public-profile argument %S"
+             argument)
+  in
+  loop None None None None None None false args
+
 let run_legacy_compile ~command args =
   match parse_compile_args args with
   | Error msg ->
@@ -594,7 +897,14 @@ let main () =
   | _ :: "program" :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "program" :: "compile" :: rest ->
       run_legacy_compile ~command:"program compile" rest
-  | _ :: "compile" :: rest -> run_legacy_compile ~command:"compile" rest
+  | _ :: "compile" :: rest ->
+      if List.mem "--source" rest then
+        (match parse_public_compile_args rest with
+        | Error message ->
+            prerr_endline message;
+            2
+        | Ok profile -> cmd_compile_public_profile profile)
+      else run_legacy_compile ~command:"compile" rest
   | _ :: "compile-contract" :: rest -> Adabasic_contract_cli.run rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);

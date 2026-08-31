@@ -1176,7 +1176,9 @@ let fusion_source_map_locs ~(name : string) :
   let filter_keep = ("filter_keep", loc ~line:1 ~col:4) in
   let map_apply = ("map_apply", loc ~line:2 ~col:4) in
   let acc_add = ("acc_add", loc ~line:3 ~col:4) in
-  let program_anchor = ("_program", loc ~line:0 ~col:0) in
+  (* [Ast.loc] is 1-based. The Source Map v3 writer subtracts one, so a
+     line-zero anchor would encode -1 and fail structural validation. *)
+  let program_anchor = ("_program", loc ~line:1 ~col:0) in
   let site_names = [ "filter_keep"; "map_apply"; "acc_add" ] in
   let loc_map = [ program_anchor; filter_keep; map_apply; acc_add ] in
   {

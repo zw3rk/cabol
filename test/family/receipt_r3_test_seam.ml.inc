@@ -7,9 +7,12 @@ let parse_purpose value = Option.get (Purpose.of_string value)
 let parse_route_id value = Option.get (Route_profile_id.of_string value)
 
 let accepted_r2 ?(cell_id = "fc01") ?(purpose = "spending")
-    ?(route_id = "pascard.r3.compile") generation =
+    ?(route_id = "pascard.fc01.claim.compile") ?language_id
+    ?language_version ?suffix ?operation ?specialization_id generation =
   let authority =
-    authority (r2_profile ~cell_id ~purpose ~route_id ())
+    authority
+      (r2_profile ~cell_id ~purpose ~route_id ?language_id ?language_version
+         ?suffix ?operation ?specialization_id ())
   in
   match R2.accept_authority authority (ok_candidate generation) with
   | Ok value -> value
@@ -54,10 +57,22 @@ let ok_tool ?generation ?support ?version default_generation id =
         ^ R3.string_of_error_code (R3.error_code error))
 
 let vector ?input_generation ?context_generation ?tool_generation
-    ?(purpose = "spending") ?(route = "pascard.r3.compile")
+    ?purpose ?route
     ?(support = R3.Supported) ?(tool_version = Some "1.2.3")
     ?(expected = R3.Accept) ?(actual = R3.Actual_accept) receipt id =
   let generation = R2.Accepted.generation receipt in
+  let identity =
+    Route_authority.identity (R2.Accepted.authority receipt)
+  in
+  let purpose =
+    Option.value purpose
+      ~default:(Purpose.to_string (Identity.purpose identity))
+  in
+  let route =
+    Option.value route
+      ~default:
+        (Route_profile_id.to_string (Identity.route_profile_id identity))
+  in
   let choose = Option.value ~default:generation in
   let input =
     ok_exact (choose input_generation) id R3.Retained_input
@@ -216,120 +231,422 @@ let test_tool_support_state_is_typed _ =
     (vector ~support:R3.Unsupported ~actual:R3.Actual_accept receipt
        "mature-claim-accept")
 
-let expected_vectors cell_id =
-  match cell_id with
-  | "fc00" ->
-      [ "signed-late-paid-accept", R3.Accept;
-        "mint-one-with-authority-reject", R3.Reject ]
-  | "fc01" ->
-      [ "mature-claim-accept", R3.Accept;
-        "early-claim-reject", R3.Reject;
-        "wrong-claim-reject", R3.Reject ]
-  | "fc02" ->
-      [ "redeemer-hello-owner-accept", R3.Accept;
-        "message-wrong-reject", R3.Reject;
-        "owner-signer-reject", R3.Reject ]
-  | "fc03" ->
-      [ "two-of-three-accept", R3.Accept;
-        "one-of-three-reject", R3.Reject;
-        "duplicate-signer-reject", R3.Reject;
-        "over-bound-input-reject", R3.Reject ]
-  | "fc04" ->
-      [ "mint-one-with-authority-accept", R3.Accept;
-        "mint-one-without-authority-reject", R3.Reject ]
-  | "fc05" ->
-      [ "claim-accept", R3.Accept;
-        "claim-reject", R3.Reject;
-        "cancel-accept", R3.Accept;
-        "cancel-reject", R3.Reject;
-        "unknown-action-reject", R3.Reject ]
-  | "fc06" ->
-      [ "redeemer-preimage-buyer-accept", R3.Accept;
-        "wrong-preimage-reject", R3.Reject;
-        "missing-buyer-reject", R3.Reject ]
-  | "fc07" ->
-      [ "signed-late-paid-accept", R3.Accept;
-        "wrong-beneficiary-reject", R3.Reject;
-        "missing-signer-reject", R3.Reject ]
-  | "native-showcase" ->
-      [ "native-positive", R3.Accept; "native-negative", R3.Reject ]
-  | _ -> assert_failure "test requested an unfrozen complete vector set"
+type frozen_expectation = {
+  frozen_id : string;
+  frozen_policy : string;
+  frozen_variant : string;
+  frozen_expected : R3.expected_outcome;
+}
 
-let complete_set cell_id =
-  let generation = generation ("r3-generation-" ^ cell_id) in
-  let purpose = if cell_id = "fc04" then "minting" else "spending" in
-  let receipt = accepted_r2 ~cell_id ~purpose generation in
-  let vectors =
-    expected_vectors cell_id
-    |> List.map (fun (id, expected) ->
-           let actual =
-             match expected with
-             | R3.Accept -> R3.Actual_accept
-             | R3.Reject -> R3.Actual_reject
-           in
-           ok_vector ~purpose ~expected ~actual receipt id)
-    |> Array.of_list
+let rec project_root directory =
+  if Sys.file_exists (Filename.concat directory "dune-project") then directory
+  else
+    let parent = Filename.dirname directory in
+    if parent = directory then assert_failure "cannot find project root"
+    else project_root parent
+
+let frozen_cases_path () =
+  Filename.concat (project_root (Sys.getcwd ()))
+    "test/family/frozen_semantic_cases.json"
+
+let json_string fields key =
+  match List.assoc_opt key fields with
+  | Some (`String value) -> value
+  | _ -> assert_failure ("frozen case has no string field " ^ key)
+
+let frozen_expectation = function
+  | `Assoc fields ->
+      let expected =
+        match json_string fields "expected" with
+        | "success-unit" -> R3.Accept
+        | "validator-failure" -> R3.Reject
+        | value -> assert_failure ("unknown frozen outcome " ^ value)
+      in
+      { frozen_id = json_string fields "id";
+        frozen_policy = json_string fields "policy";
+        frozen_variant = json_string fields "variant";
+        frozen_expected = expected }
+  | _ -> assert_failure "frozen case must be an object"
+
+let frozen_case_lists () =
+  match Yojson.Safe.from_file (frozen_cases_path ()) with
+  | `Assoc fields ->
+      let list key =
+        match List.assoc_opt key fields with
+        | Some (`List rows) -> List.map frozen_expectation rows
+        | _ -> assert_failure ("frozen case file has no list " ^ key)
+      in
+      list "semantic_cases", list "abi_cases"
+  | _ -> assert_failure "frozen case file must be an object"
+
+let semantic_variant_of_spec
+    (spec : Family_production_registry_internal.spec) =
+  match spec.cell, spec.variant with
+  | "fc01", ("claim" | "port") -> "vesting-claim"
+  | "fc01", "refund" -> "vesting-refund"
+  | _, variant -> variant
+
+let frozen_vectors_for_spec
+    (spec : Family_production_registry_internal.spec) =
+  let semantic, abi = frozen_case_lists () in
+  let policy = String.uppercase_ascii spec.cell in
+  let variant = semantic_variant_of_spec spec in
+  let belongs row =
+    row.frozen_policy = policy && row.frozen_variant = variant
   in
+  List.filter belongs semantic @ List.filter belongs abi
+
+let accepted_for_spec (spec : Family_production_registry_internal.spec)
+    generation =
+  let route_id =
+    Family_production_registry_internal.route_id spec |> parse_route_id
+  in
+  let authority =
+    match Route_authority.lookup route_id with
+    | Some value -> value
+    | None ->
+        assert_failure
+          ("production route is not enrolled: "
+         ^ Family_production_registry_internal.route_id spec)
+  in
+  let source_path = "examples/family/valid" ^ spec.suffix in
+  let invalid_path = "examples/family/invalid" ^ spec.suffix in
+  match
+    R2.accept_authority authority
+      (ok_candidate ~source_path ~invalid_path generation)
+  with
+  | Ok value -> value
+  | Error error ->
+      assert_failure
+        (Family_production_registry_internal.route_id spec
+       ^ ": exact production R2 authority rejected: "
+       ^ R2.string_of_error_code (R2.error_code error))
+
+let production_shape_profile
+    ?(operation = "compile") ?specialization_id ?(mutate_template = false)
+    (spec : Family_production_registry_internal.spec) =
+  let output kind id leaf =
+    (id, R.Output (R.Artifact_output kind), R.Private_route_output, 1,
+     Some leaf)
+  in
+  let outputs =
+    [ output R.Uplc "pretty" "out.uplc";
+      output R.Compact_uplc "compact" "out.compact.uplc";
+      output R.Source_map "map" "out.uplc.map";
+      output R.Fingerprint "fingerprint" "out.fingerprint";
+      output R.Blueprint "blueprint" "out.blueprint" ]
+  in
+  let executable =
+    if mutate_template then spec.executable ^ "-mutated" else spec.executable
+  in
+  let tokens =
+    [ Fixed_desc executable; Fixed_desc "compile";
+      Fixed_desc "--family-diagnostic"; Fixed_desc "--source";
+      Slot_desc "source"; Fixed_desc "--out"; Slot_desc "pretty";
+      Fixed_desc "--compact-out"; Slot_desc "compact"; Fixed_desc "--map";
+      Slot_desc "map"; Fixed_desc "--fingerprint"; Slot_desc "fingerprint";
+      Fixed_desc "--blueprint"; Slot_desc "blueprint" ]
+  in
+  let purpose =
+    Family_production_registry_internal.purpose ~cell_id:spec.cell
+    |> Option.get |> Purpose.to_string
+  in
+  seal ~language_id:spec.language_id ~language_version:spec.language_version
+    ~cell_id:spec.cell ~purpose ?specialization_id
+    ~route_id:(Family_production_registry_internal.route_id spec) ~operation
+    ~suffix:spec.suffix
+    ~cases:[ R.Positive; R.Negative; R.Invalid ]
+    ~slots:
+      (("source", R.Input R.Case_source, R.Case_source_path, 1, None)
+      :: outputs)
+    ~tokens ~publication:R.Atomic_outputs
+    ~exits:[ 0, R.Success; 1, R.Controlled_reject; 2, R.Evidence_error ] ()
+
+let accepted_for_authority (spec : Family_production_registry_internal.spec)
+    authority generation =
+  let source_path = "examples/family/valid" ^ spec.suffix in
+  let invalid_path = "examples/family/invalid" ^ spec.suffix in
+  match
+    R2.accept_authority authority
+      (ok_candidate ~source_path ~invalid_path generation)
+  with
+  | Ok value -> value
+  | Error error ->
+      assert_failure
+        (Family_production_registry_internal.route_id spec
+       ^ ": synthetic R2 authority rejected: "
+       ^ R2.string_of_error_code (R2.error_code error))
+
+let replace_receipt_authority authority (receipt : R2.r2_accepted) =
+  { R2.r2_authority = authority;
+    r2_candidate = receipt.r2_candidate;
+    r2_group_sha256 =
+      R2.accepted_group_digest authority receipt.r2_candidate }
+
+let vectors_for_receipt spec receipt =
+  frozen_vectors_for_spec spec
+  |> List.map (fun row ->
+         let actual =
+           match row.frozen_expected with
+           | R3.Accept -> R3.Actual_accept
+           | R3.Reject -> R3.Actual_reject
+         in
+         ok_vector ~expected:row.frozen_expected ~actual receipt row.frozen_id)
+  |> Array.of_list
+
+let complete_route_set (spec : Family_production_registry_internal.spec) =
+  let generation =
+    generation
+      ("r3-generation-" ^ Family_production_registry_internal.route_id spec)
+  in
+  let receipt = accepted_for_spec spec generation in
+  let vectors = vectors_for_receipt spec receipt in
   receipt, vectors
 
-let test_all_frozen_complete_sets _ =
-  [ "fc00", 2; "fc01", 3; "fc02", 3; "fc03", 4; "fc04", 2; "fc05", 5;
-    "fc06", 3; "fc07", 3; "native-showcase", 2 ]
-  |> List.iter (fun (cell_id, count) ->
-         let receipt, vectors = complete_set cell_id in
+let default_spec cell_id =
+  Family_production_registry_internal.specs
+  |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+         spec.language_id = "pascard" && spec.cell = cell_id
+         && (cell_id <> "fc01" || spec.variant = "claim"))
+
+let expected_vectors cell_id =
+  if cell_id = "native-showcase" then
+    [ "native-positive", R3.Accept; "native-negative", R3.Reject ]
+  else
+    frozen_vectors_for_spec (default_spec cell_id)
+    |> List.map (fun row -> row.frozen_id, row.frozen_expected)
+
+let complete_set cell_id =
+  if cell_id <> "native-showcase" then complete_route_set (default_spec cell_id)
+  else
+    let receipt =
+      accepted_r2 ~cell_id:"native-showcase"
+        ~route_id:"pascard.native-showcase.compile"
+        (generation "native-showcase-generation")
+    in
+    let vectors =
+      expected_vectors cell_id
+      |> List.map (fun (id, expected) ->
+             let actual =
+               match expected with
+               | R3.Accept -> R3.Actual_accept
+               | R3.Reject -> R3.Actual_reject
+             in
+             ok_vector ~expected ~actual receipt id)
+      |> Array.of_list
+    in
+    receipt, vectors
+
+let expected_route_vector_count
+    (spec : Family_production_registry_internal.spec) =
+  match spec.cell with
+  | "fc00" -> 9
+  | "fc01" -> 11
+  | "fc02" | "fc03" -> 14
+  | "fc04" -> 18
+  | "fc05" -> 19
+  | "fc06" -> 23
+  | "fc07" -> 12
+  | _ -> assert_failure "unexpected production cell"
+
+let test_current_route_specific_complete_sets _ =
+  let total = ref 0 in
+  Family_production_registry_internal.specs
+  |> List.iter (fun spec ->
+         let receipt, vectors = complete_route_set spec in
+         let expected = expected_route_vector_count spec in
+         assert_equal ~msg:(Family_production_registry_internal.route_id spec)
+           expected (Array.length vectors);
+         total := !total + Array.length vectors;
          match R3.Complete_set.seal receipt vectors with
          | Error error ->
              assert_failure
-               (cell_id ^ ": "
-               ^ R3.string_of_error_code (R3.error_code error))
+               (Family_production_registry_internal.route_id spec ^ ": "
+              ^ R3.string_of_error_code (R3.error_code error))
          | Ok complete ->
-             assert_equal count
-               (Array.length (R3.Complete_set.vectors complete)))
+             assert_equal expected
+               (Array.length (R3.Complete_set.vectors complete)));
+  assert_equal ~msg:"all forty enrolled route observations" 568 !total
+
+let test_fc01_route_variants_cannot_lend_vectors _ =
+  let find variant =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = variant)
+  in
+  let claim = find "claim" in
+  let port = find "port" in
+  let refund = find "refund" in
+  let ids spec =
+    frozen_vectors_for_spec spec
+    |> List.map (fun row -> row.frozen_id)
+    |> List.sort String.compare
+  in
+  assert_equal (ids claim) (ids port);
+  assert_bool "claim and refund have distinct frozen cases"
+    (ids claim <> ids refund);
+  let receipt, claim_vectors = complete_route_set claim in
+  let refund_vector =
+    let _, vectors = complete_route_set refund in
+    vectors.(0)
+  in
+  (* Re-seal the borrowed ID under the claim receipt so the failure is the
+     route-specific case law, not the receipt identity. *)
+  let borrowed_id = R3.Vector_id.to_string (R3.Vector.id refund_vector) in
+  let borrowed =
+    ok_vector ~expected:(R3.Vector.expected refund_vector)
+      ~actual:
+        (match R3.Vector.actual refund_vector with
+        | R3.Actual_accept -> R3.Actual_accept
+        | _ -> R3.Actual_reject)
+      receipt borrowed_id
+  in
+  let substituted = Array.copy claim_vectors in
+  substituted.(0) <- borrowed;
+  expect_r3_error R3.Unexpected_vector
+    (R3.Complete_set.seal receipt substituted)
+
+let test_retired_vector_id_is_not_current_authority _ =
+  let spec =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = "claim")
+  in
+  let receipt, vectors = complete_route_set spec in
+  let retired =
+    ok_vector ~expected:R3.Accept ~actual:R3.Actual_accept receipt
+      "signed-late-paid-accept"
+  in
+  let substituted = Array.copy vectors in
+  substituted.(0) <- retired;
+  expect_r3_error R3.Unexpected_vector
+    (R3.Complete_set.seal receipt substituted)
+
+let test_complete_set_requires_exact_enrolled_route_authority _ =
+  let spec =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = "claim")
+  in
+  let exact =
+    Route_authority.lookup
+      (parse_route_id (Family_production_registry_internal.route_id spec))
+    |> Option.get
+  in
+  let cloned = authority (production_shape_profile spec) in
+  assert_bool "the exact production-shaped clone has the enrolled identity"
+    (Identity.equal
+       (Route_authority.identity exact)
+       (Route_authority.identity cloned));
+  let expect_unfrozen ?(replace_after_r2 = false) label authority =
+    let generation = generation ("r3-authority-mismatch-" ^ label) in
+    let receipt =
+      if replace_after_r2 then
+        accepted_for_spec spec generation |> replace_receipt_authority authority
+      else accepted_for_authority spec authority generation
+    in
+    let vectors = vectors_for_receipt spec receipt in
+    expect_r3_error R3.Cardinality_unfrozen
+      (R3.Complete_set.seal receipt vectors)
+  in
+  expect_unfrozen "template-profile-digest"
+    (authority (production_shape_profile ~mutate_template:true spec));
+  (* R2 itself correctly refuses a non-compile operation. Replace the
+     authority only inside this non-installed seam to prove that R3 also
+     checks the operation if handed a forged accepted receipt. *)
+  expect_unfrozen ~replace_after_r2:true "operation"
+    (authority (production_shape_profile ~operation:"check" spec));
+  expect_unfrozen "specialization"
+    (authority
+       (production_shape_profile ~specialization_id:"review.variant" spec))
+
+let test_native_showcase_complete_set _ =
+  let receipt =
+    accepted_r2 ~cell_id:"native-showcase"
+      ~route_id:"pascard.native-showcase.compile"
+      (generation "native-showcase-generation")
+  in
+  let vectors =
+    [| ok_vector receipt "native-positive";
+       ok_vector ~expected:R3.Reject ~actual:R3.Actual_reject receipt
+         "native-negative" |]
+  in
+  match R3.Complete_set.seal receipt vectors with
+  | Error error ->
+      assert_failure
+        ("native-showcase: "
+        ^ R3.string_of_error_code (R3.error_code error))
+  | Ok complete ->
+      assert_equal 2 (Array.length (R3.Complete_set.vectors complete))
 
 let test_complete_set_rejects_missing_duplicate_and_substitution _ =
-  let receipt, vectors = complete_set "fc01" in
+  let spec =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = "claim")
+  in
+  let receipt, vectors = complete_route_set spec in
   expect_r3_error R3.Missing_vector
-    (R3.Complete_set.seal receipt (Array.sub vectors 0 2));
+    (R3.Complete_set.seal receipt
+       (Array.sub vectors 0 (Array.length vectors - 1)));
+  let duplicate = Array.copy vectors in
+  duplicate.(Array.length duplicate - 1) <- duplicate.(0);
   expect_r3_error R3.Duplicate_vector
-    (R3.Complete_set.seal receipt [| vectors.(0); vectors.(0); vectors.(2) |]);
+    (R3.Complete_set.seal receipt duplicate);
   let substituted =
     ok_vector ~expected:R3.Reject ~actual:R3.Actual_reject receipt
       "borrowed-negative"
   in
+  let unexpected = Array.copy vectors in
+  unexpected.(0) <- substituted;
   expect_r3_error R3.Unexpected_vector
-    (R3.Complete_set.seal receipt [| vectors.(0); vectors.(1); substituted |]);
+    (R3.Complete_set.seal receipt unexpected);
+  let wrong_id = R3.Vector_id.to_string (R3.Vector.id vectors.(1)) in
   let wrong_outcome =
     ok_vector ~expected:R3.Accept ~actual:R3.Actual_accept receipt
-      "early-claim-reject"
+      wrong_id
   in
+  let wrong = Array.copy vectors in
+  wrong.(1) <- wrong_outcome;
   expect_r3_error R3.Expected_outcome_mismatch
-    (R3.Complete_set.seal receipt
-       [| vectors.(0); wrong_outcome; vectors.(2) |])
+    (R3.Complete_set.seal receipt wrong)
 
 let test_complete_set_rejects_cross_receipt_and_unfrozen_cardinality _ =
-  let _, vectors = complete_set "fc01" in
-  let other =
-    accepted_r2 ~route_id:"pascard.r3.other" (generation "other-generation")
+  let find variant =
+    Family_production_registry_internal.specs
+    |> List.find (fun (spec : Family_production_registry_internal.spec) ->
+           spec.language_id = "pascard" && spec.cell = "fc01"
+           && spec.variant = variant)
   in
+  let _, vectors = complete_route_set (find "claim") in
+  let other, _ = complete_route_set (find "port") in
   expect_r3_error R3.Receipt_mismatch
     (R3.Complete_set.seal other vectors);
-  let underfilled = accepted_r2 ~cell_id:"fc02" (generation "fc02-generation") in
-  let one = ok_vector underfilled "redeemer-hello-owner-accept" in
-  expect_r3_error R3.Missing_vector
-    (R3.Complete_set.seal underfilled [| one |])
+  let unenrolled =
+    accepted_r2 ~cell_id:"fc02" ~route_id:"pascard.fc02.unenrolled.compile"
+      (generation "fc02-generation")
+  in
+  let one = ok_vector unenrolled "fc02-accept" in
+  expect_r3_error R3.Cardinality_unfrozen
+    (R3.Complete_set.seal unenrolled [| one |])
 
 let test_complete_set_enforces_frozen_purpose _ =
   let fc01_generation = generation "fc01-minting-generation" in
   let receipt = accepted_r2 ~purpose:"minting" fc01_generation in
-  let vector = ok_vector ~purpose:"minting" receipt "mature-claim-accept" in
+  let vector = ok_vector ~purpose:"minting" receipt "fc01-claim-accept" in
   expect_r3_error R3.Purpose_mismatch
     (R3.Complete_set.seal receipt [| vector |]);
   let fc04_generation = generation "fc04-spending-generation" in
   let receipt =
-    accepted_r2 ~cell_id:"fc04" ~purpose:"spending" fc04_generation
+    accepted_r2 ~cell_id:"fc04" ~purpose:"spending"
+      ~route_id:"pascard.fc04.nft-mint-one-shot.compile" fc04_generation
   in
   let vector =
-    ok_vector receipt "mint-one-with-authority-accept"
+    ok_vector receipt "fc04-accept"
   in
   expect_r3_error R3.Purpose_mismatch
     (R3.Complete_set.seal receipt [| vector |])
@@ -368,7 +685,15 @@ let test_receipt_r3 =
     "purpose and route identity" >:: test_purpose_and_route_identity;
     "strict outcome classes" >:: test_strict_outcome_classes;
     "tool support state" >:: test_tool_support_state_is_typed;
-    "all frozen complete sets" >:: test_all_frozen_complete_sets;
+    "current route-specific complete sets"
+    >:: test_current_route_specific_complete_sets;
+    "FC01 route variants cannot lend vectors"
+    >:: test_fc01_route_variants_cannot_lend_vectors;
+    "retired vector ID is not current authority"
+    >:: test_retired_vector_id_is_not_current_authority;
+    "complete set requires exact enrolled route authority"
+    >:: test_complete_set_requires_exact_enrolled_route_authority;
+    "native showcase complete set" >:: test_native_showcase_complete_set;
     "complete set cardinality and substitution"
     >:: test_complete_set_rejects_missing_duplicate_and_substitution;
     "complete set receipt and unfrozen cardinality"

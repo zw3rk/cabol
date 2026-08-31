@@ -467,10 +467,8 @@ let parse_if_line line =
 
 (** Is a line an [END IF] terminator (any of [END IF], [ENDIF], [END-IF])?
 
-    Used by the dual-parse multi-line IF (W6-020): the terminator is
-    *optional*, so callers test the next line with [is_end_if] and consume
-    it only when present. Both the terminated and the terse (no [END IF])
-    form parse to the same [If_then]. *)
+    The legacy PROGRAM parser retains its historical terminator spellings,
+    but every structured multi-line IF must have one of them. *)
 let is_end_if (line : string) : bool =
   let u = String.uppercase_ascii (trim line) in
   u = "END IF" || u = "ENDIF" || u = "END-IF"
@@ -480,13 +478,10 @@ let is_end_if (line : string) : bool =
       then_line
       ELSE
       else_line
-      [END IF]                      (W6-020: END IF is optional)
+      END IF
 
-    The closing [END IF] (also [ENDIF], [END-IF]) is optional: the terse
-    four-line form (no terminator) parses to the same [If_then] as the
-    terminated five-line form. A following line that is not an [END IF]
-    terminator is left unconsumed. This is the W6-020 dual-parse — both
-    forms compile, no silent break of the canonical terminated form. *)
+    The legacy spellings [ENDIF] and [END-IF] remain accepted on this retired
+    surface. The omitted four-line form is rejected. *)
 let parse_multiline_if ~cond ~line_no (rest : (int * string) list) :
     (stmt * (int * string) list, parse_error) result =
   match rest with

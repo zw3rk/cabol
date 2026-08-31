@@ -3,21 +3,36 @@
 
 open Ast
 
+(** Structured raise helpers — [code] and [message] are separate; spans come
+    from Menhir [$startpos]/[$endpos] or positions stored on header records. *)
+let datum_fail ~start_p ~end_p code msg =
+  Parse_diag.raise_at ~code ~message:msg ~start_p ~end_p ()
+
+let script_fail ~start_p ~end_p code msg =
+  Parse_diag.raise_at ~code ~message:msg ~start_p ~end_p ()
+
+let narrow_fail ~start_p ~end_p code msg =
+  Parse_diag.raise_at ~code ~message:msg ~start_p ~end_p ()
+
 type body_item =
   | Bind of string * expr
   | Stmt of stmt
   | Fun of fun_decl
   (** Block function declared in the body stream ([function]…[end-function]). *)
 
-let rec assemble_body = function
-  | [] -> failwith "PasCard parse: missing body"
-  | Fun _ :: rest -> assemble_body rest (* skip — collected separately *)
+let rec assemble_body ~start_p ~end_p = function
+  | [] ->
+      Parse_diag.raise_at ~code:"PC-PARSE" ~message:"missing body" ~start_p
+        ~end_p ()
+  | Fun _ :: rest -> assemble_body ~start_p ~end_p rest
+      (* skip — collected separately *)
   | [ Stmt s ] -> s
   | [ Bind (x, _) ] ->
-      failwith
-        (Printf.sprintf "PasCard parse: let %s = … needs a following body" x)
-  | Bind (x, e) :: rest -> Let (x, e, assemble_body rest)
-  | Stmt s :: rest -> Seq (s, assemble_body rest)
+      Parse_diag.raise_at ~code:"PC-PARSE"
+        ~message:(Printf.sprintf "let %s = … needs a following body" x)
+        ~start_p ~end_p ()
+  | Bind (x, e) :: rest -> Let (x, e, assemble_body ~start_p ~end_p rest)
+  | Stmt s :: rest -> Seq (s, assemble_body ~start_p ~end_p rest)
 
 (** Split body stream into statement items and block [Fun] decls (doc order). *)
 let partition_body_items (items : body_item list) :
@@ -43,7 +58,8 @@ type script_param = {
       (** As written; must canonically be [ScriptContext]. *)
   sp_datum_record : string option;
       (** The [of <Record>] spending-datum record, when declared. *)
-  sp_line : int;
+  sp_start_p : Lexing.position;
+  sp_end_p : Lexing.position;
 }
 
 type redeemer_decl =
@@ -66,17 +82,20 @@ type param_spec =
   | Script_param of script_param
 
 type hdr =
-  | HParams of param_spec list * int
-      (** Params line items plus the line it was declared on — the typed
+  | HParams of param_spec list * Lexing.position * Lexing.position
+      (** Params line items plus the span it was declared on — the typed
           datum binding is validated once all headers are known, and the
           diagnostic has to point back at the [params] line. *)
-  | HPurpose of Cabol_kernel.Script_context.purpose
-  | HPlutus of Ast.target_version * int
-      (** [plutus v1|v2|v3] plus its line. *)
-  | HRedeemer of redeemer_decl * int
-  | HSchema of schema_decl
+  | HPurpose of
+      Cabol_kernel.Script_context.purpose
+      * Lexing.position
+      * Lexing.position
+  | HPlutus of Ast.target_version * Lexing.position * Lexing.position
+      (** [plutus v1|v2|v3] plus its span. *)
+  | HRedeemer of redeemer_decl * Lexing.position * Lexing.position
+  | HSchema of schema_decl * Lexing.position * Lexing.position
   | HType of type_decl
-  | HBound of string * int
+  | HBound of string * int * Lexing.position * Lexing.position
   (** PASC-4 static collection bound [bound name max_len]. *)
   (** Functions are body-stream only ([Fun] items) to avoid FUNCTION
       shift/reduce between headers and body. *)
@@ -87,35 +106,70 @@ type hdr =
 let current_datum : (string * string * (string * string) list) option ref =
   ref None
 
+(** Types from the current program header (set in [apply_headers] /
+    [program]). Used for Constr-style [when Tag] exhaustiveness and for
+    accepting nominal Integer subranges as PosixTime/Integer-compatible
+    datum fields. *)
+let current_types : type_decl list ref = ref []
+
 (** Decode element a datum field must carry for a require site to accept it.
     Mirrors [Cabol_backend.Residual_sc_fragment.datum_element]: bytes for
-    PubKeyHash fields, int for PosixTime fields. *)
+    PubKeyHash fields, int for PosixTime / Integer / Subrange fields. *)
 type datum_field_element = Datum_field_bytes | Datum_field_int
 
-let datum_fail (line : int) (code : string) (msg : string) : 'a =
-  failwith (Printf.sprintf "PasCard parse: %s: line %d: %s" code line msg)
+
+(** Known built-in field type names that participate in the Parser
+    [PASC-E2202] element lattice. Anything else is either a declared
+    [Subrange] (deferred to Typing) or an unknown/forward name (Typing
+    [PASC-E2503]/[PASC-E2504]). *)
+let is_known_builtin_field_type (ftyp : string) : bool =
+  String.equal ftyp "PubKeyHash"
+  || String.equal ftyp "PosixTime"
+  || String.equal ftyp "Integer"
+  || String.equal ftyp "Int"
+
+(** [true] when [ftyp] is a known built-in that may be projected as [element].
+    Nominal [Subrange] names are intentionally excluded — invalid use of a
+    declared subrange is Typing [PASC-E2504], not Parser [PASC-E2202]. *)
+let field_type_matches ~(element : datum_field_element) (ftyp : string) : bool =
+  match element with
+  | Datum_field_bytes -> String.equal ftyp "PubKeyHash"
+  | Datum_field_int ->
+      String.equal ftyp "PosixTime"
+      || String.equal ftyp "Integer"
+      || String.equal ftyp "Int"
+
+let is_declared_subrange (ftyp : string) : bool =
+  List.exists
+    (function
+      | Subrange { name; _ } -> String.equal name ftyp
+      | Enum _ | Variant _ | Record _ -> false)
+    !current_types
+
+let element_want_label (element : datum_field_element) : string =
+  match element with
+  | Datum_field_bytes -> "PubKeyHash"
+  | Datum_field_int -> "PosixTime"
 
 (** Resolve [Datum.field] against the typed datum binding: the field must
     exist in the declared record and carry the element the require site
     needs. Returns the 0-based field index for the residual projection.
-    [accepts] names the require form for the wrong-type diagnostic. *)
-let datum_field_index ~(line : int) ~(datum : string) ~(field : string)
+    [accepts] names the require form for the wrong-type diagnostic.
+    Built-in mismatches → Parser [PASC-E2202]; declared nominal subranges
+    are accepted here and validated by [Subrange_typing] ([PASC-E2504]). *)
+let datum_field_index ~start_p ~end_p ~(datum : string) ~(field : string)
     ~(element : datum_field_element) ~(accepts : string) : int =
-  let want =
-    match element with
-    | Datum_field_bytes -> "PubKeyHash"
-    | Datum_field_int -> "PosixTime"
-  in
+  let want = element_want_label element in
   match !current_datum with
   | None ->
-      datum_fail line "PASC-E2203"
+      datum_fail ~start_p ~end_p "PASC-E2203"
         (Printf.sprintf
            "%s.%s needs a typed datum parameter: declare one with \
             'params %s: <Record>; …'"
            datum field datum)
   | Some (param, type_name, fields) ->
       if not (String.equal datum param) then
-        datum_fail line "PASC-E2203"
+        datum_fail ~start_p ~end_p "PASC-E2203"
           (Printf.sprintf "%S is not the datum parameter (declared as %S)"
              datum param)
       else
@@ -127,30 +181,45 @@ let datum_field_index ~(line : int) ~(datum : string) ~(field : string)
         in
         match found with
         | None ->
-            datum_fail line "PASC-E2201"
+            datum_fail ~start_p ~end_p "PASC-E2201"
               (Printf.sprintf
                  "record %s has no field %S (declared fields: %s)" type_name
                  field
                  (String.concat ", " (List.map fst fields)))
         | Some (index, ftyp) ->
-            if String.equal ftyp want then index
-            else
-              datum_fail line "PASC-E2202"
+            if field_type_matches ~element ftyp then index
+            else if is_declared_subrange ftyp then index
+            else if is_known_builtin_field_type ftyp then
+              datum_fail ~start_p ~end_p "PASC-E2202"
                 (Printf.sprintf
                    "field %s.%s has type %s, but %s reads a %s field"
                    type_name field ftyp accepts want)
+            else
+              (* Unknown / forward-ref field type — Typing owns E2503/E2504. *)
+              index
 
-let reject_duplicate_names ~(kind : string) (names : string list) : unit =
+(** Record name for the legacy typed-datum binding, if any. *)
+let current_datum_record_name () : string option =
+  match !current_datum with
+  | Some (_param, type_name, _) -> Some type_name
+  | None -> None
+
+let reject_duplicate_names ~start_p ~end_p ~(kind : string)
+    (names : string list) : unit =
   let rec find seen = function
     | [] -> ()
     | name :: rest ->
         if List.exists (String.equal name) seen then
-          failwith
-            (Printf.sprintf
-               "PasCard parse: PASC-E2102: duplicate %s %S" kind name)
+          Parse_diag.raise_at ~code:"PASC-E2102"
+            ~message:(Printf.sprintf "duplicate %s %S" kind name)
+            ~start_p ~end_p ()
         else find (name :: seen) rest
   in
   find [] names
+
+(** Type-name duplicates are Typing ([PASC-E2502]), not Parser — do not
+    failwith here. *)
+let note_type_names (_names : string list) : unit = ()
 
 (** WO 2026-08-20 — the script argument as a record. Plutus V3 passes the
     script one [ScriptContext] record; the record surface binds it by name
@@ -166,22 +235,22 @@ let reject_duplicate_names ~(kind : string) (names : string list) : unit =
     declared-but-never-used bindings. *)
 type script_record_ctx = {
   sr_ctx_name : string;
-  sr_ctx_line : int;
+  sr_ctx_start_p : Lexing.position;
+  sr_ctx_end_p : Lexing.position;
   sr_datum_fields : ((string * string) list * string) option;
       (** [Some (fields, record_name)] when [of <Record>] declared a record;
           [None] means the datum is not named, so [<Name>.Datum.<field>]
           reads are located errors. *)
   sr_redeemer_name : string option;
   sr_redeemer_element : redeemer_element option;
-  sr_redeemer_line : int;
+  sr_redeemer_start_p : Lexing.position;
+  sr_redeemer_end_p : Lexing.position;
 }
 
 let current_script_record : script_record_ctx option ref = ref None
 let script_ctx_used : bool ref = ref false
 let script_redeemer_used : bool ref = ref false
 
-let script_fail (line : int) (code : string) (msg : string) : 'a =
-  failwith (Printf.sprintf "PasCard parse: %s: line %d: %s" code line msg)
 
 let is_script_context_type (typ : string) : bool =
   String.equal (String.lowercase_ascii typ) "scriptcontext"
@@ -189,16 +258,13 @@ let is_script_context_type (typ : string) : bool =
 let canon = String.lowercase_ascii
 
 (** Resolve [<Name>.Datum.<field>] against the record-surface datum record:
-    same codes as the legacy datum resolver (unknown field E2201, wrong
-    element E2202), located at the require line. *)
-let script_datum_field_index ~(line : int) ~(field : string)
+    unknown field → Parser [PASC-E2201]; built-in element mismatch → Parser
+    [PASC-E2202]; declared nominal subrange mismatch deferred to Typing
+    [PASC-E2504]. *)
+let script_datum_field_index ~start_p ~end_p ~(field : string)
     ~(element : datum_field_element) ~(accepts : string)
     ~(fields : (string * string) list) ~(record : string) : int =
-  let want =
-    match element with
-    | Datum_field_bytes -> "PubKeyHash"
-    | Datum_field_int -> "PosixTime"
-  in
+  let want = element_want_label element in
   let found =
     List.find_map
       (fun (index, (fname, ftyp)) ->
@@ -207,25 +273,29 @@ let script_datum_field_index ~(line : int) ~(field : string)
   in
   match found with
   | None ->
-      script_fail line "PASC-E2201"
+      script_fail ~start_p ~end_p "PASC-E2201"
         (Printf.sprintf "record %s has no field %S (declared fields: %s)"
            record field (String.concat ", " (List.map fst fields)))
   | Some (index, ftyp) ->
-      if String.equal ftyp want then index
-      else
-        script_fail line "PASC-E2202"
+      if field_type_matches ~element ftyp then index
+      else if is_declared_subrange ftyp then index
+      else if is_known_builtin_field_type ftyp then
+        script_fail ~start_p ~end_p "PASC-E2202"
           (Printf.sprintf
              "field %s.%s has type %s, but %s reads a %s field" record field
              ftyp accepts want)
+      else
+        (* Unknown / forward-ref field type — Typing owns E2503/E2504. *)
+        index
 
 (** Resolve [plutus v1|v2|v3] to the AST target, located at the header. *)
-let plutus_version_of ~(line : int) ~(word : string) : Ast.target_version =
+let plutus_version_of ~start_p ~end_p ~(word : string) : Ast.target_version =
   match canon word with
   | "v1" -> Ast.Cardano_uplc_v1
   | "v2" -> Ast.Cardano_uplc_v2
   | "v3" -> Ast.Cardano_uplc_v3
   | other ->
-      script_fail line "PASC-E2301"
+      script_fail ~start_p ~end_p "PASC-E2301"
         (Printf.sprintf "unknown Plutus version %S (expected v1, v2, or v3)"
            other)
 
@@ -248,7 +318,11 @@ module Ledger = Cabol_common.Ledger_v3
 (** The narrowing surface of the program being parsed, set by
     [apply_headers] once the params line is known and consulted by
     [finish_program] to run the resolver. *)
-type narrow_surface = { nv_ctx : string; nv_line : int }
+type narrow_surface = {
+  nv_ctx : string;
+  nv_start_p : Lexing.position;
+  nv_end_p : Lexing.position;
+}
 
 let current_narrow_surface : narrow_surface option ref = ref None
 let narrow_script_count = ref 0
@@ -256,8 +330,6 @@ let narrow_redeemer_count = ref 0
 let narrow_purpose : Cabol_kernel.Script_context.purpose option ref = ref None
 let narrow_redeemer_binding : Ast.script_redeemer ref = ref Ast.Redeemer_ignored
 
-let narrow_fail (line : int) (code : string) (msg : string) : 'a =
-  failwith (Printf.sprintf "PasCard parse: %s: line %d: %s" code line msg)
 
 (** PasCard's spelling of an element type mapped onto the ledger's name for
     it. This table is spelling, not shape: what the element {e is} comes
@@ -310,12 +382,12 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
          (fun f -> script_ctx ^ "." ^ f.Ledger.name)
          Ledger.script_context.Ledger.fields)
   in
-  let shadow_check ~(line : int) (env : (string * narrow_binding) list)
+  let shadow_check ~start_p ~end_p (env : (string * narrow_binding) list)
       (names : string list) : unit =
     List.iter
       (fun name ->
         if List.mem_assoc name env then
-          narrow_fail line "PASC-E2315"
+          narrow_fail ~start_p ~end_p "PASC-E2315"
             (Printf.sprintf
                "%S is already in scope (opened by an enclosing narrowing); \
                 shadowing is reported, not silently rebound — rename the \
@@ -323,12 +395,12 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                name))
       names
   in
-  let lookup ~(line : int) (env : (string * narrow_binding) list)
+  let lookup ~start_p ~end_p (env : (string * narrow_binding) list)
       (name : string) : narrow_binding =
     match List.assoc_opt name env with
     | Some binding -> binding
     | None ->
-        narrow_fail line "PASC-E2308"
+        narrow_fail ~start_p ~end_p "PASC-E2308"
           (Printf.sprintf
              "unresolved name %S — an unresolved name is an error, never a \
               literal; names come from the enclosing narrowings \
@@ -337,18 +409,48 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
   in
   (* Resolve one require operand against the scope; [want] is the element
      shape the require site reads. *)
-  let resolve_operand ~(line : int) (env : (string * narrow_binding) list)
+  let resolve_operand ~start_p ~end_p (env : (string * narrow_binding) list)
       ~(want : [ `Bytes | `Int ]) ~(accepts : string) (name : string)
       : Ast.cardano_predicate =
-    match lookup ~line env name with
+    match lookup ~start_p ~end_p env name with
     | NB_field (record, fname, index, element, reads) ->
         incr reads;
         if narrow_element_is_bytes element = (want = `Bytes) then
+          (* Additive located twin: [record] is the narrowing [as] claim,
+             never inferred from field+index. Span covers the operand site. *)
+          let filename =
+            if String.trim start_p.Lexing.pos_fname = "" then "<input>"
+            else start_p.Lexing.pos_fname
+          in
+          let col p = p.Lexing.pos_cnum - p.Lexing.pos_bol + 1 in
+          let line = start_p.Lexing.pos_lnum in
+          let col_start = col start_p in
+          let col_end = max (col_start + 1) (col end_p) in
           (match want with
-           | `Bytes -> Ast.Cardano_signed_by_datum (fname, index)
-           | `Int -> Ast.Cardano_validity_datum (fname, index))
+           | `Bytes ->
+               Ast.Cardano_signed_by_datum_record
+                 {
+                   field = fname;
+                   index;
+                   record;
+                   filename;
+                   line;
+                   col_start;
+                   col_end;
+                 }
+           | `Int ->
+               Ast.Cardano_validity_datum_record
+                 {
+                   field = fname;
+                   index;
+                   record;
+                   filename;
+                   line;
+                   col_start;
+                   col_end;
+                 })
         else
-          narrow_fail line "PASC-E2308"
+          narrow_fail ~start_p ~end_p "PASC-E2308"
             (Printf.sprintf "field %s.%s is a %s, but %s reads a %s field"
                record fname (Ledger.element_name element) accepts
                (narrow_element_spelling want))
@@ -358,7 +460,7 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
            | `Bytes -> Ast.Cardano_signed_by_redeemer
            | `Int -> Ast.Cardano_validity_redeemer)
         else
-          narrow_fail line "PASC-E2308"
+          narrow_fail ~start_p ~end_p "PASC-E2308"
             (Printf.sprintf
                "%s reads a %s redeemer, but ctx.redeemer was narrowed as %s \
                 ('with %s.redeemer as %s do')"
@@ -366,19 +468,19 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                (Ledger.element_name element) script_ctx
                (Ledger.element_name element))
     | NB_maybe_datum ->
-        narrow_fail line "PASC-E2308"
+        narrow_fail ~start_p ~end_p "PASC-E2308"
           (Printf.sprintf
              "%S is the optional datum itself — narrow it to a record before \
               reading fields: 'with datum as <Record> do'"
              name)
     | NB_unreadable ty ->
-        narrow_fail line "PASC-E2308"
+        narrow_fail ~start_p ~end_p "PASC-E2308"
           (Printf.sprintf
              "no require leg reads a %s; readable operands are fields of the \
               narrowed datum and a narrowed redeemer"
              ty)
     | NB_context ->
-        narrow_fail line "PASC-E2308"
+        narrow_fail ~start_p ~end_p "PASC-E2308"
           (Printf.sprintf
              "the script argument %S is a root for paths (%s), not an \
               operand itself"
@@ -387,13 +489,26 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
   (* Open one narrowing: validate subject and claim against the ledger
      vocabulary and the declared types, and return the names it opens plus
      an exit check to run once the body has resolved. *)
+  let line_pos (line : int) : Lexing.position =
+    { Lexing.pos_fname = ""; pos_lnum = line; pos_bol = 0; pos_cnum = 0 }
+  in
+  let normalize_subject (subject : Ast.narrow_subject) : Ast.narrow_subject =
+    match subject with
+    | Ast.Narrow_path { root; selector; line } ->
+        Ast.Narrow_path_located
+          { root; selector; start_p = line_pos line; end_p = line_pos line }
+    | Ast.Narrow_name { name; line } ->
+        Ast.Narrow_name_located
+          { name; start_p = line_pos line; end_p = line_pos line }
+    | other -> other
+  in
   let open_narrowing (env : (string * narrow_binding) list)
       (subject : Ast.narrow_subject) (claim : Ast.narrow_claim) :
       (string * narrow_binding) list * (unit -> unit) =
-    match subject with
-    | Ast.Narrow_path { root; selector; line } ->
+    match normalize_subject subject with
+    | Ast.Narrow_path_located { root; selector; start_p; end_p } ->
         if not (String.equal root script_ctx) then
-          narrow_fail line "PASC-E2314"
+          narrow_fail ~start_p ~end_p "PASC-E2314"
             (Printf.sprintf
                "%S is not the script argument (bound as %S by the params \
                 line)"
@@ -420,7 +535,7 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                 | Some v, Some p ->
                     incr narrow_script_count;
                     if !narrow_script_count > 1 then
-                      narrow_fail line "PASC-E2317"
+                      narrow_fail ~start_p ~end_p "PASC-E2317"
                         (Printf.sprintf
                            "%s.script is narrowed exactly once — the \
                             narrowing states the purpose, and a program has \
@@ -439,14 +554,14 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                                   (Ledger.string_of_ty f.Ledger.ty) ))
                         v.Ledger.variant_fields
                     in
-                    shadow_check ~line env (List.map fst opened);
+                    shadow_check ~start_p ~end_p env (List.map fst opened);
                     (opened, fun () -> ())
                 | _ ->
-                    narrow_fail line "PASC-E2314"
+                    narrow_fail ~start_p ~end_p "PASC-E2314"
                       (Printf.sprintf "%S is not a ScriptInfo variant (%s)"
                          variant variants)))
            | Some { Ledger. ty = Sum "ScriptInfo"; _ }, Claim_name name ->
-               narrow_fail line "PASC-E2314"
+               narrow_fail ~start_p ~end_p "PASC-E2314"
                  (Printf.sprintf
                     "%s.script narrows to a ScriptInfo variant (%s); %S is \
                      neither — a record name narrows the datum a Spending \
@@ -455,7 +570,7 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
            | Some { Ledger. ty = Element Data; _ }, Claim_name word -> (
                match narrow_element_of_word word with
                | None ->
-                   narrow_fail line "PASC-E2314"
+                   narrow_fail ~start_p ~end_p "PASC-E2314"
                      (Printf.sprintf
                         "unknown element %S (PubKeyHash | PosixTime | Bytes | \
                          Integer)"
@@ -463,7 +578,7 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                | Some element ->
                    incr narrow_redeemer_count;
                    if !narrow_redeemer_count > 1 then
-                     narrow_fail line "PASC-E2317"
+                     narrow_fail ~start_p ~end_p "PASC-E2317"
                        (Printf.sprintf
                           "%s.redeemer is narrowed at most once — the \
                            redeemer is one value"
@@ -475,31 +590,31 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                            (if narrow_element_is_bytes element then
                               Ast.Redelem_bytes
                             else Ast.Redelem_int) };
-                   shadow_check ~line env [ "redeemer" ];
+                   shadow_check ~start_p ~end_p env [ "redeemer" ];
                    ([ ("redeemer", NB_redeemer element) ], fun () -> ()))
            | Some { Ledger. ty = Element Data; _ }, Claim_variant variant ->
-               narrow_fail line "PASC-E2314"
+               narrow_fail ~start_p ~end_p "PASC-E2314"
                  (Printf.sprintf
                     "%S is a ScriptInfo variant; %s.%s carries an element, \
                      not a sum — narrow it as one ('as PubKeyHash')"
                     variant script_ctx selector)
            | Some _, _ ->
-               narrow_fail line "PASC-E2314"
+               narrow_fail ~start_p ~end_p "PASC-E2314"
                  (Printf.sprintf
                     "%s.%s is not a sum — it is reached by the require paths \
                       (%s.tx.SignedBy(…) / %s.tx.Validity.StartsAtOrAfter(…)), \
                       not narrowed"
                     script_ctx selector script_ctx script_ctx)
            | None, _ ->
-               narrow_fail line "PASC-E2314"
+               narrow_fail ~start_p ~end_p "PASC-E2314"
                  (Printf.sprintf
                     "%S is not a projection of the script argument \
                      (projections: %s)"
                     selector script_projections))
-    | Ast.Narrow_name { name; line } -> (
+    | Ast.Narrow_name_located { name; start_p; end_p } -> (
         match claim with
         | Claim_variant variant ->
-            narrow_fail line "PASC-E2314"
+            narrow_fail ~start_p ~end_p "PASC-E2314"
               (Printf.sprintf
                  "%S is a ScriptInfo variant; %S is a name an enclosing \
                   narrowing opened — narrow it to a record ('as <Record>')"
@@ -523,11 +638,11 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                       | None -> (fname, NB_unreadable ftyp))
                     fields
                 in
-                shadow_check ~line env (List.map fst opened);
+                shadow_check ~start_p ~end_p env (List.map fst opened);
                 ( opened,
                   fun () ->
                     if !reads = 0 then
-                      narrow_fail line "PASC-E2316"
+                      narrow_fail ~start_p ~end_p "PASC-E2316"
                         (Printf.sprintf
                            "the narrowing of %s as %s reads nothing — a datum \
                             narrowing that reads no field cannot reject a \
@@ -535,35 +650,47 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
                             least one field in the body"
                            name record_name) )
             | Some _, Some _ ->
-                narrow_fail line "PASC-E2314"
+                narrow_fail ~start_p ~end_p "PASC-E2314"
                   (Printf.sprintf
                      "%S is not optional — narrowing applies to the spending \
                       datum opened by 'with %s.script as Spending do'"
                      name script_ctx)
             | Some _, None | None, Some _ | None, None ->
                 if declared = None then
-                  narrow_fail line "PASC-E2314"
+                  narrow_fail ~start_p ~end_p "PASC-E2314"
                     (Printf.sprintf
                        "%S is not a declared record type (expected 'type %s \
                         record field:Type …')"
                        record_name record_name)
                 else
-                  narrow_fail line "PASC-E2314"
+                  narrow_fail ~start_p ~end_p "PASC-E2314"
                     (Printf.sprintf
                        "with narrows a name an enclosing narrowing opened; %S \
                         is not in scope"
                        name)))
+    | Ast.Narrow_path _ | Ast.Narrow_name _ ->
+        assert false (* normalize_subject eliminates line forms *)
   in
   let rec go_expr (env : (string * narrow_binding) list) (e : Ast.expr) :
       Ast.expr =
     match e with
     | Ast.Cardano (Ast.Cardano_signed_by_name (name, line)) ->
+        let start_p = line_pos line and end_p = line_pos line in
         Ast.Cardano
-          (resolve_operand ~line env ~want:`Bytes
+          (resolve_operand ~start_p ~end_p env ~want:`Bytes
+             ~accepts:"ctx.tx.SignedBy" name)
+    | Ast.Cardano (Ast.Cardano_signed_by_name_located { name; start_p; end_p }) ->
+        Ast.Cardano
+          (resolve_operand ~start_p ~end_p env ~want:`Bytes
              ~accepts:"ctx.tx.SignedBy" name)
     | Ast.Cardano (Ast.Cardano_validity_name (name, line)) ->
+        let start_p = line_pos line and end_p = line_pos line in
         Ast.Cardano
-          (resolve_operand ~line env ~want:`Int
+          (resolve_operand ~start_p ~end_p env ~want:`Int
+             ~accepts:"ctx.tx.Validity.StartsAtOrAfter" name)
+    | Ast.Cardano (Ast.Cardano_validity_name_located { name; start_p; end_p }) ->
+        Ast.Cardano
+          (resolve_operand ~start_p ~end_p env ~want:`Int
              ~accepts:"ctx.tx.Validity.StartsAtOrAfter" name)
     | Ast.Not inner -> Ast.Not (go_expr env inner)
     | Ast.Eq (a, b) -> Ast.Eq (go_expr env a, go_expr env b)
@@ -581,12 +708,22 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
       =
     match s with
     | Ast.Require_cardano (Ast.Cardano_signed_by_name (name, line)) ->
+        let start_p = line_pos line and end_p = line_pos line in
         Ast.Require_cardano
-          (resolve_operand ~line env ~want:`Bytes
+          (resolve_operand ~start_p ~end_p env ~want:`Bytes
+             ~accepts:"ctx.tx.SignedBy" name)
+    | Ast.Require_cardano (Ast.Cardano_signed_by_name_located { name; start_p; end_p }) ->
+        Ast.Require_cardano
+          (resolve_operand ~start_p ~end_p env ~want:`Bytes
              ~accepts:"ctx.tx.SignedBy" name)
     | Ast.Require_cardano (Ast.Cardano_validity_name (name, line)) ->
+        let start_p = line_pos line and end_p = line_pos line in
         Ast.Require_cardano
-          (resolve_operand ~line env ~want:`Int
+          (resolve_operand ~start_p ~end_p env ~want:`Int
+             ~accepts:"ctx.tx.Validity.StartsAtOrAfter" name)
+    | Ast.Require_cardano (Ast.Cardano_validity_name_located { name; start_p; end_p }) ->
+        Ast.Require_cardano
+          (resolve_operand ~start_p ~end_p env ~want:`Int
              ~accepts:"ctx.tx.Validity.StartsAtOrAfter" name)
     | Ast.Narrow { nw_subject; nw_claim; nw_body } ->
         let opened, exit_check = open_narrowing env nw_subject nw_claim in
@@ -634,7 +771,7 @@ type header_prep =
   * Ast.target_version option
   * redeemer_tag option
   * Ast.script_argument option
-  * schema_decl option
+  * (schema_decl * Lexing.position * Lexing.position) option
   * type_decl list
   * (string * int) list
 
@@ -642,10 +779,14 @@ let apply_headers (hs : hdr list) : header_prep =
   (* No [params] line at all defaults to a single [ctx] parameter, matching
      the pre-typed-params behavior. *)
   let params = ref [ Bare_param "ctx" ] in
-  let params_line = ref 0 in
+  let params_start_p = ref Lexing.dummy_pos in
+  let params_end_p = ref Lexing.dummy_pos in
   let purpose = ref None in
   let target = ref None in
-  let redeemer_decl : (redeemer_decl * int) option ref = ref None in
+  let redeemer_decl :
+      (redeemer_decl * Lexing.position * Lexing.position) option ref =
+    ref None
+  in
   let schema = ref None in
   let types = ref [] in
   let bounds = ref [] in
@@ -665,40 +806,42 @@ let apply_headers (hs : hdr list) : header_prep =
   script_redeemer_used := false;
   List.iter
     (function
-      | HParams (specs, line) ->
-          if !params_seen then failwith "PasCard parse: duplicate params line";
+      | HParams (specs, start_p, end_p) ->
+          if !params_seen then
+            script_fail ~start_p ~end_p "PC-PARSE" "duplicate params line";
           params_seen := true;
-          params_line := line;
+          params_start_p := start_p;
+          params_end_p := end_p;
           params := (if specs = [] then [ Bare_param "ctx" ] else specs)
-      | HPurpose p ->
+      | HPurpose (p, start_p, end_p) ->
           if !purpose_seen then
-            failwith "PasCard parse: duplicate purpose line";
+            script_fail ~start_p ~end_p "PC-PARSE" "duplicate purpose line";
           purpose_seen := true;
           purpose := Some p
-      | HPlutus (v, _line) ->
+      | HPlutus (v, start_p, end_p) ->
           if !plutus_seen then
-            failwith "PasCard parse: duplicate plutus line";
+            script_fail ~start_p ~end_p "PC-PARSE" "duplicate plutus line";
           plutus_seen := true;
+          Parse_type_meta.set_plutus_loc ~start_p ~end_p;
           target := Some v
-      | HRedeemer (r, _line) ->
+      | HRedeemer (r, start_p, end_p) ->
           if !redeemer_seen then
-            failwith "PasCard parse: duplicate redeemer line";
+            script_fail ~start_p ~end_p "PC-PARSE" "duplicate redeemer line";
           redeemer_seen := true;
-          redeemer_decl := Some (r, _line)
-      | HSchema s ->
+          redeemer_decl := Some (r, start_p, end_p)
+      | HSchema (s, start_p, end_p) ->
           if !schema_seen then
-            failwith "PasCard parse: duplicate schema line";
+            script_fail ~start_p ~end_p "PC-PARSE" "duplicate schema line";
           schema_seen := true;
-          schema := Some s
+          schema := Some (s, start_p, end_p)
       | HType t -> types := t :: !types
-      | HBound (name, max_len) ->
+      | HBound (name, max_len, start_p, end_p) ->
           if List.exists (fun (n, _) -> String.equal n name) !bounds then
-            failwith
-              (Printf.sprintf "PasCard parse: duplicate bound %S" name);
+            script_fail ~start_p ~end_p "PC-PARSE"
+              (Printf.sprintf "duplicate bound %S" name);
           if max_len < 0 then
-            failwith
-              (Printf.sprintf "PasCard parse: bound %S max_len must be ≥ 0"
-                 name);
+            script_fail ~start_p ~end_p "PC-PARSE"
+              (Printf.sprintf "bound %S max_len must be ≥ 0" name);
           bounds := (name, max_len) :: !bounds)
     hs;
   let ordered_types = List.rev !types in
@@ -714,25 +857,21 @@ let apply_headers (hs : hdr list) : header_prep =
    with
   | [] -> ()
   | (_ : string * string) :: _ :: _ ->
-      failwith
-        (Printf.sprintf
-           "PasCard parse: PASC-E2204: line %d: at most one typed datum \
-            parameter is allowed per params line"
-           !params_line)
+      script_fail ~start_p:!params_start_p ~end_p:!params_end_p "PASC-E2204"
+        "at most one typed datum parameter is allowed per params line"
   | (name, typ) :: _ -> (
       let is_wanted_record = function
         | Record { name = rname; _ } -> String.equal rname typ
-        | Enum _ | Variant _ -> false
+        | Enum _ | Variant _ | Subrange _ -> false
       in
       match List.find_opt is_wanted_record ordered_types with
       | Some (Record { name = rname; fields = rfields }) ->
           current_datum := Some (name, rname, rfields)
       | Some _ | None ->
-          failwith
+          script_fail ~start_p:!params_start_p ~end_p:!params_end_p "PASC-E2203"
             (Printf.sprintf
-               "PasCard parse: PASC-E2203: line %d: params %s: %S is not a \
-                declared record type (expected 'type %s record field:Type …')"
-               !params_line name typ typ)));
+               "params %s: %S is not a declared record type (expected 'type %s                 record field:Type …')"
+               name typ typ)));
   (* Script-argument record surface. The params line is exactly one
      [Name: ScriptContext (of <Record>)?] binding; the redeemer line states
      bind-or-ignore; the datum may be named only under a spending purpose
@@ -751,8 +890,8 @@ let apply_headers (hs : hdr list) : header_prep =
         (* Bind-or-ignore redeemer lines exist only inside the record
            surface; elsewhere they would be markers with nothing to mark. *)
         match !redeemer_decl with
-        | Some ((R_ignore | R_bound _), line) ->
-            script_fail line "PASC-E2305"
+        | Some ((R_ignore | R_bound _), start_p, end_p) ->
+            script_fail ~start_p ~end_p "PASC-E2305"
               "binding or ignoring the redeemer belongs to the \
                script-argument record surface; declare 'params <Name>: \
                ScriptContext (of <Record>)?' first, or use the legacy \
@@ -760,12 +899,12 @@ let apply_headers (hs : hdr list) : header_prep =
         | _ -> None)
     | sp :: extra ->
         if extra <> [] then
-          script_fail !params_line "PASC-E2311"
+          script_fail ~start_p:!params_start_p ~end_p:!params_end_p "PASC-E2311"
             "the script-argument record surface binds exactly one \
              ScriptContext parameter per params line"
         else if List.length !params > 1 then
           (* the binding plus anything else — bare params or a typed datum *)
-          script_fail sp.sp_line "PASC-E2311"
+          script_fail ~start_p:sp.sp_start_p ~end_p:sp.sp_end_p "PASC-E2311"
             (Printf.sprintf
                "the record surface params line is exactly '%s: %s%s'"
                sp.sp_name sp.sp_typ
@@ -773,7 +912,7 @@ let apply_headers (hs : hdr list) : header_prep =
                 | Some r -> " of " ^ r
                 | None -> ""))
         else if not (is_script_context_type sp.sp_typ) then
-          script_fail sp.sp_line "PASC-E2311"
+          script_fail ~start_p:sp.sp_start_p ~end_p:sp.sp_end_p "PASC-E2311"
             (Printf.sprintf
                "'of' names the ScriptContext datum record; %S is not the \
                 script-argument type"
@@ -793,7 +932,7 @@ let apply_headers (hs : hdr list) : header_prep =
                 with
                 | Some fields -> Some (fields, record_name)
                 | None ->
-                    script_fail sp.sp_line "PASC-E2310"
+                    script_fail ~start_p:sp.sp_start_p ~end_p:sp.sp_end_p "PASC-E2310"
                       (Printf.sprintf
                          "params %s: %S is not a declared record type \
                           (expected 'type %s record field:Type …')"
@@ -801,7 +940,7 @@ let apply_headers (hs : hdr list) : header_prep =
           in
           (match (!purpose, sp.sp_datum_record) with
            | Some p, Some _ when p <> Cabol_kernel.Script_context.Spending ->
-               script_fail sp.sp_line "PASC-E2303"
+               script_fail ~start_p:sp.sp_start_p ~end_p:sp.sp_end_p "PASC-E2303"
                  (Printf.sprintf
                     "params %s names a spending datum ('of %s'), but the \
                      declared purpose is %s; only a spending script has a \
@@ -810,8 +949,10 @@ let apply_headers (hs : hdr list) : header_prep =
                     (Option.value sp.sp_datum_record ~default:"?")
                     (Cabol_kernel.Script_context.purpose_to_string p))
            | _ -> ());
-          let redeemer_line =
-            match !redeemer_decl with Some (_, line) -> line | None -> 0
+          let redeemer_start_p, redeemer_end_p =
+            match !redeemer_decl with
+            | Some (_, sp, ep) -> (sp, ep)
+            | None -> (sp.sp_start_p, sp.sp_end_p)
           in
           (* m8: the narrowing surface is the params line with none of the
              three m7 declarations — no [of <Record>], no purpose line, no
@@ -827,38 +968,38 @@ let apply_headers (hs : hdr list) : header_prep =
             | None ->
                 if is_narrow then Ast.Redeemer_ignored
                 else
-                  script_fail !params_line "PASC-E2305"
+                  script_fail ~start_p:!params_start_p ~end_p:!params_end_p "PASC-E2305"
                     (Printf.sprintf
                        "the record surface states the redeemer: bind it \
                         ('redeemer <name>: bytes|int') or explicitly ignore it \
                         ('redeemer _') — the params line binding %s says \
                         nothing about it"
                        sp.sp_name)
-            | Some (R_ignore, line)
+            | Some (R_ignore, start_p, end_p)
               when !purpose = None && sp.sp_datum_record = None ->
                 (* the removed marker on an otherwise-narrowing source:
                    keeping it would preserve the arity fiction this surface
                    removes *)
-                script_fail line "PASC-E2318"
+                script_fail ~start_p ~end_p "PASC-E2318"
                   (Printf.sprintf
                      "the ignore marker is gone: with one argument there is \
                       nothing to leave unbound — reach the redeemer by \
                       narrowing ('with %s.redeemer as PubKeyHash do') or drop \
                       the line"
                      sp.sp_name)
-            | Some (R_legacy_tag _, line) ->
-                script_fail line "PASC-E2305"
+            | Some (R_legacy_tag _, start_p, end_p) ->
+                script_fail ~start_p ~end_p "PASC-E2305"
                   "legacy redeemer tags are host fixture metadata; the \
                    record surface binds ('redeemer <name>: bytes|int') or \
                    ignores ('redeemer _')"
-            | Some (R_ignore, _) -> Ast.Redeemer_ignored
-            | Some (R_bound (name, elem_word), line) -> (
+            | Some (R_ignore, _, _) -> Ast.Redeemer_ignored
+            | Some (R_bound (name, elem_word), start_p, end_p) -> (
                 let element =
                   match canon elem_word with
                   | "bytes" -> Ast.Redelem_bytes
                   | "int" -> Ast.Redelem_int
                   | other ->
-                      script_fail line "PASC-E2305"
+                      script_fail ~start_p ~end_p "PASC-E2305"
                         (Printf.sprintf
                            "redeemer %s: unknown element %S (expected bytes \
                             or int)"
@@ -866,7 +1007,7 @@ let apply_headers (hs : hdr list) : header_prep =
                 in
                 match !purpose with
                 | None ->
-                    script_fail line "PASC-E2304"
+                    script_fail ~start_p ~end_p "PASC-E2304"
                       (Printf.sprintf
                          "binding the redeemer requires a declared purpose \
                           ('purpose spending | minting | …'): the redeemer \
@@ -877,7 +1018,7 @@ let apply_headers (hs : hdr list) : header_prep =
                     match purpose' with
                     | Cabol_kernel.Script_context.Rewarding
                     | Certifying | Voting | Proposing ->
-                        script_fail line "PASC-E2312"
+                        script_fail ~start_p ~end_p "PASC-E2312"
                           (Printf.sprintf
                              "purpose %s with a redeemer binding: the \
                               residual purpose gate covers spending and \
@@ -888,7 +1029,7 @@ let apply_headers (hs : hdr list) : header_prep =
                         Ast.Redeemer_bound { name; element }))
           in
           if !target = None then
-            script_fail sp.sp_line "PASC-E2302"
+            script_fail ~start_p:sp.sp_start_p ~end_p:sp.sp_end_p "PASC-E2302"
               (Printf.sprintf
                  "the script-argument record surface requires a declared \
                   target: add a 'plutus v1|v2|v3' line before the params \
@@ -900,12 +1041,19 @@ let apply_headers (hs : hdr list) : header_prep =
                [finish_program], where the scope of every opened name is
                known. *)
             current_narrow_surface :=
-              Some { nv_ctx = sp.sp_name; nv_line = sp.sp_line }
+              Some
+                {
+                  nv_ctx = sp.sp_name;
+                  nv_start_p = sp.sp_start_p;
+                  nv_end_p = sp.sp_end_p;
+                }
           else
             current_script_record :=
               Some
-                { sr_ctx_name = sp.sp_name;
-                  sr_ctx_line = sp.sp_line;
+                {
+                  sr_ctx_name = sp.sp_name;
+                  sr_ctx_start_p = sp.sp_start_p;
+                  sr_ctx_end_p = sp.sp_end_p;
                   sr_datum_fields = datum_fields;
                   sr_redeemer_name =
                     (match redeemer with
@@ -915,7 +1063,8 @@ let apply_headers (hs : hdr list) : header_prep =
                     (match redeemer with
                      | Ast.Redeemer_bound { element; _ } -> Some element
                      | Ast.Redeemer_ignored -> None);
-                  sr_redeemer_line = redeemer_line;
+                  sr_redeemer_start_p = redeemer_start_p;
+                  sr_redeemer_end_p = redeemer_end_p;
                 };
           Some { Ast.context_name = sp.sp_name; redeemer; narrowed = is_narrow }
   in
@@ -934,7 +1083,7 @@ let apply_headers (hs : hdr list) : header_prep =
   in
   let legacy_redeemer_tag =
     match (!redeemer_decl, !current_script_record) with
-    | Some (R_legacy_tag t, _), None -> Some t
+    | Some (R_legacy_tag t, _, _), None -> Some t
     | _ -> None
   in
   ( bare_params,
@@ -955,7 +1104,7 @@ let check_script_usage () : unit =
   | None -> ()
   | Some sr ->
       if not !script_ctx_used then
-        script_fail sr.sr_ctx_line "PASC-E2306"
+        script_fail ~start_p:sr.sr_ctx_start_p ~end_p:sr.sr_ctx_end_p "PASC-E2306"
           (Printf.sprintf
              "context parameter %S is declared but never read: require \
               %s.Tx.SignedBy(…) / %s.Validity.StartsAtOrAfter(…) names it, \
@@ -964,7 +1113,7 @@ let check_script_usage () : unit =
       else (
         match sr.sr_redeemer_name with
         | Some rname when not !script_redeemer_used ->
-            script_fail sr.sr_redeemer_line "PASC-E2307"
+            script_fail ~start_p:sr.sr_redeemer_start_p ~end_p:sr.sr_redeemer_end_p "PASC-E2307"
               (Printf.sprintf
                  "redeemer %S is bound but never read; read it in a require, \
                   or declare the explicit ignore: redeemer _"
@@ -990,22 +1139,24 @@ let known_type types typ =
   List.exists (String.equal typ) builtins
   || List.exists
        (function
-         | Enum { name; _ } | Variant { name; _ } | Record { name; _ } ->
+         | Enum { name; _ } | Variant { name; _ } | Record { name; _ }
+         | Subrange { name; _ } ->
              String.equal name typ)
        types
 
-let validate_canonical_component ~(path : string) ~(expected : string)
-    (actual : string) : unit =
+let validate_canonical_component ~start_p ~end_p ~(path : string)
+    ~(expected : string) (actual : string) : unit =
   if not (String.equal (String.lowercase_ascii actual) expected) then
-    failwith
-      (Printf.sprintf
-         "PasCard parse: canonical path %s expects component %S, got %S" path
-         expected actual)
+    Parse_diag.raise_at ~code:"PC-PARSE"
+      ~message:
+        (Printf.sprintf "canonical path %s expects component %S, got %S" path
+           expected actual)
+      ~start_p ~end_p ()
 
 (** Shared path validation for [require ctx.tx.SignedBy(name)] and the
     expression form [ctx.tx.SignedBy(name)]. Same diagnostics; the caller
     wraps the predicate as [Require_cardano] or [Cardano]. *)
-let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
+let ident_operand_cardano ~start_p ~end_p ~(context : string) ~(owner : string)
     ~(method_name : string) ~(operand : string) : cardano_predicate =
   let canonical =
     (String.lowercase_ascii owner, String.lowercase_ascii method_name)
@@ -1013,20 +1164,20 @@ let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
   match (!current_narrow_surface, !current_script_record, canonical) with
   | Some ns, _, ("tx", "signedby") ->
       if not (String.equal context ns.nv_ctx) then
-        script_fail line "PASC-E2308"
+        script_fail ~start_p ~end_p "PASC-E2308"
           (Printf.sprintf
              "%S is not the script argument (bound as %S by the params line)"
              context ns.nv_ctx)
-      else Cardano_signed_by_name (operand, line)
+      else Cardano_signed_by_name_located { name = operand; start_p; end_p }
   | Some ns, _, ("validity", "startsatorafter") ->
-      script_fail line "PASC-E2308"
+      script_fail ~start_p ~end_p "PASC-E2308"
         (Printf.sprintf
            "write the path to the validity interval: \
             %s.tx.Validity.StartsAtOrAfter(%s) — Validity lives inside \
             %s.tx, and a leg must not hide the path to what it reads"
            ns.nv_ctx operand ns.nv_ctx)
   | Some ns, _, _ ->
-      script_fail line "PASC-E2308"
+      script_fail ~start_p ~end_p "PASC-E2308"
         (Printf.sprintf
            "unknown require path %s.%s(%s) on the narrowing surface \
             (forms: %s.tx.SignedBy(<name>) | \
@@ -1036,29 +1187,29 @@ let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
   | None, _, _ -> (
       match (!current_script_record, canonical) with
       | None, ("tx", "signedby") ->
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
+          validate_canonical_component ~start_p ~end_p ~path:"Context.Tx.SignedBy"
             ~expected:"context" context;
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
+          validate_canonical_component ~start_p ~end_p ~path:"Context.Tx.SignedBy"
             ~expected:"tx" owner;
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
+          validate_canonical_component ~start_p ~end_p ~path:"Context.Tx.SignedBy"
             ~expected:"signedby" method_name;
           Cardano_signed_by operand
       | None, ("validity", "startsatorafter") ->
-          script_fail line "PASC-E2308"
+          script_fail ~start_p ~end_p "PASC-E2308"
             "Context.Validity.StartsAtOrAfter takes an integer literal (the \
              script-argument record surface can also read a bound redeemer: \
              'redeemer <name>: int')"
       | None, _ ->
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
+          validate_canonical_component ~start_p ~end_p ~path:"Context.Tx.SignedBy"
             ~expected:"context" context;
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
+          validate_canonical_component ~start_p ~end_p ~path:"Context.Tx.SignedBy"
             ~expected:"tx" owner;
-          validate_canonical_component ~path:"Context.Tx.SignedBy"
+          validate_canonical_component ~start_p ~end_p ~path:"Context.Tx.SignedBy"
             ~expected:"signedby" method_name;
           Cardano_signed_by operand
       | Some sr, ("tx", "signedby") ->
           if not (String.equal context sr.sr_ctx_name) then
-            script_fail line "PASC-E2308"
+            script_fail ~start_p ~end_p "PASC-E2308"
               (Printf.sprintf
                  "%S is not the context parameter (bound as %S by the params \
                   line)"
@@ -1072,13 +1223,13 @@ let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
                     script_redeemer_used := true;
                     Cardano_signed_by_redeemer
                 | _ ->
-                    script_fail line "PASC-E2308"
+                    script_fail ~start_p ~end_p "PASC-E2308"
                       (Printf.sprintf
                          "Context.Tx.SignedBy reads a bytes redeemer, but %s \
                           is bound as int ('redeemer %s: bytes')"
                          name name))
             | _ ->
-                script_fail line "PASC-E2308"
+                script_fail ~start_p ~end_p "PASC-E2308"
                   (Printf.sprintf
                      "operand %S is not the redeemer binding%s; literal \
                       signers are not part of the record surface — read the \
@@ -1091,7 +1242,7 @@ let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
                      sr.sr_ctx_name))
       | Some sr, ("validity", "startsatorafter") ->
           if not (String.equal context sr.sr_ctx_name) then
-            script_fail line "PASC-E2308"
+            script_fail ~start_p ~end_p "PASC-E2308"
               (Printf.sprintf
                  "%S is not the context parameter (bound as %S by the params \
                   line)"
@@ -1105,14 +1256,14 @@ let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
                     script_redeemer_used := true;
                     Cardano_validity_redeemer
                 | _ ->
-                    script_fail line "PASC-E2308"
+                    script_fail ~start_p ~end_p "PASC-E2308"
                       (Printf.sprintf
                          "Context.Validity.StartsAtOrAfter reads an int \
                           redeemer, but %s is bound as bytes ('redeemer %s: \
                           int')"
                          name name))
             | _ ->
-                script_fail line "PASC-E2308"
+                script_fail ~start_p ~end_p "PASC-E2308"
                   (Printf.sprintf
                      "operand %S is not the redeemer binding%s; the validity \
                       bound is a datum read (%s.Datum.<field>) or an int \
@@ -1123,7 +1274,7 @@ let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
                       | None -> " (no redeemer is bound)")
                      sr.sr_ctx_name))
       | Some _, _ ->
-          script_fail line "PASC-E2308"
+          script_fail ~start_p ~end_p "PASC-E2308"
             (Printf.sprintf
                "unknown require path %s.%s(%s) in the script-argument record \
                 surface (forms: <Name>.Tx.SignedBy(<redeemer> | \
@@ -1131,28 +1282,24 @@ let ident_operand_cardano ~(line : int) ~(context : string) ~(owner : string)
                 <redeemer> | <Name>.Datum.<field>))"
                owner method_name operand))
 
-(** Types from the current program header (set in [program] production).
-    Used for Constr-style [when Tag] exhaustiveness on enum/variant. *)
-let current_types : type_decl list ref = ref []
-
 (** Static bounds from [bound name max] headers (PASC-4); used by
     [require-len] / [list]. *)
 let current_bounds : (string * int) list ref = ref []
 
 (** Expand [list name v1 v2 …] into binds + optional BOUND_EXCEEDED require.
     Injects [name_len] and [present] (count of non-zero weights) for threshold. *)
-let list_body_items ~(name : string) (vals : int list) : body_item list =
+let list_body_items ~start_p ~end_p ~(name : string) (vals : int list) : body_item list =
   let len = List.length vals in
   let present =
     List.fold_left (fun acc x -> if x <> 0 then acc + 1 else acc) 0 vals
   in
   match List.assoc_opt name !current_bounds with
   | None ->
-      failwith
-        (Printf.sprintf
-           "PasCard parse: list unknown bound %S (declare with 'bound %s \
-            <max>')"
-           name name)
+      Parse_diag.raise_at ~code:"PC-PARSE"
+        ~message:
+          (Printf.sprintf
+             "list unknown bound %S (declare with 'bound %s <max>')" name name)
+        ~start_p ~end_p ()
   | Some max_len ->
       if len > max_len then
         [
@@ -1173,11 +1320,11 @@ let list_body_items ~(name : string) (vals : int list) : body_item list =
 
 let tags_of_type_decl = function
   | Enum { tags; _ } | Variant { tags; _ } -> Some tags
-  | Record _ -> None
+  | Record _ | Subrange _ -> None
 
 (** If [pat_names] are constructor tags of one declared enum/variant, require
     every constructor appears or [has_otherwise]. Numeric [when] arms skip. *)
-let check_case_exhaustiveness ~(has_otherwise : bool)
+let check_case_exhaustiveness ~start_p ~end_p ~(has_otherwise : bool)
     (arms : (expr * stmt) list) : unit =
   let pat_names =
     List.filter_map
@@ -1208,8 +1355,9 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
         in
         (match dups [] pat_names with
         | Some d ->
-            failwith
-              (Printf.sprintf "PasCard parse: duplicate when %s in case" d)
+            Parse_diag.raise_at ~code:"PC-PARSE"
+              ~message:(Printf.sprintf "duplicate when %s in case" d)
+              ~start_p ~end_p ()
         | None -> ());
         let missing =
           List.filter
@@ -1217,11 +1365,12 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
             all_tags
         in
         if missing <> [] && not has_otherwise then
-          failwith
-            (Printf.sprintf
-               "PasCard parse: case not exhaustive (missing when %s; add \
-                otherwise or cover all tags)"
-               (String.concat ", " missing))
+          Parse_diag.raise_at ~code:"PC-PARSE"
+            ~message:
+              (Printf.sprintf
+                 "case not exhaustive (missing when %s; add otherwise or cover                   all tags)"
+                 (String.concat ", " missing))
+            ~start_p ~end_p ()
 
 (** Resolve a constructor [label] to its 0-based tag index in the owning
     enum/variant in [!current_types], or [None] if not a declared tag. *)
@@ -1262,14 +1411,14 @@ let resolve_tag_kind (label : string) : [ `Enum | `Variant ] * int option =
                 ((match td with
                   | Enum _ -> `Enum
                   | Variant _ -> `Variant
-                  | Record _ -> assert false),
+                  | Record _ | Subrange _ -> assert false),
                  Some index)
             | None -> go rest)
-        | Record _ -> go rest)
+        | Record _ | Subrange _ -> go rest)
   in
   go !current_types
 
-let resolve_wirth_case_pattern (pat : expr)
+let resolve_wirth_case_pattern ~start_p ~end_p (pat : expr)
     (binds : (string * expr) list) : expr =
   match pat with
   | Ast.Var label -> (
@@ -1283,10 +1432,9 @@ let resolve_wirth_case_pattern (pat : expr)
             }
       | `Enum, Some tag when binds = [] -> Ast.Int tag
       | `Enum, Some _ ->
-          failwith
-            (Printf.sprintf
-               "PasCard parse: PASC-E2106: enum constructor %S cannot bind a payload"
-               label)
+          Parse_diag.raise_at ~code:"PASC-E2106"
+              ~message:(Printf.sprintf "enum constructor %S cannot bind a payload" label)
+              ~start_p ~end_p ()
       | _, None -> pat)
   | _ -> pat
 
@@ -1303,7 +1451,7 @@ let resolve_tag_owner (label : string) : (string * int) option =
             with
             | Some owner -> Some owner
             | None -> go rest)
-        | Record _ -> go rest)
+        | Record _ | Subrange _ -> go rest)
   in
   go !current_types
 
@@ -1314,8 +1462,8 @@ let resolve_tag_owner (label : string) : (string * int) option =
     Numeric / non-label arms are left untouched (legacy host-equality).
 
     Returns the (possibly rewritten) arms list. *)
-let resolve_case_arms (arms : (expr * (string * expr) list * stmt) list) :
-    (expr * stmt) list =
+let resolve_case_arms ~start_p ~end_p
+    (arms : (expr * (string * expr) list * stmt) list) : (expr * stmt) list =
   List.map
     (fun ((pat : Ast.expr), binds, body) ->
       match pat with
@@ -1326,10 +1474,9 @@ let resolve_case_arms (arms : (expr * (string * expr) list * stmt) list) :
               (When_arm { pat_tag = tag; pat_binds; pat_label = label }, body)
           | `Enum, Some tag when binds = [] -> (Ast.Int tag, body)
           | `Enum, Some _ ->
-              failwith
-                (Printf.sprintf
-                   "PasCard parse: PASC-E2106: enum constructor %S cannot bind a payload"
-                   label)
+              Parse_diag.raise_at ~code:"PASC-E2106"
+                  ~message:(Printf.sprintf "enum constructor %S cannot bind a payload" label)
+                  ~start_p ~end_p ()
           | _, None ->
               (* Undeclared label: keep as legacy [Var] operand pattern. *)
               (pat, body))
@@ -1341,7 +1488,7 @@ let resolve_case_arms (arms : (expr * (string * expr) list * stmt) list) :
     residual [Case] node is produced (on-chain Data decode). Otherwise the
     arms stay as operand patterns and the legacy [nest_case] host-equality
     chain is used (host-int / bare-tag scrutinees). *)
-let build_case ~(scrut : expr)
+let build_case ~start_p ~end_p ~(scrut : expr)
     ~(raw_arms : (expr * (string * expr) list * stmt) list)
     ~(otherwise : stmt) : stmt =
   let has_field_binds =
@@ -1351,13 +1498,13 @@ let build_case ~(scrut : expr)
   in
   if (match scrut with Context_redeemer _ -> true | _ -> false) then
     let arms =
-      if has_field_binds then resolve_case_arms raw_arms
+      if has_field_binds then resolve_case_arms ~start_p ~end_p raw_arms
       else List.map (fun (p, _binds, b) -> (p, b)) raw_arms
     in
     Case
       { scrut; arms; default = otherwise }
   else if has_field_binds then
-    let arms = resolve_case_arms raw_arms in
+    let arms = resolve_case_arms ~start_p ~end_p raw_arms in
     Case { scrut; arms; default = otherwise }
   else
     let arms =
@@ -1365,8 +1512,8 @@ let build_case ~(scrut : expr)
     in
     nest_case scrut arms otherwise
 
-let validate_scalar_case_labels (arms : (expr * (string * expr) list * stmt) list) :
-    unit =
+let validate_scalar_case_labels ~start_p ~end_p
+    (arms : (expr * (string * expr) list * stmt) list) : unit =
   let key (e : expr) =
     match e with
     | Ast.Int n -> Some ("tag:" ^ string_of_int n)
@@ -1390,7 +1537,7 @@ let validate_scalar_case_labels (arms : (expr * (string * expr) list * stmt) lis
   in
   (match owners with
   | owner :: rest when List.exists (fun other -> not (String.equal owner other)) rest ->
-      failwith "PasCard parse: PASC-E2105: mixed enum case label owners"
+      Parse_diag.raise_at ~code:"PASC-E2105" ~message:"mixed enum case label owners" ~start_p ~end_p ()
   | _ -> ());
   let rec find seen = function
     | [] -> ()
@@ -1399,31 +1546,30 @@ let validate_scalar_case_labels (arms : (expr * (string * expr) list * stmt) lis
         | None -> find seen rest
         | Some label ->
             if List.exists (String.equal label) seen then
-              failwith
-                "PasCard parse: PASC-E2101: duplicate scalar case label"
+              Parse_diag.raise_at ~code:"PASC-E2101" ~message:"duplicate scalar case label" ~start_p ~end_p ()
             else find (label :: seen) rest)
   in
   find [] arms
 
-let validate_wirth_case_arms ~(has_otherwise : bool)
+let validate_wirth_case_arms ~start_p ~end_p ~(has_otherwise : bool)
     (arms : (expr * (string * expr) list * stmt) list) : unit =
   if arms = [] then
-    failwith "PasCard parse: PASC-E2103: case needs at least one scalar arm";
+    Parse_diag.raise_at ~code:"PASC-E2103" ~message:"case needs at least one scalar arm" ~start_p ~end_p ();
   List.iter
     (fun (pat, _, _) ->
       match pat with
       | Ast.Var label ->
           if resolve_tag_index label = None then
-            failwith
-              (Printf.sprintf "PasCard parse: PASC-E2104: undeclared case label %S"
-                 label)
+            Parse_diag.raise_at ~code:"PASC-E2104"
+                ~message:(Printf.sprintf "undeclared case label %S" label)
+                ~start_p ~end_p ()
       | _ -> ())
     arms;
-  validate_scalar_case_labels arms;
+  validate_scalar_case_labels ~start_p ~end_p arms;
   let arms_for_check = List.map (fun (p, _binds, b) -> (p, b)) arms in
-  check_case_exhaustiveness ~has_otherwise arms_for_check
+  check_case_exhaustiveness ~start_p ~end_p ~has_otherwise arms_for_check
 
-let merge_wirth_declarations (prep : header_prep)
+let merge_wirth_declarations ~start_p ~end_p (prep : header_prep)
     ((decl_types, decl_funs) : type_decl list * fun_decl list) =
   let params, purpose, target, redeemer, script_arg, schema, types, bounds =
     prep
@@ -1431,53 +1577,59 @@ let merge_wirth_declarations (prep : header_prep)
   let names =
     List.map
       (function
-        | Enum { name; _ } | Variant { name; _ } | Record { name; _ } -> name)
+        | Enum { name; _ } | Variant { name; _ } | Record { name; _ }
+        | Subrange { name; _ } ->
+            name)
       types
   in
   let new_names =
     List.map
       (function
-        | Enum { name; _ } | Variant { name; _ } | Record { name; _ } -> name)
+        | Enum { name; _ } | Variant { name; _ } | Record { name; _ }
+        | Subrange { name; _ } ->
+            name)
       decl_types
   in
-  reject_duplicate_names ~kind:"type name" (names @ new_names);
+  note_type_names (names @ new_names);
   List.iter
     (function
       | Enum { tags; _ } | Variant { tags; _ } ->
-          reject_duplicate_names ~kind:"constructor tag" tags
-      | Record _ -> ())
+          reject_duplicate_names ~start_p ~end_p ~kind:"constructor tag" tags
+      | Record _ | Subrange _ -> ())
     (types @ decl_types);
-  reject_duplicate_names ~kind:"constructor tag"
+  reject_duplicate_names ~start_p ~end_p ~kind:"constructor tag"
     (List.concat
        (List.filter_map
           (function
             | Enum { tags; _ } | Variant { tags; _ } -> Some tags
-            | Record _ -> None)
+            | Record _ | Subrange _ -> None)
           (types @ decl_types)));
   let fun_names = List.map (fun f -> f.fun_name) decl_funs in
-  reject_duplicate_names ~kind:"function name" fun_names;
+  reject_duplicate_names ~start_p ~end_p ~kind:"function name" fun_names;
   ( (params, purpose, target, redeemer, script_arg, schema, types @ decl_types, bounds),
     decl_funs )
 
-let validate_wirth_names (prep : header_prep) (funs : fun_decl list) =
+let validate_wirth_names ~start_p ~end_p (prep : header_prep) (funs : fun_decl list) =
   let params, _, _, _, _, _, types, _ = prep in
-  reject_duplicate_names ~kind:"parameter" params;
-  reject_duplicate_names ~kind:"type name"
+  reject_duplicate_names ~start_p ~end_p ~kind:"parameter" params;
+  note_type_names
     (List.map
        (function
-         | Enum { name; _ } | Variant { name; _ } | Record { name; _ } -> name)
+         | Enum { name; _ } | Variant { name; _ } | Record { name; _ }
+         | Subrange { name; _ } ->
+             name)
        types);
-  reject_duplicate_names ~kind:"constructor tag"
+  reject_duplicate_names ~start_p ~end_p ~kind:"constructor tag"
     (List.concat
        (List.filter_map
           (function
             | Enum { tags; _ } | Variant { tags; _ } -> Some tags
-            | Record _ -> None)
+            | Record _ | Subrange _ -> None)
           types));
-  reject_duplicate_names ~kind:"function name"
+  reject_duplicate_names ~start_p ~end_p ~kind:"function name"
     (List.map (fun f -> f.fun_name) funs);
   List.iter
-    (fun f -> reject_duplicate_names ~kind:"function parameter" f.fun_params)
+    (fun f -> reject_duplicate_names ~start_p ~end_p ~kind:"function parameter" f.fun_params)
     funs
 
 (** Build a [program] record from shared header prep + a body statement and
@@ -1510,7 +1662,7 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
     | Some surface ->
         let body = resolve_narrow_program ~surface ~types body in
         if !narrow_script_count = 0 then
-          narrow_fail surface.nv_line "PASC-E2317"
+          narrow_fail ~start_p:surface.nv_start_p ~end_p:surface.nv_end_p "PASC-E2317"
             (Printf.sprintf
                "%s names the script argument; narrow it exactly once — \
                 'with %s.script as Spending do' is what states the purpose"
@@ -1532,17 +1684,25 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
         in
         (body, purpose, script_arg)
   in
-  (match schema with
-   | None -> ()
-   | Some s ->
-       List.iter
-         (fun (fname, typ) ->
-           if not (known_type types typ) then
-             failwith
-               (Printf.sprintf
-                  "PasCard parse: schema field %S has unknown type %S"
-                  fname typ))
-         s.fields);
+  let schema =
+    match schema with
+    | None -> None
+    | Some (s, start_p, end_p) ->
+        List.iter
+          (fun (fname, typ) ->
+            if not (known_type types typ) then
+              (* Schema unknown types are parse-time structure (not Typing
+                 E2503 record-field unknowns). *)
+              Parse_diag.raise_at ~code:"PC-PARSE"
+                ~message:
+                  (Printf.sprintf
+                     "schema field %S has unknown type %S (declare with \
+                      'type %s enum …' or use a builtin)"
+                     fname typ typ)
+                ~start_p ~end_p ())
+          s.fields;
+        Some s
+  in
   {
     name;
     params;
@@ -1559,6 +1719,7 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
 %}
 
 %token <int> INT
+%token <string> Z_INT
 %token <string> V2_INT
 %token <string> IDENT
 %token <string> STRING
@@ -1625,8 +1786,10 @@ program:
       let stmt_items, body_funs = partition_body_items items in
       let body =
         match stmt_items with
-        | [] -> failwith "PasCard parse: missing body"
-        | _ -> assemble_body stmt_items
+        | [] ->
+            Parse_diag.raise_at ~code:"PC-PARSE" ~message:"missing body"
+              ~start_p:$startpos ~end_p:$endpos ()
+        | _ -> assemble_body ~start_p:$startpos ~end_p:$endpos stmt_items
       in
       finish_program ~name ~prep ~body ~body_funs
     }
@@ -1647,15 +1810,19 @@ wirth_program:
     var = wirth_var_decl_opt
     opt_sep BEGIN_KW opt_sep items = semi_body_items END_KW DOT
     {
-      let prep, decl_funs = merge_wirth_declarations prep decls in
+      let prep, decl_funs =
+        merge_wirth_declarations ~start_p:$startpos ~end_p:$endpos prep decls in
       current_types := (let _, _, _, _, _, _, types, _ = prep in types);
       let stmt_items, body_funs = partition_body_items (var @ items) in
       let body =
         match stmt_items with
-        | [] -> failwith "PasCard parse: missing body"
-        | _ -> assemble_body stmt_items
+        | [] ->
+            Parse_diag.raise_at ~code:"PC-PARSE" ~message:"missing body"
+              ~start_p:$startpos ~end_p:$endpos ()
+        | _ -> assemble_body ~start_p:$startpos ~end_p:$endpos stmt_items
       in
-      validate_wirth_names prep (decl_funs @ body_funs);
+      validate_wirth_names ~start_p:$startpos ~end_p:$endpos prep
+        (decl_funs @ body_funs);
       finish_program ~name ~prep ~body
         ~body_funs:(decl_funs @ body_funs)
     }
@@ -1746,7 +1913,8 @@ wirth_decl:
   | FUNCTION name = IDENT LPAREN params = separated_list(COMMA, IDENT)
       RPAREN EQ body = wirth_expr SEMI nl
     {
-      reject_duplicate_names ~kind:"function parameter" params;
+      reject_duplicate_names ~start_p:$startpos ~end_p:$endpos
+        ~kind:"function parameter" params;
       ( [],
         [
           {
@@ -1788,11 +1956,19 @@ wirth_additive:
 
 wirth_signed_primary:
   | MINUS n = INT { Ast.Int (-n) }
+  | MINUS Z_INT
+    {
+      Parse_diag.raise_at ~code:"PASC-E1002" ~message:"integer literal is out of range" ~start_p:$startpos ~end_p:$endpos ()
+    }
   | e = wirth_primary { e }
   ;
 
 wirth_primary:
   | n = INT { (Ast.Int n : Ast.expr) }
+  | Z_INT
+    {
+      Parse_diag.raise_at ~code:"PASC-E1002" ~message:"integer literal is out of range" ~start_p:$startpos ~end_p:$endpos ()
+    }
   | context = IDENT DOT REDEEMER
     {
       (match !current_script_record with
@@ -1804,19 +1980,22 @@ wirth_primary:
   | context = IDENT DOT owner = IDENT DOT method_name = IDENT
     LPAREN operand = narrow_operand RPAREN
     {
-      let line = $startpos(operand).Lexing.pos_lnum in
+      let start_p = $startpos(operand) in
+      let end_p = $endpos(operand) in
       (Ast.Cardano
-         (ident_operand_cardano ~line ~context ~owner ~method_name ~operand)
+         (ident_operand_cardano ~start_p ~end_p ~context ~owner ~method_name
+            ~operand)
         : Ast.expr)
     }
   | context = IDENT DOT tx_seg = IDENT DOT validity = IDENT
     DOT method_name = IDENT LPAREN operand = narrow_operand RPAREN
     {
-      let line = $startpos(operand).Lexing.pos_lnum in
+      let start_p = $startpos(operand) in
+      let end_p = $endpos(operand) in
       match !current_narrow_surface with
       | Some ns ->
           if not (String.equal context ns.nv_ctx) then
-            script_fail line "PASC-E2308"
+            script_fail ~start_p ~end_p "PASC-E2308"
               (Printf.sprintf
                  "%S is not the script argument (bound as %S by the params \
                   line)"
@@ -1827,16 +2006,16 @@ wirth_primary:
               && String.equal (canon validity) "validity"
               && String.equal (canon method_name) "startsatorafter")
           then
-            script_fail line "PASC-E2308"
+            script_fail ~start_p ~end_p "PASC-E2308"
               (Printf.sprintf
                  "unknown path %s.%s.%s(%s) on the narrowing surface \
                   (forms: %s.tx.SignedBy(<name>) | \
                   %s.tx.Validity.StartsAtOrAfter(<name>))"
                  tx_seg validity method_name operand ns.nv_ctx ns.nv_ctx)
           else
-            (Ast.Cardano (Ast.Cardano_validity_name (operand, line)) : Ast.expr)
+            (Ast.Cardano (Ast.Cardano_validity_name_located { name = operand; start_p; end_p }) : Ast.expr)
       | None ->
-          script_fail line "PASC-E2308"
+          script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
             "ctx.tx.Validity.StartsAtOrAfter(<name>) is the narrowing \
              surface's validity leg — the legacy and record surfaces spell \
              it Context.Validity.StartsAtOrAfter(…)"
@@ -1865,44 +2044,105 @@ headers:
   | h = header nl rest = headers { h :: rest }
   ;
 
+(** Sets [Parse_type_meta.current_record_for_fields] before [schema_fields]
+    runs so field-type use spans attach to the correct record. Cleared by the
+    parent production and by [Parse_type_meta.reset] on every parse entry/exit. *)
+record_type_intro:
+  | TYPE name = IDENT RECORD
+    {
+      Parse_type_meta.add_type_name ~name ~start_p:$startpos(name)
+        ~end_p:$endpos(name);
+      Parse_type_meta.current_record_for_fields := Some name;
+      name
+    }
+  ;
+
 header:
   | PARAMS ps = param_specs
-    { HParams (ps, $startpos.Lexing.pos_lnum) }
+    { HParams (ps, $startpos, $endpos) }
   | PLUTUS v = plutus_version
-    { HPlutus (v, $startpos.Lexing.pos_lnum) }
-  | PURPOSE p = purpose_tok { HPurpose p }
-  | REDEEMER r = redeemer_tok { HRedeemer (r, $startpos.Lexing.pos_lnum) }
+    { HPlutus (v, $startpos, $endpos) }
+  | PURPOSE p = purpose_tok { HPurpose (p, $startpos, $endpos) }
+  | REDEEMER r = redeemer_tok { HRedeemer (r, $startpos, $endpos) }
   | TYPE name = IDENT EQ LPAREN tags = separated_nonempty_list(COMMA, IDENT)
       RPAREN SEMI
-    { HType (Enum { name; tags }) }
+    {
+      Parse_type_meta.add_type_name ~name ~start_p:$startpos(name)
+        ~end_p:$endpos(name);
+      HType (Enum { name; tags })
+    }
   | TYPE name = IDENT EQ VARIANT LPAREN
       tags = separated_nonempty_list(COMMA, IDENT) RPAREN SEMI
-    { HType (Variant { name; tags }) }
+    {
+      Parse_type_meta.add_type_name ~name ~start_p:$startpos(name)
+        ~end_p:$endpos(name);
+      HType (Variant { name; tags })
+    }
   | TYPE name = IDENT ENUM tags = idents
     {
       if tags = [] then
-        failwith "PasCard parse: type expects 'type <Name> enum <Tag>…'";
+        Parse_diag.raise_at ~code:"PC-PARSE" ~message:"type expects 'type <Name> enum <Tag>…'" ~start_p:$startpos ~end_p:$endpos ();
+      Parse_type_meta.add_type_name ~name ~start_p:$startpos(name)
+        ~end_p:$endpos(name);
       HType (Enum { name; tags })
     }
   | TYPE name = IDENT VARIANT tags = idents
     {
       if tags = [] then
-        failwith "PasCard parse: type expects 'type <Name> variant <Tag>…'";
+        Parse_diag.raise_at ~code:"PC-PARSE" ~message:"type expects 'type <Name> variant <Tag>…'" ~start_p:$startpos ~end_p:$endpos ();
+      Parse_type_meta.add_type_name ~name ~start_p:$startpos(name)
+        ~end_p:$endpos(name);
       HType (Variant { name; tags })
     }
-  | TYPE name = IDENT RECORD fields = schema_fields
+  | name = record_type_intro fields = schema_fields
     {
+      Parse_type_meta.current_record_for_fields := None;
       if fields = [] then
-        failwith
-          "PasCard parse: type expects 'type <Name> record field:Type …'";
+        Parse_diag.raise_at ~code:"PC-PARSE" ~message:"type expects 'type <Name> record field:Type …'" ~start_p:$startpos ~end_p:$endpos ();
       HType (Record { name; fields })
+    }
+  | TYPE name = IDENT EQ lo = subrange_bound DOT DOT hi = subrange_bound SEMI
+    {
+      Parse_type_meta.add_type_name ~name ~start_p:$startpos(name)
+        ~end_p:$endpos(name);
+      let lo_start = $startpos(lo) in
+      let lo_end = $endpos(lo) in
+      let hi_start = $startpos(hi) in
+      let hi_end = $endpos(hi) in
+      let filename =
+        if String.trim lo_start.Lexing.pos_fname = "" then "<input>"
+        else lo_start.Lexing.pos_fname
+      in
+      let col p = p.Lexing.pos_cnum - p.Lexing.pos_bol + 1 in
+      HType
+        (Subrange
+           {
+             name;
+             lower = lo;
+             upper = hi;
+             filename;
+             line = lo_start.Lexing.pos_lnum;
+             col_start = col lo_start;
+             col_end = col hi_end;
+             lower_col_start = col lo_start;
+             lower_col_end = col lo_end;
+             upper_col_start = col hi_start;
+             upper_col_end = col hi_end;
+           })
     }
   | SCHEMA name = IDENT ver = INT fields = schema_fields
     {
-      HSchema
-        { schema_name = name; schema_version = ver; fields }
+      HSchema ({ schema_name = name; schema_version = ver; fields }, $startpos, $endpos)
     }
-  | BOUND name = IDENT max_len = INT { HBound (name, max_len) }
+  | BOUND name = IDENT max_len = INT { HBound (name, max_len, $startpos, $endpos) }
+  ;
+
+(** Inclusive subrange bound as [Z.t] (machine [INT] or oversized [Z_INT]). *)
+subrange_bound:
+  | n = INT { Z.of_int n }
+  | MINUS n = INT { Z.neg (Z.of_int n) }
+  | z = Z_INT { Z.of_string z }
+  | MINUS z = Z_INT { Z.neg (Z.of_string z) }
   ;
 
 (** Params items are separated by [;]. A bare item names a context
@@ -1922,11 +2162,11 @@ param_spec:
     { if is_script_context_type typ then
         Script_param
           { sp_name = id; sp_typ = typ; sp_datum_record = None;
-            sp_line = $startpos(id).Lexing.pos_lnum }
+            sp_start_p = $startpos(id); sp_end_p = $endpos(id) }
       else Typed_datum (id, typ) }
   | id = IDENT COLON typ = IDENT OF record_name = IDENT
     { if not (is_script_context_type typ) then
-        script_fail ($startpos(id).Lexing.pos_lnum) "PASC-E2311"
+        script_fail ~start_p:$startpos(id) ~end_p:$endpos(id) "PASC-E2311"
           (Printf.sprintf
              "'of' names the ScriptContext datum record; %s: %s of %s is \
               not a script-argument binding (the typed datum form is \
@@ -1935,13 +2175,13 @@ param_spec:
       else
         Script_param
           { sp_name = id; sp_typ = typ; sp_datum_record = Some record_name;
-            sp_line = $startpos(id).Lexing.pos_lnum } }
+            sp_start_p = $startpos(id); sp_end_p = $endpos(record_name) } }
   ;
 
 (** [plutus v1|v2|v3] — the source states its compilation target. *)
 plutus_version:
   | word = IDENT
-    { plutus_version_of ~line:($startpos.Lexing.pos_lnum) ~word }
+    { plutus_version_of ~start_p:$startpos ~end_p:$endpos ~word }
   ;
 
 purpose_tok:
@@ -1956,11 +2196,13 @@ purpose_tok:
       match Cabol_kernel.Script_context.purpose_of_string id with
       | Some p -> p
       | None ->
-          failwith
-            (Printf.sprintf
-               "PasCard parse: unknown purpose %S (expected spending | \
-                minting | rewarding | certifying | voting | proposing)"
-               id)
+          Parse_diag.raise_at ~code:"PC-PARSE"
+            ~message:
+              (Printf.sprintf
+                 "unknown purpose %S (expected spending | minting | rewarding                   | certifying | voting | proposing)"
+                 id)
+            ~start_p:$startpos ~end_p:$endpos ()
+
     }
   ;
 
@@ -1976,7 +2218,7 @@ redeemer_tok:
   | id = IDENT
     { if String.equal id "_" then R_ignore
       else
-        script_fail ($startpos.Lexing.pos_lnum) "PASC-E2305"
+        script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2305"
           (Printf.sprintf
              "unknown redeemer declaration %S (bind with 'redeemer %s: \
               bytes|int' or ignore with 'redeemer _')"
@@ -1992,7 +2234,24 @@ idents:
 schema_fields:
   | { [] }
   | name = IDENT COLON typ = IDENT rest = schema_fields
-    { (name, typ) :: rest }
+    {
+      (match !Parse_type_meta.current_record_for_fields with
+       | Some record ->
+           Parse_type_meta.add_field_type ~record ~field:name ~typ
+             ~start_p:$startpos(typ) ~end_p:$endpos(typ)
+       | None -> ());
+      (name, typ) :: rest
+    }
+  | name = IDENT COLON kw = INTEGER_KW rest = schema_fields
+    {
+      ignore kw;
+      (match !Parse_type_meta.current_record_for_fields with
+       | Some record ->
+           Parse_type_meta.add_field_type ~record ~field:name ~typ:"Integer"
+             ~start_p:$startpos(kw) ~end_p:$endpos(kw)
+       | None -> ());
+      (name, "Integer") :: rest
+    }
   ;
 
 body_items:
@@ -2007,8 +2266,8 @@ list_line:
   | LIST name = IDENT vals = int_list
     {
       if vals = [] then
-        failwith "PasCard parse: list expects at least one integer";
-      list_body_items ~name vals
+        Parse_diag.raise_at ~code:"PC-PARSE" ~message:"list expects at least one integer" ~start_p:$startpos ~end_p:$endpos ();
+      list_body_items ~start_p:$startpos ~end_p:$endpos ~name vals
     }
   ;
 
@@ -2036,7 +2295,7 @@ body_item:
   | FUNCTION name = IDENT fparams = idents nl items = fun_block_items
     END_FUNCTION
     {
-      let body = assemble_body items in
+      let body = assemble_body ~start_p:$startpos ~end_p:$endpos items in
       Fun
         {
           fun_name = name;
@@ -2095,9 +2354,11 @@ expr:
   | context = IDENT DOT owner = IDENT DOT method_name = IDENT
     LPAREN operand = narrow_operand RPAREN
     {
-      let line = $startpos(operand).Lexing.pos_lnum in
+      let start_p = $startpos(operand) in
+      let end_p = $endpos(operand) in
       Cardano
-        (ident_operand_cardano ~line ~context ~owner ~method_name ~operand)
+        (ident_operand_cardano ~start_p ~end_p ~context ~owner ~method_name
+           ~operand)
     }
   | id = IDENT { Var id }
   | TRUE { Bool true }
@@ -2145,10 +2406,11 @@ simple_require:
   | REQUIRE context = IDENT DOT owner = IDENT DOT method_name = IDENT
   LPAREN datum = IDENT DOT field = IDENT RPAREN
     {
-      let line = $startpos(datum).Lexing.pos_lnum in
-      (match !current_script_record with
+      let start_p = $startpos(datum) in
+      let end_p = $endpos(datum) in
+      match !current_script_record with
       | Some sr ->
-          script_fail line "PASC-E2308"
+          script_fail ~start_p ~end_p "PASC-E2308"
             (Printf.sprintf
                "the script-argument record surface reaches the datum by \
                 projecting the context: %s.Datum.%s (the typed datum \
@@ -2163,24 +2425,70 @@ simple_require:
           match canonical with
           | "context", "tx", "signedby" ->
               let index =
-                datum_field_index ~line ~datum ~field
+                datum_field_index
+                  ~start_p:$startpos(datum) ~end_p:$endpos(field) ~datum ~field
                   ~element:Datum_field_bytes ~accepts:"Context.Tx.SignedBy"
               in
-              Require_cardano (Cardano_signed_by_datum (field, index))
+              (match current_datum_record_name () with
+               | None ->
+                   Require_cardano (Cardano_signed_by_datum (field, index))
+               | Some record ->
+                   let f_start = $startpos(field) in
+                   let f_end = $endpos(field) in
+                   let col p = p.Lexing.pos_cnum - p.Lexing.pos_bol + 1 in
+                   let filename =
+                     if String.trim f_start.Lexing.pos_fname = "" then
+                       "<input>"
+                     else f_start.Lexing.pos_fname
+                   in
+                   Require_cardano
+                     (Cardano_signed_by_datum_record
+                        {
+                          field;
+                          index;
+                          record;
+                          filename;
+                          line = f_start.Lexing.pos_lnum;
+                          col_start = col f_start;
+                          col_end = col f_end;
+                        }))
           | "context", "validity", "startsatorafter" ->
               let index =
-                datum_field_index ~line ~datum ~field
+                datum_field_index
+                  ~start_p:$startpos(datum) ~end_p:$endpos(field) ~datum ~field
                   ~element:Datum_field_int
                   ~accepts:"Context.Validity.StartsAtOrAfter"
               in
-              Require_cardano (Cardano_validity_datum (field, index))
+              (match current_datum_record_name () with
+               | None ->
+                   Require_cardano (Cardano_validity_datum (field, index))
+               | Some record ->
+                   let f_start = $startpos(field) in
+                   let f_end = $endpos(field) in
+                   let col p = p.Lexing.pos_cnum - p.Lexing.pos_bol + 1 in
+                   let filename =
+                     if String.trim f_start.Lexing.pos_fname = "" then
+                       "<input>"
+                     else f_start.Lexing.pos_fname
+                   in
+                   Require_cardano
+                     (Cardano_validity_datum_record
+                        {
+                          field;
+                          index;
+                          record;
+                          filename;
+                          line = f_start.Lexing.pos_lnum;
+                          col_start = col f_start;
+                          col_end = col f_end;
+                        }))
           | _ ->
-              failwith
-                (Printf.sprintf
-                   "PasCard parse: line %d: unknown require path %s.%s(%s.%s) \
-                    (datum-bound forms: Context.Tx.SignedBy(<datum>.<field>) | \
-                    Context.Validity.StartsAtOrAfter(<datum>.<field>))"
-                   line context owner datum field))
+              Parse_diag.raise_at ~code:"PC-PARSE"
+                ~message:
+                  (Printf.sprintf
+                     "unknown require path %s.%s(%s.%s) (datum-bound forms:                       Context.Tx.SignedBy(<datum>.<field>) |                       Context.Validity.StartsAtOrAfter(<datum>.<field>))"
+                     context owner datum field)
+                ~start_p:$startpos ~end_p:$endpos ()
     }
   (** m8 validity leg: [require <ctx>.tx.Validity.StartsAtOrAfter(<name>)].
       Four components, because the design's path is written out — the
@@ -2191,11 +2499,12 @@ simple_require:
   | REQUIRE context = IDENT DOT tx_seg = IDENT DOT validity = IDENT
   DOT method_name = IDENT LPAREN operand = narrow_operand RPAREN
     {
-      let line = $startpos(operand).Lexing.pos_lnum in
+      let start_p = $startpos(operand) in
+      let end_p = $endpos(operand) in
       match !current_narrow_surface with
       | Some ns ->
           if not (String.equal context ns.nv_ctx) then
-            script_fail line "PASC-E2308"
+            script_fail ~start_p ~end_p "PASC-E2308"
               (Printf.sprintf
                  "%S is not the script argument (bound as %S by the params \
                   line)"
@@ -2206,16 +2515,16 @@ simple_require:
               && String.equal (canon validity) "validity"
               && String.equal (canon method_name) "startsatorafter")
           then
-            script_fail line "PASC-E2308"
+            script_fail ~start_p ~end_p "PASC-E2308"
               (Printf.sprintf
                  "unknown require path %s.%s.%s(%s) on the narrowing surface \
                   (forms: %s.tx.SignedBy(<name>) | \
                   %s.tx.Validity.StartsAtOrAfter(<name>), with names opened \
                   by 'with … as … do')"
                  tx_seg validity method_name operand ns.nv_ctx ns.nv_ctx)
-          else Require_cardano (Cardano_validity_name (operand, line))
+          else Require_cardano (Cardano_validity_name_located { name = operand; start_p; end_p })
       | None ->
-          script_fail line "PASC-E2308"
+          script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
             "ctx.tx.Validity.StartsAtOrAfter(<name>) is the narrowing \
              surface's validity leg — the legacy and record surfaces spell \
              it Context.Validity.StartsAtOrAfter(…)"
@@ -2229,7 +2538,8 @@ simple_require:
   | REQUIRE context = IDENT DOT owner = IDENT DOT method_name = IDENT
   LPAREN dctx = IDENT DOT dsel = IDENT DOT field = IDENT RPAREN
     {
-      let line = $startpos(dctx).Lexing.pos_lnum in
+      let start_p = $startpos(dctx) in
+      let end_p = $endpos(dctx) in
       let canonical =
         ( String.lowercase_ascii owner,
           String.lowercase_ascii method_name )
@@ -2248,14 +2558,14 @@ simple_require:
           in
           match (!current_narrow_surface, !current_script_record) with
           | Some ns, _ ->
-              script_fail line "PASC-E2308"
+              script_fail ~start_p ~end_p "PASC-E2308"
                 (Printf.sprintf
                    "the datum is reached by narrowing on this surface — \
                     'with datum as <Record> do' opens the record's fields as \
                     names; %s.Datum.%s is the record surface's spelling"
                    ns.nv_ctx field)
           | None, None ->
-              script_fail line "PASC-E2308"
+              script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
                 (Printf.sprintf
                    "projecting %s.Datum.%s needs the script-argument record \
                     surface: declare 'params <Name>: ScriptContext of \
@@ -2263,19 +2573,19 @@ simple_require:
                    dsel field)
           | None, Some sr ->
               if not (String.equal context sr.sr_ctx_name) then
-                script_fail line "PASC-E2308"
+                script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
                   (Printf.sprintf
                      "%S is not the context parameter (bound as %S by the \
                       params line)"
                      context sr.sr_ctx_name)
               else if not (String.equal dctx sr.sr_ctx_name) then
-                script_fail line "PASC-E2308"
+                script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
                   (Printf.sprintf
                      "%S is not the context parameter (bound as %S by the \
                       params line)"
                      dctx sr.sr_ctx_name)
               else if not (String.equal (canon dsel) "datum") then
-                script_fail line "PASC-E2308"
+                script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
                   (Printf.sprintf
                      "%S is not a projection of the script argument (the \
                       datum is %s.Datum.<field>)"
@@ -2284,7 +2594,7 @@ simple_require:
                 script_ctx_used := true;
                 match sr.sr_datum_fields with
                 | None ->
-                    script_fail line "PASC-E2313"
+                    script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2313"
                       (Printf.sprintf
                          "%s.Datum.%s: the params line does not name a datum \
                           record — declare 'params %s: ScriptContext of \
@@ -2292,17 +2602,47 @@ simple_require:
                          sr.sr_ctx_name field sr.sr_ctx_name)
                 | Some (fields, record) ->
                     let index =
-                      script_datum_field_index ~line ~field ~element
+                      script_datum_field_index ~start_p:$startpos ~end_p:$endpos ~field ~element
                         ~accepts ~fields ~record
                     in
+                    let f_start = $startpos(field) in
+                    let f_end = $endpos(field) in
+                    let col p = p.Lexing.pos_cnum - p.Lexing.pos_bol + 1 in
+                    let filename =
+                      if String.trim f_start.Lexing.pos_fname = "" then
+                        "<input>"
+                      else f_start.Lexing.pos_fname
+                    in
+                    let line = f_start.Lexing.pos_lnum in
+                    let col_start = col f_start in
+                    let col_end = col f_end in
                     match canonical with
                     | "tx", "signedby" ->
-                        Require_cardano (Cardano_signed_by_datum (field, index))
+                        Require_cardano
+                          (Cardano_signed_by_datum_record
+                             {
+                               field;
+                               index;
+                               record;
+                               filename;
+                               line;
+                               col_start;
+                               col_end;
+                             })
                     | _ ->
                         Require_cardano
-                          (Cardano_validity_datum (field, index))))
+                          (Cardano_validity_datum_record
+                             {
+                               field;
+                               index;
+                               record;
+                               filename;
+                               line;
+                               col_start;
+                               col_end;
+                             })))
       | _ ->
-          script_fail line "PASC-E2308"
+          script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
             (Printf.sprintf
                "unknown require path %s.%s(%s.%s.%s) (record-surface forms: \
                 %s.Tx.SignedBy(<Name>.Datum.<field>) | \
@@ -2323,34 +2663,35 @@ simple_require:
   | REQUIRE context = IDENT DOT owner = IDENT DOT method_name = IDENT
   LPAREN operand = narrow_operand RPAREN
     {
-      let line = $startpos(operand).Lexing.pos_lnum in
+      let start_p = $startpos(operand) in
+      let end_p = $endpos(operand) in
       Require_cardano
-        (ident_operand_cardano ~line ~context ~owner ~method_name ~operand)
+        (ident_operand_cardano ~start_p ~end_p ~context ~owner ~method_name ~operand)
     }
   | REQUIRE context = IDENT DOT validity = IDENT DOT method_name = IDENT
       LPAREN n = INT RPAREN
     {
       (match (!current_narrow_surface, !current_script_record) with
        | Some ns, _ ->
-           script_fail ($startpos(n).Lexing.pos_lnum) "PASC-E2308"
+           script_fail ~start_p:$startpos(n) ~end_p:$endpos(n) "PASC-E2308"
              (Printf.sprintf
                 "a literal validity bound is not part of the narrowing \
                  surface — read a name a narrowing opened ('with datum as \
                  <Record> do' or 'with %s.redeemer as PosixTime do')"
                 ns.nv_ctx)
        | None, Some sr ->
-           script_fail ($startpos(n).Lexing.pos_lnum) "PASC-E2308"
+           script_fail ~start_p:$startpos(n) ~end_p:$endpos(n) "PASC-E2308"
              (Printf.sprintf
                 "a literal validity bound is not part of the script-argument \
                  record surface — read the datum (%s.Datum.<field>) or an \
                  int redeemer ('redeemer <name>: int')"
                 sr.sr_ctx_name)
        | None, None -> ());
-      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Validity.StartsAtOrAfter"
         ~expected:"context" context;
-      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Validity.StartsAtOrAfter"
         ~expected:"validity" validity;
-      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Validity.StartsAtOrAfter"
         ~expected:"startsatorafter" method_name;
       Require_cardano (Cardano_validity_starts_at_or_after n)
     }
@@ -2359,18 +2700,18 @@ simple_require:
     {
       (match !current_narrow_surface with
        | Some ns ->
-           script_fail ($startpos(addr).Lexing.pos_lnum) "PASC-E2308"
+           script_fail ~start_p:$startpos(addr) ~end_p:$endpos(addr) "PASC-E2308"
              (Printf.sprintf
                 "the narrowing surface reads %s.tx.SignedBy(<name>) and \
                  %s.tx.Validity.StartsAtOrAfter(<name>) with names opened by \
                  'with … as … do'; literal-operand forms are not part of it"
                 ns.nv_ctx ns.nv_ctx)
        | None -> ());
-      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Tx.ValuePaidToAtLeast"
         ~expected:"context" context;
-      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Tx.ValuePaidToAtLeast"
         ~expected:"tx" tx;
-      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Tx.ValuePaidToAtLeast"
         ~expected:"valuepaidtoatleast" method_name;
       Require_cardano (Cardano_value_paid_to_at_least (addr, n))
     }
@@ -2380,18 +2721,18 @@ simple_require:
     {
       (match !current_narrow_surface with
        | Some ns ->
-           script_fail ($startpos(threshold).Lexing.pos_lnum) "PASC-E2308"
+           script_fail ~start_p:$startpos(threshold) ~end_p:$endpos(threshold) "PASC-E2308"
              (Printf.sprintf
                 "the narrowing surface reads %s.tx.SignedBy(<name>) and \
                  %s.tx.Validity.StartsAtOrAfter(<name>) with names opened by \
                  'with … as … do'; literal-operand forms are not part of it"
                 ns.nv_ctx ns.nv_ctx)
        | None -> ());
-      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Tx.SignerCountAtLeast"
         ~expected:"context" context;
-      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Tx.SignerCountAtLeast"
         ~expected:"tx" tx;
-      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+      validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Tx.SignerCountAtLeast"
         ~expected:"signercountatleast" method_name;
       Require_cardano (Cardano_signer_count_at_least (threshold, authorized))
     }
@@ -2403,7 +2744,7 @@ simple_require:
       statement so the diagnostic names the require line, not [accept]. *)
   | REQUIRE_EQ _a = operand
     {
-      script_fail $startpos.Lexing.pos_lnum "PASC-E2001"
+      script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2001"
         "require-eq needs two operands"
     }
   | REQUIRE_NE a = operand b = operand
@@ -2430,14 +2771,16 @@ simple_require:
     {
       match List.assoc_opt name !current_bounds with
       | None ->
-          failwith
-            (Printf.sprintf
-               "PasCard parse: require-len unknown bound %S (declare with \
-                'bound %s <max>')"
-               name name)
+          Parse_diag.raise_at ~code:"PC-PARSE"
+            ~message:
+              (Printf.sprintf
+                 "require-len unknown bound %S (declare with 'bound %s <max>')"
+                 name name)
+            ~start_p:$startpos ~end_p:$endpos ()
+
       | Some max_len ->
           if n < 0 then
-            failwith "PasCard parse: require-len length must be ≥ 0"
+            Parse_diag.raise_at ~code:"PC-PARSE" ~message:"require-len length must be ≥ 0" ~start_p:$startpos ~end_p:$endpos ()
           else if n > max_len then
             Require
               ( Bool false,
@@ -2499,9 +2842,8 @@ stmt:
     {
       match items with
       | [] ->
-          failwith
-            "PasCard parse: PASC-E2002: empty begin-end compound"
-      | _ -> assemble_body items
+          Parse_diag.raise_at ~code:"PASC-E2002" ~message:"empty begin-end compound" ~start_p:$startpos ~end_p:$endpos ()
+      | _ -> assemble_body ~start_p:$startpos ~end_p:$endpos items
     }
   | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
   | IF_EQ_ACCEPT a = operand b = operand
@@ -2539,18 +2881,18 @@ stmt:
   | CASE scrut = operand nl arms = when_arms other = otherwise_opt END_CASE
     {
       if arms = [] then
-        script_fail $startpos.Lexing.pos_lnum "PASC-E2001"
+        script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2001"
           "case needs at least one when arm";
       let has_otherwise = match other with Some _ -> true | None -> false in
       (* Exhaustiveness check sees patterns without the bind lists. *)
       let arms_for_check =
         List.map (fun (p, _binds, b) -> (p, b)) arms
       in
-      check_case_exhaustiveness ~has_otherwise arms_for_check;
+      check_case_exhaustiveness ~start_p:$startpos ~end_p:$endpos ~has_otherwise arms_for_check;
       let o =
         match other with Some s -> s | None -> Reject "case-no-match"
       in
-      build_case ~scrut ~raw_arms:arms ~otherwise:o
+      build_case ~start_p:$startpos ~end_p:$endpos ~scrut ~raw_arms:arms ~otherwise:o
     }
   (** W6-012: Wirth [case scrut of pat: stmt; … else stmt; end] dual-parse.
       Arms are [pat : stmt] separated by [;]/newlines; an optional
@@ -2561,11 +2903,11 @@ stmt:
     opt_sep END_KW
     {
       let has_otherwise = match other with Some _ -> true | None -> false in
-      validate_wirth_case_arms ~has_otherwise arms;
+      validate_wirth_case_arms ~start_p:$startpos ~end_p:$endpos ~has_otherwise arms;
       let arms =
         List.map
           (fun (pat, binds, body) ->
-            (resolve_wirth_case_pattern pat binds, binds, body))
+            (resolve_wirth_case_pattern ~start_p:$startpos ~end_p:$endpos pat binds, binds, body))
           arms
       in
       let o =
@@ -2586,11 +2928,11 @@ stmt:
            script_ctx_used := true
        | _ -> ());
       let has_otherwise = match other with Some _ -> true | None -> false in
-      validate_wirth_case_arms ~has_otherwise arms;
+      validate_wirth_case_arms ~start_p:$startpos ~end_p:$endpos ~has_otherwise arms;
       let arms =
         List.map
           (fun (pat, binds, body) ->
-            (resolve_wirth_case_pattern pat binds, binds, body))
+            (resolve_wirth_case_pattern ~start_p:$startpos ~end_p:$endpos pat binds, binds, body))
           arms
       in
       let o = match other with Some s -> s | None -> Reject "case-no-match" in
@@ -2620,14 +2962,14 @@ stmt:
     by the resolver, not here — the grammar only carries the spelling. *)
 with_subject:
   | root = IDENT DOT sel = IDENT
-    { Narrow_path
-        { root; selector = sel; line = $startpos(root).Lexing.pos_lnum } }
+    { Narrow_path_located
+        { root; selector = sel; start_p = $startpos; end_p = $endpos } }
   | root = IDENT DOT REDEEMER
-    { Narrow_path
+    { Narrow_path_located
         { root; selector = "redeemer";
-          line = $startpos(root).Lexing.pos_lnum } }
+          start_p = $startpos; end_p = $endpos } }
   | name = IDENT
-    { Narrow_name { name; line = $startpos(name).Lexing.pos_lnum } }
+    { Narrow_name_located { name; start_p = $startpos; end_p = $endpos } }
   ;
 
 (** What a narrowing proves: a ScriptInfo variant (the six purpose words —
@@ -2699,8 +3041,8 @@ arm_body:
   | items = arm_items
     {
       match items with
-      | [] -> failwith "PasCard parse: empty block body"
-      | _ -> assemble_body items
+      | [] -> Parse_diag.raise_at ~code:"PC-PARSE" ~message:"empty block body" ~start_p:$startpos ~end_p:$endpos ()
+      | _ -> assemble_body ~start_p:$startpos ~end_p:$endpos items
     }
   ;
 

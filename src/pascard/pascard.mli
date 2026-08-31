@@ -37,6 +37,19 @@ module Canonical_v2 : sig
     ?purpose:Cabol_kernel.Script_context.purpose option ->
     ?output_file:string -> string ->
     Cabol_backend.Compile.compile_outcome
+  val check_typed :
+    ?purpose:Cabol_kernel.Script_context.purpose option ->
+    ?filename:string ->
+    ?output_file:string ->
+    source:string ->
+    Pascore.v2_program ->
+    Cabol_backend.Diagnostic.t list
+  val check_source :
+    ?purpose:Cabol_kernel.Script_context.purpose option ->
+    ?filename:string ->
+    ?output_file:string ->
+    string ->
+    Cabol_backend.Diagnostic.t list
   val flagship : Pascore.v2_program -> (flagship, string) result
 end
 
@@ -83,6 +96,24 @@ module Ast : sig
     | Cardano_validity_datum of string * int
         (** The validity lower bound is field [snd] (0-based) of the spending
             datum, decoded as an integer, instead of a literal. *)
+    | Cardano_signed_by_datum_record of {
+        field : string;
+        index : int;
+        record : string;
+        filename : string;
+        line : int;
+        col_start : int;
+        col_end : int;
+      }
+    | Cardano_validity_datum_record of {
+        field : string;
+        index : int;
+        record : string;
+        filename : string;
+        line : int;
+        col_start : int;
+        col_end : int;
+      }
     | Cardano_signed_by_redeemer
         (** The required signer is the bound redeemer
             ([redeemer <name>: bytes]), decoded at run time, instead of a
@@ -93,12 +124,24 @@ module Ast : sig
             literal. *)
     | Cardano_signed_by_name of string * int
         (** Narrowing surface: [require ctx.tx.SignedBy(<name>)] before the
-            narrowing pass resolves [name] ([snd] = the require's line);
+            narrowing pass resolves [name] ([snd] = require line);
             rewritten to a [_datum] / [_redeemer] form or a located error
             before the program leaves the parser. *)
+    | Cardano_signed_by_name_located of {
+        name : string;
+        start_p : Lexing.position;
+        end_p : Lexing.position;
+      }
+        (** Located twin of {!Pascard.Ast.cardano_predicate.Cardano_signed_by_name}. *)
     | Cardano_validity_name of string * int
         (** Narrowing surface Validity twin of
             {!Pascard.Ast.cardano_predicate.Cardano_signed_by_name}. *)
+    | Cardano_validity_name_located of {
+        name : string;
+        start_p : Lexing.position;
+        end_p : Lexing.position;
+      }
+        (** Located twin of {!Pascard.Ast.cardano_predicate.Cardano_validity_name}. *)
 
   type stmt =
     | Accept
@@ -130,7 +173,18 @@ module Ast : sig
 
   and narrow_subject =
     | Narrow_path of { root : string; selector : string; line : int }
+    | Narrow_path_located of {
+        root : string;
+        selector : string;
+        start_p : Lexing.position;
+        end_p : Lexing.position;
+      }
     | Narrow_name of { name : string; line : int }
+    | Narrow_name_located of {
+        name : string;
+        start_p : Lexing.position;
+        end_p : Lexing.position;
+      }
 
   and narrow_claim =
     | Claim_variant of string
@@ -174,6 +228,19 @@ module Ast : sig
     | Enum of { name : string; tags : string list }
     | Variant of { name : string; tags : string list }
     | Record of { name : string; fields : (string * string) list }
+    | Subrange of {
+        name : string;
+        lower : Z.t;
+        upper : Z.t;
+        filename : string;
+        line : int;
+        col_start : int;
+        col_end : int;
+        lower_col_start : int;
+        lower_col_end : int;
+        upper_col_start : int;
+        upper_col_end : int;
+      }
 
   type fun_body =
     | Pure of expr
@@ -208,6 +275,11 @@ val schema_fingerprint : Ast.program -> string option
 
 (** Host fingerprint of a [Record] type decl (KERN-007a layout), if record. *)
 val record_type_fingerprint : Ast.type_decl -> string option
+
+(** Like [record_type_fingerprint], but resolves nominal field types through
+    [types] (Subrange bounds fold into the fingerprint). Additive. *)
+val record_type_fingerprint_in_program :
+  types:Ast.type_decl list -> Ast.type_decl -> string option
 
 (** Constructor/tag list for [Enum]/[Variant]; [None] for [Record]. *)
 val type_tags : Ast.type_decl -> string list option
@@ -256,7 +328,25 @@ module Lower : sig
   and bound_operand =
     | Op_none
     | Op_datum of string * int
+    | Op_datum_subrange of string * int * datum_subrange
     | Op_redeemer
+
+  and datum_subrange = {
+    lower : Z.t;
+    upper : Z.t;
+    type_name : string;
+    filename : string;
+    line : int;
+    lower_col_start : int;
+    lower_col_end : int;
+    upper_col_start : int;
+    upper_col_end : int;
+    use_filename : string;
+    use_line : int;
+    use_col_start : int;
+    use_col_end : int;
+    record_field_count : int;
+  }
 
   type lowered_program =
     | Cps of Cabol_cps.Cps_ast.program
@@ -667,6 +757,30 @@ val compile_program :
   Ast.program ->
   Cabol_backend.Compile.compile_outcome
 
+(** Like [compile_program], but threads source path / text for residual
+    source-map sites (OX-E10 script-record). Additive. Pre-review public
+    signature — [plutus] span falls back to line 1. *)
+val compile_program_with_source :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  filename:string ->
+  ?output_file:string ->
+  source:string ->
+  Ast.program ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Additive located seam: same as [compile_program_with_source] but takes
+    the parsed [plutus] primary from a detailed Menhir parse. *)
+val compile_program_with_source_located :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  filename:string ->
+  ?output_file:string ->
+  source:string ->
+  plutus_primary:Cabol_backend.Diagnostic.loc ->
+  Ast.program ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Parse source then compile via grammar-first public route. *)
 val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
@@ -674,6 +788,13 @@ val compile_source :
   ?surface_version:surface_version ->
   string ->
   Cabol_backend.Compile.compile_outcome
+
+(** Static admission + Typing + lowering check — no backend compile and no
+    artifacts. Additive. *)
+val check_source :
+  ?filename:string -> string -> Cabol_backend.Diagnostic.t list
+
+val check_file : string -> Cabol_backend.Diagnostic.t list
 
 (** Parse [path] then [compile_program].
 

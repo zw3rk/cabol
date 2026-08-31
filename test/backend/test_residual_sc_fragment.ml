@@ -2118,6 +2118,65 @@ let decoded_fragment ?(projection = None) callback =
        ~stable_projection_site:projection ~reject:"malformed context"
        ~body:callback)
 
+let decoded_bounded_signer_fragment () =
+  decoded_fragment (fun context ->
+      let sc = scope () in
+      let unit_success =
+        get
+          (F.unit_success ~scope:sc
+             ~site:(site "3b-bounded-signer-success" 290))
+      in
+      F.signer_present_in_context ~max_signatories:8
+        ~overflow_site:(site "3b-bounded-signer-overflow" 291)
+        ~overflow_reject:"3b too many signers" ~context
+        ~pkh:(Bytes.of_string "ben")
+        ~site:(site "3b-bounded-signer" 292) ~reject:"3b signer missing"
+        ~success:unit_success ())
+
+let test_decoded_context_bounded_signer _ =
+  let fragment = decoded_bounded_signer_fragment () in
+  let arts, _ = assert_artifacts fragment "decoded-bounded-signer.uplc" in
+  let context signatories = context_data ~outputs:[] ~signatories ~lower:0 in
+  assert_success_eval arts
+    (context (data_b "ben" :: List.init 7 (fun _ -> data_b "other")));
+  assert_success_eval arts
+    (context (List.init 7 (fun _ -> data_b "other") @ [ data_b "ben" ]));
+  assert_failure_eval arts
+    (context (data_b "ben" :: List.init 8 (fun _ -> data_b "other")));
+  assert_failure_eval arts
+    (context (List.init 8 (fun _ -> data_b "other") @ [ data_b "ben" ]));
+  (* Cardinality does not change first-match element decoding inside MAX. *)
+  assert_success_eval arts (context [ data_b "ben"; data_i 7 ]);
+  assert_failure_eval arts
+    (context (List.init 8 (fun _ -> data_b "other")));
+  let sc = scope () in
+  let invalid_overflow_site : F.site =
+    { stable_name = "aliased-context-signer";
+      loc = { (loc 293 2) with line_start = 0 } }
+  in
+  let aliased_result =
+    F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc
+      ~context_var:"ctx" ~decoder_use_site:(site "aliased-decoder" 294)
+      ~stable_projection_site:None ~reject:"malformed context"
+      ~body:(fun context ->
+        let done_f =
+          get
+            (F.unit_success ~scope:sc
+               ~site:(site "aliased-context-finish" 295))
+        in
+        F.signer_present_in_context ~max_signatories:8
+          ~overflow_site:invalid_overflow_site
+          ~overflow_reject:"too many transaction signers" ~context
+          ~pkh:(Bytes.of_string "ben")
+          ~site:(site "aliased-context-signer" 293)
+          ~reject:"signer missing" ~success:done_f ())
+  in
+  match aliased_result with
+  | Error error -> assert_equal "A4G-E-SITE" (F.error_code error)
+  | Ok _ ->
+      assert_failure
+        "an invalid aliased in-context overflow location bypassed validation"
+
 let decoded_paid_fragment () =
   decoded_fragment (fun context ->
       let sc = scope () in
@@ -3578,6 +3637,107 @@ let test_datum_bound_vesting _ =
     (vesting_context ~beneficiary:"ben" ~deadline:5000 ~signatories:[ "ben" ]
        ~validity_lower:5000)
 
+(** A datum-bound signer operand and an author-declared transaction bound must
+    compose in one standalone fragment.  The bound is a cardinality contract,
+    so an early matching signer cannot hide a ninth list element. *)
+let datum_bound_signer_with_max max_signatories =
+  let sc = scope () in
+  F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
+    ~element:F.Datum_bytes ~site:(site "bounded-datum-beneficiary" 85)
+    ~reject:"datum beneficiary unreadable"
+    ~body:(fun beneficiary ->
+      let done_f =
+        get
+          (F.unit_success ~scope:sc
+             ~site:(site "bounded-signer-finish" 86))
+      in
+      F.signer_present_bound_with_max ~max_signatories
+        ~overflow_site:(site "bounded-signer-overflow" 87)
+        ~overflow_reject:"too many transaction signers" ~scope:sc
+        ~context_var:"ctx" ~pkh_var:beneficiary
+        ~site:(site "bounded-datum-signer" 88)
+        ~reject:"datum beneficiary did not sign" ~success:done_f)
+
+let test_datum_bound_signer_with_max _ =
+  let fragment = get (datum_bound_signer_with_max 8) in
+  let arts, locs = assert_artifacts fragment "datum_bound_signer_max.uplc" in
+  assert_bool "the datum signer remains a live operand"
+    (uplc_contains arts "equalsByteString");
+  assert_bool "the datum signer is not baked into the artifact"
+    (not (uplc_contains arts "62656e"));
+  assert_bool "overflow evidence is retained"
+    (List.exists
+       (fun (name, _) -> String.equal name "bounded-signer-overflow")
+       locs.loc_map);
+  let overflow_loc = loc 87 2 in
+  List.iter
+    (fun name -> assert_equal (Some overflow_loc) (List.assoc_opt name locs.loc_map))
+    (generated_at "bounded-signer-overflow"
+       [ ("signer_overflow_bound_k", 0); ("signer_overflow_bound", 0) ]);
+  let second = get (datum_bound_signer_with_max 8) in
+  let second_arts, second_locs =
+    assert_artifacts second "datum_bound_signer_max.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_artifacts_equal arts second_arts;
+  let context signatories =
+    vesting_context ~beneficiary:"ben" ~deadline:0 ~signatories
+      ~validity_lower:0
+  in
+  assert_success_eval arts
+    (context ("ben" :: List.init 7 (fun _ -> "other")));
+  assert_success_eval arts
+    (context (List.init 7 (fun _ -> "other") @ [ "ben" ]));
+  assert_failure_eval arts
+    (context ("ben" :: List.init 8 (fun _ -> "other")));
+  assert_failure_eval arts
+    (context (List.init 8 (fun _ -> "other") @ [ "ben" ]));
+  assert_failure_eval arts (context (List.init 8 (fun _ -> "other")));
+  let malformed_after_match =
+    mutate_txinfo_fields
+      (List.mapi (fun index field ->
+           if index = P.TxInfo.signatories then
+             data_list [ data_b "ben"; data_i 7 ]
+           else field))
+      (context [])
+  in
+  assert_success_eval arts malformed_after_match;
+  (match datum_bound_signer_with_max (-1) with
+   | Error error ->
+       assert_equal "A4G-E-MAX-SIGNATORIES" (F.error_code error)
+   | Ok _ -> assert_failure "a negative signer maximum was accepted");
+  let sc = scope () in
+  let invalid_overflow_site : F.site =
+    { stable_name = "aliased-bounded-signer";
+      loc = { (loc 89 2) with line_start = 0 } }
+  in
+  let aliased_site = site "aliased-bounded-signer" 89 in
+  let aliased_result =
+    F.with_datum_field ~scope:sc ~context_var:"ctx" ~index:0
+      ~element:F.Datum_bytes ~site:(site "aliased-datum" 90)
+      ~reject:"datum beneficiary unreadable"
+      ~body:(fun beneficiary ->
+        let done_f =
+          get
+            (F.unit_success ~scope:sc
+               ~site:(site "aliased-bounded-finish" 91))
+        in
+        F.signer_present_bound_with_max ~max_signatories:8
+          ~overflow_site:invalid_overflow_site
+          ~overflow_reject:"too many transaction signers" ~scope:sc
+          ~context_var:"ctx" ~pkh_var:beneficiary ~site:aliased_site
+          ~reject:"datum beneficiary did not sign" ~success:done_f)
+  in
+  match aliased_result with
+  | Error error -> assert_equal "A4G-E-SITE" (F.error_code error)
+  | Ok _ ->
+      assert_failure
+        "an invalid aliased overflow location bypassed site validation"
+
 (** A literal leg and a bound leg in one program.
 
     The PasCard lane reported that nothing pinned this: the API plainly allows
@@ -3864,6 +4024,45 @@ let test_declare_purpose_alone _ =
   assert_success_eval spend_arts (spending ~signatories:[ "ben" ]);
   assert_failure_eval spend_arts (minting ~signatories:[ "ben" ])
 
+(** An explicit purpose guard must carry its source site into the emitted map
+    even when it wraps only [unit_success].  This is the smallest route that
+    exposed the gap: [declare_purpose] creates its gate binders during
+    finalization, after the fragment evidence was previously frozen. *)
+let test_declare_purpose_alone_source_map _ =
+  let sc = scope () in
+  let done_f =
+    get (F.unit_success ~scope:sc ~site:(site "dp-map-finish" 101))
+  in
+  let declared =
+    get
+      (F.declare_purpose ~purpose:F.Guard_minting ~scope:sc
+         ~context_var:"ctx" ~site:(site "dp-map-purpose" 103)
+         ~reject:"wrong purpose" ~success:done_f)
+  in
+  let arts, _ = assert_artifacts declared "declare_map.uplc" in
+  let map =
+    match arts.Backend_artifacts.source_map_v3 with
+    | Some map -> map
+    | None -> assert_failure "declare_purpose map is absent"
+  in
+  match
+    Source_map_v3_reader.validate_generated_text
+      ~empty_policy:Source_map_v3_reader.Require_nonempty
+      ~generated_text:arts.Backend_artifacts.uplc_text map
+  with
+  | Error error ->
+      assert_failure
+        ("declare_purpose map: "
+        ^ Source_map_v3_reader.error_to_string error)
+  | Ok decoded ->
+      assert_bool "declare_purpose generated mapping retains its exact site"
+        (List.exists
+           (fun (mapping : Source_map_v3_reader.named_mapping) ->
+             String.equal mapping.source source_file
+             && mapping.original_line = 102
+             && mapping.original_column = 2)
+           decoded.named_mappings)
+
 (** The two precedence rules agree.
 
     [finish] keeps the outermost explicit guard; [with_decoded_context] used
@@ -4104,6 +4303,22 @@ let signer_only_fragment () =
 let test_signer_present_unbounded_first_match _ =
   let fragment = signer_only_fragment () in
   let arts, locs = assert_artifacts fragment "signer-unbounded.uplc" in
+  let expected_prefix =
+    generated_at "signer-only"
+      [ ("signer_null_k", 0); ("signer_is_nil", 0);
+        ("signer_head_k", 0); ("signer_head", 0); ("signer_unb_k", 0);
+        ("signer_bytes", 0); ("signer_equals_k", 0); ("signer_equal", 0);
+        ("signer_tail_k", 0); ("signer_tail", 0); ("signer_self", 0);
+        ("signer_xs", 0); ("signer_loop", 0); ("signer_data_k", 0);
+        ("signer_data", 0); ("signer_list_k", 0); ("signer_list", 0) ]
+  in
+  let rec take count = function
+    | _ when count <= 0 -> []
+    | [] -> []
+    | head :: rest -> head :: take (count - 1) rest
+  in
+  assert_exact_names expected_prefix
+    (take (List.length expected_prefix) locs.use_site_names);
   List.iter
     (fun name ->
       assert_bool
@@ -4247,6 +4462,67 @@ let test_bound_int_equals_literal _ =
     (spending_context ~tx_id:"tx" ~out_index:3 ~signatories:[]);
   assert_failure_eval arts
     (spending_context ~tx_id:"tx" ~out_index:4 ~signatories:[])
+
+let test_bound_int_inclusive_range_z _ =
+  let sc = scope () in
+  let build ~lower ~upper =
+    F.with_spending_ref_field ~scope:sc ~context_var:"ctx" ~index:1
+      ~element:F.Datum_int ~site:(site "range-ref" 127)
+      ~reject:"ref index unreadable"
+      ~body:(fun index_var ->
+        let done_f =
+          get (F.unit_success ~scope:sc ~site:(site "range-fin" 128))
+        in
+        F.bound_int_inclusive_range ~scope:sc ~context_var:"ctx"
+          ~value_var:index_var ~lower ~upper
+          ~lower_site:(site "range-lower" 129)
+          ~upper_site:(site "range-upper" 130)
+          ~reject:"output index is outside the declared range" ~success:done_f)
+  in
+  let bounded = get (build ~lower:Z.one ~upper:(Z.of_int 3)) in
+  let arts, locs = assert_artifacts bounded "bound_int_range.uplc" in
+  assert_success_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:1 ~signatories:[]);
+  assert_success_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:3 ~signatories:[]);
+  assert_failure_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:0 ~signatories:[]);
+  assert_failure_eval arts
+    (spending_context ~tx_id:"tx" ~out_index:4 ~signatories:[]);
+  let assert_generated_at site_name role line =
+    let name = generated_name site_name role 0 in
+    match List.assoc_opt name locs.Backend_input.loc_map with
+    | Some actual -> assert_equal (loc line 2) actual
+    | None -> assert_failure ("missing generated source-map name " ^ name)
+  in
+  List.iter
+    (fun role -> assert_generated_at "range-lower" role 129)
+    [ "bound_int_range_lower_k"; "bound_int_range_lower" ];
+  List.iter
+    (fun role -> assert_generated_at "range-upper" role 130)
+    [ "bound_int_range_upper_k"; "bound_int_range_upper" ];
+  let singleton = get (build ~lower:(Z.of_int 3) ~upper:(Z.of_int 3)) in
+  let singleton_arts, _ =
+    assert_artifacts singleton "bound_int_singleton_range.uplc"
+  in
+  assert_success_eval singleton_arts
+    (spending_context ~tx_id:"tx" ~out_index:3 ~signatories:[]);
+  assert_failure_eval singleton_arts
+    (spending_context ~tx_id:"tx" ~out_index:2 ~signatories:[]);
+  assert_failure_eval singleton_arts
+    (spending_context ~tx_id:"tx" ~out_index:4 ~signatories:[]);
+  let huge = Z.of_string "10000000000000000000000000000000000000000" in
+  let wide = get (build ~lower:(Z.neg huge) ~upper:huge) in
+  let wide_arts, _ = assert_artifacts wide "bound_int_wide_range.uplc" in
+  assert_success_eval wide_arts
+    (spending_context ~tx_id:"tx" ~out_index:3 ~signatories:[]);
+  assert_bool "arbitrary-precision upper bound is emitted exactly"
+    (contains ~needle:(Z.to_string huge) wide_arts.uplc_text);
+  assert_bool "arbitrary-precision lower bound is emitted exactly"
+    (contains ~needle:(Z.to_string (Z.neg huge)) wide_arts.uplc_text);
+  (match build ~lower:(Z.of_int 4) ~upper:(Z.of_int 3) with
+   | Error error -> assert_equal "A4G-E-INT-RANGE" (F.error_code error)
+   | Ok _ -> assert_failure "reversed inclusive range unexpectedly accepted")
 
 
 (* ------------------------------------------------------------------ *)
@@ -5037,6 +5313,250 @@ let test_bound_hash_follows_datum _ =
   assert_failure_eval arts
     (ctx ~preimage:(sha256_bytes second) ~digest:(sha256_bytes second))
 
+(** Source-owned FC01/FC05 operands must compose inside one decoded context.
+
+    The standalone bound helpers are semantically correct, but each one walks
+    ScriptContext again.  A source-truthful branch with datum beneficiary,
+    minimum, deadline, signer membership, validity, and paid-to checks then
+    contains several copies of the same outer decoder.  These in-context
+    adapters keep the live operands while sharing the exact V3 prefix. *)
+let decoded_datum_bound_vesting () =
+  let sc = scope () in
+  F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc
+    ~context_var:"ctx" ~decoder_use_site:(site "decoded-bound-prefix" 530)
+    ~stable_projection_site:None ~reject:"vesting input is unreadable"
+    ~body:(fun context ->
+      F.with_spending_datum_in_context ~context ~constr_tag:0
+        ~constr_arity:3 ~site:(site "decoded-bound-datum" 531)
+        ~reject:"vesting datum has the wrong shape"
+        ~body:(fun datum ->
+          F.with_datum_field_in_decoded ~datum ~index:0
+            ~element:F.Datum_bytes
+            ~site:(site "decoded-bound-beneficiary" 532)
+            ~reject:"beneficiary is unreadable"
+            ~body:(fun beneficiary ->
+              F.with_datum_field_in_decoded ~datum ~index:1
+                ~element:F.Datum_int
+                ~site:(site "decoded-bound-minimum" 533)
+                ~reject:"minimum is unreadable"
+                ~body:(fun minimum ->
+                  F.with_datum_field_in_decoded ~datum ~index:2
+                    ~element:F.Datum_int
+                    ~site:(site "decoded-bound-deadline" 534)
+                    ~reject:"deadline is unreadable"
+                    ~body:(fun deadline ->
+                      let done_f =
+                        get
+                          (F.unit_success ~scope:sc
+                             ~site:(site "decoded-bound-finish" 535))
+                      in
+                      let paid =
+                        get
+                          (F.bounded_value_paid_to_at_least_bound_in_context
+                             ~context ~beneficiary_var:beneficiary
+                             ~minimum_var:minimum ~max_outputs:8
+                             ~loop_site:(site "decoded-bound-paid-loop" 536)
+                             ~projection_site:
+                               (site "decoded-bound-paid-project" 537)
+                             ~filter_site:
+                               (site "decoded-bound-paid-filter" 538)
+                             ~sum_site:(site "decoded-bound-paid-sum" 539)
+                             ~threshold_site:
+                               (site "decoded-bound-paid-threshold" 540)
+                             ~overflow_site:
+                               (site "decoded-bound-paid-overflow" 541)
+                             ~reject:"minimum was not paid"
+                             ~overflow_reject:"too many outputs"
+                             ~success:done_f)
+                      in
+                      let valid =
+                        get
+                          (F.validity_starts_at_or_after_bound_in_context
+                             ~context ~deadline_var:deadline
+                             ~site:(site "decoded-bound-validity" 542)
+                             ~reject:"before datum deadline" ~success:paid)
+                      in
+                      F.signer_present_bound_in_context ~max_signatories:8
+                        ~overflow_site:
+                          (site "decoded-bound-signer-overflow" 543)
+                        ~overflow_reject:"too many signatories" ~context
+                        ~pkh_var:beneficiary
+                        ~site:(site "decoded-bound-signer" 544)
+                        ~reject:"beneficiary did not sign" ~success:valid
+                        ())))))
+
+let test_decoded_datum_scope_validation _ =
+  let sc = scope () in
+  let done_f =
+    get
+      (F.unit_success ~scope:sc
+         ~site:(site "decoded-datum-validation-done" 545))
+  in
+  let call ~purpose ~tag ~arity ~index =
+    F.with_decoded_context ~purpose ~scope:sc
+      ~context_var:"ctx"
+      ~decoder_use_site:(site "decoded-datum-validation-prefix" 546)
+      ~stable_projection_site:None ~reject:"context is unreadable"
+      ~body:(fun context ->
+        F.with_spending_datum_in_context ~context ~constr_tag:tag
+          ~constr_arity:arity
+          ~site:(site "decoded-datum-validation-scope" 547)
+          ~reject:"datum shape mismatch"
+          ~body:(fun datum ->
+            match index with
+            | None -> Ok done_f
+            | Some field_index ->
+                F.with_datum_field_in_decoded ~datum ~index:field_index
+                  ~element:F.Datum_int
+                  ~site:(site "decoded-datum-validation-field" 548)
+                  ~reject:"datum field mismatch" ~body:(fun _ -> Ok done_f)))
+  in
+  let expect code = function
+    | Error error -> assert_equal code (F.error_code error)
+    | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
+  in
+  expect "A4G-E-DATUM-TAG"
+    (call ~purpose:F.Guard_spending ~tag:(-1) ~arity:3 ~index:None);
+  expect "A4G-E-DATUM-ARITY"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:(-1) ~index:None);
+  expect "A4G-E-DATUM-INDEX"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:3 ~index:(Some (-1)));
+  expect "A4G-E-DATUM-INDEX"
+    (call ~purpose:F.Guard_spending ~tag:0 ~arity:3 ~index:(Some 3));
+  expect "A4G-E-DATUM-PURPOSE"
+    (call ~purpose:F.Guard_certifying ~tag:0 ~arity:3 ~index:None);
+  expect "A4G-E-DATUM-PURPOSE"
+    (call ~purpose:F.Guard_proposing ~tag:0 ~arity:3 ~index:None)
+
+let test_decoded_datum_bound_vesting _ =
+  let fragment = get (decoded_datum_bound_vesting ()) in
+  let arts, locs =
+    assert_artifacts fragment "decoded-datum-bound-vesting.uplc"
+  in
+  let ctx ~beneficiary ~minimum ~deadline ~lower ~signatories outputs =
+    fc0506_context ~redeemer:(data_constr 0 [])
+      ~datum:
+        (data_constr 0
+           [ data_b beneficiary; data_i minimum; data_i deadline ])
+      ~outputs ~signatories ~lower
+  in
+  assert_success_eval arts
+    (ctx ~beneficiary:"ben" ~minimum:5 ~deadline:100 ~lower:100
+       ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  let good =
+    ctx ~beneficiary:"ben" ~minimum:5 ~deadline:100 ~lower:100
+      ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]
+  in
+  let tx_ref = data_constr 0 [ data_b "tx"; data_i 0 ] in
+  let datum =
+    data_constr 0 [ data_b "ben"; data_i 5; data_i 100 ]
+  in
+  let spending_with maybe_datum =
+    with_script_info
+      (data_constr P.ScriptInfo.spending_tag [ tx_ref; maybe_datum ])
+      good
+  in
+  (* A decoded datum scope must validate the whole source-declared envelope
+     once.  Merely finding the requested fields is not enough: unknown Maybe
+     variants, surplus fields, and the wrong datum constructor are distinct
+     values and must fail closed. *)
+  assert_failure_eval arts (spending_with (data_constr 2 [ datum ]));
+  assert_failure_eval arts
+    (spending_with (data_constr P.Maybe.just_tag []));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag [ datum; data_i 999 ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 7 [ data_b "ben"; data_i 5; data_i 100 ] ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 0 [ data_b "ben"; data_i 5 ] ]));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 0
+              [ data_b "ben"; data_i 5; data_i 100; data_i 999 ] ]));
+  assert_failure_eval arts
+    (with_script_info
+       (data_constr P.ScriptInfo.spending_tag
+          [ data_constr 0 [ data_b "tx"; data_i 0 ];
+            data_constr P.Maybe.nothing_tag [] ])
+       good);
+  assert_failure_eval arts
+    (with_script_info
+       (data_constr P.ScriptInfo.minting_tag [ data_b "policy" ])
+       good);
+  assert_failure_eval arts
+    (fc0506_context ~redeemer:(data_constr 0 [])
+       ~datum:(data_constr 0 [ data_b "ben"; data_b "not-an-int"; data_i 100 ])
+       ~outputs:[ s1_output ~pkh:"ben" ~lovelace:5 () ]
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:5 ~deadline:100 ~lower:100
+       ~signatories:[ "ben" ] [ s1_output ~pkh:"ben" ~lovelace:5 () ]);
+  assert_success_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:200 ~lower:200
+       ~signatories:[ "alice" ]
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:201 ~lower:200
+       ~signatories:[ "alice" ]
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_failure_eval arts
+    (ctx ~beneficiary:"alice" ~minimum:7 ~deadline:200 ~lower:200
+       ~signatories:("alice" :: List.init 8 (fun index -> string_of_int index))
+       [ s1_output ~pkh:"alice" ~lovelace:7 () ]);
+  assert_bool "datum operands remain live"
+    (uplc_contains arts "equalsByteString");
+  assert_bool "beneficiary is not baked into the artifact"
+    (not (uplc_contains arts "62656e"));
+  assert_bool "the shared prefix is generated once"
+    (List.length
+       (List.filter
+          (fun name ->
+            String.equal name
+              (generated_name "decoded-bound-prefix" "context_unconstr_k" 0))
+          locs.use_site_names)
+     = 1);
+  let assert_generated_once site_name role index =
+    let expected = generated_name site_name role index in
+    assert_equal ~msg:(site_name ^ ": " ^ role) 1
+      (List.length
+         (List.filter (fun name -> String.equal name expected)
+            locs.use_site_names))
+  in
+  assert_generated_once "decoded-bound-datum"
+    "datum_scope_maybe_unconstr_k" 0;
+  assert_generated_once "decoded-bound-datum"
+    "datum_scope_datum_unconstr_k" 0;
+  assert_generated_once "decoded-bound-datum" "datum_scope_datum_fields_k" 0;
+  List.iter
+    (fun field_site ->
+      assert_bool (field_site ^ " does not decode the datum envelope")
+        (not
+           (List.exists
+              (fun name ->
+                String.equal name
+                  (generated_name field_site
+                     "datum_scope_datum_unconstr_k" 0))
+              locs.use_site_names)))
+    [ "decoded-bound-beneficiary"; "decoded-bound-minimum";
+      "decoded-bound-deadline" ];
+  let second = get (decoded_datum_bound_vesting ()) in
+  let second_arts, second_locs =
+    assert_artifacts second "decoded-datum-bound-vesting.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_equal arts.uplc_text second_arts.uplc_text;
+  assert_equal arts.build_fingerprint second_arts.build_fingerprint
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -5074,6 +5594,8 @@ let suite =
          >:: test_decoded_context_3a_none_projection_collision;
          "decoded context 3A ownership" >:: test_decoded_context_3a_ownership;
          "decoded context 3A determinism" >:: test_decoded_context_3a_determinism;
+         "decoded context signer maximum is cardinality"
+         >:: test_decoded_context_bounded_signer;
          "decoded context 3B paid" >:: test_decoded_context_3b_paid;
          "decoded context 3B count dispatch"
          >:: test_decoded_context_3b_count_dispatch;
@@ -5104,6 +5626,8 @@ let suite =
          "FC01 datum-projected deadline" >:: test_fc01_datum_deadline;
          "datum-bound vesting: one artifact, many datums"
          >:: test_datum_bound_vesting;
+         "datum-bound signer enforces its transaction bound"
+         >:: test_datum_bound_signer_with_max;
          "datum-bound route is purpose gated"
          >:: test_datum_bound_is_purpose_gated;
          "datum-bound composes with a literal leg"
@@ -5114,6 +5638,8 @@ let suite =
          "outermost declared purpose wins" >:: test_outermost_purpose_wins;
          "a non-V3 target is refused" >:: test_non_v3_target_is_refused;
          "a purpose can be declared alone" >:: test_declare_purpose_alone;
+         "a declared purpose retains its source-map site"
+         >:: test_declare_purpose_alone_source_map;
          "purpose precedence agrees across routes"
          >:: test_purpose_precedence_agrees;
          "spending TxOutRef txid is bound" >:: test_spending_ref_is_bound;
@@ -5123,6 +5649,8 @@ let suite =
          "minting CurrencySymbol is bound" >:: test_minting_policy_is_bound;
          "bound-to-bound equality" >:: test_bound_to_bound_equality;
          "bound integer equals a literal" >:: test_bound_int_equals_literal;
+         "bound integer inclusive arbitrary-precision range"
+         >:: test_bound_int_inclusive_range_z;
          "signer_present is unbounded first-match"
          >:: test_signer_present_unbounded_first_match;
          "paid-to omitted MAX is unbounded; author MAX still overflows"
@@ -5142,6 +5670,10 @@ let suite =
          "paid-to operands follow the datum"
          >:: test_bound_paid_operands_follow_datum;
          "sha2-256 comparison follows the datum"
-         >:: test_bound_hash_follows_datum ]
+         >:: test_bound_hash_follows_datum;
+         "decoded datum scope validates its declaration"
+         >:: test_decoded_datum_scope_validation;
+         "decoded context composes datum-bound policy operands"
+         >:: test_decoded_datum_bound_vesting ]
 
 let () = run_test_tt_main suite

@@ -7590,10 +7590,6 @@ let test_pc_id06_canonical_diagnostics _ =
       ( "duplicate enum tag",
        "program P;\nparams ctx\ntype Status = (Ready, Ready);\nbegin\naccept\nend.",
        "PASC-E" );
-      ( "duplicate type name",
-       "program P;\nparams ctx\ntype Status = (Ready);\ntype Status = (Busy);\n\
-        begin\naccept\nend.",
-       "PASC-E" );
       ( "duplicate function name",
        "program P;\nparams ctx\nfunction f(x) = x;\nfunction f(y) = y;\n\
         begin\naccept\nend.",
@@ -7629,7 +7625,43 @@ let test_pc_id06_canonical_diagnostics _ =
              assert_bool (label ^ " line") (contains_substr msg "line ");
              assert_bool (label ^ " column") (contains_substr msg "column"))
        [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ])
-    cases
+    cases;
+  let duplicate_type_source =
+    "program P;\nparams ctx\ntype Status = (Ready);\ntype Status = (Busy);\n\
+     begin\naccept\nend."
+  in
+  let dup_file = "pc_id06_dup_status.pascard" in
+  List.iter
+    (fun (label, parse) ->
+      match parse duplicate_type_source with
+      | Error msg ->
+          assert_failure (label ^ " duplicate type name parse: " ^ msg)
+      | Ok _ -> ())
+    [
+      ("menhir", Pascard.Parse.menhir_of_string);
+      ("of_string", Pascard.Parse.of_string);
+    ];
+  let hits =
+    Pascard.check_source ~filename:dup_file duplicate_type_source
+    |> List.filter (fun (d : Diagnostic.t) -> String.equal d.code "PASC-E2502")
+  in
+  assert_equal ~msg:"duplicate type name: one E2502" ~printer:string_of_int 1
+    (List.length hits);
+  let (d : Diagnostic.t) = List.hd hits in
+  assert_equal ~msg:"duplicate type name: Typing origin"
+    ~printer:(function Diagnostic.Typing -> "Typing" | _ -> "?")
+    Diagnostic.Typing d.origin;
+  (match d.primary with
+  | None -> assert_failure "duplicate type name: missing primary"
+  | Some loc ->
+      assert_equal ~msg:"duplicate type name: filename" ~printer:(fun s -> s)
+        dup_file loc.filename;
+      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 4
+        loc.line_start;
+      assert_equal ~msg:"duplicate type name: col_start" ~printer:string_of_int
+        6 loc.col_start;
+      assert_equal ~msg:"duplicate type name: col_end" ~printer:string_of_int 12
+        loc.col_end)
 
 let test_pc_id06_mixed_enum_owner_is_located _ =
   let source =
@@ -8028,28 +8060,17 @@ let test_residual_project_output_lovelace_reject_compile_green _ =
   | Some _ -> ()
 
 (** Full CEK anti-theater: outputs-list residual on accept fixture (have=10 ≥
-    need=5) → unit success. *)
+    need=5) → unit success on the default chain-shaped Map Value (OX-E05). *)
 let test_residual_project_output_lovelace_accept_cek _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  (* S1 ABI migration: this PasCard outputs walk is the FENCED legacy
-     teaching walk (it decodes only the Constr 0 [I lov] Value form — see
-     DEBT-S1-LEGACY-WALKS), and the in-repo eval helper builds its context
-     with the now-chain-shaped default. Compile the same artifact here and
-     evaluate it against a locally built teaching-shaped context so the
-     CEK anti-theater property stays observable. *)
-  let out = Pascard.compile_residual_project_output_lovelace () in
-  let ev =
-    match out.artifacts with
-    | None ->
-        let diags =
-          String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-        in
-        assert_failure ("project-output-lovelace accept compile: " ^ diags)
-    | Some arts ->
-        Eval_reference.evaluate_validator_with_data arts
-          (Cabol_kernel.Sc_fixture.to_script_context_data
-             ~value_encoding:Teaching_constr fx)
-  in
+  let out, ev = Pascard.eval_residual_project_output_lovelace fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-output-lovelace accept compile: " ^ diags)
+  | Some _ -> ());
   assert_bool
     (Printf.sprintf
        "project-output-lovelace accept (have=10, need=5) → unit; got %s"

@@ -154,6 +154,11 @@ val plan_source :
 val analyze :
   bounds:finite_bound list -> Checked.program -> (t, error) result
 
+(** Classify positive recursion from the dependency SCCs without requiring
+    finite bounds or admitted-cardinality checks. *)
+val positive_recursion_predicates :
+  Checked.program -> ((string * Syntax.span) list, error) result
+
 val format_error : error -> string
 val string_of_error : error -> string
 

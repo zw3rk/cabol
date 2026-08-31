@@ -290,7 +290,7 @@ let contains_sub ~sub text =
 
 (* [expected] is either "" (stderr must be exactly empty) or a newline-joined
    list of substrings that must all appear. The live FC01/FC05 routes now
-   emit a KARD-W baking warning whose line contains the source's temp path,
+   emit no KARD-W baking warning (datum-bound residual); stderr still notes CPS,
    so exact equality is neither possible nor the point. *)
 let stderr_matches ~(expected : string) (actual : string) =
   if expected = "" then actual = ""
@@ -304,12 +304,12 @@ let test_compatibility_controls _ctx =
     [ ("canonical FC03 artifact", fc03_source, [], true, "stamp=[RESIDUAL-SC] ok\n", "", None);
       ("configured FC01", fc01_source, fc01_args,
        true, "stamp=[RESIDUAL-SC] ok\n",
-       "CPS optimizations: 1 substitutions\nKARD-W2401",
+       "CPS optimizations: 1 substitutions",
        Some fc01_specialization);
       ("canonical FC03 stdout", fc03_source, [], false, "stamp=[RESIDUAL-SC] ok\n", "", None);
       ("configured FC01 stdout", fc01_source, fc01_args,
        false, "stamp=[RESIDUAL-SC] ok\n",
-       "CPS optimizations: 1 substitutions\nKARD-W2401",
+       "CPS optimizations: 1 substitutions",
        Some fc01_specialization) ]
   in
   List.iter
@@ -354,9 +354,9 @@ let test_legacy_token_compatibility _ctx =
   with_legacy_token_cli ~source:fc01_source (fun path result ->
     assert_equal 0 result.status;
     assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
-    assert_bool "legacy token stderr keeps the CPS note and the baking warning"
+    assert_bool "legacy token stderr keeps the CPS note"
       (stderr_matches
-         ~expected:"CPS optimizations: 1 substitutions\nKARD-W2401"
+         ~expected:"CPS optimizations: 1 substitutions"
          result.stderr);
     let specialization =
       { Fc01_live.beneficiary =
@@ -752,9 +752,9 @@ let test_fc05_cli_positive_and_live_matrix _ctx =
   with_cli ~source:fc05_source ~args:fc05_args ~output:true (fun path result ->
     assert_equal 0 result.status;
     assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
-    assert_bool "FC05 CLI stderr keeps the CPS note and the baking warning"
+    assert_bool "FC05 CLI stderr keeps the CPS note"
       (stderr_matches
-         ~expected:"CPS optimizations: 1 substitutions\nKARD-W2450"
+         ~expected:"CPS optimizations: 1 substitutions"
          result.stderr);
     let direct = artifact_of_outcome "FC05 direct public artifact"
         (Surface.compile_auto ~path

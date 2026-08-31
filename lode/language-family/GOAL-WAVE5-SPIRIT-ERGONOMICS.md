@@ -8,6 +8,17 @@
 
 ---
 
+> **2026-08-29 current-tree correction:** the deep
+> [four-language support and ergonomics audit](../critical-review/four-language-post-l4-audit-2026-08-28/FOUR-LANGUAGE-ERGONOMICS-AUDIT.md)
+> supersedes this 2026-08-07 capability snapshot for execution planning. In
+> particular, Karda's table dialect is retired, route/source truth and the
+> dual Spending ABI are blockers, and no language generally lowers its full
+> checked surface. Track the current blockers in the post-L4 checklist
+> FL-W-1-12…15 and the bounded ancestor-completeness programme in its Wave 6.
+> Do not execute table-specific W5 items without a new approved design.
+
+---
+
 ## 0. Why this wave
 
 qwen3.8-max spirit/ergonomics review (2026-08-07):

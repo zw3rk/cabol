@@ -191,6 +191,8 @@ let normalize_value declarations expected value span trace =
     | Basic_core.Enum _, _ -> bad "expected an enum value"
     | Basic_core.Record _, _ -> bad "expected a record value"
     | Basic_core.List _, _ -> bad "expected a bounded list value"
+    | Basic_core.ScriptContext, _ -> bad "expected a ScriptContext value"
+    | Basic_core.Constr _, _ -> bad "expected a constructor value"
   in
   normalize expected value
 
@@ -356,6 +358,23 @@ let execute ?context declarations function_index (validator : Basic_core.validat
                   | Ok (_, trace) ->
                       fail trace e.span malformed_core
                         "transaction validity deadline was not PosixTime"))
+        | Basic_core.Transaction_validity_starts_after { deadline } ->
+            (match context with
+             | None -> fail trace e.span malformed_core
+                         "TRANSACTION_VALIDITY_STARTS_AFTER requires a transaction context"
+             | Some context ->
+                 (match expression depth environment trace deadline with
+                  | Error error -> Error error
+                  | Ok (PosixTime expected, trace) ->
+                      finish
+                        (Boolean (Z.compare context.validity_lower expected > 0))
+                        trace
+                  | Ok (_, trace) ->
+                      fail trace e.span malformed_core
+                        "transaction validity deadline was not PosixTime"))
+        | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _ ->
+            fail trace e.span malformed_core
+              "CONTEXT residual intrinsics are not evaluated by Basic_eval"
         | Basic_core.Transaction_outputs { max_outputs; _ } ->
             (match context with
              | None -> fail trace e.span malformed_core
@@ -837,6 +856,9 @@ let execute ?context declarations function_index (validator : Basic_core.validat
                  | Ok (_, trace) ->
                      fail trace statement.span malformed_core
                        "FOR EACH iterable was not a bounded list")
+            | Basic_core.With_as _ | Basic_core.Match_as _ ->
+                fail trace statement.span malformed_core
+                  "CONTEXT narrowing is not interpreted by Basic_eval"
       in
       match statements environment environment [] validator.body with
       | Error error -> Error error

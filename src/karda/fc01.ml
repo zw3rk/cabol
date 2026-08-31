@@ -257,6 +257,7 @@ let rec validate_plan (plan : I.plan) =
             | Error e, _ | _, Error e -> Error e))
 
 and lower (checked : T.checked_program) =
+  Compile_stage_probe.emit Lower_fc01;
   match validate_checked_plan checked with
   | Error _ as e -> e
   | Ok () ->

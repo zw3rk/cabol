@@ -3,15 +3,13 @@
     The source reads [datum.beneficiary], [datum.amount] and
     [datum.deadline], and the residual reads the DEADLINE from the locked
     output's datum ([Constr 0 [B beneficiary; I amount; I deadline]]) the
-    same way -- it is never baked from the CLI.  The output rows and
+    same way -- none of them is baked from the CLI.  The output rows and
     validity lower bound are decoded from the supplied ScriptContext Data by
-    the residual artifact at evaluation time.  The paid leg's beneficiary and
-    minimum remain compile-time constants (no bound-variable paid fragment
-    exists in the shared backend yet); that baking is stated by a KARD-W
-    warning at compile time and guarded by
+    the residual artifact at evaluation time.  The optional specialization is
+    probe/compatibility only and is guarded by
     {!cross_validate_specialization}, which probes the compiled artifact
-    against a context built from the stated specialization and refuses
-    (KARD-E2429) when the artifact would reject it. *)
+    against a context whose datum carries the stated specialization and
+    refuses (KARD-E2429) when the artifact would reject it. *)
 
 type specialization = {
   beneficiary : Cabol_kernel.Types.Pub_key_hash.t;

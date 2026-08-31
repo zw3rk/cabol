@@ -37,9 +37,15 @@ let source_loc (span : Syntax.span) : Cabol_common.Ast.loc =
 let site stable_name span : Fragment.site = { stable_name; loc = source_loc span }
 
 let fragment_error plan label (error : Fragment.error) =
-  Error { Plan.code = "CLOG-LC2-E-CPS"; span = plan.Plan.spans.finish;
-          message = Printf.sprintf "%s: %s: %s" label
-            (Fragment.error_code error) (Fragment.error_message error) }
+  Error
+    ({
+       code = "CLOG-LC2-E-CPS";
+       span = plan.Plan.spans.finish;
+       message =
+         Printf.sprintf "%s: %s: %s" label (Fragment.error_code error)
+           (Fragment.error_message error);
+     }
+      : Plan.error)
 
 let build_lowered plan =
   (* The decoded context is owned by [with_decoded_context]; keeping this
@@ -60,11 +66,10 @@ let build_lowered plan =
               match Fragment.unit_success ~scope ~site:(site "lc2_terminal_success" plan.spans.finish) with
               | Error error -> Error error
               | Ok finish ->
-                  (* Source does not declare a walk bound: omit [?max_signatories]. *)
                   Fragment.bounded_authorized_signer_count_at_least_in_context
                     ~context
                     ~authorized:plan.eligible_keys ~threshold:1
-                    ?max_signatories:None
+                    ~max_signatories:(Z.to_int plan.bounds.signatories)
                     ~loop_site:(site "lc2_signatory_walk" plan.spans.signatory)
                     ~membership_site:(site "lc2_allow_minus_deny" plan.spans.allow)
                     ~sum_site:(site "lc2_deny_naf" plan.spans.naf)
@@ -118,8 +123,14 @@ let compile plan =
         | Some diagnostic -> diagnostic.message
         | None -> "backend produced no artifact"
       in
-      Error { Plan.code = "CLOG-LC2-E-BACKEND"; span = plan.spans.finish;
-              message = "shared backend rejected bounded-auth residual: " ^ message }
+      Error
+        ({
+           code = "CLOG-LC2-E-BACKEND";
+           span = plan.spans.finish;
+           message =
+             "shared backend rejected bounded-auth residual: " ^ message;
+         }
+          : Plan.error)
   | Some artifact ->
       (match artifact.uplc_compact_text, artifact.source_map_v3 with
        | Some compact, Some source_map ->
@@ -131,10 +142,22 @@ let compile plan =
                compact_bytes = String.length compact; source_map_bytes = String.length source_map;
                build_fingerprint = artifact.build_fingerprint } in
            Ok { plan; outcome; artifacts; metrics; program; source_map_locs = locs }
-       | None, _ -> Error { Plan.code = "CLOG-LC2-E-BACKEND"; span = plan.spans.finish;
-                           message = "shared backend produced no compact UPLC" }
-       | _, None -> Error { Plan.code = "CLOG-LC2-E-BACKEND"; span = plan.spans.finish;
-                           message = "shared backend produced no source map" })
+       | None, _ ->
+           Error
+             ({
+                code = "CLOG-LC2-E-BACKEND";
+                span = plan.spans.finish;
+                message = "shared backend produced no compact UPLC";
+              }
+               : Plan.error)
+       | _, None ->
+           Error
+             ({
+                code = "CLOG-LC2-E-BACKEND";
+                span = plan.spans.finish;
+                message = "shared backend produced no source map";
+              }
+               : Plan.error))
 
 let compile_plan = compile
 let evaluate compiled data =

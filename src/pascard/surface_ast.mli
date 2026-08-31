@@ -170,6 +170,12 @@ type v2_set_decl = {
   span : span;
 }
 
+(** Additive public initializer shape for installed-library clients.
+    [v2_const_decl] keeps [elements]; this type is not a record field. *)
+type v2_const_init =
+  | Set_members of expr list
+  | Scalar_value of expr
+
 type v2_const_decl = {
   name : ident;
   typ : type_ref;
@@ -191,6 +197,12 @@ type v2_requirement =
       span : span;
     }
   | V2_validity_starts_at_or_after of {
+      context : ident;
+      validity : ident;
+      deadline : expr;
+      span : span;
+    }
+  | V2_validity_starts_after of {
       context : ident;
       validity : ident;
       deadline : expr;

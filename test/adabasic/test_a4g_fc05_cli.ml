@@ -303,12 +303,34 @@ let test_explicit_routes_reject_opposite_surfaces _ =
       assert_bool "canonical route must reject PROGRAM" (canonical_code <> 0);
       assert_equal "" canonical_stdout;
       assert_no_outputs canonical_output true;
-      let legacy_code, legacy_stdout, _legacy_stderr =
+      let legacy_code, legacy_stdout, legacy_stderr =
         run_cli [ "program"; "compile"; source_path; "-o"; legacy_output ]
       in
-      assert_bool "program alias accepts canonical CONTRACT" (legacy_code = 0);
-      assert_bool "program alias emits compile summary"
-        (legacy_stdout <> "" || Sys.file_exists legacy_output))
+      assert_equal ~msg:"program alias refuses PARAMETER Claim with status 1"
+        1 legacy_code;
+      assert_equal ~msg:"program alias refusal stdout empty" "" legacy_stdout;
+      assert_bool "program alias refusal names canonical ABAS-E2401"
+        (code_present legacy_stderr "ABAS-E2401");
+      assert_no_outputs legacy_output true;
+      let accept_source =
+        Filename.temp_file "adabasic-explicit-accept-" ".abas"
+      in
+      let accept_output = fresh_output () in
+      Fun.protect
+        ~finally:(fun () ->
+          remove accept_source;
+          List.iter remove (output_paths accept_output true))
+        (fun () ->
+          write_binary accept_source
+            ("CONTRACT ExplicitAccept\nTARGET Cardano.PlutusV3\n"
+             ^ "VALIDATOR Claim SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
+          let accept_code, accept_stdout, _ =
+            run_cli [ "compile"; accept_source; "-o"; accept_output ]
+          in
+          assert_bool "generic compile accepts honest ACCEPT CONTRACT"
+            (accept_code = 0);
+          assert_bool "ACCEPT compile emits summary or artifact"
+            (accept_stdout <> "" || Sys.file_exists accept_output)))
 
 let test_claim_default _ =
   let output = fresh_output () in
@@ -733,20 +755,17 @@ let test_ordinary_commands_accept_canonical_contract _ =
       write_binary canonical canonical_source;
       let cases =
         [ ("compile",
-           ["compile"; canonical; "-o"; output; "--source-map"; "--blueprint"], 1);
+           ["compile"; canonical; "-o"; output; "--source-map"; "--blueprint"], 0);
           ("check", ["check"; canonical], 0);
-          ("cost", ["cost"; canonical], 1);
-          ("eval", ["eval"; canonical], 1) ]
+          ("cost", ["cost"; canonical], 0);
+          ("eval", ["eval"; canonical], 0) ]
       in
       List.iter
         (fun (command, args, expected_status) ->
           let status, stdout, stderr = run_cli args in
           assert_equal ~msg:(command ^ " status") expected_status status;
-          if expected_status = 0 then
-            assert_bool (command ^ " succeeds on CONTRACT") (stdout <> "" || stderr = "")
-          else if command = "compile" then
-            assert_bool (command ^ " needs compile-contract for unnamed FC05")
-              (status <> 0))
+          assert_bool (command ^ " succeeds on honest ACCEPT CONTRACT")
+            (status = 0 && (stdout <> "" || stderr = "")))
         cases)
 
 let test_ordinary_program_route_characterizations _ =
@@ -986,10 +1005,19 @@ let test_source_and_legacy_rejection _ =
          String.length stderr >= String.length prefix
          && String.sub stderr 0 (String.length prefix) = prefix);
       assert_no_outputs output false;
-      let legacy_code, _legacy_stdout, _legacy_stderr =
+      let generic_code, generic_stdout, generic_stderr =
         run_cli ["compile"; source_path; "-o"; output]
       in
-      assert_bool "canonical compile accepts CONTRACT source" (legacy_code = 0);
+      assert_equal ~msg:"PARAMETER Claim refused on generic compile with status 1"
+        1 generic_code;
+      assert_equal ~msg:"generic Claim refusal stdout empty" "" generic_stdout;
+      assert_bool "generic refusal names canonical ABAS-E2401"
+        (code_present generic_stderr "ABAS-E2401");
+      assert_no_outputs output false;
+      let typed_code, _typed_stdout, _typed_stderr =
+        run_cli (canonical_claim_args output ~source:source_path ())
+      in
+      assert_bool "compile-contract still accepts PARAMETER Claim" (typed_code = 0);
       remove output;
       remove (output ^ ".map");
       remove (output ^ ".compact.uplc"))

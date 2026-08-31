@@ -84,6 +84,7 @@ do
 done
 for public_module in \
   backend_artifacts backend_config backend_input compile cps_builder diagnostic \
+  family_diagnostic_emit \
   eval_reference mock pluc_process publication_fs purpose_gate residual_c01 residual_line_dsl \
   residual_list_rec residual_sc_fragment residual_sc_pred source_map_v3 \
   source_map_v3_reader
@@ -130,6 +131,15 @@ printf '%s\n' \
   '  let (_ : Cabol_backend.Source_map_v3.decoded -> Cabol_backend.Source_map_v3_reader.decoded) = Fun.id in' \
   '  ignore Cabol_backend.Source_map_v3.decode;' \
   '  ignore Cabol_backend.Source_map_v3_reader.decode;' \
+  '  ignore (Cabol_backend.Family_diagnostic_emit.stderr_line []);' \
+  '  let located : Cabol_backend.Diagnostic.loc =' \
+  '    { filename = "installed-client"; line_start = 2; line_end = 2;' \
+  '      col_start = 3; col_end = 4 } in' \
+  '  let unlocated = Cabol_backend.Diagnostic.error ~code:"BE-E000" ~message:"unlocated" () in' \
+  '  let invalid = Cabol_backend.Diagnostic.error ~code:"not a code" ~message:"invalid" ~primary:located () in' \
+  '  let valid = Cabol_backend.Diagnostic.error ~code:"KARD-E2001" ~message:"valid" ~primary:located () in' \
+  '  let expected_diagnostic = "{\"schema\":\"cabol.family.diagnostic/v1\",\"code\":\"KARD-E2001\",\"span\":{\"line_start\":2,\"column_start\":3,\"line_end\":2,\"column_end\":4}}\n" in' \
+  '  assert (Cabol_backend.Family_diagnostic_emit.stderr_line [ unlocated; invalid; valid ] = Some expected_diagnostic);' \
   '  ignore Cabol_backend.Pluc_process.contained_failure_message;' \
   '  ignore Cabol_backend.Publication_fs.error_message;' \
   '  ignore Cabol_midnight.Cli_summary.to_string;' \
@@ -165,6 +175,23 @@ prefix_real="$(cd -- "$prefix" && pwd -P)"
 findlib_path="$prefix_real/lib"
 installed_stublibs="$prefix_real/lib/stublibs"
 test -f "$installed_stublibs/dllcabol_common_stubs.so"
+
+# Dune [private_modules] hides a unit from the wrapped facade, but can still
+# install that unit below [.private].  Source-sealed implementation helpers
+# must not exist anywhere in the installed tree or install manifest.
+private_unit_leaks="$workdir/private-unit-leaks"
+: > "$private_unit_leaks"
+find -L "$prefix_real" -type f -print \
+  | awk 'tolower($0) ~ /purpose_gate_names/' >> "$private_unit_leaks"
+if test -f "$private_root/_build/default/cabol.install"; then
+  rg -n -i 'purpose_gate_names' "$private_root/_build/default/cabol.install" \
+    >> "$private_unit_leaks" || true
+fi
+if test -s "$private_unit_leaks"; then
+  cat "$private_unit_leaks" >&2
+  echo 'backend private purpose-gate name planner leaked into the install' >&2
+  exit 1
+fi
 
 # The private cores are preprocessed into production facade objects.  Public
 # signatures alone cannot prove that test factories were erased from those

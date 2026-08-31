@@ -4527,18 +4527,51 @@ let test_w8_compile_mode_residual_via_api _ =
 
 (** W8: the CLI binary [eval] on a residual-sum accept program reads stdin
     (["-"]) and exits 0 (accept verdict). *)
+
+(** Honest structural residual sources for generic CLI gates. Dual-PARAMETER
+    Fc01Vesting is typed-route only; these keep W8/W5/A5 intent on the public
+    compile/eval surface. *)
+let honest_accept_cli_src =
+  String.concat "\n"
+    [ "CONTRACT HonestAccept";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Main SPENDING";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
+let honest_signer_cli_src =
+  let hex =
+    let buf = Buffer.create 56 in
+    for i = 0 to 27 do Buffer.add_string buf (Printf.sprintf "%02x" i) done;
+    Buffer.contents buf
+  in
+  String.concat "\n"
+    [ "CONTRACT HonestSigner";
+      "TARGET Cardano.PlutusV3";
+      "TYPE TxSigners AS LIST OF PaymentKeyHash MAX 8";
+      "VALIDATOR Main SPENDING";
+      "PARAMETER TxSigners AS TxSigners";
+      "REQUIRE SIGNER_PRESENT(TxSigners, \"" ^ hex ^ "\")";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
 let test_w8_cli_eval_accept_stdin _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "eval" fc01_canonical_src in
+  let status, out = w8_run_cli_stdin "eval" honest_accept_cli_src in
   let s = w8_read_file out in
   Sys.remove out;
-  assert_bool "adabasic eval accept exit 0|2" (status = 0 || status = 2);
-  assert_bool "adabasic eval verdict line" (contains ~affix:"eval:" s)
+  assert_equal ~printer:string_of_int
+    ~msg:"adabasic eval accept exit 0" 0 status;
+  assert_bool "adabasic eval accept verdict" (contains ~affix:"accept" s)
 
 (** W8: vacuous eval on FC01 rejects when no signer supplied. *)
 let test_w8_cli_eval_reject_stdin _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "eval" fc01_canonical_src in
+  let status, out = w8_run_cli_stdin "eval" honest_signer_cli_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
@@ -4548,7 +4581,7 @@ let test_w8_cli_eval_reject_stdin _ =
 (** W8: canonical FC01 compile via stdin emits residual summary. *)
 let test_w8_cli_compile_residual_summary _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "compile" fc01_canonical_src in
+  let status, out = w8_run_cli_stdin "compile" honest_accept_cli_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
@@ -4714,7 +4747,7 @@ let test_w5_008_cli_tx_outputs_mode_label _ =
 let test_w5_008_cli_mode_filter_residual_admit _ =
   w8_skip_if_no_binary ();
   let status, out =
-    w8_run_cli_stdin "compile --mode=residual" fc01_canonical_src
+    w8_run_cli_stdin "compile --mode=residual" honest_accept_cli_src
   in
   let s = w8_read_file out in
   Sys.remove out;
@@ -4727,7 +4760,7 @@ let test_w5_008_cli_mode_filter_residual_admit _ =
 let test_w5_008_cli_mode_filter_residual_reject _ =
   w8_skip_if_no_binary ();
   let status, out =
-    w8_run_cli_stdin "compile --mode=host" fc01_canonical_src
+    w8_run_cli_stdin "compile --mode=host" honest_accept_cli_src
   in
   let s = w8_read_file out in
   Sys.remove out;
@@ -5222,7 +5255,7 @@ let test_a5_cli_compile_blueprint _ =
   w8_skip_if_no_binary ();
   let tmp = Filename.temp_file "a5_bp" ".abas" in
   let oc = Stdlib.open_out_bin tmp in
-  Stdlib.output_string oc fc01_canonical_src;
+  Stdlib.output_string oc honest_accept_cli_src;
   Stdlib.close_out oc;
   let status, out =
     w8_run_cli ["compile"; tmp; "--blueprint"]
@@ -5852,7 +5885,7 @@ let nb_w1_examples_dir =
     must exist on disk and round-trip through [Surface.parse_program] +
     [Basic_ir.compile_program]. Sorted for stable test output. *)
 let nb_w1_required_samples =
-  [ "shared_signer"; "shared_signer_count"; "shared_valid_from" ]
+  [ "always_accept"; "shared_signer"; "shared_valid_from" ]
 
 let nb_w1_sample_path name = Filename.concat nb_w1_examples_dir (name ^ ".abas")
 
@@ -5876,9 +5909,9 @@ let nb_w1_compile name =
       Error (Printf.sprintf "no artifacts; diags=[%s]" diags)
   | Some arts -> Ok arts.uplc_text
 
-(** DEF-021: examples/adabasic/ ships at least the three required samples
-    (hello_gate, map_sum, sc_outputs_sum) plus a README. Guards against an
-    accidental deletion or rename of a fixture. *)
+(** DEF-021: examples/adabasic/ ships the three body-owned product samples
+    (always_accept, shared_signer, shared_valid_from) plus a README.
+    Guards against accidental deletion or rename of a fixture. *)
 let test_nb_w1_examples_present _ =
   assert_bool "examples/adabasic/ directory exists"
     (Sys.is_directory nb_w1_examples_dir);
@@ -6365,7 +6398,14 @@ let rec a2a_item_shape (item : Syntax_ast.item) =
                | Some arm -> ";ELSE:" ^ a2a_items_shape arm.body.items)
         | Syntax_ast.For_each (name, iterable, body) ->
             "FOR:" ^ name.spelling ^ ":" ^ a2a_expr_shape iterable ^ "["
-            ^ a2a_items_shape body.items ^ "]")
+            ^ a2a_items_shape body.items ^ "]"
+        | Syntax_ast.With_as (path, type_name, body) ->
+            "WITH:" ^ a2a_expr_shape path ^ ":" ^ type_name.spelling ^ "["
+            ^ a2a_items_shape body.items ^ "]"
+        | Syntax_ast.Match_as (path, arms, default_arm) ->
+            "MATCH:" ^ a2a_expr_shape path ^ ":"
+            ^ string_of_int (List.length arms) ^ ":OTHER["
+            ^ a2a_items_shape default_arm.body.items ^ "]")
 
 and a2a_items_shape (items : Syntax_ast.item list) =
   String.concat "|" (List.map a2a_item_shape items)
@@ -7032,6 +7072,8 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
       ^ "," ^ a3a_core_expr_shape deadline ^ "):Boolean"
   | Basic_core.Output_paid_to _ | Basic_core.Transaction_signed_by _
   | Basic_core.Transaction_validity_starts_at_or_after _
+  | Basic_core.Transaction_validity_starts_after _
+  | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _
   | Basic_core.Transaction_outputs _ -> "LIVE"
   | Basic_core.Call (signature, arguments) ->
       "CALL:" ^ signature.Basic_core.name ^ "("
@@ -7099,6 +7141,13 @@ let rec a3a_core_statement_shape (statement : Basic_core.statement) =
       "FOR:" ^ a3a_binding_shape binding ^ ":"
       ^ a3a_core_expr_shape iterable ^ "["
       ^ a3a_core_statements_shape body ^ "]"
+  | Basic_core.With_as (path, typ, body) ->
+      "WITH:" ^ a3a_core_expr_shape path ^ ":" ^ Basic_core.typ_name typ ^ "["
+      ^ a3a_core_statements_shape body ^ "]"
+  | Basic_core.Match_as (path, arms, default_body) ->
+      "MATCH:" ^ a3a_core_expr_shape path ^ ":"
+      ^ string_of_int (List.length arms) ^ ":OTHER["
+      ^ a3a_core_statements_shape default_body ^ "]"
   | Basic_core.Reduce_transaction_outputs _ -> "REDUCE-LIVE"
 
 and a3a_core_statements_shape statements =
@@ -7505,6 +7554,12 @@ let rec a3a_statement_ids statements =
             | None -> []
             | Some body -> a3a_statement_ids body)
        | Basic_core.For_each (_, _, body) -> a3a_statement_ids body
+       | Basic_core.With_as (_, _, body) -> a3a_statement_ids body
+       | Basic_core.Match_as (_, arms, default_body) ->
+           List.concat_map
+             (fun (arm : Basic_core.match_arm) -> a3a_statement_ids arm.body)
+             arms
+           @ a3a_statement_ids default_body
        | Basic_core.Reduce_transaction_outputs _ -> []
        | Basic_core.Declare _
        | Basic_core.Assign _
@@ -7626,6 +7681,9 @@ let a3b_type_shape (declaration : Syntax_ast.type_declaration) =
   | Syntax_ast.List (name, element, bound, _) ->
       "LIST:" ^ name.spelling ^ ":" ^ element.spelling ^ ":"
       ^ Z.to_string bound
+  | Syntax_ast.Constr (name, tag, fields) ->
+      "CONSTR:" ^ name.spelling ^ ":" ^ Z.to_string tag ^ ":"
+      ^ string_of_int (List.length fields)
 
 let rec a3b_core_type_shape (typ : Basic_core.typ) =
   match typ with
@@ -7639,6 +7697,8 @@ let rec a3b_core_type_shape (typ : Basic_core.typ) =
   | Basic_core.Credential -> "CREDENTIAL"
   | Basic_core.Enum reference -> "ENUM:" ^ reference.name
   | Basic_core.Record reference -> "RECORD:" ^ reference.name
+  | Basic_core.Constr reference -> "CONSTR:" ^ reference.name
+  | Basic_core.ScriptContext -> "SCRIPTCONTEXT"
   | Basic_core.List (reference, element, bound) ->
       "LIST:" ^ reference.name ^ ":" ^ a3b_core_type_shape element ^ ":"
       ^ Z.to_string bound
@@ -7767,6 +7827,7 @@ let test_abas_id_05_a3b_core_nominal_shapes _ =
             cases
       | Basic_core.For_each _
       | Basic_core.Reduce_transaction_outputs _
+      | Basic_core.With_as _ | Basic_core.Match_as _
       | Basic_core.Declare _ | Basic_core.Require _ | Basic_core.Accept
       | Basic_core.Reject _ | Basic_core.If _ -> ())
     validator.body;
@@ -8202,7 +8263,14 @@ and a3c_item_shape (item : Syntax_ast.item) =
            ^ ";" ^ otherwise_shape ^ ")"
        | Syntax_ast.For_each (name, iterable, body) ->
            "FOR(" ^ name.spelling ^ ":" ^ a3c_expression_shape iterable
-           ^ ";" ^ a3c_block_shape body ^ ")")
+           ^ ";" ^ a3c_block_shape body ^ ")"
+       | Syntax_ast.With_as (path, type_name, body) ->
+           "WITH(" ^ a3c_expression_shape path ^ ":" ^ type_name.spelling
+           ^ ";" ^ a3c_block_shape body ^ ")"
+       | Syntax_ast.Match_as (path, arms, default_arm) ->
+           "MATCH(" ^ a3c_expression_shape path ^ ":"
+           ^ string_of_int (List.length arms) ^ ";OTHER:"
+           ^ a3c_block_shape default_arm.body ^ ")")
 
 let a3c_function_shape (declaration : Syntax_ast.function_declaration) =
   "FUNCTION(" ^ declaration.name.spelling ^ ":"
