@@ -291,6 +291,7 @@ let test_complete_installed_cmi_interfaces _ =
         (status <> 0 && contains_text ~needle:"is missing" stderr))
 
 let test_exact_public_api_delta _ =
+  test_complete_installed_cmi_interfaces ();
   let tooling =
     read_file (Filename.concat install_cardalog_lib "cardalog_tooling.mli")
   in
@@ -386,8 +387,6 @@ let test_ox_h11_install_client _ =
 let suite =
   "ox-h11-installed-client"
   >::: [ "install client" >:: test_ox_h11_install_client;
-         "exact public API delta" >:: test_exact_public_api_delta;
-         "complete installed CMI interfaces"
-         >:: test_complete_installed_cmi_interfaces ]
+         "exact public API delta" >:: test_exact_public_api_delta ]
 
 let () = run_test_tt_main suite
