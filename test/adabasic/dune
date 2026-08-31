@@ -2,9 +2,11 @@
 
 (tests
  (names test_adabasic test_basic_eval test_signer_present test_bounded_for_each
-  test_a4g_fc05_syntax_core test_a4g_fc05_reference)
+  test_a4g_fc05_syntax_core test_a4g_fc05_reference
+  test_ox_f05_mandatory_end_if)
  (modules test_adabasic test_basic_eval test_signer_present test_bounded_for_each
-  test_a4g_fc05_syntax_core test_a4g_fc05_reference)
+  test_a4g_fc05_syntax_core test_a4g_fc05_reference
+  test_ox_f05_mandatory_end_if)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))

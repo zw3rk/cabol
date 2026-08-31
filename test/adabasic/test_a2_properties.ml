@@ -534,13 +534,13 @@ let expect_located_error ~label source ~code ~line ~column ~message () =
 let test_fail_closed_diagnostics _ =
   let missing_if = replace_once structured_source "END IF\nNEXT Item" "NEXT Item" in
   expect_located_error ~label:"missing END IF" missing_if ~code:"ABAS-E2101"
-    ~line:21 ~column:1 ~message:"unexpected block terminator" ();
+    ~line:21 ~column:1 ~message:"IF requires END IF" ();
   let missing_select = replace_once structured_source "END SELECT\nELSE" "ELSE" in
   expect_located_error ~label:"missing END SELECT" missing_select ~code:"ABAS-E2101"
     ~line:18 ~column:1 ~message:"unexpected block terminator" ();
   let misplaced_if = replace_once structured_source "END IF\nNEXT Item" "END SELECT\nNEXT Item" in
   expect_located_error ~label:"misplaced END IF" misplaced_if ~code:"ABAS-E2101"
-    ~line:21 ~column:1 ~message:"unexpected block terminator" ();
+    ~line:21 ~column:1 ~message:"IF requires END IF" ();
   let mismatched_next = replace_once structured_source "NEXT Item" "NEXT Other" in
   expect_located_error ~label:"mismatched NEXT" mismatched_next ~code:"ABAS-E2101"
     ~line:22 ~column:1 ~message:"NEXT names \"Other\", expected \"Item\"" ();
