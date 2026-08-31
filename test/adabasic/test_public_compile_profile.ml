@@ -226,11 +226,14 @@ let assert_nonempty label path =
   assert_bool (label ^ " is a regular file") (not (Sys.is_directory path));
   assert_bool (label ^ " is nonempty") ((Unix.stat path).Unix.st_size > 0)
 
-let assert_no_publication_residue root =
+let rec assert_no_publication_residue root =
   Sys.readdir root
   |> Array.iter (fun name ->
-         assert_bool ("unexpected publication residue: " ^ name)
-           (not (String.starts_with ~prefix:".adabasic-contract-" name)))
+         let path = Filename.concat root name in
+         assert_bool ("unexpected publication residue: " ^ path)
+           (not (String.starts_with ~prefix:".adabasic-contract-" name));
+         if (Unix.lstat path).Unix.st_kind = Unix.S_DIR then
+           assert_no_publication_residue path)
 
 let assert_no_artifacts output =
   artifact_paths output
@@ -303,6 +306,63 @@ let test_all_enrolled_routes_are_silent_successes _ =
           assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
           assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
           assert_coherent_outputs ~source:route_source output)
+        enrolled_sources)
+
+let invalid_owner route =
+  match route with
+  | "FC00/always-accept" | "FC05/vault-claim-cancel"
+  | "FC06/htlc-hashlock" ->
+      ("ABAS-E-UNSUPPORTED-CHAR", 2)
+  | "FC01/port" -> ("ABAS-SC-NARROW", 1)
+  | "FC01/claim" | "FC01/refund" | "FC02/hello-owner"
+  | "FC03/multisig-threshold" | "FC04/nft-mint-one-shot"
+  | "FC07/gift-simple" ->
+      ("ABAS-RESIDUAL-SC", 1)
+  | _ -> assert_failure ("missing invalid owner for " ^ route)
+
+let test_all_enrolled_invalid_routes_are_owned _ =
+  with_temp_dir "invalid-routes" (fun root ->
+      List.iteri
+        (fun index (route, enrolled_source) ->
+          let route_root = Filename.concat root (Printf.sprintf "%02d" index) in
+          Unix.mkdir route_root 0o700;
+          let invalid = Filename.concat route_root "invalid.abas" in
+          let original = read enrolled_source in
+          write invalid (original ^ "\n@@@\n");
+          let output = outputs route_root in
+          let result = run_compile ~source:invalid output in
+          assert_equal ~printer:string_of_int ~msg:(route ^ ": " ^ result.stderr)
+            2 result.status;
+          assert_equal ~msg:(route ^ " invalid stdout") "" result.stdout;
+          assert_no_artifacts output;
+          assert_bool (route ^ " diagnostic is one LF-terminated line")
+            (String.ends_with ~suffix:"\n" result.stderr
+            && List.length (String.split_on_char '\n' result.stderr) = 2);
+          let expected_code, expected_column_end = invalid_owner route in
+          let expected_line =
+            2
+            + String.fold_left
+                (fun count character ->
+                  if character = '\n' then count + 1 else count)
+                0 original
+          in
+          match Yojson.Safe.from_string result.stderr with
+          | `Assoc fields ->
+              assert_equal ~msg:(route ^ " invalid code")
+                (Some (`String expected_code)) (List.assoc_opt "code" fields);
+              (match List.assoc_opt "span" fields with
+              | Some (`Assoc span) ->
+                  let integer name =
+                    match List.assoc_opt name span with
+                    | Some (`Int value) -> value
+                    | _ -> assert_failure (route ^ " span needs " ^ name)
+                  in
+                  assert_equal ~msg:(route ^ " exact invalid span")
+                    (expected_line, 1, expected_line, expected_column_end)
+                    ( integer "line_start", integer "column_start",
+                      integer "line_end", integer "column_end" )
+              | _ -> assert_failure (route ^ " invalid diagnostic needs span"))
+          | _ -> assert_failure (route ^ " invalid diagnostic must be JSON"))
         enrolled_sources)
 
 let test_invalid_source_is_closed_and_artifact_free _ =
@@ -639,6 +699,109 @@ let test_filename_and_comment_invariance _ =
             (read candidate.fingerprint))
         [ second; commented ])
 
+let test_output_path_invariance _ =
+  with_temp_dir "output-invariance" (fun root ->
+      let local_source = Filename.concat root "input.abas" in
+      write local_source (read source);
+      let compile leaf =
+        let output_root = Filename.concat root leaf in
+        Unix.mkdir output_root 0o700;
+        let output = outputs output_root in
+        let result = run_compile ~source:local_source output in
+        assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
+        assert_equal "" result.stdout;
+        assert_equal "" result.stderr;
+        assert_coherent_outputs ~source:local_source output;
+        output
+      in
+      let first = compile "first-output" and second = compile "second-output" in
+      assert_equal ~msg:"output path preserves pretty UPLC" (read first.pretty)
+        (read second.pretty);
+      assert_equal ~msg:"output path preserves compact UPLC" (read first.compact)
+        (read second.compact);
+      assert_equal ~msg:"output path preserves fingerprint"
+        (read first.fingerprint) (read second.fingerprint))
+
+let test_unused_binding_invariance _ =
+  with_temp_dir "unused-binding" (fun root ->
+      let original = read source in
+      let with_unused =
+        replace_once ~needle:"VALIDATOR Port SPENDING\n"
+          ~replacement:
+            "VALIDATOR Port SPENDING\nPARAMETER Unused AS Integer\n"
+          original
+      in
+      let baseline = compile_text root "baseline" original
+      and unused = compile_text root "unused" with_unused in
+      assert_equal ~msg:"unused binding preserves pretty UPLC"
+        (read baseline.pretty) (read unused.pretty);
+      assert_equal ~msg:"unused binding preserves compact UPLC"
+        (read baseline.compact) (read unused.compact);
+      assert_equal ~msg:"unused binding preserves fingerprint"
+        (read baseline.fingerprint) (read unused.fingerprint))
+
+let test_every_directory_destination_preserves_other_files _ =
+  with_temp_dir "directory-destinations" (fun root ->
+      named_artifact_paths (outputs root)
+      |> List.iteri (fun index (directory_label, _path) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let output = outputs case_root in
+             let sentinels =
+               named_artifact_paths output
+               |> List.filter_map (fun (label, path) ->
+                      if String.equal label directory_label then (
+                        Unix.mkdir path 0o700;
+                        None)
+                      else
+                        let sentinel = "old-" ^ label ^ "\n" in
+                        write path sentinel;
+                        Some (path, sentinel))
+             in
+             let result = run_compile ~source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(directory_label ^ ": " ^ result.stderr) 2 result.status;
+             assert_equal ~msg:(directory_label ^ " stdout") "" result.stdout;
+             List.iter
+               (fun (path, sentinel) -> assert_equal sentinel (read path))
+               sentinels;
+             let directory_path =
+               named_artifact_paths output |> List.assoc directory_label
+             in
+             assert_equal Unix.S_DIR (Unix.lstat directory_path).Unix.st_kind;
+             assert_equal [] (Sys.readdir directory_path |> Array.to_list);
+             assert_no_publication_residue case_root))
+
+let test_unwritable_parent_preserves_every_destination _ =
+  with_temp_dir "unwritable-parent" (fun root ->
+      let locked = Filename.concat root "locked" in
+      Unix.mkdir locked 0o700;
+      let output =
+        { (outputs root) with blueprint = Filename.concat locked "blueprint" }
+      in
+      let sentinels =
+        [ output.pretty; output.compact; output.source_map; output.fingerprint ]
+        |> List.mapi (fun index path ->
+               let sentinel = Printf.sprintf "old-%d\n" index in
+               write path sentinel;
+               (path, sentinel))
+      in
+      Unix.chmod locked 0o500;
+      if Unix.geteuid () = 0 then
+        assert_failure "unwritable-parent test must not run as root";
+      let result =
+        Fun.protect ~finally:(fun () -> Unix.chmod locked 0o700) (fun () ->
+            run_compile ~source output)
+      in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal ~msg:"unwritable parent stdout" "" result.stdout;
+      List.iter
+        (fun (path, sentinel) -> assert_equal sentinel (read path))
+        sentinels;
+      assert_bool "unwritable destination remains absent"
+        (not (Sys.file_exists output.blueprint));
+      assert_no_publication_residue root)
+
 let test_preflight_preserves_existing_artifacts _ =
   with_temp_dir "atomic" (fun root ->
       let output = outputs root in
@@ -666,6 +829,8 @@ let suite =
          "exact installed five-output profile" >:: test_exact_installed_profile;
          "all ten enrolled routes are silent successes"
          >:: test_all_enrolled_routes_are_silent_successes;
+         "all ten enrolled invalid routes are phase-owned"
+         >:: test_all_enrolled_invalid_routes_are_owned;
          "invalid source is closed and artifact-free"
          >:: test_invalid_source_is_closed_and_artifact_free;
          "semantic diagnostic comes from compile phase"
@@ -692,6 +857,14 @@ let suite =
          >:: test_source_mutation_changes_public_artifact;
          "filename and comment changes preserve the public artifact"
          >:: test_filename_and_comment_invariance;
+         "output path changes preserve the public artifact"
+         >:: test_output_path_invariance;
+         "unused binding preserves the public artifact"
+         >:: test_unused_binding_invariance;
+         "every directory destination preserves the other files"
+         >:: test_every_directory_destination_preserves_other_files;
+         "unwritable parent preserves every destination"
+         >:: test_unwritable_parent_preserves_every_destination;
          "publication preflight preserves existing artifacts"
          >:: test_preflight_preserves_existing_artifacts;
        ]
