@@ -97,6 +97,10 @@ let read path = In_channel.with_open_bin path In_channel.input_all
 let write path contents =
   Out_channel.with_open_bin path (fun channel -> output_string channel contents)
 
+let published_text text =
+  if text = "" || text.[String.length text - 1] <> '\n' then text ^ "\n"
+  else text
+
 let contains ~needle text =
   let needle_length = String.length needle in
   let rec loop index =
@@ -845,16 +849,19 @@ let test_files_match_one_public_api_outcome _ =
       assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
       assert_equal "" result.stdout;
       assert_equal "" result.stderr;
-      assert_equal ~msg:"pretty file is the API outcome" artifacts.uplc_text
+      assert_equal ~msg:"pretty file is the API outcome"
+        (published_text artifacts.uplc_text)
         (read output.pretty);
       assert_equal ~msg:"compact file is the API outcome"
-        artifacts.uplc_compact_text (Some (read output.compact));
-      assert_equal ~msg:"map file is the API outcome" artifacts.source_map_v3
+        (Option.map published_text artifacts.uplc_compact_text)
+        (Some (read output.compact));
+      assert_equal ~msg:"map file is the API outcome"
+        (Option.map published_text artifacts.source_map_v3)
         (Some (read output.source_map));
       assert_equal ~msg:"fingerprint file is the API outcome"
         artifacts.build_fingerprint (read output.fingerprint |> String.trim);
       assert_equal ~msg:"blueprint file is derived from the same API outcome"
-        expected_blueprint (read output.blueprint);
+        (published_text expected_blueprint) (read output.blueprint);
       let expected_compiled_code =
         match Cabol_adabasic.Adabasic.pluc_flat_encode artifacts.uplc_text with
         | Ok flat -> Cabol_common.Cip57.double_cbor_wrap_hex flat
