@@ -81,7 +81,8 @@ let rec walk_files root =
     (fun name ->
       let path = Filename.concat root name in
       if name = "." || name = ".." then []
-      else if Sys.is_directory path then walk_files path
+      else if (try Sys.is_directory path with Sys_error _ -> false) then
+        walk_files path
       else [ path ])
     entries
 
