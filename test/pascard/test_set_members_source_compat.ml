@@ -1,6 +1,6 @@
-(* Installed-client / source-compat regression for public Surface_ast.
+(* Installed-client / source-compat for public additive [v2_const_init].
    Constructs and pattern-matches [Set_members of expr list] exactly — the
-   approved non-breaking public shape. Must not require a span field. *)
+   type remains public even though [v2_const_decl] uses [elements]. *)
 
 open OUnit2
 

@@ -462,3 +462,76 @@ Independent probes also confirmed:
 - Exact-name/arity controls, complete inventories, signatures, term identity, and recursion/planner dominance remain covered and passed.
 - API changes are scoped: structured failure APIs, planner recursion classification, `Bounded_auth_plan.error.phase`, and the `cabol.family_evidence` dependency. No build warning or downstream gate failure occurred.
 - All changed paths satisfy the CardaLog ACL. No prohibited attribution trailers exist. Worktree is clean.
+
+---
+
+## Sixth final review of `89ad3dde8` plus the uncommitted fifth-rejection repair
+
+**Reviewer:** fresh read-only GPT-5.6-sol xhigh agent
+**Verdict:** **REJECT**
+
+The response below is preserved verbatim.
+
+---
+
+REJECT
+
+1. Critical: retained accepted fallback routes still attach a map for a different generated document.
+
+   - `ensure_residual_source_map` regenerates `_uplc_text` and discards it at [family_ports.ml:418](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:418), then replaces only `source_map_v3` at [family_ports.ml:442](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:442).
+   - The exact retained custodian route still compiles through `Residual_sc_pred` at [family_ports.ml:1169](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:1169), then every accepted result passes through `with_residual_map` at [family_ports.ml:1422](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:1422).
+   - An exact `cancel(Key) :- tx_signatory(Key), custodian(Key).` probe produced a 2,961-byte, 61-line UPLC and a 311-segment map. Of those segments, 242 generated coordinates were outside the emitted line lengths. The first invalid coordinate was `0:15` on a 14-character line.
+   - The same unsafe path remains for the recognizers at lines 873, 978, 1067, 1231, 1270, 1325, and 1377.
+
+   Required fix: remove post-hoc map replacement and retitling. Every admitted route must lower a genuine fragment and compile UPLC plus map once, or refuse until such lowering exists. Add coordinate-coherence coverage for every retained accepted route, including the hostile-filename custodian fallback.
+
+2. High: the new named head sites use full atom spans, not exact identifier spans.
+
+   - FC05 uses `rule.head.span` at [family_ports.ml:556](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:556).
+   - Signer count uses `threshold_rule.head.span` and `present_rule.head.span` at [family_ports.ml:603](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:603) and [family_ports.ml:612](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/family_ports.ml:612).
+   - The parser’s atom span extends through the closing parenthesis at [syntax.ml:537](/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11/src/cardalog/syntax.ml:537), while the exact predicate identifier span is `source.predicate.span`.
+
+   Required fix: use the checked predicate identifier spans for named predicate sites: `rule.head.source.predicate.span` and the equivalent goal predicate spans.
+
+The new FC05 and signer-count lowering otherwise checks out:
+
+- Each compiles UPLC and map in one backend call.
+- The head identifiers are live binders, not unused marker lets.
+- Spending purpose guards remain present.
+- `max_signatories:8` remains enforced.
+- The retained FC03 exact evaluation suite passed 5/5, including the greater-than-eight rejection.
+- No fingerprint is substituted after compilation.
+- The uncommitted diff changes only `src/cardalog/family_ports.ml`; no public interface or ACL violation exists.
+
+The committed RED expectations are defective as stated. Correcting only:
+
+- `fc05_cancel` to `7:1-11`
+- `present` to `9:1-7`
+- `threshold_met` to `10:1-13`
+
+makes those two new map assertions meaningful and green in an equivalent exact-source probe:
+
+- FC05: 895 mappings, 0 invalid coordinates, 2 distinct original sites, 57 builtin mappings.
+- Signer count: 1,575 mappings, 0 invalid coordinates, 6 distinct original sites, 76 builtin mappings.
+
+That test correction does not repair the retained custodian-map blocker.
+
+Verification:
+
+- Focused H11: exit 1; 49 tried, 47 passed, 2 approval-gated span-expectation failures.
+- `make test-cardalog`: exit 2; 615 total, 613 passed, the same 2 failures.
+- FC03/FC04 exact bindings: exit 0; 5/5.
+- Native identity: exit 0; 4/4.
+- Family portfolio: exit 0; 27/27.
+- `git diff --check`: exit 0.
+
+Reviewed status:
+
+```text
+branch: family/cardalog-ox-h11
+HEAD: 89ad3dde8ff21a33684ef99f1678dcde011af339
+RED: ca164e45879660b5f99dbf0b0863c602724909d1
+status: M src/cardalog/family_ports.ml
+diff: 1 file, 213 insertions, 26 deletions
+diff SHA-256: 86917da17553e9b57dedac57ab7a274044bf161bd32fcbab612de374692c84dc
+```

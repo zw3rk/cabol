@@ -203,9 +203,8 @@ module Cli = struct
       ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
       (fun () -> f path)
 
-  (* [args] = command word + flags; the FILE must directly follow the command
-     (adabasic eval FILE [flags]), so the source path is spliced in at
-     position 2, not appended. *)
+  (* [args] = command word(s) + flags; FILE follows the command (or the
+     [contract <sub>] pair), never appended. *)
   let run_on_source args src =
     with_temp_file "adabasic-a1c-" (fun path ->
         Out_channel.with_open_bin path (fun oc -> output_string oc src);
@@ -213,6 +212,8 @@ module Cli = struct
         let err = Filename.temp_file "adabasic-a1c-" ".stderr" in
         let argv =
           match args with
+          | "contract" :: sub :: flags ->
+              cli :: "contract" :: sub :: path :: flags
           | command :: flags -> cli :: command :: path :: flags
           | [] -> assert_failure "run_on_source: empty args"
         in
@@ -263,41 +264,57 @@ let test_cli_eval_time _ =
     (status_no = 2 && includes out_no "eval: reject")
 
 (* Fc01Vesting is the AND policy: the beneficiary signature and the validity
-   lower bound are both required, so either leg alone must reject. *)
+   lower bound are both required, so either leg alone must reject. Dual-
+   PARAMETER Fc01 is not on the generic [eval] route; keep the intent on the
+   typed [contract eval] route. Reject → EXIT 2 + runtime=Reject. *)
 let test_cli_eval_fc01_requires_both_legs _ =
-  let both, out_both, _ =
-    Cli.run_on_source
-      [ "eval"; "--tx-signer"; teaching_beneficiary_hex;
-        "--tx-validity-lower"; "2000" ]
+  let vesting_args extras =
+    [ "contract"; "eval"; "--validator"; "Vesting";
+      "--beneficiary-hex"; teaching_beneficiary_hex; "--deadline"; "1000" ]
+    @ extras
+  in
+  let both, out_both, err_both =
+    Cli.run_on_source (vesting_args
+       [ "--tx-signer-hex"; teaching_beneficiary_hex;
+         "--tx-validity-lower"; "2000" ])
       fc01_cli_src
   in
   assert_bool
-    (Printf.sprintf "cli fc01 both legs: status=%d out=%S" both out_both)
-    (both = 0 && includes out_both "eval: accept");
-  let signer_only, out_signer, _ =
-    Cli.run_on_source
-      [ "eval"; "--tx-signer"; teaching_beneficiary_hex ]
+    (Printf.sprintf "cli fc01 both legs: status=%d out=%S err=%S" both out_both
+       err_both)
+    (both = 0 && includes out_both "runtime=Accept");
+  let signer_only, out_signer, err_signer =
+    Cli.run_on_source (vesting_args
+       [ "--tx-signer-hex"; teaching_beneficiary_hex;
+         "--tx-validity-lower"; "0" ])
       fc01_cli_src
   in
   assert_bool
-    (Printf.sprintf "cli fc01 signer only: status=%d out=%S" signer_only
-       out_signer)
-    (signer_only = 2 && includes out_signer "eval: reject");
-  let time_only, out_time, _ =
-    Cli.run_on_source
-      [ "eval"; "--tx-validity-lower"; "2000" ]
+    (Printf.sprintf
+       "cli fc01 signer only: status=%d out=%S err=%S (Reject → EXIT 2)"
+       signer_only out_signer err_signer)
+    (signer_only = 2 && includes out_signer "runtime=Reject");
+  let time_only, out_time, err_time =
+    Cli.run_on_source (vesting_args [ "--tx-validity-lower"; "2000" ])
       fc01_cli_src
   in
   assert_bool
-    (Printf.sprintf "cli fc01 time only: status=%d out=%S" time_only out_time)
-    (time_only = 2 && includes out_time "eval: reject")
+    (Printf.sprintf
+       "cli fc01 time only: status=%d out=%S err=%S (Reject → EXIT 2)"
+       time_only out_time err_time)
+    (time_only = 2 && includes out_time "runtime=Reject")
 
 let test_cli_compile_eval_agree _ =
-  let cstatus, _, _ = Cli.run_on_source [ "compile" ] fc01_cli_src in
+  (* Generic compile/eval agreement over an honest structural residual source. *)
+  let cstatus, _, cerr = Cli.run_on_source [ "compile" ] signer_cli_src in
   assert_bool
-    (Printf.sprintf "agree: compile must succeed (exit 0, got %d)" cstatus)
+    (Printf.sprintf "agree: compile must succeed (exit 0, got %d err=%S)" cstatus
+       cerr)
     (cstatus = 0);
-  let estatus, out, _ = Cli.run_on_source [ "eval" ] fc01_cli_src in
+  let estatus, out, _ =
+    Cli.run_on_source [ "eval"; "--tx-signer"; teaching_beneficiary_hex ]
+      signer_cli_src
+  in
   assert_bool
     (Printf.sprintf "agree: eval exits 0|2, got %d out=%S" estatus out)
     (estatus = 0 || estatus = 2);
@@ -310,19 +327,19 @@ let test_cli_compile_eval_agree _ =
    filter is validated against the artifact's STAMPED mode, which the
    residual route derives from the source's MODE directive (directive-less
    sources route structurally) — never from comment text. Pin the
-   agreement/disagreement matrix. *)
+   agreement/disagreement matrix over an honest residual source. *)
 
 let host_fold_src =
   "PROGRAM A1C-Host\nDIM x AS INT = 5\nREQUIRE x > 0\nACCEPT\n"
 
 let test_cli_mode_filter_matrix _ =
   let cases =
-    [ ("Fc01Vesting + --mode=residual admits",
-       fc01_cli_src, [ "compile"; "--mode=residual" ], 0);
-      ("Fc01Vesting default admits",
-       fc01_cli_src, [ "compile" ], 0);
-      ("Fc01Vesting + --mode=host disagrees",
-       fc01_cli_src, [ "compile"; "--mode=host" ], 1);
+    [ ("honest residual + --mode=residual admits",
+       signer_cli_src, [ "compile"; "--mode=residual" ], 0);
+      ("honest residual default admits",
+       signer_cli_src, [ "compile" ], 0);
+      ("honest residual + --mode=host disagrees",
+       signer_cli_src, [ "compile"; "--mode=host" ], 1);
       ("legacy PROGRAM rejected",
        host_fold_src, [ "compile" ], 1);
       ("legacy PROGRAM rejected on host mode",
@@ -336,8 +353,6 @@ let test_cli_mode_filter_matrix _ =
            out err)
         (status = expected_status))
     cases
-
-(* ------------------------------------------------------------------ *)
 
 let suite =
   "eval_route" >::: [

@@ -1,3 +1,83 @@
+(** Internal structured refusal (FL-W2). Lives inside the existing private
+    [Typed_schema] compilation unit so it is not a separate installable
+    helper source and has no findlib cmi under [cabol.karda]. *)
+module Structured_refuse = struct
+  (** Private: native structured controlled refusal for Karda located compile.
+
+      Not findlib-exported. Legacy [Invalid_argument] wrappers format either an
+      exact historical exception string ({!legacy_invalid_argument}) or
+      {!string_of_error}. They never parse exception text back into structure. *)
+
+  type position = { line : int; column : int }
+
+  type span = { start_pos : position; end_pos : position }
+
+  type t = {
+    code : string;
+    span : span;
+    legacy_span : span option;
+    message : string;
+    origin : Cabol_backend.Diagnostic.origin;
+    legacy_invalid_argument : string option;
+  }
+
+  exception Controlled of t
+
+  let span ~start_line ~start_col ~end_line ~end_col =
+    {
+      start_pos = { line = start_line; column = start_col };
+      end_pos = { line = end_line; column = end_col };
+    }
+
+  let make ~code ~span ?legacy_span ~message ~origin
+      ?legacy_invalid_argument () =
+    { code; span; legacy_span; message; origin; legacy_invalid_argument }
+
+  let string_of_position (p : position) : string =
+    Printf.sprintf "line %d, column %d" p.line p.column
+
+  let string_of_span (s : span) : string =
+    Printf.sprintf "%s-%s" (string_of_position s.start_pos)
+      (string_of_position s.end_pos)
+
+  let string_of_error (r : t) : string =
+    let span = Option.value r.legacy_span ~default:r.span in
+    Printf.sprintf "%s %s: %s" r.code (string_of_span span) r.message
+
+  let raise_invalid_argument (r : t) : 'a =
+    match r.legacy_invalid_argument with
+    | Some s -> raise (Invalid_argument s)
+    | None -> raise (Invalid_argument (string_of_error r))
+
+  let span_of_line ~(line : int) ~(text : string) : span =
+    let len = String.length text in
+    (* Empty text → zero-width point at column 1 (never fabricate a character). *)
+    let end_col = if len = 0 then 1 else len + 1 in
+    span ~start_line:line ~start_col:1 ~end_line:line ~end_col
+
+  let eof_span =
+    span ~start_line:1 ~start_col:1 ~end_line:1 ~end_col:1
+
+  let outcome ~(path : string) (r : t) : Cabol_backend.Compile.compile_outcome =
+    let primary : Cabol_backend.Diagnostic.loc =
+      {
+        filename = path;
+        line_start = r.span.start_pos.line;
+        line_end = r.span.end_pos.line;
+        col_start = r.span.start_pos.column;
+        col_end = r.span.end_pos.column;
+      }
+    in
+    {
+      artifacts = None;
+      diagnostics =
+        [
+          Cabol_backend.Diagnostic.error ~code:r.code ~message:r.message ~primary
+            ~language_id:"karda" ~origin:r.origin ();
+        ];
+    }
+end
+
 type axis =
   | Output
   | Signer

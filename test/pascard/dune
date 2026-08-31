@@ -62,6 +62,36 @@
   (setenv OUNIT_RUNNER sequential
    (run ./test_ox_e05_real_value_walk.exe))))
 
+; OX-E10 nominal subranges (public Menhir script-record / WO-OX-PASCARD-SUBRANGES).
+(test
+ (name test_ox_e10_subranges)
+ (modules test_ox_e10_subranges)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_OX_E10_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(rule
+ (alias ox-e10-subranges)
+ (deps test_ox_e10_subranges.exe ../../src/pascard/pascard_main.exe)
+ (action
+  (setenv PASCARD_OX_E10_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_e10_subranges.exe)))))
+
+; OX-E10 installed findlib client (Ast.Subrange + public check/compile).
+(test
+ (name test_ox_e10_installed_client)
+ (modules test_ox_e10_installed_client)
+ (libraries ounit2 unix)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; OX-E11 non-goal negatives: dedicated stanza so the CLI dep is injected.
 (test
  (name test_ox_e11_nongoal_negatives)
@@ -83,6 +113,22 @@
    (setenv OUNIT_RUNNER sequential
     (run ./test_ox_e11_nongoal_negatives.exe)))))
 
+; Approved AB-03 + installed public compile profile reconciliation.
+(test
+ (name test_approved_public_routes)
+ (modules test_approved_public_routes)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel ounit2
+   unix yojson)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/pascard/shared_signer.pascard
+  ../../examples/family/contracts/FC00-always-accept/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; OX scalar PaymentKeyHash const (WO-OX-PASCARD-SCALAR-PKH-CONST).
 (test
  (name test_scalar_pkh_const)
@@ -93,11 +139,81 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
-; Public Set_members of expr list source-compat (fourth OX scalar rejection).
+; Pre-lane v2_const_decl.elements installed API (audit correction).
+(test
+ (name test_v2_const_elements_api)
+ (modules test_v2_const_elements_api)
+ (libraries cabol.pascard ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Public additive v2_const_init.Set_members source-compat.
 (test
  (name test_set_members_source_compat)
  (modules test_set_members_source_compat)
  (libraries cabol.pascard ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Named types that are not declared bounded sets must refuse set consts.
+(test
+ (name test_named_not_set)
+ (modules test_named_not_set)
+ (libraries cabol.pascard cabol.backend ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Forward set-type declarations (const before type) remain base-compatible.
+(test
+ (name test_forward_set_decl)
+ (modules test_forward_set_decl)
+ (libraries cabol.pascard cabol.backend str ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Authority-index Z.fits_int refusal without Z.Overflow.
+(test
+ (name test_authority_index_overflow)
+ (modules test_authority_index_overflow)
+ (libraries cabol.pascard cabol.backend unix ounit2 zarith)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; WO-OX-PASCARD-PURPOSE-LEGS-P0 — purpose coherence + conjunctive teaching legs.
+; Links pascard_cli_support (non-public) for injected fs_ops publish mutants only.
+(test
+ (name test_purpose_leg_truth)
+ (modules test_purpose_leg_truth)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel
+   cabol.uplc str ounit2 unix yojson)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PURPOSE_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; External clients linked only against @install lib/cabol/pascard.
+(test
+ (name test_installed_elements_client)
+ (modules test_installed_elements_client)
+ (libraries unix ounit2)
+ (deps
+  ../../examples/pascard/v2_const_elements_client.ml
+  ../../examples/pascard/v2_set_members_client.ml
+  ../../examples/pascard/v2_teaching_validity_datum_client.ml
+  (package cabol))
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

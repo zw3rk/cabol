@@ -1195,6 +1195,111 @@ let test_sc_fixture_decode_fails_closed _ctxt =
     (replace_sc_txinfo_field base Cabol_common.Plutus_v3.TxInfo.outputs
        malformed_outputs)
 
+let test_sc_fixture_host_width_fail_closed _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let huge = Z.shift_left Z.one 256 in
+  let base =
+    Kernel.Sc_fixture.to_script_context_data
+      (Kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  let sc_tag, tx_tag, tx_fields, redeemer, script = sc_fixture_parts base in
+  let rebuild ?(sc_tag = sc_tag) ?(tx_tag = tx_tag) ?(redeemer = redeemer)
+      ?(script = script) ?(tx_fields = tx_fields) () =
+    Constr (sc_tag, [ Constr (tx_tag, tx_fields); redeemer; script ])
+  in
+  assert_fixture_decode_error "huge ScriptContext tag"
+    (rebuild ~sc_tag:huge ());
+  assert_fixture_decode_error "huge TxInfo tag" (rebuild ~tx_tag:huge ());
+  assert_fixture_decode_error "huge teaching redeemer"
+    (rebuild ~redeemer:(I huge) ());
+  let huge_script_tag =
+    match script with
+    | Constr (_, fields) -> Constr (huge, fields)
+    | _ -> assert_failure "expected Spending ScriptInfo"
+  in
+  assert_fixture_decode_error "huge ScriptInfo tag"
+    (rebuild ~script:huge_script_tag ());
+  let mutate_spending f =
+    match script with
+    | Constr
+        ( tag,
+          [ Constr (ref_tag, [ B tx_id; I index ]);
+            Constr (maybe_tag, [ Constr (datum_tag, [ B ben; I deadline ]) ]) ] )
+      ->
+        f tag ref_tag tx_id index maybe_tag datum_tag ben deadline
+    | _ -> assert_failure "expected canonical teaching Spending ScriptInfo"
+  in
+  let huge_index_script =
+    mutate_spending
+      (fun tag ref_tag tx_id _index maybe_tag datum_tag ben deadline ->
+        Constr
+          ( tag,
+            [ Constr (ref_tag, [ B tx_id; I huge ]);
+              Constr
+                (maybe_tag, [ Constr (datum_tag, [ B ben; I deadline ]) ]) ] ))
+  in
+  assert_fixture_decode_error "huge TxOutRef index"
+    (rebuild ~script:huge_index_script ());
+  let negative_index_script =
+    mutate_spending
+      (fun tag ref_tag tx_id _index maybe_tag datum_tag ben deadline ->
+        Constr
+          ( tag,
+            [ Constr (ref_tag, [ B tx_id; I Z.minus_one ]);
+              Constr
+                (maybe_tag, [ Constr (datum_tag, [ B ben; I deadline ]) ]) ] ))
+  in
+  assert_fixture_decode_error "negative TxOutRef index"
+    (rebuild ~script:negative_index_script ());
+  let huge_deadline_script =
+    mutate_spending
+      (fun tag ref_tag tx_id index maybe_tag datum_tag ben _deadline ->
+        Constr
+          ( tag,
+            [ Constr (ref_tag, [ B tx_id; I index ]);
+              Constr
+                (maybe_tag, [ Constr (datum_tag, [ B ben; I huge ]) ]) ] ))
+  in
+  assert_fixture_decode_error "huge datum deadline"
+    (rebuild ~script:huge_deadline_script ());
+  assert_fixture_decode_error "huge canonical Maybe tag"
+    (rebuild
+       ~tx_fields:
+         (replace_data_field tx_fields
+            Cabol_common.Plutus_v3.TxInfo.current_treasury_amount
+            (Constr (huge, [])))
+       ());
+  let output_with value =
+    Constr
+      ( Z.zero,
+        [ Constr (Z.zero, []); value; Constr (Z.zero, []);
+          Constr (Z.one, []) ] )
+  in
+  let with_outputs outputs =
+    rebuild
+      ~tx_fields:
+        (replace_data_field tx_fields Cabol_common.Plutus_v3.TxInfo.outputs
+           (DataList outputs))
+      ()
+  in
+  assert_fixture_decode_error "huge teaching Value integer"
+    (with_outputs [ output_with (Constr (Z.zero, [ I huge ])) ]);
+  assert_fixture_decode_error "huge canonical Value integer"
+    (with_outputs
+       [ output_with
+           (Map
+              [ (B Bytes.empty, Map [ (B Bytes.empty, I huge) ]) ]) ]);
+  let valid_value =
+    Map [ (B Bytes.empty, Map [ (B Bytes.empty, I Z.zero) ]) ]
+  in
+  let huge_tag_output =
+    match output_with valid_value with
+    | Constr (_, fields) -> Constr (huge, fields)
+    | _ -> assert false
+  in
+  assert_fixture_decode_error "huge TxOut tag"
+    (with_outputs [ huge_tag_output ])
+
 (** The fixture host records intentionally remain Spending/Minting-only. The
     common V3 vocabulary handles the other four exact ScriptInfo shapes, but
     this teaching codec must reject them until exact host payloads exist. *)
@@ -1413,10 +1518,22 @@ let test_def020_map_nested_depth _ctxt =
   (match v with
   | Map [ (B _, Map [ (B _, I z) ]) ] when Z.equal z (Z.of_int 77) -> ()
   | _ -> assert_failure "DEF-020 expected nested Map depth 2");
-  match Kernel.Sc_fixture.project_lovelace_from_value v with
+  (match Kernel.Sc_fixture.project_lovelace_from_value v with
   | Ok 77 -> ()
   | Ok n -> assert_failure (Printf.sprintf "expected 77, got %d" n)
-  | Error e -> assert_failure e
+  | Error e -> assert_failure e);
+  let multiasset =
+    Map
+      [ (B Bytes.empty, Map [ (B Bytes.empty, I (Z.of_int 77)) ]);
+        ( B (Bytes.of_string "policy"),
+          Map [ (B (Bytes.of_string "token"), I (Z.of_int 999)) ] ) ]
+  in
+  match Kernel.Sc_fixture.project_lovelace_from_value multiasset with
+  | Ok 77 -> ()
+  | Ok n ->
+      assert_failure
+        (Printf.sprintf "multi-asset Value expected 77 lovelace, got %d" n)
+  | Error e -> assert_failure ("multi-asset Value: " ^ e)
 
 (** DEF-020 (rebased, S1 ABI migration): duplicate CurrencySymbol keys are
     a Data-level invariant violation the ledger never produces.  Both the
@@ -1686,6 +1803,124 @@ let test_w6_004_vault_datum _ctxt =
       assert_equal ~printer:string_of_int 50 v.min_payout
   | Error e -> assert_failure e
 
+let assert_sc_predicate_error label thunk =
+  try
+    match thunk () with
+    | Error message ->
+        assert_bool (label ^ ": non-empty error") (String.length message > 0)
+    | Ok _ -> assert_failure (label ^ ": malformed Data was accepted")
+  with exn ->
+    assert_failure
+      (Printf.sprintf "%s: raised %s instead of returning Error" label
+         (Printexc.to_string exn))
+
+let test_w6_005_host_width_fail_closed _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let huge = Z.shift_left Z.one 256 in
+  let txinfo_with_valid_range valid_range =
+    let fields = List.init 8 (fun _ -> Constr (Z.zero, [])) in
+    Constr
+      ( Z.zero,
+        replace_data_field fields Cabol_common.Plutus_v3.TxInfo.valid_range
+          valid_range )
+  in
+  let interval lower =
+    Constr (Z.zero, [ lower; Constr (Z.zero, []) ])
+  in
+  let bound extended closure = Constr (Z.zero, [ extended; closure ]) in
+  assert_sc_predicate_error "huge Extended tag" (fun () ->
+      Kernel.Sc_predicates.project_validity_lower
+        (txinfo_with_valid_range
+           (interval
+              (bound (Constr (huge, [ I Z.zero ])) (Constr (Z.one, []))))));
+  assert_sc_predicate_error "huge Closure tag" (fun () ->
+      Kernel.Sc_predicates.project_validity_lower
+        (txinfo_with_valid_range
+           (interval
+              (bound (Constr (Z.one, [ I Z.zero ])) (Constr (huge, []))))));
+  assert_sc_predicate_error "strict max_int lower bound" (fun () ->
+      Kernel.Sc_predicates.project_validity_lower
+        (txinfo_with_valid_range
+           (interval
+              (bound
+                 (Constr (Z.one, [ I (Z.of_int max_int) ]))
+                 (Constr (Z.zero, []))))));
+  let expect_lower label expected lower =
+    match Kernel.Sc_predicates.project_validity_lower
+            (txinfo_with_valid_range (interval lower)) with
+    | Ok actual -> assert_equal ~msg:label ~printer:string_of_int expected actual
+    | Error message -> assert_failure (label ^ ": " ^ message)
+  in
+  expect_lower "closed max_int lower bound" max_int
+    (bound
+       (Constr (Z.one, [ I (Z.of_int max_int) ]))
+       (Constr (Z.one, [])));
+  expect_lower "strict max_int-1 lower bound" max_int
+    (bound
+       (Constr (Z.one, [ I (Z.of_int (max_int - 1)) ]))
+       (Constr (Z.zero, [])));
+  let txinfo_fields = List.init 3 (fun _ -> Constr (Z.zero, [])) in
+  let malformed_output =
+    Constr
+      ( Z.zero,
+        [ Constr (Z.zero, [ Constr (huge, [ B (Bytes.of_string "ben") ]) ]);
+          Constr (Z.zero, []) ] )
+  in
+  let txinfo =
+    Constr
+      ( Z.zero,
+        replace_data_field txinfo_fields Cabol_common.Plutus_v3.TxInfo.outputs
+          (DataList [ malformed_output ]) )
+  in
+  let sc = Constr (Z.zero, [ txinfo ]) in
+  assert_sc_predicate_error "huge Credential tag" (fun () ->
+      Kernel.Sc_predicates.value_paid_to ~sc ~address:"ben");
+  let paid_output amount marker =
+    Constr
+      ( Z.zero,
+        [ Constr
+            ( Z.zero,
+              [ Constr (Z.zero, [ B (Bytes.of_string "ben") ]) ] );
+          Constr (Z.zero, [ I amount ]);
+          I (Z.of_int marker) ] )
+  in
+  let overflowing_txinfo =
+    Constr
+      ( Z.zero,
+        replace_data_field txinfo_fields Cabol_common.Plutus_v3.TxInfo.outputs
+          (DataList
+             [ paid_output (Z.of_int max_int) 0;
+               paid_output Z.one 1 ]))
+  in
+  assert_sc_predicate_error "aggregate paid value exceeds host width" (fun () ->
+      Kernel.Sc_predicates.value_paid_to
+        ~sc:(Constr (Z.zero, [ overflowing_txinfo ])) ~address:"ben");
+  let paid_context amounts =
+    let outputs =
+      List.mapi (fun marker amount -> paid_output amount marker) amounts
+    in
+    let txinfo =
+      Constr
+        ( Z.zero,
+          replace_data_field txinfo_fields
+            Cabol_common.Plutus_v3.TxInfo.outputs (DataList outputs) )
+    in
+    Constr (Z.zero, [ txinfo ])
+  in
+  assert_sc_predicate_error "aggregate paid value underflows host width"
+    (fun () ->
+      Kernel.Sc_predicates.value_paid_to
+        ~sc:(paid_context [ Z.of_int min_int; Z.minus_one ]) ~address:"ben");
+  match
+    Kernel.Sc_predicates.value_paid_to
+      ~sc:(paid_context [ Z.of_int max_int; Z.one; Z.minus_one ])
+      ~address:"ben"
+  with
+  | Ok actual ->
+      assert_equal ~msg:"arbitrary-width cancellation" ~printer:string_of_int
+        max_int actual
+  | Error message -> assert_failure ("arbitrary-width cancellation: " ^ message)
+
 
 let suite =
   "cabol.kernel"
@@ -1753,6 +1988,8 @@ let suite =
          >:: test_sc_fixture_canonical_v3_stub_fields;
          "OX-D04: synthetic fixture decode fails closed"
          >:: test_sc_fixture_decode_fails_closed;
+         "OX-D04: fixture host-width inputs fail closed"
+         >:: test_sc_fixture_host_width_fail_closed;
          "OX-D04: fixture host purpose boundary"
          >:: test_sc_fixture_host_purpose_boundary;
          "S1: sc_fixture shared Data blob roundtrip"
@@ -1783,6 +2020,8 @@ let suite =
          >:: test_w6_003_value_paid_to;
          "W6-004: vault datum project"
          >:: test_w6_004_vault_datum;
+         "W6-005: host-width inputs fail closed"
+         >:: test_w6_005_host_width_fail_closed;
          "S2: Data_project vesting Constr fields"
          >:: test_data_project_vesting_fields;
          "KERN-010 suite skeleton fixture table"

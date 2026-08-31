@@ -59,9 +59,9 @@ GPT-5.6-sol xhigh audit found that this was not an approved decision and
 conflicts with the authoritative AdaBasic dossier: source-level local
 rebinding is lowered to SSA, while parameters and constants remain immutable.
 The complete second audit is preserved in
-`GPT56-SOL-XHIGH-DEEP-LANGUAGE-SUPPORT-REVIEW-2026-08-29.md`. Treat `DIM`
-semantics as approval-gated until the user chooses between the dossier design
-and a breaking single-assignment language change.
+`GPT56-SOL-XHIGH-DEEP-LANGUAGE-SUPPORT-REVIEW-2026-08-29.md`. The SSA design is
+the active requirement. A breaking source single-assignment rule is not
+approved.
 
 The second audit also found that `Backend_input.purpose` is explicitly
 pass-through metadata and `Compile.compile_from_cps` does not enforce it.
@@ -73,6 +73,72 @@ fixed/decimal arithmetic uses scaled integers with explicit scale and
 rounding; functions are pure and deterministic; every recursive or collection
 traversal has an explicit finite bound; and Midnight is a later target-specific
 backend, not a current completion claim.
+
+## Scored full-language audit — 2026-08-30
+
+A third fresh GPT-5.6-sol xhigh review audited functions, predicate/rule
+abstractions, parameters, bindings, scope, rebinding, scalar and aggregate
+types, control flow, target operations, lowering, diagnostics, maps, bounds,
+ABI, examples, tooling, and installed APIs. It also ran all four language
+gates, portfolio 27/27, and native identity 4/4. Its complete response is
+preserved in
+`GPT56-SOL-XHIGH-FULL-LANGUAGE-SUPPORT-REVIEW-2026-08-30.md`.
+
+The review scores 12 semantic domains and eight product/tooling domains with
+`Supported=1`, `Partial=0.5`, `special/dispatch-only=0.25`, and `Missing=0`.
+The figures are engineering estimates with about a five-point uncertainty,
+not test-pass percentages:
+
+| Language | Surface | Truthful source→UPLC | Product/tooling |
+|---|---:|---:|---:|
+| PasCard | 35% | 27% | 41% |
+| AdaBasic | 67% | 27% | 63% |
+| Karda | 35% | 31% | 44% |
+| CardaLog | 48% | 25% | 53% |
+
+The ranking does not change the blocking order. AdaBasic has the richest
+checked frontend but a P0 body/name miscompile. CardaLog has meaningful typed
+Datalog checking and planning but no general rule-to-UPLC compiler, and its
+public fallback can still weaken an owned failure on controller `master`.
+Karda is a useful immutable array subset, but lookup, Boolean reductions, SHA,
+scan, alignment, group, and join do not consistently pass from checker through
+Array IR to UPLC. PasCard is a small exact-policy compiler rather than the
+nominal modular bounded Pascal in its dossier.
+
+### Controller adjudication after the audit baseline
+
+The audit read controller `4c769021d`; later controller work is not
+retroactively credited to that baseline.
+
+- PasCard scalar PKH semantics were integrated through `2c7c50816` after a
+  focused approval. The broad audit then found a distinct, verified public
+  record break: `v2_const_decl.elements` became `init`. The slice is reopened;
+  restoring the exact dispatch-base record API is mandatory and needs no new
+  product decision because a private/additive representation is available.
+- The audit and the fifth CardaLog review exposed a shared Source Map v3
+  segment-order defect. Controller RED `d59b6505` killed it and GREEN
+  `5c02e676` fixed the common writer. CardaLog must still emit the exact text
+  for which it generates mappings; its H11 branch remains unmerged.
+- AdaBasic source rebinding→SSA, mandatory `END IF`, removal of body/name
+  dispatch, exact structured errors, and source-map/artifact repairs are
+  already-approved requirements, not new design questions.
+
+### Decisions versus implementation work
+
+No further approval is needed to remove name/body/fallback miscompiles, make
+owned errors final, restore the PasCard base API, fix checked integer
+conversion, enforce mandatory `END IF`, implement AdaBasic rebinding→SSA, add
+source-map/artifact coherence gates, make examples truthful, or implement
+additive bounded source features already required by the dossiers.
+
+User approval remains necessary for installed API removals or other breaks,
+PasCard procedure semantics beyond pure functions, exact module/package and
+lock syntax, whether Karda group/join/sparse Value is required before a
+versioned “full” claim, CardaLog's first finite-recursion/closure boundary,
+all-six-purpose promises versus explicit per-language subsets, and any
+fixed-decimal scale/rounding policy. Binary floating point, unrestricted
+recursion/search, ambient I/O, dynamic loading, and hidden global mutation
+remain target-inappropriate non-goals.
 
 ## Executive result
 

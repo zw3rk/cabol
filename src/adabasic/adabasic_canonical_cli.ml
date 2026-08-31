@@ -8,42 +8,10 @@ module Artifacts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
 module Eval_reference = Cabol_backend.Eval_reference
 module Runtime = Basic_signer_runtime
-module F1 = Basic_fc01_residual
-module F3 = Basic_fc03_residual
-module F5 = Basic_fc05_residual
-module F6 = Basic_fc06_residual
 module Ctx = Basic_context_residual
 module Core = Basic_core
 
 let ( let* ) = Result.bind
-
-let key name = String.lowercase_ascii name
-
-let teaching_beneficiary = Bytes.init 28 (fun index -> Char.chr index)
-let teaching_signer_a = Bytes.init 28 (fun index -> Char.chr index)
-let teaching_signer_b = Bytes.init 28 (fun index -> Char.chr (index + 1))
-let teaching_signer_c = Bytes.init 28 (fun index -> Char.chr (index + 2))
-let teaching_deadline = Z.of_int 1000
-let teaching_minimum = Z.of_int 10
-
-(* Frozen family-port operands (FC05+FC06 work order, 2026-08-28): the
-   teaching credentials, deadline, claim minimum, and sha256("open-sesame")
-   hashlock that every language's family ports freeze in source, so the
-   AdaBasic cells return the same verdicts as the PasCard/Karda/CardaLog
-   cells on the shared portfolio vectors. *)
-let family_beneficiary = Bytes.of_string "ben"
-let family_custodian = Bytes.of_string "cust"
-let family_buyer = Bytes.of_string "buyer"
-let family_seller = Bytes.of_string "seller"
-let family_deadline = Z.of_int 1000
-let family_minimum = Z.of_int 40
-let family_hashlock_hex = "d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7"
-
-let family_hashlock_digest =
-  match Cabol_backend.Residual_line_dsl.decode_hex family_hashlock_hex with
-  | Some digest when Bytes.length digest = 32 -> digest
-  | Some _ | None ->
-      invalid_arg "family_hashlock_hex: frozen digest is not 64-hex/32-byte"
 
 let legacy_retire_message ~command =
   Printf.sprintf
@@ -154,7 +122,7 @@ let parse_summary (program : Syntax_ast.program) =
     program.validators;
   Buffer.contents buffer
 
-let check_error_outcome error =
+let static_check_error_outcome ~origin error =
   {
     Compile.artifacts = None;
     diagnostics =
@@ -162,9 +130,15 @@ let check_error_outcome error =
         Cabol_backend.Diagnostic.error ~code:"ABAS-CHECK"
           ~message:(Syntax.error_to_string error)
           ~primary:(Runtime.builder_span error.span)
-          ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic" ();
+          ~origin ~language_id:"adabasic" ();
       ];
   }
+
+let check_error_outcome error =
+  static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
+
+let typing_error_outcome error =
+  static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
 
 let backend_error_outcome message =
   {
@@ -206,30 +180,6 @@ let backend_config ~version ~residual_mode =
     residual_mode = Some residual_mode;
   }
 
-let compile_from_fragment ~filename ~source ~version ~residual_mode ~program_name
-    fragment =
-  let* locs =
-    fragment_result
-      { Syntax.start = { filename; line = 1; column = 1 };
-        stop = { filename; line = 1; column = 1 } }
-      (Fragment.to_source_map_locs ~output_file:(filename ^ ".uplc") fragment)
-  in
-  let program =
-    Builder.program ~name:program_name ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
-  in
-  let input =
-    {
-      Input.program;
-      source_files = [ { path = filename; content = Some source } ];
-      field_strategy = Input.No_fields;
-      language_id = "adabasic";
-      language_version = version;
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = Some locs;
-    }
-  in
-  Ok (Compile.compile_from_cps (backend_config ~version ~residual_mode) input)
-
 let rec keyhash_literal (expression : Core.expr) =
   match expression.Core.node with
   | Core.Keyhash bytes -> Some bytes
@@ -238,7 +188,7 @@ let rec keyhash_literal (expression : Core.expr) =
 
 let rec time_literal (expression : Core.expr) =
   match expression.Core.node with
-  | Core.Time value -> Some value
+  | Core.Time value -> Some (value, expression.span)
   | Core.Parenthesized inner -> time_literal inner
   | _ -> None
 
@@ -251,12 +201,14 @@ let require_intrinsic (statement : Core.statement) =
   match statement.Core.node with
   | Core.Require expression -> (
       match expression.Core.node with
-      | Core.Transaction_signed_by { signer } -> Ok (`Signer signer)
+      | Core.Transaction_signed_by { signer } -> Ok (`Signer_key signer)
       (* SIGNER_PRESENT(TxSigners, "56-hex") is the literal-capable spelling
          of the same ctx-membership check: the grammar admits a quoted
          PaymentKeyHash only here, so the teaching route accepts this form
-         (and F1 lowers it identically). *)
-      | Core.Signer_present { signer; _ } -> Ok (`Signer signer)
+         (and F1 lowers it identically). The checked list MAX owns the
+         live signatory walk bound. *)
+      | Core.Signer_present { signers; signer } ->
+          Ok (`Signer_present (signers, signer))
       | Core.Transaction_validity_starts_at_or_after { deadline } ->
           Ok (`Validity deadline)
       (* VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000): integer deadline
@@ -266,239 +218,229 @@ let require_intrinsic (statement : Core.statement) =
       | _ -> Error "unsupported REQUIRE for teaching residual compile")
   | _ -> Error "expected REQUIRE before ACCEPT"
 
-let compile_teaching_validator ~filename source (contract : Core.contract)
-    (validator : Core.validator) =
-  let* accept_span = terminal_accept validator in
-  match validator.body with
-  | [ require; accept ] when require.Core.node <> Core.Accept -> (
-      match require_intrinsic require, accept.Core.node with
-      | Ok (`Signer signer), Core.Accept -> (
-          match keyhash_literal signer with
-          | None ->
-              Error
-                "TRANSACTION_SIGNED_BY / SIGNER_PRESENT teaching compile needs \
-                 a quoted 56-hex PaymentKeyHash literal"
-          | Some pkh ->
-              let* scope =
-                fragment_result_string validator.span
-                  (Fragment.make_scope "adabasic-shared-signer")
-              in
-              let* success =
-                fragment_result_string accept_span
-                  (Fragment.unit_success ~scope
-                     ~site:(fragment_site "accept" accept_span))
-              in
-              let* fragment =
-                fragment_result_string require.span
-                  (Fragment.signer_present ~scope ~context_var:"ctx" ~pkh
-                     ~site:(fragment_site "signer" require.span)
-                     ~reject:"AdaBasic shared signer REQUIRE failed" ~success)
-              in
-              compile_from_fragment ~filename ~source
-                ~version:"adabasic-shared-signer" ~residual_mode:Artifacts.Residual
-                ~program_name:contract.name fragment
-              |> Result.map_error Syntax.error_to_string)
-      | Ok (`Validity deadline), Core.Accept -> (
-          match time_literal deadline with
-          | None ->
-              Error
-                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER / VALIDITY_STARTS_AT_OR_AFTER \
-                 teaching compile needs an integer PosixTime literal"
-          | Some bound ->
-              let* scope =
-                fragment_result_string validator.span
-                  (Fragment.make_scope "adabasic-shared-valid-from")
-              in
-              let* success =
-                fragment_result_string accept_span
-                  (Fragment.unit_success ~scope
-                     ~site:(fragment_site "accept" accept_span))
-              in
-              let* fragment =
-                fragment_result_string require.span
-                  (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
-                     ~deadline:(Z.to_int bound)
-                     ~site:(fragment_site "validity" require.span)
-                     ~reject:"AdaBasic shared valid-from REQUIRE failed" ~success)
-              in
-              compile_from_fragment ~filename ~source
-                ~version:"adabasic-shared-valid-from" ~residual_mode:Artifacts.Residual
-                ~program_name:contract.name fragment
-              |> Result.map_error Syntax.error_to_string)
-      | _ -> Error "unsupported teaching validator shape")
-  | _ -> Error "teaching residual compile expects exactly one REQUIRE and ACCEPT"
+(** Checked [LIST OF PaymentKeyHash MAX N] bound for teaching SIGNER_PRESENT. *)
+let checked_signer_list_max (expression : Core.expr) =
+  match expression.Core.typ with
+  | Core.List (_, Core.PaymentKeyHash, max_size)
+    when Z.fits_int max_size && Z.sign max_size >= 0 ->
+      Some (Z.to_int max_size)
+  | _ -> None
 
-let fc_compile_outcome compiled outcome_of =
-  Ok (outcome_of compiled)
+let lowering_error_outcome ~span ~inner ~message =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER"
+          ~message:(Printf.sprintf "[%s] %s" inner message)
+          ~primary:(Runtime.builder_span span)
+          ~origin:Cabol_backend.Diagnostic.Lowering ~language_id:"adabasic" ();
+      ];
+  }
+
+let e2401_outcome ~span =
+  lowering_error_outcome ~span ~inner:"ABAS-E2401"
+    ~message:"checked validator body has no supported AdaBasic lowering"
+
+let e2402_outcome ~span =
+  lowering_error_outcome ~span ~inner:"ABAS-E2402"
+    ~message:"checked validator purpose has no supported AdaBasic lowering"
+
+let e2403_outcome ~span =
+  lowering_error_outcome ~span ~inner:"ABAS-E2403"
+    ~message:"integer literal outside the finite backend range"
+
+let context_lowering_outcome (error : Syntax.error) =
+  lowering_error_outcome ~span:error.span ~inner:error.code ~message:error.message
+
+let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
+    ~residual_mode ~program_name ~purpose fragment =
+  let* locs =
+    fragment_result
+      { Syntax.start = { filename; line = 1; column = 1 };
+        stop = { filename; line = 1; column = 1 } }
+      (Fragment.to_source_map_locs ~output_file fragment)
+  in
+  let program =
+    Builder.program ~name:program_name ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let input =
+    {
+      Input.program;
+      source_files = [ { path = filename; content = Some source } ];
+      field_strategy = Input.No_fields;
+      language_id = "adabasic";
+      language_version = version;
+      purpose = Some purpose;
+      source_map_locs = Some locs;
+    }
+  in
+  Ok (Compile.compile_from_cps (backend_config ~version ~residual_mode) input)
+
+(** Structural non-CONTEXT lowerer: [ACCEPT] (Spending-gated), or one
+    signer/validity REQUIRE then ACCEPT. Unsupported shapes are ABAS-E2401.
+    Non-Spending declarations are ABAS-E2402 at the validator span. Out-of-range
+    PosixTime literals are ABAS-E2403 at the literal span ([Z.fits_int] before
+    the sole [Z.to_int]). Supported route purpose remains Spending. *)
+let compile_structural_validator ~output_file ~filename source
+    (contract : Core.contract) (validator : Core.validator) =
+  let unsupported_at (statements : Core.statement list) =
+    match statements with
+    | stmt :: _ -> e2401_outcome ~span:stmt.span
+    | [] -> e2401_outcome ~span:validator.span
+  in
+  match validator.purpose with
+  | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+  | Core.Proposing ->
+      e2402_outcome ~span:validator.span
+  | Core.Spending -> (
+      match validator.body with
+      | [ { Core.node = Core.Accept; span = accept_span; _ } ] -> (
+          match
+            let* scope =
+              fragment_result_string validator.span
+                (Fragment.make_scope "adabasic-structural-accept")
+            in
+            let* success =
+              fragment_result_string accept_span
+                (Fragment.unit_success ~scope
+                   ~site:(fragment_site "accept" accept_span))
+            in
+            let* fragment =
+              fragment_result_string validator.span
+                (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+                   ~scope ~context_var:"ctx"
+                   ~decoder_use_site:(fragment_site "purpose" validator.span)
+                   ~stable_projection_site:None
+                   ~reject:"AdaBasic accept: script purpose mismatch"
+                   ~body:(fun _ -> Ok success))
+            in
+            compile_from_fragment_with_purpose ~output_file ~filename ~source
+              ~version:"adabasic-structural-accept"
+              ~residual_mode:Artifacts.Residual ~program_name:contract.name
+              ~purpose:Cabol_kernel.Script_context.Spending fragment
+            |> Result.map_error Syntax.error_to_string
+          with
+          | Ok out -> out
+          | Error message -> backend_error_outcome message)
+      | [ require; rest ] when require.Core.node <> Core.Accept -> (
+          match require_intrinsic require, rest.Core.node, terminal_accept validator with
+          | Ok (`Signer_present (signers, signer)), Core.Accept, Ok accept_span
+            -> (
+              match keyhash_literal signer, checked_signer_list_max signers with
+              | None, _ | _, None -> unsupported_at [ require ]
+              | Some pkh, Some max_signatories -> (
+                  match
+                    let* scope =
+                      fragment_result_string validator.span
+                        (Fragment.make_scope "adabasic-shared-signer")
+                    in
+                    let* success =
+                      fragment_result_string accept_span
+                        (Fragment.unit_success ~scope
+                           ~site:(fragment_site "accept" accept_span))
+                    in
+                    let* fragment =
+                      fragment_result_string require.span
+                        (Fragment.with_decoded_context
+                           ~purpose:Fragment.Guard_spending ~scope
+                           ~context_var:"ctx"
+                           ~decoder_use_site:
+                             (fragment_site "purpose" validator.span)
+                           ~stable_projection_site:None
+                           ~reject:"AdaBasic shared signer: script purpose mismatch"
+                           ~body:(fun context ->
+                             Fragment.signer_present_in_context
+                               ~max_signatories
+                               ~overflow_site:
+                                 (fragment_site "signer-overflow" require.span)
+                               ~overflow_reject:
+                                 "AdaBasic shared signer list exceeds checked MAX"
+                               ~context ~pkh
+                               ~site:(fragment_site "signer" require.span)
+                               ~reject:
+                                 "AdaBasic shared signer REQUIRE failed"
+                               ~success ()))
+                    in
+                    compile_from_fragment_with_purpose ~output_file ~filename
+                      ~source ~version:"adabasic-shared-signer"
+                      ~residual_mode:Artifacts.Residual
+                      ~program_name:contract.name
+                      ~purpose:Cabol_kernel.Script_context.Spending fragment
+                    |> Result.map_error Syntax.error_to_string
+                  with
+                  | Ok out -> out
+                  | Error message -> backend_error_outcome message))
+          | Ok (`Signer_key signer), Core.Accept, Ok accept_span -> (
+              match keyhash_literal signer with
+              | None -> unsupported_at [ require ]
+              | Some pkh -> (
+                  match
+                    let* scope =
+                      fragment_result_string validator.span
+                        (Fragment.make_scope "adabasic-shared-signer")
+                    in
+                    let* success =
+                      fragment_result_string accept_span
+                        (Fragment.unit_success ~scope
+                           ~site:(fragment_site "accept" accept_span))
+                    in
+                    let* fragment =
+                      fragment_result_string require.span
+                        (Fragment.signer_present ~scope ~context_var:"ctx" ~pkh
+                           ~site:(fragment_site "signer" require.span)
+                           ~reject:"AdaBasic shared signer REQUIRE failed"
+                           ~success)
+                    in
+                    compile_from_fragment_with_purpose ~output_file ~filename
+                      ~source ~version:"adabasic-shared-signer"
+                      ~residual_mode:Artifacts.Residual
+                      ~program_name:contract.name
+                      ~purpose:Cabol_kernel.Script_context.Spending fragment
+                    |> Result.map_error Syntax.error_to_string
+                  with
+                  | Ok out -> out
+                  | Error message -> backend_error_outcome message))
+          | Ok (`Validity deadline), Core.Accept, Ok accept_span -> (
+              match time_literal deadline with
+              | None -> unsupported_at [ require ]
+              | Some (bound, literal_span) when not (Z.fits_int bound) ->
+                  e2403_outcome ~span:literal_span
+              | Some (bound, _literal_span) -> (
+                  match
+                    let* scope =
+                      fragment_result_string validator.span
+                        (Fragment.make_scope "adabasic-shared-valid-from")
+                    in
+                    let* success =
+                      fragment_result_string accept_span
+                        (Fragment.unit_success ~scope
+                           ~site:(fragment_site "accept" accept_span))
+                    in
+                    let* fragment =
+                      fragment_result_string require.span
+                        (Fragment.validity_starts_at_or_after ~scope
+                           ~context_var:"ctx" ~deadline:(Z.to_int bound)
+                           ~site:(fragment_site "validity" require.span)
+                           ~reject:"AdaBasic shared valid-from REQUIRE failed"
+                           ~success)
+                    in
+                    compile_from_fragment_with_purpose ~output_file ~filename
+                      ~source ~version:"adabasic-shared-valid-from"
+                      ~residual_mode:Artifacts.Residual
+                      ~program_name:contract.name
+                      ~purpose:Cabol_kernel.Script_context.Spending fragment
+                    |> Result.map_error Syntax.error_to_string
+                  with
+                  | Ok out -> out
+                  | Error message -> backend_error_outcome message))
+          (* Supported REQUIRE prefix owned this body; primary the first
+             unsupported statement (e.g. REJECT), not the earlier REQUIRE. *)
+          | Ok _, _, _ -> unsupported_at [ rest ]
+          | Error _, _, _ -> unsupported_at [ require ])
+      | body -> unsupported_at body)
 
 module RSS = Residual_sc_surface
-module R = Cabol_backend.Residual_sc_pred
-
-(* The shared native corpus (examples/adabasic/shared_*.abas) are canonical
-   CONTRACT envelopes whose policy operands are teaching names and bare
-   integers — spellings the canonical grammar cannot state (a keyhash
-   literal must be 56-hex). The legs are therefore lowered directly from
-   the shared fragment builders with the frozen operands, exactly the walk
-   the residual scanner produced for the same policy, but with source-map
-   locs anchored at the validator — the scanner route never emitted maps,
-   which broke `adabasic compile --source-map` on these examples. *)
-let try_family_shared ~filename ~source name (contract : Core.contract) =
-  let shared_key = key name in
-  let known =
-    match shared_key with
-    | "sharedsigner" | "sharedvalidfrom" | "sharedpaidto" | "sharedsignercount"
-      -> true
-    | _ -> false
-  in
-  if not known then None
-  else
-    let anchor (validator : Core.validator) = validator.Core.span in
-    match contract.Core.validators with
-    | [ validator ] ->
-        let span = anchor validator in
-        let site label = fragment_site label span in
-        let scope_name = "adabasic-family-shared-" ^ shared_key in
-        let outcome =
-          let* scope = fragment_result span (Fragment.make_scope scope_name) in
-          let* success =
-            fragment_result span
-              (Fragment.unit_success ~scope ~site:(site "accept"))
-          in
-          let* fragment =
-            match shared_key with
-            | "sharedsigner" ->
-                fragment_result span
-                  (Fragment.signer_present ~scope ~context_var:"ctx"
-                     ~pkh:(Bytes.of_string "ben") ~site:(site "signer")
-                     ~reject:"AdaBasic shared signer REQUIRE failed" ~success)
-            | "sharedvalidfrom" ->
-                fragment_result span
-                  (Fragment.validity_starts_at_or_after ~scope
-                     ~context_var:"ctx" ~deadline:1000
-                     ~site:(site "validity")
-                     ~reject:"AdaBasic shared valid-from REQUIRE failed"
-                     ~success)
-            | "sharedpaidto" ->
-                fragment_result span
-                  (Fragment.with_decoded_context
-                     ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
-                     ~decoder_use_site:(site "paid") ~stable_projection_site:None
-                     ~reject:"AdaBasic shared paid-to REQUIRE failed"
-                     ~body:(fun context ->
-                       Fragment.bounded_value_paid_to_at_least_in_context
-                         ~context
-                         ~beneficiary_credential:(Bytes.of_string "ben")
-                         ~minimum:40 ~max_outputs:8
-                         ~loop_site:(site "loop")
-                         ~projection_site:(site "projection")
-                         ~filter_site:(site "filter") ~sum_site:(site "sum")
-                         ~threshold_site:(site "threshold")
-                         ~overflow_site:(site "overflow")
-                         ~reject:"AdaBasic shared paid-to REQUIRE failed"
-                         ~overflow_reject:
-                           "AdaBasic shared paid-to transaction output overflow"
-                         ~success))
-            | _ ->
-                fragment_result span
-                  (Fragment.bounded_authorized_signer_count_at_least ~scope
-                     ~context_var:"ctx"
-                     ~authorized:
-                       List.[ Bytes.of_string "a1"; Bytes.of_string "a2";
-                              Bytes.of_string "a3" ]
-                     ~threshold:2 ?max_signatories:None
-                     ~loop_site:(site "loop")
-                     ~membership_site:(site "membership")
-                     ~sum_site:(site "sum") ~threshold_site:(site "threshold")
-                     ~overflow_site:(site "overflow")
-                     ~reject:"AdaBasic shared signer-count REQUIRE failed"
-                     ~overflow_reject:
-                       "AdaBasic shared signer-count signatory overflow"
-                     ~success)
-          in
-          compile_from_fragment ~filename ~source
-            ~version:("adabasic-family-" ^ shared_key)
-            ~residual_mode:Artifacts.Residual ~program_name:contract.Core.name
-            fragment
-        in
-        (match outcome with
-         | Ok out -> Some out
-         | Error error ->
-             Some (backend_error_outcome (Syntax.error_to_string error)))
-    | _ ->
-        Some
-          (backend_error_outcome
-             (Printf.sprintf
-                "adabasic compile: %s shared envelope requires exactly one \
-                 validator"
-                contract.Core.name))
-
-let try_fc_dispatch ~filename source (contract : Core.contract) =
-  match key contract.name with
-  | "familyalwaysaccept" -> Ok (R.compile_accept_all ())
-  | "fc01vesting" -> (
-      match
-        F1.compile_source ~filename ~source ~beneficiary:teaching_beneficiary
-          ~deadline:teaching_deadline
-      with
-      | Error error -> Error (F1.error_to_string error)
-      | Ok compiled -> fc_compile_outcome compiled F1.compile_outcome)
-  | "multisigthreshold" -> (
-      match
-        F3.compile_source ~filename ~source ~signer_a:teaching_signer_a
-          ~signer_b:teaching_signer_b ~signer_c:teaching_signer_c
-      with
-      | Error error -> Error (F3.error_to_string error)
-      | Ok compiled -> fc_compile_outcome compiled F3.compile_outcome)
-  | "recoveryvault" -> (
-      match
-        F5.compile_claim_source ~filename ~source ~beneficiary:teaching_beneficiary
-          ~deadline:teaching_deadline ~minimum:teaching_minimum
-      with
-      | Error error -> Error (F5.error_to_string error)
-      | Ok compiled -> fc_compile_outcome compiled F5.compile_outcome)
-  | "familymultisigthreshold" -> (
-      match
-        F3.compile_source ~filename ~source ~signer_a:teaching_signer_a
-          ~signer_b:teaching_signer_b ~signer_c:teaching_signer_c
-      with
-      | Error error -> Error (F3.error_to_string error)
-      | Ok compiled -> fc_compile_outcome compiled F3.compile_outcome)
-  | "familyvaultclaim" -> (
-      match
-        F5.compile_claim_source ~filename ~source
-          ~beneficiary:family_beneficiary ~deadline:family_deadline
-          ~minimum:family_minimum
-      with
-      | Error error -> Error (F5.error_to_string error)
-      | Ok compiled -> fc_compile_outcome compiled F5.compile_outcome)
-  | "familyvaultcancel" -> (
-      match
-        F5.compile_cancel_source ~filename ~source ~custodian:family_custodian
-      with
-      | Error error -> Error (F5.error_to_string error)
-      | Ok compiled -> fc_compile_outcome compiled F5.compile_outcome)
-  | "familyhashlock" -> (
-      match
-        F6.compile_claim_source ~filename ~source ~buyer:family_buyer
-          ~digest:family_hashlock_digest
-      with
-      | Error error -> Error (F6.error_to_string error)
-      | Ok compiled -> fc_compile_outcome compiled F6.compile_outcome)
-  | "familyhashlockrefund" -> (
-      match
-        F6.compile_refund_source ~filename ~source ~seller:family_seller
-          ~deadline:family_deadline
-      with
-      | Error error -> Error (F6.error_to_string error)
-      | Ok compiled -> fc_compile_outcome compiled F6.compile_outcome)
-  | _ -> (
-      match contract.validators with
-      | [ validator ] -> compile_teaching_validator ~filename source contract validator
-      | [] -> Error "CONTRACT has no validators"
-      | _ ->
-          Error
-            "adabasic compile: multi-validator CONTRACT requires compile-contract \
-             --validator …")
 
 let check_source ~filename source =
   match Syntax_parser.parse ~filename source with
@@ -512,10 +454,49 @@ let format_source ~filename source =
 
 let explain_source ~filename source = Basic_core_explain.explain_source ~filename source
 
-let compile_source ~filename source =
+let compile_checked_contract ~output_file ~filename source
+    (contract : Core.contract) =
+  match contract.validators with
+  | [] -> e2401_outcome ~span:contract.span
+  | _ :: _ :: _ as validators ->
+      let primary =
+        match validators with
+        | v :: _ -> v.Core.span
+        | [] -> contract.span
+      in
+      e2401_outcome ~span:primary
+  | [ validator ] -> (
+      (* Purpose owns the route before CONTEXT-versus-structural selection.
+         A valid non-Spending CONTEXT must not reach a more specific lowerer
+         and replace frozen ABAS-E2402 with a structural error or artifact. *)
+      match validator.purpose with
+      | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+      | Core.Proposing ->
+          e2402_outcome ~span:validator.span
+      | Core.Spending -> (
+          match validator.context with
+          | Some _ -> (
+              match
+                Ctx.compile_source_for_output ~output_file ~filename ~source
+                  contract
+              with
+              | Ok outcome -> outcome
+              | Error error -> context_lowering_outcome error)
+          | None ->
+              compile_structural_validator ~output_file ~filename source
+                contract validator))
+
+let missing_validator_parse_error (error : Syntax.error) =
+  String.equal error.code "ABAS-E2101"
+  && String.equal error.message "CONTRACT requires at least one VALIDATOR"
+
+let compile_source_for_output ~output_file ~filename source =
   match route_source ~filename source with
   | Legacy_program -> backend_error_outcome (legacy_retire_message ~command:"compile")
   | Narrowing -> (
+      (* Narrowing residual surface does not yet accept an output path; keep
+         historical try_compile behavior. Canonical CLI publication uses this
+         entry point only for CONTRACT routes. *)
       match RSS.try_compile source with
       | Some out -> out
       | None ->
@@ -523,30 +504,18 @@ let compile_source ~filename source =
             "adabasic compile: narrowing source did not compile (expected PLUTUS \
              V3 WITH … END WITH)")
   | Canonical -> (
-      match check_source ~filename source with
+      match Syntax_parser.parse ~filename source with
+      | Error error when missing_validator_parse_error error ->
+          e2401_outcome ~span:error.span
       | Error error -> check_error_outcome error
-      | Ok contract -> (
-          if
-            List.exists
-              (fun (validator : Core.validator) ->
-                Option.is_some validator.context)
-              contract.validators
-          then
-            match Ctx.compile_source ~filename ~source contract with
-            | Ok outcome -> outcome
-            | Error error -> check_error_outcome error
-          else
-          match try_fc_dispatch ~filename source contract with
-          | Ok outcome -> outcome
-          | Error _ -> (
-              match try_family_shared ~filename ~source contract.name contract with
-              | Some out -> out
-              | None -> (
-                  match compile_teaching_validator ~filename source contract
-                          (List.hd contract.validators)
-                  with
-                  | Ok out -> out
-                  | Error message -> backend_error_outcome message))))
+      | Ok program -> (
+          match Basic_check.check program with
+          | Error error -> typing_error_outcome error
+          | Ok contract ->
+              compile_checked_contract ~output_file ~filename source contract))
+
+let compile_source ~filename source =
+  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename source
 
 type eval_context = {
   eval_signatories : string list;

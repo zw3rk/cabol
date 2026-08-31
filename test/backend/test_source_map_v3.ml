@@ -290,6 +290,45 @@ let test_writer_preserves_ascending_columns_on_completed_and_final_lines _ =
   assert_equal ~msg:"writer must delta-encode each generated line left-to-right"
     ~printer:(fun value -> value) expected actual
 
+let assert_generated_text_error ~code ~contains ~generated_text source_map =
+  match Source_map.validate_generated_text ~generated_text source_map with
+  | Ok _ -> assert_failure ("expected " ^ code ^ ", got Ok")
+  | Error error ->
+      assert_equal ~msg:"stable generated-text error code" code error.code;
+      assert_bool
+        (Printf.sprintf "error message should contain %S: %s" contains
+           error.message)
+        (let fragment_length = String.length contains in
+         let message_length = String.length error.message in
+         let rec search index =
+           if index + fragment_length > message_length then false
+           else if String.sub error.message index fragment_length = contains then
+             true
+           else search (index + 1)
+         in
+         fragment_length = 0 || search 0)
+
+let test_generated_line_must_exist_in_emitted_text _ =
+  assert_generated_text_error ~code:"SMAP-E020" ~contains:"generated line 2"
+    ~generated_text:"x" (json ";AAAA")
+
+let test_generated_column_must_fit_emitted_line _ =
+  assert_generated_text_error ~code:"SMAP-E021"
+    ~contains:"generated column 2 is outside line length 1"
+    ~generated_text:"x" (json "EAAA")
+
+let test_generated_end_column_and_trailing_line_are_valid _ =
+  let at_end =
+    Source_map.validate_generated_text ~generated_text:"x" (json "CAAA")
+  in
+  let trailing_line =
+    Source_map.validate_generated_text ~generated_text:"x\n" (json ";AAAA")
+  in
+  assert_bool "a mapping may land exactly at end of a generated line"
+    (Result.is_ok at_end);
+  assert_bool "a final newline creates a real empty generated line"
+    (Result.is_ok trailing_line)
+
 let suite =
   "source_map_v3"
   >::: [
@@ -334,6 +373,12 @@ let suite =
          "cross-line accumulators" >:: test_cross_line_accumulators;
          "writer preserves ascending columns on every line"
          >:: test_writer_preserves_ascending_columns_on_completed_and_final_lines;
+         "generated line exists in emitted text"
+         >:: test_generated_line_must_exist_in_emitted_text;
+         "generated column fits emitted line"
+         >:: test_generated_column_must_fit_emitted_line;
+         "generated end column and trailing line are valid"
+         >:: test_generated_end_column_and_trailing_line_are_valid;
        ]
 
 let () = run_test_tt_main suite

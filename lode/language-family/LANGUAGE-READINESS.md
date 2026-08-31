@@ -6,9 +6,18 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
-**Updated:** 2026-08-29 (four-language support audit integrated; canonical V3
-vector migration and remaining Step 4 semantics precede the FC05/FC06 action
-boundary)
+**Updated:** 2026-08-30 (four-language support audit integrated; FC05/FC06
+combined action semantics independently closed; canonical V3, route truth,
+source truth, bounds/purpose, and publication remain open)
+
+**Current qualification boundary:** the generated census records **40 L0
+implementations**: 29 have a root mismatch and 11 have no accepted current
+source review. Commit `70fb4c89` and the 2026-08-23 ox-alpha L3 result are
+historical promotion baselines that the post-L4 audit rejected after source,
+artifact, route, and evidence changes. Publication is not the only remaining
+gate. The current authority is
+[`FAMILY-CONTRACT-COVERAGE.md`](./FAMILY-CONTRACT-COVERAGE.md) plus the
+[post-L4 checklist](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md).
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
@@ -24,6 +33,45 @@ and a single canonical V3 Spending ABI are current correctness blockers. The
 post-L4 checklist tracks these as FL-W-1-12…15. Its Wave 6 separately records
 the bounded ancestor-completeness programme; it is not an ISO-language claim
 or a substitute for the active FC00–FC07 evidence gate.
+
+**PasCard P0 repair status (2026-08-30):** merge `3659f32e8` makes checked
+source purpose authoritative, composes supported teaching legs in source
+order, gives invalid/incompatible legs exact final diagnostics, and publishes
+UPLC plus its map transactionally. The dispatch-base installed API is
+preserved; teaching/datum cores, CLI support, atomic publication, and the
+shared purpose-name planner are source-sealed from installed packages.
+GPT-5.6-sol xhigh independently approved the lane and controller substrate.
+Purpose-leg 27/27, installed boundary 4/4, portfolio 27/27, native identity
+4/4, backend residual 70/70, examples, `@install`, and fresh byte/native
+findlib clients pass. The only full PasCard failure is the separately tracked,
+approval-gated FC05 map-size pin `40357` to `40202`. This closes the PasCard
+P0 purpose/repeated-leg slice; it does not make the wider PasCard language or
+the family-wide FL-W-1-12…14 rows complete.
+
+**FC05/FC06 combined-action status (2026-08-30):** integration tip
+`73148f39a` closes the frozen action-semantic boundary in all four languages.
+FC05 executes 13 semantic plus six ABI cases. FC06 executes 17 semantic plus
+six ABI cases, including retained unknown-action rejection. Each language's
+exact public-route suite passes 9/9. The census enforces one exact enrolled
+combined dispatcher per language and rejects relabeled split sources and
+duplicate dispatchers. GPT-5.6-sol xhigh independently approved the repaired
+range. Controller self-tests pass 37/37; the audit reports 153 sources, 40
+implementations, 32 cells, 77 semantic cases, and 54 ABI cases; generated
+identity, portfolio 27/27, and native identity 4/4 pass. All 32 cells remain
+L0. This closes FL-W-1-09 and FL-W-1-10 only. It does not supply exact D1/D2/D3
+publication, fresh source review, canonical V3 conformance, or the wider
+source-language completeness work.
+
+**Superseded post-L4 repair note (dated 2026-08-28; not current readiness):**
+AdaBasic (`78dd75b36`), CardaLog
+(`23202c5b3..47ebf5983`), PasCard (`63446b430..243e179c2`), and Karda
+(`674d8246c..a6a62b405`) exact-binding changes were integrated and independently
+reviewed on that date. The note below is retained as dated history only; the
+**Current qualification boundary** above is authoritative (40 L0
+implementations). Do not read the 2026-08-28 repair narrative as live L3/L4
+or publication status.
+
+<details><summary>Historical 2026-08-28 post-L4 repair narrative (superseded)</summary>
 
 **Active post-L4 repair note (2026-08-28):** AdaBasic (`78dd75b36`), CardaLog
 (`23202c5b3..47ebf5983`), PasCard (`63446b430..243e179c2`), and Karda
@@ -63,6 +111,8 @@ routes but does not refresh the stale tracked evidence roots. Combined FC05
 and FC06 action semantics are the next FE blocker. The current evidence and
 next actions are in
 [`four-language-post-l4-audit-2026-08-28/CHECKLIST.md`](../critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md).
+
+</details>
 
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 
@@ -115,6 +165,13 @@ transport failure, rejected R2 source):
 
 ### Qualification state (2026-08-19; promoted 2026-08-23)
 
+> **Dated history (superseded for current readiness):** the 2026-08-23
+> ox-alpha promotion claimed **36×L3** with L4 blocked only by missing
+> publication facts. That publication-only remaining-gate claim is **not**
+> current-tree truth. Keep the narrative below as the recorded review
+> session; live status is the **Current qualification boundary** (40 L0)
+> at the top of this file.
+
 Cell levels are now derived from recorded evidence rather than asserted.
 `test/family/emit_cell_evidence.ml` compiles all 44 family sources through
 their own public entry points, records artifact digests and twelve shared
@@ -126,14 +183,14 @@ digests, joins the observations against expectations it owns, and calls
 **2026-08-23 — first independent source review performed and recorded**
 (`test/family/cell_review.json`, reviewer `ox-alpha`; method and findings:
 [`critical-review/ox-alpha-full-codebase-and-family-review-2026-08-23.md`](../critical-review/ox-alpha-full-codebase-and-family-review-2026-08-23.md)).
-All 36 declared implementations now derive **L3**: owned located route,
-checker probe, artifact digest, adapter pin, full vector agreement, and an
-independent PASS sign-off per source stem. They are capped below L4 by
-exactly one thing — **publication facts do not exist yet** (`l4_facts` is
-deliberately absent everywhere). No cell may advance past L3 without those
-publication facts, and any byte-level change to a reviewed source, policy,
-vector set, artifact or route drops the affected cells back to L0 until they
-are reviewed again.
+All 36 declared implementations then derived **L3** under that review:
+owned located route, checker probe, artifact digest, adapter pin, full
+vector agreement, and an independent PASS sign-off per source stem. At that
+moment they were described as capped below L4 by missing publication facts
+(`l4_facts` absent). **Superseded:** later source/artifact/route changes and
+the post-L4 audit returned the live census to L0; publication is not the
+only remaining gate. No cell may advance without fresh exact-route evidence
+and cleared review.
 
 The review itself was not a rubber stamp: it found and landed (same day)
 a real substrate defect — `with_datum_field` never branched on the Maybe
@@ -369,9 +426,11 @@ or senior-review law. GLM dispatch helpers remain available at
 
 ## Session log
 
-- 2026-08-23 (ox-alpha independent review): all 36 declared family
-  implementations promoted L0→**L3** under signed review entries in
-  `test/family/cell_review.json` (L4 blocked only on publication facts).
+- 2026-08-23 (ox-alpha independent review; **dated history**): all 36 declared
+  family implementations were then promoted L0→**L3** under signed review
+  entries in `test/family/cell_review.json`, with L4 described as blocked only
+  on publication facts. That 36-L3 / publication-only remaining-gate claim is
+  **superseded** by the live L0 census (see Current qualification boundary).
   Review findings fixed same day: (1) CRITICAL — `with_datum_field` had no
   Maybe-tag branch; a no-inline-datum Spending output crashed evaluation
   instead of failing closed (FC01's old no-datum test rejected in an earlier
@@ -409,7 +468,14 @@ or senior-review law. GLM dispatch helpers remain available at
   `Set_members of expr list` API. The corrected RED, an external installed
   client, focused suites, `make test-pascard`, portfolio 27/27, native
   identity 4/4, and `dune build @install` all passed. Independent
-  GPT-5.6-sol xhigh verdict: APPROVE. Integrated through `2c7c50816`.
+  focused GPT-5.6-sol xhigh verdict: APPROVE. Integrated through `2c7c50816`.
+  **Later full-language audit correction and closure:** the lane changed the
+  installed `v2_const_decl.elements` record field to `init`; the focused review
+  tested a lane-local constructor instead of the dispatch-base API. Merge `df2ee09a3`
+  restores the exact record shape without losing scalar semantics, and merge
+  `3659f32e8` subsequently preserves the full dispatch-base `V2_teaching` API
+  while fixing source-purpose, repeated-leg, and atomic-artifact truth. Both
+  corrective slices received fresh GPT-5.6-sol xhigh approval.
 - 2026-08-09 (identity close): four isolated Luna implementation lanes plus fresh skeptic audits closed Gates 1–10 at their explicit bounded canonical routes. Final controller matrix: backend 102; PasCard 430; AdaBasic 408; CardaLog 439; Karda 403; portfolio 13; native identity 4; all four examples targets green. Default migrations remain approval-gated; ISO/general-purpose Pascal completeness, general on-chain Datalog/Prolog, and generic K/q/SQL engines remain explicit non-goals.
 - 2026-08-09: Source-identity Waves 0–5 integrated through isolated Luna lanes: all FC01/FC03/FC05 canonical public routes now traverse their normal located parser, language-owned typed IR, and shared backend; public/direct and retained-artifact anti-theater evidence pinned. Controller totals: PasCard 412 / AdaBasic 404 / CardaLog 438 / Karda 402; backend 102; portfolio 13; native identity 4.
 - 2026-08-09 (Wave 6): fresh lane skeptics corrected CardaLog/Karda option-value compatibility, moved PasCard envelope measurement onto the public route, added AdaBasic all-flagship parallel determinism, and exposed opt-in Karda map output. Remaining identity gaps are now explicit approval or artifact-policy boundaries in the active table, not completion claims.

@@ -590,6 +590,16 @@ let build_authoritative ~filename source : (candidate, structured_error) result 
     else error "CLOG-LC2-E-NO-ELIGIBLE" (declaration_span derived_declaration)
       "allow-minus-deny contains no eligible authority"
   in
+  let* () =
+    let eligible_count = List.length eligible_keys in
+    if eligible_count <= Z.to_int max_rows then Ok ()
+    else
+      let next_count = Z.of_int eligible_count in
+      error "CLOG-E2615" rule.head.span
+        (Printf.sprintf
+           "finite bound for derived predicate `%s` exceeded at row %s (bound %s)"
+           derived_name (Z.to_string next_count) (Z.to_string max_rows))
+  in
   let table_bound n = Z.max max_rows (Z.of_int n) in
   let bounds =
     { allow = table_bound (List.length allow_keys);

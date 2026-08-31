@@ -53,6 +53,10 @@ let b s = U.B (Bytes.of_string s)
 let constr tag fields = U.Constr (Z.of_int tag, fields)
 let list xs = U.DataList xs
 
+let host_int ~what value =
+  if Z.fits_int value then Ok (Z.to_int value)
+  else Error (what ^ ": integer is outside the host integer domain")
+
 let _nothing = constr P.Maybe.nothing_tag []
 let _no_output_datum = constr P.OutputDatum.no_datum_tag []
 let just (d : U.data) = constr P.Maybe.just_tag [ d ]
@@ -158,33 +162,40 @@ let data_mint_value (entries : (string * (string * int) list) list) : U.data =
     [Map CurrencySymbol (Map TokenName Integer)]). *)
 let project_lovelace_from_value (v : U.data) : (int, string) result =
   match v with
-  | U.Constr (_, U.I z :: _) -> Ok (Z.to_int z)
+  | U.Constr (_, U.I z :: _) -> host_int ~what:"Value" z
   | U.Map entries ->
       let ada =
         List.fold_left
           (fun acc (sym, inner) ->
             match (sym, acc) with
-            | U.B bs, Some n when Bytes.length bs = 0 ->
+            | U.B bs, Some n ->
+                let is_ada = Bytes.length bs = 0 in
                 let tn_sum =
                   match inner with
                   | U.Map ts ->
                       List.fold_left
                         (fun a (tn, q) ->
                           match (tn, a) with
-                          | U.B tbs, Some s when Bytes.length tbs = 0 -> (
+                          | U.B tbs, Some s -> (
                               match q with
-                              | U.I z -> Some (s + Z.to_int z)
+                              | U.I _ when not is_ada -> Some s
+                              | U.I z when Bytes.length tbs = 0 ->
+                                  Some (Z.add s z)
+                              | U.I _ -> None
                               | _ -> None)
                           | _ -> None)
-                        (Some 0) ts
+                        (Some Z.zero) ts
                   | _ -> None
                 in
-                (match tn_sum with Some s -> Some (n + s) | None -> None)
+                (match tn_sum with
+                | Some s when is_ada -> Some (Z.add n s)
+                | Some _ -> Some n
+                | None -> None)
             | _ -> None)
-          (Some 0) entries
+          (Some Z.zero) entries
       in
       (match ada with
-      | Some n -> Ok n
+      | Some n -> host_int ~what:"Value" n
       | None -> Error "Value: malformed Map Value (non-Ada entries malformed)")
   | _ -> Error "Value: expected teaching Constr [I …] or Map ADA"
 
@@ -362,7 +373,7 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
 let project_txout_lovelace (o : U.data) : (int, string) result =
   match o with
   | U.Constr (tag, [ _addr; value; _datum; _reference_script ])
-    when Z.to_int tag = P.TxOut.constr_tag ->
+    when Z.equal tag (Z.of_int P.TxOut.constr_tag) ->
       project_lovelace_from_value value
   | _ -> Error "TxOut: expected Constr 0 [Address; Value; OutputDatum; Maybe]"
 
@@ -450,20 +461,28 @@ let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
 let decode_purpose (d : U.data) : (Script_context.purpose, string) result =
   match d with
   | U.Constr (tag, _) -> (
-      match Script_context.purpose_of_script_info_tag (Z.to_int tag) with
+      let purpose =
+        if Z.fits_int tag then
+          Script_context.purpose_of_script_info_tag (Z.to_int tag)
+        else None
+      in
+      match purpose with
       | Some p -> Ok p
       | None -> Error (Printf.sprintf "unknown ScriptInfo tag %s" (Z.to_string tag)))
   | _ -> Error "ScriptInfo: expected Constr"
 
 let validate_maybe_lovelace = function
-  | U.Constr (tag, []) when Z.to_int tag = P.Maybe.nothing_tag -> true
-  | U.Constr (tag, [ U.I _ ]) when Z.to_int tag = P.Maybe.just_tag -> true
+  | U.Constr (tag, []) when Z.equal tag (Z.of_int P.Maybe.nothing_tag) -> true
+  | U.Constr (tag, [ U.I _ ])
+    when Z.equal tag (Z.of_int P.Maybe.just_tag) ->
+      true
   | _ -> false
 
 let validate_txinfo_stub (d : U.data) : (unit, string) result =
   match d with
   | U.Constr (tag, fields)
-    when Z.to_int tag = P.TxInfo.constr_tag && List.length fields = 16 ->
+    when Z.equal tag (Z.of_int P.TxInfo.constr_tag)
+         && List.length fields = 16 ->
       let expect index predicate expected =
         match List.nth_opt fields index with
         | Some value when predicate value -> Ok ()
@@ -492,7 +511,8 @@ let validate_txinfo_stub (d : U.data) : (unit, string) result =
             "Maybe Lovelace");
           (P.TxInfo.treasury_donation, validate_maybe_lovelace,
             "Maybe Lovelace") ]
-  | U.Constr (tag, _) when Z.to_int tag <> P.TxInfo.constr_tag ->
+  | U.Constr (tag, _)
+    when not (Z.equal tag (Z.of_int P.TxInfo.constr_tag)) ->
       Error
         (Printf.sprintf "TxInfo: expected Constr tag %d" P.TxInfo.constr_tag)
   | U.Constr (_, fields) ->
@@ -502,7 +522,7 @@ let validate_txinfo_stub (d : U.data) : (unit, string) result =
   | _ -> Error "TxInfo: expected Constr"
 
 let decode_teaching_redeemer = function
-  | U.I z -> Ok (Z.to_int z)
+  | U.I z -> host_int ~what:"fixture Redeemer" z
   | _ -> Error "fixture Redeemer: expected teaching Integer"
 
 let decode_lovelace_have (ctx : U.data) : (int, string) result =
@@ -516,27 +536,37 @@ let decode_spending_out_ref (d : U.data) :
   match d with
   | U.Constr
       (tag, [ U.Constr (ref_tag, [ U.B txb; U.I idx ]); _maybe ])
-    when Z.to_int tag = P.ScriptInfo.spending_tag && Z.equal ref_tag Z.zero ->
-      Ok (Bytes.to_string txb, Z.to_int idx)
+    when Z.equal tag (Z.of_int P.ScriptInfo.spending_tag)
+         && Z.equal ref_tag Z.zero ->
+      (match
+         if Z.sign idx < 0 then
+           Error "Spending TxOutRef index: expected a non-negative integer"
+         else host_int ~what:"Spending TxOutRef index" idx
+       with
+      | Error _ as error -> error
+      | Ok index -> Ok (Bytes.to_string txb, index))
   | _ -> Error "Spending ScriptInfo: expected Constr 1 [TxOutRef, Maybe]"
 
 (** Extract [Just (Constr 0 [B ben; I deadline])] from Spending ScriptInfo. *)
 let decode_spending_datum (d : U.data) : (string * int, string) result =
   match d with
   | U.Constr (tag, [ _out_ref; maybe_d ])
-    when Z.to_int tag = P.ScriptInfo.spending_tag -> (
+    when Z.equal tag (Z.of_int P.ScriptInfo.spending_tag) -> (
       match maybe_d with
-      | U.Constr (mt, []) when Z.to_int mt = P.Maybe.nothing_tag -> Ok ("", 0)
+      | U.Constr (mt, []) when Z.equal mt (Z.of_int P.Maybe.nothing_tag) ->
+          Ok ("", 0)
       | U.Constr (mt, [ U.Constr (dt, [ U.B ben; U.I dl ]) ])
-        when Z.to_int mt = P.Maybe.just_tag && Z.equal dt Z.zero ->
-          Ok (Bytes.to_string ben, Z.to_int dl)
+        when Z.equal mt (Z.of_int P.Maybe.just_tag) && Z.equal dt Z.zero ->
+          (match host_int ~what:"Spending datum deadline" dl with
+          | Error _ as error -> error
+          | Ok deadline -> Ok (Bytes.to_string ben, deadline))
       | _ -> Error "Spending Maybe Datum: expected Nothing or Just VestingDatum")
   | _ -> Error "Spending ScriptInfo for datum: expected Constr 1"
 
 let of_script_context_data (d : U.data) : (t, string) result =
   match d with
   | U.Constr (tag, [ txinfo; redeemer; script_info ])
-    when Z.to_int tag = P.ScriptContext.constr_tag -> (
+    when Z.equal tag (Z.of_int P.ScriptContext.constr_tag) -> (
       match validate_txinfo_stub txinfo with
       | Error e -> Error e
       | Ok () -> (
@@ -569,7 +599,7 @@ let of_script_context_data (d : U.data) : (t, string) result =
               | Ok Script_context.Minting -> (
                   match script_info with
                   | U.Constr (t, [ U.B cs ])
-                    when Z.to_int t = P.ScriptInfo.minting_tag -> (
+                    when Z.equal t (Z.of_int P.ScriptInfo.minting_tag) -> (
                       match decode_lovelace_have d with
                       | Error e -> Error e
                       | Ok lovelace_have ->

@@ -13,3 +13,12 @@ val compile_source :
   source:string ->
   Basic_core.contract ->
   (Cabol_backend.Compile.compile_outcome, error) result
+
+(** Like [compile_source], but stamps Source Map v3 top-level [file] with the
+    exact UPLC publication path before backend compilation. *)
+val compile_source_for_output :
+  output_file:string ->
+  filename:string ->
+  source:string ->
+  Basic_core.contract ->
+  (Cabol_backend.Compile.compile_outcome, error) result

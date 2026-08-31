@@ -8,194 +8,194 @@
     [
       "FC00",
       "PasCard",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC00",
-      "AdaBasic",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC00",
-      "Karda",
       "L0",
       "root mismatch"
     ],
     [
       "FC00",
-      "CardaLog",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC01",
-      "PasCard",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC01",
-      "AdaBasic",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC01",
-      "Karda",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC01",
-      "CardaLog",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC02",
-      "PasCard",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC02",
-      "AdaBasic",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC02",
-      "Karda",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC02",
-      "CardaLog",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC03",
-      "PasCard",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC03",
-      "AdaBasic",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC03",
-      "Karda",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC03",
-      "CardaLog",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC04",
-      "PasCard",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC04",
-      "AdaBasic",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC04",
-      "Karda",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC04",
-      "CardaLog",
-      "L2",
-      "publication facts missing"
-    ],
-    [
-      "FC05",
-      "PasCard",
-      "L0",
-      "no accepted source review (vault)"
-    ],
-    [
-      "FC05",
-      "AdaBasic",
-      "L0",
-      "root mismatch (cancel)"
-    ],
-    [
-      "FC05",
-      "Karda",
-      "L0",
-      "no accepted source review"
-    ],
-    [
-      "FC05",
-      "CardaLog",
-      "L0",
-      "no accepted source review (dispatch)"
-    ],
-    [
-      "FC06",
-      "PasCard",
-      "L2",
-      "frozen FC06 requires claim and refund paths with action dispatch"
-    ],
-    [
-      "FC06",
       "AdaBasic",
       "L0",
       "root mismatch"
     ],
     [
+      "FC00",
+      "Karda",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC00",
+      "CardaLog",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC01",
+      "PasCard",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "AdaBasic",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "Karda",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC01",
+      "CardaLog",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC02",
+      "PasCard",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC02",
+      "AdaBasic",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC02",
+      "Karda",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC02",
+      "CardaLog",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC03",
+      "PasCard",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC03",
+      "AdaBasic",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC03",
+      "Karda",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC03",
+      "CardaLog",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC04",
+      "PasCard",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC04",
+      "AdaBasic",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC04",
+      "Karda",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC04",
+      "CardaLog",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC05",
+      "PasCard",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC05",
+      "AdaBasic",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC05",
+      "Karda",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC05",
+      "CardaLog",
+      "L0",
+      "no accepted source review"
+    ],
+    [
+      "FC06",
+      "PasCard",
+      "L0",
+      "root mismatch"
+    ],
+    [
+      "FC06",
+      "AdaBasic",
+      "L0",
+      "no accepted source review"
+    ],
+    [
       "FC06",
       "Karda",
       "L0",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "root mismatch"
     ],
     [
       "FC06",
       "CardaLog",
       "L0",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "no accepted source review"
     ],
     [
       "FC07",
       "PasCard",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
       "AdaBasic",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
       "Karda",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
       "CardaLog",
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ]
   ],
   "columns": {
@@ -259,8 +259,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC00",
@@ -272,8 +272,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC00",
@@ -286,7 +286,7 @@
         ]
       ],
       "L0",
-      "root mismatch"
+      "no accepted source review"
     ],
     [
       "FC00",
@@ -298,8 +298,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -311,8 +311,8 @@
           "claim"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -337,8 +337,8 @@
           "refund"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -350,8 +350,8 @@
           "claim"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -376,8 +376,8 @@
           "refund"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -389,8 +389,8 @@
           "claim"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -415,8 +415,8 @@
           "refund"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -428,8 +428,8 @@
           "claim"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC01",
@@ -454,8 +454,8 @@
           "refund"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC02",
@@ -467,8 +467,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC02",
@@ -480,8 +480,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC02",
@@ -493,8 +493,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC02",
@@ -506,8 +506,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC03",
@@ -519,8 +519,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC03",
@@ -532,8 +532,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC03",
@@ -545,8 +545,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC03",
@@ -558,8 +558,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC04",
@@ -571,8 +571,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC04",
@@ -584,8 +584,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC04",
@@ -597,8 +597,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC04",
@@ -610,8 +610,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC05",
@@ -632,7 +632,7 @@
         ]
       ],
       "L0",
-      "no accepted source review (vault)"
+      "no accepted source review"
     ],
     [
       "FC05",
@@ -653,7 +653,7 @@
         ]
       ],
       "L0",
-      "root mismatch (cancel)"
+      "no accepted source review"
     ],
     [
       "FC05",
@@ -695,7 +695,7 @@
         ]
       ],
       "L0",
-      "no accepted source review (dispatch)"
+      "no accepted source review"
     ],
     [
       "FC06",
@@ -704,11 +704,11 @@
       [
         [
           "source-090",
-          "claim"
+          "action-dispatch"
         ]
       ],
-      "L2",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC06",
@@ -717,15 +717,15 @@
       [
         [
           "source-082",
-          "claim"
+          "action-dispatch"
         ],
         [
           "source-083",
-          "refund"
+          "refund-support"
         ]
       ],
       "L0",
-      "root mismatch"
+      "no accepted source review"
     ],
     [
       "FC06",
@@ -734,15 +734,15 @@
       [
         [
           "source-088",
-          "claim"
+          "action-dispatch"
         ],
         [
           "source-089",
-          "refund"
+          "refund-support"
         ]
       ],
       "L0",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "root mismatch"
     ],
     [
       "FC06",
@@ -751,11 +751,11 @@
       [
         [
           "source-086",
-          "claim"
+          "claim-support"
         ],
         [
           "source-087",
-          "refund"
+          "refund-support"
         ],
         [
           "source-085",
@@ -763,7 +763,7 @@
         ]
       ],
       "L0",
-      "frozen FC06 requires claim and refund paths with action dispatch"
+      "no accepted source review"
     ],
     [
       "FC07",
@@ -775,8 +775,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
@@ -788,8 +788,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
@@ -801,8 +801,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ],
     [
       "FC07",
@@ -814,8 +814,8 @@
           "primary"
         ]
       ],
-      "L2",
-      "publication facts missing"
+      "L0",
+      "root mismatch"
     ]
   ],
   "inventory_assertion": {
@@ -1031,9 +1031,9 @@
   "semantic_assertion": {
     "abi_case_ids_sha256": "51568d207d34021478092508b61e81bfc48367a694c2125734d9a9af71b767ab",
     "abi_cases": 54,
-    "abi_root": "110850844815aa7b859c2d1a1d34697e98591df0e04897bdbd0832cdff693bc2",
-    "bases_root": "34681f5223dcfc965397304473ab7d10fa329589ebe38db4e9ef4d8385380fe9",
-    "expected_semantic_root": "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8a8c744f81f",
+    "abi_root": "5557cdb658e78c3b3838a879933fe47be772336576165ef531d6192ca57f2f43",
+    "bases_root": "e92438a1983f5bbe7cdbcd682b35aed518c041d1553180a6324964190e21cfaa",
+    "expected_semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f",
     "policy_roots": [
       "6792b6dee5a2c58dec2d6bf9d3d0812533567bc3e153fa7e3b933f0773956872",
       "8c3259e7e2c1682620ec531c57aa953b67c4fb9406346ac78856fd9fe7928d14",
@@ -1045,12 +1045,12 @@
       "f64c91f05e202bc506d2d2680c17546f37cb10a84e2953c835c6428f39230c8d"
     ],
     "policy_table_root": "8286adaaeef7c481c60bd8066c62b0eb9b2fbb7c3dbba7e2e638e0fcefb6babb",
-    "semantic_case_ids_sha256": "7fb658e94061dc653e2a7768df0f2cbbc4eb22c8f3ba8817c77fc95fdc583bc0",
-    "semantic_cases": 76,
-    "semantic_root": "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8a8c744f81f",
-    "total_cases": 130,
-    "vector_root": "324f244c1d099e9501311e91e7b60a141865e5e144f8a8d0030745f71c7bfe23",
-    "vector_schema_root": "cbd2759c6dc3736f9b8ae16e3edb1ab583d7011d7ce528be2fbb362907ff3b92"
+    "semantic_case_ids_sha256": "6cf9bededeb2042c2580a94b472f515bbf902a0f9fc306bcc6b320e499317e7f",
+    "semantic_cases": 77,
+    "semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f",
+    "total_cases": 131,
+    "vector_root": "02ed0a979e2e3f68afbfc455533424f7926a7edfddcaaf6506080e92b4e60a67",
+    "vector_schema_root": "b82833f34554cfe54c14e752b496b96871575739da7ae7def47c6b9ca57c3f8a"
   },
   "source_rows": [
     [
@@ -2477,7 +2477,7 @@
       null,
       "none",
       "L0",
-      "census-only"
+      "combined claim/refund action-dispatch source"
     ],
     [
       "source-083",
@@ -2549,7 +2549,7 @@
       null,
       "none",
       "L0",
-      "census-only"
+      "claim-support source; combined dispatch is source-085"
     ],
     [
       "source-087",
@@ -2585,7 +2585,7 @@
       null,
       "none",
       "L0",
-      "census-only"
+      "combined claim/refund action-dispatch source"
     ],
     [
       "source-089",
@@ -2621,7 +2621,7 @@
       null,
       "none",
       "L0",
-      "census-only"
+      "combined claim/refund action-dispatch source"
     ],
     [
       "source-091",

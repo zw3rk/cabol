@@ -6,15 +6,13 @@
     or deployment semantics.
 
     The source reads [datum.beneficiary], [datum.custodian], [datum.amount]
-    and [datum.deadline], and the residual reads the DEADLINE from the locked
+    and [datum.deadline], and the residual reads those fields from the locked
     output's datum ([Constr 0 [B beneficiary; B custodian; I amount; I
-    deadline]]) the same way -- it is never baked from the CLI.  The signer
-    keys and the paid leg's beneficiary+minimum remain compile-time constants
-    (the shared backend signer fragment enforces the author-declared signer
-    bound only in its literal-key form, and no bound-variable paid fragment
-    exists); that baking is stated by a KARD-W warning at compile time and
-    guarded by {!cross_validate_specialization}, which probes the compiled
-    artifact against claim and cancel contexts built from the stated
+    deadline]]) the same way -- none of them is baked from the CLI. Claim
+    uses beneficiary/amount/deadline; Cancel uses custodian. The optional
+    specialization is probe/compatibility only and is guarded by
+    {!cross_validate_specialization}, which probes the compiled artifact
+    against claim and cancel contexts whose datums carry the stated
     specialization and refuses (KARD-E2459) when the artifact would reject
     either. *)
 

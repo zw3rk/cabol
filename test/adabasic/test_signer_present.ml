@@ -59,6 +59,25 @@ let test_membership_and_require _ =
              signer "k4"; signer "k5"; signer "k6"; signer "k7" ];
          signer "k7" ])
 
+let test_checked_core_spans _ =
+  match (checked_source source).Basic_core.validators with
+  | [ validator ] ->
+      (match validator.Basic_core.body with
+       | { Basic_core.node = Basic_core.Require expression; _ } :: _ ->
+           (match expression.Basic_core.node with
+            | Basic_core.Signer_present { signers; signer } ->
+                assert_equal "signer-present.abas"
+                  expression.Basic_core.span.start.filename;
+                assert_equal 7 expression.Basic_core.span.start.line;
+                assert_equal 9 expression.Basic_core.span.start.column;
+                assert_equal 7 expression.Basic_core.span.stop.line;
+                assert_equal 50 expression.Basic_core.span.stop.column;
+                assert_equal 24 signers.Basic_core.span.start.column;
+                assert_equal 35 signer.Basic_core.span.start.column
+            | _ -> assert_failure "expected checked Signer_present expression")
+       | _ -> assert_failure "expected REQUIRE as first statement")
+  | _ -> assert_failure "expected one checked validator"
+
 let test_injection_is_nominal_and_bounded _ =
   let values =
     [ signers ~max_size:(Z.of_int 8)
@@ -268,6 +287,7 @@ let suite =
   "signer_present"
   >::: [ "membership, REQUIRE, and deterministic boundaries"
          >:: test_membership_and_require;
+         "checked Core signer spans" >:: test_checked_core_spans;
          "nominal bounded injection" >:: test_injection_is_nominal_and_bounded;
          "located source diagnostics" >:: test_source_diagnostics;
          "reserved intrinsic name" >:: test_function_name_reservation;

@@ -26,15 +26,34 @@ route truth, source truth, bounds/purpose, canonical V3, frozen semantics,
 diagnostics, artifact shape, measurement, and census topology. A green count
 is not closure until the complete governing requirement audit passes.
 
+The fresh scored GPT-5.6-sol xhigh audit at
+`four-language-post-l4-audit-2026-08-28/GPT56-SOL-XHIGH-FULL-LANGUAGE-SUPPORT-REVIEW-2026-08-30.md`
+is also part of this checklist. It does not replace the rows below. It makes
+their completion boundary stricter: parser/checker support is not complete
+until the accepted construct truthfully lowers, or fails with a stable located
+unsupported diagnostic and no artifacts. Its general-language work remains
+indexed by OX-I02 and FL-W6-01…11. Its verified PasCard installed-API and
+cross-language source-map findings are tracked explicitly by OX-E12 and
+OX-I05. A fresh implementation re-audit at controller `521846a4` adds the
+PasCard/AdaBasic source-purpose miscompilations, repeated PasCard teaching-leg
+loss, CardaLog hardcoded beneficiary, cross-language host-width overflow
+class, Karda narrowing correction, and explicit installed-API hygiene row
+FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
+
 ## A. Same-day independent-review findings and qualification
 
 - [x] **OX-A01 — no-inline-datum fail-closed bug.**
   `with_datum_field` branches on the `Maybe` tag and rejects `Nothing` without
   evaluating `headList []`. Evidence: `0adf0fb08`; native-family no-datum
   regression; `make test-family-native-identity`.
-- [x] **OX-A02 — stale Karda FC05 native fixture.** Claim carries the `Just`
-  teaching datum and Cancel keeps `Nothing`. Evidence: `0adf0fb08` and the
-  same native-family gate.
+- [ ] **OX-A02 — stale Karda FC05 native fixture.** The earlier repair at
+  `0adf0fb08` gave Claim a `Just` datum but kept Cancel at `Nothing`. The
+  source-truth repair now validates one four-field FC05 datum envelope before
+  branch dispatch, so both Claim and Cancel need that envelope. The Claim
+  negative must also separate datum minimum `5` from paid output `4`; the old
+  helper used one amount for both and therefore expected the correct `4 >= 4`
+  acceptance to reject. This existing-test correction remains approval-gated.
+  Re-run `make test-family-native-identity` after approval.
 - [ ] **OX-A03 — stale family census.** Eleven source pins and five Aiken
   inventory rows were repaired at `f228ae2a5`, but later frontend integration
   reopened the current-tree requirement. `1e504cab` adds the omitted AdaBasic
@@ -69,13 +88,20 @@ is not closure until the complete governing requirement audit passes.
   disabled. Its dormant builder does not execute enrolled D1/D2/D3 routes: it uses
   in-process FE calls, label strings instead of retained input/context bytes,
   expected-as-actual outcomes, fallback map/blueprint facts, a hardcoded tool
-  identity, and one compiled artifact copied into both alleged R5 runs. It also
-  hardcodes 36 enrolled routes while the current census has 40 implementation
-  rows; reconcile the exact retained route topology rather than equating those
-  counts. Implement public route execution, real retained bytes/outcomes, two
+  identity, and one compiled artifact copied into both alleged R5 runs. The
+  production registry now enrolls all 40 routes, and R3 derives the exact 568
+  route observations from the current 77 semantic + 54 ABI census law instead
+  of the retired short vector lists. Implement public route execution, real
+  retained bytes/outcomes, two
   independent generations, complete frozen semantics/ABI, D3 validation,
   serial/parallel/clean-checkout identity, and cleared review before checking
-  this row.
+  this row. The 40-route enrollment also exposed three stale public test
+  seams that still assert an empty registry: Receipt R1 fails 4/16, focused
+  R1A1 fails 1/3, and focused D1 stops at the same count assertion. Production
+  authority behavior is already coherent: exact enrolled identities
+  authorize; provisional or synthetic routes remain unknown. Protected
+  decision `R1-01` in the consolidated post-L4 approval packet changes only
+  those expectations and adds the missed positive/mutation matrix.
   Evidence and work order:
   `lode/critical-review/four-language-post-l4-audit-2026-08-28/` Wave -1.
 
@@ -261,7 +287,7 @@ is not closure until the complete governing requirement audit passes.
   PluC facts, apply the reviewed non-arbitrary cap policy, and pin boundary and
   over-cap behavior. Rewrite the stale
   `m8/WO-OX-PASCARD-FC01-CEILINGS.md` before dispatch.
-- [ ] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Re-home live
+- [x] **OX-B07 — AdaBasic dead teaching wedges (`DEBT-ABAS-1`).** Re-home live
   semantic coverage, then remove the dead installed teaching library in the
   same AdaBasic-lane change. Approval is no longer missing: D-A in
   `SURFACE-RETIREMENT-POLICY.md` was approved on 2026-08-27 and explicitly
@@ -270,6 +296,15 @@ is not closure until the complete governing requirement audit passes.
   `Basic_signer_envelope`; they remain in `src/adabasic/dune` and are
   re-exported by `adabasic.ml`/`.mli`. Preserve live checker, membership,
   FC01/FC03/FC05, map, determinism, and cost-parser coverage before deletion.
+  The TDD lane at original `4137c767a`/`e9127621a`, integrated as
+  `e9797eb1d`/`330d13639`, proves the three approved modules are absent from
+  installed clients while the live private `Basic_signer_runtime` retains six
+  consumers. The review traced every removed suite to live replacement
+  coverage. Focused gates, four examples, native identity 4/4, portfolio
+  27/27, and `@install` pass. Full AdaBasic has only the exact protected A4h
+  baseline failure. Independent GPT-5.6-sol xhigh review returned APPROVE with
+  no findings; its fixed packet is
+  `four-language-post-l4-audit-2026-08-28/ADABASIC-DEAD-WEDGES-CLEARED-REVIEW-2026-08-31.md`.
 - [x] **OX-B08 — NFT minting equivalence.** Fix both pre-existing
   `test/equivalence` failures. Pin an accept and each reject gate against the
   same current Aiken and CABOL policy; do not weaken or bless the drift.
@@ -522,6 +557,68 @@ is not closure until the complete governing requirement audit passes.
   OX-I03 harness/parser/routing repair, `timeout 1200 nix develop -c make
   test-pascard` passes every PasCard stanza, including the 407-case main suite.
 
+- [x] **OX-E12 — scalar constant API compatibility and checked authority
+  indices.** Scalar `PaymentKeyHash` constants and exact opaque-byte behavior
+  were integrated through `2c7c50816`, but the scored full-language audit
+  found that the installed dispatch-base
+  `v2_const_decl.elements : expr list` record field had been replaced by
+  `init : v2_const_init`. The focused compatibility test protected a
+  lane-local constructor, not the actual old record API. Restore the exact
+  public record shape and carry scalar/set classification plus aggregate
+  `set(...)` spans through private per-parse metadata. Add a real external
+  installed-package client. In the same TDD slice, stop an oversized positive
+  or negative authority index after exact located `PASC-P5-E010`; never call
+  `Z.to_int` after the failed bound check.
+  **Closure (`df2ee09a3`, 2026-08-30):** trailer-free RED/GREEN history
+  `db2a747eb`…`d85adc1dd` restores the exact `elements : expr list` record,
+  keeps `v2_const_init` additive, validates forward Named set constants
+  against the final set table, retains aggregate `set(...)` provenance in a
+  per-parse sidecar, and stops non-fitting authority indices before
+  `Z.to_int`. Two clients compile and run against only the installed package.
+  Controller post-merge gates pass: API 2/2, installed clients 2/2, overflow
+  6/6, named refusal 2/2, forward declarations 3/3, scalar PKH 29/29,
+  portfolio 27/27, native identity 4/4, and `dune build @install`. A fresh
+  GPT-5.6-sol xhigh review returned **APPROVE** with no findings and matched
+  the integrated FE patch to the lane by stable patch ID
+  `1f664cb664bbfd0865c99618a8dd0693c47abf28`. The only full PasCard failure
+  is the separately tracked source-map size pin `40357` to `40202`; the
+  reviewer reproduced it unchanged at lane base `8885d16b`, so it is not an
+  OX-E12 regression. The verbatim final review is retained in
+  `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
+
+- [x] **OX-E13 — PasCard source-purpose, repeated-leg, and atomic-artifact
+  truth.** The fresh implementation re-audit proved that teaching compilation
+  could ignore the declared purpose, collapse repeated legs through
+  `List.find_map`, report imprecise E022 sites, throw on malformed SHA input,
+  leak private implementation modules through the installed package, and
+  publish UPLC before its map was safely staged. Merge `3659f32e8` integrates
+  the trailer-free PasCard TDD lane through `5ec8debce`: checked source purpose
+  now owns the backend purpose and runtime guard; all supported legs compose
+  in source order; invalid, duplicate, and incompatible legs fail at exact
+  sites; malformed SHA-256 input is a located refusal; UPLC/map publication is
+  one rollback-safe transaction; and diagnostic failures keep stdout and the
+  artifact set empty. `V2_teaching` retains its full dispatch-base installed
+  API while `Datum_bound_core`, `V2_teaching_core`, CLI support, and atomic
+  publication internals are source-sealed. Controller commits
+  `a67e00f94`…`86fab29b3` similarly source-seal `Purpose_gate_names`, and
+  `6b7d8e3d` refreshes the intentionally tripped FC00 artifact census.
+  Independent GPT-5.6-sol xhigh review returned **APPROVE**. Integrated gates:
+  purpose-leg 27/27, installed client/boundary 4/4, native identity 4/4,
+  portfolio 27/27, backend residual 70/70, examples, `@install`, and the fresh
+  byte/native findlib consumer all pass. Full `make test-pascard` has only the
+  separately approval-gated OX-I05 FC05 map-size pin `40357` to `40202`.
+  Verbatim review:
+  `four-language-post-l4-audit-2026-08-28/GPT56-SOL-XHIGH-PASCARD-PURPOSE-ATOMIC-FINAL-REVIEW-2026-08-30.md`.
+  A later census found that the public `Family_diagnostic_emit` addition had
+  reopened this row. `533dca155`/`278023d30` add the missing meaningful
+  interface and installed-client census. Cleared review then found and drove
+  a real selection-contract repair: `d3df1b7f3`/`beaaf13c8` require the first
+  protocol-encodable located Error after any non-error, unlocated Error, or
+  invalid protocol value. Installed bytecode/native clients, all 209 backend
+  tests, and `@install` pass. The final independent xhigh verdict is APPROVE;
+  all rounds are preserved in
+  `four-language-post-l4-audit-2026-08-28/BACKEND-DIAGNOSTIC-INTERFACE-CLEARED-REVIEW-2026-08-31.md`.
+
 ## F. AdaBasic findings
 
 - [x] **OX-F01 — bounded/host teaching scope.** The two compilation stories
@@ -532,11 +629,13 @@ is not closure until the complete governing requirement audit passes.
   longer a blanket exclusion: the language plan and FL-W6-07 require static,
   acyclic, target-neutral modules/imports. Keep dynamic loading and ambient
   state out; implement the bounded static subset with cycle/export tests.
-- [ ] **OX-F03 — dead teaching wedges.** Same decision and implementation as
+- [x] **OX-F03 — dead teaching wedges.** Same decision and implementation as
   OX-B07, owned by the AdaBasic lane. The compatibility packet accounts for
   all code callers and preserves the live `Basic_signer_runtime` and
   `Basic_fc01/03/05_residual` surfaces. D-A already approves removal; re-home
   coverage, remove the dead exports/modules, and run installed-consumer tests.
+  Closed with OX-B07 by integrated commits `e9797eb1d` and `330d13639`; see
+  the cleared review packet cited there.
 - [ ] **OX-F04 — canonical default.** Prepare the exact affected-source,
   command, diagnostic, and artifact compatibility packet, then execute the
   approved D-A decision. Generic commands now select canonical contracts, but
@@ -547,12 +646,22 @@ is not closure until the complete governing requirement audit passes.
   retirement, add the complete
   `contract {compile,check,eval,cost,format,explain,parse}` namespace, and
   remove name-based/legacy dispatch rather than adding program aliases.
-- [ ] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility
+- [x] **OX-F05 — mandatory `END IF`.** Prepare a separate compatibility
   packet and execute the approved D-A rule. Multi-line omission already
   rejects, but the canonical parser still accepts an inline conditional
   without `END IF`, and the README still teaches optional `[END IF]`. Add the
   failing inline case, require the terminator everywhere, update examples and
-  formatter behavior, and preserve exact located diagnostics.
+  formatter behavior, and preserve exact located diagnostics. Integrated TDD
+  commits `fcbcd4288`/`84a7612f2` and review-repair commits
+  `8d705a891`/`902ee81c7` require a real `END IF` for concise and structured
+  forms. Exact `ENDIF` and `END-IF` attempts reject with located `ABAS-E2101`
+  naming `END IF`; lookalike identifiers remain valid. The formatter emits one
+  terminator per `If` and is byte-idempotent. Focused 13/13, BasicEval 13/13,
+  membership 18/18, examples 4, portfolio 27/27, native identity 4/4,
+  installed API 4/4, and `@install` pass. Full AdaBasic has only the exact A4h
+  baseline failure. Independent GPT-5.6-sol xhigh rereview returned APPROVE;
+  both rounds are preserved in
+  `four-language-post-l4-audit-2026-08-28/ADABASIC-OX-F05-CLEARED-REVIEW-2026-08-31.md`.
 - [x] **OX-F06 — VB-style query surface.** The reviewed bounded array/query
   subset remains an explicitly accepted deferred design, not an AdaBasic v1
   product claim. The governing note records the user's 2026-08-08 direction
@@ -738,7 +847,7 @@ is not closure until the complete governing requirement audit passes.
   both. Do not use the separate raising saturation helper as evidence for
   this claim, and do not describe host-only bounded closure as generic UPLC
   recursion support.
-- [ ] **OX-H08 — L-C3D property closure.** Start from the two rejected
+- [x] **OX-H08 — L-C3D property closure.** Start from the two rejected
   attempts' evidence, use a materially different bounded property design,
   and pass independent review. The corrected design must pattern-match exact
   outcomes, require reference = expected = retained for every witness, and
@@ -753,7 +862,16 @@ is not closure until the complete governing requirement audit passes.
   positive, while more than eight eligible rows rejects with `CLOG-E2615`.
   It also requires separate reference and retained mutant sensitivity with
   explicit mutant expectations; `reference_changed || retained_changed` is
-  forbidden.
+  forbidden. Integrated TDD commits `eb46aa784`/`6f053ef3c` and review-repair
+  commits `ce04d4185`/`6750bacf8` close that exact boundary. The two defects
+  fail independently at RED. The final oracle requires exact retained Failure,
+  explicit reference outcomes, the stable E2615 message and structural
+  rule-head span, and the validated plan-owned runtime bound. Focused 15/15,
+  CardaLog 570/570, examples 5/5, native identity 4/4, portfolio 27/27,
+  `@install`, and installed-client compile pass. Independent GPT-5.6-sol xhigh
+  rereview returned APPROVE with no blocking findings. Both review rounds are
+  preserved in
+  `four-language-post-l4-audit-2026-08-28/CARDALOG-LC3D-CLEARED-REVIEW-2026-08-31.md`.
 - [ ] **OX-H09 — CardaLog LSP.** Complete CLOG-6 beyond CLI-only behavior, or
   obtain explicit acceptance of the deferment under OX-D05. The current audit
   confirms there is no CardaLog LSP integration and that readiness already
@@ -790,6 +908,28 @@ is not closure until the complete governing requirement audit passes.
   The exact counterexamples and repair invariant are frozen in
   `m8/WO-OX-CARDALOG-PROLOG-NONGOALS.md`; all review verdicts are preserved in
   `ox-h11-cardalog-prolog-nongoals-review-2026-08-29.md`.
+  **Status 2026-08-30:** a fifth review rejected `c9cacc625` because its map
+  describes discarded `Span_final_complete` text, not the emitted `Uplc_pp`
+  document. The corrective test-only RED `ca164e458` exposes that mismatch,
+  and controller `5c02e676` repairs the shared writer ordering. Cursor stopped
+  and reverted an invalid draft that changed the fixture text and pinned
+  unrelated predicate names to discovered builtin tokens. The branch is clean
+  at merge `89ad3dde8`. Three RED source-span expectations are themselves
+  factually wrong because OCaml line continuation removes their apparent
+  indentation; their approval-gated correction is recorded under OX-I05.
+  A sixth review of the next uncommitted repair rejected the branch again:
+  FC05 cancel and signer-count now compile their UPLC and maps coherently in
+  one backend call, but every other accepted route can still pass through
+  `ensure_residual_source_map`, which discards the generated UPLC and attaches
+  its mappings to different published bytes. The exact retained custodian
+  route has 242 out-of-bounds generated coordinates. The new head mappings
+  also use whole atom spans instead of exact predicate-identifier spans.
+  Controller RED `e8ef9b5e` preserves the custodian mismatch. Keep the row
+  open until post-hoc map replacement and retitling are removed, every
+  admitted route compiles lowering-owned UPLC plus map once (or refuses), all
+  accepted routes have coordinate/provenance/semantic-site coverage, the
+  factual coordinate corrections are approved, and a seventh cleared review
+  approves the exact clean branch.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
@@ -845,6 +985,37 @@ is not closure until the complete governing requirement audit passes.
   `_build_iso2/`, and `_build_iso3/`; do not delete them to manufacture a
   clean-tree claim.
 
+- [ ] **OX-I05 — Source Map v3 must describe the exact emitted UPLC.** The
+  fifth CardaLog H11 review proved that one route generated mappings for
+  `Span_final_complete` text, discarded that text, and attached the map to a
+  different `Uplc_pp` document. Controller RED `d59b6505` exposed a separate
+  shared writer-order defect; GREEN `5c02e676` now emits each line's segments
+  left-to-right. Controller RED `cfdbf60c` and GREEN `013bb15a` add the
+  installed `Source_map_v3_reader.validate_generated_text` boundary with
+  stable missing-line/column codes `SMAP-E020/E021`; focused 40/40, full
+  backend, and `dune build @install` pass. The backend compile boundary itself
+  now calls that validator for exact `uplc_text` (`521846a4`). This is
+  necessary but not complete.
+  CardaLog H11 still needs lowering-owned semantic mappings for the exact text
+  it publishes. The cross-language gate after the writer repair has only
+  source-map assertion fallout: PasCard one size pin and AdaBasic two
+  size/golden pins. A fresh direct Karda run reports nine `SMAP-E016 original
+  line became negative` failures; reconcile this current result with the
+  earlier five prefix/golden failures before rebaselining. CardaLog passes its
+  main suite. Controller gate `audit-golden-sourcemap-candidates` at
+  `727beb74a` now performs strict-JSON/VLQ validation and proves that all 43
+  pretty candidates change only `mappings`, retain all 48,825 original
+  source/name provenance records, keep exact pretty UPLC bytes, and use
+  monotone in-bounds generated coordinates. The old maps contain 5,642
+  non-monotone generated lines. Its built-in mutants reject non-mapping-field,
+  provenance, and generated-order drift. This justifies a source-map-only
+  rebaseline after approval; it does not itself grant that approval. Replace
+  raw VLQ-prefix assertions with decoded
+  invariants, and deliberately rebaseline only changed map bytes and derived
+  sizes. Then require the shared emitted-text validator on every published
+  frontend map route and run all language, family, example-map, golden-map,
+  and install gates. A changed golden is not evidence by itself.
+
 ## Decisions that require the user
 
 These rows cannot be implemented by assumption. The code and compatibility
@@ -890,6 +1061,14 @@ packets can be prepared first.
   match an input source qualify; synthetic spans never qualify; empty and
   disabled map states stay unchanged. Review every published map-byte change
   before refreshing artifacts (OX-B05).
+- [ ] Correct the CardaLog H11 RED's verified fixture-coordinate error and
+  rebaseline source-map-only evidence after semantic validation (OX-I05).
+  The OCaml `\n\` continuation removes the apparent indentation, so the actual
+  predicate identifier spans are `7:1–11`, `9:1–7`, and `10:1–13`, not the
+  committed `7:4–14`, `9:4–10`, and `10:4–16`. Preserve the fixture bytes; do
+  not insert indentation to satisfy the old assertion. Approval also covers
+  updating exact map-byte/size goldens caused solely by the corrected
+  left-to-right writer, after decoded source/text invariants pass.
 - [x] Midnight API migration was avoided through the documented non-breaking
   alternative: exact complete interfaces now preserve all 15 formerly
   inferred surfaces, and no installed alias was removed (OX-B01,

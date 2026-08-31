@@ -114,6 +114,45 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   artifact, missing/extra output, or diagnostic-channel mutation fails; D1,
   D2, D3, installed-boundary, and full accepted-route integration gates pass.
   **Breaks:** existing synthetic L4 roots are retired.
+  **Progress (2026-08-30):** RED `4d6852697` adds the shared installed-command
+  preflight for the exact enrolled argv, silent success, five typed outputs,
+  one structured invalid diagnostic, exit `2`, and atomic no-artifact failure.
+  It currently stops at the first truthful mismatch: installed PasCard rejects
+  `--source` as an unknown flag. Direct installed probes confirm that
+  AdaBasic and CardaLog reject the same flag too. The four bounded FE work
+  orders are `m8/WO-L4-{PASCARD,ADABASIC,KARDA,CARDALOG}-PUBLIC-COMPILE.md`.
+  Each now requires every one of its ten enrolled routes, a real same-artifact
+  blueprint, exact native diagnostics, five-file atomic publication, and a
+  clean-archive installed gate. AdaBasic starts after source-truth P0;
+  CardaLog starts after its owned-error/source-truth repair. The controller
+  diagnostic preflight still has two known stale placeholders: CardaLog
+  `CLOG-CHECK` must become the verified native owning code, and Karda
+  `KARD-E0000` must become the native structured parser code. Correct those
+  assertions only with the required explicit approval.
+  RED `5d6d0df29` and GREEN `17bbd435a` expose a bounded, non-consuming
+  `Driver_d2.Run.snapshot`. Exact artifact bytes can now seal R2/R3/R4 before
+  the same live run is consumed by D3. D2 is 47/47, D3 is 26/26, both
+  installed API boundaries pass, and a cleared GPT-5.6-sol xhigh review
+  approved the lifecycle, defensive-copy, mutation, and private-API boundary.
+  RED `8938813f0` and GREEN `c0f6fca31` add the strict census loader for the
+  forty production route authorities. It rejects duplicate JSON keys,
+  duplicate or unknown routes, unknown sources, ambiguous multi-source
+  entrypoints, and source length/digest drift. Its 6/6 gate passes both in the
+  controller and from a clean `git archive`.
+  RED `b7da610df` and `495eaa51f`, boundary coverage `dfb7c44f2`, and
+  production `ce8a5b9ac` now stage the forty census-owned route profiles as
+  eighty D1 invocations: one exact positive source and one exact invalid
+  source per profile. The canonical manifest has four discover roots, eighty
+  cases, and eighty routes. Staging rejects a non-empty, non-owned,
+  non-private, non-canonical, invalid-UTF-8, control-bearing, overlong, or
+  over-deep workspace before its first write; files and directories use
+  exclusive private creation. A cleared GPT-5.6-sol xhigh review approved the
+  production guard and the 4096/4097-byte plus canonical-form boundaries.
+  The focused target runs twelve tests; nine pass. Its only failures are three
+  approval-gated corrections to newly added expectations: canonical D1 output
+  slot order, the `root-id:relative-path` logical-source separator, and the
+  macOS-invalid attempt to create an invalid-UTF-8 directory name. Actual D1
+  execution of these plans and D2/D3 receipt construction remain open.
 
 - [ ] **FL-W-1-03 — Bind actual retained bytes and outcomes**
   **Owner:** controller
@@ -127,6 +166,26 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   require R3/R5 failure; prove every retained ID maps to the exact portfolio
   vector bytes used for evaluation.
   **Breaks:** all current R3/R5 roots change.
+  **Progress (2026-08-30):** production `R3.Complete_set` no longer accepts
+  the retired 2--5-vector cell lists. The census generator now owns the exact
+  semantic+ABI ID/outcome set for each of the ten registered route variants,
+  and `--check-generated` locks the private production table to `CASES` and
+  `ABI_CATEGORIES`. Claim and port use `vesting-claim`; refund uses
+  `vesting-refund`. The 40 enrolled routes require 568 observations. R3,
+  R4, D3-input, and R5 gates pass with the new roots. Exact retained Data
+  bytes, observed tool identity, and actual execution remain open in this row.
+  RED `99cdd8d3` and GREEN `a43ba5f2` additionally require
+  `Route_authority.lookup` plus full `Identity.equal`; exact production
+  authorities drive positive tests, while template/profile-digest, operation,
+  and specialization mismatches fail. A fresh GPT-5.6-sol xhigh re-review
+  approved that repair after R3 17/17, R4 13/13, D3-input 10/10, R5 6/6, and
+  `@install` passed. `Driver_d2.Run.snapshot` (`5d6d0df29`/`17bbd435a`) now
+  supplies the non-consuming exact-byte capture needed to replace the label
+  payloads. Constructing R2/R3/R4 from those bytes and running real PluC for
+  all 568 observations remain open. RED `e2205cc13` and GREEN `70a25bb17`
+  retain canonical compact tagged JSON and the exact single PluC `--arg`
+  token for all 77 semantic plus 54 ABI cases. Their 3/3 gate also passes from
+  a clean `git archive`; the retained bytes are not yet sealed into R3.
 
 - [ ] **FL-W-1-04 — Remove fabricated artifact facts**
   **Owner:** controller
@@ -139,6 +198,12 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   **Verify:** each R2 file fact equals the D2 snapshot byte-for-byte; stub
   sentinel mutants are rejected.
   **Breaks:** synthetic publication roots are retired.
+  **Progress (2026-08-30):** RED `4d6852697` rejects missing/empty pretty,
+  compact, map, fingerprint, or blueprint files. It also rejects an empty
+  `compiledCode`, a `*Stub: true` marker, or a blueprint fingerprint that is
+  not the exact separately published fingerprint. No generated artifact is
+  credited until the installed frontend commands pass this gate and D2/D3
+  bind the same bytes.
 
 - [ ] **FL-W-1-05 — Demote, independently review, then re-promote L4**
   **Owner:** controller + cleared independent reviewer
@@ -385,7 +450,7 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   FC00 artifact 806 bytes; `make test-karda` 12/12; portfolio 27/27; tooling-cli
   FC00 probe skips stale `_build` copies.
 
-- [~] **FL-W-1-09 — Repair FC05 action semantics**
+- [x] **FL-W-1-09 — Repair FC05 action semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Implement the frozen claim/cancel action dispatch in every
@@ -395,14 +460,18 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   **Verify:** claim and cancel positives, each conjunct negative, malformed
   redeemer, and unknown action all execute against the public retained route.
   **Breaks:** source topology and artifact roots may change.
-  **Evidence (partial):** PasCard `vault.pascard`, Karda `port.karda`, and
-  CardaLog `dispatch.clog` provide action dispatch. AdaBasic has separate
-  claim/cancel support sources only; its CLI rejects an unknown action before
-  source execution, which is not the required public retained dispatch.
-  `7dce4ca59` records these roles explicitly and caps AdaBasic at L2 until the
-  dispatch route exists or a reviewed architecture change is accepted.
+  **Closure evidence (independently re-audited 2026-08-30):** PasCard
+  `vault.pascard`, AdaBasic `port.abas`, Karda `port.karda`, and CardaLog
+  `dispatch.clog` are combined FC05 action-dispatch sources. Each language's
+  public `test_contract_context_fc0506` suite is registered in Dune and pins
+  the 13 semantic cases plus six ABI cases, including malformed and unknown
+  actions, a second datum set, and rename invariance. The controller topology
+  binds an `action-dispatch` source for all four languages. On 2026-08-30 all
+  four focused suites passed 9/9 through their public routes. This closes the
+  frozen FC05 action semantics only; it does not by itself establish L3/L4
+  promotion or publication.
 
-- [~] **FL-W-1-10 — Complete FC06 claim/refund semantics**
+- [x] **FL-W-1-10 — Complete FC06 claim/refund semantics**
   **Owner:** all four FE lanes; controller harness/integration
   **Finding:** FL-C02
   **Work:** Add refund dispatch, deadline and seller checks, invalid-action
@@ -412,12 +481,20 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   negative, malformed action, and wrong purpose execute through each public
   route.
   **Breaks:** source, ABI/topology, and artifact roots.
-  **Evidence (partial):** PasCard has only a claim source. AdaBasic, Karda, and
-  CardaLog have separate claim/refund sources. No language has the required
-  combined action-dispatch source and executable invalid-action route.
-  `7dce4ca59` records the exact roles and makes each missing role a promotion
-  blocker. A different split-source architecture needs reviewed user
-  acceptance before this item can close.
+  **Closure evidence (independently re-audited 2026-08-30):** PasCard
+  `port.pascard`, AdaBasic `port.abas`, Karda `port.karda`, and CardaLog
+  `dispatch.clog` are the exact enrolled combined action-dispatch sources.
+  The frozen FC06 authority contains 17 semantic cases plus six ABI cases,
+  including claim/refund positives, every branch conjunct negative, malformed
+  arities, wrong purpose, and `fc06-unknown-action` (`Constr 9 []`). Each
+  language's public `test_contract_context_fc0506` route executes the same
+  authority and passed 9/9. Topology requires exactly one action dispatcher at
+  the enrolled path; relabeled split-source and duplicate-dispatch mutants fail
+  with `IMPLEMENTATION-SOURCE-DISPATCH`. Controller self-tests passed 37/37;
+  the audit passed with 153 sources, 40 implementations, 32 cells, 77 semantic
+  and 54 ABI cases; generated-byte identity, portfolio 27/27, and native
+  identity 4/4 also passed at `73148f39a`. All cells remain honestly L0; this
+  closure does not imply L3/L4 publication.
 
 - [x] **FL-W-1-11 — Bind ledger, overlay, and unique route authority**
   **Owner:** controller
@@ -451,6 +528,11 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   UPLC plus a map. OX-H11 remains open on an isolated repair branch. Typed
   parse/check/planner ownership must dominate every fallback before that
   branch can integrate.
+  **Fresh re-audit 2026-08-30 (`521846a4`):** CardaLog public `check` rejects
+  three shipped family examples that public `compile` accepts. PasCard still
+  falls through from current v2 to historical Menhir/scanner routes. These are
+  public-route incoherence, not missing test labels. An owned current-route
+  failure must be final.
   **Verify:** malformed current syntax cannot compile through a fallback;
   every enrolled D1 command reports the same route identity as D2/D3; deleting
   or reordering a fallback does not change an enrolled artifact; support
@@ -475,17 +557,92 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   unrelated success semantics. The isolated remediation contract is
   `lode/language-family/m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`; complete it
   before the OX-F04 command-namespace retirement.
-  **Status 2026-08-29:** the isolated PasCard implementation remains
-  unintegrated after four GPT-5.6-sol xhigh rejections. At `7b009c4c1`, exact
-  PKH byte identity, aggregate FC03 mapping, and complete initializer
-  diagnostics are semantically correct and every requested gate is green.
-  The fourth review rejects the branch because it changes the public
-  `Surface_ast.Set_members` constructor arity without approval, rewrites the
-  per-member RED contract into aggregate semantics inside the GREEN commit,
-  and retains misleading/vacuous map tests. Restore the public AST, land a
-  corrected aggregate test-only RED, strengthen and rename the map tests, then
-  obtain fresh approval before integration; see
-  `lode/critical-review/ox-pascard-scalar-pkh-const-review-2026-08-29.md`.
+  **Status 2026-08-30:** PasCard scalar PKH semantics, exact opaque bytes,
+  aggregate FC03 mapping, and diagnostics were independently approved and
+  integrated through `2c7c50816`; all main-tree gates passed. The later
+  full-language audit found a different installed API regression that the
+  focused review missed: the dispatch-base public
+  `v2_const_decl.elements : expr list` field was replaced with
+  `init : v2_const_init`, while the compatibility test protected only a
+  lane-local `Set_members` constructor. The slice is reopened under
+  `m8/WO-OX-PASCARD-SCALAR-PKH-CONST.md` to restore the exact base record
+  shape through private bridge/resolver metadata. The same repair must stop an
+  oversized authority index after its located diagnostic instead of still
+  calling `Z.to_int` and raising `Z.Overflow`.
+  **Scalar/API closure 2026-08-30:** integrated merge `df2ee09a3` restores the
+  exact installed `elements : expr list` record, retains the additive
+  initializer type and per-parse aggregate span, preserves forward set-type
+  declarations, refuses action/unknown Named `set(...)` with exact E004, and
+  makes non-fitting authority indices an atomic E010 refusal. Installed
+  clients, focused suites, portfolio 27/27, native identity 4/4, and
+  `@install` pass. Fresh GPT-5.6-sol xhigh review approved the merged range;
+  the known `40357` to `40202` map-size failure is identical at the lane base.
+  This closes OX-E12 but not this family-wide source-truth row. PasCard purpose
+  and repeated-leg truth are now active in isolated worktree
+  `cabol-pascard-purpose-legs-p0` under
+  `m8/WO-OX-PASCARD-PURPOSE-LEGS-P0.md`.
+  **Fresh P0 evidence 2026-08-30:** CardaLog `try_paid_sum` ignores its source
+  beneficiary and hardcodes `"ben"`; changing the operand to `alice` produced
+  byte-identical UPLC. PasCard teaching lowering uses `List.find_map` and can
+  silently discard repeated policy legs. AdaBasic teaching validity and
+  CardaLog family ports join PasCard in the public unchecked-`Z.to_int` crash
+  class. Close all source operands and integer boundaries, not only the
+  already assigned PasCard scalar slice.
+  **PasCard P0 closure 2026-08-30 (`3659f32e8`):** the checked source purpose
+  now owns the backend purpose and runtime guard; every supported teaching leg
+  composes in source order; repeated and incompatible legs get exact final
+  E022 diagnostics; malformed SHA-256 and host-width inputs fail before unsafe
+  conversion; and UPLC/map publication is transactional. Controller
+  `a67e00f94`…`86fab29b3` source-seals the shared purpose-name planner, while
+  `6b7d8e3d` refreshes the intentionally tripped FC00 artifact census. Fresh
+  GPT-5.6-sol xhigh review approved the whole lane and controller substrate.
+  This closes the PasCard P0 slice only. AdaBasic name/body dispatch, Karda
+  operand replacement, CardaLog beneficiary replacement, and general
+  language lowerers keep this family-wide row open.
+  **AdaBasic candidate review 2026-08-30:** fresh GPT-5.6-sol xhigh review
+  rejects candidate `ab73adf13`. The source-owned route is materially better,
+  but E2401 attaches to an earlier supported `REQUIRE` instead of the first
+  unsupported `REJECT`; the retained direct test commands miss their CLI
+  dependency in a clean archive; and the new `shared_always_accept.abas`
+  accidentally enters and fails the four-language portfolio. The exact
+  corrections and approval-gated existing-test changes are recorded in
+  `m8/WO-OX-ADABASIC-SOURCE-TRUTH-P0.md`. Do not integrate the candidate until
+  a second cleared review approves it.
+  **AdaBasic continuation review 2026-08-30:** commits `b0b360476`,
+  `b9ea29ba4`, and `d1c16222c` close the MAX-8 ninth-signer defect, correct
+  E2401 ownership, and make three retained suites clean-archive complete.
+  Fresh GPT-5.6-sol xhigh re-review still rejects the candidate because every
+  published map names `source_filename.uplc` rather than the caller's actual
+  `-o` UPLC path. The exact RED/fix requirement is now in the work order.
+  Existing expectation migrations, the non-`shared_` example rename, and
+  three historical map-size corrections remain approval-gated.
+  **Karda candidate review 2026-08-30:** cleared GPT-5.6-sol xhigh review
+  rejects `7ab1c1030` despite green focused gates. The common installed path
+  still parses, checks, classifies, or lowers one source repeatedly across
+  `Surface`, `Semantic_specialization`, FC01/FC05 live lowerers, and the CLI.
+  Two-file publication can replace the map and then fail to publish UPLC,
+  leaving a mixed generation. Commit `a21d12b9e` also crossed the explicitly
+  frozen OX-I05 source-map boundary. The blocking repair and retained tests
+  are recorded in `m8/WO-OX-KARDA-SOURCE-TRUTH-P0.md`. The six audit goldens
+  and the stale controller native-identity fixture remain approval-gated; do
+  not integrate this candidate until a fresh cleared review approves it.
+  **Karda corrected candidate 2026-08-30:** controller commits `fb19d2e30`
+  and `e213f5a39` close every subsequent review finding. Public compilation
+  parses/checks/selects/lowers an owned FC01/FC03/FC05 route once; FC03
+  prepared source/AST/checked seams and structural extraction live only in
+  Dune-private cores; installed FC03 MLIs are byte-identical to the candidate
+  base; Narrowing and Script_argument retain their documented public
+  `Invalid_argument` contract while Surface retains structured errors; and
+  CLI honesty fixtures keep arbitrary-precision values without `Z.to_int`.
+  Two fresh GPT-5.6-sol xhigh reviews, including an exact post-commit range
+  check, return **APPROVE**. Focused source-truth 9/9, review blockers 3/3,
+  overflow 5/5, specialization 7/7, installed boundary 2/2, CLI honesty 6/6,
+  FC03 live 8/8, FC05 CLI 14/14, narrowing 23/23, script arguments 14/14,
+  examples, `@install`, and `git diff --check` pass. Integration still waits
+  for explicit approval to correct the controller native-identity fixture,
+  the K1D/K1E exact map-site assertions, the stale FC03 residual mapping-prefix
+  assertion, and the six audit goldens. None of those files is committed by
+  the candidate.
   **Verify:** for each relevant source operand, one source mutant changes the
   artifact and observed policy behavior (or gets a located type error), while
   a comment/unused-binding mutant does not. Specifically kill AdaBasic
@@ -509,6 +666,36 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   syntax enums.
   **Breaks:** sources that relied on unbounded defaults need explicit bounds;
   purpose and artifact roots change.
+  **Fresh P0 evidence 2026-08-30:** PasCard and AdaBasic both accept a
+  source-declared Minting validator on a teaching path and emit a Spending
+  guard. Closure requires the invariant
+  `checked source purpose = backend purpose = emitted runtime guard`, plus a
+  source-purpose mutation test for every enrolled route. Karda narrowing is a
+  verified positive reference: it supports all six purposes with runtime
+  guards and projection schemas. Do not generalize that result to Karda's
+  older array/family routes.
+  **PasCard P0 closure 2026-08-30:** source-purpose mutants, wrong-runtime-
+  purpose contexts, exact supported-purpose guards, malformed/incompatible
+  leg refusal, and the compositional datum shortcut now pass in the 27-case
+  purpose-leg suite. This proves the repaired PasCard teaching routes, not all
+  PasCard collection bounds and not the AdaBasic/CardaLog/Karda route set; the
+  family-wide row remains open.
+  **AdaBasic bound reproduction 2026-08-30:** the candidate source declares
+  `LIST OF PaymentKeyHash MAX 8`, but its residual still uses the unbounded
+  `signer_present` walk. A retained nine-signer context with the matching
+  signer ninth is accepted. The lane must carry the checked source bound into
+  a fail-closed backend walk and retain within-bound plus over-bound tests.
+  **Controller host-width status 2026-08-30:** RED/GREEN pairs
+  `54fae71f0`/`a24ff4e3c` and `bc6cb4c36`/`c4f7e3f6c` remove host-int
+  accumulation wrap, accept valid multi-asset Values while projecting only
+  ADA, and reject negative or non-fitting fixture indices. Kernel 71/71 and
+  install pass; fresh GPT-5.6-sol xhigh review approved those fixes. The same
+  review blocks evaluator closure: `sliceByteString` must unlift signed Int64
+  and follow `take/drop`; `replicateByte` and `integerToByteString` must enforce
+  the 8192-byte protocol cap before conversion/allocation; Cons/replicate byte
+  arguments must enforce Word8 rather than wrap modulo 256. The exact report
+  is `GPT56-SOL-XHIGH-HOST-WIDTH-REVIEW-2026-08-30.md`. Three existing wrong
+  assertions require explicit approval before correction.
 
 - [~] **FL-W-1-15 — Migrate active frozen Spending vectors to canonical V3**
   **Owner:** controller harness + all four FE lanes
@@ -537,7 +724,7 @@ Refresh documentation and parity manifests so reviewers do not start from a
 pre-L4 story. An immediate demotion note can land early; do the complete
 generated/manual refresh after the corrected roots and levels settle.
 
-- [ ] **FL-W0-01 — Regenerate family coverage C32 block**
+- [x] **FL-W0-01 — Regenerate family coverage C32 block**
   **Owner:** controller
   **Finding:** FL-M03
   **Work:** First review and update the `examples/family/DEFECTS.md` manual
@@ -548,8 +735,15 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** `--check-generated` green; generated blocks agree with the live
   honest distribution before and after final promotion.
   **Breaks:** none.
+  **Closure evidence (re-audited 2026-08-30):** `10eb23b486` refreshed the
+  reviewed `DEFECTS.md` manual hash. `7d4660e202` made the qualification line
+  derive the live promotion rows and their first missing gates. The current
+  generated blocks report the honest `40 L0` state rather than a pinned L4
+  sentence, and
+  `python3 scripts/test/family/check_family_contract_coverage.py
+  --check-generated` passes.
 
-- [ ] **FL-W0-02 — Rewrite `examples/family/EXPOSE.md` maturity claim**
+- [x] **FL-W0-02 — Rewrite `examples/family/EXPOSE.md` maturity claim**
   **Owner:** controller
   **Finding:** FL-M03
   **Work:** Remove “FC02/FC04/FC06 blocked / NOT-APPLICABLE” and open
@@ -561,8 +755,14 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** no stale “blocked” rows for FC02/FC04/FC06; executive summary
   matches HEAD.
   **Breaks:** none (docs).
+  **Closure evidence (2026-08-30):** the expose now states 32 public cells and
+  40 enrolled variants, records `70fb4c89` only as the rejected L4 history,
+  reports the live `40 L0` boundary, and replaces the obsolete FC02/FC04/FC06
+  gaps with current evidence, source-authority, language, tooling, and
+  measurement gaps. Its manual hash is refreshed; generated-doc and
+  portfolio gates pass.
 
-- [ ] **FL-W0-03 — Refresh central level narrative**
+- [x] **FL-W0-03 — Refresh central level narrative**
   **Owner:** controller
   **Finding:** FL-M03
   **Work:** Update `lode/GAPS.md`, `LANGUAGE-READINESS.md`,
@@ -572,8 +772,16 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** no central or generated document presents stale L3-blocked or
   false L4-complete prose as current; generated-doc and link/hash gates pass.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** `PORTFOLIO.md` now records all 32 cells,
+  the exact 40-route topology, the 31/32 grammar boundary, the 27-test
+  portfolio, and the 77+54 frozen corpus without the obsolete N/A rows.
+  `FOUR-COMPLETE-STATUS.md`, `LANGUAGE-READINESS.md`, and `GAPS.md` now put a
+  current supersession fence before the historical L3/publication-only text.
+  The generated coverage report and all 20 SPEC/STATUS/document blocks
+  already derive the live 40-L0 boundary. The PORTFOLIO manual hash is
+  refreshed; `--check-generated`, `--audit`, and portfolio 27/27 pass.
 
-- [ ] **FL-W0-04 — Fix stale comments in `test_portfolio.ml`**
+- [x] **FL-W0-04 — Fix stale comments in `test_portfolio.ml`**
   **Owner:** controller
   **Finding:** FL-M03
   **Work:** Update comments around grammar/distinct-artifact tests that still
@@ -582,8 +790,13 @@ generated/manual refresh after the corrected roots and levels settle.
   differing-contract list.
   **Verify:** comments match pinned expected lists; suite still 27/27.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** the artifact commentary now matches the
+  pinned FC00--FC07 differing-text list and states the narrower evidentiary
+  value correctly. The grammar commentary already matches its live 31/32
+  pin, including the remaining FC01/CardaLog scanner-only exception.
+  `make test-family-portfolio` passes 27/27.
 
-- [ ] **FL-W0-05 — Refresh language sample parity manifest**
+- [x] **FL-W0-05 — Refresh language sample parity manifest**
   **Owner:** controller (+ PasCard lane if example inventory is FE-owned)
   **Finding:** FL-M04
   **Work:** Rebuild the full PasCard inventory, not only one count. Reconcile
@@ -594,8 +807,12 @@ generated/manual refresh after the corrected roots and levels settle.
   **Verify:** schema self-test and full live audit/probes PASS; no moved path is
   silently reclassified as a current public sample.
   **Breaks:** none (manifest).
+  **Closure evidence (re-audited 2026-08-30):** the manifest derives the full
+  live inventory and classifies archived sources under recursive omissions
+  rather than current public samples. The public-probe audit, mutation
+  self-test, and generated-byte-identity gate all pass at `dc3160862`.
 
-- [ ] **FL-W0-06 — Add STATUS notes for known pretty-UPLC shape (interim)**
+- [x] **FL-W0-06 — Add STATUS notes for known pretty-UPLC shape (interim)**
   **Owner:** controller
   **Finding:** FL-M05, FL-H01
   **Work:** Until comparable measurement lands, stamp
@@ -605,6 +822,12 @@ generated/manual refresh after the corrected roots and levels settle.
   ExUnits are not inferred from that number.
   **Verify:** STATUS files cite sizes; manual hashes refreshed if tracked.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** the four affected STATUS files now cite
+  current `cell_evidence.json` pretty-text lengths for Karda FC00,
+  FC01-refund, FC05-cancel, and FC07; CardaLog FC07; and PasCard FC05 claim,
+  each beside the AdaBasic reference. Every note states that pretty text does
+  not imply Flat/double-CBOR size or ExUnits. All four manual hashes are
+  refreshed and `--check-generated` passes.
 
 ---
 
@@ -888,7 +1111,7 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
   positional claims with checked `[source_id, role]` bindings and requires
   unique canonical ownership plus bound evidence for all 40 implementations.
 
-- [~] **FL-W4-02 — Do not substitute FC05 source stems for action dispatch**
+- [x] **FL-W4-02 — Do not substitute FC05 source stems for action dispatch**
   **Owner:** controller
   **Finding:** related to L3-D002 note on FC05
   **Work:** After FL-W-1-09, make the topology describe the real frozen
@@ -898,38 +1121,52 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
   **Verify:** executable unknown-action rejection is load-bearing in promotion;
   deleting either branch or dispatch test demotes the cell.
   **Breaks:** old two-stem qualification logic is retired.
-  **Evidence (controller complete, FE open; `7dce4ca59`):** promotion selects
-  only explicitly bound `action-dispatch` evidence when present. A split
-  claim/cancel pair cannot rise above L2. AdaBasic still lacks the qualifying
-  dispatch source and executable unknown-action evidence, so the programme
-  item remains partial.
+  **Closure evidence (independently re-audited 2026-08-30):** promotion selects
+  only the exact enrolled `action-dispatch` path and requires exactly one such
+  role. PasCard `vault.pascard`, AdaBasic `port.abas`, Karda `port.karda`, and
+  CardaLog `dispatch.clog` execute all 13 FC05 semantic cases plus six ABI
+  cases, including unknown-action rejection, through the public combined
+  route. Relabeled split-source and duplicate-dispatch mutants fail with
+  `IMPLEMENTATION-SOURCE-DISPATCH`. All four exact suites pass 9/9; this
+  closes topology substitution only and does not promote any cell above L0.
 
 ---
 
 ## Wave 5 — Polish / optional
 
-- [ ] **FL-W5-01 — Optional family diagnostic code vocabulary table**
+- [x] **FL-W5-01 — Optional family diagnostic code vocabulary table**
   **Owner:** controller
   **Finding:** FL-L01
   **Work:** Document closed per-language invalid-route codes in FAMILY docs,
   or harmonize to one family-wide code with language_id field (breaking).
   **Verify:** docs or tests pin vocabulary.
   **Breaks:** only if codes are unified.
+  **Closure evidence (2026-08-30):** `EXPOSE.md` preserves the four native
+  invalid-source code vocabularies instead of performing a breaking rename.
+  It also identifies `CLOG-CHECK` as wrapper-generated debt under Wave 2 and
+  distinguishes the schema seam from executable CLI parity.
 
-- [ ] **FL-W5-02 — EXPOSE “how to read L4” section**
+- [x] **FL-W5-02 — EXPOSE “how to read L4” section**
   **Owner:** controller
   **Work:** Short section: L4 is an internal evidence level earned only from
   exact route-bound publication facts; it is not an external product release
   and does not imply equal serialized size, ExUnits, or IR. Point here.
   **Verify:** EXPOSE links this dossier.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** the expose defines L4 as internal,
+  exact-route-bound D1/D2/D3 publication evidence and states that it is not a
+  release, equal IR/size/ExUnits claim, or general language-completeness claim.
+  It links this checklist as the acceptance authority.
 
-- [ ] **FL-W5-03 — Shared-example vs family-port disclaimer**
+- [x] **FL-W5-03 — Shared-example vs family-port disclaimer**
   **Owner:** controller
   **Finding:** FL-L03
   **Work:** One sentence in PORTFOLIO or EXPOSE.
   **Verify:** present.
   **Breaks:** none.
+  **Closure evidence (2026-08-30):** `EXPOSE.md` now states that shared
+  examples and showcases are discovery/regression inputs and cannot
+  substitute for one of the 40 enrolled family routes.
 
 - [~] **FL-W5-04 — Remove forbidden trailer from baseline history**
   **Owner:** controller, only with explicit user approval
@@ -961,6 +1198,10 @@ ISO-complete host-language compatibility.
   real contract use-case requires decimals, specify deterministic
   `Decimal<scale>`/`Fixed<scale>` over scaled integers with explicit rounding
   and conversion.
+  Define `Text` and `ByteString` as distinct checked types. Chain hashes,
+  keys, policy IDs, transaction IDs, and opaque digests are nominal
+  ByteString-backed types. No implicit Text/bytes conversion is permitted;
+  UTF-8 encode/decode must be explicit and target-supported.
   **Verify:** cross-language type-law tests, exact-width chain-literal tests,
   overflow/range diagnostics before host conversion, and source migrations.
   **Breaks:** strict unknown-name behavior and mandatory nominal conversions
@@ -1119,6 +1360,34 @@ ISO-complete host-language compatibility.
   target intrinsic.
   **Breaks:** additive source surface; target/version availability and any
   emitted artifact/cost changes require normal ABI and evidence review.
+  **Fresh target-conformance finding 2026-08-30:** the current AST/text layer
+  names official `ReadBit`/`WriteBits` as `testBitByteString` and
+  `writeBitByteString`, and models the write operation with one Integer instead
+  of the official list of Integer indices. Decide whether to add exact target
+  names beside compatibility aliases or perform a versioned migration. Until
+  exact arity and retained behavior are tested, do not count this pair as
+  exposed UPLC builtin coverage.
+
+- [ ] **FL-W6-12 — Stabilize installed APIs and retire prototype surfaces**
+  **Owner:** controller API policy + all four FE lanes
+  **Work:** Define one versioned installed facade per language. Preserve an
+  existing public record or constructor shape unless the user approves a
+  documented break. Move historical parsers, scanner routes, and prototype
+  internals out of the product facade before calling a language complete. The
+  immediate regression is PasCard `v2_const_decl.elements` becoming `init`.
+  Karda and CardaLog also install broad historical/prototype module sets.
+  **Verify:** compile and link external clients against only the installed
+  packages after `dune build @install`; API-diff tests detect field,
+  constructor, module, and result-type drift; deprecated routes cannot own
+  current product examples.
+  **Breaks:** removing or changing an installed symbol needs explicit user
+  approval and a versioned migration packet.
+  **PasCard/backend status 2026-08-30:** the dispatch-base `V2_teaching` and
+  `Datum_bound` APIs are preserved. Fresh installed-package tests and
+  case-insensitive manifest/tree scans prove that `Datum_bound_core`,
+  `V2_teaching_core`, `Purpose_gate_names`, PasCard CLI support, and the atomic
+  publisher are not installed. Karda, CardaLog, AdaBasic retirement, and the
+  versioned four-facade policy remain open, so this row is not closed.
 
 ---
 

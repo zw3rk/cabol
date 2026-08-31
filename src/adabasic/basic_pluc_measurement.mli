@@ -1,5 +1,4 @@
-(** THE AdaBasic pluc subprocess + cost-parsing harness (single copy; the
-    [Basic_signer_envelope] fork was deleted 2026-08-22, review S5). *)
+(** THE AdaBasic pluc subprocess + cost-parsing harness (single copy). *)
 
 type measured_cost = { cpu : int; memory : int }
 

@@ -5,8 +5,8 @@
     forks into this module; this wave moves the machinery itself into the
     shared backend harness [Cabol_backend.Pluc_process] (one copy for
     AdaBasic, PasCard, and both flagship envelopes). This module keeps the
-    AdaBasic-facing types and error taxonomy — [Basic_signer_envelope] and
-    the FC01/FC03/FC05 measurement routes pattern-match on them — and
+    AdaBasic-facing types and error taxonomy used by the FC01/FC03/FC05
+    measurement routes and
     delegates: the timeout-wrapper argv spelling and spawn, the
     EINTR-safe/terminal waitpid handling, the byte-capped reads, the
     [({cpu: N | mem: N})] cost-line parser and output scan, and the pluc

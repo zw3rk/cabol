@@ -105,23 +105,35 @@ let pretty (program : S.v2_program) =
                 decl.S.constructors)))
       program.S.actions
   in
+  let set_type_keys =
+    List.map
+      (fun (decl : S.v2_set_decl) ->
+        String.lowercase_ascii decl.S.name.S.spelling)
+      program.S.sets
+  in
+  let is_declared_set_type = function
+    | S.Named name ->
+        List.mem (String.lowercase_ascii name.S.spelling) set_type_keys
+    | _ -> false
+  in
   let const_lines =
     List.map
       (fun (decl : S.v2_const_decl) ->
-        match decl.S.init with
-        | S.Set_members elements ->
-            Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
-              (type_ref_name decl.S.typ)
-              (String.concat ", " (List.map expr_text elements))
-        | S.Scalar_value value ->
-            let initializer_text =
-              match value with
-              | S.String_literal { value; _ } ->
-                  Printf.sprintf "\"%s\"" value
-              | _ -> expr_text value
-            in
-            Printf.sprintf "const %s: %s = %s;" decl.S.name.S.spelling
-              (type_ref_name decl.S.typ) initializer_text)
+        if is_declared_set_type decl.S.typ then
+          Printf.sprintf "const %s: %s = set(%s);" decl.S.name.S.spelling
+            (type_ref_name decl.S.typ)
+            (String.concat ", " (List.map expr_text decl.S.elements))
+        else
+          let initializer_text =
+            match decl.S.elements with
+            | [ S.String_literal { value; _ } ] ->
+                Printf.sprintf "\"%s\"" value
+            | [ value ] -> expr_text value
+            | _ ->
+                String.concat ", " (List.map expr_text decl.S.elements)
+          in
+          Printf.sprintf "const %s: %s = %s;" decl.S.name.S.spelling
+            (type_ref_name decl.S.typ) initializer_text)
       program.S.constants
   in
   let rec statement_lines indent = function
@@ -961,151 +973,262 @@ let use_teaching_route ?purpose (program : P.v2_program) =
       | Ok _ -> false
       | Error _ -> not (is_fc05_case program.P.body))
 
-let compile_typed ?config ?(purpose : Cabol_kernel.Script_context.purpose option = None) ?(filename = "<input>") ?output_file ~source program =
-  if use_teaching_route ?purpose program then V2_teaching.compile_typed program
-  else
+(** Canonical (non-teaching) admission through fragment construction and
+    source-map loc validation — the same seam [compile_typed] owns before
+    [Compile.compile_from_cps]. *)
+type canonical_admitted = {
+  purpose : Cabol_kernel.Script_context.purpose;
+  fragment : F.fragment;
+  source_map_locs : B.Backend_input.source_map_locs;
+  params : string list;
+  name : string;
+}
+
+let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source program :
+    (canonical_admitted, B.Diagnostic.t list) result =
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
   let purpose =
-    Option.value purpose ~default:Cabol_kernel.Script_context.Spending
+    match program.P.purpose, purpose with
+    | Some p, _ -> p
+    | None, Some p -> p
+    | None, None -> Cabol_kernel.Script_context.Spending
   in
   if purpose <> Cabol_kernel.Script_context.Spending then
-    failure "PASC-P5-E013"
-      "v2 canonical residuals support only Spending purpose"
-  else match F.scope "pascard.v2" with
-  | Error error -> failure (F.error_code error) (F.error_message error)
-  | Ok scope ->
-      let terminal_span =
-        match List.rev program.P.body with
-        | P.V2_accept span :: _ -> span
-        | _ -> program.P.span
-      in
-      let terminal =
-        F.unit_success ~scope
-          ~site:(site "pascard.v2.accept" terminal_span)
-      in
-      let fragment =
-        match flagship program, terminal with
-        | Ok Fc03, Ok terminal ->
-            (match List.hd program.P.body with
-             | P.V2_require (P.V2_unique_count_at_least p, clause_span) ->
-                 let* threshold = finite_int ~code:"PASC-P5-E009" ~label:"threshold"
-                     p.threshold_span p.threshold in
-                 let* max_signatories = finite_int ~code:"PASC-P5-E010"
-                     ~label:"runtime signatory bound" p.runtime_bound_span
-                     p.runtime_bound in
-                 F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:p.context.P.spelling
-                   ~decoder_use_site:(site "pascard.v2.fc03.context" clause_span)
-                   ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
-                   ~body:(fun context ->
-                     let membership_span = p.set_value.P.span in
-                     F.bounded_authorized_signer_count_at_least_in_context
-                       ~context
-                       ~authorized:
-                         (List.map
-                            (fun (m : P.set_member) -> Bytes.of_string m.P.value)
-                            p.set_value.P.elements)
-                       ~threshold ~max_signatories
-                       ~loop_site:(site "pascard.v2.fc03.signatories" clause_span)
-                       ~membership_site:
-                         (site "pascard.v2.fc03.membership" membership_span)
-                       ~sum_site:(site "pascard.v2.fc03.sum" clause_span)
-                       ~threshold_site:(site "pascard.v2.fc03.threshold" p.threshold_span)
-                       ~overflow_site:(site "pascard.v2.fc03.overflow" p.runtime_bound_span)
-                       ~reject:"pascard-v2: authorized signer threshold not met"
-                       ~overflow_reject:"pascard-v2: too many live signatories"
-                       ~success:terminal)
-             | _ -> Error { F.code = "PASC-P5-E012"; message = "wrong FC03 typed shape" })
-        | Ok Fc01, Ok terminal -> (
-            match fc01_predicates program.P.body with
-            | Some
-                ( (p_context, p_signer, p_pred_span, p_use_span),
-                  (_v_context, v_deadline, v_span),
-                  (_paid_context, paid_beneficiary, paid_amount, paid_span,
-                   paid_beneficiary_span) ) ->
-                 let* minimum = finite_int ~code:"PASC-P5-E009" ~label:"minimum amount"
-                     paid_span paid_amount in
-                 let* deadline = finite_int ~code:"PASC-P5-E009" ~label:"deadline"
-                     v_span v_deadline in
-                 F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:p_context.P.spelling
-                   ~decoder_use_site:(site "pascard.v2.fc01.context" p_pred_span)
-                   ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
-                   ~body:(fun context ->
-                     let* paid_fragment =
-                       F.bounded_value_paid_to_at_least_in_context ~context
-                         ~beneficiary_credential:(Bytes.of_string paid_beneficiary)
-                         ~minimum ?max_outputs:None
-                         ~loop_site:(site "pascard.v2.fc01.paid.loop" paid_span)
-                         ~projection_site:(site "pascard.v2.fc01.paid.projection" paid_span)
-                         ~filter_site:
-                           (site "pascard.v2.fc01.paid.filter" paid_beneficiary_span)
-                         ~sum_site:(site "pascard.v2.fc01.paid.sum" paid_span)
-                         ~threshold_site:(site "pascard.v2.fc01.paid.threshold" paid_span)
-                         ~overflow_site:(site "pascard.v2.fc01.paid.overflow" paid_span)
-                         ~reject:"pascard-v2: paid output below minimum"
-                         ~overflow_reject:"pascard-v2: too many paid outputs"
-                         ~success:terminal
-                     in
-                     let* valid_fragment =
-                       F.validity_starts_at_or_after_in_context ~context
-                         ~deadline
-                         ~site:(site "pascard.v2.fc01.validity" v_span)
-                         ~reject:"pascard-v2: validity lower bound not met"
-                         ~success:paid_fragment
-                     in
-                     F.signer_present_in_context ~context
-                       ~pkh:(Bytes.of_string p_signer)
-                       ~site:(site "pascard.v2.fc01.signer" p_use_span)
-                       ~reject:"pascard-v2: required signer missing"
-                       ~success:valid_fragment ())
-            | None -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
-        | Error message, _ ->
-            (match program.P.body with
-             | [ P.V2_case _ ] -> (
-                 match validate_fc05_typed program with
-                 | Ok plan ->
-                     let* () = validate_fc05_filename filename plan in
-                     let* () =
-                       validate_fc05_source_agreement ~filename ~source
-                         ~program ~plan
-                     in
-                     build_fc05_fragment ~scope plan
-                 | Error teach_err -> (
-                     match try_family_fragment ~scope program with
-                     | Some fragment_result -> fragment_result
-                     | None -> Error teach_err))
-             | _ -> Error { F.code = "PASC-P5-E012"; message })
-        | _, Error error -> Error error
-      in
-      match fragment with
-      | Error error -> failure (F.error_code error) (F.error_message error)
-      | Ok fragment ->
-          (match F.to_source_map_locs ~output_file fragment with
-           | Error error -> failure (F.error_code error) (F.error_message error)
-           | Ok source_map_locs ->
-               let params =
-                 List.map (fun (binding : P.binding) -> binding.P.spelling)
-                   program.P.parameters
-               in
-               let cps =
-                 Cps_builder.program ~name:program.P.name ~params
-                   ~body:(F.term fragment) ()
-               in
-               let version = "2" in
-               let input : B.Backend_input.t =
-                 { program = cps;
-                   source_files = [ { path = filename; content = Some source } ];
-                   field_strategy = B.Backend_input.No_fields;
-                   language_id = "pascard"; language_version = version;
-                   purpose = Some purpose;
-                   source_map_locs = Some source_map_locs }
-               in
-               let base = Option.value config ~default:(B.Backend_config.default ()) in
-               let config =
-                 { base with emit_source_map = true;
-                   language_id = "pascard"; language_version = version;
-                   residual_mode = Some B.Backend_artifacts.Residual }
-               in
-               B.Compile.compile_from_cps config input)
+    Error
+      (failure "PASC-P5-E013"
+         "v2 canonical residuals support only Spending purpose")
+        .diagnostics
+  else
+    match F.scope "pascard.v2" with
+    | Error error ->
+        Error
+          (failure (F.error_code error) (F.error_message error)).diagnostics
+    | Ok scope ->
+        let terminal_span =
+          match List.rev program.P.body with
+          | P.V2_accept span :: _ -> span
+          | _ -> program.P.span
+        in
+        let terminal =
+          F.unit_success ~scope
+            ~site:(site "pascard.v2.accept" terminal_span)
+        in
+        let fragment =
+          match flagship program, terminal with
+          | Ok Fc03, Ok terminal ->
+              (match List.hd program.P.body with
+               | P.V2_require (P.V2_unique_count_at_least p, clause_span) ->
+                   let* threshold =
+                     finite_int ~code:"PASC-P5-E009" ~label:"threshold"
+                       p.threshold_span p.threshold
+                   in
+                   let* max_signatories =
+                     finite_int ~code:"PASC-P5-E010"
+                       ~label:"runtime signatory bound" p.runtime_bound_span
+                       p.runtime_bound
+                   in
+                   F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                     ~context_var:p.context.P.spelling
+                     ~decoder_use_site:
+                       (site "pascard.v2.fc03.context" clause_span)
+                     ~stable_projection_site:None
+                     ~reject:"pascard-v2: malformed context"
+                     ~body:(fun context ->
+                       let membership_span = p.set_value.P.span in
+                       F.bounded_authorized_signer_count_at_least_in_context
+                         ~context
+                         ~authorized:
+                           (List.map
+                              (fun (m : P.set_member) ->
+                                Bytes.of_string m.P.value)
+                              p.set_value.P.elements)
+                         ~threshold ~max_signatories
+                         ~loop_site:
+                           (site "pascard.v2.fc03.signatories" clause_span)
+                         ~membership_site:
+                           (site "pascard.v2.fc03.membership" membership_span)
+                         ~sum_site:(site "pascard.v2.fc03.sum" clause_span)
+                         ~threshold_site:
+                           (site "pascard.v2.fc03.threshold" p.threshold_span)
+                         ~overflow_site:
+                           (site "pascard.v2.fc03.overflow" p.runtime_bound_span)
+                         ~reject:
+                           "pascard-v2: authorized signer threshold not met"
+                         ~overflow_reject:
+                           "pascard-v2: too many live signatories"
+                         ~success:terminal)
+               | _ ->
+                   Error
+                     {
+                       F.code = "PASC-P5-E012";
+                       message = "wrong FC03 typed shape";
+                     })
+          | Ok Fc01, Ok terminal -> (
+              match fc01_predicates program.P.body with
+              | Some
+                  ( (p_context, p_signer, p_pred_span, p_use_span),
+                    (_v_context, v_deadline, v_span),
+                    ( _paid_context,
+                      paid_beneficiary,
+                      paid_amount,
+                      paid_span,
+                      paid_beneficiary_span ) ) ->
+                  let* minimum =
+                    finite_int ~code:"PASC-P5-E009" ~label:"minimum amount"
+                      paid_span paid_amount
+                  in
+                  let* deadline =
+                    finite_int ~code:"PASC-P5-E009" ~label:"deadline" v_span
+                      v_deadline
+                  in
+                  F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                    ~context_var:p_context.P.spelling
+                    ~decoder_use_site:
+                      (site "pascard.v2.fc01.context" p_pred_span)
+                    ~stable_projection_site:None
+                    ~reject:"pascard-v2: malformed context"
+                    ~body:(fun context ->
+                      let* paid_fragment =
+                        F.bounded_value_paid_to_at_least_in_context ~context
+                          ~beneficiary_credential:
+                            (Bytes.of_string paid_beneficiary)
+                          ~minimum ?max_outputs:None
+                          ~loop_site:
+                            (site "pascard.v2.fc01.paid.loop" paid_span)
+                          ~projection_site:
+                            (site "pascard.v2.fc01.paid.projection" paid_span)
+                          ~filter_site:
+                            (site "pascard.v2.fc01.paid.filter"
+                               paid_beneficiary_span)
+                          ~sum_site:(site "pascard.v2.fc01.paid.sum" paid_span)
+                          ~threshold_site:
+                            (site "pascard.v2.fc01.paid.threshold" paid_span)
+                          ~overflow_site:
+                            (site "pascard.v2.fc01.paid.overflow" paid_span)
+                          ~reject:"pascard-v2: paid output below minimum"
+                          ~overflow_reject:"pascard-v2: too many paid outputs"
+                          ~success:terminal
+                      in
+                      let* valid_fragment =
+                        F.validity_starts_at_or_after_in_context ~context
+                          ~deadline
+                          ~site:(site "pascard.v2.fc01.validity" v_span)
+                          ~reject:"pascard-v2: validity lower bound not met"
+                          ~success:paid_fragment
+                      in
+                      F.signer_present_in_context ~context
+                        ~pkh:(Bytes.of_string p_signer)
+                        ~site:(site "pascard.v2.fc01.signer" p_use_span)
+                        ~reject:"pascard-v2: required signer missing"
+                        ~success:valid_fragment ())
+              | None ->
+                  Error
+                    {
+                      F.code = "PASC-P5-E012";
+                      message = "wrong FC01 typed shape";
+                    })
+          | Error message, _ -> (
+              match program.P.body with
+              | [ P.V2_case _ ] -> (
+                  match validate_fc05_typed program with
+                  | Ok plan ->
+                      let* () = validate_fc05_filename filename plan in
+                      let* () =
+                        validate_fc05_source_agreement ~filename ~source
+                          ~program ~plan
+                      in
+                      build_fc05_fragment ~scope plan
+                  | Error teach_err -> (
+                      match try_family_fragment ~scope program with
+                      | Some fragment_result -> fragment_result
+                      | None -> Error teach_err))
+              | _ -> Error { F.code = "PASC-P5-E012"; message })
+          | _, Error error -> Error error
+        in
+        (match fragment with
+        | Error error ->
+            Error
+              (failure (F.error_code error) (F.error_message error))
+                .diagnostics
+        | Ok fragment -> (
+            match F.to_source_map_locs ~output_file fragment with
+            | Error error ->
+                Error
+                  (failure (F.error_code error) (F.error_message error))
+                    .diagnostics
+            | Ok source_map_locs ->
+                let params =
+                  List.map
+                    (fun (binding : P.binding) -> binding.P.spelling)
+                    program.P.parameters
+                in
+                Ok
+                  {
+                    purpose;
+                    fragment;
+                    source_map_locs;
+                    params;
+                    name = program.P.name;
+                  }))
+
+let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source program =
+  if use_teaching_route ?purpose program then
+    V2_teaching_core.check_typed ~purpose ~filename ?output_file ~source
+      program
+  else
+    match
+      admit_canonical_typed ~purpose ~filename ?output_file ~source program
+    with
+    | Ok _ -> []
+    | Error diagnostics -> diagnostics
+
+let check_source ?purpose ?(filename = "<input>") ?output_file source =
+  match parse ~filename source with
+  | Error error -> (failure_of_surface_error error).diagnostics
+  | Ok parsed ->
+      check_typed ?purpose ~filename ?output_file ~source parsed.typed
+
+let compile_typed ?config
+    ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source program =
+  if use_teaching_route ?purpose program then
+    V2_teaching_core.compile_typed ?config ~purpose ~filename ?output_file
+      ~source program
+  else
+    match
+      admit_canonical_typed ~purpose ~filename ?output_file ~source program
+    with
+    | Error diagnostics -> { artifacts = None; diagnostics }
+    | Ok admitted ->
+        let cps =
+          Cps_builder.program ~name:admitted.name ~params:admitted.params
+            ~body:(F.term admitted.fragment) ()
+        in
+        let version = "2" in
+        let input : B.Backend_input.t =
+          {
+            program = cps;
+            source_files = [ { path = filename; content = Some source } ];
+            field_strategy = B.Backend_input.No_fields;
+            language_id = "pascard";
+            language_version = version;
+            purpose = Some admitted.purpose;
+            source_map_locs = Some admitted.source_map_locs;
+          }
+        in
+        let base = Option.value config ~default:(B.Backend_config.default ()) in
+        let config =
+          {
+            base with
+            emit_source_map = true;
+            language_id = "pascard";
+            language_version = version;
+            residual_mode = Some B.Backend_artifacts.Residual;
+          }
+        in
+        B.Compile.compile_from_cps config input
 
 let compile_source ?config ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with

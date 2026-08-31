@@ -47,6 +47,8 @@ let original_line_code = "SMAP-E016"
 let original_column_code = "SMAP-E017"
 let nonempty_code = "SMAP-E018"
 let duplicate_field_code = "SMAP-E019"
+let generated_line_bounds_code = "SMAP-E020"
+let generated_column_bounds_code = "SMAP-E021"
 
 let ( let* ) result continuation =
   match result with Ok value -> continuation value | Error error -> Error error
@@ -345,13 +347,44 @@ let apply_segment ~line ~segment ~source_count ~sources ~names generated_column
         (error field_count_code
            (context ~line ~segment "invalid mapping segment field count"))
 
-let decode_line ~line ~source_count ~sources ~names encoded_line state =
+let generated_line_length generated_line_lengths ~line ~segment =
+  match generated_line_lengths with
+  | None -> Ok None
+  | Some line_lengths when line <= Array.length line_lengths ->
+      Ok (Some line_lengths.(line - 1))
+  | Some line_lengths ->
+      Error
+        (error generated_line_bounds_code
+           (context ~line ~segment
+              (Printf.sprintf
+                 "generated line %d does not exist in emitted text (%d lines)"
+                 line (Array.length line_lengths))))
+
+let validate_generated_column ~line ~segment line_length generated_column =
+  match line_length with
+  | None -> Ok ()
+  | Some line_length ->
+      if Z.compare generated_column (Z.of_int line_length) <= 0 then Ok ()
+      else
+        Error
+          (error generated_column_bounds_code
+             (context ~line ~segment
+                (Printf.sprintf
+                   "generated column %s is outside line length %d in emitted text"
+                   (Z.to_string generated_column) line_length)))
+
+let decode_line ~generated_line_lengths ~line ~source_count ~sources ~names
+    encoded_line state =
   if String.equal encoded_line "" then Ok state
   else
     let encoded_segments = String.split_on_char ',' encoded_line in
     let rec loop segment_number generated_column state = function
       | [] -> Ok state
       | encoded_segment :: rest ->
+          let* line_length =
+            generated_line_length generated_line_lengths ~line
+              ~segment:segment_number
+          in
           let* values =
             decode_segment ~line ~segment:segment_number encoded_segment
           in
@@ -359,23 +392,30 @@ let decode_line ~line ~source_count ~sources ~names encoded_line state =
             apply_segment ~line ~segment:segment_number ~source_count ~sources
               ~names generated_column state values
           in
+          let* () =
+            validate_generated_column ~line ~segment:segment_number line_length
+              generated_column
+          in
           loop (segment_number + 1) generated_column state rest
     in
     loop 1 Z.zero state encoded_segments
 
-let decode_mappings ~source_count ~sources ~names mappings =
+let decode_mappings ?generated_line_lengths ~source_count ~sources ~names
+    mappings =
   let lines = String.split_on_char ';' mappings in
   let rec loop line state = function
     | [] -> Ok state
     | encoded_line :: rest ->
         let* state =
-          decode_line ~line ~source_count ~sources ~names encoded_line state
+          decode_line ~generated_line_lengths ~line ~source_count ~sources ~names
+            encoded_line state
         in
         loop (line + 1) state rest
   in
   loop 1 initial_state lines
 
-let decode ?(empty_policy = Allow_empty) text =
+let decode_with_generated_lines ?(empty_policy = Allow_empty)
+    ?generated_line_lengths text =
   let json =
     try Ok (Yojson.Safe.from_string text)
     with Yojson.Json_error message ->
@@ -418,8 +458,8 @@ let decode ?(empty_policy = Allow_empty) text =
                  "source map field \"mappings\" must be a string")
       in
       let* state =
-        decode_mappings ~source_count:(List.length sources) ~sources ~names
-          mappings
+        decode_mappings ?generated_line_lengths
+          ~source_count:(List.length sources) ~sources ~names mappings
       in
       if state.segment_count = 0 && empty_policy = Require_nonempty then
         Error
@@ -445,3 +485,12 @@ let decode ?(empty_policy = Allow_empty) text =
         in
         Ok { stats; named_mappings; mapped_names }
   | _ -> Error (error root_code "source map JSON root must be an object")
+
+let decode ?empty_policy text = decode_with_generated_lines ?empty_policy text
+
+let validate_generated_text ?empty_policy ~generated_text text =
+  let generated_line_lengths =
+    generated_text |> String.split_on_char '\n' |> Array.of_list
+    |> Array.map String.length
+  in
+  decode_with_generated_lines ?empty_policy ~generated_line_lengths text

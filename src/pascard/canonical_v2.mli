@@ -36,4 +36,26 @@ val compile_file :
   string ->
   Cabol_backend.Compile.compile_outcome
 
+(** Static admission / lowering check that mirrors [compile_typed] routing
+    (flagship / FC05 / family / teaching), fragment construction, and
+    source-map loc validation — without [Compile.compile_from_cps] or UPLC
+    emit. Empty list means admitted. *)
+val check_typed :
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?filename:string ->
+  ?output_file:string ->
+  source:string ->
+  Pascore.v2_program ->
+  Cabol_backend.Diagnostic.t list
+
+(** Parse then [check_typed]. Surface failures reuse
+    [failure_of_surface_error] (same construction as [compile_source]).
+    Mirrors compile admission without UPLC emit. *)
+val check_source :
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?filename:string ->
+  ?output_file:string ->
+  string ->
+  Cabol_backend.Diagnostic.t list
+
 val flagship : Pascore.v2_program -> (flagship, string) result

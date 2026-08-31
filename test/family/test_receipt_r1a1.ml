@@ -4,11 +4,17 @@ module F = Cabol_family_evidence
 module P = F.Route_profile_d1
 module S = Cabol_family_evidence_r1a1_testable
 
-let test_public_empty_authority _ =
-  assert_equal 0 (F.Route_authority.count ());
+let test_public_production_authority _ =
+  assert_equal 40 (F.Route_authority.count ());
   assert_equal None
     (F.Route_authority.lookup
-       (Option.get (F.Route_profile_id.of_string "pascard.provisional.syntax-only")))
+       (Option.get (F.Route_profile_id.of_string "pascard.provisional.syntax-only")));
+  assert_bool "exact production route is enrolled"
+    (F.Route_authority.lookup
+       (Option.get
+          (F.Route_profile_id.of_string
+             "pascard.fc00.always-accept.compile"))
+     <> None)
 
 let test_public_api_is_typed _ =
   let _ : P.case_class = P.Positive in
@@ -31,7 +37,7 @@ let test_public_api_is_typed _ =
 
 let suite =
   "receipt_r1a1" >::: [
-    "public empty authority" >:: test_public_empty_authority;
+    "public production authority" >:: test_public_production_authority;
     "public typed API" >:: test_public_api_is_typed;
     "internal route-profile seam" >:: S.test_route_profile_r1a1;
   ]

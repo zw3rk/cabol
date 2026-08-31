@@ -82,8 +82,33 @@ and bound_operand =
   | Op_datum of string * int
       (** (field name, 0-based index) in the record named by
           [params <Name>: ScriptContext of <Record>]. *)
+  | Op_datum_subrange of string * int * datum_subrange
+      (** Additive: same projection as [Op_datum], plus inclusive Integer
+          subrange metadata for the public Data decoder guard. *)
   | Op_redeemer
       (** The value bound by [redeemer <name>: bytes|int]. *)
+
+(** Inclusive Integer subrange carried on a datum-bound validity operand so
+    [Script_record] can emit the public Data decoder guard before policy use. *)
+and datum_subrange = {
+  lower : Z.t;
+  upper : Z.t;
+  type_name : string;
+  filename : string;
+  line : int;
+  lower_col_start : int;
+  lower_col_end : int;
+  upper_col_start : int;
+  upper_col_end : int;
+  (** Typed field-use site from [Cardano_validity_datum_record] (params /
+      narrowing selected [record]), for Source Map v3 pins. *)
+  use_filename : string;
+  use_line : int;
+  use_col_start : int;
+  use_col_end : int;
+  (** Field count of the params-selected declared record (Constr 0 arity). *)
+  record_field_count : int;
+}
 
 type lowered_program =
   | Cps of Cabol_cps.Cps_ast.program
@@ -919,7 +944,21 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
         with
         | Error _ as error -> error
         | Ok () -> collect rest)
+    | Ast.Cardano_signed_by_datum_record { field; index; _ } :: rest -> (
+        match
+          add_once_option ~label:"datum-bound signer" datum_signer
+            (field, index)
+        with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
     | Ast.Cardano_validity_datum (field, index) :: rest -> (
+        match
+          add_once_option ~label:"datum-bound validity lower bound"
+            datum_deadline (field, index)
+        with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_validity_datum_record { field; index; _ } :: rest -> (
         match
           add_once_option ~label:"datum-bound validity lower bound"
             datum_deadline (field, index)
@@ -931,7 +970,10 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
           "PasCard lower: redeemer-bound requirements route through the \
            script-argument record surface ('params <Name>: ScriptContext …' \
            + 'redeemer <name>: bytes|int'); here they have no binding"
-    | (Ast.Cardano_signed_by_name (name, _) | Ast.Cardano_validity_name (name, _))
+    | ( Ast.Cardano_signed_by_name (name, _)
+      | Ast.Cardano_signed_by_name_located { name; _ }
+      | Ast.Cardano_validity_name (name, _)
+      | Ast.Cardano_validity_name_located { name; _ } )
       :: _ ->
         Error
           (Printf.sprintf
@@ -1053,6 +1095,66 @@ let canonical_predicates (s : Ast.stmt) :
   in
   collect [] s
 
+(** Look up an inclusive subrange for [field] of the params-selected [record]
+    through the complete [program.types] table. Never infers the record from
+    field+index alone. *)
+let subrange_for_record_field (p : Ast.program) ~(record : string)
+    ~(field : string) : datum_subrange option =
+  let record_info =
+    let rec find_record = function
+      | [] -> None
+      | Ast.Record { name; fields } :: _
+        when String.equal name record ->
+          Some fields
+      | _ :: rest -> find_record rest
+    in
+    find_record p.types
+  in
+  match record_info with
+  | None -> None
+  | Some fields -> (
+      let record_field_count = List.length fields in
+      match List.assoc_opt field fields with
+      | None -> None
+      | Some type_name ->
+          let rec find_sr = function
+            | [] -> None
+            | Ast.Subrange
+                {
+                  name;
+                  lower;
+                  upper;
+                  filename;
+                  line;
+                  lower_col_start;
+                  lower_col_end;
+                  upper_col_start;
+                  upper_col_end;
+                  _;
+                }
+              :: _
+              when String.equal name type_name ->
+                Some
+                  {
+                    lower;
+                    upper;
+                    type_name = name;
+                    filename;
+                    line;
+                    lower_col_start;
+                    lower_col_end;
+                    upper_col_start;
+                    upper_col_end;
+                    use_filename = filename;
+                    use_line = line;
+                    use_col_start = lower_col_start;
+                    use_col_end = upper_col_end;
+                    record_field_count;
+                  }
+            | _ :: rest -> find_sr rest
+          in
+          find_sr p.types)
+
 (** Build the [Script_record] plan from the predicates of a script-argument
     record-surface program. Parse has already located the surface's rules
     (declared target/purpose, ignore marker, no literals); this defends the
@@ -1070,7 +1172,7 @@ let script_record_plan (p : Ast.program)
     | Op_none ->
         slot := op;
         Ok ()
-    | Op_datum _ | Op_redeemer ->
+    | Op_datum _ | Op_datum_subrange _ | Op_redeemer ->
         Error
           (Printf.sprintf
              "PasCard lower: the script-argument record surface allows at \
@@ -1095,7 +1197,7 @@ let script_record_plan (p : Ast.program)
              (match want with
               | Ast.Redelem_bytes -> "bytes"
               | Ast.Redelem_int -> "int"))
-    | (Op_none | Op_datum _), _ -> Ok ()
+    | (Op_none | Op_datum _ | Op_datum_subrange _), _ -> Ok ()
   in
   let rec collect = function
     | [] -> Ok ()
@@ -1103,10 +1205,33 @@ let script_record_plan (p : Ast.program)
         match set_operand ~label:"signer" signer (Op_datum (field, index)) with
         | Error _ as error -> error
         | Ok () -> collect rest)
+    | Ast.Cardano_signed_by_datum_record { field; index; _ } :: rest -> (
+        match set_operand ~label:"signer" signer (Op_datum (field, index)) with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
     | Ast.Cardano_validity_datum (field, index) :: rest -> (
-        match
-          set_operand ~label:"validity" validity (Op_datum (field, index))
+        match set_operand ~label:"validity" validity (Op_datum (field, index))
         with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_validity_datum_record
+        { field; index; record; filename; line; col_start; col_end } :: rest -> (
+        let op =
+          match subrange_for_record_field p ~record ~field with
+          | Some sr ->
+              Op_datum_subrange
+                ( field,
+                  index,
+                  {
+                    sr with
+                    use_filename = filename;
+                    use_line = line;
+                    use_col_start = col_start;
+                    use_col_end = col_end;
+                  } )
+          | None -> Op_datum (field, index)
+        in
+        match set_operand ~label:"validity" validity op with
         | Error _ as error -> error
         | Ok () -> collect rest)
     | Ast.Cardano_signed_by_redeemer :: rest -> (

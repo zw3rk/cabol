@@ -6,6 +6,14 @@ module R = F.Receipt_r1
 let compact =
   "{\"schema\":\"cabol.family.receipt-identity\",\"format_version\":1,\"language_id\":\"pascard\",\"language_version\":\"0.1.0-rc1\",\"route_profile_id\":\"pascard.provisional.syntax-only\",\"cell_id\":\"native-showcase\",\"purpose\":\"spending\",\"operation\":\"compile\",\"specialization_id\":null,\"route_profile_sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\"}"
 
+let enrolled_route_profile_id = "pascard.fc00.always-accept.compile"
+
+let enrolled_route_profile_sha256 =
+  "05867c2be8025a94dab15d6011b8494090a2dc6afbca674a35ea8f998ef856d2"
+
+let enrolled_compact =
+  "{\"schema\":\"cabol.family.receipt-identity\",\"format_version\":1,\"language_id\":\"pascard\",\"language_version\":\"0.1.0-rc1\",\"route_profile_id\":\"pascard.fc00.always-accept.compile\",\"cell_id\":\"fc00\",\"purpose\":\"spending\",\"operation\":\"compile\",\"specialization_id\":null,\"route_profile_sha256\":\"05867c2be8025a94dab15d6011b8494090a2dc6afbca674a35ea8f998ef856d2\"}"
+
 let exact_identity_transcript =
   Bytes.of_string
     ("cabol.family.receipt-identity/v1\x00"
@@ -143,28 +151,42 @@ let compact_without key =
 let with_field key value text =
   field (json_quote key ^ ":" ^ field_value key) (json_quote key ^ ":" ^ value) text
 
-let assert_no_authority case_name parsed raw =
-  assert_equal ~msg:(case_name ^ ": authority count") 0
+let enrolled_field_values =
+  [ "language_id", "\"pascard\"";
+    "language_version", "\"0.1.0-rc1\"";
+    "route_profile_id", json_quote enrolled_route_profile_id;
+    "cell_id", "\"fc00\"";
+    "purpose", "\"spending\"";
+    "operation", "\"compile\"";
+    "specialization_id", "null";
+    "route_profile_sha256", json_quote enrolled_route_profile_sha256 ]
+
+let with_enrolled_field key value text =
+  let old_value =
+    match List.assoc_opt key enrolled_field_values with
+    | Some value -> value
+    | None -> fail_case "with_enrolled_field" "unknown field %s" key
+  in
+  field (json_quote key ^ ":" ^ old_value) (json_quote key ^ ":" ^ value) text
+
+let assert_authority_error case_name expected_path expected_message = function
+  | Ok _ -> fail_case case_name "authority accepted"
+  | Error error ->
+      assert_equal ~msg:(case_name ^ ": error path") expected_path
+        (R.error_path error);
+      assert_equal ~msg:(case_name ^ ": error message") expected_message
+        (R.error_message error)
+
+let assert_unknown_authority case_name parsed raw =
+  assert_equal ~msg:(case_name ^ ": authority count") 40
     (F.Route_authority.count ());
   assert_equal ~msg:(case_name ^ ": authority lookup") None
     (F.Route_authority.lookup
        (F.Identity.route_profile_id (R.Parsed.identity parsed)));
-  (match R.authorize parsed with
-   | Ok _ -> fail_case case_name "authorize accepted with zero authority"
-   | Error error ->
-       assert_equal ~msg:(case_name ^ ": authorize path") "$.route_profile_id"
-         (R.error_path error);
-       assert_bool (case_name ^ ": authorize message controls")
-         (not (has_raw_control (R.error_message error))));
-  match R.parse_accepted (Bytes.of_string raw) with
-  | Ok _ -> fail_case case_name "parse_accepted accepted with zero authority"
-  | Error error ->
-      assert_equal ~msg:(case_name ^ ": parse_accepted path") "$.route_profile_id"
-        (R.error_path error);
-      assert_bool (case_name ^ ": parse_accepted path controls")
-        (not (has_raw_control (R.error_path error)));
-      assert_bool (case_name ^ ": parse_accepted message controls")
-        (not (has_raw_control (R.error_message error)))
+  assert_authority_error (case_name ^ ": authorize") "$.route_profile_id"
+    "no accepted route profile" (R.authorize parsed);
+  assert_authority_error (case_name ^ ": parse_accepted") "$.route_profile_id"
+    "no accepted route profile" (R.parse_accepted (Bytes.of_string raw))
 
 let test_exact_golden _ =
   assert_equal ~msg:"compact length" 355 (String.length compact);
@@ -179,22 +201,45 @@ let test_exact_golden _ =
   assert_equal ~msg:"complete frozen identity transcript" exact_identity_transcript
     (R.Parsed.identity_transcript parsed)
 
-let test_empty_authority_direct _ =
-  let parsed = parse_case "direct empty authority" compact in
+let test_unknown_profile_direct _ =
+  let parsed = parse_case "direct unknown profile" compact in
   let route = F.Identity.route_profile_id (R.Parsed.identity parsed) in
-  assert_equal ~msg:"production authority count" 0 (F.Route_authority.count ());
+  assert_equal ~msg:"production authority count" 40 (F.Route_authority.count ());
   assert_equal ~msg:"production authority lookup" None
     (F.Route_authority.lookup route);
+  assert_unknown_authority "direct unknown profile" parsed compact
+
+let test_enrolled_authority_direct _ =
+  assert_equal ~msg:"production authority count" 40 (F.Route_authority.count ());
+  let route = Option.get (F.Route_profile_id.of_string enrolled_route_profile_id) in
+  let authority = Option.get (F.Route_authority.lookup route) in
+  let identity = F.Route_authority.identity authority in
+  assert_equal "pascard"
+    (F.Language_id.to_string (F.Identity.language_id identity));
+  assert_equal "0.1.0-rc1"
+    (F.Language_version.to_string (F.Identity.language_version identity));
+  assert_equal enrolled_route_profile_id
+    (F.Route_profile_id.to_string (F.Identity.route_profile_id identity));
+  assert_equal "fc00" (F.Cell_id.to_string (F.Identity.cell_id identity));
+  assert_equal "spending" (F.Purpose.to_string (F.Identity.purpose identity));
+  assert_equal "compile" (F.Operation.to_string (F.Identity.operation identity));
+  assert_equal None (F.Identity.specialization_id identity);
+  assert_equal enrolled_route_profile_sha256
+    (F.Sha256_hex.to_string (F.Identity.route_profile_sha256 identity));
+  let parsed = parse_case "exact enrolled route" enrolled_compact in
   (match R.authorize parsed with
-   | Ok _ -> fail_case "direct empty authority" "authorize accepted"
-   | Error error ->
-       assert_equal ~msg:"direct authorize path" "$.route_profile_id"
-         (R.error_path error));
-  match R.parse_accepted (Bytes.of_string compact) with
-  | Ok _ -> fail_case "direct empty authority" "parse_accepted accepted"
-  | Error error ->
-      assert_equal ~msg:"direct parse_accepted path" "$.route_profile_id"
-        (R.error_path error)
+   | Error error -> fail_case "exact enrolled authorize" "%s" (R.error_message error)
+   | Ok accepted ->
+       assert_bool "authorize preserves the exact enrolled identity"
+         (F.Identity.equal identity (R.Accepted.identity accepted));
+       assert_bool "authorize returns the exact authority"
+         (F.Identity.equal identity
+            (F.Route_authority.identity (R.Accepted.authority accepted))));
+  match R.parse_accepted (Bytes.of_string enrolled_compact) with
+  | Error error -> fail_case "exact enrolled parse_accepted" "%s" (R.error_message error)
+  | Ok accepted ->
+      assert_bool "parse_accepted preserves the exact enrolled identity"
+        (F.Identity.equal identity (R.Accepted.identity accepted))
 
 let test_closed_value_matrix _ =
   let cases =
@@ -257,7 +302,7 @@ let test_whitespace_and_identity _ =
   assert_bool "reflexive identity equality" (F.Identity.equal (R.Parsed.identity left) (R.Parsed.identity left));
   assert_bool "equivalent identities compare equal"
     (F.Identity.equal (R.Parsed.identity left) (R.Parsed.identity right));
-  assert_no_authority "variant authority" right variant
+  assert_unknown_authority "variant authority" right variant
 
 let test_copies_and_padding _ =
   let input = Bytes.of_string compact in
@@ -276,7 +321,7 @@ let test_copies_and_padding _ =
   let padded_parsed = parse_case "exact 16384 JSON whitespace" padded in
   assert_bool "padded identity equals compact identity"
     (F.Identity.equal (R.Parsed.identity parsed) (R.Parsed.identity padded_parsed));
-  assert_no_authority "padded authority" padded_parsed padded
+  assert_unknown_authority "padded authority" padded_parsed padded
 
 let nested_arrays count =
   String.make count '[' ^ String.make count ']'
@@ -562,6 +607,32 @@ let test_identity_mutations _ =
         (not (F.Identity.equal (R.Parsed.identity baseline) (R.Parsed.identity changed))))
     mutations
 
+let test_enrolled_identity_mutations _ =
+  let mutations =
+    [ "language_id", json_quote "adabasic";
+      "language_version", json_quote "0.0.0";
+      "route_profile_id", json_quote "pascard.fc01.claim.compile";
+      "cell_id", json_quote "fc01";
+      "purpose", json_quote "minting";
+      "operation", json_quote "check";
+      "specialization_id", json_quote "demo";
+      "route_profile_sha256", json_quote (String.make 64 '0') ]
+  in
+  List.iter
+    (fun (key, replacement) ->
+      let text = with_enrolled_field key replacement enrolled_compact in
+      let case_name = "enrolled identity mutation " ^ key in
+      let parsed = parse_case case_name text in
+      let route = F.Identity.route_profile_id (R.Parsed.identity parsed) in
+      assert_bool (case_name ^ ": route remains enrolled")
+        (F.Route_authority.lookup route <> None);
+      assert_authority_error (case_name ^ ": authorize") "$"
+        "receipt identity does not match accepted profile" (R.authorize parsed);
+      assert_authority_error (case_name ^ ": parse_accepted") "$"
+        "receipt identity does not match accepted profile"
+        (R.parse_accepted (Bytes.of_string text)))
+    mutations
+
 let test_route_specialization_sha_limits _ =
   let cases =
     [ "empty route", "route_profile_id", "\"\"", "$.route_profile_id";
@@ -607,7 +678,7 @@ let test_token_and_all_valid_authorization _ =
   List.iter
     (fun (case_name, text) ->
       let parsed = parse_case case_name text in
-      assert_no_authority case_name parsed text)
+      assert_unknown_authority case_name parsed text)
     variants;
   List.iter
     (fun language ->
@@ -626,7 +697,7 @@ let test_token_and_all_valid_authorization _ =
                   in
                   let case_name = String.concat ":" [ language; cell; purpose; operation ] in
                   let parsed = parse_case ("valid identity " ^ case_name) text in
-                  assert_no_authority case_name parsed text)
+                  assert_unknown_authority case_name parsed text)
                 [ "compile"; "check"; "eval"; "cost"; "version" ])
             [ "spending"; "minting"; "certifying"; "rewarding"; "voting"; "proposing" ])
         [ "fc00"; "fc01"; "fc02"; "fc03"; "fc04"; "fc05"; "fc06"; "fc07"; "native-showcase" ])
@@ -669,7 +740,8 @@ let () =
     ("receipt_r1"
     >::: [
            "exact golden" >:: test_exact_golden;
-           "direct empty authority" >:: test_empty_authority_direct;
+           "direct unknown profile" >:: test_unknown_profile_direct;
+           "exact enrolled production authority" >:: test_enrolled_authority_direct;
            "closed language/cell/purpose/operation matrix" >:: test_closed_value_matrix;
            "specialization variants" >:: test_specialization_variants;
            "whitespace, copies, and padding" >:: test_whitespace_and_identity;
@@ -680,8 +752,9 @@ let () =
            "type and phase precedence" >:: test_type_and_phase_precedence;
            "nominal pairwise serialized swaps" >:: test_nominal_value_matrix;
            "identity field mutations" >:: test_identity_mutations;
+           "enrolled identity mismatch matrix" >:: test_enrolled_identity_mutations;
            "nominal limits and digest forms" >:: test_route_specialization_sha_limits;
-           "token and zero-authority matrix" >:: test_token_and_all_valid_authorization;
+           "token and unknown-profile matrix" >:: test_token_and_all_valid_authorization;
            "all nominal parser negatives" >:: test_all_nominal_parsers;
            "oversized allocation cap" >:: test_allocation_cap;
          ])

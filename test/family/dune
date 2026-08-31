@@ -70,7 +70,7 @@
   ounit2
   unix))
 
-; R1-A0 strict typed receipt identity and empty authority boundary.
+; R1-A0 strict typed receipt identity and production authority boundary.
 (test
  (name test_receipt_r1)
  (libraries cabol.family_evidence ounit2)
@@ -125,7 +125,7 @@
 (executable
  (name test_receipt_r3)
  (modules test_receipt_r3 cabol_family_evidence_r3_testable)
- (libraries cabol.family_evidence ounit2))
+ (libraries cabol.family_evidence yojson ounit2))
 
 ; R4 test-only source-synchronized seam. It binds typed cost and serialization
 ; facts to accepted R3 vectors without exposing test authority through install.
@@ -208,6 +208,32 @@
  (name test_family_strict_json)
  (modules test_family_strict_json family_strict_json)
  (libraries ounit2 yojson))
+
+(executable
+ (name test_family_frozen_data)
+ (modules test_family_frozen_data family_frozen_data family_strict_json)
+ (libraries
+  cabol.common
+  cabol.backend
+  cabol.uplc
+  ounit2
+  unix
+  yojson))
+
+; Strict census-to-production loader for the forty enrolled public routes.
+(executable
+ (name test_l4_public_route_runner)
+ (modules
+  test_l4_public_route_runner
+  l4_public_route_runner
+  family_strict_json)
+ (libraries
+  cabol.common
+  cabol.family_evidence
+  cabol.family_driver
+  ounit2
+  unix
+  yojson))
 
 ; L4 facts emitter: publication/reproducibility overlay from cell evidence.
 (executable

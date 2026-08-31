@@ -49,6 +49,108 @@
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
 
+; Build-graph deps for `dune exec` from a clean archive (action-only deps
+; are not enough — they apply to runtest, not to building the .exe).
+(rule
+ (target ox_cli_path_source_truth.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_overflow.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(rule
+ (target ox_install_ready.ml)
+ (deps (package cabol))
+ (action
+  (with-stdout-to %{target}
+   (progn
+    (echo "(* Auto-generated: forces package cabol install into dune-exec. *)")
+    (echo "let ready = ()")))))
+
+; OX source-truth P0: specialization must not bake datum-read operands.
+(test
+ (name test_ox_source_truth_p0)
+ (modules test_ox_source_truth_p0 ox_cli_path_source_truth)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../examples/karda/shared_signer.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_SHARED_SIGNER %{dep:../../examples/karda/shared_signer.karda}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; OX source-truth P0 retained test 5: host-domain integer conversions.
+(test
+ (name test_ox_owned_overflow_p0)
+ (modules test_ox_owned_overflow_p0 ox_cli_path_overflow)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Atomic two-output publication: map-symlink→directory with UPLC below.
+(rule
+ (target ox_cli_path_review_blockers.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(test
+ (name test_ox_review_blockers_p0)
+ (modules test_ox_review_blockers_p0 ox_cli_path_review_blockers)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; OX source-truth P0 retained test 7: installed public signatures.
+(test
+ (name test_installed_source_truth_client)
+ (modules test_installed_source_truth_client ox_install_ready)
+ (libraries unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Final-review: refusal boundary + CLI honesty Z-safety.
+(test
+ (name test_karda_cli_honesty)
+ (modules test_karda_cli_honesty)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; One-pass route law: private self-test via -linkall + env handshake.
+(test
+ (name test_ox_single_route_linkall)
+ (modules test_ox_single_route_linkall)
+ (libraries cabol.karda)
+ (link_flags (:standard -linkall))
+ (package cabol)
+ (action
+  (setenv CABOL_KARDA_INTERNAL_SINGLE_ROUTE_TEST_STATE pending
+   (run %{test}))))
+
 ; Review-blocker regressions for Constr-case (red then green).
 (test
  (name test_constr_case_review)
@@ -66,3 +168,25 @@
     %{dep:../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+; FL-W2-01/02/05/07 native compile_located diagnostics.
+(test
+ (name test_fl_w2_compile_located)
+ (modules test_fl_w2_compile_located)
+ (libraries cabol.karda cabol.backend ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_fl_w2_installed_client)
+ (modules test_fl_w2_installed_client)
+ (libraries ounit2 unix str)
+ (deps
+  clients/ox_fl_w2_compile_located_client.ml
+  clients/ox_fl_w2_api_compat_client.ml)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

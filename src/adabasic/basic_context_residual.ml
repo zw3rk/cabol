@@ -18,6 +18,12 @@ let malformed_core = "ABAS-CTX-CORE"
 let error_to_string = Syntax.error_to_string
 let ( let* ) = Result.bind
 
+(** Approved finite signer-list budget for the canonical CONTEXT route.
+    CONTEXT has no source list declaration from which to derive this value;
+    the source-truth P0 boundary therefore uses the same MAX-8 budget as the
+    enrolled AdaBasic signer surfaces. *)
+let max_context_signatories = 8
+
 let error_at span code message = Error { Syntax.code; message; span }
 
 let fragment_site name span : Fragment.site =
@@ -116,7 +122,13 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
             "TRANSACTION_SIGNED_BY must name a visible binding"
       | Some pkh_var ->
           fragment_result span
-            (Fragment.signer_present_bound ~scope ~context_var:"ctx"
+            (Fragment.signer_present_bound_with_max
+               ~max_signatories:max_context_signatories
+               ~overflow_site:
+                 (fragment_site (leg_prefix ^ "-signer-overflow") span)
+               ~overflow_reject:
+                 "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
+               ~scope ~context_var:"ctx"
                ~pkh_var:(resolve_var binders pkh_var)
                ~site:(fragment_site (leg_prefix ^ "-signer") span)
                ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success))
@@ -349,7 +361,7 @@ let backend_config () =
     deterministic_seed = "adabasic-context-narrowing";
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
-let compile_contract ~filename ~source (contract : Core.contract) =
+let compile_contract ~output_file ~filename ~source (contract : Core.contract) =
   match contract.validators with
   | [ validator ] when Option.is_some validator.context ->
       let* fragment = lower_validator contract validator in
@@ -359,7 +371,7 @@ let compile_contract ~filename ~source (contract : Core.contract) =
       in
       let* locs =
         fragment_result validator.span
-          (Fragment.to_source_map_locs ~output_file:(filename ^ ".uplc") fragment)
+          (Fragment.to_source_map_locs ~output_file fragment)
       in
       let outcome =
         Compile.compile_from_cps (backend_config ())
@@ -379,11 +391,15 @@ let compile_contract ~filename ~source (contract : Core.contract) =
       error_at contract.span malformed_core
         "CONTEXT compile expects exactly one CONTEXT validator"
 
-let compile_source ~filename ~source contract =
-  try compile_contract ~filename ~source contract with
+let compile_source_for_output ~output_file ~filename ~source contract =
+  try compile_contract ~output_file ~filename ~source contract with
   | exn ->
       error_at
         { Syntax.start = { filename; line = 1; column = 0 };
           stop = { filename; line = 1; column = 0 } }
         backend_failure
         (Printf.sprintf "CONTEXT backend exception: %s" (Printexc.to_string exn))
+
+let compile_source ~filename ~source contract =
+  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename ~source
+    contract

@@ -826,36 +826,36 @@ let test_fc05_cancel_pascard _ =
     must compile in all four languages AND return the same verdict on the
     same vectors, which is the L3 property applied to the native corpus.
 
-    Adding a shared example to one language and forgetting the others fails
-    the completeness check below, so the corpus cannot drift back out of
-    parity silently. *)
+    The active shared inventory is explicit. Historical examples can keep a
+    [shared_] filename while one language archives them, but they no longer
+    claim four-language parity. New active shared examples must be added to
+    the inventory and supplied by every language. *)
 let shared_languages =
   [ ("pascard", ".pascard", fun s -> Cabol_pascard.Pascard.compile_source s);
     ("adabasic", ".abas", fun s -> Cabol_adabasic.Surface.parse_and_compile s);
     ("cardalog", ".clog", fun s -> Cabol_cardalog.Surface.compile s);
     ("karda", ".karda", fun s -> Cabol_karda.Surface.compile_auto s) ]
 
-let shared_stems () =
-  List.concat_map
-    (fun (lang, ext, _) ->
-      let dir = Filename.concat (Filename.concat root "examples") lang in
-      if not (Sys.file_exists dir) then []
-      else
-        Sys.readdir dir |> Array.to_list
-        |> List.filter_map (fun file ->
-               if
-                 String.length file > String.length ext
-                 && Filename.extension file = ext
-                 && String.length file >= 7
-                 && String.sub file 0 7 = "shared_"
-               then Some (Filename.remove_extension file)
-               else None))
-    shared_languages
-  |> List.sort_uniq compare
+let shared_stems = [ "shared_signer"; "shared_valid_from" ]
+
+let retired_shared_stems = [ "shared_paid_to"; "shared_signer_count" ]
+
+let shared_looking_stems lang ext =
+  let dir = Filename.concat (Filename.concat root "examples") lang in
+  if not (Sys.file_exists dir) then []
+  else
+    Sys.readdir dir |> Array.to_list
+    |> List.filter_map (fun file ->
+           if
+             String.length file > String.length ext
+             && Filename.extension file = ext
+             && String.length file >= 7
+             && String.sub file 0 7 = "shared_"
+           then Some (Filename.remove_extension file)
+           else None)
+    |> List.sort_uniq compare
 
 let test_shared_examples_exist_in_every_language _ =
-  let stems = shared_stems () in
-  skip_if (stems = []) "no shared examples yet";
   List.iter
     (fun stem ->
       List.iter
@@ -869,7 +869,19 @@ let test_shared_examples_exist_in_every_language _ =
             (Printf.sprintf "%s is missing its %s port (%s)" stem lang path)
             (Sys.file_exists path))
         shared_languages)
-    stems
+    shared_stems;
+  List.iter
+    (fun (lang, ext, _) ->
+      let unexpected =
+        shared_looking_stems lang ext
+        |> List.filter (fun stem ->
+               not
+                 (List.mem stem shared_stems
+                 || List.mem stem retired_shared_stems))
+      in
+      assert_equal ~printer:(String.concat ", ")
+        ~msg:(lang ^ ": undeclared shared-looking examples") [] unexpected)
+    shared_languages
 
 let mint_ctx ~entries ~input_refs =
   Cabol_kernel.Sc_fixture.to_script_context_data
@@ -886,21 +898,21 @@ let with_redeemer redeemer = function
   | other -> other
 
 let test_shared_examples_agree_on_vectors _ =
-  let stems = shared_stems () in
-  skip_if (stems = []) "no shared examples yet";
   (* Deliberately spans accept and reject for every leg the shared corpus
      uses: signer present/absent, lower bound above/below, payment
      sufficient/absent. A group that agrees on all of these is implementing
      one policy, not four that happen to accept the same fixture. *)
   let vectors =
     [ ("signed-late-paid",
-       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
+         ~output_addrs:[ ("ben", 50) ]);
       ("signed-early-paid",
-       sc ~signatories:[ "ben" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:0
+         ~output_addrs:[ ("ben", 50) ]);
       ("unsigned-late-paid",
        sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
       ("signed-late-unpaid",
-       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:2000 ~output_addrs:[]);
       ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
       ("two-of-three",
        sc ~signatories:[ "a1"; "a2" ] ~validity_lower:2000
@@ -914,12 +926,12 @@ let test_shared_examples_agree_on_vectors _ =
       ("redeemer-shared",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "shared-corpus"))
-         (sc ~signatories:[ "ben" ] ~validity_lower:2000
+         (sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
             ~output_addrs:[ ("ben", 50) ]));
       ("redeemer-other",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "other"))
-         (sc ~signatories:[ "ben" ] ~validity_lower:2000
+         (sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
             ~output_addrs:[ ("ben", 50) ])) ]
   in
   List.iter
@@ -977,7 +989,7 @@ let test_shared_examples_agree_on_vectors _ =
                     (a = b))
                 first outcomes)
             rest)
-    stems
+    shared_stems
 
 (** {1 L2/L3 substance for all 32 canonical cells}
 
@@ -1215,24 +1227,17 @@ let test_every_cell_agrees_across_languages _ =
 
 (** {1 What the cross-language claims are actually worth}
 
-    Independent review (2026-08-18) refuted two claims made here earlier, and
-    both refutations are pinned below rather than quietly corrected, because
-    each one bounds how much the surrounding suite proves.
+    Independent review (2026-08-18) found that the original family ports
+    often emitted one shared backend artifact. The current FC00--FC07 census
+    instead pins differing UPLC text across all four frontends after removing
+    the generated language-name binder difference.
 
-    First: the four languages emit the SAME ARTIFACT. All four residual
-    surfaces lower through the same [Residual_sc_pred] / [Residual_sc_fragment]
-    builders, so for a given contract the UPLC is byte-identical across
-    PasCard, AdaBasic, CardaLog and Karda. That means
-    [test_every_cell_agrees_across_languages] evaluates one program four times
-    and cannot fail. It is a useful check that the four surface keyword tables
-    map onto the same backend leg -- a parser-table test -- but it carries no
-    evidential weight about semantic equivalence, and must not be quoted as
-    "four languages agree". A real L3 claim needs a frontend with an
-    independent lowering path.
-
-    Pinning it here makes the situation visible instead of implied: if a
-    frontend ever gains its own lowering, this test fails and the equivalence
-    claim becomes worth something. *)
+    Different bytes are necessary evidence of distinct routes, but they do
+    not prove semantic equivalence or independent general-purpose lowerers.
+    The agreement suite must still evaluate each retained artifact against
+    the shared positive and negative vectors. Qualification additionally
+    requires owned parsing/checking, located rejection, source review, and
+    publication evidence. *)
 let test_family_cells_share_one_backend_artifact _ =
   let cells = canonical_cells () in
   skip_if (cells = []) "family contracts absent";
@@ -1276,13 +1281,16 @@ let test_family_cells_share_one_backend_artifact _ =
             differing := contract :: !differing
       | [] -> ())
     cells;
-  (* Observed: after lang-hex binder normalisation, only FC00 matches across
-     the four FEs; FC01-FC07 differ. Differing bytes do not by themselves prove
-     independent lowerings — only that the emitted UPLC text is not identical
-     across languages for those cells. *)
+  (* Observed: after lang-hex binder normalisation, FC00-FC07 all differ across
+     the four FEs. FC00 joined this census when PasCard started lowering its
+     source-declared Spending purpose through its own collision-safe gate.
+     Differing bytes do not by themselves prove independent lowerings — only
+     that the emitted UPLC text is not identical across languages for those
+     cells. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC01-vesting"; "FC02-hello-owner"; "FC03-multisig-threshold";
+    [ "FC00-always-accept"; "FC01-vesting"; "FC02-hello-owner";
+      "FC03-multisig-threshold";
       "FC04-nft-mint-one-shot"; "FC05-vault-claim-cancel"; "FC06-htlc-hashlock";
       "FC07-gift-simple" ]
     (List.sort compare !differing)

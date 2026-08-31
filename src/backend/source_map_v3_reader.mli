@@ -45,12 +45,24 @@ type error = { code : string; message : string }
     generated line; source, original-position, and name deltas persist across
     lines. Duplicate top-level fields are rejected.
 
-    Error codes are stable within the [SMAP-E001]--[SMAP-E019] namespace;
+    Error codes are stable within the [SMAP-E001]--[SMAP-E021] namespace;
     messages add actionable field or generated-line/segment context. The
     default [Allow_empty] policy accepts a valid map with zero segments, while
     [Require_nonempty] rejects it with [SMAP-E018]. *)
 val decode :
   ?empty_policy:empty_policy -> string -> (decoded, error) result
+
+(** [validate_generated_text ~generated_text text] performs the complete
+    [decode] validation and also requires every mapping segment's generated
+    line and column to exist in the exact emitted document. Columns are byte
+    offsets and may point exactly at the end of a line. A final newline creates
+    a final empty generated line. Generated-line and generated-column failures
+    use stable codes [SMAP-E020] and [SMAP-E021]. *)
+val validate_generated_text :
+  ?empty_policy:empty_policy ->
+  generated_text:string ->
+  string ->
+  (decoded, error) result
 
 (** Render a stable code followed by its diagnostic message. *)
 val error_to_string : error -> string

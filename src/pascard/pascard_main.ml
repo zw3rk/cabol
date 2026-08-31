@@ -3,6 +3,9 @@
     {[
       pascard compile FILE.pascard [-o OUT.uplc]
         [--source-map] [--cost-report] [--blueprint]
+      pascard compile --family-diagnostic --source FILE.pascard
+        --out PRETTY --compact-out COMPACT --map MAP
+        --fingerprint FINGERPRINT --blueprint BLUEPRINT
       pascard check FILE.pascard
       pascard parse FILE.pascard
       pascard version
@@ -32,6 +35,9 @@ let usage () =
     "Usage:\n\
     \  pascard compile FILE.pascard [-o OUT.uplc] [--source-map] \
      [--cost-report] [--blueprint]\n\
+    \  pascard compile --family-diagnostic --source FILE.pascard \
+     --out PRETTY --compact-out COMPACT --map MAP \
+     --fingerprint FINGERPRINT --blueprint BLUEPRINT\n\
     \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
     \  pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]\n\
@@ -39,11 +45,9 @@ let usage () =
     \  pascard version\n\
     \  pascard help"
 
-let write_text ~path text =
-  Out_channel.with_open_text path (fun oc ->
-      output_string oc text;
-      if text = "" || text.[String.length text - 1] <> '\n' then
-        output_char oc '\n')
+module Atomic = Pascard_cli_support.Cli_atomic_publish
+
+let write_text = Atomic.write_text
 
 let write_uplc ~path_opt text =
   match path_opt with
@@ -52,6 +56,20 @@ let write_uplc ~path_opt text =
       if text = "" || text.[String.length text - 1] <> '\n' then
         print_newline ()
   | Some path -> write_text ~path text
+
+let publish_uplc_map_pair ~uplc_path ~uplc_text ~map_json =
+  Atomic.publish_uplc_map_pair ~uplc_path ~uplc_text ~map_json ()
+
+let publish_uplc_only ~path_opt text =
+  match path_opt with
+  | None ->
+      write_uplc ~path_opt:None text;
+      Ok ()
+  | Some path -> (
+      try
+        write_uplc ~path_opt:(Some path) text;
+        Ok ()
+      with Sys_error msg -> Error msg)
 
 (** Default .uplc path next to the input source (for file emit / maps). *)
 let default_uplc_path (src : string) : string =
@@ -113,13 +131,14 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
           print_endline
             {|{"ok":false,"pascardStub":true,"error":"no artifacts"}|}
   in
+  (* Law 6: every failure path keeps stdout empty (no cost/blueprint stubs)
+     and must not publish UPLC/map artifacts. *)
   if Diagnostic.has_error out.diagnostics then (
     if family_diagnostic then (
       emit_machine_diagnostic out.diagnostics;
       1)
     else (
       print_diagnostics out.diagnostics;
-      emit_stubs ();
       1))
   else
     match out.artifacts with
@@ -128,7 +147,6 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
           "pascard: compile produced no artifacts without Error \
            diagnostics (internal)";
         print_diagnostics out.diagnostics;
-        emit_stubs ();
         1
     | Some arts ->
         let uplc_path =
@@ -137,59 +155,135 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
           | None when source_map -> Some (default_uplc_path path)
           | None -> None
         in
-        write_uplc ~path_opt:uplc_path arts.uplc_text;
-        let map_status =
-          if not source_map then Ok ()
+        (* Law 7: when --source-map is requested, confirm the sidecar exists
+           before writing, then stage/rename the pair so a map I/O failure
+           cannot leave UPLC overwritten. *)
+        let map_plan =
+          if not source_map then Ok None
           else
             match (uplc_path, arts.source_map_v3) with
             | None, _ ->
                 Error
                   "pascard compile: --source-map requires a file output \
                    (-o or default .uplc path)"
-            | Some uplc, Some map_json ->
-                let map_file = uplc ^ ".map" in
-                write_text ~path:map_file map_json;
-                Ok ()
             | Some _, None ->
                 Error
                   "pascard compile: --source-map requested but backend \
                    returned no source_map_v3"
+            | Some uplc, Some map_json -> Ok (Some (uplc, map_json))
         in
-        (match map_status with
+        (match map_plan with
         | Error msg ->
             prerr_endline msg;
             1
-        | Ok () ->
-            Printf.printf "stamp=%s ok\n"
-              (Cabol_backend.Backend_artifacts.cli_stamp_of_option
-                 arts.residual_mode);
-            emit_stubs ();
-            print_diagnostics out.diagnostics;
-            0)
+        | Ok None -> (
+            match publish_uplc_only ~path_opt:uplc_path arts.uplc_text with
+            | Error msg ->
+                prerr_endline msg;
+                1
+            | Ok () ->
+                Printf.printf "stamp=%s ok\n"
+                  (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                     arts.residual_mode);
+                emit_stubs ();
+                print_diagnostics out.diagnostics;
+                0)
+        | Ok (Some (uplc, map_json)) -> (
+            match
+              publish_uplc_map_pair ~uplc_path:uplc ~uplc_text:arts.uplc_text
+                ~map_json
+            with
+            | Error msg ->
+                prerr_endline msg;
+                1
+            | Ok () ->
+                Printf.printf "stamp=%s ok\n"
+                  (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                     arts.residual_mode);
+                emit_stubs ();
+                print_diagnostics out.diagnostics;
+                0))
 
-(** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
+type public_compile_profile = {
+  source : string;
+  pretty : string;
+  compact : string;
+  source_map : string;
+  fingerprint : string;
+  blueprint : string;
+}
+
+let cmd_compile_public_profile (profile : public_compile_profile) =
+  let outcome =
+    Pascard.compile_file ~output_file:profile.pretty profile.source
+  in
+  if Diagnostic.has_error outcome.diagnostics then (
+    emit_machine_diagnostic outcome.diagnostics;
+    2)
+  else
+    match outcome.artifacts with
+    | None ->
+        prerr_endline
+          "pascard: public compile produced no artifacts without Error diagnostics";
+        2
+    | Some artifacts -> (
+        match
+          ( artifacts.uplc_compact_text,
+            artifacts.source_map_v3,
+            Pascard.blueprint_json ~title:(Filename.basename profile.source)
+              outcome )
+        with
+        | None, _, _ ->
+            prerr_endline "pascard: public compile produced no compact UPLC";
+            2
+        | _, None, _ ->
+            prerr_endline "pascard: public compile produced no source map";
+            2
+        | _, _, None ->
+            prerr_endline "pascard: public compile produced no blueprint";
+            2
+        | Some compact, Some source_map, Some blueprint ->
+            let blueprint_is_real =
+              try
+                match Yojson.Safe.from_string blueprint with
+                | `Assoc fields ->
+                    List.assoc_opt "pascardStub" fields = Some (`Bool false)
+                | _ -> false
+              with Yojson.Json_error _ -> false
+            in
+            if not blueprint_is_real then (
+              prerr_endline
+                "pascard: public compile requires a non-stub CIP-57 blueprint";
+              2)
+            else
+              match
+                Atomic.publish_text_files_atomically
+                  [ (profile.pretty, artifacts.uplc_text);
+                    (profile.compact, compact);
+                    (profile.source_map, source_map);
+                    (profile.fingerprint, artifacts.build_fingerprint);
+                    (profile.blueprint, blueprint) ]
+              with
+              | Ok () -> 0
+              | Error message ->
+                  prerr_endline message;
+                  2)
+
+(** Parse + type-check only (no backend compile / no UPLC emit). *)
 let cmd_check path ~family_diagnostic =
-  let out = Pascard.compile_file path in
-  if Diagnostic.has_error out.diagnostics then (
+  let diags = Pascard.check_file path in
+  if Diagnostic.has_error diags then (
     if family_diagnostic then (
-      emit_machine_diagnostic out.diagnostics;
+      emit_machine_diagnostic diags;
       1)
     else (
       prerr_endline (Printf.sprintf "fail: %s" path);
-      print_diagnostics out.diagnostics;
+      print_diagnostics diags;
       1))
-  else
-    match out.artifacts with
-    | None ->
-        prerr_endline (Printf.sprintf "fail: %s" path);
-        prerr_endline
-          "pascard check: no artifacts without Error diagnostics (internal)";
-        print_diagnostics out.diagnostics;
-        1
-    | Some _ ->
-        print_endline (Printf.sprintf "ok: %s" path);
-        print_diagnostics out.diagnostics;
-        0
+  else (
+    print_endline (Printf.sprintf "ok: %s" path);
+    print_diagnostics diags;
+    0)
 
 
 let cmd_eval path ctx_args =
@@ -261,6 +355,85 @@ let parse_compile_args (args : string list) :
   in
   loop None None false false false false args
 
+let parse_public_compile_args (args : string list) :
+    (public_compile_profile, string) result =
+  let duplicate flag = Error ("pascard compile: duplicate " ^ flag) in
+  let missing flag = Error ("pascard compile: " ^ flag ^ " requires an argument") in
+  let rec loop source pretty compact source_map fingerprint blueprint
+      family_diagnostic = function
+    | [] -> (
+        match
+          ( source,
+            pretty,
+            compact,
+            source_map,
+            fingerprint,
+            blueprint,
+            family_diagnostic )
+        with
+        | Some source, Some pretty, Some compact, Some source_map,
+          Some fingerprint, Some blueprint, true ->
+            Ok { source; pretty; compact; source_map; fingerprint; blueprint }
+        | _, _, _, _, _, _, false ->
+            Error "pascard compile: public profile requires --family-diagnostic"
+        | None, _, _, _, _, _, _ -> Error "pascard compile: missing --source"
+        | _, None, _, _, _, _, _ -> Error "pascard compile: missing --out"
+        | _, _, None, _, _, _, _ ->
+            Error "pascard compile: missing --compact-out"
+        | _, _, _, None, _, _, _ -> Error "pascard compile: missing --map"
+        | _, _, _, _, None, _, _ ->
+            Error "pascard compile: missing --fingerprint"
+        | _, _, _, _, _, None, _ ->
+            Error "pascard compile: missing --blueprint")
+    | "--family-diagnostic" :: rest ->
+        if family_diagnostic then duplicate "--family-diagnostic"
+        else
+          loop source pretty compact source_map fingerprint blueprint true rest
+    | "--source" :: [] -> missing "--source"
+    | "--source" :: value :: rest ->
+        if source <> None then duplicate "--source"
+        else
+          loop (Some value) pretty compact source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--out" :: [] -> missing "--out"
+    | "--out" :: value :: rest ->
+        if pretty <> None then duplicate "--out"
+        else
+          loop source (Some value) compact source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--compact-out" :: [] -> missing "--compact-out"
+    | "--compact-out" :: value :: rest ->
+        if compact <> None then duplicate "--compact-out"
+        else
+          loop source pretty (Some value) source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--map" :: [] -> missing "--map"
+    | "--map" :: value :: rest ->
+        if source_map <> None then duplicate "--map"
+        else
+          loop source pretty compact (Some value) fingerprint blueprint
+            family_diagnostic rest
+    | "--fingerprint" :: [] -> missing "--fingerprint"
+    | "--fingerprint" :: value :: rest ->
+        if fingerprint <> None then duplicate "--fingerprint"
+        else
+          loop source pretty compact source_map (Some value) blueprint
+            family_diagnostic rest
+    | "--blueprint" :: [] -> missing "--blueprint"
+    | "--blueprint" :: value :: rest ->
+        if blueprint <> None then duplicate "--blueprint"
+        else
+          loop source pretty compact source_map fingerprint (Some value)
+            family_diagnostic rest
+    | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
+        Error (Printf.sprintf "pascard compile: unknown public-profile flag %S" flag)
+    | argument :: _ ->
+        Error
+          (Printf.sprintf
+             "pascard compile: unexpected public-profile argument %S" argument)
+  in
+  loop None None None None None None false args
+
 let main () =
   match Array.to_list Sys.argv with
   | [] | [ _ ] ->
@@ -285,15 +458,27 @@ let main () =
   | _ :: "eval" :: _ -> prerr_endline "Usage: pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]"; 1
   | _ :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "cost" :: _ -> prerr_endline "Usage: pascard cost FILE.pascard"; 1
-  | _ :: "compile" :: rest -> (
-      match parse_compile_args rest with
-      | Error msg ->
-          prerr_endline msg;
-          1
-      | Ok (path, out_opt, source_map, cost_report, blueprint, family_diagnostic)
-        ->
-          cmd_compile path out_opt ~source_map ~cost_report ~blueprint
-            ~family_diagnostic)
+  | _ :: "compile" :: rest ->
+      if List.mem "--source" rest then
+        (match parse_public_compile_args rest with
+        | Error msg ->
+            prerr_endline msg;
+            2
+        | Ok profile -> cmd_compile_public_profile profile)
+      else
+        (match parse_compile_args rest with
+        | Error msg ->
+            prerr_endline msg;
+            1
+        | Ok
+            ( path,
+              out_opt,
+              source_map,
+              cost_report,
+              blueprint,
+              family_diagnostic ) ->
+            cmd_compile path out_opt ~source_map ~cost_report ~blueprint
+              ~family_diagnostic)
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

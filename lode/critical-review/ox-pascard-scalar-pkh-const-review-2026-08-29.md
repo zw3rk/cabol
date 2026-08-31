@@ -273,3 +273,73 @@ Residual risks are nonblocking:
 - Current controller `master` has advanced beyond the dispatch base. Integration should rerun the same gates after merge, but I found no semantic or ACL defect in this reviewed lane range.
 
 Validated repair invariant: keep `Set_members of expr list` public; keep exact aggregate `set(...)` provenance in per-parse metadata; pass it only through additive APIs into the typed set value; never replace it with global state or a guessed source search.
+
+---
+
+## Controller adjudication after the full-language audit
+
+The focused approval is not the final integration verdict. The later
+four-language GPT-5.6-sol xhigh audit compared the candidate to the actual
+dispatch base and found a separate installed-source compatibility break:
+
+- `966dc018c:src/pascard/surface_ast.mli` exposes
+  `v2_const_decl.elements : expr list`;
+- integrated `2c7c50816:src/pascard/surface_ast.mli` replaces that field with
+  `init : v2_const_init`;
+- the approved `Set_members` client tests a constructor introduced during the
+  same lane, so it does not protect the pre-lane record API.
+
+This finding is verified against the two revisions and is material. It does
+not invalidate the scalar PKH semantics, exact byte behavior, maps, or gate
+results. It means the slice remains open until the original public record
+shape is restored through a non-breaking internal representation. The repair
+requirements are frozen in
+`lode/language-family/m8/WO-OX-PASCARD-SCALAR-PKH-CONST.md`.
+
+---
+
+## Final full-audit repair review of `8885d16b6..d85adc1dd`
+
+**Reviewer:** fresh read-only GPT-5.6-sol xhigh agent
+**Integrated merge:** `df2ee09a3`
+**Verdict:** **APPROVE**
+
+The response below is preserved verbatim.
+
+---
+
+APPROVE
+
+No blocking findings in `8885d16b6..d85adc1dd` or its merge at `df2ee09a3`.
+
+Key review results:
+
+- Public API matches `966dc018c`: `v2_const_decl.elements : expr list` is restored exactly. Only additive public declarations remain at [surface_ast.mli](/Users/angerman/Projects/zw3rk/cabol/src/pascard/surface_ast.mli:175).
+- Scalar and set syntax are classified during parsing. Forward named set declarations are validated against the final set table at [surface_bridge.ml](/Users/angerman/Projects/zw3rk/cabol/src/pascard/surface_bridge.ml:385).
+- Action and unknown named types return exact `PASC-P5-E004`; they never reach `SURFACE_OK`.
+- The explicit `set_expr_spans` sidecar preserves aggregate `set(...)` provenance without global state.
+- Formatter selection uses the final declared set table at [canonical_v2.ml](/Users/angerman/Projects/zw3rk/cabol/src/pascard/canonical_v2.ml:108).
+- Oversized authority indices stop before `Z.to_int`, return the located diagnostic, and produce no artifacts at [surface_resolve.ml](/Users/angerman/Projects/zw3rk/cabol/src/pascard/surface_resolve.ml:1147).
+- The integrated FE patch has the same stable patch ID as the reviewed lane: `1f664cb664bbfd0865c99618a8dd0693c47abf28`.
+- ACL, whitespace, trailers, and lane cleanliness are clean.
+
+TDD history was reproduced independently:
+
+- `db2a747eb`: missing `elements` fails to compile; positive and negative overflow cases raise the pinned `Z.Overflow` failures.
+- `ee226210b`: API 2/2, installed client 1/1, overflow 6/6 pass.
+- `2280a759c`: `Set_members` is unbound; action and unknown named-set tests fail 2/2 as intended.
+- `336f82ac8`: compatibility 1/1, installed clients 2/2, named-set refusal 2/2 pass.
+- `860f6107b`: forward set case fails 1/3 with premature `PASC-P5-E004`.
+- `d85adc1dd`: forward-declaration suite passes 3/3.
+
+Current-master gates:
+
+- `dune build @install`: pass.
+- API/install/classification/forward/overflow/scalar suites: 2/2, 1/1, 2/2, 2/2, 3/3, 6/6, 29/29.
+- FC05/06: 9/9.
+- Threshold v2: 17/17.
+- Family portfolio: 27/27.
+- Native identity: 4/4.
+- `git diff --check`: pass.
+
+`make test-pascard` still reports the known FC05 source-map size pin: expected `40357`, actual `40202`. I reproduced the identical failure at lane base `8885d16b6`; this repair did not introduce it.

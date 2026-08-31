@@ -20,6 +20,14 @@ let sample =
   | Some path -> resolve_dependency path
   | None -> resolve_dependency Adabasic_a2_properties_paths.sample
 
+let shared_signer_example =
+  match Sys.getenv_opt "ADABASIC_A2_SHARED_SIGNER" with
+  | Some path -> resolve_dependency path
+  | None ->
+      Filename.concat
+        (Filename.dirname (Filename.dirname sample))
+        "shared_signer.abas"
+
 let read path = In_channel.with_open_bin path In_channel.input_all
 
 let write path text =
@@ -334,8 +342,7 @@ let test_program_route_and_anti_template _ =
    | Error error -> assert_failure (Syntax.error_to_string error)
    | Ok program -> assert_equal "StructuredPropertyGate" program.envelope.name.spelling);
   with_temp_dir "adabasic-a2-route-" (fun directory ->
-    let examples_dir = Filename.dirname (Filename.dirname sample) in
-    let compile_target = Filename.concat examples_dir "shared_signer.abas" in
+    let compile_target = shared_signer_example in
     let output = Filename.concat directory "shared_signer.uplc" in
     let compile_result =
       run_cli ~directory
@@ -344,7 +351,7 @@ let test_program_route_and_anti_template _ =
     assert_equal ~msg:compile_result.stderr 0 compile_result.status;
     assert_bool "canonical compile reports residual route"
       (contains compile_result.stdout "mode=residual");
-    assert_bool "canonical FC01 compile succeeds"
+    assert_bool "canonical shared_signer compile succeeds"
       (contains compile_result.stdout "ok");
     let check = run_cli ~directory [ "check"; sample ] in
     assert_equal ~msg:check.stderr 0 check.status;
@@ -534,13 +541,13 @@ let expect_located_error ~label source ~code ~line ~column ~message () =
 let test_fail_closed_diagnostics _ =
   let missing_if = replace_once structured_source "END IF\nNEXT Item" "NEXT Item" in
   expect_located_error ~label:"missing END IF" missing_if ~code:"ABAS-E2101"
-    ~line:21 ~column:1 ~message:"unexpected block terminator" ();
+    ~line:21 ~column:1 ~message:"IF requires END IF" ();
   let missing_select = replace_once structured_source "END SELECT\nELSE" "ELSE" in
   expect_located_error ~label:"missing END SELECT" missing_select ~code:"ABAS-E2101"
     ~line:18 ~column:1 ~message:"unexpected block terminator" ();
   let misplaced_if = replace_once structured_source "END IF\nNEXT Item" "END SELECT\nNEXT Item" in
   expect_located_error ~label:"misplaced END IF" misplaced_if ~code:"ABAS-E2101"
-    ~line:21 ~column:1 ~message:"unexpected block terminator" ();
+    ~line:21 ~column:1 ~message:"IF requires END IF" ();
   let mismatched_next = replace_once structured_source "NEXT Item" "NEXT Other" in
   expect_located_error ~label:"mismatched NEXT" mismatched_next ~code:"ABAS-E2101"
     ~line:22 ~column:1 ~message:"NEXT names \"Other\", expected \"Item\"" ();

@@ -36,6 +36,10 @@ type scope
     callback. *)
 type decoded_context
 
+(** A source-declared Spending datum whose complete envelope has been checked
+    inside one [decoded_context]. *)
+type decoded_datum
+
 type error = {
   code : string;
   message : string;
@@ -274,6 +278,32 @@ val with_datum_field :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Enter one owned Spending-datum scope using the ScriptContext fields already
+    held by {!with_decoded_context}. This checks the exact [Just] tag and arity,
+    then the declared datum constructor tag and arity, exactly once. The datum
+    is available only to [body], and the result must return through the owning
+    decoded-context callback. *)
+val with_spending_datum_in_context :
+  context:decoded_context ->
+  constr_tag:int ->
+  constr_arity:int ->
+  site:site ->
+  reject:string ->
+  body:(decoded_datum -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** Project and decode one field from an exact {!decoded_datum}. This does not
+    decode ScriptContext, ScriptInfo, Maybe, or the datum constructor again.
+    [index] must be inside the arity declared by the owning datum scope. *)
+val with_datum_field_in_decoded :
+  datum:decoded_datum ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Declare the script's purpose without reading anything else.
 
     The gate used to be reachable only as a side effect of a leg that wanted
@@ -326,6 +356,22 @@ val bound_int_equal :
   left_var:string ->
   right:[ `Literal of int | `Bound of string ] ->
   site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** Accept iff a bound integer lies between the inclusive [lower] and [upper]
+    bounds. Bounds are arbitrary-precision [Z.t] values and remain residual
+    UPLC integer constants. A declaration with [lower > upper] is rejected
+    with [A4G-E-INT-RANGE] before an artifact is built. *)
+val bound_int_inclusive_range :
+  scope:scope ->
+  context_var:string ->
+  value_var:string ->
+  lower:Z.t ->
+  upper:Z.t ->
+  lower_site:site ->
+  upper_site:site ->
   reject:string ->
   success:fragment ->
   (fragment, error) result
@@ -442,6 +488,25 @@ val signer_present_bound :
   success:fragment ->
   (fragment, error) result
 
+(** {!signer_present_bound} with an author-declared maximum for the complete
+    transaction signer list.
+
+    The list cardinality is checked before membership.  A match in an early
+    position therefore cannot hide an element beyond [max_signatories].  The
+    cardinality pass does not decode signer elements, so the first-match
+    behavior of {!signer_present} is otherwise unchanged. *)
+val signer_present_bound_with_max :
+  max_signatories:int ->
+  overflow_site:site ->
+  overflow_reject:string ->
+  scope:scope ->
+  context_var:string ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {!validity_starts_at_or_after} with the deadline read from a bound
     variable holding a decoded integer. *)
 val validity_starts_at_or_after_bound :
@@ -510,6 +575,10 @@ val with_decoded_context :
   body:(decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
+(** First-match signer membership using an already decoded context.  When
+    [max_signatories] is supplied, the complete list cardinality is checked
+    before membership, so an early match cannot hide an over-bound suffix.
+    The cardinality pass does not decode elements. *)
 val signer_present_in_context :
   ?max_signatories:int ->
   ?overflow_site:site ->
@@ -522,9 +591,33 @@ val signer_present_in_context :
   unit ->
   (fragment, error) result
 
+(** {!signer_present_in_context} with the expected key read from a bound
+    bytes variable. *)
+val signer_present_bound_in_context :
+  ?max_signatories:int ->
+  ?overflow_site:site ->
+  ?overflow_reject:string ->
+  context:decoded_context ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  unit ->
+  (fragment, error) result
+
 val validity_starts_at_or_after_in_context :
   context:decoded_context ->
   deadline:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!validity_starts_at_or_after_in_context} with the deadline read from a
+    bound integer variable. *)
+val validity_starts_at_or_after_bound_in_context :
+  context:decoded_context ->
+  deadline_var:string ->
   site:site ->
   reject:string ->
   success:fragment ->

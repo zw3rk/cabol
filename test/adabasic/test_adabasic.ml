@@ -4527,18 +4527,51 @@ let test_w8_compile_mode_residual_via_api _ =
 
 (** W8: the CLI binary [eval] on a residual-sum accept program reads stdin
     (["-"]) and exits 0 (accept verdict). *)
+
+(** Honest structural residual sources for generic CLI gates. Dual-PARAMETER
+    Fc01Vesting is typed-route only; these keep W8/W5/A5 intent on the public
+    compile/eval surface. *)
+let honest_accept_cli_src =
+  String.concat "\n"
+    [ "CONTRACT HonestAccept";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Main SPENDING";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
+let honest_signer_cli_src =
+  let hex =
+    let buf = Buffer.create 56 in
+    for i = 0 to 27 do Buffer.add_string buf (Printf.sprintf "%02x" i) done;
+    Buffer.contents buf
+  in
+  String.concat "\n"
+    [ "CONTRACT HonestSigner";
+      "TARGET Cardano.PlutusV3";
+      "TYPE TxSigners AS LIST OF PaymentKeyHash MAX 8";
+      "VALIDATOR Main SPENDING";
+      "PARAMETER TxSigners AS TxSigners";
+      "REQUIRE SIGNER_PRESENT(TxSigners, \"" ^ hex ^ "\")";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
 let test_w8_cli_eval_accept_stdin _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "eval" fc01_canonical_src in
+  let status, out = w8_run_cli_stdin "eval" honest_accept_cli_src in
   let s = w8_read_file out in
   Sys.remove out;
-  assert_bool "adabasic eval accept exit 0|2" (status = 0 || status = 2);
-  assert_bool "adabasic eval verdict line" (contains ~affix:"eval:" s)
+  assert_equal ~printer:string_of_int
+    ~msg:"adabasic eval accept exit 0" 0 status;
+  assert_bool "adabasic eval accept verdict" (contains ~affix:"accept" s)
 
 (** W8: vacuous eval on FC01 rejects when no signer supplied. *)
 let test_w8_cli_eval_reject_stdin _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "eval" fc01_canonical_src in
+  let status, out = w8_run_cli_stdin "eval" honest_signer_cli_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
@@ -4548,7 +4581,7 @@ let test_w8_cli_eval_reject_stdin _ =
 (** W8: canonical FC01 compile via stdin emits residual summary. *)
 let test_w8_cli_compile_residual_summary _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "compile" fc01_canonical_src in
+  let status, out = w8_run_cli_stdin "compile" honest_accept_cli_src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int
@@ -4714,7 +4747,7 @@ let test_w5_008_cli_tx_outputs_mode_label _ =
 let test_w5_008_cli_mode_filter_residual_admit _ =
   w8_skip_if_no_binary ();
   let status, out =
-    w8_run_cli_stdin "compile --mode=residual" fc01_canonical_src
+    w8_run_cli_stdin "compile --mode=residual" honest_accept_cli_src
   in
   let s = w8_read_file out in
   Sys.remove out;
@@ -4727,7 +4760,7 @@ let test_w5_008_cli_mode_filter_residual_admit _ =
 let test_w5_008_cli_mode_filter_residual_reject _ =
   w8_skip_if_no_binary ();
   let status, out =
-    w8_run_cli_stdin "compile --mode=host" fc01_canonical_src
+    w8_run_cli_stdin "compile --mode=host" honest_accept_cli_src
   in
   let s = w8_read_file out in
   Sys.remove out;
@@ -5222,7 +5255,7 @@ let test_a5_cli_compile_blueprint _ =
   w8_skip_if_no_binary ();
   let tmp = Filename.temp_file "a5_bp" ".abas" in
   let oc = Stdlib.open_out_bin tmp in
-  Stdlib.output_string oc fc01_canonical_src;
+  Stdlib.output_string oc honest_accept_cli_src;
   Stdlib.close_out oc;
   let status, out =
     w8_run_cli ["compile"; tmp; "--blueprint"]
@@ -5852,7 +5885,7 @@ let nb_w1_examples_dir =
     must exist on disk and round-trip through [Surface.parse_program] +
     [Basic_ir.compile_program]. Sorted for stable test output. *)
 let nb_w1_required_samples =
-  [ "shared_signer"; "shared_signer_count"; "shared_valid_from" ]
+  [ "always_accept"; "shared_signer"; "shared_valid_from" ]
 
 let nb_w1_sample_path name = Filename.concat nb_w1_examples_dir (name ^ ".abas")
 
@@ -5876,9 +5909,9 @@ let nb_w1_compile name =
       Error (Printf.sprintf "no artifacts; diags=[%s]" diags)
   | Some arts -> Ok arts.uplc_text
 
-(** DEF-021: examples/adabasic/ ships at least the three required samples
-    (hello_gate, map_sum, sc_outputs_sum) plus a README. Guards against an
-    accidental deletion or rename of a fixture. *)
+(** DEF-021: examples/adabasic/ ships the three body-owned product samples
+    (always_accept, shared_signer, shared_valid_from) plus a README.
+    Guards against accidental deletion or rename of a fixture. *)
 let test_nb_w1_examples_present _ =
   assert_bool "examples/adabasic/ directory exists"
     (Sys.is_directory nb_w1_examples_dir);

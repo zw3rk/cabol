@@ -1,8 +1,9 @@
-(** General v2 Pascal teaching compile — family FC ports and shared examples.
+(* Baseline public v2 teaching surface (installed) — frozen at 4c769021d.
 
-    Flagship FC01/FC03/FC05 dispatch stays in {!Canonical_v2}; everything
-    else that parses as v2 Menhir Pascal lowers here through the shared
-    {!Cabol_backend.Residual_sc_pred} builders. *)
+    Full inferred 4c769 surface preserved ([P], [R], [RSS], helpers).
+    [compile_legs] / [compile_typed] delegate compositionally through the
+    sealed private [V2_teaching_core] nested by dune preprocess (no
+    [List.find_map] collapse). *)
 
 module P = Pascore
 module R = Cabol_backend.Residual_sc_pred
@@ -45,7 +46,11 @@ let leg_of_predicate = function
   | P.V2_validity_starts_after { deadline = P.Int_lit _; _ } ->
       Error "strict StartsAfter with a literal uses the family FC06 route"
   | P.V2_value_paid_to_at_least
-      { beneficiary = P.Bytes_lit (beneficiary, _); amount = P.Int_lit amount; _ } ->
+      {
+        beneficiary = P.Bytes_lit (beneficiary, _);
+        amount = P.Int_lit amount;
+        _;
+      } ->
       if not (Z.fits_int amount) then
         Error "minimum amount is outside the finite backend integer range"
       else Ok (Paid (beneficiary, Z.to_int amount))
@@ -74,64 +79,20 @@ let extract_legs (body : P.v2_statement list) : (leg list, string) result =
   in
   go [] body
 
-let compile_legs (legs : leg list) : Cabol_backend.Compile.compile_outcome =
-  if legs = [] then R.compile_accept_all ()
-  else
-    let signers = List.filter_map (function Signer s -> Some s | _ -> None) legs in
-    let signer_datum =
-      List.find_map (function Signer_datum _ -> Some () | _ -> None) legs
-    in
-    let deadline =
-      List.find_map (function Validity n -> Some n | _ -> None) legs
-    in
-    let paid =
-      List.find_map (function Paid (a, n) -> Some (a, n) | _ -> None) legs
-    in
-    let message =
-      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
-    in
-    let sha256 =
-      List.find_map
-        (function Redeemer_sha256 h -> hex_bytes h | _ -> None)
-        legs
-    in
-    let authority =
-      List.find_map (function Authority (t, i) -> Some (t, i) | _ -> None) legs
-    in
-    let mint_one = List.exists (function Mint_one -> true | _ -> false) legs in
-    let datum_validity =
-      List.exists (function Validity_datum -> true | _ -> false) legs in
-    if datum_validity && signer_datum <> None then
-      Datum_bound.compile ~beneficiary:(Some ("beneficiary", 0))
-        ~deadline:(Some ("deadline", 1)) ()
-    else if datum_validity then (
-      if paid <> None then
-        Cabol_backend.Compile.
-          {
-            artifacts = None;
-            diagnostics =
-              [ Cabol_backend.Diagnostic.error ~code:"PASC-P5-E012"
-                  ~message:
-                    "Datum.deadline validity composes with signer checks only"
-                  ~origin:Cabol_backend.Diagnostic.Lowering
-                  ~language_id:"pascard" () ];
-          }
-      else RSS.compile_datum_deadline_signers ~signers ())
-    else if authority <> None || mint_one then
-      R.compile_minting_legs ?authority ~mint_one ()
-    else if message <> None || sha256 <> None then
-      R.compile_redeemer_legs ?message ?digest:sha256 ~signers ()
-    else R.compile_residual_sc_legs ~signers ?deadline ?paid ()
+let to_public_leg : leg -> V2_teaching_core.public_leg = function
+  | Signer s -> V2_teaching_core.Public_leg.Signer s
+  | Signer_datum field -> V2_teaching_core.Public_leg.Signer_datum field
+  | Validity n -> V2_teaching_core.Public_leg.Validity n
+  | Validity_datum -> V2_teaching_core.Public_leg.Validity_datum
+  | Paid (a, n) -> V2_teaching_core.Public_leg.Paid (a, n)
+  | Redeemer_message m -> V2_teaching_core.Public_leg.Redeemer_message m
+  | Redeemer_sha256 h -> V2_teaching_core.Public_leg.Redeemer_sha256 h
+  | Authority (t, i) -> V2_teaching_core.Public_leg.Authority (t, i)
+  | Mint_one -> V2_teaching_core.Public_leg.Mint_one
 
-let compile_typed (program : P.v2_program) : Cabol_backend.Compile.compile_outcome =
-  match extract_legs program.P.body with
-  | Error message ->
-      Cabol_backend.Compile.
-        {
-          artifacts = None;
-          diagnostics =
-            [ Cabol_backend.Diagnostic.error ~code:"PASC-P5-E012" ~message
-                ~origin:Cabol_backend.Diagnostic.Lowering ~language_id:"pascard" ()
-            ];
-        }
-  | Ok legs -> compile_legs legs
+let compile_legs (legs : leg list) : Cabol_backend.Compile.compile_outcome =
+  V2_teaching_core.compile_public_legs (List.map to_public_leg legs)
+
+let compile_typed (program : P.v2_program) :
+    Cabol_backend.Compile.compile_outcome =
+  V2_teaching_core.compile_typed ~source:"" program
