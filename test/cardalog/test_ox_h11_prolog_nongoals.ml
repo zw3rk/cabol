@@ -1591,8 +1591,7 @@ let decode_base64_vlq text index =
             loop ())
           else
             let number =
-              if !result land 1 <> 0 then lnot (!result lsr 1)
-              else !result lsr 1
+              if !result land 1 <> 0 then -(!result lsr 1) else !result lsr 1
             in
             Some (number, !i)
   in
