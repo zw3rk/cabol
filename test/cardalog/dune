@@ -133,10 +133,46 @@
 
 (rule
  (alias ox-h11-prolog-nongoals)
- (deps test_ox_h11_prolog_nongoals.exe ../../src/cardalog/cardalog_main.exe)
+ (deps test_ox_h11_prolog_nongoals.exe
+       test_ox_h11_derived_precedence.exe
+       test_ox_h11_cli_atomic_publication.exe
+       ../../src/cardalog/cardalog_main.exe)
+ (action
+  (progn
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_h11_prolog_nongoals.exe))
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_h11_derived_precedence.exe))
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_h11_cli_atomic_publication.exe)))))
+
+; OX-H11 remediation: narrow LC2-E-DERIVED precedence (extra-positive mutant).
+(test
+ (name test_ox_h11_derived_precedence)
+ (modules test_ox_h11_derived_precedence)
+ (libraries cabol.cardalog cabol.backend ounit2 str)
+ (deps (glob_files fixtures/*.clog))
+ (package cabol))
+
+; OX-H11 remediation: installed three-field Bounded_auth_plan.error pin.
+(test
+ (name test_ox_h11_installed_client)
+ (modules test_ox_h11_installed_client)
+ (libraries ounit2 unix)
+ (deps fixtures/ox_h11_bounded_auth_api_client.ml)
+ (package cabol))
+
+; OX-H11 remediation: real CLI UPLC/map atomic publication transaction.
+(test
+ (name test_ox_h11_cli_atomic_publication)
+ (modules test_ox_h11_cli_atomic_publication)
+ (libraries ounit2 unix)
+ (deps ../../src/cardalog/cardalog_main.exe
+       fixtures/lc2_bounded_auth.clog)
+ (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
-   (run ./test_ox_h11_prolog_nongoals.exe))))
+   (run %{test}))))
 
 (test
        (name test_bounded_auth)
