@@ -47,11 +47,11 @@ let fragment_error plan label (error : Fragment.error) =
      }
       : Plan.error)
 
-let build_lowered plan =
+let build_lowered ?output_file ?(validate = true) plan =
   (* The decoded context is owned by [with_decoded_context]; keeping this
      callback in the bridge makes it impossible for lowering to substitute a
      host boolean for ScriptContext signatory inspection. *)
-  let* () = Plan.validate plan in
+  let* () = if validate then Plan.validate plan else Ok () in
   let* scope =
     match Fragment.make_scope "cardalog-lc2-bounded-auth" with
     | Ok value -> Ok value
@@ -84,7 +84,11 @@ let build_lowered plan =
   let program = Builder.program ~name:"CardaLog-LC2-bounded-auth" ~params:[ "ctx" ]
       ~body:(Fragment.term fragment) () in
   let* source_map_locs =
-    match Fragment.to_source_map_locs ~output_file:"bounded_auth.uplc" fragment with
+    match
+      Fragment.to_source_map_locs
+        ~output_file:(Option.value output_file ~default:"bounded_auth.uplc")
+        fragment
+    with
     | Ok value -> Ok value
     | Error error -> fragment_error plan "source map" error
   in
@@ -96,16 +100,17 @@ let build_program plan =
 
 let lower = build_program
 
-let config () =
+let config ~optimization =
   let base = Backend.Backend_config.default () in
   { base with language_id = "cardalog"; language_version = "0.0.0";
     compiler_version = "cardalog-lc2-bounded-auth";
     deterministic_seed = "cardalog-lc2-bounded-auth-v1";
+    optimization;
     emit_source_map = true; pretty = true; residual_mode = Some Backend.Backend_artifacts.Residual }
 
-let compile plan =
-  let* () = Plan.validate plan in
-  let* program, locs = build_lowered plan in
+let compile_internal ?output_file ~optimization ~validate plan =
+  let* () = if validate then Plan.validate plan else Ok () in
+  let* program, locs = build_lowered ?output_file ~validate:false plan in
   let input : Backend.Backend_input.t =
     { Backend.Backend_input.program;
       source_files = [ { path = plan.filename; content = Some plan.source } ];
@@ -114,7 +119,7 @@ let compile plan =
       purpose = Some Cabol_kernel.Script_context.Spending;
       source_map_locs = Some locs }
   in
-  let outcome = Backend.Compile.compile_from_cps (config ()) input in
+  let outcome = Backend.Compile.compile_from_cps (config ~optimization) input in
   match outcome.Backend.Compile.artifacts with
   | None ->
       let message =
@@ -158,6 +163,15 @@ let compile plan =
                 message = "shared backend produced no source map";
               }
                : Plan.error))
+
+let compile plan =
+  compile_internal ~optimization:Cabol_common.Optimization_level.O3
+    ~validate:true plan
+
+module For_tooling = struct
+  let compile_owned ~output_file ~optimization plan =
+    compile_internal ~output_file ~optimization ~validate:false plan
+end
 
 let compile_plan = compile
 let evaluate compiled data =

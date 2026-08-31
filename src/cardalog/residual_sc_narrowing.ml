@@ -1504,12 +1504,14 @@ let kernel_purpose_of_variant (v : L.variant_def) :
     used, so the outermost guard is the only one that could ever apply. One
     artifact serves every agreement: every compared value is read on chain
     from the bound variables, not folded in from the source. *)
-let compile ?(residual_mode = Arts.Residual) (p : program) :
+let compile ?(residual_mode = Arts.Residual) ?source_file ?source ?output_file
+    ?(optimization = Cabol_common.Optimization_level.O3) (p : program) :
     Cabol_backend.Compile.compile_outcome =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail m = invalid_arg ("cardalog residual SC narrowing: " ^ m) in
   let loc line =
-    { Cabol_common.Ast.filename = "cardalog-residual-sc.clog";
+    { Cabol_common.Ast.filename =
+        Option.value source_file ~default:"cardalog-residual-sc.clog";
       line_start = line; line_end = line; col_start = 0; col_end = 0 }
   in
   let site name line : Fragment.site =
@@ -1675,23 +1677,40 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
     Cabol_backend.Cps_builder.program ~name:"cardalog-m8-narrowing"
       ~params:[ ctx ] ~body:(Fragment.term fragment) ()
   in
+  let source_map_locs =
+    match output_file with
+    | None -> None
+    | Some output_file ->
+        Some
+          (match Fragment.to_source_map_locs ~output_file fragment with
+          | Ok locs -> locs
+          | Error error -> fail (Fragment.error_message error))
+  in
+  let source_files =
+    match source_file, source with
+    | Some path, Some content ->
+        [ { Cabol_backend.Backend_input.path = path; content = Some content } ]
+    | None, None -> []
+    | _ -> fail "source_file and source must be supplied together"
+  in
   let config =
     let c = Cabol_backend.Backend_config.default () in
     { c with
       target = p.p_target;
       language_id = "cardalog";
       language_version = "0.0.0";
+      optimization;
       pretty = true;
-      emit_source_map = false;
+      emit_source_map = Option.is_some source_map_locs;
       residual_mode = Some residual_mode }
   in
   let input : Cabol_backend.Backend_input.t =
     { program;
-      source_files = [];
+      source_files;
       field_strategy = No_fields;
       language_id = "cardalog";
       language_version = "0.0.0";
       purpose = Some (kernel_purpose_of_variant p.p_variant);
-      source_map_locs = None }
+      source_map_locs }
   in
   Cabol_backend.Compile.compile_from_cps config input

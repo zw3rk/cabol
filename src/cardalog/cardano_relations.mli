@@ -135,6 +135,17 @@ val analyze_source :
   ?redeemer_int:Z.t ->
   string -> (t, error) result
 
+module For_tooling : sig
+  (** Analyze an already parsed and checked program. *)
+  val analyze_checked :
+    bounds:Planner.finite_bound list ->
+    ?signatories:Cabol_kernel.Types.Pub_key_hash.t list ->
+    ?validity_lower:Z.t ->
+    ?outputs:(Cabol_kernel.Types.Pub_key_hash.t * Z.t) list ->
+    ?redeemer_int:Z.t ->
+    Checked.program -> (t, error) result
+end
+
 val relation_name : relation_kind -> string
 
 (** Rebuild every external table from its ordered raw origins and compare it

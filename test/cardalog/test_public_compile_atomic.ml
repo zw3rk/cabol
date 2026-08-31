@@ -186,6 +186,43 @@ let test_symlink_pairwise_output_aliases_preserve_target _ =
                       (not (Sys.file_exists path)));
              assert_no_publication_residue case_root))
 
+let test_future_paths_through_symlinked_parent_are_aliases _ =
+  with_temp_dir "future-symlink-parent" (fun root ->
+      let real_parent = Filename.concat root "real" in
+      let linked_parent = Filename.concat root "linked" in
+      Unix.mkdir real_parent 0o700;
+      Unix.symlink real_parent linked_parent;
+      let shared = Filename.concat real_parent "future-output" in
+      let linked_shared = Filename.concat linked_parent "future-output" in
+      let output =
+        outputs root |> fun value ->
+        with_artifact_path value "pretty" shared |> fun value ->
+        with_artifact_path value "compact" linked_shared
+      in
+      let result = run_compile ~source output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal "" result.stdout;
+      assert_no_artifacts output;
+      assert_equal Unix.S_LNK (Unix.lstat linked_parent).Unix.st_kind;
+      assert_no_publication_residue root)
+
+let test_symlinked_source_alias_preserves_source _ =
+  with_temp_dir "symlink-source" (fun root ->
+      let real_source = Filename.concat root "real-input.clog" in
+      let linked_source = Filename.concat root "linked-input.clog" in
+      let original = read source in
+      write real_source original;
+      Unix.symlink real_source linked_source;
+      let output = { (outputs root) with pretty = real_source } in
+      let result = run_compile ~source:linked_source output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal original (read real_source);
+      assert_equal Unix.S_LNK (Unix.lstat linked_source).Unix.st_kind;
+      artifact_paths output
+      |> List.filter (fun path -> not (String.equal path real_source))
+      |> List.iter (fun path -> assert_bool path (not (Sys.file_exists path)));
+      assert_no_publication_residue root)
+
 let test_alias_preflight_precedes_invalid_source _ =
   with_temp_dir "alias-before-parse" (fun root ->
       let invalid = Filename.concat root "invalid.clog" in
@@ -308,6 +345,10 @@ let suite =
          >:: test_inode_pairwise_output_aliases_preserve_sentinel;
          "symlink pairwise aliases preserve target"
          >:: test_symlink_pairwise_output_aliases_preserve_target;
+         "future paths through a symlinked parent alias"
+         >:: test_future_paths_through_symlinked_parent_are_aliases;
+         "symlinked source aliases preserve source"
+         >:: test_symlinked_source_alias_preserves_source;
          "alias preflight precedes invalid-source parsing"
          >:: test_alias_preflight_precedes_invalid_source;
          "forced install failures 2--5 roll back"

@@ -145,15 +145,15 @@ let test_direct_public_route_matches_installed_route _ =
             Cabol_cardalog.Cardalog_tooling.compile_public_structured
               ~input_file ~output_file:output.pretty
           in
-          let result = run_compile ~source:input_file output in
-          assert_equal ~printer:string_of_int
-            ~msg:(route ^ ": " ^ result.stderr) 0 result.status;
           match direct with
           | Error failure ->
               assert_failure
                 (route ^ " direct route failed: "
                ^ Cabol_cardalog.Cardalog_tooling.format_compile_failure failure)
           | Ok artifact ->
+              let result = run_compile ~source:input_file output in
+              assert_equal ~printer:string_of_int
+                ~msg:(route ^ ": " ^ result.stderr) 0 result.status;
               assert_equal ~msg:(route ^ " direct pretty bytes")
                 artifact.uplc_text (read output.pretty);
               assert_equal ~msg:(route ^ " direct compact bytes")

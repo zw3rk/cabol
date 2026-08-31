@@ -277,6 +277,34 @@ let blueprint_compiled_code output =
       | _ -> assert_failure "blueprint must contain one validator")
   | _ -> assert_failure "blueprint root must be an object"
 
+let flat_encode uplc_text =
+  let module Pluc = Cabol_backend.Pluc_process in
+  match
+    Pluc.with_temp_files ~prefix:"cardalog_public_test_" (fun input _output ->
+        match Pluc.try_write_text input uplc_text with
+        | Error _ as error -> error
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--echo"; "--output-format"; "flat"; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:20.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited 0 when Bytes.length result.stdout > 0 ->
+                    Ok result.stdout
+                | Pluc.Exited 0 -> Error "pluc emitted empty flat bytes"
+                | Pluc.Exited code -> Error (Printf.sprintf "pluc exited %d" code)
+                | Pluc.Signaled signal ->
+                    Error (Printf.sprintf "pluc was killed by signal %d" signal))))
+  with
+  | Ok flat -> flat
+  | Error message -> assert_failure ("contained pluc failed: " ^ message)
+
 let assert_coherent_outputs ~source output =
   List.iter2 assert_nonempty
     [ "pretty"; "compact"; "map"; "fingerprint"; "blueprint" ]
@@ -300,8 +328,12 @@ let assert_coherent_outputs ~source output =
         (Some (`String fingerprint)) (List.assoc_opt "buildFingerprint" fields);
       assert_equal ~msg:"blueprint is native and non-stub"
         (Some (`Bool false)) (List.assoc_opt "cardalogStub" fields);
-      assert_bool "compiledCode is nonempty"
-        (blueprint_compiled_code output <> "")
+      let expected_compiled_code =
+        read output.pretty |> flat_encode
+        |> Cabol_common.Cip57.double_cbor_wrap_hex
+      in
+      assert_equal ~msg:"blueprint compiledCode is exact double-CBOR"
+        expected_compiled_code (blueprint_compiled_code output)
   | _ -> assert_failure "blueprint root must be an object"
 
 let environment_with bindings =

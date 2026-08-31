@@ -477,18 +477,8 @@ let wrong_derived_head_error (checked : Checked.program)
        | _ -> None)
   | _ -> None
 
-let build_authoritative ~filename source : (candidate, structured_error) result =
-  let parsed =
-    match Syntax.parse ~filename source with
-    | Ok program -> Ok program
-    | Error parse_error -> parse_error_result parse_error
-  in
-  let* syntax = parsed in
-  let* checked =
-    match Checked.check_declarative_program syntax with
-    | Ok program -> Ok program
-    | Error check_error -> Error (convert_checked check_error)
-  in
+let build_checked_authoritative ~filename ~source checked :
+    (candidate, structured_error) result =
   (* OX-H11 recursion gate (no invented bounds): every positive recursive
      program is refused. The sole precedence exception is the complete,
      name-neutral structural wrong-head mutation recognized above. *)
@@ -543,11 +533,6 @@ let build_authoritative ~filename source : (candidate, structured_error) result 
   let allow_declaration = admission.allow_declaration in
   let deny_declaration = admission.deny_declaration in
   let derived_declaration = admission.derived_declaration in
-  let* _narrow_schedule =
-    match Planner.schedule_single_rule checked rule with
-    | Ok value -> Ok value
-    | Error planner_error -> Error (convert_planner planner_error)
-  in
   let* () = body_shape rule allow_name deny_name "tx_signatory" in
   let decls = declarations checked in
   let* () =
@@ -614,9 +599,9 @@ let build_authoritative ~filename source : (candidate, structured_error) result 
       { predicate = "tx_signatory"; maximum = bounds.signatories } ]
   in
   let* analysis =
-    match Cardano_relations.analyze_source ~filename ~bounds:planner_bounds
+    match Cardano_relations.For_tooling.analyze_checked ~bounds:planner_bounds
             ~signatories:(List.map Cabol_kernel.Types.Pub_key_hash.of_string
-                            (List.map Bytes.to_string eligible_keys)) source with
+                            (List.map Bytes.to_string eligible_keys)) checked with
     | Ok value -> Ok value
     | Error e -> Error (convert_cardano e)
   in
@@ -626,12 +611,6 @@ let build_authoritative ~filename source : (candidate, structured_error) result 
     | Error e -> Error (convert_reference e)
   in
   let* rule_plan = scheduled_for_predicate analysis derived_name rule.span in
-  let* () =
-    match Planner.plan ~bounds:planner_bounds checked with
-    | Ok canonical when canonical = analysis.planner -> Ok ()
-    | Ok _ -> error "CLOG-LC2-E-PLAN" rule.span "planner authority changed during bounded-auth validation"
-    | Error e -> Error (convert_planner e)
-  in
   let* naf_goal =
     match List.find_opt (fun (goal : Planner.scheduled_goal) -> goal.goal.negated
                                       && goal.goal.atom.predicate = deny_name) rule_plan.goals with
@@ -658,6 +637,24 @@ let build_authoritative ~filename source : (candidate, structured_error) result 
         allow_declaration; deny_declaration; derived_declaration; tx_signatory;
         allow_facts; deny_facts; eligible_keys; rule = rule_plan;
         scheduled_goals = rule_plan.goals; naf_goal; naf_proof } : candidate)
+
+let build_authoritative ~filename source : (candidate, structured_error) result =
+  let* syntax =
+    match Syntax.parse ~filename source with
+    | Ok program -> Ok program
+    | Error parse_error -> parse_error_result parse_error
+  in
+  let* checked =
+    match Checked.check_declarative_program syntax with
+    | Ok program -> Ok program
+    | Error check_error -> Error (convert_checked check_error)
+  in
+  build_checked_authoritative ~filename ~source checked
+
+module For_tooling = struct
+  let build_checked_structured ~filename ~source checked =
+    build_checked_authoritative ~filename ~source checked
+end
 
 let build_structured ?(filename = "<string>") source =
   build_authoritative ~filename source

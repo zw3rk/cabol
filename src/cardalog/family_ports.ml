@@ -404,7 +404,7 @@ let cps_span ~input_file (span : Syntax.span) : Cps_builder.span =
     col_end = loc.col_end;
   }
 
-let family_fragment_config ~seed =
+let family_fragment_config ~seed ~optimization =
   let base = Cabol_backend.Backend_config.default () in
   {
     base with
@@ -412,15 +412,18 @@ let family_fragment_config ~seed =
     language_version = "0.0.0";
     compiler_version = "cardalog-family-fragment";
     deterministic_seed = seed;
+    optimization;
     emit_source_map = true;
     pretty = true;
     validate_semantics = false;
     residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
   }
 
-let compile_family_fragment ~filename ~source ~seed ~program_name ~params ~body
-    ~error_span fragment =
-  match Fragment.to_source_map_locs ~output_file:(filename ^ ".uplc") fragment with
+let compile_family_fragment ?output_file
+    ?(optimization = Cabol_common.Optimization_level.O3) ~filename ~source ~seed
+    ~program_name ~params ~body ~error_span fragment =
+  let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
+  match Fragment.to_source_map_locs ~output_file fragment with
   | Error e ->
       refused ~code:"CLOG-SURFACE" ~span:error_span
         (Printf.sprintf "family fragment source map: %s: %s"
@@ -440,10 +443,11 @@ let compile_family_fragment ~filename ~source ~seed ~program_name ~params ~body
           source_map_locs = Some locs;
         }
       in
-      Cabol_backend.Compile.compile_from_cps (family_fragment_config ~seed) input
+      Cabol_backend.Compile.compile_from_cps
+        (family_fragment_config ~seed ~optimization) input
 
-let compile_fc05_cancel_fragment ~filename ~source (rule : Checked.rule)
-    ~(sig_goal : Checked.goal) ~cust =
+let compile_fc05_cancel_fragment ?output_file ?optimization ~filename ~source
+    (rule : Checked.rule) ~(sig_goal : Checked.goal) ~cust =
   let site = fragment_site ~input_file:filename in
   (* Host-resolved custodian credential; named map sites use exact predicate
      identifier spans. Diagnostics keep the broader head span. *)
@@ -483,18 +487,18 @@ let compile_fc05_cancel_fragment ~filename ~source (rule : Checked.rule)
                   (Fragment.error_code e) (Fragment.error_message e)))
       | Ok fragment ->
           Some
-            (compile_family_fragment ~filename ~source
+            (compile_family_fragment ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-fc05-cancel-v1"
                ~program_name:"CardaLog-family-FC05-cancel"
                ~params:[ "fc05_cancel" ]
                ~body:(Fragment.term fragment) ~error_span:rule.head.span
                fragment))
 
-let compile_signer_count_fragment ~filename ~source
+let compile_signer_count_fragment ?output_file ?optimization ~filename ~source
     ~(present_rule : Checked.rule) ~(threshold_rule : Checked.rule)
     ~(auth_goal : Checked.goal) ~(sig_goal : Checked.goal)
     ~(count_span : Syntax.span) ~(cmp_span : Syntax.span) ~authorized ~threshold
-    =
+    () =
   let site = fragment_site ~input_file:filename in
   let present_pred_span = present_rule.head.source.predicate.span in
   let threshold_pred_span = threshold_rule.head.source.predicate.span in
@@ -555,14 +559,14 @@ let compile_signer_count_fragment ~filename ~source
                  [ Cps_builder.var threshold_sp "threshold_met" ])
           in
           Some
-            (compile_family_fragment ~filename ~source
+            (compile_family_fragment ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-signer-count-v1"
                ~program_name:"CardaLog-family-signer-count"
                ~params:[ "threshold_met" ] ~body
                ~error_span:present_rule.head.span fragment))
 
-let compile_custodian_cancel_fragment ~filename ~source (rule : Checked.rule)
-    ~(sig_goal : Checked.goal) ~cust =
+let compile_custodian_cancel_fragment ?output_file ?optimization ~filename
+    ~source (rule : Checked.rule) ~(sig_goal : Checked.goal) ~cust =
   let site = fragment_site ~input_file:filename in
   (* Host-resolved custodian credential; named map sites use exact predicate
      identifier spans. Diagnostics keep the broader head span. *)
@@ -611,14 +615,14 @@ let compile_custodian_cancel_fragment ~filename ~source (rule : Checked.rule)
                  [ Cps_builder.var head_sp "cancel" ])
           in
           Some
-            (compile_family_fragment ~filename ~source
+            (compile_family_fragment ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-custodian-cancel-v1"
                ~program_name:"CardaLog-family-custodian-cancel"
                ~params:[ "cancel" ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_signer_only_fragment ~filename ~source (rule : Checked.rule)
-    ~(sig_goal : Checked.goal) ~signer =
+let compile_signer_only_fragment ?output_file ?optimization ~filename ~source
+    (rule : Checked.rule) ~(sig_goal : Checked.goal) ~signer =
   let site = fragment_site ~input_file:filename in
   let head_pred_span = rule.head.source.predicate.span in
   let sig_pred_span = sig_goal.atom.source.predicate.span in
@@ -665,14 +669,15 @@ let compile_signer_only_fragment ~filename ~source (rule : Checked.rule)
                  [ Cps_builder.var head_sp "fc01_refund" ])
           in
           Some
-            (compile_family_fragment ~filename ~source
+            (compile_family_fragment ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-signer-only-v1"
                ~program_name:"CardaLog-family-signer-only"
                ~params:[ "fc01_refund" ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_validity_only_fragment ~filename ~source (rule : Checked.rule)
-    ~(lower_goal : Checked.goal) ~deadline ~(cmp_operator_span : Syntax.span) =
+let compile_validity_only_fragment ?output_file ?optimization ~filename ~source
+    (rule : Checked.rule) ~(lower_goal : Checked.goal) ~deadline
+    ~(cmp_operator_span : Syntax.span) =
   let site = fragment_site ~input_file:filename in
   let head_pred_span = rule.head.source.predicate.span in
   let lower_pred_span = lower_goal.atom.source.predicate.span in
@@ -727,7 +732,7 @@ let compile_validity_only_fragment ~filename ~source (rule : Checked.rule)
                     [ Cps_builder.var head_sp "shared_valid_from" ]))
           in
           Some
-            (compile_family_fragment ~filename ~source
+            (compile_family_fragment ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-validity-only-v1"
                ~program_name:"CardaLog-family-validity-only"
                ~params:[ "shared_valid_from" ] ~body
@@ -771,11 +776,12 @@ let live_identity_body ~filename ~head_param ~head_span ~context_var
         (Cps_builder.cont_app head_sp first_k
            [ Cps_builder.var head_sp head_param ])
 
-let compile_signer_and_validity_fragment ~filename ~source ~seed ~program_name
-    ~head_param ~(rule : Checked.rule) ~(sig_goal : Checked.goal)
+let compile_signer_and_validity_fragment ?output_file ?optimization ~filename
+    ~source ~seed ~program_name ~head_param ~(rule : Checked.rule)
+    ~(sig_goal : Checked.goal)
     ~(lower_goal : Checked.goal) ~signer ~deadline
     ~(cmp_operator_span : Syntax.span) ~reject_signer ~reject_validity
-    ~scope_name =
+    ~scope_name () =
   let site = fragment_site ~input_file:filename in
   let head_pred_span = rule.head.source.predicate.span in
   let sig_pred_span = sig_goal.atom.source.predicate.span in
@@ -831,35 +837,40 @@ let compile_signer_and_validity_fragment ~filename ~source ~seed ~program_name
               fragment
           in
           Some
-            (compile_family_fragment ~filename ~source ~seed ~program_name
+            (compile_family_fragment ?output_file ?optimization ~filename ~source
+               ~seed ~program_name
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_signer_validity_fragment ~filename ~source (rule : Checked.rule)
-    ~(sig_goal : Checked.goal) ~(lower_goal : Checked.goal) ~signer ~deadline
+let compile_signer_validity_fragment ?output_file ?optimization ~filename
+    ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
+    ~(lower_goal : Checked.goal) ~signer ~deadline
     ~(cmp_operator_span : Syntax.span) =
-  compile_signer_and_validity_fragment ~filename ~source
+  compile_signer_and_validity_fragment ?output_file ?optimization ~filename
+    ~source
     ~seed:"cardalog-family-signer-validity-v1"
     ~program_name:"CardaLog-family-signer-validity" ~head_param:"fc01_claim"
     ~rule ~sig_goal ~lower_goal ~signer ~deadline ~cmp_operator_span
     ~reject_signer:"signer-validity: required signer missing"
     ~reject_validity:"signer-validity: validity lower before bound"
-    ~scope_name:"cardalog-family-signer-validity"
+    ~scope_name:"cardalog-family-signer-validity" ()
 
-let compile_fc06_refund_fragment ~filename ~source (rule : Checked.rule)
-    ~(sig_goal : Checked.goal) ~(lower_goal : Checked.goal) ~signer ~deadline
+let compile_fc06_refund_fragment ?output_file ?optimization ~filename ~source
+    (rule : Checked.rule) ~(sig_goal : Checked.goal)
+    ~(lower_goal : Checked.goal) ~signer ~deadline
     ~(cmp_operator_span : Syntax.span) =
-  compile_signer_and_validity_fragment ~filename ~source
+  compile_signer_and_validity_fragment ?output_file ?optimization ~filename
+    ~source
     ~seed:"cardalog-family-fc06-refund-v1"
     ~program_name:"CardaLog-family-FC06-refund" ~head_param:"fc06_refund" ~rule
     ~sig_goal ~lower_goal ~signer ~deadline ~cmp_operator_span
     ~reject_signer:"FC06 refund: seller did not sign"
     ~reject_validity:"FC06 refund: validity lower before bound"
-    ~scope_name:"cardalog-family-fc06-refund"
+    ~scope_name:"cardalog-family-fc06-refund" ()
 
-let compile_paid_sum_fragment ~filename ~source (rule : Checked.rule)
-    ~(sum_goal : Checked.goal) ~payee ~minimum ~(sum_span : Syntax.span)
-    ~(cmp_operator_span : Syntax.span) =
+let compile_paid_sum_fragment ?output_file ?optimization ~filename ~source
+    (rule : Checked.rule) ~(sum_goal : Checked.goal) ~payee ~minimum
+    ~(sum_span : Syntax.span) ~(cmp_operator_span : Syntax.span) =
   let site = fragment_site ~input_file:filename in
   let head_pred_span = rule.head.source.predicate.span in
   let output_pred_span = sum_goal.atom.source.predicate.span in
@@ -914,13 +925,14 @@ let compile_paid_sum_fragment ~filename ~source (rule : Checked.rule)
               fragment
           in
           Some
-            (compile_family_fragment ~filename ~source
+            (compile_family_fragment ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-paid-sum-v1"
                ~program_name:"CardaLog-family-paid-sum"
                ~params:[ "shared_paid_to" ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_fc05_claim_fragment ~filename ~source (rule : Checked.rule)
+let compile_fc05_claim_fragment ?output_file ?optimization ~filename ~source
+    (rule : Checked.rule)
     ~(sig_goal : Checked.goal) ~(sum_goal : Checked.goal)
     ~(lower_goal : Checked.goal) ~beneficiary ~minimum ~deadline
     ~(sum_span : Syntax.span) ~(paid_cmp_operator_span : Syntax.span)
@@ -1009,14 +1021,15 @@ let compile_fc05_claim_fragment ~filename ~source (rule : Checked.rule)
               fragment
           in
           Some
-            (compile_family_fragment ~filename ~source
+            (compile_family_fragment ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-fc05-claim-v1"
                ~program_name:"CardaLog-family-FC05-claim"
                ~params:[ "fc05_claim" ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_fc06_claim_fragment ~filename ~source (rule : Checked.rule)
-    ~(hash_goal : Checked.goal) ~(sig_goal : Checked.goal) ~buyer ~digest =
+let compile_fc06_claim_fragment ?output_file ?optimization ~filename ~source
+    (rule : Checked.rule) ~(hash_goal : Checked.goal)
+    ~(sig_goal : Checked.goal) ~buyer ~digest =
   let site = fragment_site ~input_file:filename in
   let head_pred_span = rule.head.source.predicate.span in
   let hash_pred_span = hash_goal.atom.source.predicate.span in
@@ -1070,13 +1083,15 @@ let compile_fc06_claim_fragment ~filename ~source (rule : Checked.rule)
                       fragment
                   in
                   Some
-                    (compile_family_fragment ~filename ~source
+                    (compile_family_fragment ?output_file ?optimization ~filename
+                       ~source
                        ~seed:"cardalog-family-fc06-claim-v1"
                        ~program_name:"CardaLog-family-FC06-claim"
                        ~params:[ "fc06_claim" ] ~body
                        ~error_span:rule.head.span fragment))))
 
-let try_signer_count ~filename ~source (checked : Checked.program) =
+let try_signer_count ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   (* Frozen FC03-shaped teaching residual with term flow:
      present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
      threshold_met(Count) :- count(present(_), Count), N <= Count. *)
@@ -1193,9 +1208,10 @@ let try_signer_count ~filename ~source (checked : Checked.program) =
             | Some (auth_goal, sig_goal), Some (n, count_span, cmp_span) -> (
                 match int_of_z_finite n with
                 | Some threshold ->
-                    compile_signer_count_fragment ~filename ~source
+                    compile_signer_count_fragment ?output_file ?optimization
+                      ~filename ~source
                       ~present_rule ~threshold_rule ~auth_goal ~sig_goal
-                      ~count_span ~cmp_span ~authorized ~threshold
+                      ~count_span ~cmp_span ~authorized ~threshold ()
                 | None ->
                     Some
                       (refused_int_out_of_range ~span:threshold_rule.span
@@ -1203,7 +1219,8 @@ let try_signer_count ~filename ~source (checked : Checked.program) =
             | _ -> None)
         | _ -> None)
 
-let try_fc05_claim ~filename ~source (checked : Checked.program) =
+let try_fc05_claim ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   match pkh_atoms (facts checked "beneficiary"), rules checked with
   | [ ben_fact ], [ rule ]
     when residual_program_ok checked rule
@@ -1302,7 +1319,8 @@ let try_fc05_claim ~filename ~source (checked : Checked.program) =
                 when String.equal ben ben_fact -> (
                   match int_of_z_finite bound, int_of_z_finite paid_amt with
                   | Some deadline, Some paid ->
-                      compile_fc05_claim_fragment ~filename ~source rule
+                      compile_fc05_claim_fragment ?output_file ?optimization
+                        ~filename ~source rule
                         ~sig_goal ~sum_goal ~lower_goal ~beneficiary:ben
                         ~minimum:paid ~deadline ~sum_span
                         ~paid_cmp_operator_span:paid_cmp_source.operator.span
@@ -1325,7 +1343,8 @@ let try_fc05_claim ~filename ~source (checked : Checked.program) =
     frozen sha256 digest; the residual recomputes sha256 over the live
     redeemer bytes on chain (W10-D004), so supplying the digest itself as the
     preimage rejects. *)
-let try_fc06_claim ~filename ~source (checked : Checked.program) =
+let try_fc06_claim ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   match
     ( pkh_atoms (facts checked "buyer"),
       string_literals (facts checked "hashlock"),
@@ -1416,7 +1435,8 @@ let try_fc06_claim ~filename ~source (checked : Checked.program) =
                       else
                         match Dsl.decode_hex digest_hex with
                         | Some digest when Bytes.length digest = 32 ->
-                            compile_fc06_claim_fragment ~filename ~source rule
+                            compile_fc06_claim_fragment ?output_file ?optimization
+                              ~filename ~source rule
                               ~hash_goal ~sig_goal ~buyer ~digest
                         | _ -> Some (invalid_fact ())))
               | _ -> None)
@@ -1425,7 +1445,8 @@ let try_fc06_claim ~filename ~source (checked : Checked.program) =
   | _ -> None
 
 (** FC06 refund — after the deadline + seller signed, typed Horn. *)
-let try_fc06_refund ~filename ~source (checked : Checked.program) =
+let try_fc06_refund ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   match pkh_atoms (facts checked "seller"), rules checked with
   | [ seller_fact ], [ rule ]
     when residual_program_ok checked rule
@@ -1495,7 +1516,8 @@ let try_fc06_refund ~filename ~source (checked : Checked.program) =
                 when String.equal seller seller_fact -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      compile_fc06_refund_fragment ~filename ~source rule
+                      compile_fc06_refund_fragment ?output_file ?optimization
+                        ~filename ~source rule
                         ~sig_goal ~lower_goal ~signer:seller ~deadline
                         ~cmp_operator_span:cmp_source.operator.span
                   | None ->
@@ -1511,7 +1533,8 @@ let try_fc06_refund ~filename ~source (checked : Checked.program) =
       fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).
     Body order is custodian then signatory (opposite of the teaching
     [cancel] fallback). *)
-let try_fc05_cancel ~filename ~source (checked : Checked.program) =
+let try_fc05_cancel ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   match pkh_atoms (facts checked "custodian"), rules checked with
   | [ cust_fact ], [ rule ]
     when residual_program_ok checked rule
@@ -1550,14 +1573,15 @@ let try_fc05_cancel ~filename ~source (checked : Checked.program) =
             when same_term head_key cust_key && same_term head_key sig_key -> (
               match resolve_key ~fact_pred:"custodian" checked head_key with
               | Some cust when String.equal cust cust_fact ->
-                  compile_fc05_cancel_fragment ~filename ~source rule ~sig_goal
-                    ~cust
+                  compile_fc05_cancel_fragment ?output_file ?optimization
+                    ~filename ~source rule ~sig_goal ~cust
               | _ -> None)
           | _ -> None)
       | _ -> None)
   | _ -> None
 
-let try_custodian_cancel ~filename ~source (checked : Checked.program) =
+let try_custodian_cancel ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   (* Retained fallback positive admits only [cancel]. Shipped [fc05_cancel]
      uses [try_fc05_cancel] (custodian then tx_signatory body order). *)
   match pkh_atoms (facts checked "custodian"), rules checked with
@@ -1598,14 +1622,15 @@ let try_custodian_cancel ~filename ~source (checked : Checked.program) =
             when same_term head_key sig_key && same_term head_key cust_key -> (
               match resolve_key ~fact_pred:"custodian" checked head_key with
               | Some cust when String.equal cust cust_fact ->
-                  compile_custodian_cancel_fragment ~filename ~source rule
-                    ~sig_goal ~cust
+                  compile_custodian_cancel_fragment ?output_file ?optimization
+                    ~filename ~source rule ~sig_goal ~cust
               | _ -> None)
           | _ -> None)
       | _ -> None)
   | _ -> None
 
-let try_signer_validity ~filename ~source (checked : Checked.program) =
+let try_signer_validity ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
@@ -1661,8 +1686,9 @@ let try_signer_validity ~filename ~source (checked : Checked.program) =
               | Some signer, Some bound -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      compile_signer_validity_fragment ~filename ~source rule
-                        ~sig_goal ~lower_goal ~signer ~deadline
+                      compile_signer_validity_fragment ?output_file ?optimization
+                        ~filename ~source rule ~sig_goal ~lower_goal ~signer
+                        ~deadline
                         ~cmp_operator_span:cmp_source.operator.span
                   | None ->
                       Some
@@ -1673,7 +1699,8 @@ let try_signer_validity ~filename ~source (checked : Checked.program) =
       | _ -> None)
   | _ -> None
 
-let try_signer_only ~filename ~source (checked : Checked.program) =
+let try_signer_only ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
@@ -1701,14 +1728,15 @@ let try_signer_only ~filename ~source (checked : Checked.program) =
           | Some sig_key when same_term head_key sig_key -> (
               match key_string sig_key with
               | Some signer ->
-                  compile_signer_only_fragment ~filename ~source rule ~sig_goal
-                    ~signer
+                  compile_signer_only_fragment ?output_file ?optimization
+                    ~filename ~source rule ~sig_goal ~signer
               | None -> None)
           | _ -> None)
       | _ -> None)
   | _ -> None
 
-let try_paid_sum ~filename ~source (checked : Checked.program) =
+let try_paid_sum ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
@@ -1757,8 +1785,9 @@ let try_paid_sum ~filename ~source (checked : Checked.program) =
               | Some payee_name, Some amount -> (
                   match int_of_z_finite amount with
                   | Some paid ->
-                      compile_paid_sum_fragment ~filename ~source rule
-                        ~sum_goal ~payee:payee_name ~minimum:paid ~sum_span
+                      compile_paid_sum_fragment ?output_file ?optimization
+                        ~filename ~source rule ~sum_goal ~payee:payee_name
+                        ~minimum:paid ~sum_span
                         ~cmp_operator_span:cmp_source.operator.span
                   | None ->
                       Some
@@ -1769,7 +1798,8 @@ let try_paid_sum ~filename ~source (checked : Checked.program) =
       | _ -> None)
   | _ -> None
 
-let try_validity_only ~filename ~source (checked : Checked.program) =
+let try_validity_only ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
   match rules checked with
   | [ rule ]
     when residual_program_ok checked rule
@@ -1812,8 +1842,8 @@ let try_validity_only ~filename ~source (checked : Checked.program) =
               | Some bound -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      compile_validity_only_fragment ~filename ~source rule
-                        ~lower_goal ~deadline
+                      compile_validity_only_fragment ?output_file ?optimization
+                        ~filename ~source rule ~lower_goal ~deadline
                         ~cmp_operator_span:cmp_source.operator.span
                   | None ->
                       Some
@@ -1850,6 +1880,34 @@ let payment_key_hash_literal_error_outcome (error : Checked.error) =
       ];
   }
 
+(** Compile an already parsed and checked typed-family program.  The exact
+    public profile uses this entry point so parsing and checking have one
+    owner.  Legacy callers keep [try_compile], which performs those stages. *)
+let try_compile_checked ?output_file ?optimization ~filename ~source checked =
+  first_some
+    [
+      Fc05_dispatch_family.For_tooling.try_compile
+        ~output_file:(Option.value output_file ~default:(filename ^ ".uplc"))
+        ~optimization:(Option.value optimization
+          ~default:Cabol_common.Optimization_level.O3)
+        ~filename ~source checked;
+      Fc06_dispatch_family.For_tooling.try_compile
+        ~output_file:(Option.value output_file ~default:(filename ^ ".uplc"))
+        ~optimization:(Option.value optimization
+          ~default:Cabol_common.Optimization_level.O3)
+        ~filename ~source checked;
+      try_fc05_claim ?output_file ?optimization ~filename ~source checked;
+      try_fc05_cancel ?output_file ?optimization ~filename ~source checked;
+      try_custodian_cancel ?output_file ?optimization ~filename ~source checked;
+      try_fc06_claim ?output_file ?optimization ~filename ~source checked;
+      try_fc06_refund ?output_file ?optimization ~filename ~source checked;
+      try_signer_count ?output_file ?optimization ~filename ~source checked;
+      try_signer_validity ?output_file ?optimization ~filename ~source checked;
+      try_signer_only ?output_file ?optimization ~filename ~source checked;
+      try_paid_sum ?output_file ?optimization ~filename ~source checked;
+      try_validity_only ?output_file ?optimization ~filename ~source checked;
+    ]
+
 let try_typed_residual ~filename src =
   match Syntax.parse ~filename src with
   | Error _ -> None
@@ -1862,18 +1920,7 @@ let try_typed_residual ~filename src =
           first_some
             [
               try_bounded ~filename src;
-              Fc05_dispatch_family.try_compile ~filename ~source:src checked;
-              Fc06_dispatch_family.try_compile ~filename ~source:src checked;
-              try_fc05_claim ~filename ~source:src checked;
-              try_fc05_cancel ~filename ~source:src checked;
-              try_custodian_cancel ~filename ~source:src checked;
-              try_fc06_claim ~filename ~source:src checked;
-              try_fc06_refund ~filename ~source:src checked;
-              try_signer_count ~filename ~source:src checked;
-              try_signer_validity ~filename ~source:src checked;
-              try_signer_only ~filename ~source:src checked;
-              try_paid_sum ~filename ~source:src checked;
-              try_validity_only ~filename ~source:src checked;
+              try_compile_checked ~filename ~source:src checked;
             ])
 
 let try_compile ~filename src =
