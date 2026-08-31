@@ -65,7 +65,7 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   semantic-execution root under OX-A07. Keep this row open until exact-route
   evidence is rebuilt and all audit/completeness/generated modes pass; do not
   regenerate evidence with the retired synthetic emitter.
-- [ ] **OX-A04 — stale sample-parity record (reopened 2026-08-31).** The
+- [x] **OX-A04 — stale sample-parity record (reopened 2026-08-31).** The
   AdaBasic example retirement/rename after the earlier repair reopened live
   discovery. All three sample-parity modes currently fail because the
   recorded AdaBasic `human_sources` differs from discovery; all three coverage
@@ -83,6 +83,15 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   **Decision (2026-08-31):** approved as `AB-05` in the consolidated packet.
   Use the honest 14-source AdaBasic frontend count and 59-source portfolio
   total. Do not restore or misclassify a source only to retain equal counts.
+  **Closure evidence (`7d54cf8b1`):** AdaBasic retains 19 recursive, 13
+  supplemental, and 32 total sources; public top-level is honestly 3. Frontend
+  ownership is 14, showcase ownership is 18, and portfolio frontend total is
+  59. The inventory remains 153 sorted, uniquely indexed, live-byte-verified
+  rows. Sample-parity audit, mutation self-test, and generated-byte identity
+  pass. Coverage audit reports 153 sources, 40 implementations, and 32 cells;
+  its self-test (including 42 Python tests), generated identity, and portfolio
+  27/27 pass. Completeness now reaches only the intentionally demoted product
+  boundary; no stale source path or digest blocks it.
 - [x] **OX-A05 — stale AdaBasic FC05 Source Map v3 name pin.** Evidence:
   `c28c032f4` and `make test-adabasic`.
 - [x] **OX-A06 — independent source review records.** All 40 consulted stems

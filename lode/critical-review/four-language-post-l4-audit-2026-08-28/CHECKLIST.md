@@ -811,6 +811,13 @@ generated/manual refresh after the corrected roots and levels settle.
   live inventory and classifies archived sources under recursive omissions
   rather than current public samples. The public-probe audit, mutation
   self-test, and generated-byte-identity gate all pass at `dc3160862`.
+  **Post-AB-03 reclosure (`7d54cf8b1`, 2026-08-31):** the renamed and archived
+  AdaBasic samples are classified honestly at 19 recursive, 13 supplemental,
+  32 total, and 3 public top-level sources. AdaBasic frontend/showcase counts
+  are 14/18 and the portfolio frontend total is 59; the false equal-language
+  count assertion is removed. Sample-parity audit, mutation self-test,
+  generated identity, coverage audit/self-test/generated identity, and
+  portfolio 27/27 pass.
 
 - [x] **FL-W0-06 — Add STATUS notes for known pretty-UPLC shape (interim)**
   **Owner:** controller
