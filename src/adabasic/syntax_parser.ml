@@ -374,7 +374,14 @@ let starts_with_end tokens =
   | token :: _ -> is_keyword Syntax.End token
   | [] -> false
 
-let is_if_boundary tokens = is_structural tokens || starts_with_end tokens
+let is_compact_end_if (tokens : Syntax.token list) =
+  match tokens with
+  | [ { kind = Syntax.Identifier spelling; _ } ] ->
+      String.equal (String.uppercase_ascii spelling) "ENDIF"
+  | _ -> false
+
+let is_if_boundary tokens =
+  is_structural tokens || starts_with_end tokens || is_compact_end_if tokens
 
 let line_tokens line = Syntax.logical_tokens line
 
