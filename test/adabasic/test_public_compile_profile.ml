@@ -23,6 +23,25 @@ let source =
   Filename.concat project_root
     "examples/family/contracts/FC00-always-accept/adabasic/port.abas"
 
+let enrolled_sources =
+  [
+    ("FC00-always-accept", "port.abas");
+    ("FC01-vesting", "claim.abas");
+    ("FC01-vesting", "port.abas");
+    ("FC01-vesting", "refund.abas");
+    ("FC02-hello-owner", "port.abas");
+    ("FC03-multisig-threshold", "port.abas");
+    ("FC04-nft-mint-one-shot", "port.abas");
+    ("FC05-vault-claim-cancel", "port.abas");
+    ("FC06-htlc-hashlock", "port.abas");
+    ("FC07-gift-simple", "port.abas");
+  ]
+  |> List.map (fun (cell, leaf) ->
+         ( cell,
+           Filename.concat project_root
+             (Filename.concat "examples/family/contracts"
+                (Filename.concat cell (Filename.concat "adabasic" leaf))) ))
+
 let read path = In_channel.with_open_bin path In_channel.input_all
 
 let write path contents =
@@ -65,6 +84,20 @@ let artifact_paths output =
   [ output.pretty; output.compact; output.source_map; output.fingerprint;
     output.blueprint ]
 
+let named_artifact_paths output =
+  [ ("pretty", output.pretty); ("compact", output.compact);
+    ("map", output.source_map); ("fingerprint", output.fingerprint);
+    ("blueprint", output.blueprint) ]
+
+let with_artifact_path output name path =
+  match name with
+  | "pretty" -> { output with pretty = path }
+  | "compact" -> { output with compact = path }
+  | "map" -> { output with source_map = path }
+  | "fingerprint" -> { output with fingerprint = path }
+  | "blueprint" -> { output with blueprint = path }
+  | _ -> invalid_arg ("unknown artifact " ^ name)
+
 type command_result = { status : int; stdout : string; stderr : string }
 
 let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
@@ -80,7 +113,7 @@ let status_code = function
   | Unix.WEXITED code -> code
   | Unix.WSIGNALED signal | Unix.WSTOPPED signal -> 128 + signal
 
-let run_compile ~source output =
+let run_compile ?environment ~source output =
   assert_bool ("installed AdaBasic CLI missing: " ^ installed_cli)
     (Sys.file_exists installed_cli);
   let stdout_path = Filename.temp_file "adabasic-public" ".stdout" in
@@ -102,7 +135,12 @@ let run_compile ~source output =
         |> Array.of_list
       in
       let pid =
-        Unix.create_process installed_cli argv Unix.stdin stdout_fd stderr_fd
+        match environment with
+        | None ->
+            Unix.create_process installed_cli argv Unix.stdin stdout_fd stderr_fd
+        | Some environment ->
+            Unix.create_process_env installed_cli argv environment Unix.stdin
+              stdout_fd stderr_fd
       in
       close_noerr stdout_fd;
       close_noerr stderr_fd;
@@ -115,6 +153,18 @@ let assert_nonempty label path =
   assert_bool (label ^ " exists") (Sys.file_exists path);
   assert_bool (label ^ " is a regular file") (not (Sys.is_directory path));
   assert_bool (label ^ " is nonempty") ((Unix.stat path).Unix.st_size > 0)
+
+let assert_no_publication_residue root =
+  Sys.readdir root
+  |> Array.iter (fun name ->
+         assert_bool ("unexpected publication residue: " ^ name)
+           (not (String.starts_with ~prefix:".adabasic-contract-" name)))
+
+let assert_no_artifacts output =
+  artifact_paths output
+  |> List.sort_uniq String.compare
+  |> List.iter (fun path ->
+         assert_bool ("did not publish " ^ path) (not (Sys.file_exists path)))
 
 let test_exact_installed_profile _ =
   with_temp_dir "positive" (fun root ->
@@ -143,6 +193,24 @@ let test_exact_installed_profile _ =
           | _ -> assert_failure "blueprint must contain one validator")
       | _ -> assert_failure "blueprint root must be an object")
 
+let test_all_enrolled_routes_are_silent_successes _ =
+  with_temp_dir "routes" (fun root ->
+      List.iteri
+        (fun index (cell, route_source) ->
+          let route_root = Filename.concat root (Printf.sprintf "%02d" index) in
+          Unix.mkdir route_root 0o700;
+          let output = outputs route_root in
+          let result = run_compile ~source:route_source output in
+          let message = cell ^ ": " ^ result.stderr in
+          assert_equal ~printer:string_of_int ~msg:message 0 result.status;
+          assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
+          assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
+          List.iter2 assert_nonempty
+            [ cell ^ " pretty"; cell ^ " compact"; cell ^ " map";
+              cell ^ " fingerprint"; cell ^ " blueprint" ]
+            (artifact_paths output))
+        enrolled_sources)
+
 let test_invalid_source_is_closed_and_artifact_free _ =
   with_temp_dir "invalid" (fun root ->
       let output = outputs root in
@@ -165,7 +233,118 @@ let test_invalid_source_is_closed_and_artifact_free _ =
             (List.assoc_opt "schema" fields);
           assert_equal (Some (`String "ABAS-E-UNSUPPORTED-CHAR"))
             (List.assoc_opt "code" fields)
+          ; (match List.assoc_opt "span" fields with
+            | Some (`Assoc span) ->
+                let integer name =
+                  match List.assoc_opt name span with
+                  | Some (`Int value) -> value
+                  | _ -> assert_failure ("invalid span needs " ^ name)
+                in
+                assert_equal ~msg:"exact invalid span" (8, 1, 8, 2)
+                  ( integer "line_start", integer "column_start",
+                    integer "line_end", integer "column_end" )
+            | _ -> assert_failure "invalid diagnostic needs a span")
       | _ -> assert_failure "family diagnostic root must be an object")
+
+let test_semantic_diagnostic_comes_from_compile_phase _ =
+  with_temp_dir "semantic" (fun root ->
+      let invalid = Filename.concat root "semantic.abas" in
+      let source_text =
+        String.concat "\n"
+          [ "CONTRACT SemanticFailure"; "TARGET Cardano.PlutusV3";
+            "VALIDATOR Port SPENDING"; "REQUIRE 1"; "ACCEPT";
+            "END VALIDATOR"; "END CONTRACT"; "" ]
+      in
+      write invalid source_text;
+      let output = outputs root in
+      let result = run_compile ~source:invalid output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal ~msg:"semantic stdout" "" result.stdout;
+      assert_no_artifacts output;
+      match Yojson.Safe.from_string result.stderr with
+      | `Assoc fields ->
+          assert_equal ~msg:"compile-owned semantic diagnostic"
+            (Some (`String "ABAS-CHECK")) (List.assoc_opt "code" fields)
+      | _ -> assert_failure "semantic diagnostic root must be an object")
+
+let test_source_output_aliases_preserve_source _ =
+  with_temp_dir "source-aliases" (fun root ->
+      named_artifact_paths (outputs root)
+      |> List.iteri (fun index (name, _path) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let local_source = Filename.concat case_root "input.abas" in
+             let original = read source in
+             write local_source original;
+             let output = with_artifact_path (outputs case_root) name local_source in
+             let result = run_compile ~source:local_source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(name ^ " source alias: " ^ result.stderr) 2 result.status;
+             assert_equal ~msg:(name ^ " source alias stdout") "" result.stdout;
+             assert_equal ~msg:(name ^ " source bytes") original
+               (read local_source);
+             artifact_paths output
+             |> List.filter (fun path -> not (String.equal path local_source))
+             |> List.iter (fun path ->
+                    assert_bool (name ^ " alias did not publish " ^ path)
+                      (not (Sys.file_exists path)));
+             assert_no_publication_residue case_root))
+
+let rec unordered_pairs = function
+  | [] -> []
+  | head :: rest -> List.map (fun item -> (head, item)) rest @ unordered_pairs rest
+
+let test_pairwise_output_aliases_publish_nothing _ =
+  with_temp_dir "output-aliases" (fun root ->
+      let names = named_artifact_paths (outputs root) |> List.map fst in
+      unordered_pairs names
+      |> List.iteri (fun index (first, second) ->
+             let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
+             Unix.mkdir case_root 0o700;
+             let shared = Filename.concat case_root "shared-output" in
+             let output =
+               outputs case_root |> fun value ->
+               with_artifact_path value first shared |> fun value ->
+               with_artifact_path value second shared
+             in
+             let result = run_compile ~source output in
+             assert_equal ~printer:string_of_int
+               ~msg:(first ^ "/" ^ second ^ ": " ^ result.stderr) 2
+               result.status;
+             assert_equal ~msg:(first ^ "/" ^ second ^ " stdout") ""
+               result.stdout;
+             assert_no_artifacts output;
+             assert_no_publication_residue case_root))
+
+let environment_with_path path =
+  Unix.environment () |> Array.to_list
+  |> List.filter (fun entry -> not (String.starts_with ~prefix:"PATH=" entry))
+  |> List.cons ("PATH=" ^ path) |> Array.of_list
+
+let test_blueprint_pluc_output_is_contained _ =
+  with_temp_dir "contained-pluc" (fun root ->
+      let bin = Filename.concat root "bin" in
+      Unix.mkdir bin 0o700;
+      let fake_pluc = Filename.concat bin "pluc" in
+      write fake_pluc
+        "#!/bin/sh\nexec /bin/dd if=/dev/zero bs=1048576 count=5 2>/dev/null\n";
+      Unix.chmod fake_pluc 0o700;
+      let local_source = Filename.concat root "input.abas" in
+      let original = read source in
+      write local_source original;
+      let output = outputs root in
+      let result =
+        run_compile ~environment:(environment_with_path bin)
+          ~source:local_source output
+      in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal ~msg:"contained pluc stdout" "" result.stdout;
+      assert_bool "contained pluc diagnostic stays bounded"
+        (String.length result.stderr < 4096);
+      assert_equal ~msg:"contained pluc preserves source" original
+        (read local_source);
+      assert_no_artifacts output;
+      assert_no_publication_residue root)
 
 let test_preflight_preserves_existing_artifacts _ =
   with_temp_dir "atomic" (fun root ->
@@ -192,8 +371,18 @@ let suite =
   "adabasic-public-compile-profile"
   >::: [
          "exact installed five-output profile" >:: test_exact_installed_profile;
+         "all ten enrolled routes are silent successes"
+         >:: test_all_enrolled_routes_are_silent_successes;
          "invalid source is closed and artifact-free"
          >:: test_invalid_source_is_closed_and_artifact_free;
+         "semantic diagnostic comes from compile phase"
+         >:: test_semantic_diagnostic_comes_from_compile_phase;
+         "all source-output aliases preserve source"
+         >:: test_source_output_aliases_preserve_source;
+         "all pairwise output aliases publish nothing"
+         >:: test_pairwise_output_aliases_publish_nothing;
+         "blueprint pluc output is contained"
+         >:: test_blueprint_pluc_output_is_contained;
          "publication preflight preserves existing artifacts"
          >:: test_preflight_preserves_existing_artifacts;
        ]
