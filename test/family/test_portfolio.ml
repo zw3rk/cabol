@@ -826,36 +826,36 @@ let test_fc05_cancel_pascard _ =
     must compile in all four languages AND return the same verdict on the
     same vectors, which is the L3 property applied to the native corpus.
 
-    Adding a shared example to one language and forgetting the others fails
-    the completeness check below, so the corpus cannot drift back out of
-    parity silently. *)
+    The active shared inventory is explicit. Historical examples can keep a
+    [shared_] filename while one language archives them, but they no longer
+    claim four-language parity. New active shared examples must be added to
+    the inventory and supplied by every language. *)
 let shared_languages =
   [ ("pascard", ".pascard", fun s -> Cabol_pascard.Pascard.compile_source s);
     ("adabasic", ".abas", fun s -> Cabol_adabasic.Surface.parse_and_compile s);
     ("cardalog", ".clog", fun s -> Cabol_cardalog.Surface.compile s);
     ("karda", ".karda", fun s -> Cabol_karda.Surface.compile_auto s) ]
 
-let shared_stems () =
-  List.concat_map
-    (fun (lang, ext, _) ->
-      let dir = Filename.concat (Filename.concat root "examples") lang in
-      if not (Sys.file_exists dir) then []
-      else
-        Sys.readdir dir |> Array.to_list
-        |> List.filter_map (fun file ->
-               if
-                 String.length file > String.length ext
-                 && Filename.extension file = ext
-                 && String.length file >= 7
-                 && String.sub file 0 7 = "shared_"
-               then Some (Filename.remove_extension file)
-               else None))
-    shared_languages
-  |> List.sort_uniq compare
+let shared_stems = [ "shared_signer"; "shared_valid_from" ]
+
+let retired_shared_stems = [ "shared_paid_to"; "shared_signer_count" ]
+
+let shared_looking_stems lang ext =
+  let dir = Filename.concat (Filename.concat root "examples") lang in
+  if not (Sys.file_exists dir) then []
+  else
+    Sys.readdir dir |> Array.to_list
+    |> List.filter_map (fun file ->
+           if
+             String.length file > String.length ext
+             && Filename.extension file = ext
+             && String.length file >= 7
+             && String.sub file 0 7 = "shared_"
+           then Some (Filename.remove_extension file)
+           else None)
+    |> List.sort_uniq compare
 
 let test_shared_examples_exist_in_every_language _ =
-  let stems = shared_stems () in
-  skip_if (stems = []) "no shared examples yet";
   List.iter
     (fun stem ->
       List.iter
@@ -869,7 +869,19 @@ let test_shared_examples_exist_in_every_language _ =
             (Printf.sprintf "%s is missing its %s port (%s)" stem lang path)
             (Sys.file_exists path))
         shared_languages)
-    stems
+    shared_stems;
+  List.iter
+    (fun (lang, ext, _) ->
+      let unexpected =
+        shared_looking_stems lang ext
+        |> List.filter (fun stem ->
+               not
+                 (List.mem stem shared_stems
+                 || List.mem stem retired_shared_stems))
+      in
+      assert_equal ~printer:(String.concat ", ")
+        ~msg:(lang ^ ": undeclared shared-looking examples") [] unexpected)
+    shared_languages
 
 let mint_ctx ~entries ~input_refs =
   Cabol_kernel.Sc_fixture.to_script_context_data
@@ -886,21 +898,21 @@ let with_redeemer redeemer = function
   | other -> other
 
 let test_shared_examples_agree_on_vectors _ =
-  let stems = shared_stems () in
-  skip_if (stems = []) "no shared examples yet";
   (* Deliberately spans accept and reject for every leg the shared corpus
      uses: signer present/absent, lower bound above/below, payment
      sufficient/absent. A group that agrees on all of these is implementing
      one policy, not four that happen to accept the same fixture. *)
   let vectors =
     [ ("signed-late-paid",
-       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
+         ~output_addrs:[ ("ben", 50) ]);
       ("signed-early-paid",
-       sc ~signatories:[ "ben" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:0
+         ~output_addrs:[ ("ben", 50) ]);
       ("unsigned-late-paid",
        sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
       ("signed-late-unpaid",
-       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:2000 ~output_addrs:[]);
       ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
       ("two-of-three",
        sc ~signatories:[ "a1"; "a2" ] ~validity_lower:2000
@@ -914,12 +926,12 @@ let test_shared_examples_agree_on_vectors _ =
       ("redeemer-shared",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "shared-corpus"))
-         (sc ~signatories:[ "ben" ] ~validity_lower:2000
+         (sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
             ~output_addrs:[ ("ben", 50) ]));
       ("redeemer-other",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "other"))
-         (sc ~signatories:[ "ben" ] ~validity_lower:2000
+         (sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
             ~output_addrs:[ ("ben", 50) ])) ]
   in
   List.iter
@@ -977,7 +989,7 @@ let test_shared_examples_agree_on_vectors _ =
                     (a = b))
                 first outcomes)
             rest)
-    stems
+    shared_stems
 
 (** {1 L2/L3 substance for all 32 canonical cells}
 
