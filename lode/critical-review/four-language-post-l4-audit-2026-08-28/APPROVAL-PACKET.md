@@ -169,7 +169,7 @@ probe is the red evidence. Token lengths determine the exact half-open spans.
 
 | Protected test | Old expectation | New expectation | Reason and executable evidence |
 |---|---|---|---|
-| Trailing text after a case colon | No predecessor assertion; current route returns `KARD-E2626`, `Typing`, point `10:11`. | `KARD-E2626`, origin `Parser`, message `no text is allowed after \`on <ConstrName>:\``, span `on-junk.karda:10:11-10:15` over `junk`. | Invalid trailing source is parser-owned; four characters give the exact half-open end. |
+| Trailing text after a case colon | `KARD-E2626`, origin `Typing`, point `10:11`. | `KARD-E2626`, origin `Parser`, message `no text is allowed after \`on <ConstrName>:\``, span `on-junk.karda:10:11-10:15` over `junk`. | Invalid trailing source is parser-owned; four characters give the exact half-open end. |
 | Trailing text after `other` | `KARD-E2626`, origin `Typing`, stale point `18:1`; current route now points at `17:1`. | `KARD-E2626`, origin `Parser`, message `no significant content is allowed after \`other: reject "..."\``, span `17:1-17:9` over `extra: 1`. | Parser ownership and the actual absolute line both need correction. |
 | Blank/comment semantic equality | Point `pad-span.karda:14:3`. | `KARD-E2626`, origin `Typing`, message `unsupported equality conjunct in Constr arm (only sha256 preimage = datum digest is lowered)`, span `14:10-14:37`. | The span owns the equality expression, not the binding identifier. |
 | Malformed arm expression | No predecessor assertion; current route returns `KARD-E2626`, `Typing`, point `11:11`. | `KARD-E2626`, origin `Parser`, message `unexpected character`, span `arm-parse.karda:11:11-11:14` over `!!!`. | Invalid tokens are parser-owned; three characters give the exact half-open end. |
@@ -182,7 +182,7 @@ probe is the red evidence. Token lengths determine the exact half-open spans.
 
 | Old expectation | Proposed expectation | Reason and executable evidence |
 |---|---|---|
-| Synthetic `KARD-E0000`. | Native `KARD-E2001`, origin `Parser`, message `unexpected character`, half-open point span `18:1-18:1`; no artifacts. | The exact FC00 enrolled file was copied and the controller's literal `printf '\n@@@\n'` suffix appended, then compiled through Wave-2 `Surface.compile_located`. The route-equivalent probe produced these exact fields. |
+| Synthetic `KARD-E0000`. | Native `KARD-E2001`, origin `Parser`, message `unexpected character`, half-open point span `17:1-17:1`; no artifacts. | The exact 15-line FC00 enrolled file ends with LF. Appending the controller's literal `printf '\n@@@\n'` suffix creates blank line 16 and places `@@@` on line 17. Wave-2 `Surface.compile_located` produced these exact fields. |
 
 ## Backend evaluator host-width boundaries
 
@@ -401,15 +401,22 @@ cd /Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h11
 timeout 1200 nix develop -c bash -lc \
   'make test-cardalog; lane=$?; make test-family-portfolio; port=$?; exit $((lane || port))'
 
-# Karda source truth / diagnostics
+# Karda source truth
 cd /Users/angerman/Projects/zw3rk/cabol-karda-source-truth-p0
 timeout 1200 nix develop -c bash -lc \
   'make test-karda; lane=$?; make test-family-native-identity; native=$?; exit $((lane || native))'
 
+# Karda Wave-2 diagnostics
+cd /Users/angerman/Projects/zw3rk/cabol-karda-diag-w2
+timeout 1200 nix develop -c bash -lc \
+  'make test-karda; lane=$?; make test-family-portfolio; port=$?; exit $((lane || port))'
+
 # Controller evaluator, D1, corpus, and generated maps
 cd /Users/angerman/Projects/zw3rk/cabol
 timeout 1800 nix develop -c bash -lc \
-  'make test-backend && make test-family-l4-route-runner && make test-kernel && \
+  'make test-backend && make test-family-l4-route-runner && \
+   make test-family-l4-public-compile && make test-family-frozen-data && \
+   make test-kernel && \
    dune exec test/test_ledger_v3.exe --force -- -runner sequential && \
    make test-family-contract-coverage-audit && \
    make test-family-contract-coverage-self-test && \
