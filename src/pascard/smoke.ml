@@ -969,6 +969,34 @@ let looks_like_menhir_structured_surface (src : string) : bool =
       | _ -> acc)
     false
 
+(** Compatibility wrapper for the pre-OX-E10 public [Smoke] surface.
+    The current router no longer needs this predicate, but installed clients
+    can still depend on its structural program-header classification. *)
+let public_v2_same_name_non_candidate (src : string) : bool =
+  let header_name =
+    try
+      let lexbuf = Lexing.from_string src in
+      let rec skip () =
+        match Lexer.token lexbuf with
+        | Parser.NEWLINE -> skip ()
+        | token -> token
+      in
+      match skip () with
+      | Parser.PROGRAM -> (
+          match skip () with
+          | Parser.IDENT spelling -> Some spelling
+          | _ -> None)
+      | _ -> None
+    with _ -> None
+  in
+  match header_name with
+  | None -> false
+  | Some spelling ->
+      let n = String.lowercase_ascii spelling in
+      String.equal n "canonicalclaim"
+      || String.equal n "canonicalthreshold"
+      || String.equal n "legacyclaim"
+
 let compile_source_grammar_miss_fallback ?purpose
     (grammar_err : Parse_checked.parse_error) src =
   (* Historical V1 public compile surface: generic Menhir [Parser.Error] is

@@ -124,6 +124,31 @@ let (_ : string -> bool) = Cabol_pascard.Parse_rd.source_has_begin_kw
 
 let (_ : string -> bool) = Cabol_pascard.Parse_rd.looks_like_wirth
 
+(* Pre-OX-E10 public source compatibility: exact Smoke signature and the
+   structural program-header behavior it exposed. *)
+let (_ : string -> bool) =
+  Cabol_pascard.Smoke.public_v2_same_name_non_candidate
+
+let () =
+  let is_non_candidate =
+    Cabol_pascard.Smoke.public_v2_same_name_non_candidate
+  in
+  let cases =
+    [ ("program CanonicalClaim;\nbegin\nend.", true);
+      ("\nprogram CANONICALTHRESHOLD;\nbegin\nend.", true);
+      ("(* CanonicalClaimV2 *)\nprogram LegacyClaim;\nbegin\nend.", true);
+      ("program CanonicalClaimV2;\nbegin\nend.", false);
+      ("program Other;\nbegin\nend.", false);
+      ("not a program", false) ]
+  in
+  List.iter
+    (fun (source, expected) ->
+      if Bool.equal (is_non_candidate source) expected |> not then (
+        prerr_endline
+          "ox_e10_installed: public_v2_same_name_non_candidate behavior drift";
+        exit 1))
+    cases
+
 let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
   Cabol_pascard.Parse_rd.wirth_of_string
 
