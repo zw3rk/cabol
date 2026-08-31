@@ -40,6 +40,55 @@ END VALIDATOR
 END CONTRACT
 |}
 
+(** Minimal canonical CONTEXT nest so the publish path exercises
+    [Basic_context_residual] (not the structural ACCEPT lowerer). *)
+let context_source =
+  {|CONTRACT AtomicContext
+TARGET Cardano.PlutusV3
+TYPE Claim AS CONSTR 0 ()
+TYPE VaultDatum AS RECORD
+  beneficiary AS PaymentKeyHash
+END TYPE
+VALIDATOR Vault SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS VaultDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        REQUIRE TRANSACTION_SIGNED_BY(beneficiary)
+        ACCEPT
+      WHEN OTHER
+        REJECT "unknown"
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT
+|}
+
+let signer_source =
+  {|CONTRACT AtomicSigner
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Main SPENDING
+PARAMETER TxSigners AS Signers
+REQUIRE SIGNER_PRESENT(TxSigners, "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3")
+ACCEPT
+END VALIDATOR
+END CONTRACT
+|}
+
+let validity_source =
+  {|CONTRACT AtomicValidity
+TARGET Cardano.PlutusV3
+VALIDATOR Main SPENDING
+PARAMETER TxValidityLower AS PosixTime
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000)
+ACCEPT
+END VALIDATOR
+END CONTRACT
+|}
+
 let reject_source =
   {|CONTRACT AtomicReject
 TARGET Cardano.PlutusV3
@@ -48,6 +97,41 @@ REJECT "no"
 END VALIDATOR
 END CONTRACT
 |}
+
+(** Require a top-level Source Map v3 object whose [file] field is a string. *)
+let assert_source_map_file_equals ~msg map_json expected_file =
+  match Yojson.Safe.from_string map_json with
+  | exception Yojson.Json_error err ->
+      assert_failure (msg ^ ": map is not JSON: " ^ err)
+  | `Assoc fields -> (
+      match List.assoc_opt "file" fields with
+      | Some (`String file) ->
+          assert_equal ~msg ~printer:(fun s -> String.escaped s) expected_file
+            file
+      | Some _ ->
+          assert_failure (msg ^ ": top-level file field must be a JSON string")
+      | None ->
+          assert_failure (msg ^ ": missing top-level Source Map v3 file field"))
+  | _ -> assert_failure (msg ^ ": source map root must be a JSON object")
+
+let assert_published_uplc_and_map ~output ~map_path ~uplc ~map_json =
+  assert_bool "OUT exists" (Sys.file_exists output);
+  assert_bool "OUT.map exists" (Sys.file_exists map_path);
+  assert_bool "UPLC nonempty" (String.length uplc > 0);
+  assert_bool "map nonempty" (String.length map_json > 0);
+  (match
+     Cabol_backend.Source_map_v3_reader.validate_generated_text
+       ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty
+       ~generated_text:uplc map_json
+   with
+   | Ok _ -> ()
+   | Error err ->
+       assert_failure
+         ("source map must validate against emitted UPLC: "
+         ^ Cabol_backend.Source_map_v3_reader.error_to_string err));
+  assert_source_map_file_equals
+    ~msg:"source-map top-level file must equal exact emitted UPLC path"
+    map_json output
 
 let remove_noerr path = try Sys.remove path with Sys_error _ -> ()
 
@@ -174,6 +258,16 @@ let assert_no_install_debris directory =
 let compile_to ~source ~output =
   [ "compile"; source; "-o"; output; "--source-map" ]
 
+(** Mirror [Adabasic_main.default_uplc_path]: strip [.abas]/[.txt] then add
+    [.uplc]. The CLI must stamp this exact path into Source Map [file]. *)
+let default_uplc_path src =
+  let base =
+    if Filename.check_suffix src ".abas" then Filename.chop_suffix src ".abas"
+    else if Filename.check_suffix src ".txt" then Filename.chop_suffix src ".txt"
+    else src
+  in
+  base ^ ".uplc"
+
 (* —— 1. OUT sentinel + OUT.map directory —— *)
 
 let test_map_directory_preserves_out_sentinel _ =
@@ -290,22 +384,55 @@ let test_successful_accept_publishes_atomically _ =
       write_bytes source accept_source;
       let code, stdout, _stderr = run_cli (compile_to ~source ~output) in
       assert_equal ~msg:"successful ACCEPT exits 0" ~printer:string_of_int 0 code;
-      assert_bool "OUT exists" (Sys.file_exists output);
-      assert_bool "OUT.map exists" (Sys.file_exists map_path);
       let uplc = read_bytes output in
       let map_json = read_bytes map_path in
-      assert_bool "UPLC nonempty" (String.length uplc > 0);
-      assert_bool "map nonempty" (String.length map_json > 0);
-      (match
-         Cabol_backend.Source_map_v3_reader.validate_generated_text
-           ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty
-           ~generated_text:uplc map_json
-       with
-       | Ok _ -> ()
-       | Error err ->
-           assert_failure
-             ("source map must validate against emitted UPLC: "
-             ^ Cabol_backend.Source_map_v3_reader.error_to_string err));
+      assert_published_uplc_and_map ~output ~map_path ~uplc ~map_json;
+      assert_bool "success summary printed"
+        (includes stdout "uplc_text length:" && includes stdout " ok\n");
+      assert_no_install_debris directory)
+
+let test_successful_output_identity ~label ~source_text _ =
+  with_directory (fun directory ->
+      let source = path directory (label ^ ".abas") in
+      let output = path directory (String.uppercase_ascii label ^ "-OUT") in
+      let map_path = output ^ ".map" in
+      write_bytes source source_text;
+      let code, stdout, _stderr = run_cli (compile_to ~source ~output) in
+      assert_equal ~msg:(label ^ " exits 0") ~printer:string_of_int 0 code;
+      let uplc = read_bytes output in
+      let map_json = read_bytes map_path in
+      assert_published_uplc_and_map ~output ~map_path ~uplc ~map_json;
+      assert_bool (label ^ " success summary printed")
+        (includes stdout "uplc_text length:" && includes stdout " ok\n");
+      assert_no_install_debris directory)
+
+let test_successful_context_publishes_atomically =
+  test_successful_output_identity ~label:"context" ~source_text:context_source
+
+let test_successful_signer_publishes_atomically =
+  test_successful_output_identity ~label:"signer" ~source_text:signer_source
+
+let test_successful_validity_publishes_atomically =
+  test_successful_output_identity ~label:"validity" ~source_text:validity_source
+
+let test_default_source_map_file_identity _ =
+  with_directory (fun directory ->
+      let source = path directory "accept.abas" in
+      let output = default_uplc_path source in
+      let map_path = output ^ ".map" in
+      write_bytes source accept_source;
+      assert_bool "default path strips .abas (not SOURCE.uplc)"
+        (not (String.equal output (source ^ ".uplc")));
+      let code, stdout, _stderr =
+        run_cli [ "compile"; source; "--source-map" ]
+      in
+      assert_equal ~msg:"default --source-map exits 0" ~printer:string_of_int 0
+        code;
+      let uplc = read_bytes output in
+      let map_json = read_bytes map_path in
+      assert_published_uplc_and_map ~output ~map_path ~uplc ~map_json;
+      assert_bool "no SOURCE.uplc sibling published"
+        (not (Sys.file_exists (source ^ ".uplc")));
       assert_bool "success summary printed"
         (includes stdout "uplc_text length:" && includes stdout " ok\n");
       assert_no_install_debris directory)
@@ -353,6 +480,14 @@ let suite =
          >:: test_hostile_reject_preserves_sentinels;
          "successful ACCEPT publishes UPLC+map then summary"
          >:: test_successful_accept_publishes_atomically;
+         "successful CONTEXT publishes UPLC+map with -o file identity"
+         >:: test_successful_context_publishes_atomically;
+         "successful signer route publishes UPLC+map with -o file identity"
+         >:: test_successful_signer_publishes_atomically;
+         "successful validity route publishes UPLC+map with -o file identity"
+         >:: test_successful_validity_publishes_atomically;
+         "default --source-map stamps default_uplc_path file identity"
+         >:: test_default_source_map_file_identity;
          "-o SOURCE/child (ENOTDIR) refused without fatal or writes"
          >:: test_output_under_source_file_refused;
        ]
