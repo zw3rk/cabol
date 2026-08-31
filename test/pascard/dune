@@ -113,6 +113,21 @@
    (setenv OUNIT_RUNNER sequential
     (run ./test_ox_e11_nongoal_negatives.exe)))))
 
+; Approved AB-03 + installed public compile profile reconciliation.
+(test
+ (name test_approved_public_routes)
+ (modules test_approved_public_routes)
+ (libraries cabol.pascard cabol.backend cabol.kernel ounit2 unix yojson)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/pascard/shared_signer.pascard
+  ../../examples/family/contracts/FC00-always-accept/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; OX scalar PaymentKeyHash const (WO-OX-PASCARD-SCALAR-PKH-CONST).
 (test
  (name test_scalar_pkh_const)
